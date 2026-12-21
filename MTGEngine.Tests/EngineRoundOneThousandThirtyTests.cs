@@ -116,4 +116,38 @@ public sealed class EngineRoundOneThousandThirtyTests
         Assert.Contains(candidates, i => options[i] is CastSpell c && c.Card == map);
         Assert.Equal(onlyMap, candidates.All(i => options[i] is CastSpell c && c.Card == map));
     }
+
+    sealed class Agrees : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            YesNo => new DecisionResponse(Yes: true),
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(Math.Max(1, targets.Min))),
+            _ => new DecisionResponse(),
+        };
+    }
+
+    // Checkpoint r1030 (abilitycheck): Nick Fury, Spymaster's "it enters tapped and attacking" bound "it" to the creature
+    // attacking alone, and was skipped; the card put onto the battlefield is what enters tapped and attacking.
+    [Fact]
+    public void Nick_furys_creature_enters_tapped_attacking_and_indestructible()
+    {
+        var game = Start(new Agrees());
+        var fury = Put(game, Cards.Named("Nick Fury, Spymaster"), P0, Zone.Battlefield);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Hand);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        game.Emit(new AttackersDeclared(P0, [fury], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(fury, TargetRef.Of(P1))));
+        var trigger = game.State.Object(fury).Card.Abilities.OfType<TriggeredAbility>().Single();
+        var before = game.Log.Count;
+
+        Interpreter.Execute(trigger.Effect, new EffectContext(game, P0, fury, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)) with { TriggerSubject = TargetRef.Of(fury) });
+
+        var entered = game.State.Object(bears);
+        Assert.Equal(Zone.Battlefield, entered.Zone);
+        Assert.True(entered.Tapped);
+        Assert.True(entered.Attacking);
+        Assert.True(Characteristics.Of(game.State, entered).HasKeyword("Indestructible"));
+        Assert.DoesNotContain(game.Log.Skip(before), x => x is EffectSkipped);
+    }
 }
