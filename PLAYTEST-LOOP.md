@@ -4,13 +4,13 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 
 ## Current state
 
-- **Last round:** 1024 (parts 1–22), committed and published. Nothing is running.
-- **Next:** start batch 1025, which feeds engine round 1025. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyFiveTests.cs`.
+- **Last round:** 1025, committed and published. Nothing is running.
+- **Next:** start batch 1026, which feeds engine round 1026. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentySixTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
 - **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
 - **Corpus grew (2026-12-19):** lower-r15 now holds 31,937 cards, 29,498 executable. The card table was completed from the printings table and 5,709 cards from commander products, Modern Horizons, Lord of the Rings and the like joined the corpus (`tools/carddb/complete_cards.py --corpus`); 3,287 of them run. So the pool, the library's playable decks and the checkpoint counts all grow: compare the 1030 checkpoint's old cards against r1020 and treat the new cards as new. The pre-growth files are `lower-r15/*-before-new-cards.*`. The new cards' blocked lines are worked by override batches (from 664) in `forge-study/lower-r16`; the game is two-player traditional Magic, so Commander-only text that does nothing here (partner and the other pairing abilities, "{this} can be your commander", "if you control a commander …" riders) is read by the grammar (`CommanderPairing`, `PartnerWithReminder`, `CommanderEligibility`, `CommanderRider`) and lowers to nothing, while lines that would need Commander or multiplayer rules (your commander's actions, the command zone, lieutenant, monarch, initiative, goad, voting, …) stay blocked.
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 7,170 engine, 264 duel and 199 lowering tests. The corpus runs 30,740 of 31,926 cards (after override wave 4, files 980–1016); the next free override file is 1020.
+- **Suite sizes:** about 7,180 engine, 264 duel and 199 lowering tests. The corpus runs 30,740 of 31,926 cards (after override wave 4, files 980–1016); the next free override file is 1020.
 - **Game logs record attack targets** from round 1024 (part 17): a log written before it replays attacks at a planeswalker as attacks at its controller, and logs from before round 1024's Tangle Wire fix (part 8) diverge where Tangle Wire taps.
 
 Keep this section current: rewrite it at the end of each round.
