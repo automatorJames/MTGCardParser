@@ -479,4 +479,18 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         // Negative case: a face-down card its exiler may look at (Necropotence's) is named to that player.
         Assert.Equal(known, lines.Any(x => x.Contains("Grizzly Bears")));
     }
+
+    // Batch 1031: after Fabled Passage's search the log read "You looked at: Plains", then "Forest entered the battlefield":
+    // the cards offered, seen as the choice is made, aren't a line; a look of its own still is.
+    [Fact]
+    public void A_searchs_offered_cards_arent_logged_as_a_look()
+    {
+        var game = Started();
+        var plains = Put(game, corpus.Catalog.Definition("Plains"), P0, Zone.Library);
+        var searched = new LibrarySearched(P0);
+        var look = new Revealed([plains], P0);
+
+        Assert.Null(LogFormatter.Format(1, look, game.State, P0, false, previous: searched));
+        Assert.Equal("You looked at: Plains", LogFormatter.Format(1, look, game.State, P0, false)?.Text);
+    }
 }

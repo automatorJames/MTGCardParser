@@ -213,6 +213,9 @@ public static class TargetIntent
             // "Return up to two target creature cards from your graveyard to your hand" (Soul Salvage) is a return, not a bounce:
             // the bot cast it choosing none of its own creature cards.
             ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "Graveyard" or "Exile" }, To.Zone: "Hand" } => new(Intent.Help),
+            // "Put up to one target instant or sorcery card from your graveyard on top of your library" (Biblioplex Assistant): a
+            // card of its own back to draw again, not one put out of the way (the bot chose none while milled to six cards).
+            ChangeZone { Objects: ObjectSelector { Filter.Zone: { Zone: "Graveyard", Owner: PlayerSelector { Kind: PlayerKind.You } } }, To.Zone: "Library" } => new(Intent.Help),
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             // "+3/-3" (Spatial Contortion, Nameless Inversion and 14 more): toughness lost can kill, whatever power comes with it
             // (Search killed its own Eldrazi Scion with it).

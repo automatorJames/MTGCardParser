@@ -86,6 +86,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // untapped creature untapped, which does nothing.
             // "Choose odd or even. Exile each creature with mana value of the chosen quality" (Extinction Event chose even by
             // default, exiling its own Polukranos and Scavenging Ooze to remove three 1/1s): the parity costing the opponent most.
+            ChooseOne { Prompt: "Cast which face without paying its mana cost?" } faces when FreeFace(state, faces) is { } face => DecisionResponse.Choose(face),
             ChooseOne { Options: ["Odd", "Even"] } parity when ParitySweep(state, parity.Player) is { } best => DecisionResponse.Choose(best),
             ChooseOne { Subject: { } subject, Options: ["Tap", "Untap"] } when state.Object(subject) is { } it => DecisionResponse.Choose(it.Controller == decision.Player ? 1 : 0),
             ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
@@ -817,6 +818,32 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// For a resolving spell or ability of the bot's that exiles or destroys every creature of the chosen parity: 0 for odd, 1
     /// for even, whichever takes more value from the opponent than from the bot; null when nothing resolving does that.
     /// </summary>
+    /// <summary>
+    /// Which face of a card cast free (Plargg, Dean of Chaos) to cast: not one an opponent's permanent would counter as it's
+    /// cast ("whenever the first noncreature spell of a turn is cast, counter that spell": Nullstone Gargoyle), nor a sweeper
+    /// that takes more of its own creatures than the opponent's, when the other face is neither. Search cast Deadly Vanity
+    /// into a Gargoyle, over its own bigger board, rather than Selfless Glyphweaver.
+    /// </summary>
+    static int? FreeFace(GameState state, ChooseOne choice)
+    {
+        if (choice.Options.Count < 2 || state.Objects.Values.FirstOrDefault(x => x.Card.Name == choice.Options[0] && x.Card.Back?.Name == choice.Options[1] && x.Zone != MTGEngine.Core.Zone.Battlefield) is not { } card)
+            return null;
+        var me = choice.Player;
+        double Side(PlayerId who) => state.Battlefield.Where(x => x.Controller == who && !x.PhasedOut && Characteristics.Of(state, x).IsCreature)
+            .Sum(x => 1 + 0.5 * x.ManaValue + Math.Max(0, Characteristics.Of(state, x).Power));
+        bool Bad(CardDefinition face)
+        {
+            var asSpell = card with { Card = face, Zone = MTGEngine.Core.Zone.Stack, Controller = me };
+            var countered = state.Battlefield.Where(x => x.Controller != me).Any(x => Characteristics.Of(state, x) is { LostAbilities: false } traits
+                && traits.Abilities.OfType<TriggeredAbility>().Any(t => t.Effect is CounterSpell && t.Trigger is SpellCastEvent { Spell: ObjectSelector { Filter: { } filter } }
+                    && Filters.Matches(state, filter with { Zone = null }, asSpell, x.Controller, x.Id)));
+            return countered || CardRoles.Of(face) == Role.Sweeper && Side(me) > Side(state.OpponentsOf(me).First());
+        }
+        var front = Bad(card.Card);
+        var back = Bad(card.Card.Back);
+        return front == back ? null : front ? 1 : 0;
+    }
+
     static int? ParitySweep(GameState state, PlayerId me)
     {
         if (state.Stack.LastOrDefault(x => x.Controller == me) is not { } item

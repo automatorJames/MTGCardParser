@@ -224,6 +224,9 @@ public static class LogFormatter
             }, Ids(z.Object)),
             CountersChanged c => ("counters", $"{Obj(c.Object)} {(c.Delta > 0 ? "got" : "lost")} {Math.Abs(c.Delta)} {c.Kind} counter{(Math.Abs(c.Delta) == 1 ? "" : "s")}", Ids(c.Object)),
             ControlChanged c => ("control", $"{P(c.Controller)} gained control of {Obj(c.Object)}", Ids(c.Object)),
+            // The cards a search offered, seen as its player chooses among them, aren't a line of their own: "You looked at:
+            // Plains" read as what Fabled Passage found, though the Forest chosen (already known, so not in the list) entered.
+            Revealed r when previous is LibrarySearched searched && r.To == searched.Player => ("reveal", null, null),
             // Shown to one player is a look (manifest dread, scry, a search): the others learn only how many.
             Revealed r => ("reveal", r.To is { } to && to != viewer && !revealAll ? $"{P(to)} looked at {r.Objects.Count} card{(r.Objects.Count == 1 ? "" : "s")}"
                 : r.To is { } looker ? $"{P(looker)} looked at: {string.Join(", ", r.Objects.Select(x => Obj(x)))}"

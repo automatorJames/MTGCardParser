@@ -121,4 +121,101 @@ public sealed class EngineRoundOneThousandThirtyOneTests
         Assert.NotEqual(Zone.Battlefield, game.State.Object(dance).Zone);
         Assert.Equal(Zone.Battlefield, game.State.Object(bears).Zone);
     }
+
+    sealed class NamesKnights : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseOne one when one.Options.Contains("Knight") => new DecisionResponse(one.Options.IndexOf("Knight")),
+            ChooseOne => new DecisionResponse(0),
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(Math.Max(1, targets.Min))),
+            _ => DecisionResponse.Pass,
+        };
+    }
+
+    // Batch 1031: Search paid for Leyline Binding with Cavern of Souls' colored mana, "spend this mana only to cast a
+    // creature spell of the chosen type".
+    [Fact]
+    public void Cavern_of_souls_colored_mana_doesnt_pay_for_a_noncreature_spell()
+    {
+        var game = Start(new NamesKnights());
+        var cavern = Put(game, Cards.Named("Cavern of Souls"), P0, Zone.Hand);
+        game.MoveToZone(cavern, Zone.Battlefield);
+        var recall = Put(game, Cards.Named("Ancestral Recall"), P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        Assert.DoesNotContain(game.LegalActions(P0), x => x is CastSpell c && c.Card == recall);
+
+        // Tapped for blue first, as its own action (as the bot did): the mana in the pool keeps the restriction.
+        var colored = game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == cavern).Last();
+        game.Take(colored, P0);
+        Assert.NotEmpty(game.State.Player(P0).RestrictedList);
+        Assert.DoesNotContain(game.LegalActions(P0), x => x is CastSpell c && c.Card == recall);
+    }
+
+    // Batch 1031: Search, milled down to six cards, chose no target for Biblioplex Assistant's "put up to one target instant
+    // or sorcery card from your graveyard on top of your library" with Swords to Plowshares there: moving a card to a
+    // library read as harm.
+    [Fact]
+    public void Bot_puts_its_own_spell_back_on_top_with_biblioplex_assistant()
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        var bolt = Put(game, Cards.Named("Lightning Bolt"), P0, Zone.Graveyard);
+        var assistant = Put(game, Cards.Named("Biblioplex Assistant"), P0, Zone.Hand);
+        game.MoveToZone(assistant, Zone.Battlefield);
+        Settle(game);
+
+        Assert.Equal(Zone.Library, game.State.Object(bolt).Zone);
+        Assert.Equal(bolt, game.State.Player(P0).Library[0]);
+    }
+
+    // Batch 1031: cast free by Plargg, Dean of Chaos, Search chose Deadly Vanity, countered by the opponent's Nullstone
+    // Gargoyle as the turn's first noncreature spell, over Selfless Glyphweaver.
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, -1)]
+    public void Bot_casts_the_free_face_a_gargoyle_wont_counter(bool gargoyle, int expected)
+    {
+        var game = Start();
+        if (gargoyle)
+            Put(game, Cards.Named("Nullstone Gargoyle"), P1, Zone.Battlefield);
+        var card = Put(game, Cards.Named("Selfless Glyphweaver // Deadly Vanity"), P0, Zone.Exile);
+        var obj = game.State.Object(card);
+        var ask = new ChooseOne(P0, "Cast which face without paying its mana cost?", [obj.Card.Name, obj.Card.Back.Name, "Don't cast"]);
+
+        // (Without a reason to prefer one, the pick is random: each seed.)
+        var answers = Enumerable.Range(0, 20).Select(seed => new MTGEngine.Agents.Heuristics.HeuristicAgent(seed).Decide(game.State, ask).Index).ToList();
+
+        if (expected >= 0)
+            Assert.All(answers, x => Assert.Equal(expected, x));
+        else
+            Assert.True(answers.Distinct().Count() > 1);
+    }
+
+    sealed class GreedyModes : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            YesNo => new DecisionResponse(Yes: true),
+            ChooseOne => new DecisionResponse(0),
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(Math.Max(1, targets.Min))),
+            _ => new DecisionResponse(),
+        };
+    }
+
+    // Batch 1031: Search chose Three Steps Ahead's copy and draw modes with five lands, {u} + {3} + {2}, nine times; each cast
+    // was undone. A spree mode whose cost can't be paid on top of the rest isn't offered.
+    [Fact]
+    public void Spree_offers_only_modes_whose_cost_can_still_be_paid()
+    {
+        var game = Start(new GreedyModes());
+        for (var n = 0; n < 4; n++)
+            Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        var steps = Put(game, Cards.Named("Three Steps Ahead"), P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == steps), P0);
+
+        Assert.Equal(Zone.Stack, game.State.Object(steps).Zone);
+    }
 }

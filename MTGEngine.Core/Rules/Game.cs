@@ -24,6 +24,8 @@ public sealed partial class Game
 
     /// <summary>The extra mana the modes just chosen cost ("+ {1} — …"), added to the spell being cast.</summary>
     ManaCost _modeCost = ManaCost.Free;
+    /// <summary>The spell being cast and the mana due for it before its modes' costs, while its modes are chosen.</summary>
+    (GameObject Spell, ManaCost Due) _modesPaidFor;
     /// <summary>Escalate that isn't mana ("escalate—discard a card"): its action once for each mode chosen beyond the first, paid with the spell.</summary>
     List<Effect> _modeActions = [];
     bool _skippingCombat;
@@ -1779,6 +1781,14 @@ public sealed partial class Game
             // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't), with the X
             // announced (Profane Command's "creature card with mana value x or less" at X 4).
             var possible = remaining.Where(m => ModePossible(modal.Modes[m].Effect, player, source, x)).ToList();
+            // Spree: a mode whose "+ {2}" can't be paid on top of the spell and the modes chosen isn't offered (Search chose Three
+            // Steps Ahead's copy and draw modes with five lands nine times, and each cast was undone).
+            if (_modesPaidFor.Spell is { } paying && modal.Modes.All(m => m.Cost is PayMana))
+            {
+                var due = chosen.Aggregate(_modesPaidFor.Due, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(((PayMana)modal.Modes[m].Cost).Symbols))));
+                possible = possible.Where(m => ManaPayment.CanPay(State, player, CostToCast(paying, player, due.Plus(ManaCost.Parse(string.Concat(((PayMana)modal.Modes[m].Cost).Symbols))), null),
+                    HasConvoke(paying, paying.Card, player), new ManaPayment.Purpose(Spell: paying))).ToList();
+            }
             if (possible.Count > 0 || chosen.Count >= min)
                 remaining = possible;
             if (remaining.Count == 0)
@@ -3656,7 +3666,9 @@ public sealed partial class Game
     /// </summary>
     public void RestrictRecentMana(PlayerId player, ManaRestriction restriction, ObjectId source)
     {
-        var recent = _log.AsEnumerable().Reverse().TakeWhile(x => x is ManaAdded or EffectSkipped).OfType<ManaAdded>().Where(x => x.Player == player).ToList();
+        // (Past a rider attached to the mana: Cavern of Souls' "that spell can't be countered" follows its mana, and the
+        // restriction was lost, so Search paid for Leyline Binding with it.)
+        var recent = _log.AsEnumerable().Reverse().TakeWhile(x => x is ManaAdded or EffectSkipped or ManaRiderAttached).OfType<ManaAdded>().Where(x => x.Player == player).ToList();
         foreach (var added in recent)
             Emit(new ManaRestricted(player, new RestrictedMana(added.Color, added.Amount, restriction, source, player)));
     }
