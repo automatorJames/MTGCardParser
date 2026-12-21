@@ -197,6 +197,21 @@ public static class SelfReferenceRepair
                 repaired[i] = null;
                 continue;
             }
+            // "Irma becomes a copy of up to one other target creature you control, except her name is {this} and she has this
+            // ability", "volrath becomes a copy of target creature with a counter on it, except it's 7/5 and it has this ability":
+            // the last exception read as an empty pump and the ability on its own; the copy keeps the ability that made it.
+            if (i > 0 && i + 1 < steps.Count && step is Pump { Power: null, Toughness: null, Keywords: null or { Count: 0 }, BaseStats: null, ChoiceOf: null }
+                && steps[i + 1] is OpaqueEffect { Glyph: "SelfAbility" }
+                && (repaired?[i - 1] ?? steps[i - 1]) is var becoming && (becoming as BecomeCopy ?? (becoming as Optional)?.Effect as BecomeCopy) is { } becomes)
+            {
+                var keeping = becomes with { Exceptions = [.. becomes.Exceptions ?? [], new GrantAbility(new Reference(null, "it"), new SameAbility())] };
+                repaired ??= [.. steps];
+                repaired[i - 1] = becoming is Optional mayBecome ? mayBecome with { Effect = keeping } : keeping;
+                repaired[i] = null;
+                repaired[i + 1] = null;
+                i++;
+                continue;
+            }
             // "Exile target instant or sorcery card from an opponent's graveyard. You may cast that card this turn": "that card" is what was exiled, not this.
             if (exiled)
                 // "Whenever another goblin you control dies, exile the top card of your library. You may play it …": likewise an

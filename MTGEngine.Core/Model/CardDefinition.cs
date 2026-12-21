@@ -803,6 +803,10 @@ public sealed record CardDefinition(
             }
         var nodes = MTGRulesIR.Lowering.NodeWalker.Nodes(activated.Effect).ToList();
         var movesItself = nodes.Any(x => x is ChangeZone { Objects: Self });
+        // "Return this card from your graveyard or from exile to the battlefield tapped" (Mister Immortal), written as one
+        // ability for each zone: the one limited to exile works there.
+        if (zone is null && limits?.Timings.Any(x => x is { Kind: "If", If: IsInZone { Object: Self, Place: { Zone: "Exile", State: null } } }) == true)
+            zone = Zone.Exile;
         if (zone is null && (nodes.Any(x => x is ObjectSelector { Filter: { Zone.Zone: "Graveyard" } named } && IsThisCard(named))
             || limits?.Timings.Any(x => x is { Kind: "If", If: IsInZone { Object: Self, Place.Zone: "Graveyard" } }) == true
             || movesItself && text.Contains("this card from your graveyard")))

@@ -272,7 +272,10 @@ public static class ManaPayment
 
     /// <summary>The colors among the permanents <paramref name="among"/> names, from <paramref name="source"/>'s side.</summary>
     public static IEnumerable<Color> ColorsAmong(GameState state, GameObject source, ObjectSelector among) =>
-        state.Battlefield.Where(x => among.Filter is null || Filters.Matches(state, among.Filter with { Zone = null }, x, source.Controller, source.Id))
+        // "Add one mana of any color among legendary creature cards in your graveyard" (The Grey Havens): the cards in that zone.
+        among.Filter?.Zone is { Zone: not "Battlefield" }
+            ? Quantities.ColorsAmong(among with { Quantifier = Quantifier.All }, EffectContext.Snapshot(state, source.Controller, source.Id))
+            : state.Battlefield.Where(x => among.Filter is null || Filters.Matches(state, among.Filter with { Zone = null }, x, source.Controller, source.Id))
             .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x);
 
     public static bool PaysAutomatically(ActivatedAbility ability)
