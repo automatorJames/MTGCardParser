@@ -1507,7 +1507,7 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;
-            var permittedX = !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0;
+            var permittedX = !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null), new ManaPayment.Purpose(Spell: obj))) : 0;
             if (permittedX >= 0)
                 actions.Add(new CastSpell(obj.Id, permittedX, permission.Free));
         }
@@ -1828,8 +1828,10 @@ public sealed partial class Game
     /// </summary>
     int MaxXReduced(GameObject obj, PlayerId player, ManaCost xCost)
     {
-        var x = ManaPayment.MaxX(State, player, CostToCast(obj, player, xCost, null));
-        while (x < 30 && ManaPayment.CanPay(State, player, CostToCast(obj, player, xCost.WithX(x + 1), null)))
+        // Paid for this spell: mana only for artifact spells counts for Hangarback Walker, a Powerstone's doesn't for a sorcery.
+        var purpose = new ManaPayment.Purpose(Spell: obj);
+        var x = ManaPayment.MaxX(State, player, CostToCast(obj, player, xCost, null), purpose);
+        while (x < 30 && ManaPayment.CanPay(State, player, CostToCast(obj, player, xCost.WithX(x + 1), null), purpose: purpose))
             x++;
         return x;
     }

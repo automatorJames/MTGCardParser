@@ -187,4 +187,39 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         // Negative case: nothing went on from the hand to the graveyard.
         Assert.DoesNotContain(moves, x => x is { From: Zone.Hand, To: Zone.Graveyard });
     }
+
+    // Batch 1024: with Mishra's Workshop untapped (artifact spells only), Hangarback Walker was offered only X = 0 under
+    // Sphere of Resistance.
+    [Fact]
+    public void Restricted_mana_counts_toward_x_for_a_spell_it_can_pay_for()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Mishra's Workshop"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Mox Sapphire"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Sphere of Resistance"), P0, Zone.Battlefield);
+        var walker = Put(game, Cards.Named("Hangarback Walker"), P0, Zone.Hand);
+
+        // {x}{x} with x = 1 is {2}, and the Sphere adds {1}: three of the four mana.
+        Assert.Equal(1, game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == walker).MaxX);
+    }
+
+    // Batch 1024: Indomitable Creativity was offered X = 2 counting a Powerstone's mana, which can't be spent on a nonartifact spell.
+    [Fact]
+    public void Powerstone_mana_doesnt_count_toward_x_for_a_nonartifact_spell()
+    {
+        var game = Start();
+        for (var n = 0; n < 4; n++)
+            Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        System.Collections.Immutable.ImmutableList<MTGRulesIR.Model.Ability> rules =
+        [
+            new MTGRulesIR.Model.ActivatedAbility([new MTGRulesIR.Model.TapSelf()], new MTGRulesIR.Model.AddMana([new MTGRulesIR.Model.ManaAmount(["{c}"])])),
+            new MTGRulesIR.Model.StaticAbility(new MTGRulesIR.Model.ManaRestriction("NotFor", [new MTGRulesIR.Model.Playable("Cast", new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Any,
+                new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Spell", "ObjectKind")], Qualifiers: [new MTGRulesIR.Model.Qualifier("Artifact", Negated: true, Vocabulary: "CardType")])))])),
+        ];
+        var powerstone = new CardDefinition("Powerstone", ManaCost.Parse(""), [], ["Artifact"], ["Powerstone"], null, null, null, rules, [], [], IsToken: true);
+        Put(game, powerstone, P0, Zone.Battlefield);
+        var creativity = Put(game, Cards.Named("Indomitable Creativity"), P0, Zone.Hand);
+
+        Assert.Equal(1, game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == creativity).MaxX);
+    }
 }

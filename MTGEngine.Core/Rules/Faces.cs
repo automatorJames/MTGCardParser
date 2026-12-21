@@ -40,7 +40,7 @@ public sealed partial class Game
         if (!instantSpeed && !sorcerySpeed)
             yield break;
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id) && CanAffordToCast(asBack, player))
-            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null))) : 0, Alternative: BackFaceCast);
+            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, Alternative: BackFaceCast);
         // Fuse: both halves as one spell for both costs, the first half's effects resolving before the second's.
         if (card.Layout == CardLayout.Split && card.Keywords.Contains("Fuse") && back.Keywords.Contains("Fuse")
             && TargetsAvailable(SpellSlots(card), player, obj.Id) && TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(card, player, obj.Id) && ModesAvailable(back, player, obj.Id)
@@ -58,7 +58,7 @@ public sealed partial class Game
             yield break;
         // "Ribbons {x}{b}{b}": x as large as can be paid, as for the half cast from the hand.
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id) && CanAffordToCast(asBack, player))
-            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null))) : 0, Alternative: BackFaceCast);
+            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, Alternative: BackFaceCast);
     }
 
     /// <summary>The cards on an adventure in exile whose permanent half <paramref name="player"/> could cast now.</summary>
@@ -71,7 +71,7 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id) || !ModesAvailable(card, player, obj.Id) || !CanAffordToCast(obj, player))
                 continue;
-            yield return new CastSpell(obj.Id, card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost, null))) : 0);
+            yield return new CastSpell(obj.Id, card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost, null), new ManaPayment.Purpose(Spell: obj))) : 0);
         }
     }
 
