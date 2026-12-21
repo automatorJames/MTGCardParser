@@ -55,6 +55,7 @@ public sealed partial class Lowerer
         RegisterPlanechase();
         RegisterNewCorpus();
         RegisterWaveStatics();
+        RegisterWaveF();
         RegisterTiming();
         RegisterMoment();
     }
