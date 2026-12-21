@@ -96,8 +96,9 @@ public sealed class EngineRoundNineHundredSeventyEightTests
         Assert.All(plans, p => Assert.DoesNotContain(amalgam, p));
         Assert.Contains(plans, p => p.Contains(fear));
 
-        // Negative case: holding an instant-speed trick/removal still allows considering those attackers.
+        // Negative case: holding an instant-speed trick/removal (and the mana for it) still allows considering those attackers.
         Put(game, Cards.Named("Lightning Bolt"), P0, Zone.Hand);
+        Put(game, Cards.Basic("Mountain"), P0);
         var withTrick = MTGEngine.Agents.Search.CombatPlans.Attacks(game.State, P0);
         Assert.Contains(withTrick, p => p.Contains(amalgam));
     }

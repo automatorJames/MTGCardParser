@@ -55,7 +55,12 @@ public static class CombatPlans
             // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5, or
             // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless we have an
             // instant-speed trick/removal in hand or the attack is lethal.
-            var hasTrick = state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash")));
+            // (A trick it can cast now: a pump or removal spell at instant speed its untapped mana pays for. Not any instant in
+            // hand: Search attacked Skymarch Bloodletter and Immersturm Predator into bigger flying blockers with cards it
+            // never cast.)
+            var mana = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
+            var hasTrick = state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))
+                && c.Card.ManaCost.ManaValue <= mana && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal);
             if (!hasTrick && blockers.Count > 0)
                 attackers = attackers.Where(x => Evasive(x) || HasDiesTrigger(x.Traits) || AttacksForEffect(x.Traits, riskingCreature: true) || x.Traits.HasKeyword("Indestructible")
                     || !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x))).ToList();

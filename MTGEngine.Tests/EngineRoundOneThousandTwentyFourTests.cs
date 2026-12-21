@@ -970,4 +970,22 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.Equal(expected, new MTGEngine.Agents.Heuristics.HeuristicAgent(0).Decide(game.State, prompt).Index);
     }
+
+    // Batch 1024: Search attacked Skymarch Bloodletter (2/2 flying) into an untapped 3/3 flier with cards in hand it never cast.
+    [Theory]
+    [InlineData("Counterspell", false)]
+    [InlineData("Giant Growth", true)]
+    public void Search_feeds_no_flier_to_a_bigger_flier_without_a_trick(string held, bool attacks)
+    {
+        var game = Start();
+        foreach (var land in new[] { "Island", "Island", "Forest", "Swamp" })
+            Put(game, Cards.Basic(land), P0, Zone.Battlefield);
+        var bloodletter = Put(game, Cards.Named("Skymarch Bloodletter"), P0, Zone.Battlefield);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Put(game, Cards.Named(held), P0, Zone.Hand);
+        Put(game, Cards.Named("Serra Angel"), P1, Zone.Battlefield);
+
+        var plans = MTGEngine.Agents.Search.CombatPlans.Attacks(game.State, P0);
+        Assert.Equal(attacks, plans.Any(x => x.Contains(bloodletter)));
+    }
 }
