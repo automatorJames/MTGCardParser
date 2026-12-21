@@ -421,6 +421,10 @@ public static class Quantities
             case CharacteristicOf characteristic:
             {
                 var objects = Resolver.Objects(characteristic.Of, ctx);
+                // "Whenever you cast a spell with one or more targets, draw that many cards" (Voracious Bibliophile): the targets
+                // it has on the stack.
+                if (characteristic.Characteristic == "TargetCount")
+                    return objects.Count == 0 ? 0 : ctx.State.Stack.LastOrDefault(x => x.Spell == objects[0])?.Targets?.Distinct().Count() ?? 0;
                 // "Gain life equal to that creature card's toughness" when no card was chosen: nothing.
                 if (objects.Count == 0)
                     return characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? 0 : null;
