@@ -5,12 +5,15 @@
 /// <examplecapture>you may search your library for a basic land card, reveal it, put it into your hand, then shuffle</examplecapture>
 public class SearchLibrary : Glyph
 {
-    public override Nib[] Nibs => [Prop(Searcher), Alt("search", "searches"), Alt("your", "their"), Prop(Zones), "for", Prop(Wanted), ",", Prop(Revealed), Prop(Placement), ",", Prop(Ending)];
+    public override Nib[] Nibs => [Prop(Searcher), Alt("search", "searches"), Alt("your", "their"), Prop(Zones), "for", Prop(Wanted), Prop(WantedCount), ",", Prop(Revealed), Prop(Placement), ",", Prop(Ending)];
 
     [Optional]
     public LibrarySearcher Searcher { get; set; }
     public SearchedZones Zones { get; set; }
     public OneOf<ManyOf<WantedCards>, WantedCards> Wanted { get; set; }
+    /// <summary>"For a number of basic land cards equal to the other result": the count, after the cards.</summary>
+    [Optional]
+    public EqualTo WantedCount { get; set; }
     [RegexPattern("reveals? (?:it|them|that card|those cards),")]
     public bool Revealed { get; set; }
     public OneOf<PutFoundCards, ExileFoundCards, PutSplitCards> Placement { get; set; }

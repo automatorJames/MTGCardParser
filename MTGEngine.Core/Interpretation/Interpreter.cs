@@ -3453,6 +3453,15 @@ public static class Interpreter
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
                 var total = rolls.Take(count).Sum();
+                // "Roll two d8 and choose one result. Draw cards equal to that result. Then … the other result": the roller keeps
+                // one of the dice as the result; the rest is "the other result".
+                if (roll.ChooseOne && count > 1)
+                {
+                    var kept = rolls.Take(count).ToList();
+                    var pick = Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose one result", kept.Select(x => x.ToString()).ToImmutableList())).Index, 0, kept.Count - 1);
+                    total = kept[pick];
+                    game.OtherDieRoll = kept.Where((_, i) => i != pick).Sum();
+                }
                 // "Roll a d20 and subtract the number of cards in your hand": the result is the roll modified.
                 if (roll.Modifier is { } modifier)
                     total += Quantities.Evaluate(modifier, ctx) ?? 0;

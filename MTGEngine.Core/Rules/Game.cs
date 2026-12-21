@@ -117,6 +117,8 @@ public sealed partial class Game
 
     /// <summary>The last die roll's result, for a die's table of results.</summary>
     public int LastDieRoll { get; set; }
+    /// <summary>"Roll two d6 and choose one result": the die not chosen, for "the other result".</summary>
+    public int OtherDieRoll { get; set; }
     public Dictionary<string, int> Skips { get; } = new();
     public int MaxHandSize { get; init; } = 7;
 

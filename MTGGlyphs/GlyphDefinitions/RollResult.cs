@@ -5,5 +5,10 @@
 /// <examplecapture>the result</examplecapture>
 public class RollResult : Glyph
 {
-    public override Nib[] Nibs => ["the result"];
+    public override Nib[] Nibs => [Alt("the", "that"), Prop(Other), "result"];
+
+    /// <summary>"Roll two d6 and choose one result … equal to the other result": the die not chosen.</summary>
+    [Optional]
+    [RegexPattern("other")]
+    public bool? Other { get; set; }
 }

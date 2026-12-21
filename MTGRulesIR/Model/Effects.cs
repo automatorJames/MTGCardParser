@@ -619,7 +619,8 @@ public sealed record DamageCantBePrevented(string Which = null, Selector Source 
 
 /// <summary>Dice rolled: "roll a d20".</summary>
 /// <remarks><see cref="Modifier"/>: added to the total ("roll a d20 and subtract the number of cards in your hand"), counted after the roll.</remarks>
-public sealed record RollDice(Selector Player, Quantity Count, int Faces, int IgnoreLowest = 0, Quantity Modifier = null) : Effect;
+/// <remarks><see cref="ChooseOne"/>: "roll two d8 and choose one result": the roller keeps one die as the result, the other is read as "the other result".</remarks>
+public sealed record RollDice(Selector Player, Quantity Count, int Faces, int IgnoreLowest = 0, Quantity Modifier = null, bool ChooseOne = false) : Effect;
 
 /// <summary>Players who can't gain life: "your opponents can't gain life this turn".</summary>
 public sealed record CantGainLife(Selector Player, Duration Duration = null, bool RestOfGame = false) : Effect;

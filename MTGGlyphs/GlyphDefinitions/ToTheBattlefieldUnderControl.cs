@@ -23,5 +23,5 @@ public class ToTheBattlefieldUnderControl : Glyph
     [Optional]
     public AttachedToHost Attached { get; set; }
     [Optional]
-    public EntersWithCounters WithCounters { get; set; }
+    public OneOf<EntersWithCounters, EntersWithNumberOfCounters> WithCounters { get; set; }
 }

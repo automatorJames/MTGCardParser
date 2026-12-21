@@ -77,7 +77,7 @@ public sealed partial class Lowerer
             ? LowerAs<Condition>(g.Ability, ctx) is { } solves and not IOpaque ? ToSolve(solves) : new FlavorAbility("to solve", new OpaqueAbility(ctx.TextOf(g.Ability), "ToSolve"))
             : new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
         // "The result": what the die just rolled came up.
-        Rule<G.RollResult>((g, ctx) => new Special("LastDieRoll"));
+        Rule<G.RollResult>((g, ctx) => new Special(g.Other == true ? "OtherDieRoll" : "LastDieRoll"));
         Rule<G.WhereXIs>((g, ctx) => new LetVariable(LowerAs<Effect>(g.Effect, ctx), "X", LowerAs<Quantity>(g.Definition, ctx)));
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
         Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
@@ -163,7 +163,9 @@ public sealed partial class Lowerer
             new SearchLibrary(
                 g.Searcher is null ? Actor(ctx) : LowerAs<Selector>(g.Searcher.Player, ctx),
                 g.Zones.ToString(),
-                Wanted(g.Wanted, ctx),
+                g.WantedCount is { } wantedCount && Wanted(g.Wanted, ctx) is [ObjectSelector counted]
+                    ? [counted with { Count = LowerAs<Quantity>(wantedCount, ctx) }]
+                    : Wanted(g.Wanted, ctx),
                 g.Revealed,
                 g.Placement is null ? null : LowerAs<Effect>(g.Placement, ctx),
                 g.Ending is null ? null : LowerAs<Effect>(g.Ending, ctx),
@@ -172,7 +174,9 @@ public sealed partial class Lowerer
             new ObjectSelector(
                 Quantifier.Count,
                 FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.OrKind, g.Named, g.Limit]) with { Zone = new ZoneRef("Library") },
-                Count: QuantityOf(g.Quantity),
+                // ("For a number of basic land cards equal to the other result": the count is SearchLibrary's.)
+                Count: g.Quantity.GetResolvedValue() is G.Quantity quantity ? QuantityOf(quantity)
+                    : (Quantity)Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.WantedCards)),
                 UpTo: ctx.TextOf(g)?.StartsWith("up to") == true));
         Rule<G.PutFoundCards>((g, ctx) =>
         {
