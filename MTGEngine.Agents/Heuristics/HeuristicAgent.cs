@@ -49,6 +49,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets { Prompt: "Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard" } scry when scry.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == scry.Player)
                 => DecisionResponse.Of(ScryAway(state, scry)),
+            // "Untap up to two lands" (Snap untapped an untapped Island, and one land it was paid with stayed tapped): its own tapped
+            // permanents; "tap": the opponent's untapped ones.
+            ChooseTargets { Slot: null } untap when untap.Prompt.EndsWith(" to untap", StringComparison.Ordinal) || untap.Prompt.EndsWith(" to tap", StringComparison.Ordinal)
+                => DecisionResponse.Of(TapChoice(state, untap)),
             ChooseTargets { Prompt: KeywordActions.ProliferatePrompt } proliferate => DecisionResponse.Of(KeywordActions.ProliferateDefault(state, proliferate.Player, proliferate.Candidates)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
             ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
@@ -794,6 +798,17 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// five), and kept while short of them (Preordain's scry bottomed both lands with two in play, and it stayed on three);
     /// a spell it couldn't cast for a while while short of lands, and else kept.
     /// </summary>
+    /// <summary>For an untap: its own tapped permanents, lands first; for a tap: the opponent's untapped ones, the most valuable first; then whatever the minimum still needs.</summary>
+    static List<TargetRef> TapChoice(GameState state, ChooseTargets choice)
+    {
+        var untap = choice.Prompt.EndsWith(" to untap", StringComparison.Ordinal);
+        var good = choice.Candidates.Where(c => c.Object is { } id && state.Object(id) is { } obj
+                && (untap ? obj.Controller == choice.Player && obj.Tapped : obj.Controller != choice.Player && !obj.Tapped))
+            .OrderByDescending(c => state.Object(c.Object.Value) is { } obj ? (obj.Card.IsLand == untap ? 10 : 0) + obj.ManaValue : 0)
+            .Take(choice.Max).ToList();
+        return [.. good, .. choice.Candidates.Except(good).Take(Math.Max(0, choice.Min - good.Count))];
+    }
+
     static List<TargetRef> ScryAway(GameState state, ChooseTargets scry)
     {
         var me = scry.Player;
@@ -900,6 +915,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return ours && state.Object(target.Object.Value) is { } evader && Characteristics.Of(state, evader) is { IsCreature: true } fast
                 ? 1 + 2 * Math.Max(0, fast.Power) + 0.1 * worth
                 : -1 - worth;
+        // Untapping what's untapped does nothing (Snap's "untap up to two lands" took an untapped Island, and one land it was
+        // paid with stayed tapped).
+        if (purpose.Untaps && state.Object(target.Object.Value) is { Tapped: false })
+            return -0.5;
         // Its own creature that can neither attack nor block (Pacifism on Moonveil Regent): a counter or pump on it does nothing,
         // so any other creature of its own comes first.
         if (!harm && ours && state.Object(target.Object.Value) is { } held && Characteristics.Of(state, held) is { IsCreature: true } heldTraits

@@ -151,4 +151,39 @@ public sealed class EngineRoundOneThousandTwentySevenTests
         Assert.NotEmpty(again);
         Assert.All(again, x => Assert.True(MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, x)));
     }
+
+    // Batch 1027: Search cast Thoughtseize at itself, discarding its own Kalitas: "target player reveals their hand" had no
+    // intent, though that player then discards.
+    [Fact]
+    public void Thoughtseize_is_aimed_at_the_opponent()
+    {
+        var chooser = new Picks(t => t.Candidates.Take(1));
+        var game = Start(chooser);
+        Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        var seize = Put(game, Cards.Named("Thoughtseize"), P0, Zone.Hand);
+        Put(game, Cards.Named("Kalitas, Traitor of Ghet"), P0, Zone.Hand);
+        Put(game, Cards.Named("Lightning Bolt"), P1, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == seize), P0);
+
+        var prompt = chooser.Asked.First();
+        Assert.Equal(MTGEngine.Agents.Heuristics.Intent.Harm, MTGEngine.Agents.Heuristics.TargetIntent.Of(game.State, prompt).Intent);
+        var ranked = MTGEngine.Agents.Heuristics.HeuristicAgent.Rank(game.State, prompt);
+        Assert.Equal(TargetRef.Of(P1), ranked.OrderByDescending(x => x.Score).First().Target);
+        Assert.True(ranked.Single(x => x.Target == TargetRef.Of(P0)).Score < 0);
+    }
+
+    // Batch 1027: Search's Snap untapped an untapped Island and one it had tapped, so one land it paid with stayed tapped.
+    [Fact]
+    public void Bot_snap_untaps_the_lands_it_tapped()
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        var islands = Enumerable.Range(0, 4).Select(_ => Put(game, Cards.Basic("Island"), P0, Zone.Battlefield)).ToList();
+        Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        var snap = Put(game, Cards.Named("Snap"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == snap), P0);
+        Assert.Equal(2, islands.Count(x => game.State.Object(x).Tapped));
+        Settle(game);
+
+        Assert.All(islands, x => Assert.False(game.State.Object(x).Tapped));
+    }
 }

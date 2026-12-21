@@ -259,6 +259,9 @@ public static class Interpreter
             _ => null,
         },
         Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count } } => "to exile",
+        // "Untap up to two lands" (Snap): said, so a player (and the bot) knows what the choice is for.
+        Untap { Objects: ObjectSelector { Quantifier: Quantifier.Count } } => "to untap",
+        Tap { Objects: ObjectSelector { Quantifier: Quantifier.Count } } => "to tap",
         // "Each player chooses a number of lands they control equal to …, then sacrifices the rest" (Balance): what's chosen stays.
         Sequence { Steps: [ChooseEffect, var then] } when MTGRulesIR.Lowering.NodeWalker.Nodes(then).Any(x => x is ObjectSelector { Quantifier: Quantifier.Rest }) => "to keep",
         _ => null,

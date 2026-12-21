@@ -12,7 +12,7 @@ public enum Intent { Unknown, Harm, Help }
 /// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand). <paramref name="Taps"/>:
 /// the harm is tapping it, which does nothing to what's tapped already.
 /// </summary>
-public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false)
+public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false)
 {
     public static readonly TargetPurpose Unknown = new(Intent.Unknown);
 }
@@ -27,7 +27,21 @@ public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves
 public static class TargetIntent
 {
     public static TargetPurpose Of(GameState state, ChooseTargets decision) =>
-        EffectOf(state, decision) is { } effect ? Classify(effect, decision.Slot, decision.TriggerAmount) : AuraPurpose(state, decision);
+        EffectOf(state, decision) is { } effect
+            ? Classify(effect, decision.Slot, decision.TriggerAmount) is { Intent: Intent.Unknown } unknown && LaterHarms(state, decision) ? new(Intent.Harm) : Classify(effect, decision.Slot, decision.TriggerAmount)
+            : AuraPurpose(state, decision);
+
+    /// <summary>
+    /// A target player the spell's later sentences make discard or lose cards, by its binding ("target player reveals their
+    /// hand. You choose a nonland card from it. That player discards that card": Search aimed Thoughtseize at itself).
+    /// </summary>
+    static bool LaterHarms(GameState state, ChooseTargets decision)
+    {
+        if (decision.Slot is not PlayerSelector { Binding: { } binding } || decision.Source is not { } source || (state.Object(source) ?? state.LastKnownOf(source)) is not { } obj)
+            return false;
+        static bool Named(IrNode node, string binding) => node is Reference { Binding: var b } && b == binding || node is PlayerSelector { Binding: var p } && p == binding;
+        return obj.Card.Abilities.SelectMany(NodeWalker.Nodes).Any(n => n is Discard { Player: { } who } && Named(who, binding) || n is Mill { Player: { } milled } && Named(milled, binding) || n is LoseLife { Player: { } loser } && Named(loser, binding));
+    }
 
     /// <summary>
     /// An aura spell's target (the creature it will enchant): judged by what the aura's lines do to "enchanted creature"
@@ -208,7 +222,8 @@ public static class TargetIntent
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
             // "Distribute three +1/+1 counters among one, two, or three target creatures" (Biogenic Upgrade): as counters put.
             DistributeCounters spread => new(spread.Counters?.Kind is { } spreadKind && spreadKind.StartsWith('-') ? Intent.Harm : Intent.Help),
-            Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw or CantBeTargeted => new(Intent.Help),
+            Untap => new(Intent.Help, Untaps: true),
+            Regenerate or PreventDamage or GrantAbility or GainLife or Draw or CantBeTargeted => new(Intent.Help),
             // "Target player creates a Treasure token" (Prismari Command, whose Treasure Search gave its opponent), "investigates".
             CreateTokens => new(Intent.Help),
             // "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing):
