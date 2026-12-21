@@ -189,6 +189,28 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 
+    // Batch 1037: the opponent's attackers declared, the player's lean stops passed the declare attackers step, and the
+    // Mutavault couldn't be made a creature to block.
+    [Fact]
+    public void A_manland_stops_after_the_opponent_declares_attackers()
+    {
+        var wastes = corpus.Catalog.Definition("Wastes");
+        var deck = new Deck("A", Enumerable.Repeat(wastes, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        Put(game, corpus.Catalog.Definition("Mutavault"), Zone.Battlefield);
+        Put(game, wastes, Zone.Battlefield);
+        var bears = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(bears, corpus.Catalog.Definition("Grizzly Bears"), P1, P1, Zone.Hand)));
+        game.MoveToZone(bears, Zone.Battlefield, P1);
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new StepBegan(Step.DeclareAttackers, P1));
+        var policy = new MTGDuel.Server.Play.StopPolicy { Settings = MTGDuel.Server.Play.StopSettings.Default with { TheirTurn = [nameof(Step.End)] } };
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+
+        game.Emit(new AttackersDeclared(P1, [bears], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(bears, TargetRef.Of(P0))));
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
     /// <summary>Well of Knowledge and three Islands in play, in the player's own draw step or upkeep (engine round 920).</summary>
     (Game Game, MTGDuel.Server.Play.StopPolicy Policy) WithWellOfKnowledge(Step step)
     {

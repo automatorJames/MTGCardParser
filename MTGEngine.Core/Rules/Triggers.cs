@@ -1507,7 +1507,11 @@ public static class Triggers
                     Subject(trigger, colorlessSource, source, after, before) is { Fires: true } tappedForC ? tappedForC with { Subject = TargetRef.Of(colorless.Player), Bound = colorlessSource } : null,
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
                     // ("That creature": the one targeted, bound.)
-                    targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before) is { Fires: true } aimed ? aimed with { Bound = aimed.Bound ?? x.Object.Value } : null).FirstOrDefault(x => x is { Fires: true }) is { } hit
+                    // (A spell targeted on the stack isn't a permanent: Leovold's "you or a permanent you control" drew a card for each
+                    // counterspell aimed at its controller's spells; only a trigger about spells sees them.)
+                    targeted.Where(x => x.IsObject && (after.Object(x.Object.Value)?.Zone != Zone.Stack
+                            || MTGRulesIR.Lowering.NodeWalker.Nodes(trigger.Subject).Any(n => n is Term { Value: "Spell" })))
+                        .Select(x => Subject(trigger, x.Object.Value, source, after, before) is { Fires: true } aimed ? aimed with { Bound = aimed.Bound ?? x.Object.Value } : null).FirstOrDefault(x => x is { Fires: true }) is { } hit
                         ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }
                         // "Whenever a player or permanent becomes the target": a player among the targets; "that spell or ability" is
                         // the targeting one, as for a permanent.

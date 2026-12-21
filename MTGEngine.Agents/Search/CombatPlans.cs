@@ -303,6 +303,36 @@ public static class CombatPlans
             && !MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Happened>().Any()
             && Conditions.Evaluate(condition, EffectContext.Snapshot(state, r.Controller, r.Source) with { Subject = TargetRef.Of(creature.Id), Last = [TargetRef.Of(creature.Id)] }) == true);
 
+    /// <summary>
+    /// Whether attacking with these leaves the player dead to the opponent's next attack: their creatures' power through the
+    /// player's creatures still untapped (not attacking, or vigilant), each blocking the biggest attacker it can, reaches the
+    /// player's life. Search at 7 life sent both its Baleful Strix, its only fliers, at a Jace, and Griselbrand swung back for 7.
+    /// </summary>
+    public static bool DeadOnTheSwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack)
+    {
+        if (state.OpponentsOf(me).FirstOrDefault(me) is var opponent && opponent == me)
+            return false;
+        var life = state.Player(me).Life;
+        var theirs = state.Battlefield.Where(x => x.Controller == opponent).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && x.Traits.Power > 0 && !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack"))
+            .OrderByDescending(x => x.Traits.Power).ToList();
+        if (theirs.Sum(x => x.Traits.Power) < life)
+            return false;
+        var blockers = state.Battlefield.Where(x => x.Controller == me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && (!attack.Contains(x.Object.Id) || x.Traits.HasKeyword("Vigilance")) && MayBlock(state, x.Object, x.Traits))
+            .ToList();
+        var through = 0;
+        foreach (var attacker in theirs)
+        {
+            var blocker = blockers.FindIndex(b => CanBlock(state, b, attacker));
+            if (blocker >= 0)
+                blockers.RemoveAt(blocker);
+            else
+                through += attacker.Traits.Power * (attacker.Traits.HasKeyword("DoubleStrike") ? 2 : 1);
+        }
+        return through >= life;
+    }
+
     /// <summary>The most damage a blocker can deal an attacker: its power, twice with double strike; with deathtouch, enough to kill anything.</summary>
     static int BlockDamage(Characteristics blocker) =>
         blocker.Power <= 0 ? 0 : blocker.HasKeyword("Deathtouch") ? int.MaxValue - 1 : blocker.Power * (blocker.HasKeyword("DoubleStrike") ? 2 : 1);

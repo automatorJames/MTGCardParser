@@ -87,6 +87,14 @@ public sealed class StopPolicy
         // (Parallax Wave exiling the creatures that could block), whatever the stops say, when they have something to do.
         if (state.Step == Step.DeclareAttackers && state.ActivePlayer == me && !onlyPass && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
             return false;
+        // Attackers declared on the opponent's turn: the moment to make a blocker out of a land (Mutavault), whatever the stops
+        // say (the playtester's lean stops passed it, and the Mutavault couldn't block).
+        if (state.Step == Step.DeclareAttackers && state.ActivePlayer != me && state.Battlefield.Any(x => x.Attacking)
+            && decision.Options.OfType<ActivateAbility>().Any(a => state.Object(a.Source) is { } land && land.Card.IsLand && !Characteristics.Of(state, land).IsCreature
+                && Characteristics.AbilitiesOf(state, land).ElementAtOrDefault(a.Index) is MTGRulesIR.Model.ActivatedAbility { Effect: var animate }
+                && MTGRulesIR.Lowering.NodeWalker.Nodes(animate).Any(n => n is MTGRulesIR.Model.Animate { Objects: MTGRulesIR.Model.Self }
+                    || n is MTGRulesIR.Model.BecomesAspect { Aspects: var aspects } && aspects.Any(t => t.Value == "Creature"))))
+            return false;
         // An ability that can be activated only during this step ("any player may activate this ability but only during
         // their draw step", Well of Knowledge): a stop here whatever the stops say, or it could never be used.
         if (decision.Options.OfType<ActivateAbility>().Any(a => OnlyDuring(state, a)))

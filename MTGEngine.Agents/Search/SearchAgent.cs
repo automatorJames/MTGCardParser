@@ -291,6 +291,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             return plans;
         if (state.ActivePlayer == me && state.Step == Step.BeginCombat && CombatPlans.Attacks(state, me) is { Count: > 1 } attacks)
         {
+            // Not an attack that taps the blockers needed against a lethal swing back, while another plan keeps them, unless
+            // it could win now (Search sent both Baleful Strix at a Jace at 7 life against Griselbrand).
+            var theirLife = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
+            var safe = attacks.Where(a => !CombatPlans.DeadOnTheSwingBack(state, me, a)
+                || a.Sum(x => state.Object(x) is { } o ? Math.Max(0, Characteristics.Of(state, o).Power) : 0) >= theirLife).ToList();
+            if (safe.Count > 0)
+                attacks = safe;
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
         }

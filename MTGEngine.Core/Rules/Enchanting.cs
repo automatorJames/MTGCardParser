@@ -35,7 +35,10 @@ public sealed partial class Game
         }
         if (host.Zone != Zone.Battlefield)
             return true;
-        if (Keywords.ProtectedFrom(State, host, Characteristics.Of(State, host), aura) && !ProtectionExempt(aura))
+        // An aura card put onto the battlefield from a graveyard, exile or a library is no spell (Dragon Breath returned to Emrakul,
+        // the Aeons Torn, protected from colored spells): judged as the permanent it'll be.
+        var asAttached = aura.Zone is Zone.Graveyard or Zone.Exile or Zone.Library ? aura with { Zone = Zone.Battlefield } : aura;
+        if (Keywords.ProtectedFrom(State, host, Characteristics.Of(State, host), asAttached) && !ProtectionExempt(aura))
             return false;
         return MayBeAttachedTo(aura, host);
     }
