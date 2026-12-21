@@ -3,7 +3,7 @@
 namespace MTGEngine.Tests;
 
 /// <summary>"As this creature enters, choose believe or doubt", "choose mirran or phyrexian", "choose ncr or legion": a choice among the card's own words, each naming the bulleted mode that's the permanent's ability while it's the one chosen (Phenomenon Investigators, Mirrodin Besieged, Battle of Hoover Dam).</summary>
-public sealed class HeldChoiceWordTests
+public sealed class HeldOptionWordTests
 {
     [Theory]
     [InlineData(0, true)]
@@ -14,7 +14,7 @@ public sealed class HeldChoiceWordTests
         var game = Started(new HeldAgent(one: _ => pick));
         var investigators = Cast(game, Cards.Named("Phenomenon Investigators"));
         Assert.Equal(Zone.Battlefield, Where(game, investigators));
-        Assert.Equal(believe ? "Believe" : "Doubt", game.State.Object(investigators).Chosen("ChoiceWord"));
+        Assert.Equal(believe ? "Believe" : "Doubt", game.State.Object(investigators).Chosen("OptionWord"));
 
         var bear = Put(game, Bear(), 0);
         game.MoveToZone(bear, Zone.Graveyard);
