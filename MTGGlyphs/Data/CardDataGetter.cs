@@ -157,8 +157,10 @@ public class CardDataGetter : IDocumentRepository
         if (volumeCondition is not null)
             conditions.Add(volumeCondition);
 
+        // (A two-faced card whose front has no text still has a back face to read: an adventure whose creature is vanilla,
+        // Merfolk Secretkeeper // Venture Deeper, had been left out, and played as a 0/4 with no adventure.)
         if (!_includeEmptyDocuments)
-            conditions.Add("Text is not null");
+            conditions.Add("(Text is not null or Name like '% // %')");
 
         return conditions.Count > 0
             ? " where " + string.Join(" and ", conditions)

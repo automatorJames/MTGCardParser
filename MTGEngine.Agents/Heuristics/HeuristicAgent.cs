@@ -83,6 +83,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
             // "Tap or untap target creature" (Bounding Krasis): the opponent's is tapped, its own untapped; not an opponent's
             // untapped creature untapped, which does nothing.
+            // "Choose odd or even. Exile each creature with mana value of the chosen quality" (Extinction Event chose even by
+            // default, exiling its own Polukranos and Scavenging Ooze to remove three 1/1s): the parity costing the opponent most.
+            ChooseOne { Options: ["Odd", "Even"] } parity when ParitySweep(state, parity.Player) is { } best => DecisionResponse.Choose(best),
             ChooseOne { Subject: { } subject, Options: ["Tap", "Untap"] } when state.Object(subject) is { } it => DecisionResponse.Choose(it.Controller == decision.Player ? 1 : 0),
             ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
@@ -807,6 +810,20 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             .OrderByDescending(c => state.Object(c.Object.Value) is { } obj ? (obj.Card.IsLand == untap ? 10 : 0) + obj.ManaValue : 0)
             .Take(choice.Max).ToList();
         return [.. good, .. choice.Candidates.Except(good).Take(Math.Max(0, choice.Min - good.Count))];
+    }
+
+    /// <summary>
+    /// For a resolving spell or ability of the bot's that exiles or destroys every creature of the chosen parity: 0 for odd, 1
+    /// for even, whichever takes more value from the opponent than from the bot; null when nothing resolving does that.
+    /// </summary>
+    static int? ParitySweep(GameState state, PlayerId me)
+    {
+        if (state.Stack.LastOrDefault(x => x.Controller == me) is not { } item
+            || !item.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is Destroy or Exile && MTGRulesIR.Lowering.NodeWalker.Nodes(n).Any(m => m is OfChosen { Characteristic: "OfTheChosenQuality" })))
+            return null;
+        double Swing(bool even) => state.Battlefield.Where(x => !x.PhasedOut && Characteristics.Of(state, x).IsCreature && (x.ManaValue % 2 == 0) == even)
+            .Sum(x => (x.Controller == me ? -1 : 1) * (1 + 0.5 * x.ManaValue + Math.Max(0, Characteristics.Of(state, x).Power)));
+        return Swing(false) >= Swing(true) ? 0 : 1;
     }
 
     static List<TargetRef> ScryAway(GameState state, ChooseTargets scry)

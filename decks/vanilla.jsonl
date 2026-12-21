@@ -1,5 +1,6 @@
 {"Name":"Aegis Turtle","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Turtle","Power":"0","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Ageless Guardian","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Spirit,Soldier","Power":"1","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Alaborn Trooper","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{W}","Subtypes":"Human,Soldier","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Alpha Myr","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{2}","Subtypes":"Myr","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Alpha Tyrranax","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}{G}","Subtypes":"Dinosaur,Beast","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Alpine Grizzly","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Bear","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
@@ -9,6 +10,7 @@
 {"Name":"Ancient Crab","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}{U}","Subtypes":"Crab","Power":"1","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Armored Cancrix","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{U}","Subtypes":"Crab","Power":"2","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Armored Warhorse","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}{W}","Subtypes":"Horse","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Armored Whirl Turtle","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{U}","Subtypes":"Turtle","Power":"0","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Armored Wolf-Rider","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}{W}","Subtypes":"Elf,Knight","Power":"4","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Axebane Beast","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Beast","Power":"3","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Axebane Stag","Types":"Creature","Lines":[],"Info":{"ManaCost":"{6}{G}","Subtypes":"Elk","Power":"6","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
@@ -16,18 +18,20 @@
 {"Name":"Balduvian Barbarians","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}{R}","Subtypes":"Human,Barbarian","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Balduvian Bears","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Bear","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Bane Alley Blackguard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Human,Rogue","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Barbarian Horde","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Human,Barbarian,Soldier","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Barbary Apes","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Ape","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Barbtooth Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{5}{G}","Subtypes":"Wurm","Power":"6","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Barktooth Warbeard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}{R}{R}","Supertypes":"Legendary","Subtypes":"Human,Warrior","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Barony Vampire","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Vampire","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Bastion Enforcer","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{W}","Subtypes":"Dwarf,Soldier","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Bear Cub","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Bear","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Beluna's Gatekeeper // Entry Denied","Types":"Creature","Lines":[],"Info":{"ManaCost":"{5}{U}","Subtypes":"Giant,Soldier","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Besotted Knight // Betroth the Beast","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Human,Knight","Power":"3","Toughness":"3","Keywords":["Role token"]},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Black Widow, Natasha Romanoff","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Supertypes":"Legendary","Subtypes":"Human,Assassin,Hero","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Blade of the Sixth Pride","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Cat,Rebel","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Blanchwood Treefolk","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Treefolk","Power":"4","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Blind Phantasm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{U}","Subtypes":"Illusion","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Bogstomper","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}{B}","Subtypes":"Beast","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Bonebreaker Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}","Subtypes":"Giant","Power":"4","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Border Guard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{W}","Subtypes":"Human,Soldier","Power":"1","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Borderland Minotaur","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Minotaur,Warrior","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Bronze Sable","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{2}","Subtypes":"Sable","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Broodhunter Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Wurm","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
@@ -36,10 +40,10 @@
 {"Name":"Canal Monitor","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Lizard","Power":"5","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Canopy Gorger","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}{G}","Subtypes":"Wurm","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Canyon Minotaur","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Minotaur,Warrior","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Capital Guard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Human,Soldier","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Catacomb Crocodile","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Crocodile","Power":"3","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Catacomb Slug","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Slug","Power":"2","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Centaur Courser","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Centaur,Warrior","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Cheeky House-Mouse // Squeak By","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Mouse","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Cliffhaven Sell-Sword","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Kor,Warrior","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Cobblebrute","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Elemental","Power":"5","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Colossapede","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Insect","Power":"5","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
@@ -52,11 +56,13 @@
 {"Name":"Crimson Kobolds","Types":"Creature","Lines":[],"Info":{"ManaCost":"{0}","Subtypes":"Kobold","Power":"0","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Crookshank Kobolds","Types":"Creature","Lines":[],"Info":{"ManaCost":"{0}","Subtypes":"Kobold","Power":"0","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Curio Vendor","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Vedalken","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Curious Pair // Treats to Share","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Human,Peasant","Power":"1","Toughness":"3","Keywords":["Food"]},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Cyclops of One-Eyed Pass","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Cyclops","Power":"5","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Cylian Elf","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Elf,Scout","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Dakmor Scorpion","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Scorpion","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Defense Force Aggressor","Types":"Creature","Lines":[],"Info":{"ManaCost":"{R}","Subtypes":"Klingon,Warrior","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Defiant Khenra","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Jackal,Warrior","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Devilthorn Fox","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Fox","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Devoted Hero","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Elf,Soldier","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Douser of Lights","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Horror","Power":"4","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Dreg Reaver","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Zombie,Beast","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Dromoka Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Warrior","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
@@ -70,7 +76,6 @@
 {"Name":"Elite Vanguard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Human,Soldier","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Elvish Ranger","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Elf,Ranger","Power":"4","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Elvish Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}{G}","Subtypes":"Elf,Warrior","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Embereth Shieldbreaker // Battle Display","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Human,Knight","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Enormous Baloth","Types":"Creature","Lines":[],"Info":{"ManaCost":"{6}{G}","Subtypes":"Beast","Power":"7","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Expedition Envoy","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Human,Scout,Ally","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Falkenrath Reaver","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Vampire","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
@@ -79,18 +84,19 @@
 {"Name":"Femeref Scouts","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{W}","Subtypes":"Human,Scout","Power":"1","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Feral Krushok","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Beast","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Feral Maaka","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Cat","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Ferocious Zheng","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}{G}","Subtypes":"Cat,Beast","Power":"4","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Field Creeper","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{2}","Subtypes":"Scarecrow","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Fire Elemental","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}{R}","Subtypes":"Elemental","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Flameborn Viron","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}{R}","Subtypes":"Phyrexian,Insect","Power":"6","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Fomori Nomad","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}","Subtypes":"Nomad,Giant","Power":"4","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Foot Soldiers","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Human,Soldier","Power":"2","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Forest Bear","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Bear","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Fortress Crab","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{U}","Subtypes":"Crab","Power":"1","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Frenzied Raptor","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Dinosaur","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Fresh Volunteers","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Rebel","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Frost Ogre","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}{R}","Subtypes":"Ogre,Warrior","Power":"5","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Fugitive Wizard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Human,Wizard","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Fusion Elemental","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}{U}{B}{R}{G}","Subtypes":"Elemental","Power":"8","Toughness":"8"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Garenbrig Carver // Shield's Might","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Human,Warrior","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Garruk's Gorehorn","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Beast","Power":"7","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Giant Cockroach","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}","Subtypes":"Insect","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Giant Octopus","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{U}","Subtypes":"Octopus","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
@@ -101,9 +107,12 @@
 {"Name":"Glory Seeker","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Soldier","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Gnarled Mass","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}{G}","Subtypes":"Spirit","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Goblin Assailant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Goblin,Warrior","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Goblin Bully","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Goblin","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Goblin Cavaliers","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Goblin","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Goblin Hero","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Goblin","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Goblin Piker","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Goblin,Warrior","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Goblin Roughrider","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Goblin,Knight","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Golden Bear","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Bear","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Golgari Longlegs","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B/G}{B/G}","Subtypes":"Insect","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Gore Swine","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Boar","Power":"4","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Gorilla Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Ape,Warrior","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
@@ -114,11 +123,13 @@
 {"Name":"Grizzled Outrider","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Elf,Warrior","Power":"5","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Grizzly Bears","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Bear","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Gutter Skulk","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Zombie,Rat","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Happy Hogan, Dauntless Driver","Types":"Creature","Lines":[],"Info":{"ManaCost":"{R}","Supertypes":"Legendary","Subtypes":"Human,Pilot","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Harrier Naga","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Snake,Warrior","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Headless Horseman","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Zombie,Knight","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Headwater Sentries","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{U}","Subtypes":"Merfolk,Warrior","Power":"2","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Hexplate Golem","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{7}","Subtypes":"Golem","Power":"5","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Highborn Vampire","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}","Subtypes":"Vampire,Warrior","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Highland Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Giant","Power":"3","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Hill Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Giant","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Hollowhenge Beast","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}{G}","Subtypes":"Beast","Power":"5","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Horned Turtle","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{U}","Subtypes":"Turtle","Power":"1","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
@@ -127,6 +138,7 @@
 {"Name":"Hyena Pack","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Hyena","Power":"3","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Imperial Outrider","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Human,Knight","Power":"1","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Incurable Ogre","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Ogre,Mutant","Power":"5","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Independent Troops","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Human,Soldier","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Indomitable Ancients","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{W}{W}","Subtypes":"Treefolk,Warrior","Power":"2","Toughness":"10"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Ironclad Krovod","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Beast","Power":"2","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Ironroot Treefolk","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Treefolk","Power":"3","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
@@ -149,11 +161,14 @@
 {"Name":"Kobolds of Kher Keep","Types":"Creature","Lines":[],"Info":{"ManaCost":"{0}","Subtypes":"Kobold","Power":"0","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Kraken Hatchling","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Kraken","Power":"0","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Krovikan Scoundrel","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Human,Rogue","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Kyoshi Warrior Guard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Warrior,Ally","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Lady Orca","Types":"Creature","Lines":[],"Info":{"ManaCost":"{5}{B}{R}","Supertypes":"Legendary","Subtypes":"Demon","Power":"7","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Lagac Lizard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Lizard","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Lathnu Sailback","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}","Subtypes":"Lizard","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Lazotep Behemoth","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Zombie,Hippo","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Leatherback Baloth","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}{G}{G}","Subtypes":"Beast","Power":"4","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Leopard-Spotted Jiao","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Beast","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Lizard Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Lizard,Warrior","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Loamdragger Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R/G}{R/G}{R/G}","Subtypes":"Giant,Warrior","Power":"7","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Looming Altisaur","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Dinosaur","Power":"1","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Lowland Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Giant","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
@@ -164,14 +179,15 @@
 {"Name":"Maritime Guard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Merfolk,Soldier","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Mass of Ghouls","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}{B}","Subtypes":"Zombie,Warrior","Power":"5","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Memnite","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{0}","Subtypes":"Construct","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Merfolk Secretkeeper // Venture Deeper","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Merfolk,Wizard","Power":"0","Toughness":"4","Keywords":["Mill"]},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Meng Huo's Horde","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Human,Soldier","Power":"4","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Merfolk of the Pearl Trident","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Merfolk","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Metallic Sliver","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{1}","Subtypes":"Sliver","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Minecart Daredevil // Ride the Rails","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Dwarf,Knight","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Minotaur Abomination","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}{B}","Subtypes":"Zombie,Minotaur","Power":"4","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Minotaur Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Minotaur,Warrior","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Mons's Goblin Raiders","Types":"Creature","Lines":[],"Info":{"ManaCost":"{R}","Subtypes":"Goblin","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Moriok Reaver","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Human,Warrior","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Moss Monster","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}{G}","Subtypes":"Elemental","Power":"3","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Muck Rats","Types":"Creature","Lines":[],"Info":{"ManaCost":"{B}","Subtypes":"Rat","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Murasa Brute","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Troll,Warrior","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Naga Eternal","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{U}","Subtypes":"Zombie,Snake","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Nema Siltlurker","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Lizard","Power":"3","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
@@ -185,7 +201,9 @@
 {"Name":"Nyxborn Marauder","Types":"Enchantment,Creature","Lines":[],"Info":{"ManaCost":"{2}{B}{B}","Subtypes":"Minotaur","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Nyxborn Seaguard","Types":"Enchantment,Creature","Lines":[],"Info":{"ManaCost":"{2}{U}{U}","Subtypes":"Merfolk,Soldier","Power":"2","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Obsianus Golem","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{6}","Subtypes":"Golem","Power":"4","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Obsidian Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}","Subtypes":"Giant","Power":"4","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Ogre Resister","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Ogre","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Ogre Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Ogre,Warrior","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Old Ghastbark","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G/W}{G/W}","Subtypes":"Treefolk,Warrior","Power":"3","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Omega Myr","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{2}","Subtypes":"Myr","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Onakke Ogre","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}","Subtypes":"Ogre,Warrior","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
@@ -202,6 +220,7 @@
 {"Name":"Phyrexian Walker","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{0}","Subtypes":"Phyrexian,Construct","Power":"0","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Pillarfield Ox","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Ox","Power":"2","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Plated Seastrider","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}{U}","Subtypes":"Beast","Power":"1","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Plated Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Wurm","Power":"4","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Prakhata Club Security","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}","Subtypes":"Aetherborn,Warrior","Power":"3","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Primordial Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}{G}","Subtypes":"Wurm","Power":"7","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Prizefighter Construct","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{5}","Subtypes":"Construct","Power":"6","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
@@ -225,6 +244,7 @@
 {"Name":"Rotted Hystrix","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Phyrexian,Beast","Power":"3","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Rotting Fensnake","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}","Subtypes":"Zombie,Snake","Power":"5","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Rotting Mastodon","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Subtypes":"Zombie,Elephant","Power":"2","Toughness":"8"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Rowan Treefolk","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Treefolk","Power":"3","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Ruination Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}{G}","Subtypes":"Wurm","Power":"7","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Rumbling Baloth","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}{G}","Subtypes":"Beast","Power":"4","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Runeclaw Bear","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Bear","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
@@ -238,27 +258,36 @@
 {"Name":"Scoria Elemental","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{R}","Subtypes":"Elemental","Power":"6","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Seagraf Skaab","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Zombie","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Shatterskull Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Giant,Warrior","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Shepherd of the Flock // Usher to Safety","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Peasant","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Shorecomber Crab","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Crab","Power":"0","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Shrine Keeper","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}{W}","Subtypes":"Human,Cleric","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Shu Elite Infantry","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Human,Soldier","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Shu Foot Soldiers","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{W}","Subtypes":"Human,Soldier","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Siege Mastodon","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{W}","Subtypes":"Elephant","Power":"3","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Silent Artisan","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}{W}","Subtypes":"Giant","Power":"3","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Silverback Ape","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}{G}","Subtypes":"Ape","Power":"5","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Silvercoat Lion","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Cat","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Silverflame Squire // On Alert","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Soldier","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Sir Shandlar of Eberyn","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}{W}","Supertypes":"Legendary","Subtypes":"Human,Knight","Power":"4","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Sivitri Scarzam","Types":"Creature","Lines":[],"Info":{"ManaCost":"{5}{U}{B}","Supertypes":"Legendary","Subtypes":"Human","Power":"6","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Skeletal Crocodile","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}","Subtypes":"Crocodile,Skeleton","Power":"5","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Skeletal Snake","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Snake,Skeleton","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Sliver Construct","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{3}","Subtypes":"Sliver,Construct","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Southern Elephant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Elephant","Power":"3","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Spined Karok","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}","Subtypes":"Crocodile","Power":"2","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Spined Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}","Subtypes":"Wurm","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Squire","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Soldier","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Starfleet Crew","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Officer","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Staunch Shieldmate","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Dwarf,Soldier","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Sticker sheet","Types":"Stickers","Lines":[],"Info":{},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Stone Golem","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{5}","Subtypes":"Golem","Power":"4","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Stonework Puma","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{3}","Subtypes":"Cat,Ally","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Straw Soldiers","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Scarecrow,Soldier","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Streetbreaker Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}{G}","Subtypes":"Wurm","Power":"6","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Summit Prowler","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{R}{R}","Subtypes":"Yeti","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Sundial, Dawn Tyrant","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Supertypes":"Legendary","Subtypes":"Construct","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Swab Goblin","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Goblin,Pirate","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Swordwise Centaur","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}{G}","Subtypes":"Centaur,Warrior","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Sworn Guardian","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Merfolk,Warrior","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Talas Merchant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Human,Pirate","Power":"1","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Tasseled Dromedary","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Camel","Power":"0","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Terrain Elemental","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Elemental","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Terrian, World Tyrant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{G}{G}{G}","Supertypes":"Legendary","Subtypes":"Dinosaur,Ooze","Power":"9","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
@@ -272,36 +301,44 @@
 {"Name":"Tor Giant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Giant","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Torsten Von Ursus","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}{G}{W}","Supertypes":"Legendary","Subtypes":"Human,Soldier","Power":"5","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Trained Armodon","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}{G}","Subtypes":"Elephant","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Trained Jackal","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}","Subtypes":"Jackal","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Trained Orgg","Types":"Creature","Lines":[],"Info":{"ManaCost":"{6}{R}","Subtypes":"Orgg","Power":"6","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Traveling Philosopher","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{W}","Subtypes":"Human,Advisor","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Treetop Warden","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{G}","Subtypes":"Elf,Warrior","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Triton Shorethief","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Merfolk,Rogue","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Tuinvale Treefolk // Oaken Boon","Types":"Creature","Lines":[],"Info":{"ManaCost":"{5}{G}","Subtypes":"Treefolk,Druid","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Trokin High Guard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{W}","Subtypes":"Human,Knight","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Tusked Colossodon","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}{G}","Subtypes":"Beast","Power":"6","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Tyrox, Saurid Tyrant","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Supertypes":"Legendary","Subtypes":"Dinosaur,Warrior","Power":"4","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Undead Minotaur","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Zombie,Minotaur","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Valiant Guard","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Human,Soldier","Power":"0","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Vampire Noble","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Vampire,Noble","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
-{"Name":"Vantress Transmuter // Croaking Curse","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{U}","Subtypes":"Human,Wizard","Power":"3","Toughness":"4","Keywords":["Role token"]},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Vastwood Gorger","Types":"Creature","Lines":[],"Info":{"ManaCost":"{5}{G}","Subtypes":"Wurm","Power":"5","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Venser's Sliver","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{5}","Subtypes":"Sliver","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Viashino Warrior","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Lizard,Warrior","Power":"4","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Vizzerdrix","Types":"Creature","Lines":[],"Info":{"ManaCost":"{6}{U}","Subtypes":"Rabbit,Beast","Power":"6","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Vodalian Soldiers","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Merfolk,Soldier","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Volunteer Militia","Types":"Creature","Lines":[],"Info":{"ManaCost":"{W}","Subtypes":"Human,Soldier","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Vorstclaw","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{G}{G}","Subtypes":"Elemental,Horror","Power":"7","Toughness":"7"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Walking Corpse","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Zombie","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wandering Ones","Types":"Creature","Lines":[],"Info":{"ManaCost":"{U}","Subtypes":"Spirit","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wandering Tombshell","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}","Subtypes":"Zombie,Turtle","Power":"1","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Warpath Ghoul","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Zombie","Power":"3","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Warship Flight Crew","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{R}","Subtypes":"Klingon,Pilot","Power":"2","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Warship Scout","Types":"Creature","Lines":[],"Info":{"ManaCost":"{R}","Subtypes":"Human,Scout","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Watchwolf","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}{W}","Subtypes":"Wolf","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Water Elemental","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{U}{U}","Subtypes":"Elemental","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Wei Infantry","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{B}","Subtypes":"Human,Soldier","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wetland Sambar","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Elk","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Whiptail Wurm","Types":"Creature","Lines":[],"Info":{"ManaCost":"{6}{G}","Subtypes":"Wurm","Power":"8","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wicker Witch","Types":"Artifact,Creature","Lines":[],"Info":{"ManaCost":"{3}","Subtypes":"Scarecrow","Power":"3","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wild Ceratok","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{G}","Subtypes":"Rhino","Power":"4","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wild Jhovall","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{R}","Subtypes":"Cat","Power":"3","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Willow Elf","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}","Subtypes":"Elf","Power":"1","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Wishcoin Crab","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{U}","Subtypes":"Crab","Power":"2","Toughness":"5"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Witch's Familiar","Types":"Creature","Lines":[],"Info":{"ManaCost":"{2}{B}","Subtypes":"Frog","Power":"2","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Woodland Druid","Types":"Creature","Lines":[],"Info":{"ManaCost":"{G}","Subtypes":"Human,Druid","Power":"1","Toughness":"2"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Woolly Thoctar","Types":"Creature","Lines":[],"Info":{"ManaCost":"{R}{G}{W}","Subtypes":"Beast","Power":"5","Toughness":"4"},"FullyLowered":true,"EngineClosed":true}
+{"Name":"Wu Infantry","Types":"Creature","Lines":[],"Info":{"ManaCost":"{1}{U}","Subtypes":"Human,Soldier","Power":"2","Toughness":"1"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Yargle and Multani","Types":"Creature","Lines":[],"Info":{"ManaCost":"{3}{B}{B}{G}","Supertypes":"Legendary","Subtypes":"Frog,Spirit,Elemental","Power":"18","Toughness":"6"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Yargle, Glutton of Urborg","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{B}","Supertypes":"Legendary","Subtypes":"Frog,Spirit","Power":"9","Toughness":"3"},"FullyLowered":true,"EngineClosed":true}
 {"Name":"Yargle, Goliath of Otaria","Types":"Creature","Lines":[],"Info":{"ManaCost":"{4}{U}","Supertypes":"Legendary","Subtypes":"Frog,Spirit","Power":"3","Toughness":"9"},"FullyLowered":true,"EngineClosed":true}

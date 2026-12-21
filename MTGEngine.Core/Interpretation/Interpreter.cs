@@ -455,6 +455,33 @@ public static class Interpreter
             case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough } lasting:
                 return Execute(lasting.Effect, ctx);
 
+            // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
+            // Tell): each chooses in turn order from the active player (101.4), and the cards chosen enter together, after every
+            // choice (the opponent's had entered before the caster chose, who saw it first).
+            case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent }, Effect: PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent }, Effect: ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter.Zone.Zone: "Hand" } fromHand, To.Zone: "Battlefield", Tapped: false } } } showAndTell
+                when Resolver.Players(showAndTell.Chooser, ctx) is { Count: > 1 } showing:
+            {
+                var order = state.TurnOrderFrom(state.ActivePlayer).ToList();
+                var chosen = new List<(PlayerId Player, ObjectId Card)>();
+                foreach (var player in showing.OrderBy(order.IndexOf))
+                {
+                    var mine = ctx with { Controller = player, Acting = player, Last = [TargetRef.Of(player)] };
+                    var candidates = Resolver.Objects(fromHand with { Quantifier = Quantifier.All }, mine).Select(TargetRef.Of).ToImmutableList();
+                    var asked = $"You may: {Said(showAndTell, showAndTell.Effect)}";
+                    var yes = candidates.Count > 0 && game.Decide(new YesNo(player, asked)).Yes;
+                    game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no", asked));
+                    if (!yes)
+                        continue;
+                    var picked = game.Decide(new ChooseTargets(player, "Choose 1 to put onto the battlefield", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
+                    if (picked.Object is { } card)
+                        chosen.Add((player, card));
+                }
+                foreach (var (player, card) in chosen)
+                    if (game.State.Object(card) is { Zone: Zone.Hand })
+                        game.MoveToZone(card, Zone.Battlefield, player);
+                return ctx with { Affected = [.. chosen.Select(x => TargetRef.Of(x.Card))] };
+            }
+
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } eachMay when Resolver.Players(eachMay.Chooser, ctx) is { Count: > 1 } mayPlayers:
             {
                 foreach (var player in mayPlayers)
