@@ -134,4 +134,40 @@ public sealed class EngineRoundOneThousandThirtyThreeTests
         Assert.Equal(P1, game.State.Object(enforcer).Controller);
         Assert.Equal(Zone.Battlefield, game.State.Object(gearhulk).Zone);
     }
+
+    // Batch 1033: Search activated Cursed Scroll all game naming the opponent's creatures (never in its hand), even with
+    // Covetous Dragon its only card; and with an empty hand it activated two Scrolls, Ancient Tomb hurting it for nothing.
+    [Fact]
+    public void Bot_names_a_card_in_its_own_hand_for_cursed_scroll()
+    {
+        var game = Start();
+        var scroll = Put(game, Cards.Named("Cursed Scroll"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        Put(game, Cards.Named("Covetous Dragon"), P0, Zone.Hand);
+        var options = Choices.Options("CardName", P0, EffectContext.Snapshot(game.State, P0, scroll), null);
+        var bot = new MTGEngine.Agents.Heuristics.HeuristicAgent(1);
+
+        var named = bot.Decide(game.State, new ChooseOne(P0, "Name a card", options) { NamingFor = scroll, AnyName = "CardName" }).Index;
+
+        Assert.Equal("Covetous Dragon", options[named]);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Cursed_scroll_with_an_empty_hand_is_pointless(bool held, bool pointless)
+    {
+        var game = Start();
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var scroll = Put(game, Cards.Named("Cursed Scroll"), P0, Zone.Battlefield);
+        foreach (var id in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(id, Zone.Library);
+        if (held)
+            Put(game, Cards.Named("Covetous Dragon"), P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        var activate = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == scroll);
+
+        Assert.Equal(pointless, MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, activate));
+    }
 }

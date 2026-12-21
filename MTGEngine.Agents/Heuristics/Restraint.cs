@@ -712,6 +712,11 @@ public static class Restraint
     static int ManaOf(ActivatedAbility ability) =>
         ability.Costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
 
+    /// <summary>Whether the effect chooses a card name and reveals a card from its controller's own hand for it (Cursed Scroll).</summary>
+    public static bool RevealsOwnHandForName(Effect effect) =>
+        effect is Sequence { Steps: var steps } && steps.Any(s => s is ChooseEffect { Kinds: { } kinds } && kinds.Any(k => k?.EndsWith("CardName") == true))
+        && steps.Any(s => s is Reveal { What: ObjectSelector { Filter.Zone: { Zone: "Hand", Owner: PlayerSelector { Kind: PlayerKind.You } } } });
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)
@@ -722,6 +727,10 @@ public static class Restraint
         var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
         if (ability?.Effect is not { } effect)
             return false;
+        // "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, …" (Cursed Scroll)
+        // with an empty hand: nothing to reveal, nothing done (Search activated two Scrolls with Ancient Tomb at 7 life).
+        if (RevealsOwnHandForName(effect) && state.Player(me).Hand.Count == 0)
+            return true;
         // Life it hasn't got: a cost of 4 life at 4 or less loses the game (Adanto Vanguard's indestructibility bought at 12,
         // 8 and 4 life).
         if (ability.Costs.SelectMany(NodeWalker.Nodes).OfType<PayLife>().Sum(c => c.Amount is Fixed { Value: var paid } ? paid : 0) is > 0 and var life

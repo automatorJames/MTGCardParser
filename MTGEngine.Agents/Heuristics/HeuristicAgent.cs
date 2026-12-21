@@ -1031,6 +1031,14 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         int? Index(string name) => options.IndexOf(name) is var i and >= 0 ? i : null;
         // A split or two-faced card is named by a face ("Fire", not "Fire // Ice"): the first of its names offered.
         int? IndexOf(CardDefinition card) => FaceNames(card).Select(Index).FirstOrDefault(i => i is not null);
+        // "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, …" (Cursed Scroll):
+        // the name most of its own hand has (Search named the opponent's Eldrazi Skyspawner with Covetous Dragon its only card).
+        if (choose.NamingFor is { } scroll && (state.Object(scroll) ?? state.LastKnownOf(scroll)) is { } scrollObj
+            && Characteristics.AbilitiesOf(state, scrollObj).Select(a => a switch { ActivatedAbility x => x.Effect, ZoneAbility z => z.Ability?.Effect, _ => null })
+                .Any(e => e is not null && Restraint.RevealsOwnHandForName(e))
+            && state.Player(me).Hand.Select(state.Object).Where(x => x is not null).GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count())
+                .Select(g => IndexOf(g.First().Card)).FirstOrDefault(i => i is not null) is { } fromHand)
+            return fromHand;
         var target = state.Stack.Count > 0 && state.Stack[^1].Targets.FirstOrDefault(x => x.IsPlayer) is { IsPlayer: true } aimed
             ? aimed.Player.Value : state.OpponentsOf(me).FirstOrDefault(me);
         if (target == me)
