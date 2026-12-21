@@ -433,9 +433,16 @@ public static class KeywordAbilities
                     new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With: [new SharesCharacteristic("CreatureType", new Self())], Zone: new ZoneRef(nameof(Zone.Hand), You)))))))]));
                 break;
             // Devour N: as this creature enters, you may sacrifice any number of creatures; it enters with N +1/+1 counters for each.
+            // "Devour food 3", "devour artifact 1", "devour land 3": that kind instead of creatures.
             case "Devour" when keyword.Amount is Fixed:
+                var devoured = keyword.Parameter switch
+                {
+                    "Food" => new Term("Food", "CreatureType"),
+                    "Artifact" or "Land" => new Term(keyword.Parameter, "CardType"),
+                    _ => new Term("Creature", "CardType"),
+                };
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [
-                    new Sacrifice(You, new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)), new Special("AnyNumber"), UpTo: true, Other: true)),
+                    new Sacrifice(You, new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [devoured], Controller: new Controlled(You)), new Special("AnyNumber"), UpTo: true, Other: true)),
                     new PutCounters(null, new CounterSpec("+1/+1", new Product(new Fixed(amount), new Special("ThatMany"))))]));
                 break;
             // Tribute N: as this creature enters, an opponent of your choice may put N +1/+1 counters on it ("if tribute wasn't paid, …" reads the choice).
