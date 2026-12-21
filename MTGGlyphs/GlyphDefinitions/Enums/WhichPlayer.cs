@@ -48,5 +48,9 @@ public enum WhichPlayer
 
     // "Enchanted opponent creates a clue token" (an aura with enchant opponent): the player it's on.
     [RegexPattern("enchanted player", "enchanted opponent")]
-    EnchantedPlayer
+    EnchantedPlayer,
+
+    // "The player to your right gains control of this artifact": in a two-player game, the opponent on either side.
+    [RegexPattern("the player to your right", "the player to your left", "the opponent to your right", "the opponent to your left")]
+    PlayerBesideYou
 }
