@@ -825,4 +825,79 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.Equal(Zone.Hand, game.State.Object(ritual).Zone);
     }
+
+    // Batch 1024: Preordain's scry put both lands on the bottom with 2 lands in play, 1 in hand and 4-mana spells to cast.
+    [Fact]
+    public void Bot_scry_keeps_a_land_while_short_of_lands()
+    {
+        var game = Start();
+        Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Island"), P0, Zone.Hand);
+        Put(game, Cards.Named("Hydroid Krasis"), P0, Zone.Hand);
+        Put(game, Cards.Named("Serra Angel"), P0, Zone.Hand);
+        var land = Put(game, Cards.Basic("Island"), P0, Zone.Library);
+        var spell = Put(game, Cards.Named("Serra Angel"), P0, Zone.Library);
+        var bot = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
+        var prompt = new ChooseTargets(P0, "Scry: cards to put on the bottom", [TargetRef.Of(land), TargetRef.Of(spell)], 0, 2);
+        var bottom = bot.Decide(game.State, prompt).Targets ?? [];
+
+        Assert.DoesNotContain(TargetRef.Of(land), bottom);
+
+        // With lands enough (six in play) a land is bottomed, and the spell kept.
+        for (var n = 0; n < 4; n++)
+            Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        bottom = bot.Decide(game.State, prompt).Targets ?? [];
+        Assert.Contains(TargetRef.Of(land), bottom);
+        Assert.DoesNotContain(TargetRef.Of(spell), bottom);
+    }
+
+    // Batch 1024: with Sneak Attack out, Search's Ponder put Scalding Tarn on top of Emrakul and then shuffled all three away.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Bot_ponder_keeps_emrakul_on_top_with_sneak_attack(bool sneak)
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        for (var n = 0; n < 5; n++)
+            Put(game, Cards.Named("Volcanic Island"), P0, Zone.Battlefield);
+        if (sneak)
+            Put(game, Cards.Named("Sneak Attack"), P0, Zone.Battlefield);
+        ObjectId OnTop(CardDefinition card)
+        {
+            var id = Put(game, card, P0, Zone.Hand);
+            game.MoveToZone(id, Zone.Library, position: 0);
+            return id;
+        }
+        var emrakul = OnTop(Cards.Named("Emrakul, the Aeons Torn"));
+        OnTop(Cards.Basic("Island"));
+        OnTop(Cards.Basic("Island"));
+        // (Emrakul third from the top.)
+        var ponder = Put(game, Cards.Named("Ponder"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == ponder), P0);
+        game.ResolveStack();
+
+        // Drawn by Ponder itself, with Sneak Attack; without it, a land while short of none is still drawn over an uncastable Emrakul.
+        Assert.Equal(sneak ? Zone.Hand : Zone.Library, game.State.Object(emrakul).Zone);
+    }
+
+    // Batch 1024: Search held Emrakul with Sneak Attack and an untapped Mountain through its own main phase.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Bot_sneaks_emrakul_in_on_its_turn(bool search)
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var sneak = Put(game, Cards.Named("Sneak Attack"), P0, Zone.Battlefield);
+        var emrakul = Put(game, Cards.Named("Emrakul, the Aeons Torn"), P0, Zone.Hand);
+        var searcher = new MTGEngine.Agents.Search.SearchAgent(new MTGEngine.Agents.Heuristics.HeuristicAgent(0), new MTGEngine.Agents.Search.SearchOptions(Rollouts: 8, Seed: 1, Parallelism: 1));
+        var heuristic = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
+        var actions = game.LegalActions(P0);
+        Assert.Contains(actions, x => x is ActivateAbility { Source: var s } && s == sneak);
+        var prompt = new ChooseAction(P0, actions);
+        var chosen = actions[(search ? searcher.Decide(game, prompt) : heuristic.Decide(game.State, prompt)).Index];
+
+        Assert.True(chosen is ActivateAbility { Source: var source } && source == sneak, $"chose {chosen}");
+    }
 }

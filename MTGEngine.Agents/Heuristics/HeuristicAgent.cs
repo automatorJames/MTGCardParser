@@ -47,6 +47,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
+            ChooseTargets { Prompt: "Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard" } scry when scry.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == scry.Player)
+                => DecisionResponse.Of(ScryAway(state, scry)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
             ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
@@ -64,6 +66,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // A sacrifice to copy the resolving spell when the copy would have nothing to aim at (Chain of Vapor with no
             // nonland permanent left).
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
+            // "You may shuffle" after looking at the top cards and putting them back (Ponder): not with a card it wants on top
+            // (Search shuffled away Emrakul and Griselbrand with Sneak Attack out).
+            YesNo shuffle when shuffle.Prompt.Contains("you may shuffle", StringComparison.OrdinalIgnoreCase) && state.Player(decision.Player).Library is { Count: > 0 } library
+                => new DecisionResponse(Yes: DrawValue(state, decision.Player, state.Object(library[0]).Card) < 1),
             // Torment of Scarabs: at comfortable life with no redundant land to discard, take 3 life rather than sacrifice a creature.
             YesNo pay when pay.Prompt.StartsWith("Pay ", StringComparison.OrdinalIgnoreCase) && PreferLifeOverTorment(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
@@ -77,6 +83,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
+            // Cards put back on top in any order (Ponder): the one it most wants to draw first.
+            ChooseOne top when top.Prompt is "Choose the card to put on top of the library" or "Choose the card to put under that one" && top.Options.Count > 0
+                && LibraryTopByName(state, top.Player, top.Options) is { } cards => DecisionResponse.Choose(Enumerable.Range(0, cards.Count).MaxBy(i => DrawValue(state, top.Player, cards[i]))),
             // "Choose a creature type" (Distant Melody, a lord, Cavern of Souls): its own most common, not one at random (Zombie
             // named with ten Elves out, drawing nothing).
             ChooseOne kind when kind.Prompt == Choices.Prompt("CreatureType") && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
@@ -294,6 +303,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var opponentsSpellOnTop = state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell } top && top.Controller != me;
         var attacking = state.Step is Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking);
         var sorceryOnly = ability is LoyaltyAbility;
+        // "Put a creature card from your hand onto the battlefield" (Sneak Attack, Elvish Piper) with a creature card in hand
+        // that costs more than the ability: on its own main phase before combat, so a hasty one attacks (Search held Emrakul
+        // and Griselbrand with Sneak Attack and red mana open, and died).
+        if (CheatsInCreature(state, me, a, ability))
+            return mainPhase && state.Step == Step.Main1;
         return CardRoles.OfAbility(ability) switch
         {
             Role.CardFlow when sorceryOnly || CardRoles.Searches(ability) => mainPhase,
@@ -306,6 +320,20 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             Role.Animate => animateLands && state.StackIsEmpty && AnimateNow(state, me, a, ability, myTurn),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// Whether the ability puts a creature card from its hand onto the battlefield and its hand holds a creature card that
+    /// costs more than the ability's mana.
+    /// </summary>
+    static bool CheatsInCreature(GameState state, PlayerId me, ActivateAbility action, IrNode ability)
+    {
+        if (ability is not ActivatedAbility { Costs: var costs } activated
+            || !MTGRulesIR.Lowering.NodeWalker.Nodes(activated.Effect).OfType<ChangeZone>().Any(c => c is { To.Zone: "Battlefield", Objects: ObjectSelector { Filter: { Zone.Zone: "Hand" } filter } }
+                && filter.Qualifiers?.Any(q => q is { Quality: "Creature", Negated: false }) == true))
+            return false;
+        var paid = costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
+        return state.Player(me).Hand.Select(state.Object).Any(x => x is { Card: { IsCreature: true } card } && card.ManaCost.ManaValue > paid);
     }
 
     /// <summary>
@@ -704,6 +732,66 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (!resolving.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ChangeZone>().Any(x => x.To?.Zone is "Hand" or "Library" or "Graveyard"))
             return (false, null);
         return (true, targets.Source ?? resolving.Source);
+    }
+
+    /// <summary>The cards on top of its library with the names offered, in the order offered (null if any can't be found).</summary>
+    static List<CardDefinition> LibraryTopByName(GameState state, PlayerId me, IReadOnlyList<string> names)
+    {
+        var top = state.Player(me).Library.Take(names.Count + 5).Select(state.Object).Where(x => x is not null).Select(x => x.Card).ToList();
+        var cards = names.Select(name => top.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))).ToList();
+        return cards.All(x => x is not null) ? cards : null;
+    }
+
+    /// <summary>
+    /// How much it wants to draw the card next: a land while short of lands, a spell it can cast soon, a creature it can put
+    /// onto the battlefield from its hand for little (Sneak Attack) most of all; an expensive spell while short of lands least.
+    /// </summary>
+    static double DrawValue(GameState state, PlayerId me, CardDefinition card)
+    {
+        var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand)
+            + state.Player(me).Hand.Select(state.Object).Count(x => x?.Card.IsLand == true);
+        var wanted = Math.Max(4, state.Player(me).Hand.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max());
+        if (card.IsLand)
+            return lands < wanted ? 2 : 0.2;
+        if (card.IsCreature && CheatsCreaturesIn(state, me))
+            return 3 + 0.1 * card.ManaCost.ManaValue;
+        var cost = card.ManaCost.ManaValue;
+        return cost <= lands + 1 ? 1 + 0.1 * cost : 0.5 - 0.05 * (cost - lands);
+    }
+
+    /// <summary>Whether it controls a permanent with an activated ability putting a creature card from its hand onto the battlefield (Sneak Attack).</summary>
+    static bool CheatsCreaturesIn(GameState state, PlayerId me) =>
+        state.Battlefield.Where(x => x.Controller == me).SelectMany(x => Characteristics.AbilitiesOf(state, x).OfType<ActivatedAbility>())
+            .SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect)).OfType<ChangeZone>()
+            .Any(c => c is { To.Zone: "Battlefield", Objects: ObjectSelector { Filter.Zone.Zone: "Hand" } });
+
+    /// <summary>
+    /// Scry or surveil of its own library: what goes away. A land while it has lands enough for what it holds (and at least
+    /// five), and kept while short of them (Preordain's scry bottomed both lands with two in play, and it stayed on three);
+    /// a spell it couldn't cast for a while while short of lands, and else kept.
+    /// </summary>
+    static List<TargetRef> ScryAway(GameState state, ChooseTargets scry)
+    {
+        var me = scry.Player;
+        var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand)
+            + state.Player(me).Hand.Select(state.Object).Count(x => x?.Card.IsLand == true);
+        var spells = state.Player(me).Hand.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).ToList();
+        var wanted = Math.Max(5, spells.DefaultIfEmpty(0).Max());
+        var away = new List<TargetRef>();
+        foreach (var target in scry.Candidates)
+        {
+            var card = state.Object(target.Object.Value).Card;
+            if (card.IsLand)
+            {
+                if (lands >= wanted)
+                    away.Add(target);
+                else
+                    lands++;
+            }
+            else if (lands < 4 && card.ManaCost.ManaValue > lands + 2 && !(card.IsCreature && CheatsCreaturesIn(state, me)))
+                away.Add(target);
+        }
+        return away;
     }
 
     /// <summary>
