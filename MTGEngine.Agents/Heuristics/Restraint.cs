@@ -693,6 +693,23 @@ public static class Restraint
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))
             return true;
+        // "{2}{b}: Sacrifice this enchantment" (Hopeless Nightmare) with an activation of it on the stack already: it can be
+        // sacrificed only once, so a second does nothing (Search paid for it again, with a Treasure).
+        if (effect is Sacrifice { Objects: Self } && state.Stack.Any(x => x.Source == source.Id && x.Kind == StackKind.Activated && x.Effects.Contains(effect)))
+            return true;
+        // "{x}, sacrifice this enchantment: destroy each artifact, creature, and enchantment with mana value x or less"
+        // (Pernicious Deed) for little: at the most x it can pay, what it would destroy of the opponent's against its own
+        // (Search sacrificed it at x = 0 for one token).
+        if (SpendsItself(ability) && effect is Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All, Filter: { } swept } }
+            && swept.With?.Any(w => w is CharacteristicBound { Value: Variable { Name: "X" } }) == true)
+        {
+            var most = ManaPayment.MaxX(state, me, ManaCost.Parse("{X}"));
+            var reach = EffectContext.Snapshot(state, me, source.Id) with { X = most };
+            double Value(GameObject x) => x.IsToken ? 0.5 : 1 + 0.2 * x.ManaValue;
+            var hit = state.Battlefield.Where(x => x.Id != source.Id && Filters.Matches(state, swept, x, me, source.Id, ctx: reach)).ToList();
+            if (hit.Where(x => x.Controller != me).Sum(Value) - hit.Where(x => x.Controller == me).Sum(Value) < 1.5)
+                return true;
+        }
         // An equip ability while a cheaper one of the same equipment can be paid (Cathar's Shield's equip {3} beside Puresteel
         // Paladin's metalcraft equip {0}).
         if (effect is Attach { Attachment: Self } && ManaOf(ability) is var paying
@@ -1017,6 +1034,15 @@ public static class Restraint
         // and loses the game (Search cast Beseech the Mirror).
         if (CastLifeLoss(state, me) is > 0 and var lost && lost >= state.Player(me).Life)
             return true;
+        // "Reveal a card from your hand. Search your library for a card with the same name as that card" (Infernal Tutor) with
+        // no card in hand that has another copy left in the library (and cards in hand, so no hellbent): it finds nothing.
+        if (card.Abilities.SelectMany(NodeWalker.Nodes).OfType<SearchLibrary>().Any(s => s.Wanted.OfType<ObjectSelector>().Any(w => w.Filter?.With?.Any(p => p is SharesCharacteristic { Characteristic: "Name", Negated: false }) == true)))
+        {
+            var held = state.Player(me).Hand.Where(id => id != cast.Card).Select(state.Object).Where(x => x is not null).ToList();
+            var left = state.Player(me).Library.Select(state.Object).Where(x => x is not null).Select(x => x.Card.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (held.Count > 0 && !held.Any(x => left.Contains(x.Card.Name)))
+                return true;
+        }
         // An X spell with X at 0 (Death Grasp for nothing).
         if (card.ManaCost.X > 0 && cast.MaxX <= 0 && cast.Alternative < 0 && !cast.Free)
             return true;

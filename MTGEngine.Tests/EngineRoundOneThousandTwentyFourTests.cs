@@ -684,4 +684,56 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         // Negative case: a permanent with an enters ability is blinked.
         Assert.NotEqual(Zone.Battlefield, game.State.Object(wall).Zone);
     }
+
+    // Batch 1024: Search sacrificed Pernicious Deed at x = 0 for one token.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(3, false)]
+    public void Bot_holds_pernicious_deed_until_it_sweeps_enough(int lands, bool pointless)
+    {
+        var game = Start();
+        for (var n = 0; n < lands; n++)
+            Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
+        var deed = Put(game, Cards.Named("Pernicious Deed"), P0, Zone.Battlefield);
+        game.CreateToken(new TokenSpec(Predefined: "Food"), P1);
+        Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        Put(game, Cards.Named("Mind Stone"), P1, Zone.Battlefield);
+        var sacrifice = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == deed);
+
+        Assert.Equal(pointless, MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, sacrifice));
+    }
+
+    // Batch 1024: Search activated Hopeless Nightmare's "sacrifice this enchantment" again in response to the first.
+    [Fact]
+    public void Bot_doesnt_sacrifice_hopeless_nightmare_twice()
+    {
+        var game = Start();
+        for (var n = 0; n < 6; n++)
+            Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        var nightmare = Put(game, Cards.Named("Hopeless Nightmare"), P0, Zone.Battlefield);
+        var first = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == nightmare);
+        Assert.False(MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, first));
+        game.Take(first, P0);
+
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == nightmare);
+        Assert.All(game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == nightmare), again => Assert.True(MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, again)));
+    }
+
+    // Batch 1024: Search cast Infernal Tutor revealing the last copy of a card, so it found nothing.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Bot_holds_infernal_tutor_with_nothing_to_find(bool copyLeft, bool nothing)
+    {
+        var game = Start();
+        Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Dark Ritual"), P0, Zone.Hand);
+        if (copyLeft)
+            Put(game, Cards.Named("Dark Ritual"), P0, Zone.Library);
+        var tutor = Put(game, Cards.Named("Infernal Tutor"), P0, Zone.Hand);
+        var cast = game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == tutor);
+
+        Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P0, cast));
+    }
 }
