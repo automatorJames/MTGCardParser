@@ -553,6 +553,20 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 
+    // Batch 1042: Deep-Cavern Bat died and the card it exiled from the opponent's hand went back with no log line.
+    [Fact]
+    public void A_card_returned_from_exile_to_hand_is_logged()
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var card = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Exile);
+        game.MoveToZone(card, Zone.Hand, P0);
+
+        var line = MTGDuel.Server.Views.LogFormatter.Format(0, new ZoneMoved(card, Zone.Exile, Zone.Hand, P0), game.State, P0, revealAll: false);
+        Assert.Contains("from exile", line?.Text);
+    }
+
     // Engine round 981: a spell exiled from the stack (Spell Queller) is not logged as fizzled.
     [Fact]
     public void Spell_removed_from_stack_is_not_logged_as_fizzled()

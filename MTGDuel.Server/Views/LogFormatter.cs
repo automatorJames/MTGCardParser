@@ -195,6 +195,8 @@ public static class LogFormatter
             ZoneMoved z when z.From == Zone.Stack && z.To == Zone.Battlefield => ("zone", $"{Obj(z.Object)} resolved and entered the battlefield", Ids(z.Object)),
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
             // From a graveyard (Ill-Gotten Gains, Regrowth): public until then, so named.
+            // A card exiled "until this leaves the battlefield" coming back (Deep-Cavern Bat died and the card it took returned unlogged).
+            ZoneMoved z when z.From == Zone.Exile && z.To == Zone.Hand => ("zone", $"{Obj(z.Object)} was returned to {Owner(z.Object)} hand from exile", Ids(z.Object)),
             ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Hand => ("zone", $"{Obj(z.Object)} was returned to {Owner(z.Object)} hand from {Owner(z.Object)} graveyard", Ids(z.Object)),
             // From a hand into a graveyard other than by discarding (Gifts Ungiven's pile): public from then on, so named.
             ZoneMoved z when z.From == Zone.Hand && z.To == Zone.Graveyard

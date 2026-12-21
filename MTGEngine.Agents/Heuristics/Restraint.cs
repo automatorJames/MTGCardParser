@@ -1111,9 +1111,25 @@ public static class Restraint
         var after = have - cost + made;
         var sorcerySpeed = state.IsMainPhase && state.StackIsEmpty && state.ActivePlayer == me;
         bool Needs(int value) => value <= after && value > have - cost;
+        // The ritual's mana in the pool, its own cost paid with the other's: Dark Ritual's {B}{B}{B} doesn't pay Disenchant's {W}
+        // with the white sources tapped (Search cast it after a face-down Exalted Angel, Disenchant the only card left).
+        var colors = effects.OfType<AddMana>().SelectMany(x => x.Options).OfType<ManaAmount>().FirstOrDefault()?.Symbols.Select(s => Colors.OfSymbol(s.Trim('{', '}'))).ToList();
+        var paidFor = spending is { } ritualCard && state.Object(ritualCard) is { } ritualObj ? ritualObj.Card.ManaCost : null;
+        bool Payable(CardDefinition other)
+        {
+            if (colors is null || paidFor is null || each is not null)
+                return true;
+            var pool = state.Player(me).Pool;
+            foreach (var c in colors)
+                pool = c is { } color ? pool.Add(color) : pool.AddColorless();
+            var flush = state.WithPlayer(state.Player(me) with { Pool = pool });
+            return ManaPayment.CanPay(flush, me, other.ManaCost.Plus(paidFor));
+        }
         var castable = state.Player(me).Hand.Where(x => x != spending).Select(state.Object)
             // (Not one that only turns mana into other mana and a card, Manamorphose: the ritual's mana still goes unused.)
-            .Any(x => x is { Card: var other } && !other.IsLand && !ManaFilter(other) && Needs(other.ManaCost.ManaValue)
+            // (Nor one with nothing worth its target: Disenchant with no artifact or enchantment of theirs.)
+            .Any(x => x is { Card: var other } && !other.IsLand && !ManaFilter(other) && Needs(other.ManaCost.ManaValue) && Payable(other)
+                && !Wasted(state, me, x.Id, other.Abilities.OfType<SpellAbility>().Select(a => (IrNode)a.Effect))
                 && (sorcerySpeed || other.IsInstant || other.Keywords.Contains("Flash"))
                 // (Not one it would hold anyway: an Infernal Tutor with nothing to find, Search cast Dark Ritual for.)
                 && !FindsNothing(state, me, new CastSpell(x.Id)));

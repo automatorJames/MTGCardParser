@@ -1855,8 +1855,10 @@ public sealed partial class Game
     {
         // Paid for this spell: mana only for artifact spells counts for Hangarback Walker, a Powerstone's doesn't for a sorcery.
         var purpose = new ManaPayment.Purpose(Spell: obj);
-        var x = ManaPayment.MaxX(State, player, CostToCast(obj, player, xCost, null), purpose);
-        while (x < 30 && ManaPayment.CanPay(State, player, CostToCast(obj, player, xCost.WithX(x + 1), null), purpose: purpose))
+        // (Convoke's creatures pay for X too: Chord of Calling was offered only at X = 0 with three creatures to tap.)
+        var convoke = HasConvoke(obj, obj.Card, player);
+        var x = ManaPayment.MaxX(State, player, CostToCast(obj, player, xCost, null), purpose, convoke);
+        while (x < 30 && ManaPayment.CanPay(State, player, CostToCast(obj, player, xCost.WithX(x + 1), null), convoke, purpose))
             x++;
         return x;
     }

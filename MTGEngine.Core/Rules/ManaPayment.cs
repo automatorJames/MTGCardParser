@@ -1523,10 +1523,10 @@ public static class ManaPayment
     public static bool PaysFromSources(Purpose purpose) => purpose?.Ability is DoubleMana;
 
     /// <summary>The largest X for which <paramref name="cost"/> is payable.</summary>
-    public static int MaxX(GameState state, PlayerId player, ManaCost cost, Purpose purpose = null)
+    public static int MaxX(GameState state, PlayerId player, ManaCost cost, Purpose purpose = null, bool convoke = false)
     {
         var x = 0;
-        while (x < 30 && CanPay(state, player, cost.WithX(x + 1), purpose: purpose))
+        while (x < 30 && CanPay(state, player, cost.WithX(x + 1), convoke, purpose))
             x++;
         return x;
     }

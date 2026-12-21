@@ -413,6 +413,16 @@ public static class SelfReferenceRepair
     /// target", "tyvar gains indestructible", "you may have sarkhan become a copy of it"): the card itself, not every
     /// permanent of the type; "him" or "her" after it likewise.
     /// </summary>
+    /// <summary>
+    /// "Him", "her" on a permanent card: the character the card is, not the nearest creature ("garruk deals 3 damage to target
+    /// creature. that creature deals damage equal to its power to him" dealt it to the creature; Oko, the Trickster's "prevent
+    /// all damage that would be dealt to him", Amy Rose's "attach up to one target equipment to her"). A spell's (Liliana's
+    /// Defeat, "her controller") names what it targets.
+    /// </summary>
+    public static List<Ability> Pronouns(List<Ability> abilities) =>
+        abilities.Select(ability => ability is SpellAbility ? ability
+            : (Ability)Rewrite(ability, node => node is Reference { Text: "him" or "her" or "himself" or "herself" } ? new Self() : node)).ToList();
+
     public static List<Ability> NamedSelf(List<Ability> abilities, string cardName)
     {
         if (cardName is null || !cardName.Contains(','))

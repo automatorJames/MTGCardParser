@@ -235,6 +235,7 @@ public sealed class CorpusLowering
         abilities = abilities.Select(x => TriggerSplitByThen(x, line.SourceText.FormattedText)).ToList();
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
         abilities = SelfReferenceRepair.NamedSelf(abilities, document.Name);
+        abilities = SelfReferenceRepair.Pronouns(abilities);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
