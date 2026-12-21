@@ -1322,9 +1322,14 @@ public static class Interpreter
 
             case Tap tap:
             {
-                var objects = Resolver.ForEffect(tap.Objects, ctx);
+                // "That player taps an untapped artifact, creature, or land they control" (Tangle Wire): the player whose
+                // permanents they are chooses which, and taps them.
+                var tapper = tap.Objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Controller: { Relation: "Control", Negated: false, Player: not PlayerSelector { Kind: PlayerKind.You } and { } whose } }
+                    && Resolver.Players(whose, ctx) is [var only] && only != ctx.Controller
+                        ? only : ctx.Controller;
+                var objects = Resolver.ForEffect(tap.Objects, tapper == ctx.Controller ? ctx : ctx with { Controller = tapper });
                 foreach (var id in objects)
-                    game.Tap(id, ctx.Controller);
+                    game.Tap(id, tapper);
                 var tapped = objects.Select(TargetRef.Of).ToImmutableList();
                 return ctx with { Last = tapped, Affected = tapped };
             }

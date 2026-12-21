@@ -326,4 +326,60 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         Assert.Single(agent.Asked.OfType<YesNo>(), x => x.Prompt.Contains("cast", StringComparison.OrdinalIgnoreCase));
         Assert.Single(agent.Asked.OfType<ChooseOne>(), x => x.Prompt.Contains("face", StringComparison.OrdinalIgnoreCase));
     }
+
+    sealed class PicksLast : IDecisionMaker
+    {
+        public readonly List<ChooseTargets> Asked = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is ChooseTargets choose)
+            {
+                Asked.Add(choose);
+                return new DecisionResponse(Targets: choose.Candidates.TakeLast(Math.Max(1, choose.Min)).ToImmutableList());
+            }
+            return decision is ChooseAction ? DecisionResponse.Pass : new DecisionResponse();
+        }
+    }
+
+    // Batch 1024: Tangle Wire's "that player taps an untapped artifact, creature, or land they control" was chosen by Tangle
+    // Wire's controller; the upkeep player chooses.
+    [Fact]
+    public void Tangle_wire_lets_the_upkeep_player_choose_what_to_tap()
+    {
+        var them = new PicksLast();
+        var deck = Cards.DeckOf("A", (Cards.Basic("Mountain"), 30));
+        var game = GameExtensions.Started(deck, deck, new PassiveAgent(), them, 0);
+        var wire = Put(game, Cards.Named("Tangle Wire"), P0, Zone.Battlefield);
+        // (Fading 4: it entered with four fade counters, so three or four of the five lands are tapped.)
+        var lands = Enumerable.Range(0, 5).Select(_ => Put(game, Cards.Basic("Forest"), P1, Zone.Battlefield)).ToList();
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new StepBegan(Step.Upkeep, P1));
+        Settle(game);
+
+        Assert.NotEmpty(them.Asked);
+        Assert.All(them.Asked, x => Assert.Equal(P1, x.Player));
+        // P1 tapped what P1 picked, the last of the untapped ones each time.
+        Assert.False(game.State.Object(lands[0]).Tapped);
+        Assert.True(game.State.Object(lands[4]).Tapped);
+    }
+
+    // Batch 1024: Phyrexian Revoker naming Krosan Tusker still let Tusker cycle from the hand.
+    [Fact]
+    public void Revoker_naming_a_card_stops_its_cycling_from_hand()
+    {
+        var game = Start();
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
+        var tusker = Put(game, Cards.Named("Krosan Tusker"), P0, Zone.Hand);
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == tusker);
+
+        var revoker = Put(game, Cards.Named("Phyrexian Revoker"), P1, Zone.Battlefield);
+        game.Emit(new ChoiceRecorded(revoker, "CardName", "Krosan Tusker"));
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == tusker);
+
+        // Negative case: another name leaves it.
+        game.Emit(new ChoiceRecorded(revoker, "CardName", "Blastoderm"));
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == tusker);
+    }
 }

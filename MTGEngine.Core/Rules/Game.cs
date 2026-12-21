@@ -1425,6 +1425,10 @@ public sealed partial class Game
             {
                 if (abilities[index] is not ZoneAbility zoned || zoned.Zone != obj.Zone)
                     continue;
+                // "Activated abilities of sources with the chosen name can't be activated" (Phyrexian Revoker naming Krosan Tusker):
+                // in every zone, so not its cycling from the hand either.
+                if (BannedByName(obj))
+                    continue;
                 var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings : [];
                 if (limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed)) && !sorcerySpeed)
                     continue;
@@ -5252,6 +5256,14 @@ public sealed partial class Game
             Union union => union.Members.Any(x => Applies(x, source, obj)),
             _ => false,
         };
+
+    /// <summary>Whether a permanent's "activated abilities of sources with the chosen name can't be activated" names <paramref name="obj"/>.</summary>
+    bool BannedByName(GameObject obj) =>
+        State.Battlefield.Any(holder => Characteristics.AbilitiesOf(State, holder).Any(x => x is StaticAbility
+        {
+            Effect: CantBeActivated { TapCostOnly: false, ExceptMana: false, Abilities: ObjectSelector { Filter.With: { } with } }
+        } && with.Any(w => w is Related { To: ObjectSelector { Filter.With: { } named } } && named.Any(n => n is OfChosen { Characteristic: "Name", Negated: false })))
+            && Choices.Matches("Name", Choices.Holder(State, holder.Id), obj, Characteristics.Of(State, obj)) == true);
 
     public void Draw(PlayerId player, int count)
     {
