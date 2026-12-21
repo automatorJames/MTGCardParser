@@ -605,8 +605,11 @@ public static class Restraint
         var steps = ability.Effect is Sequence { Steps: var listed } ? listed : [ability.Effect];
         if (!steps.Any(x => x is Pump) || !steps.All(x => x is Pump { Objects: Self } or BecomesAspect { Objects: Self }))
             return false;
-        // (Discarding is the point with a madness card in hand.)
-        if (state.Player(me).Hand.Select(state.Object).Any(x => x is not null && x.Card.Keywords.Any(k => k.StartsWith("Madness", StringComparison.Ordinal))))
+        // (Discarding is the point with a madness card in hand, one with something to do: not a counterspell with no spell of
+        // theirs on the stack, Circular Logic discarded to Wild Mongrel outside combat and its madness trigger aimed at nothing.)
+        var theirSpell = state.Stack.Any(x => x.Kind == StackKind.Spell && x.Controller != me);
+        if (state.Player(me).Hand.Select(state.Object).Any(x => x is not null && x.Card.Keywords.Any(k => k.StartsWith("Madness", StringComparison.Ordinal))
+                && (theirSpell || !x.Card.Abilities.OfType<SpellAbility>().SelectMany(a => NodeWalker.Nodes(a.Effect)).Any(n => n is CounterSpell))))
             return false;
         var traits = Characteristics.Of(state, source);
         var pumps = steps.OfType<Pump>().ToList();

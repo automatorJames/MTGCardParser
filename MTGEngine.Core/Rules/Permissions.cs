@@ -556,7 +556,9 @@ public sealed partial class Game
             }
 
         foreach (var obj in State.Objects.Values.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())
-            foreach (var ability in obj.Card.Abilities.Concat(State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? [])).OfType<StaticAbility>())
+            // (Granted ones as their card would have them: Kethis, the Hidden Hand's "each legendary card in your graveyard gains
+            // 'you may play this card from your graveyard'" is held as said, and Mox Amber in the graveyard wasn't offered.)
+            foreach (var ability in obj.Card.Abilities.Concat(State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).Select(CardDefinition.AsGranted)).OfType<StaticAbility>())
             {
                 if (ability.Effect is not MayPlayFrom own || !PlayFromHandled(own) || own.Using is KeywordCost || own.From?.Zone != obj.Zone.ToString() || !own.Plays.All(x => x.What is Self) || !own.Plays.Any(x => PlayableBy(x, obj, player, obj.Id)))
                     continue;

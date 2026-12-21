@@ -1069,22 +1069,27 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // "Activated abilities of sources with the chosen name can't be activated" (Phyrexian Revoker, Pithing Needle): a card of
         // theirs with activated abilities, a planeswalker first, then the most abilities (Search named Blastoderm, which has none,
         // over Priest of Titania), ahead of a card known in their hand (it named Revolutionist, seen in hand, over a Food token).
-        if (choose.NamingFor is { } naming && (state.Object(naming) ?? state.LastKnownOf(naming)) is { } namer
-            && namer.Card.Abilities.OfType<StaticAbility>().Any(a => a.Effect is CantBeActivated)
+        var needle = choose.NamingFor is { } needleId && (state.Object(needleId) ?? state.LastKnownOf(needleId)) is { } needling
+            && needling.Card.Abilities.OfType<StaticAbility>().Any(a => a.Effect is CantBeActivated);
+        // (Mana abilities don't count: the Needle doesn't stop them, and it named a Mountain.)
+        int Stoppable(GameObject x) => Characteristics.AbilitiesOf(state, x).Count(a => a is LoyaltyAbility || a is ActivatedAbility or ZoneAbility
+            && !MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana));
+        if (needle
             && state.Objects.Values.Where(x => x.Controller == target && (!x.IsToken || x.Zone == Core.Zone.Battlefield) && !x.FaceDown && (x.Zone == Core.Zone.Battlefield || x.Zone == Core.Zone.Hand && x.IsKnownTo(me) || x.Zone == Core.Zone.Graveyard))
-                .Select(x => (Card: x, Count: Characteristics.AbilitiesOf(state, x).Count(a => a is ActivatedAbility or LoyaltyAbility or ZoneAbility)))
+                .Select(x => (Card: x, Count: Stoppable(x)))
                 .Where(x => x.Count > 0)
                 .OrderByDescending(x => x.Card.Card.Types.Contains("Planeswalker")).ThenByDescending(x => x.Card.Zone == Core.Zone.Battlefield).ThenByDescending(x => x.Count)
                 .Select(x => IndexOf(x.Card.Card)).FirstOrDefault(i => i is not null) is { } silenced)
             return silenced;
-        if (state.Player(target).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand && x.IsKnownTo(me))
+        if (!needle && state.Player(target).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand && x.IsKnownTo(me))
             .OrderByDescending(x => x.Card.ManaCost.ManaValue).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } known)
             return known;
         // Prefer an opponent's live creature on the battlefield (Runed Halo naming Benalish Marshal over a card in the graveyard or its own deck).
-        if (state.Battlefield.Where(x => x.Controller == target && !x.IsToken && !x.FaceDown && Characteristics.Of(state, x).IsCreature)
+        // (For the Needle, nothing of theirs seen has an ability it stops: a guess, not a card it would do nothing to.)
+        if (!needle && state.Battlefield.Where(x => x.Controller == target && !x.IsToken && !x.FaceDown && Characteristics.Of(state, x).IsCreature)
             .OrderByDescending(x => Characteristics.Of(state, x).Power).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } threat)
             return threat;
-        if (state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && !x.FaceDown && !x.Card.IsLand && x.Zone is Core.Zone.Battlefield or Core.Zone.Graveyard or Core.Zone.Exile or Core.Zone.Stack)
+        if (!needle && state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && !x.FaceDown && !x.Card.IsLand && x.Zone is Core.Zone.Battlefield or Core.Zone.Graveyard or Core.Zone.Exile or Core.Zone.Stack)
             .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => IndexOf(g.First().Card)).FirstOrDefault(i => i is not null) is { } seen)
             return seen;
         // Nothing of theirs seen: a name that isn't only its own (Cabal Therapy naming its own Blastoderm finds nothing
@@ -1092,7 +1097,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var mine = state.Objects.Values.Where(x => x.Owner == me).SelectMany(x => FaceNames(x.Card)).ToHashSet();
         var theirs = state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && (x.IsKnownTo(me) || x.Zone is not (Core.Zone.Hand or Core.Zone.Library or Core.Zone.Outside) && !x.FaceDown))
             .SelectMany(x => FaceNames(x.Card)).ToHashSet();
-        var guesses = Enumerable.Range(0, options.Count).Where(i => theirs.Contains(options[i]) || !mine.Contains(options[i])).ToList();
+        var duds = needle ? state.Objects.Values.Where(x => x.Owner == target && Stoppable(x) == 0 && !x.FaceDown).SelectMany(x => FaceNames(x.Card)).ToHashSet() : [];
+        var guesses = Enumerable.Range(0, options.Count).Where(i => (theirs.Contains(options[i]) || !mine.Contains(options[i])) && !duds.Contains(options[i])).ToList();
+        if (guesses.Count == 0 && needle)
+            guesses = Enumerable.Range(0, options.Count).Where(i => !duds.Contains(options[i])).ToList();
         return guesses.Count > 0 ? guesses[_rng.Next(guesses.Count)] : _rng.Next(options.Count);
     }
 
