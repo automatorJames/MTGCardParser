@@ -643,7 +643,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // rollouts can't see it: with a land to play, passing isn't a candidate.
         // Except a last card it has no use for (Restraint.HoldLastLand): that land stays in hand, and isn't a candidate.
         var holdLand = Heuristics.Restraint.HoldLastLand(state, state.ActivePlayer);
-        var landToPlay = (_options.Prune || _options.LandDrop) && !holdLand && options.Any(x => x is PlayLand);
+        var landToPlay = (_options.Prune || _options.LandDrop) && !holdLand && options.Any(x => x is PlayLand && !Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, x));
         // A flash creature whose enters trigger answers a spell or ability ("counter target spell") wastes it cast on its
         // own turn with the stack empty: it waits for something to answer, or the end of the opponent's turn.
         var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer;

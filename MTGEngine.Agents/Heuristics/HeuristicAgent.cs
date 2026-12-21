@@ -142,8 +142,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var myTurn = state.ActivePlayer == me;
         var mainPhase = myTurn && state.IsMainPhase && state.StackIsEmpty;
         // A last card that's a land it has no use for stays in hand: an empty hand tells the opponent there's no trick.
-        if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0 && !Restraint.HoldLastLand(state, me))
-            return DecisionResponse.Choose(chooseLands ? BestLand(state, me, options) : land);
+        if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0 && !Restraint.HoldLastLand(state, me)
+            && (chooseLands ? BestLand(state, me, options) : land) is var playing && !Restraint.ReturnsOnlyItself(state, me, options[playing]))
+            return DecisionResponse.Choose(playing);
 
         if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
             return Activate(state, options, outlet);
@@ -508,7 +509,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             if (options[i] is not PlayLand play || state.Object(play.Card) is not { } land)
                 continue;
-            if (score(land.Card) is var value && value > bestScore)
+            // (A bounce land with no other land to return goes back to hand: last of all.)
+            if ((Restraint.ReturnsOnlyItself(state, me, play) ? -1000 : score(land.Card)) is var value && value > bestScore)
                 (best, bestScore) = (i, value);
         }
         return best;
@@ -647,7 +649,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var me = targets.Player;
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
         Func<TargetRef, double> score;
-        if (purpose.Intent != Intent.Unknown)
+        if (DrawsPerReturned(state, targets))
+            // "Return any number of target nonland, nontoken permanents you control to their owners' hands. Draw a card for
+            // each card returned" (Paradoxical Outcome): each cheap permanent is a card drawn for little, a tapped mana rock
+            // for nothing (Search returned only Manifold Key of Mox Opal, Riddlesmith and the Key, digging for an answer).
+            score = x => state.Object(x.Object.Value) is { } back ? 1.2 - 0.4 * back.Card.ManaCost.ManaValue + (back.Tapped ? 0.5 : 0) : 0;
+        else if (purpose.Intent != Intent.Unknown)
         {
             var redundant = TargetIntent.RedundantRemoval(state, targets);
             // A second Disenchant can take Rest in Peace while the one on the stack handles Leyline of Sanctity.
@@ -726,6 +733,18 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// When the choice is which of its own permanents the resolving spell or ability moves off the battlefield (to a hand,
     /// library or graveyard), not a target; and the source asking.
     /// </summary>
+    /// <summary>Whether the resolving spell or ability draws a card for each card it returned ("draw a card for each card returned to your hand this way").</summary>
+    static bool DrawsPerReturned(GameState state, ChooseTargets targets)
+    {
+        if (targets.Candidates.Count == 0 || !targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Battlefield } obj && obj.Controller == targets.Player))
+            return false;
+        // (Its targets are chosen as it's cast, before it's an item on the stack: read the spell's card.)
+        var nodes = (targets.Source is { } source && state.Object(source) is { } spell ? spell.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
+            : state.Stack.Count > 0 ? state.Stack[^1].Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes) : []).ToList();
+        return nodes.OfType<ChangeZone>().Any(x => x.To?.Zone == "Hand")
+            && nodes.OfType<Draw>().Any(d => d.Count is CountOf { Of: ObjectSelector { Filter.Qualifiers: var qualifiers } } && qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay") == true);
+    }
+
     static (bool Leaving, ObjectId? Source) OwnPermanentsLeaving(GameState state, ChooseTargets targets)
     {
         if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase) || targets.Prompt.StartsWith("Search", StringComparison.Ordinal)

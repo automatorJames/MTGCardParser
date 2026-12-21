@@ -613,6 +613,25 @@ public static class Restraint
         }
     }
 
+    /// <summary>
+    /// Whether "target creature can't attack or block this turn" can't change this turn's combat: on its own turn, no creature
+    /// of its own can still attack (so no block to stop); on the opponent's, their attack is declared already, or no creature
+    /// of theirs could attack.
+    /// </summary>
+    static bool CombatRestrictionMoot(GameState state, PlayerId me, CombatRestriction restriction)
+    {
+        if (restriction.Duration is not ThisTurn || restriction.Objects is not ObjectSelector { Quantifier: Quantifier.Target })
+            return false;
+        var cantAttack = restriction.Cant.Contains("Attack");
+        var cantBlock = restriction.Cant.Contains("Block");
+        bool CanAttack(PlayerId who) => state.Battlefield.Any(x => x.Controller == who && !x.Tapped && Characteristics.Of(state, x) is { IsCreature: true } traits
+            && !traits.HasKeyword("Defender") && (!x.EnteredThisTurn || traits.HasKeyword("Haste")));
+        var beforeAttacks = state.Step is Step.Untap or Step.Upkeep or Step.Draw or Step.Main1 or Step.BeginCombat;
+        if (state.ActivePlayer == me)
+            return !cantBlock || !(beforeAttacks && CanAttack(me) || state.Step == Step.DeclareAttackers && state.Battlefield.Any(x => x.Attacking && x.Controller == me));
+        return !cantAttack || !beforeAttacks || !CanAttack(state.ActivePlayer);
+    }
+
     static int ManaOf(ActivatedAbility ability) =>
         ability.Costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
 
@@ -710,6 +729,10 @@ public static class Restraint
             if (hit.Where(x => x.Controller != me).Sum(Value) - hit.Where(x => x.Controller == me).Sum(Value) < 1.5)
                 return true;
         }
+        // "Target creature can't attack or block this turn" when neither can matter (Search sacrificed Alchemist's Vial on its
+        // own turn at a tapped Griselbrand, with no creature of its own able to attack).
+        if (effect is CombatRestriction restriction && CombatRestrictionMoot(state, me, restriction))
+            return true;
         // An equip ability while a cheaper one of the same equipment can be paid (Cathar's Shield's equip {3} beside Puresteel
         // Paladin's metalcraft equip {0}).
         if (effect is Attach { Attachment: Self } && ManaOf(ability) is var paying
@@ -1008,6 +1031,12 @@ public static class Restraint
     /// </summary>
     public static bool ReturnsOnlyItself(GameState state, PlayerId me, LegalAction action)
     {
+        // So too a land's "when this land enters, return a land you control to its owner's hand" with no other land out: the
+        // land drop is spent on nothing (Search played Boros Garrison as its first land, with Great Furnace in hand).
+        if (action is PlayLand play && state.Object(play.Card) is { } played)
+            return played.Card.Abilities.OfType<TriggeredAbility>().Any(ability => ability.Trigger is ObjectEvent { Subject: Self, Events: var entering } && entering.Contains("EntersTheBattlefield")
+                && NodeWalker.Nodes(ability.Effect).OfType<ChangeZone>().Any(bounce => bounce is { To.Zone: "Hand", Objects: ObjectSelector { Quantifier: Quantifier.Any, Other: false, Filter: { } lands } }
+                    && !state.Battlefield.Any(x => x.Controller == me && Filters.Matches(state, lands, x, me, played.Id))));
         if (action is not CastSpell cast || state.Object(cast.Card) is not { } spell || !spell.Card.IsCreature)
             return false;
         foreach (var ability in spell.Card.Abilities.OfType<TriggeredAbility>())
