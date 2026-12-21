@@ -1091,6 +1091,14 @@ public static class TargetSlots
             foreach (var lasting in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<Lasting>())
                 if (lasting.Effect is Delayed { Effect: { } fires })
                     later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(fires, x => x is not Ability));
+        // A delayed trigger set up once for an event chooses its targets when it triggers too (603.7c): "when you discard a
+        // nonland card this way, … to target creature" (Glacial Dragonhunt chose its target as it was cast, setting off
+        // Bonecrusher Giant). (Not one at a time: "target player draws a card at the beginning of the next turn's upkeep" is
+        // the spell's own target, Sapphire Charm.)
+        foreach (var root in roots)
+            foreach (var delayed in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<Delayed>())
+                if (delayed is { When: PlayerAction or ObjectEvent, Effect: { } fires })
+                    later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(fires, x => x is not Ability).Where(n => n is ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector));
         // "You may pay {1}{g} any number of times. When you pay this cost one or more times, … up to that many target lands":
         // a reflexive trigger chooses its targets when it triggers, after the payment (603.12, Game.ChooseReflexiveTargets).
         foreach (var root in roots)

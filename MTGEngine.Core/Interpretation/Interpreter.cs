@@ -4273,6 +4273,11 @@ public static class Interpreter
                     game.Emit(new EnteredAttacking(ninja, returned?.AttackTarget));
                 return ctx;
             }
+            // A second activation from the same card, which a first already put onto the battlefield: it does nothing, and the log
+            // says so rather than "effect not interpreted" (Moon-Circuit Hacker).
+            case NinjutsuEnter when ctx.Source is { } gone:
+                game.Emit(new Note($"{(state.Object(gone) ?? state.LastKnownOf(gone))?.Card.Name ?? "The card"} is no longer in hand, so its ninjutsu does nothing"));
+                return ctx;
 
             case ZombieCopyOfThis zombie when ctx.Source is { } embalmed && state.Object(embalmed) is { } card:
             {

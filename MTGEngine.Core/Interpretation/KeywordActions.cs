@@ -3,6 +3,39 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
+    /// <summary>The prompt for proliferate's choice.</summary>
+    public const string ProliferatePrompt = "Proliferate: choose permanents and players to get another of each counter they have";
+
+    /// <summary>What proliferate may choose (701.34a): permanents with a counter, and players with one.</summary>
+    public static ImmutableList<TargetRef> ProliferateCandidates(GameState state) =>
+        [.. state.Battlefield.Where(x => !x.PhasedOut && x.CounterMap.Any(c => c.Value > 0 && !Game.IsMarkerCounter(c.Key))).Select(x => TargetRef.Of(x.Id)),
+         .. state.PlayersInGame.Where(p => state.Player(p) is var ps && (ps.Poison > 0 || ps.Energy > 0 || ps.Counters?.Any(c => c.Value > 0) == true)).Select(TargetRef.Of)];
+
+    /// <summary>
+    /// The sensible picks for proliferate: one's own permanents unless they hold only -1/-1 counters, an opponent's that
+    /// hold -1/-1 counters and no +1/+1 or loyalty ones, opponents with poison or rad counters, oneself unless only with those.
+    /// </summary>
+    public static List<TargetRef> ProliferateDefault(GameState state, PlayerId me, IEnumerable<TargetRef> candidates)
+    {
+        static bool Harmful(string kind) => kind is "-1/-1" or "poison" or "rad" or "age" or "doom" or "depletion";
+        var picks = new List<TargetRef>();
+        foreach (var candidate in candidates)
+        {
+            IEnumerable<string> kinds = candidate.Object is { } id && state.Object(id) is { } obj
+                ? obj.CounterMap.Where(c => c.Value > 0 && !Game.IsMarkerCounter(c.Key)).Select(c => c.Key)
+                : candidate.Player is { } p && state.Player(p) is var ps
+                    ? [.. (ps.Poison > 0 ? ["poison"] : Array.Empty<string>()), .. (ps.Energy > 0 ? ["energy"] : Array.Empty<string>()), .. ps.Counters?.Where(c => c.Value > 0).Select(c => c.Key) ?? []]
+                    : [];
+            var kindList = kinds.ToList();
+            var mine = candidate.Object is { } oid ? state.Object(oid)?.Controller == me : candidate.Player == me;
+            var good = kindList.Count(k => !Harmful(k));
+            var bad = kindList.Count(Harmful);
+            if (mine ? good > 0 && bad == 0 || good > bad : bad > 0 && good == 0)
+                picks.Add(candidate);
+        }
+        return picks;
+    }
+
     public static readonly HashSet<string> Supported = ["Paradigm", "VentureIntoUndercity", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad", "BecomeTheMonarch", "TakeTheInitiative"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
@@ -192,14 +225,30 @@ public static class KeywordActions
                 case "Proliferate":
                 {
                     // "If you would proliferate, proliferate twice instead."
+                    // 701.34a: the player chooses any number of permanents and players with counters, and each gets one more of
+                    // each kind it has (Experimental Augury gave the opponent's poison a counter with no choice offered).
                     for (var times = game.ProliferateTimes(ctx.Controller); times > 0; times--)
                     {
-                        foreach (var obj in game.State.Battlefield.Where(x => x.CounterMap.Count > 0).ToList())
-                            foreach (var kind in obj.CounterMap.Keys.Where(k => !Game.IsMarkerCounter(k)).ToList())
-                                if (obj.Controller == ctx.Controller || kind == "-1/-1")
+                        var candidates = ProliferateCandidates(game.State);
+                        if (candidates.Count == 0)
+                            break;
+                        var picked = game.Decide(new ChooseTargets(ctx.Controller, ProliferatePrompt, candidates, 0, candidates.Count, ctx.Source)).Targets ?? [];
+                        foreach (var pick in candidates.Where(picked.Contains))
+                        {
+                            if (pick.Object is { } id && game.State.Object(id) is { Zone: Zone.Battlefield } obj)
+                                foreach (var kind in obj.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).Select(x => x.Key).ToList())
                                     game.Emit(new CountersChanged(obj.Id, kind, 1));
-                        foreach (var player in game.State.PlayersInGame.Where(p => game.State.Player(p).Poison > 0 && p != ctx.Controller).ToList())
-                            game.Emit(new PoisonChanged(player, 1));
+                            else if (pick.Player is { } player)
+                            {
+                                var state = game.State.Player(player);
+                                if (state.Poison > 0)
+                                    game.Emit(new PoisonChanged(player, 1));
+                                if (state.Energy > 0)
+                                    game.Emit(new EnergyChanged(player, 1));
+                                foreach (var kind in state.Counters?.Where(x => x.Value > 0).Select(x => x.Key).ToList() ?? [])
+                                    game.Emit(new PlayerCountersChanged(player, kind, 1));
+                            }
+                        }
                     }
                     break;
                 }

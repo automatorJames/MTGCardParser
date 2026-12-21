@@ -49,6 +49,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets { Prompt: "Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard" } scry when scry.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == scry.Player)
                 => DecisionResponse.Of(ScryAway(state, scry)),
+            ChooseTargets { Prompt: KeywordActions.ProliferatePrompt } proliferate => DecisionResponse.Of(KeywordActions.ProliferateDefault(state, proliferate.Player, proliferate.Candidates)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
             ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
