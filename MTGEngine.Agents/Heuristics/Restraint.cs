@@ -578,6 +578,9 @@ public static class Restraint
     /// its own able to kill one of theirs (Search's Dromoka's Command fought its 2/2 into a 6/6 beside the sacrifice of an
     /// enchantment the opponent didn't have).
     /// </summary>
+    static EffectContext AboutIt(GameState state, PlayerId me, ObjectId? source, GameObject it) =>
+        EffectContext.Snapshot(state, me, source) with { Subject = TargetRef.Of(it.Id), Last = [TargetRef.Of(it.Id)] };
+
     public static bool DeadMode(GameState state, PlayerId me, Effect mode, ObjectId? source)
     {
         var opponents = state.OpponentsOf(me).ToHashSet();
@@ -590,10 +593,12 @@ public static class Restraint
             }
             // "Destroy target creature" (Casualties of War's modes, choose one or more) with nothing of the opponent's it could
             // take: only its own (Search destroyed its own Karn and Edgewall Innkeeper).
+            // ("With mana value less than or equal to the number of cards in its controller's graveyard", Drown in the Loch: "its"
+            // is the creature judged, so the count is its controller's graveyard, not the bot's.)
             case Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { } doomed } }:
-                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, doomed, x, me, source));
+                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, doomed, x, me, source, ctx: AboutIt(state, me, source, x)));
             case Exile { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone: null } banished } }:
-                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, banished, x, me, source));
+                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, banished, x, me, source, ctx: AboutIt(state, me, source, x)));
             // "Remove up to three counters from target creature" (Heartless Act's second mode) with no creature holding a counter.
             case RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Target } }:
                 return !state.Battlefield.Any(x => x.Counters?.Values.Any(n => n > 0) == true && Characteristics.Of(state, x).IsCreature);

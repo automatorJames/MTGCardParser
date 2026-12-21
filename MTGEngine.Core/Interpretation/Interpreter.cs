@@ -5569,14 +5569,14 @@ public static class Interpreter
     /// "Name a nonland card": among the names the player has seen, or, where the host knows every card
     /// (<see cref="Game.CardNamed"/>), any of the kind they type. Null when nothing could be named.
     /// </summary>
-    static string NameChosen(Game game, PlayerId who, string kind, ImmutableList<string> seen)
+    static string NameChosen(Game game, PlayerId who, string kind, ImmutableList<string> seen, ObjectId? namingFor = null)
     {
         var open = game.CardNamed is not null;
         var prompt = $"Name a {Choices.Describe(kind)}";
         // A name typed that isn't a card's (or not of the kind) is asked again, saying so, rather than taken as the first listed.
         for (var attempt = 0; ; attempt++)
         {
-            var answer = game.Decide(new ChooseOne(who, prompt, seen) { AnyName = open ? kind : null });
+            var answer = game.Decide(new ChooseOne(who, prompt, seen) { AnyName = open ? kind : null, NamingFor = namingFor });
             if (open && Choices.TypedName(kind, answer.Text, game.CardNamed) is { } typed)
                 return typed;
             if (!open || string.IsNullOrWhiteSpace(answer.Text) || attempt == 2)
@@ -6169,7 +6169,7 @@ public static class Interpreter
                     game.Emit(new ChoiceRecorded(multiSource, Choices.Category(kind), string.Join(",", pickedValues.Distinct())));
                 return ctx;
             }
-            var value = Choices.Category(kind) == "CardName" ? NameChosen(game, chooser, kind, options) : options[Math.Clamp(game.Decide(new ChooseOne(chooser, Choices.Prompt(kind), options)).Index, 0, options.Count - 1)];
+            var value = Choices.Category(kind) == "CardName" ? NameChosen(game, chooser, kind, options, ctx.Source) : options[Math.Clamp(game.Decide(new ChooseOne(chooser, Choices.Prompt(kind), options)).Index, 0, options.Count - 1)];
             if (value is null)
                 return Skipped(game, choose, $"choice of {kind}", ctx);
             game.Emit(new ChoiceMade(chooser, kind, value));

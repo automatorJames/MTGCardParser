@@ -793,6 +793,17 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (state.Player(target).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand && x.IsKnownTo(me))
             .OrderByDescending(x => x.Card.ManaCost.ManaValue).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } known)
             return known;
+        // "Activated abilities of sources with the chosen name can't be activated" (Phyrexian Revoker, Pithing Needle): a card of
+        // theirs with activated abilities, a planeswalker first, then the most abilities (Search named Blastoderm, which has none,
+        // over Priest of Titania).
+        if (choose.NamingFor is { } naming && (state.Object(naming) ?? state.LastKnownOf(naming)) is { } namer
+            && namer.Card.Abilities.OfType<StaticAbility>().Any(a => a.Effect is CantBeActivated)
+            && state.Objects.Values.Where(x => x.Controller == target && !x.IsToken && !x.FaceDown && (x.Zone == Core.Zone.Battlefield || x.Zone == Core.Zone.Hand && x.IsKnownTo(me) || x.Zone == Core.Zone.Graveyard))
+                .Select(x => (Card: x, Count: Characteristics.AbilitiesOf(state, x).Count(a => a is ActivatedAbility or LoyaltyAbility or ZoneAbility)))
+                .Where(x => x.Count > 0)
+                .OrderByDescending(x => x.Card.Card.Types.Contains("Planeswalker")).ThenByDescending(x => x.Card.Zone == Core.Zone.Battlefield).ThenByDescending(x => x.Count)
+                .Select(x => IndexOf(x.Card.Card)).FirstOrDefault(i => i is not null) is { } silenced)
+            return silenced;
         // Prefer an opponent's live creature on the battlefield (Runed Halo naming Benalish Marshal over a card in the graveyard or its own deck).
         if (state.Battlefield.Where(x => x.Controller == target && !x.IsToken && !x.FaceDown && Characteristics.Of(state, x).IsCreature)
             .OrderByDescending(x => Characteristics.Of(state, x).Power).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } threat)

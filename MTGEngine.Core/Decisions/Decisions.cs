@@ -78,6 +78,9 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
 
     /// <summary>The object the choice is about ("tap or untap target creature": the creature), where there's one.</summary>
     public ObjectId? Subject { get; init; }
+
+    /// <summary>"Choose a card name": the permanent or spell the name is chosen for (Phyrexian Revoker), where there's one.</summary>
+    public ObjectId? NamingFor { get; init; }
 }
 
 /// <summary>A number: X, or how much to pay.</summary>

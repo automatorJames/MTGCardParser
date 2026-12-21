@@ -515,4 +515,41 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         Assert.Equal(to, game.Log.OfType<Ventured>().Last().Room);
         Assert.Contains(game.Log, x => x is Triggered { Item.Description: var said } && said.Contains("initiative", StringComparison.OrdinalIgnoreCase));
     }
+
+    // Batch 1024: Search cast Drown in the Loch's destroy mode with none of the opponent's creatures small enough, and destroyed
+    // its own token (a Shark, a Goblin Shaman).
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(5, false)]
+    public void Drown_in_the_loch_destroy_mode_is_dead_without_a_small_enough_opposing_creature(int graveyard, bool dead)
+    {
+        var game = Start();
+        Put(game, Cards.Named("Serra Angel"), P1, Zone.Battlefield);
+        Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        for (var n = 0; n < graveyard; n++)
+            Put(game, Cards.Basic("Mountain"), P1, Zone.Graveyard);
+        var drown = Put(game, Cards.Named("Drown in the Loch"), P0, Zone.Hand);
+        var destroy = game.State.Object(drown).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Destroy>().First();
+
+        Assert.Equal(dead, MTGEngine.Agents.Heuristics.Restraint.DeadMode(game.State, P0, destroy, drown));
+    }
+
+    // Batch 1024: Search's Phyrexian Revoker named Blastoderm, which has no activated abilities, over Priest of Titania.
+    [Fact]
+    public void Bot_revoker_names_a_card_with_activated_abilities()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Blastoderm"), P1, Zone.Battlefield);
+        Put(game, Cards.Named("Priest of Titania"), P1, Zone.Battlefield);
+        var revoker = Put(game, Cards.Named("Phyrexian Revoker"), P0, Zone.Battlefield);
+        var bot = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
+        var options = ImmutableList.Create("Blastoderm", "Priest of Titania");
+
+        var named = bot.Decide(game.State, new ChooseOne(P0, "Name a nonland card name", options) { NamingFor = revoker }).Index;
+        Assert.Equal("Priest of Titania", options[named]);
+
+        // Negative case: naming for anything else still takes the biggest creature.
+        var other = bot.Decide(game.State, new ChooseOne(P0, "Name a nonland card name", options)).Index;
+        Assert.Equal("Blastoderm", options[other]);
+    }
 }
