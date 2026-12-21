@@ -159,6 +159,8 @@ public sealed partial class Lowerer
         // nonlegendary (as "copy that spell, except the copy isn't legendary" reads).
         Rule<G.TheCloneSagaEffect>((g, ctx) => Seq(new CopySpell(new Reference(null, "it", "spell")),
             new BecomesAspect(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(ObjectKind.Copy)])), [new Term("Legendary", nameof(G.Supertype))], InAddition: false, Negated: true)));
+        // "{4}: put this card from your hand onto the battlefield": an ability activated from the hand, moving the card itself.
+        Rule<G.UrbanRetreatEffect>((g, ctx) => new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield))));
         // "Flip a coin until you lose a flip": "for each flip you won" the amount after it.
         Rule<G.MirrorMarchEffect>((g, ctx) => new FlipCoin(new PlayerSelector(PlayerKind.You), UntilLost: true));
         Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"),
