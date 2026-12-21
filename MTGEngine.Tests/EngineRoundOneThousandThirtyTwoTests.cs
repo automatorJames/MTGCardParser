@@ -128,4 +128,24 @@ public sealed class EngineRoundOneThousandThirtyTwoTests
         Assert.Equal(Zone.Graveyard, game.State.Object(bolt).Zone);
         Assert.Equal(4, game.State.Battlefield.Count(x => x.Controller == P1 && x.Card.Name == "Wind Drake"));
     }
+
+    // Batch 1032: the bot cast Seal Away ("when this enchantment enters, exile target tapped creature an opponent controls")
+    // with no tapped creature of the opponent's: it sat on the battlefield having done nothing.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Bot_doesnt_cast_seal_away_with_nothing_to_exile(bool tapped, bool nothing)
+    {
+        var game = Start();
+        for (var n = 0; n < 2; n++)
+            Put(game, Cards.Basic(n == 0 ? "Plains" : "Swamp"), P1, Zone.Battlefield);
+        var seal = Put(game, Cards.Named("Seal Away"), P1, Zone.Hand);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        if (tapped)
+            game.Emit(new Tapped(bears));
+        game.Emit(new PriorityGiven(P1));
+        var cast = game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == seal);
+
+        Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P1, cast));
+    }
 }

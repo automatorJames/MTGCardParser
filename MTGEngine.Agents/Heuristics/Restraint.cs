@@ -1164,6 +1164,15 @@ public static class Restraint
         // and loses the game (Search cast Beseech the Mirror).
         if (CastLifeLoss(state, me) is > 0 and var lost && lost >= state.Player(me).Life)
             return true;
+        // A noncreature permanent that is only an enters trigger destroying or exiling a target permanent (Seal Away's "exile
+        // target tapped creature an opponent controls"), with nothing of an opponent's to hit: cast, it sits there having done
+        // nothing (the bot cast Seal Away after the only tapped attackers were exiled).
+        if (card is { IsCreature: false, IsLand: false, IsInstant: false, IsSorcery: false } && cast.Alternative != Game.BackFaceCast
+            && card.Abilities.All(a => a is KeywordLine || a is TriggeredAbility { Trigger: ObjectEvent { Subject: Self, Events: var entering } } && entering.Contains("EntersTheBattlefield"))
+            && card.Abilities.OfType<TriggeredAbility>().ToList() is [var enters]
+            && (enters.Effect switch { Destroy { Objects: var d } => d, Exile { Objects: var e } => e, _ => null }) is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Filter: { } doomed }
+            && !state.Battlefield.Any(x => x.Controller != me && Filters.Matches(state, doomed with { Zone = null }, x, me, cast.Card)))
+            return true;
         // "Reveal a card from your hand. Search your library for a card with the same name as that card" (Infernal Tutor) with
         // no card in hand that has another copy left in the library (and cards in hand, so no hellbent): it finds nothing.
         if (card.Abilities.SelectMany(NodeWalker.Nodes).OfType<SearchLibrary>().Any(s => s.Wanted.OfType<ObjectSelector>().Any(w => w.Filter?.With?.Any(p => p is SharesCharacteristic { Characteristic: "Name", Negated: false }) == true)))
