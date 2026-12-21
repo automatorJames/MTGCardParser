@@ -26,6 +26,8 @@ public enum CreatureType
 
     Arlinn,
 
+    // "Armies you control have trample."
+    [RegexPattern("army", "armies")]
     Army,
 
     Artificer,
@@ -108,6 +110,9 @@ public enum CreatureType
     Devil,
 
     Dinosaur,
+
+    // "This land enters tapped unless you control a dimension" (Temple of Khonshu).
+    Dimension,
 
     Djinn,
 

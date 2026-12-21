@@ -395,7 +395,7 @@ public sealed partial class Game
         (at is { } one ? [one] : AttackTargets()).All(target =>
             (target.IsPlayer && Barred(target.Player.Value, "BeAttackedUnlessActiveLastTurn") && !WasActiveOnLastTurn(target.Player.Value))
             || traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
-                && (r.Recipient == "APlayerItAttackedThisTurn" ? AttackedThisTurn(creature, target) : RecipientCovers(r.Recipient, r.Controller, target, among ?? State))
+                && (r.Recipient == "APlayerItAttackedThisTurn" ? AttackedThisTurn(creature, target) : RecipientCovers(r.Recipient, r.Controller, target, among ?? State, State.Object(creature)?.Owner))
                 && (among is not null || !AboutThisCombat(r.If))
                 && RuleHolds(r, creature, among)));
 
@@ -413,13 +413,17 @@ public sealed partial class Game
     /// side) covers an attack on <paramref name="target"/>: the player themself, or their planeswalker too; with no
     /// recipient, any attack; "a player", an attack on a player.
     /// </summary>
-    static bool RecipientCovers(string recipient, PlayerId controller, TargetRef target, GameState state) =>
+    static bool RecipientCovers(string recipient, PlayerId controller, TargetRef target, GameState state, PlayerId? owner = null) =>
         recipient switch
         {
             null => true,
             "You" => target.Player == controller,
             "YouOrYourPlaneswalkers" => target.Player == controller
                 || target.Object is { } id && state.Object(id) is { } walker && walker.Controller == controller && Characteristics.Of(state, walker).Types.Contains("Planeswalker"),
+            // "Can't attack its owner", "… or planeswalkers its owner controls": the attacking creature's owner, whoever controls it.
+            "ItsOwner" => owner is { } own && target.Player == own,
+            "ItsOwnerOrTheirPlaneswalkers" => owner is { } owns && (target.Player == owns
+                || target.Object is { } wid && state.Object(wid) is { } theirs && theirs.Controller == owns && Characteristics.Of(state, theirs).Types.Contains("Planeswalker")),
             "APlayer" => target.IsPlayer,
             _ => false,
         };

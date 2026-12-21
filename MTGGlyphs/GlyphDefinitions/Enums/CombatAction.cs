@@ -11,5 +11,9 @@ public enum CombatAction
     BeBlocked,
 
     [RegexPattern("crew vehicles")]
-    CrewVehicles
+    CrewVehicles,
+
+    // "This artifact can't be sacrificed", "creatures you control but don't own get +2/+2 and can't be sacrificed".
+    [RegexPattern("be sacrificed")]
+    BeSacrificed
 }

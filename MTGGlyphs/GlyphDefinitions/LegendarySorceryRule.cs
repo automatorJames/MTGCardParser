@@ -5,5 +5,6 @@
 /// <examplecapture>you may cast a legendary sorcery only if you control a legendary creature or planeswalker</examplecapture>
 public class LegendarySorceryRule : Glyph
 {
-    public override Nib[] Nibs => ["you may cast a legendary sorcery only if you control a legendary creature or planeswalker"];
+    // (And a legendary instant's: Isildur's Fateful Strike.)
+    public override Nib[] Nibs => ["you may cast a legendary", Alt("sorcery", "instant"), "only if you control a legendary creature or planeswalker"];
 }

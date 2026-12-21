@@ -5148,6 +5148,8 @@ public static class Interpreter
                 .Where(obj => (!mustControl || obj.Controller == player) && Filters.Matches(ctx.State, objects.Filter, obj, ctx.Controller, ctx.Source, objects.Other ? ctx.Source : null, ctx: ctx))
                 // "Players can't sacrifice creatures to cast spells or activate abilities": not among what a cost may take.
                 .Where(obj => !(mustControl && ctx.Game is { PayingCosts: true } paying && paying.CantSacrificeAsCost(player, obj)))
+                // "This artifact can't be sacrificed": a permanent that can't be sacrificed can't be chosen to be (701.21a).
+                .Where(obj => !(mustControl && Characteristics.Of(ctx.State, obj).Cant("BeSacrificed")))
                 .Where(obj => taken?.Contains(obj.Id) != true && (later is not { Count: > 0 } || LeavesEnough(obj.Id, taken, later, player, ctx, mustControl)))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
             if (candidates.Count == 0)

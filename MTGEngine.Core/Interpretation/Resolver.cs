@@ -1230,7 +1230,9 @@ public static class TargetSlots
                 if (filter?.Kinds?.Where(k => k.Vocabulary == "StackAbilityKind").ToList() is { Count: > 0 } abilityKinds)
                 {
                     candidates.AddRange(game.StackAbilities(filter, ctx).Select(item => TargetRef.OfAbility(item.Id)));
-                    if (!abilityKinds.Any(k => k.Value.Contains("Spell")))
+                    // ("Target activated ability, triggered ability, or legendary spell", "target triggered ability or colorless spell":
+                    // the spells the alternative names too.)
+                    if (!abilityKinds.Any(k => k.Value.Contains("Spell")) && filter.With?.OfType<QualifiedKind>().Any(q => q.Kind.Value == nameof(ObjectKind.Spell)) != true)
                         return candidates.ToImmutableList();
                     filter = filter with { Kinds = filter.Kinds.Where(k => k.Vocabulary != "StackAbilityKind").Append(new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))).ToList() };
                 }

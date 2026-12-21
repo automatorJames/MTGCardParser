@@ -9,5 +9,13 @@ public enum AttackRecipient
     You,
 
     [RegexPattern("a player")]
-    APlayer
+    APlayer,
+
+    // "Xantcha attacks each combat if able and can't attack its owner or planeswalkers its owner controls".
+    [RegexPattern("its owner or planeswalkers its owner controls")]
+    ItsOwnerOrTheirPlaneswalkers,
+
+    // "Alexios … can't attack its owner".
+    [RegexPattern("its owner")]
+    ItsOwner
 }

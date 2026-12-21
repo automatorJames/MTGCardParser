@@ -41,6 +41,10 @@ public sealed record CardDefinition(
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
             .Select(x => spell && x is ReplacementAbility { Effect: EntersBattlefield { Duration: not null, Objects: ObjectSelector or Union } thisTurn } ? new SpellAbility(thisTurn) : x)
             .Select(x => spell ? SpellKeywordAction(x) : x)
+            // "You may cast this spell as though it had flash if a creature is attacking and a creature is blocking" (Fated Clash,
+            // Scarring Memories): on an instant or sorcery too, the card's own permission under its condition (Game.AsThoughFlash).
+            .Select(x => spell && x is SpellAbility { Effect: Conditional { If: { } holds, Then: Optional { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null, ExtraCost: null } flash }, Else: null } }
+                ? new StaticAbility(flash, holds) : x)
             // "Whenever a creature attacks this turn, it gains lifelink until end of turn" as a spell's first sentence (Ondu Rising):
             // a trigger the spell sets up for the turn as it resolves, with no spell ability before it to carry it (it never triggered).
             .Select(x => spell && x is TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn", Subject: not Reference, Other: not Reference } whenThisTurn } lasting

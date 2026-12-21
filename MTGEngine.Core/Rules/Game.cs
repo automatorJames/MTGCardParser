@@ -1287,6 +1287,12 @@ public sealed partial class Game
     /// <summary>Whether a restriction forbids <paramref name="player"/> casting (or playing, for a land) <paramref name="card"/> now.</summary>
     bool Forbidden(PlayerId player, GameObject card)
     {
+        // "You may cast a legendary sorcery only if you control a legendary creature or planeswalker", and a legendary instant
+        // likewise (205.4d, Isildur's Fateful Strike).
+        if ((card.Card.IsSorcery || card.Card.IsInstant) && card.Card.Supertypes?.Contains("Legendary") == true
+            && !State.Battlefield.Any(x => x.Controller == player && !x.PhasedOut && Characteristics.Of(State, x) is var traits
+                && traits.Supertypes?.Contains("Legendary") == true && (traits.IsCreature || traits.Types.Contains("Planeswalker"))))
+            return true;
         if (!card.Card.IsLand && Barred(player, "CastSpellSharingColorWithLastSpellThisTurn")
             && State.ThisTurnEventList.OfType<SpellCast>().LastOrDefault() is { Item.Spell: { } lastSpellId }
             && (State.Object(lastSpellId) ?? State.LastKnownOf(lastSpellId)) is { } lastSpell)

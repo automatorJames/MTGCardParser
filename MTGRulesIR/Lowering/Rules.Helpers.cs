@@ -48,6 +48,8 @@ public sealed partial class Lowerer
             G.WhichPlayer.DefendingPlayer => PlayerKind.DefendingPlayer,
             G.WhichPlayer.AttackingPlayer => PlayerKind.AttackingPlayer,
             G.WhichPlayer.EnchantedPlayer => PlayerKind.EnchantedPlayer,
+            // "The player to your right": the game is always two-player, so the one opponent.
+            G.WhichPlayer.PlayerBesideYou => PlayerKind.EachOpponent,
             _ => PlayerKind.AnyPlayer,
         });
 
