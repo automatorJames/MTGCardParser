@@ -18,6 +18,12 @@ public enum PlayerEventKind
     [RegexPattern("draws? (your|their) second card each turn")]
     DrawsSecondCardEachTurn,
 
+    [RegexPattern("draws their second card during their turn")]
+    DrawsSecondCardDuringTheirTurn,
+
+    [RegexPattern("casts their second spell during their turn")]
+    CastsSecondSpellDuringTheirTurn,
+
     // "When you draw your third card in a turn, return this card from your graveyard to the battlefield tapped."
     [RegexPattern("draws? (your|their) third card (each|in a) turn")]
     DrawsThirdCardEachTurn,

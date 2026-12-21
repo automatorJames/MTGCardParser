@@ -2,8 +2,6 @@ Turf War	whenever a creature deals combat damage to a player, if that player con
 Smoldering Stagecoach	whenever this vehicle attacks, the next instant spell and the next sorcery spell you cast this turn each have cascade.
 Vial Smasher the Fierce	whenever you cast your first spell each turn, choose an opponent at random. vial smasher deals damage equal to that spell's mana value to that player or a planeswalker that player controls.
 Scarlet Witch, Chaotic Avenger	whenever scarlet witch deals combat damage to a player, look at the top two cards of your library, then exile them face down. then you may cast a hero or noncreature spell from among cards exiled with scarlet witch without paying its mana cost.
-The Council of Four	whenever a player draws their second card during their turn, you draw a card.
-The Council of Four	whenever a player casts their second spell during their turn, you create a 2/2 white knight creature token.
 Shelob, Child of Ungoliant	whenever another creature dealt damage this turn by a spider you controlled dies, create a token that's a copy of that creature, except it's a food artifact with "{2}, {t}, sacrifice this token: you gain 3 life," and it loses all other card types.
 The Red Terror	advanced species — whenever a red source you control deals damage to one or more permanents and/or players, put a +1/+1 counter on {this}.
 Three Dog, Galaxy News DJ	whenever you attack, you may pay {2} and sacrifice an aura attached to three dog. when you sacrifice an aura this way, for each other attacking creature you control, create a token that's a copy of that aura attached to that creature.
@@ -205,7 +203,6 @@ Zurzoth, Chaos Rider	whenever one or more devils you control attack one or more 
 The Archimandrite	whenever you gain life, each advisor, artificer, and monk you control gains vigilance and gets +x/+0 until end of turn, where x is the amount of life you gained.
 Clavileño, First of the Blessed	whenever you attack, target attacking vampire that isn't a demon becomes a demon in addition to its other types. it gains "when this creature dies, draw a card and create a tapped 4/3 white and black vampire demon creature token with flying."
 Stilt-Man, Towering Terror	whenever one or more villains you control deal combat damage to a player, gain control of target noncreature, nonland permanent that player controls until the end of your next turn. it gains "this permanent can't be sacrificed" until the end of your next turn.
-Trouble in Pairs	whenever an opponent attacks you with two or more creatures, draws their second card each turn, or casts their second spell each turn, you draw a card.
 The Celestial Toymaker	whenever {this} attacks, look at the top three cards of your library. exile any number of them in a face-down pile and the rest in a face-up pile. defending player chooses one of those piles. put that pile into your hand.
 Jaya's Phoenix	whenever this creature deals combat damage to a player or planeswalker, copy the next loyalty ability you activate this turn when you activate it. you may choose new targets for the copy.
 Curie, Emergent Intelligence	whenever curie deals combat damage to a player, draw cards equal to its base power.

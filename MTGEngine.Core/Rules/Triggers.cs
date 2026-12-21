@@ -746,10 +746,11 @@ public static class Triggers
 
             // "Whenever an opponent attacks you": one or more of their creatures attack the trigger's controller; "that player" is
             // the one attacking.
-            case PlayerEvent { Event: "AttacksYou" } attacksYou when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtYou:
+            case PlayerEvent { Event: "AttacksYou" or "AttacksYouWithTwoOrMoreCreatures" } attacksYou when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtYou:
             {
                 var atYou = declaredAtYou.Attackers.Count(id => Game.AttackTargetOf(after, after.Object(id)) is { IsPlayer: true, Player: { } attacked } && attacked == source.Controller);
-                return atYou > 0 && PlayerIs(attacksYou.Player, declaredAtYou.Player, source)
+                // "Attacks you with two or more creatures": attackers aimed at a planeswalker don't count.
+                return atYou >= (attacksYou.Event == "AttacksYou" ? 1 : 2) && PlayerIs(attacksYou.Player, declaredAtYou.Player, source)
                     ? new Matched(true, TargetRef.Of(declaredAtYou.Player), Amount: atYou) : null;
             }
 
@@ -806,8 +807,16 @@ public static class Triggers
                     && drawnInStep == 1, TargetRef.Of(stepDraw.Player));
             }
 
-            case PlayerEvent { Event: "DrawsSecondCardEachTurn" } second when evt is Drew { Card: not null } drew:
+            // "A player draws their second card during their turn": check the drawing player against the active player.
+            case PlayerEvent { Event: "DrawsSecondCardEachTurn" or "DrawsSecondCardDuringTheirTurn" } second when evt is Drew { Card: not null } drew
+                && (second.Event == "DrawsSecondCardEachTurn" || drew.Player == after.ActivePlayer):
                 return new Matched(PlayerIs(second.Player, drew.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drew.Player && x.Card is not null) == 2, TargetRef.Of(drew.Player));
+
+            // "A player casts their second spell during their turn": count only that player's casts, excluding copies.
+            case PlayerEvent { Event: "CastsSecondSpellDuringTheirTurn" } secondSpell when evt is SpellCast { Item.Controller: var castingPlayer }
+                && castingPlayer == after.ActivePlayer:
+                return new Matched(PlayerIs(secondSpell.Player, castingPlayer, source)
+                    && after.Player(castingPlayer).SpellsCastThisTurn == 2, TargetRef.Of(castingPlayer));
 
             case PlayerEvent { Event: "SacrificesAnotherPermanent" } sacrifices when evt is Sacrificed sacrificed:
                 return new Matched(PlayerIs(sacrifices.Player, sacrificed.Player, source) && sacrificed.Object != source.Id, TargetRef.Of(sacrificed.Object));
