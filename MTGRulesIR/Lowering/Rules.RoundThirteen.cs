@@ -202,6 +202,10 @@ public sealed partial class Lowerer
                 CopyOnly: g.Verb == G.CastVerb.Copy ? true : null));
         Rule<G.ExpendEvent>((g, ctx) => new NamedEvent(nameof(EventKind.Expend), new Fixed(g.Amount)));
         Rule<G.DayNightChanges>((g, ctx) => new NamedEvent(nameof(EventKind.DayNightChanged)));
+        // "Any target that isn't a dinosaur": the aspect, negated.
+        Rule<G.TargetIsntA>((g, ctx) => Lower(g.Aspect, ctx) is Term { } aspect ? new Qualifier(aspect.Value, Negated: true, Vocabulary: aspect.Vocabulary) : new OpaquePredicate(ctx.TextOf(g), nameof(G.TargetIsntA)));
+        // "Surveil x, where x is the amount of damage it dealt to that player": the damage the trigger is about.
+        Rule<G.DamageDealtToThatPlayer>((g, ctx) => new AmountThisWay("DamageDealt"));
         // "Whenever the final chapter ability of a saga you control triggers", "… resolves".
         Rule<G.SagaFinalChapterEvent>((g, ctx) =>
             new NamedEvent(g.Moment == G.ChapterMoment.Triggers ? nameof(EventKind.FinalChapterTriggers) : nameof(EventKind.FinalChapterResolves)));

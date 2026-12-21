@@ -27,7 +27,7 @@ public sealed partial class Lowerer
                 UpTo: g.UpTo));
 
         Rule<G.AnyTarget>((g, ctx) =>
-            new ObjectSelector(Quantifier.Target, FilterOf(ctx, narrowing: [g.ChosenBy, g.Happened]) with { Kinds = [Kind("any")] }, Other: g.Which != G.AnyTargetChoice.Any));
+            new ObjectSelector(Quantifier.Target, FilterOf(ctx, narrowing: [g.ChosenBy, g.Happened, g.Isnt]) with { Kinds = [Kind("any")] }, Other: g.Which != G.AnyTargetChoice.Any));
 
         Rule<G.IndefinitePermanent>((g, ctx) =>
             new ObjectSelector(
