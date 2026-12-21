@@ -50,4 +50,38 @@ public sealed class EngineRoundOneThousandThirtyThreeTests
 
         Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P0, cast));
     }
+
+    // Batch 1033: Kaldra Compleat's "whenever this creature deals combat damage to a creature, exile that creature" exiled
+    // Murmuring Mystic from the graveyard, where it had died before the trigger went on the stack (rule 400.7).
+    [Theory]
+    [InlineData(9, Zone.Graveyard)]
+    [InlineData(1, Zone.Exile)]
+    public void Kaldra_compleat_doesnt_exile_a_creature_that_died(int damage, Zone where)
+    {
+        var game = Start();
+        var kaldra = Put(game, Cards.Named("Kaldra Compleat"), P0, Zone.Battlefield);
+        Settle(game);
+        var germ = game.State.Battlefield.Single(x => x.IsToken && x.Controller == P0).Id;
+        Assert.Equal(germ, game.State.Object(kaldra).AttachedTo);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+
+        game.DealDamage(germ, TargetRef.Of(bears), damage, combat: true);
+        Settle(game);
+
+        Assert.Equal(where, game.State.Object(bears).Zone);
+    }
+
+    // Batch 1033: Urza's Saga's chapter III ("an artifact card with mana cost {0} or {1}") found Sewer-veillance Cam, {U}.
+    [Fact]
+    public void Urzas_saga_doesnt_find_a_colored_one_drop()
+    {
+        var saga = Cards.Named("Urza's Saga");
+        var wanted = saga.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<SearchLibrary>().Single().Wanted.OfType<ObjectSelector>().Single();
+        var game = Start();
+        var cam = Put(game, Cards.Named("Sewer-veillance Cam"), P0, Zone.Library);
+        var mox = Put(game, Cards.Named("Ornithopter"), P0, Zone.Library);
+
+        Assert.False(Filters.Matches(game.State, wanted.Filter, game.State.Object(cam), P0, null));
+        Assert.True(Filters.Matches(game.State, wanted.Filter, game.State.Object(mox), P0, null));
+    }
 }

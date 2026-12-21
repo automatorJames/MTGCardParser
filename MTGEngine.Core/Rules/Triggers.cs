@@ -6,6 +6,14 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
     /// <summary>"Whenever one or more creatures you control attack, they …": all the things the one trigger is about.</summary>
     public ImmutableList<TargetRef> Group { get; init; }
 
+    /// <summary>
+    /// The zone-change count of the object it's about as the event happened, before state-based actions: a creature dealt
+    /// lethal combat damage by Kaldra Compleat's bearer is in the graveyard by the time the trigger goes on the stack, a new
+    /// object "exile that creature" can't find (rule 400.7). Kept for a subject on the battlefield, and used only if it has left
+    /// by the time the trigger goes on the stack; -1 where not kept.
+    /// </summary>
+    public int SubjectZoneChanges { get; init; } = -1;
+
     /// <summary>"When you cycle this card, create an x/x … shark" (Shark Typhoon): the X paid for the cycling that set this off.</summary>
     public int? X { get; init; }
 
