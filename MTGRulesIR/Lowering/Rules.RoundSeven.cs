@@ -155,6 +155,10 @@ public sealed partial class Lowerer
         // Conditions.
         // "Your life total can't change" ("until end of turn, …" holds it for the turn).
         Rule<G.PlatinumEmperionRule>((g, ctx) => new PlayerCant(new PlayerSelector(PlayerKind.You), "ChangeLifeTotal"));
+        // "Whenever you cast your second spell each turn, copy it, except the copy isn't legendary": the spell copied, then the copy made
+        // nonlegendary (as "copy that spell, except the copy isn't legendary" reads).
+        Rule<G.TheCloneSagaEffect>((g, ctx) => Seq(new CopySpell(new Reference(null, "it", "spell")),
+            new BecomesAspect(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(ObjectKind.Copy)])), [new Term("Legendary", nameof(G.Supertype))], InAddition: false, Negated: true)));
         // "Flip a coin until you lose a flip": "for each flip you won" the amount after it.
         Rule<G.MirrorMarchEffect>((g, ctx) => new FlipCoin(new PlayerSelector(PlayerKind.You), UntilLost: true));
         Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"),
