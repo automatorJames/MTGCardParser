@@ -632,7 +632,7 @@ public static class InterpreterSupport
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
             // "Poison counters your opponents have": read where counters are counted (Quantities).
             Controlled { Relation: "Has", Player: PlayerSelector or Self } => null,
-            Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "OwnOrControl" or "Protect") } controlled => $"Controlled.{controlled.Relation}",
+            Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "ControlButDontOwn" or "OwnOrControl" or "Protect") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Fourth" or "Fifth" or "SeventhFromTheTop" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",

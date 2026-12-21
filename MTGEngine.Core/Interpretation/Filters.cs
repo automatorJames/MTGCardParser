@@ -152,6 +152,8 @@ public static class Filters
                 // "Target permanent you both own and control", "target permanent you own or control", "each battle they protect".
                 "BothOwnAndControl" => players.Contains(obj.Owner) && players.Contains(obj.Controller),
                 "OwnOrControl" => players.Contains(obj.Owner) || players.Contains(obj.Controller),
+                // "Each creature you control but don't own".
+                "ControlButDontOwn" => players.Contains(obj.Controller) && !players.Contains(obj.Owner),
                 "Protect" => Game.ProtectorOf(obj) is { } protector && players.Contains(protector),
                 _ => players.Contains(owner),
             };

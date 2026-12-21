@@ -9,6 +9,10 @@ public enum ControlRelation
     [RegexPattern("both own and control")]
     BothOwnAndControl,
 
+    /// <summary>"Creatures you control but don't own": controlled, and owned by someone else.</summary>
+    [RegexPattern("controls? but (don't|doesn't) own")]
+    ControlButDontOwn,
+
     [RegexPattern("controls?")]
     Control,
 
