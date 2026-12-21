@@ -5,12 +5,12 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 ## Current state
 
 - **Last round:** 1031 (parts 1–4), committed and published. Nothing is running.
-- **Next:** start batch 1040, which feeds engine round 1040 (a checkpoint round: verify.sh, abilitycheck, castcheck and castcheck frugal against r1030). Its tests go in `MTGEngine.Tests/EngineRoundOneThousandFortyTests.cs`.
+- **Next:** start batch 1041, which feeds engine round 1041. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandFortyOneTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
-- **Next checkpoint:** round 1040, compared against round 1030 (see Checkpoints). The r1030 checkpoint found no regressions: 100 simulated games, none threw or ended inconsistent; abilitycheck's amount mismatches are the known pinned ones; castcheck has 0 threw and 0 amounts differing. Six legendary sorceries (Urza's Ruinous Blast and others) went to "not offered" because the legendary-sorcery rule is now enforced and castcheck's board has no legend; the rest of the growth is the new corpus cards. Nick Fury, Spymaster's skip was fixed by override 1020.
+- **Next checkpoint:** round 1050, compared against round 1040 (see Checkpoints). The r1040 checkpoint found no regressions against r1030: verify the same (lowering unchanged, 100 simulated games played through, 0 threw, none inconsistent); abilitycheck only improved (Nick Fury, Spymaster no longer skips, Dance of Many changes something); castcheck and castcheck frugal have 0 threw and 0 amounts differing, and Silver Surfer, Cosmic Voyager no longer skips. (Its verify.sh run was stopped for low memory and its steps were rerun one at a time in the foreground.)
 - **Corpus grew (2026-12-19):** lower-r15 now holds 31,937 cards, 29,498 executable. The card table was completed from the printings table and 5,709 cards from commander products, Modern Horizons, Lord of the Rings and the like joined the corpus (`tools/carddb/complete_cards.py --corpus`); 3,287 of them run. So the pool, the library's playable decks and the checkpoint counts all grow: compare the 1030 checkpoint's old cards against r1020 and treat the new cards as new. The pre-growth files are `lower-r15/*-before-new-cards.*`. The new cards' blocked lines are worked by override batches (from 664) in `forge-study/lower-r16`; the game is two-player traditional Magic, so Commander-only text that does nothing here (partner and the other pairing abilities, "{this} can be your commander", "if you control a commander …" riders) is read by the grammar (`CommanderPairing`, `PartnerWithReminder`, `CommanderEligibility`, `CommanderRider`) and lowers to nothing, while lines that would need Commander or multiplayer rules (your commander's actions, the command zone, lieutenant, monarch, initiative, goad, voting, …) stay blocked.
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 7,276 engine, 267 duel and 199 lowering tests. The corpus runs 30,752 of 31,938 cards (twelve vanilla-creature adventures joined in round 1028) (after override wave 4, files 980–1016); the next free override file is 1021.
+- **Suite sizes:** about 7,279 engine, 267 duel and 199 lowering tests. The corpus runs 30,752 of 31,938 cards (twelve vanilla-creature adventures joined in round 1028) (after override wave 4, files 980–1016); the next free override file is 1021.
 - **Game logs record attack targets** from round 1024 (part 17): a log written before it replays attacks at a planeswalker as attacks at its controller, and logs from before round 1024's Tangle Wire fix (part 8) diverge where Tangle Wire taps.
 
 Keep this section current: rewrite it at the end of each round.
@@ -63,17 +63,17 @@ $P orchestrator --name "Claude Code (loop)" --off
 ```
 (Or `POST /api/playtest/orchestrator` with `{"name","platform","model","activity","staleAfterSeconds"}`; `DELETE /api/playtest/orchestrator/{name}` signs off.) Start batches with `--orchestrator "Claude Code (loop)"` (or `PLAYTEST_ORCHESTRATOR` in the environment) so the dashboard shows the runs as yours rather than a person's.
 
-## Checkpoints (rounds ending in 0; next: 1040, diff against r1030)
+## Checkpoints (rounds ending in 0; next: 1050, diff against r1040)
 
 With `L=C:/Users/James/source/forge-study/lower-r15`, run these one at a time:
 ```
-bash tools/verify.sh --lower > $L/verify-r1040.txt
+bash tools/verify.sh --lower > $L/verify-r1050.txt
 dotnet build ConsoleUtility -c Release
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1040.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1040.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1040.txt frugal
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1050.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1050.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1050.txt frugal
 ```
-Compare each with its `-r1030` counterpart, and look into any regressions. On other rounds, the round's own test class and the three suites are enough.
+Compare each with its `-r1040` counterpart, and look into any regressions. A background run can be stopped by Claude Code when the machine is short of memory (r1040's was, mid-lowering; `rules.jsonl` survived because the lowering writes it at the end): then run verify.sh's steps one at a time in the foreground (lower about 3 minutes, the lowering tests 2½, simulate under 1; abilitycheck about 6½ and each castcheck about 5½, all inside the 10-minute limit). On other rounds, the round's own test class and the three suites are enough.
 
 ## Where fixes usually go
 
