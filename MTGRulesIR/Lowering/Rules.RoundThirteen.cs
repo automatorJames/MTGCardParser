@@ -202,6 +202,9 @@ public sealed partial class Lowerer
                 CopyOnly: g.Verb == G.CastVerb.Copy ? true : null));
         Rule<G.ExpendEvent>((g, ctx) => new NamedEvent(nameof(EventKind.Expend), new Fixed(g.Amount)));
         Rule<G.DayNightChanges>((g, ctx) => new NamedEvent(nameof(EventKind.DayNightChanged)));
+        // "Whenever the final chapter ability of a saga you control triggers", "… resolves".
+        Rule<G.SagaFinalChapterEvent>((g, ctx) =>
+            new NamedEvent(g.Moment == G.ChapterMoment.Triggers ? nameof(EventKind.FinalChapterTriggers) : nameof(EventKind.FinalChapterResolves)));
         Rule<G.HauntTrigger>((g, ctx) =>
         {
             var haunted = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(G.CardType.Creature)], With: [new Related(Relation.HauntedBy, new Self())]));

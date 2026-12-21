@@ -341,7 +341,7 @@ public static class Triggers
             var readAhead = was == 0 && saga.Card.Keywords.Contains("ReadAhead");
             foreach (var chapter in Characteristics.AbilitiesOf(after, saga).OfType<ChapterAbility>())
                 if (chapter.Chapters.Any(n => readAhead ? n == now : n > was && n <= now))
-                    yield return new PendingTrigger(saga, new TriggeredAbility(new NamedEvent("Chapter"), chapter.Effect), null, saga.Controller);
+                    yield return new PendingTrigger(saga, new TriggeredAbility(new NamedEvent(chapter.Chapters.Contains(saga.Card.FinalChapter ?? -1) ? "FinalChapter" : "Chapter"), chapter.Effect), null, saga.Controller);
         }
 
         foreach (var delayed in after.DelayedTriggers)
@@ -605,6 +605,13 @@ public static class Triggers
                 && (named.Kind == "RingTemptsYou" || tempted.Bearer is not null):
                 return new Matched(true, TargetRef.Of(tempted.Player));
             // "Whenever you become the monarch": the trigger's controller took it from someone else or from no one.
+            // "Whenever the final chapter ability of a saga you control triggers", "… resolves": "that saga" is the saga.
+            case NamedEvent { Kind: "FinalChapterTriggers" } when evt is Triggered { Item: { FinalChapter: true, Source: { } triggeredSaga } } chapterTriggered
+                && chapterTriggered.Item.Controller == source.Controller:
+                return new Matched(true, TargetRef.Of(triggeredSaga));
+            case NamedEvent { Kind: "FinalChapterResolves" } when evt is Resolved resolvedChapter
+                && before.Stack.FirstOrDefault(x => x.Id == resolvedChapter.StackId) is { FinalChapter: true, Source: { } resolvedSaga } finalItem && finalItem.Controller == source.Controller:
+                return new Matched(true, TargetRef.Of(resolvedSaga));
             case NamedEvent { Kind: "YouBecomeTheMonarch" } when evt is BecameMonarch crowned && crowned.Player == source.Controller:
                 return new Matched(true, TargetRef.Of(crowned.Player));
             // "Whenever players finish voting": each vote, once all its votes are cast.

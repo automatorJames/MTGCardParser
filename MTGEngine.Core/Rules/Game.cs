@@ -4549,7 +4549,7 @@ public sealed partial class Game
                 var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount,
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject ? subject.ZoneChangeCount : -1,
-                    SourceZoneChanges: trigger.Source.ZoneChangeCount);
+                    SourceZoneChanges: trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
@@ -4581,8 +4581,9 @@ public sealed partial class Game
             }
 
         // Putting triggers on the stack emits events of its own; those don't trigger anything, so drop them, except a triggered
-        // ability's targets: those become the target of an ability ("whenever a creature you control becomes the target of a backup ability", ward).
-        _pending.RemoveAll(x => x.Event is not Triggered { Item.Targets.Count: > 0 });
+        // ability's targets: those become the target of an ability ("whenever a creature you control becomes the target of a backup ability", ward),
+        // and a saga's final chapter triggering ("whenever the final chapter ability of a saga you control triggers").
+        _pending.RemoveAll(x => x.Event is not (Triggered { Item.Targets.Count: > 0 } or Triggered { Item.FinalChapter: true }));
         return any;
     }
 
