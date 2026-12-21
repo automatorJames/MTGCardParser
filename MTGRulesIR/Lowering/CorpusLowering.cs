@@ -229,6 +229,7 @@ public sealed class CorpusLowering
                 reminders.RemoveAt(i);
             }
         // "Tap target creature. It doesn't untap …": a sentence about what the ability before it targeted is that ability's (BoundStatics).
+        GrantedEscape.Restore(abilities, reminders);
         BoundStatics.Restore(abilities, reminders);
         // "Whenever you attack, draw a card, then discard a card": the "then" split the trigger's effect, leaving a delayed
         // trigger for the first step and the rest done at once. All of it is the trigger's.
