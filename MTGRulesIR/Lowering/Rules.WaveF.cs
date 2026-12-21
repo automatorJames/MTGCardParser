@@ -14,5 +14,7 @@ public sealed partial class Lowerer
         // "Put onto the battlefield under your control all creature cards in all graveyards that were put there from the
         // battlefield this turn": the destination first, as "return to the battlefield all …" words it.
         Rule<G.PutOntoBattlefieldFirst>((g, ctx) => ToBattlefield(LowerAs<Selector>(g.Moved, ctx), g.Destination, ctx));
+        // "Target land card in a graveyard that was milled this turn": milled (and still where it was milled to) in the span.
+        Rule<G.MilledRecently>((g, ctx) => new Satisfying(new Happened(new ObjectEvent(null, ["Milled"]), g.Span.ToString())));
     }
 }
