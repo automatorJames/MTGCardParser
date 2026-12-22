@@ -1500,6 +1500,9 @@ public static class Conditions
                 return ctx.Game?.ModularResolving() == true;
             case WouldTarget:
                 return false;
+            case IgnoresThis ignores:
+                return ctx.Source is { } ignored && Resolver.Players(ignores.Player, ctx) is { Count: > 0 } ignoring
+                    && ignoring.All(x => state.Object(ignored)?.Chosen(Game.IgnoredBy(x)) == state.Turn.ToString());
             case AttackedLastCombat before:
                 return ctx.Game is null ? null : Resolver.Objects(before.Object, ctx).Any(ctx.Game.AttackedLastCombat);
             case HadToAttack forced:

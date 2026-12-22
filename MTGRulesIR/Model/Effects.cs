@@ -533,7 +533,7 @@ public sealed record Regenerate(Selector Objects) : Effect;
 /// <summary>A permanent becoming a creature or another kind of permanent, for a time.</summary>
 public sealed record Animate(Selector Objects, Quantity Power = null, Quantity Toughness = null, IReadOnlyList<string> Colors = null, IReadOnlyList<string> Subtypes = null, IReadOnlyList<string> Types = null, StatsMod BaseStats = null, IReadOnlyList<KeywordInstance> Keywords = null, bool AllCreatureTypes = false, string Still = null, bool InAddition = false, Duration Duration = null, bool Transforms = false) : Effect;
 
-public sealed record DoesntUntap(Selector Objects, PhaseRef Step, Condition If = null) : Effect;
+public sealed record DoesntUntap(Selector Objects, PhaseRef Step, Condition If = null, int? Steps = null) : Effect;
 
 public sealed record CounterSpell(Selector Objects, ZoneRef To = null, Selector UnderControlOf = null, ObjectFilter Only = null) : Effect;
 

@@ -965,7 +965,12 @@ public sealed partial class Game
                 // "Won't untap during your next untap step" (exert): that step has come, so it ends (an expiry for the turn didn't
                 // end it, and Combat Celebrant never untapped again). Not one that lasts while something holds.
                 foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && x.While is null && x.Until is null && x.WhileSourceZoneChanges < 0 && State.Object(x.Target)?.Controller == active).ToList())
+                {
                     Emit(new TemporaryEffectEnded(stale));
+                    // "Its controller's next two untap steps": one of them has gone by.
+                    if (stale.UntapSteps is > 1 and var steps)
+                        Emit(new TemporaryEffectAdded(stale with { UntapSteps = steps - 1 }));
+                }
                 // "Untap all creatures you control during each other player's untap step."
                 foreach (var (effect, source) in Characteristics.ActiveStatics(State).Where(x => x.Effect is Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } }).ToList())
                 {
@@ -1713,7 +1718,8 @@ public sealed partial class Game
                 var sorceryOnly = limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed));
                 var onceEachTurn = limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once));
                 // "Activate no more than twice each turn."
-                var timesEachTurn = limits.FirstOrDefault(t => t.Kind == "TimesEachTurn")?.Times is Fixed { Value: var cap } ? cap : (int?)null;
+                var timesEachTurn = limits.FirstOrDefault(t => t.Kind == "TimesEachTurn")?.Times is not { } upTo ? null
+                    : upTo is Fixed { Value: var cap } ? cap : Quantities.Evaluate(upTo, new EffectContext(this, obj.Controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
                 switch (ability)
                 {
                     // "Only your opponents may activate this ability": not its controller.

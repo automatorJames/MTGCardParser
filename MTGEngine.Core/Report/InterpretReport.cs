@@ -205,7 +205,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _conditions =
     [
-        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(SharesColorWithManaMade), typeof(VoteWon), typeof(AttackedLastCombat), typeof(WouldTarget), typeof(HadToAttack), typeof(FromModular), typeof(TopCardIsChosenKind), typeof(AttackingItsOwner), typeof(VotedLikeYou), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
+        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(SharesColorWithManaMade), typeof(VoteWon), typeof(AttackedLastCombat), typeof(IgnoresThis), typeof(WouldTarget), typeof(HadToAttack), typeof(FromModular), typeof(TopCardIsChosenKind), typeof(AttackingItsOwner), typeof(VotedLikeYou), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasAbility), typeof(HasCountersCondition), typeof(IsInZone), typeof(StartedTheTurnUntapped), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(SharesMostCommonColor), typeof(TiedForExtreme),
     ];
@@ -627,7 +627,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             // "Each +1/+1 counter you've put on creatures this turn": counted from the turn's history (Quantities).
-            Qualifier { Vocabulary: "History", Quality: "PutThisTurn" or "PlusOneCountersPutOnThisTurn" or "ControlledSinceBeginningOfTurn" or "DrawnThisTurn" or "ExiledThisTurn" or "PaidForItsAbilitiesThisTurn" or "SurveilledThisTurn" } => null,
+            Qualifier { Vocabulary: "History", Quality: "PutThisTurn" or "PlusOneCountersPutOnThisTurn" or "ControlledSinceBeginningOfTurn" or "ControlledSinceYourLastTurnBegan" or "DrawnThisTurn" or "ExiledThisTurn" or "PaidForItsAbilitiesThisTurn" or "SurveilledThisTurn" } => null,
             // "Untapped lands they controlled at the beginning of this turn": counted from the battlefield as the turn began (Quantities).
             Qualifier { Vocabulary: "History", Quality: "AtBeginningOfTurn" } => null,
             Qualifier qualifier when qualifier is not ({ Vocabulary: "PermanentDesignation" } or { Vocabulary: "AbilityWord", Quality: "PowerUp" }) && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",

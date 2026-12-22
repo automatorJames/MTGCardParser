@@ -5268,8 +5268,10 @@ public static class Interpreter
                         _ => null,
                     };
                     // "Its controller's next untap step": in that player's next turn, which for the player whose turn it is comes after the others'.
-                    var untapsIn = state.Object(id) is { } stays ? NextTurnOf(state, stays.Controller) : state.Turn + 1;
-                    game.Emit(new TemporaryEffectAdded(lasting ?? Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true), effect, ctx)));
+                    var untapsIn = (state.Object(id) is { } stays ? NextTurnOf(state, stays.Controller) : state.Turn + 1)
+                        // "During its controller's next two untap steps".
+                        + ((doesnt.Steps ?? 1) - 1) * state.PlayersInGame.Count();
+                    game.Emit(new TemporaryEffectAdded(lasting ?? Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx)));
                 }
                 return ctx;
             }

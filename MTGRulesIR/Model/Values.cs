@@ -207,6 +207,9 @@ public sealed record ChoiceMade(string Choice, Selector Player = null) : Conditi
 /// <summary>"That it didn't attack during your last combat", negated: it attacked in the combat before this one of its controller's.</summary>
 public sealed record AttackedLastCombat(Selector Object) : Condition;
 
+/// <summary>That a player has paid to ignore this permanent's effect this turn (<see cref="IgnoreThisEffect"/>).</summary>
+public sealed record IgnoresThis(Selector Player) : Condition;
+
 /// <summary>"If that creature had to attack this combat": a rule or effect requires it to.</summary>
 /// <summary>"If it targets a permanent you control", asked of a spell not yet cast: whether it could be cast with such a target (Game.AsThoughFlash), which it must then have.</summary>
 public sealed record WouldTarget(Selector What) : Condition;

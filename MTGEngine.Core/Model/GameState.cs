@@ -139,7 +139,7 @@ public enum StackKind { Spell, Activated, Triggered }
 /// <summary>One vote in a vote: who voted, and for which option.</summary>
 public sealed record VoteCast(PlayerId Voter, string Choice, ObjectId? Object = null);
 
-public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, ImmutableList<string> Keywords, int? UntilEndOfTurn, StatsMod BaseStats = null, bool LosesAbilities = false, ImmutableList<string> Restrictions = null, ImmutableList<Ability> Abilities = null, bool DoesntUntap = false, TypeChange TypeChange = null, ImmutableList<CombatRule> CombatRules = null,
+public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, ImmutableList<string> Keywords, int? UntilEndOfTurn, StatsMod BaseStats = null, bool LosesAbilities = false, ImmutableList<string> Restrictions = null, ImmutableList<Ability> Abilities = null, bool DoesntUntap = false, int? UntapSteps = null, TypeChange TypeChange = null, ImmutableList<CombatRule> CombatRules = null,
     Condition While = null, ObjectId? WhileSource = null, PlayerId? WhileController = null, int WhileSourceZoneChanges = -1, Event Until = null, bool Standing = false,
     ImmutableList<KeywordInstance> KeywordCosts = null, ImmutableList<string> LosesKeywords = null, bool KeepsManaAbilities = false, int Timestamp = 0)
 {

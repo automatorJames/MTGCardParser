@@ -582,6 +582,8 @@ public static class Filters
                 && state.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Source == payee && x.Item.Bindings?.TryGetValue("#cost", out var paid) == true && paid.Contains(TargetRef.Of(obj.Id))),
             // "A creature of their choice that they controlled since the beginning of the turn".
             "History" when qualifier.Quality == "ControlledSinceBeginningOfTurn" => state is not null && History.ControlledSinceTurnBegan(state, obj),
+            // "If you've controlled this artifact continuously since the beginning of your most recent turn".
+            "History" when qualifier.Quality == "ControlledSinceYourLastTurnBegan" => !obj.EnteredThisTurn,
             // "Each creature dealt damage this turn".
             "DamageHistory" when qualifier.Quality == "DealtDamageThisTurn" => state is null || state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id),
             // "A creature dealt damage this turn by a source you controlled": the damage's source controlled by whoever controls the
