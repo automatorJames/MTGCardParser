@@ -43,7 +43,16 @@ public sealed partial class Game
     public Dictionary<PlayerId, int> CombatsSkippedAfter { get; } = new();
     /// <summary>The turn whose combat phases are all skipped, by player (from <see cref="CombatsSkippedAfter"/>).</summary>
     readonly Dictionary<PlayerId, int> _combatsSkippedIn = new();
-    public bool LastOptionalTaken { get; set; }
+    public bool LastOptionalTaken
+    {
+        get => _lastOptionalTaken;
+        set => (_lastOptionalTaken, LastOptionalTakers) = (value, null);
+    }
+
+    bool _lastOptionalTaken;
+
+    /// <summary>"Each player may discard a card. Each player who doesn't loses 3 life": who took up the last choice given to several; null when it was one player's.</summary>
+    public ImmutableHashSet<PlayerId> LastOptionalTakers { get; set; }
 
     /// <summary>"That player may sacrifice a land. If the player does, they may copy this spell": who took up the last choice.</summary>
     public PlayerId? LastOptionalTaker { get; set; }

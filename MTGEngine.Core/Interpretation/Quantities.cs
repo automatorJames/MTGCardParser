@@ -999,6 +999,8 @@ public static class Conditions
             {
                 // "When you reveal a creature card this way": what the reveal revealed, whatever the steps since did with the cards.
                 var targets = affected.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(Interpreter.RevealedThisWay) is { } revealedEarlier ? revealedEarlier
+                    // "Discard a card. If you do, draw a card. If a creature card was discarded this way, …": the discard, not the draw since.
+                    : affected.Action == "Discarded" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("DiscardedThisWay"), out var discardedEarlier) ? discardedEarlier
                     : ctx.Affected ?? ctx.Last ?? [];
                 var pool = targets.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
                 return affected.Object switch
@@ -1422,6 +1424,9 @@ public static class Conditions
             // "Any player may have this deal 6 damage to them. If no one does, …".
             case OutcomeCondition { Result: "Did", Player: PlayerSelector { Kind: PlayerKind.NoPlayer } }:
                 return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
+            // "Each player who does draws seven cards", "each player who doesn't loses 3 life": each judged on their own answer.
+            case OutcomeCondition { Result: "Did" or "DidNot", Player: Reference { Text: "who" } } answered when ctx.Subject is { IsPlayer: true, Player: { } asked } && ctx.Game?.LastOptionalTakers is { } takers:
+                return takers.Contains(asked) == (answered.Result == "Did");
             case OutcomeCondition { Result: "Did" }:
                 return ctx.Game?.LastOptionalTaken;
             // "Each player sacrifices a creature or planeswalker of their choice. Each player who can't discards a card"

@@ -33,7 +33,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
     [
-        "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtDamage", "DealtDamageToYou",
+        "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtCombatDamageToYou", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
@@ -411,6 +411,7 @@ public static class History
                         && (others is null || x.Target.Object is { } dealtTo && others.Contains(dealtTo))),
                     // "Three or more sources you controlled dealt damage this turn": each source once.
                     "SourceDealtDamage" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),
+                    "DealtCombatDamageToYou" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } struck && x.Target.Player == you && about(struck, Zone.Battlefield)),
                     "DealtDamageToYou" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.Player == you && about(dealer, Zone.Battlefield)),
                     // "If you've been dealt damage by two or more creatures this turn": each source once, however often it dealt damage.
                     "SourceDealtDamageToYou" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player == you && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),

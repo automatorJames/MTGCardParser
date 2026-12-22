@@ -120,7 +120,9 @@ public static class Interpreter
         var done = ExecuteStepOnly(steps, index, ctx);
         // "Then puts all cards they exiled this way onto the battlefield", "then does the same for enchantment cards revealed this
         // way": what the last step of that verb did, though another step came between.
-        if (ThisWayOf(steps[index]) is { } way && done.Affected is { } affected)
+        // ("You may discard a card": the discard, when it was taken up; one asked of each player keeps its own, below.)
+        var verb = steps[index] is Optional { Effect: var offered } && ctx.Game?.LastOptionalTaken == true && ctx.Game.LastOptionalTakers is null ? offered : steps[index];
+        if (ThisWayOf(verb) is { } way && done.Affected is { } affected)
             done = done with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(done.Binds) { [ThisWayKey(way)] = affected } };
         return done;
     }
@@ -484,6 +486,12 @@ public static class Interpreter
 
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } eachMay when Resolver.Players(eachMay.Chooser, ctx) is { Count: > 1 } mayPlayers:
             {
+                // "Each player may discard their hand and draw seven cards": what one says yes to is done by that player alone.
+                var group = ((PlayerSelector)eachMay.Chooser).Kind;
+                var own = eachMay.Effect is PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } ? null
+                    : (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(eachMay.Effect, node => node is PlayerSelector { Where: null } all && all.Kind == group ? all with { Kind = PlayerKind.ThatPlayer } : node);
+                var takers = ImmutableHashSet<PlayerId>.Empty;
+                var doneByAll = ImmutableList<TargetRef>.Empty;
                 foreach (var player in mayPlayers)
                 {
                     var asked = $"You may: {Said(eachMay, eachMay.Effect)}";
@@ -494,9 +502,16 @@ public static class Interpreter
                     if (yes && eachMay.Effect is PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } each)
                         Execute(each.Effect, ctx with { Controller = player, Acting = player, Last = [TargetRef.Of(player)] });
                     else if (yes)
-                        Execute(eachMay.Effect, ctx with { Last = [TargetRef.Of(player)] });
+                        doneByAll = doneByAll.AddRange(Execute(own, ctx with { Last = [TargetRef.Of(player)], Acting = player, Affected = null }).Affected ?? []);
+                    if (yes)
+                        takers = takers.Add(player);
                 }
-                return ctx;
+                game.LastOptionalTaken = takers.Count > 0;
+                game.LastOptionalTaker = takers.Count == 1 ? takers.Single() : null;
+                game.LastOptionalTakers = takers;
+                // "If a creature card was discarded this way": by any of them.
+                return own is not null && ThisWayOf(own) is { } wayOfAll
+                    ? ctx with { Affected = doneByAll, Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [ThisWayKey(wayOfAll)] = doneByAll } } : ctx;
             }
 
             // "Each other player may copy that spell and may choose new targets for the copy they control": each of the
