@@ -3,6 +3,8 @@ namespace MTGRulesIR.Lowering;
 /// <summary>Effects: the predicates of a subject, and the imperatives a spell or ability states.</summary>
 public sealed partial class Lowerer
 {
+    static readonly System.Text.RegularExpressions.Regex _bareAction = new(@"\band (investigate|proliferate|populate|learn|explore)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     void RegisterEffects()
     {
         Rule<G.DestroyTarget>((g, ctx) =>
@@ -32,6 +34,13 @@ public sealed partial class Lowerer
         {
             var objects = LowerAs<Selector>(g.Permanent, ctx);
             var during = g.During is null ? null : DurationOf(Lower(g.During, ctx));
+            // "Tap enchanted permanent and investigate" (Hold for Questioning): any one word could be a card's short name, so the
+            // keyword action had been read as a second thing to tap, this card.
+            if (objects is Union { Members: [var first, Self] } && _bareAction.Match(ctx.TextOf(g) ?? "") is { Success: true } also)
+            {
+                var action = new KeywordAction([new KeywordInstance(char.ToUpperInvariant(also.Groups[1].Value[0]) + also.Groups[1].Value[1..].ToLowerInvariant())]);
+                return new Sequence([g.Action == G.TapAction.Untap ? new Untap(first, during) : new Tap(first, during), action]);
+            }
 
             return g.Action switch
             {

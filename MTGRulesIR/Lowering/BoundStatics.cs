@@ -18,6 +18,18 @@ public static class BoundStatics
         {
             if (reminders[i] || reminders[i - 1] || abilities[i] is not StaticAbility { Effect: { } then, While: null })
                 continue;
+            // "Tap it and up to one target creature an opponent controls. They don't untap during their controllers' next untap steps"
+            // (Dragon Turtle), "tap all nonland permanents target opponent controls. They don't untap …" (Kiora Bests the Sea God): what
+            // was tapped, not this card alone nor the player.
+            if (then is DoesntUntap { Step: { Phase: "UntapStep", Next: true, Whose: PlayerSelector { Of: Reference { Text: "their" } } } } they && Tapped(abilities[i - 1]) is { } tapped
+                && (they.Objects is Self || they.Objects is Reference { Text: "they", Binding: { } who } && NodeWalker.Nodes(abilities[i - 1]).Any(x => x is PlayerSelector { Binding: { } player } && player == who))
+                && Join(abilities[i - 1], they with { Objects = tapped }) is { } both)
+            {
+                abilities[i - 1] = both;
+                abilities.RemoveAt(i);
+                reminders.RemoveAt(i);
+                continue;
+            }
             var bound = NodeWalker.Nodes(abilities[i - 1]).OfType<ObjectSelector>().Select(x => x.Binding).Where(x => x is not null).ToHashSet();
             // Or, unbound, "those creatures" after an ability with targets ("tap up to two target creatures you don't control.
             // Those creatures don't untap …", Saiba Trespassers' channel).
@@ -30,6 +42,19 @@ public static class BoundStatics
             abilities.RemoveAt(i);
             reminders.RemoveAt(i);
         }
+    }
+
+    /// <summary>What the ability's last step taps, as a later step names it; null when it isn't one the binding tells.</summary>
+    static Selector Tapped(Ability ability)
+    {
+        static Selector Named(Selector tapped) => tapped switch
+        {
+            Self => tapped,
+            ObjectSelector { Binding: { } binding } => new Reference(binding, "they"),
+            Union union when union.Members.Select(Named).ToList() is var members && members.All(x => x is not null) => new Union(members),
+            _ => null,
+        };
+        return NodeWalker.Nodes(ability).OfType<Tap>().LastOrDefault() is { Objects: { } objects } ? Named(objects) : null;
     }
 
     static Effect Then(Effect first, Effect then) => new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. then is Sequence { Steps: var more } ? more : [then]]);

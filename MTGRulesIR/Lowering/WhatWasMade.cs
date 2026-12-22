@@ -77,6 +77,9 @@ public static class WhatWasMade
                 return Told(inner, one, ref latest) is var lasts && ReferenceEquals(lasts, inner) ? effect : lasting with { Effect = lasts };
             case Otherwise { Effect: { } inner } otherwise:
                 return Told(inner, one, ref latest) is var other && ReferenceEquals(other, inner) ? effect : otherwise with { Effect = other };
+            // "Create a … token named Axe …. When you do, attach it to target creature you control" (Dáin Ironfoot).
+            case WhenDone { Effect: { } inner } when latest is not null && ReferenceEquals(latest, _token):
+                return Told(inner, one, ref latest) is var reflexive && ReferenceEquals(reflexive, inner) ? effect : ((WhenDone)effect) with { Effect = reflexive };
             case Delayed { Effect: { } inner } delayed:
                 return Told(inner, one, ref latest) is var later && ReferenceEquals(later, inner) ? effect : delayed with { Effect = later };
             case Conditional { If: { } condition, Then: { } then } conditional:
@@ -121,7 +124,7 @@ public static class WhatWasMade
         var card = !ReferenceEquals(latest, _token);
         var found = card && !ReferenceEquals(latest, _card);
         bool It(Selector x) => x is Reference { Text: { } text } it && (it.Binding is null || !own.Contains(it.Binding))
-            && (text is "it" or "it's" or "its" || text == (card ? "that card" : "that token"))
+            && (text is "it" or "it's" or "its" || text == (card ? "that card" : "that token") || !card && it.Binding is not null && text is "they" or "them")
             || found && x is ObjectSelector { Quantifier: Quantifier.Those, Binding: null, Count: null, Filter: null or { Kinds: null or [{ Value: nameof(ObjectKind.Card) }], Qualifiers: null, With: null, Zone: null, Controller: null } };
         return node => node switch
         {
@@ -138,6 +141,8 @@ public static class WhatWasMade
             Sacrifice { Objects: { } of } sacrifice when !card && It(of) => sacrifice with { Objects = latest },
             Animate { Objects: { } of } animate when !card && It(of) => animate with { Objects = latest },
             BecomesAspect { Objects: { } of } becomes when !card && It(of) => becomes with { Objects = latest },
+            // (To a creature it aims at; "if that enchantment is an aura, you may attach it to the token", Ajani's Chosen, is the enchantment.)
+            Attach { Attachment: { } of, To: ObjectSelector { Quantifier: Quantifier.Target } } attach when !card && It(of) => attach with { Attachment = latest },
             Attach { To: { } of } attach when !card && It(of) => attach with { To = latest },
             _ => node,
         };

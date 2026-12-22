@@ -8,7 +8,10 @@ namespace MTGRulesIR.Lowering;
 /// damage to that creature's controller" (Unlicensed Disintegration) had "that creature" as the artifact: it's the one before it that
 /// is a creature. "Target opponent gains control of it" (Sleeper Agent) had "it" as the opponent: a player is never "it", so it's the
 /// card the line turned up, or what the ability is about. "You may attach an Equipment you control to it" (Resolute Strike): nothing
-/// is attached to itself, so it's the token just made, the creature named before, or the card.
+/// is attached to itself, so it's the token just made, the creature named before, or the card. "Sacrifice a permanent …. If you do,
+/// return the chosen card … to the battlefield and it gains '…'" (Spirit-Sister's Call): what was sacrificed gains nothing. "That
+/// player reveals the top card …. If that card is a land card, destroy that creature. Otherwise, it gets +3/+3" (Paroxysm): the
+/// creature this is attached to, not the card.
 /// </summary>
 public static class ReferenceKinds
 {
@@ -37,6 +40,16 @@ public static class ReferenceKinds
             // The card itself, or the one the trigger is about.
             Selector about = ability is TriggeredAbility { Trigger: ObjectEvent { Subject: ObjectSelector { Binding: { } binding, Quantifier: not Quantifier.Those } } } ? new Reference(binding, "it") : new Self();
             var made = NodeWalker.Nodes(ability).Any(x => x is CreateTokens);
+            var gone = NodeWalker.Nodes(ability).Select(x => x is Sacrifice { Objects: ObjectSelector { Binding: { } sacrificed } } ? sacrificed : null).Where(x => x is not null).ToHashSet();
+            if (gone.Count > 0)
+                ability = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? Returned(sequence, gone) : node);
+            if (ability is TriggeredAbility { Trigger: PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ControllerOf, Of: ObjectSelector { Quantifier: Quantifier.Attached } host } } })
+                ability = (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
+                {
+                    Destroy { Objects: Reference { Binding: null, Text: "that creature" } } destroy => destroy with { Objects = host },
+                    Pump { Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: nameof(ObjectKind.Card) }] } } pump => pump with { Objects = host },
+                    _ => node,
+                });
             return (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Attach { Attachment: ObjectSelector { Binding: { } attached }, To: Reference { Binding: { } host, Text: "it" } } attach && host == attached
                 ? attach with { To = made ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Token", nameof(ObjectKind))]))
                     : objects.TakeWhile(x => x.Binding != attached).LastOrDefault(x => Kinds(x)?.Contains("Creature") == true) is { } creature ? new Reference(creature.Binding, "it") : about }
@@ -64,6 +77,16 @@ public static class ReferenceKinds
         var name = Enumerable.Range(1, 99).Select(x => $"#{x}").First(x => !used.Contains(x));
         return activated with { Effect = (Effect)SelfReferenceRepair.Rewrite(sequence, node => ReferenceEquals(node, target) ? target with { Binding = name }
             : It(node) ? new Reference(name, "it") : node) };
+    }
+
+    /// <summary>What a card just put onto the battlefield gains, where it had been given to what was sacrificed for it.</summary>
+    static Sequence Returned(Sequence sequence, HashSet<string> gone)
+    {
+        List<Effect> steps = null;
+        for (var i = 1; i < sequence.Steps.Count; i++)
+            if (sequence.Steps[i - 1] is ChangeZone { Objects: ObjectSelector, To.Zone: "Battlefield" } && sequence.Steps[i] is GrantAbility { Objects: Reference { Binding: { } tied, Text: "it" } } grant && gone.Contains(tied))
+                (steps ??= [.. sequence.Steps])[i] = grant with { Objects = new ObjectSelector(Quantifier.Those, new ObjectFilter()) };
+        return steps is null ? sequence : new Sequence(steps);
     }
 
     /// <remarks>The antecedent goes with the wrong binding: the engine takes "the creature" noted as a land for something else (Slab Hammer).</remarks>

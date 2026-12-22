@@ -354,6 +354,8 @@ public sealed class CorpusLowering
         abilities = AskedLater.Restore(abilities, line.SourceText.FormattedText);
         // "That creature" tied to an artifact, "it" tied to a player (ReferenceKinds).
         abilities = ReferenceKinds.Restore(abilities);
+        // "One of those cards … if it has the same name as a permanent", "it enters tapped and attacking": asked of the card picked (AskedOfThePick).
+        abilities = AskedOfThePick.Restore(abilities);
         // "This effect reduces only the amount of colored mana you pay" (ReductionLimits).
         abilities = ReductionLimits.Restore(abilities, line.SourceText.FormattedText);
         // "Sacrifice another creature or an artifact": one of either (EitherOne). "If you control an artifact and an enchantment": one of each (OneOfEach).

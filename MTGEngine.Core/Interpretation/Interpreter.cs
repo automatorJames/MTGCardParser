@@ -729,6 +729,16 @@ public static class Interpreter
                 if (holds.Value && conditional.If is HasCountersCondition { Tense: "Had", Negated: false } had
                     && MTGRulesIR.Lowering.NodeWalker.Nodes(conditional.Then).Any(x => x is Special { Kind: "ThatMany" or "ThatMuch" }))
                     ctx = ctx with { LastAmount = Conditions.CountersHad(had, ctx) };
+                // "If you control five or more deserts, create that many … tokens" (Desert Warfare), "if its mana value was 1 or greater,
+                // you may remove that many reprieve counters" (Magnanimous Magistrate): the number asked about, where nothing before gave one.
+                if (holds.Value && ctx.LastAmount == 0 && MTGRulesIR.Lowering.NodeWalker.Nodes(conditional.Then).Any(x => x is Special { Kind: "ThatMany" or "ThatMuch" }))
+                    ctx = ctx with { LastAmount = conditional.If switch
+                    {
+                        Controls { Negated: false, Connective: null, Tense: null, Player: { } holder, Objects: ObjectSelector { Count: Bound } several } =>
+                            Resolver.Objects(several with { Quantifier = Quantifier.All, Count = null }, ctx).Count(id => state.Object(id) is { Zone: Zone.Battlefield } there && Resolver.Players(holder, ctx).Contains(there.Controller)),
+                        CompareCount { Comparison: Comparison.GreaterOrEqual, Threshold: Fixed } compared => Quantities.Evaluate(compared.Count, ctx) ?? 0,
+                        _ => 0,
+                    } };
                 // "If you gained life this turn, distribute up to that many +1/+1 counters" (Lathiel, the Bounteous Dawn): the life gained.
                 if (holds.Value && conditional.If is Happened { Event: NamedEvent { Kind: "YouGainedLife" } })
                     ctx = ctx with { LastAmount = state.Player(ctx.Controller).LifeGainedThisTurn };
@@ -2625,7 +2635,10 @@ public static class Interpreter
                     var enterTransformed = zone == Zone.Battlefield && change.States?.Contains("Transformed") == true;
                     var turnedFirst = enterTransformed && arriving && game.Transform(id, toBack: true);
                     // "Return those cards to the battlefield … If a land enters this way, it enters tapped" (Silver Surfer, Cosmic Voyager).
-                    var tappedHere = change.Tapped || change.States?.Contains("LandsTapped") == true && obj.Card.IsLand;
+                    // "If that card is an enchantment card, it enters tapped and attacking" (Summoner's Grimoire).
+                    var enteringAs = arriving ? (change.With ?? []).OfType<Conditional>().Where(x => x.If is IsKind { Kinds: { } asked, Negated: false } && asked.Any(k => obj.Card.Types.Contains(k.Value)))
+                        .Select(x => x.Then).OfType<EntersBattlefield>().SelectMany(x => x.States ?? []).ToList() : [];
+                    var tappedHere = change.Tapped || enteringAs.Any(x => x is "Tapped" or "TappedAndAttacking") || change.States?.Contains("LandsTapped") == true && obj.Card.IsLand;
                     if (faceDown)
                         game.EnterFaceDown(id, under ?? ctx.Controller, tappedHere);
                     else
@@ -2640,7 +2653,7 @@ public static class Interpreter
                         game.Emit(new CountersChanged(id, "loyalty", loyalty));
                     // "Put it onto the battlefield tapped and attacking", "return it … tapped and attacking": attacking in the combat
                     // under way; outside combat it just arrives.
-                    if (arriving && change.States?.Contains("Attacking") == true && Game.IsCombatStep(game.State.Step)
+                    if (arriving && (change.States?.Contains("Attacking") == true || enteringAs.Any(x => x is "Attacking" or "TappedAndAttacking")) && Game.IsCombatStep(game.State.Step)
                         && game.State.Object(id) is { Zone: Zone.Battlefield } && game.State.Object(id) is var attacker && Characteristics.Of(game.State, attacker).IsCreature)
                         game.Emit(new EnteredAttacking(id));
                     // "Put a creature card from your hand onto the battlefield blocking that creature" (Aetherplasm).
@@ -5316,6 +5329,8 @@ public static class Interpreter
                     {
                         Did { Effect: Remains { State: "Tapped" } } => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: new SourceTapped(), WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: source?.ZoneChangeCount ?? -1),
                         Did { Effect: Remains } => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: source?.ZoneChangeCount ?? -1),
+                        // "Each of those creatures doesn't untap … for as long as it has a paralyzation counter on it" (Dread Wight).
+                        HasCountersCondition { Tense: "Has", Holder: Self or Reference } counters => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: counters with { Holder = new Self() }, WhileSource: id, WhileController: ctx.Controller),
                         Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller),
                         _ => null,
                     };

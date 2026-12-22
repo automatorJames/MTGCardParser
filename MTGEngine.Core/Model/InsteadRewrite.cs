@@ -151,7 +151,12 @@ public static class InsteadRewrite
             _ => null,
         };
 
+    /// <remarks>
+    /// "You may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead" (Emiel the
+    /// Blessed): instead of the one counter, so only when that was paid.
+    /// </remarks>
     static Effect Merge(Effect previous, Conditional conditional) =>
+        previous is Conditional { If: OutcomeCondition { Result: "Did" }, Else: null } did ? did with { Then = Merge(did.Then, conditional) } :
         new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
     /// <summary>
