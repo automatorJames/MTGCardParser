@@ -476,6 +476,10 @@ public static class Resolver
             // card: every card turned up that's still where that left it, the card it stopped at too when it wasn't taken.
             case ObjectSelector { Quantifier: Quantifier.Rest, Filter: { } notTakenFilter } when NotTaken(notTakenFilter, ctx) is { } notTaken:
                 return notTaken;
+            // "An opponent chooses one of the exiled cards. You … return the other" (Coin of Fate): of what the cost took, only the
+            // cards it exiled, not the artifact it sacrificed.
+            case ObjectSelector { Quantifier: Quantifier.Rest, Filter.Zone.Zone: nameof(Zone.Exile) }:
+                return Leftovers(ctx).Where(id => state.Object(id) is { Zone: Zone.Exile }).ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Rest }:
                 return Leftovers(ctx);
             // "Attach an equipment that was attached to {this} to that creature" once this was sacrificed, "all equipment that

@@ -1117,7 +1117,9 @@ public static class Conditions
                 // "You control no suspected skeletons": none of all there are (a count of zero would pick none of them).
                 var objects = Resolver.Objects(controls.Objects is ObjectSelector { Count: Fixed { Value: 0 } } none ? none with { Quantifier = Quantifier.All, Count = null } : controls.Objects, ctx)
                     // ("Any other player may pay that spell's mana cost": a player other than the one who controls that spell.)
-                    .Select(state.Object).Where(x => x is { Zone: Zone.Battlefield } || x is { Zone: Zone.Stack } && controls.Objects is Reference { Text: "that spell" }).ToList();
+                    // ("If you controlled that permanent, draw a card" (Geistwave), once it's returned, destroyed or exiled: as it left.)
+                    .Select(x => controls.Tense == "Controlled" && state.Object(x) is not { Zone: Zone.Battlefield } && state.LastKnownOf(x) is { } left ? left with { Zone = Zone.Battlefield } : state.Object(x))
+                    .Where(x => x is { Zone: Zone.Battlefield } || x is { Zone: Zone.Stack } && controls.Objects is Reference { Text: "that spell" }).ToList();
                 // "Three or more creatures with different powers": distinct among the player's own.
                 if (controls.Objects is ObjectSelector { Filter: { } distinct } && distinct.With?.Any(x => x is Distinct) == true)
                     objects = Filters.DistinctBy(state.Battlefield.Where(x => players.Contains(x.Controller) && Filters.Matches(state, distinct, x, ctx.Controller, ctx.Source, ctx: ctx)), distinct, state, x => x).ToList();

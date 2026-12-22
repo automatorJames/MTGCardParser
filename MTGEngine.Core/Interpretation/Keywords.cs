@@ -186,6 +186,15 @@ public static class Keywords
                     yield return ProtectionFrom + options[Math.Clamp(pick, 0, options.Count - 1)];
                     break;
                 }
+                // "Protection from the card type of your choice" (Pippin, Guard of the Citadel): the likeliest wanted first.
+                case "TheCardTypeOfYourChoice" when ctx.Game is { } asked:
+                {
+                    var seen = ctx.State.Objects.Values.Where(x => x.Controller != chooser && x.Zone is Zone.Battlefield or Zone.Stack).SelectMany(x => Characteristics.Of(ctx.State, x).Types).ToList();
+                    var types = new[] { "Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Kindred", "Land" }.OrderByDescending(x => x == "Land" ? 0 : seen.Count(s => s == x)).ToImmutableList();
+                    var pick = asked.Decide(new ChooseOne(chooser, "Choose a card type to have protection from", types)).Index;
+                    yield return ProtectionFrom + types[Math.Clamp(pick, 0, types.Count - 1)];
+                    break;
+                }
                 // The color chosen for the effect's source, which may have been sacrificed to pay for it.
                 case "TheChosenColor" when ctx.Source is { } source && Colors.OfName(ctx.State.Object(source)?.Chosen("Color") ?? ctx.State.LastKnownOf(source)?.Chosen("Color")) is { } chosen:
                     yield return ProtectionFrom + chosen;

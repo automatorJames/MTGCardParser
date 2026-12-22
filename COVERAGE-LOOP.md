@@ -12,10 +12,10 @@ described below.
 
 - **Goal (user, 2026-12-21): 100% of cards executable, excluding the excluded cards.** The playtest/bugfix loop
   (`PLAYTEST-LOOP.md`) is paused at round 1046 until this is done.
-- **State on 2026-12-21** with 31,938 cards and 61,266 lines. The interpreter can execute 31,064 cards (97.3%)
-  and 60,277 lines. Lowering marks 31,072 cards and 60,289 lines engine-closed. Use the interpreter for progress.
-  Of 874 blocked cards, **145 are excluded** and **729 are to do**, with 823 blocked lines.
-- Twenty-two serial units have landed. The unit 20 checkpoint against `*-coverage10.txt` found no regression. It showed
+- **State on 2026-12-21** with 31,938 cards and 61,266 lines. The interpreter can execute 31,081 cards (97.3%)
+  and 60,294 lines. Lowering marks 31,089 cards and 60,306 lines engine-closed. Use the interpreter for progress.
+  Of 857 blocked cards, **145 are excluded** and **712 are to do**, with 806 blocked lines.
+- Twenty-three serial units have landed. The unit 20 checkpoint against `*-coverage10.txt` found no regression. It showed
   two playable cards wrong, both put right in the unit: Arcane Lighthouse's "can't have hexproof or shroud", and
   Veteran's Voice targeting the creature it taps. The next checkpoint is unit 30. Compare against `*-coverage20.txt`
   in lower-r15. The ability check has 16 amount differences and one skip; Decimator Web and Glowing One are only the
@@ -104,7 +104,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    same shape in other wordings.
 2. **Hand-written line override.** For a one-off line: `MTGRulesIR/Overrides/line-overrides-N.jsonl`, with a `//`
    comment line, then one `{"Card","Text","Abilities","Note"}` object per line. `Text` is the line's exact lowered
-   text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1036**;
+   text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1037**;
    bump it in PLAYTEST-LOOP.md's step list and here. The loaders validate `$kind` discriminators and enum values. A field name the record doesn't have was dropped without a word until unit 22; `LineOverrideTests.EveryFieldAnOverrideNamesIsOneItsRecordHas` now fails on one. The
    override section of HANDOFF.md lists the shapes that tripped earlier authors.
 3. **Engine feature.** When the IR is right but `MTGEngine.Core/Report/InterpretReport.cs` doesn't accept it, or a
@@ -133,7 +133,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 7,767 at the last one, in shards
+   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 7,796 at the last one, in shards
      side by side), or `tests.sh ir` when `MTGRulesIR` changed (adds the 203 of MTGRulesIR.Tests).
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.
@@ -165,7 +165,7 @@ When the user wants speed, run 3–4 worktree agents, each on one theme list. Th
    `lower` is heavy), use 3 agents rather than 4.
 
 Waves 1–4 (2026-12-20/21) took the corpus from 30,287 to 30,740. Wave 5 was prepared but not launched: its lists are
-`tools/coverage/wave5-{A,B,C}.tsv`, and the free override ranges start at 1036.
+`tools/coverage/wave5-{A,B,C}.tsv`, and the free override ranges start at 1037.
 
 ## Where the remaining lines cluster (2026-12-21)
 

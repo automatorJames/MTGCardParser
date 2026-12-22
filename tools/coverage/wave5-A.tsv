@@ -1,16 +1,12 @@
 Territorial Hellkite	at the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. this creature attacks that player this combat if able. if you can't choose an opponent this way, tap this creature.
-Pippin, Guard of the Citadel	{t}: another target creature you control gains protection from the card type of your choice until end of turn. (it can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that type.)
 Smelting Vat	{1}, {t}, sacrifice another artifact: reveal the top eight cards of your library. put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield and the rest on the bottom of your library in a random order.
 Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
-Grothama, All-Devouring	when grothama leaves the battlefield, each player draws cards equal to the amount of damage dealt to grothama this turn by sources they controlled.
-Gluntch, the Bestower	at the beginning of your end step, choose a player. they put two +1/+1 counters on a creature they control. choose a second player to draw a card. then choose a third player to create two treasure tokens.
 Dynaheir, Invoker Adept	{t}: when you next activate an ability that isn't a mana ability this turn by spending four or more mana to activate it, copy that ability. you may choose new targets for the copy.
 Sinister Concierge	when this creature dies, you may exile it and put three time counters on it. if you do, exile up to one target creature and put three time counters on it. each card exiled this way that doesn't have suspend gains suspend. (for each card with suspend, its owner removes a time counter from it at the beginning of their upkeep. when the last is removed, they may cast it without paying its mana cost. those creature spells have haste.)
 Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards from your graveyard, where x is the number of times zethi was kicked. put a kick counter on each of them.
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Wayta, Trainer Prodigy	{2}{g}, {t}: target creature you control fights another target creature. this ability costs {2} less to activate if it targets two creatures you control.
-Tasha, the Witch Queen	[−3]: you may cast a spell from among cards in exile with page counters on them without paying its mana cost.
 Adipose Offspring	when this creature enters, create a 2/2 white alien creature token. if this creature's emerge cost was paid, instead create x of those tokens, where x is the sacrificed creature's toughness.
 Fraying Line	at the beginning of each player's upkeep, that player may pay {2}. if they do, they put a rope counter on a creature they control. otherwise, exile this artifact and each creature without a rope counter on it, then remove all rope counters from all creatures.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
@@ -19,7 +15,6 @@ The Pandorica	{1}{w}, {t}: untap another target nonland permanent, then it phase
 Slicer, Hired Muscle // Slicer, High-Speed Antagonist	at the beginning of each opponent's upkeep, you may have that player gain control of slicer until end of turn. if you do, untap slicer, goad it, and it can't be sacrificed this turn. if you don't, convert it.
 Boltbender	when this creature is turned face up, you may choose new targets for any number of other spells and/or abilities.
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
-The Second Doctor	how civil of you — at the beginning of your end step, each player may draw a card. each opponent who does can't attack you or permanents you control during their next turn.
 The Animus	{t}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it. activate only as a sorcery.
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
 Myriad Landscape	{2}, {t}, sacrifice this land: search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.
@@ -30,13 +25,9 @@ Quinjet Technician	{t}: add {r}{r}. spend this mana only to activate power-up ab
 Palace Jailer	when this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.
 Kozilek, the Broken Reality	when you cast this spell, up to two target players each manifest two cards from their hands. for each card manifested this way, you draw a card. (to manifest a card, put it onto the battlefield face down as a 2/2 creature. turn it face up any time for its mana cost if it's a creature card.)
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
-The Black Gate	{1}{b}, {t}: choose a player with the most life or tied for most life. target creature can't be blocked by creatures that player controls this turn.
-Malik, Grim Manipulator	when {this} enters, you and target opponent each secretly choose a creature that player controls. then those choices are revealed, and that player sacrifices those creatures.
-Storm of Forms	when you cast this spell, copy it for each kind of counter among permanents you control. you may choose new targets for the copies.
 The Mimeoplasm	as {this} enters, you may exile two creature cards from graveyards. if you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.
 The Face of Boe	{t}: you may cast a spell with suspend from your hand. if you do, pay its suspend cost rather than its mana cost. activate only as a sorcery.
 Chaos Dragon	at the beginning of combat on your turn, each player rolls a d20. if one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat.
-Scholarship Sponsor	when this creature enters, each player who controls fewer lands than the player who controls the most lands searches their library for a number of basic land cards less than or equal to the difference, puts those cards onto the battlefield tapped, then shuffles.
 Convention Maro	• [a1] "is an elemental" | [a2] "has a watermark or landscape orientation" | [a3] "targets a creature you control"
 Convention Maro	• [b1] "cards in your hand" | [b2] "card types among cards in your graveyard" | [b3] "artists among nonland, nontoken permanents you control"
 Trenzalore Clocktower	{1}{u}, {t}, remove twelve time counters from {this} and exile it: shuffle your graveyard and hand into your library, then draw seven cards. activate only if you control a time lord.
@@ -56,13 +47,11 @@ Psychic Paper	as this equipment becomes attached to a creature, choose a creatur
 Exchange of Words	when this enchantment enters, choose two target creatures. for as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures.
 Grist, the Hunger Tide	as long as grist isn't on the battlefield, it's a 1/1 insect creature in addition to its other types.
 Mirror of the Forebears	{1}: until end of turn, this artifact becomes a copy of target creature you control of the chosen type, except it's an artifact in addition to its other types.
-Arvinox, the Mind Flail	at the beginning of your end step, exile the bottom card of each opponent's library face down. for as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells.
 Struggle for Project Purity	• brotherhood — at the beginning of your upkeep, each opponent draws a card. you draw a card for each card drawn this way.
 Naya Soulbeast	when you cast this spell, each player reveals the top card of their library. this creature enters with x +1/+1 counters on it, where x is the total mana value of all cards revealed this way.
 Discord, Lord of Disharmony	at the beginning of your end step, choose a random nonland magic card name. until your next end step, you may cast a copy of a spell with that name, and mana of any type can be spent to cast it. if you cast a spell this way, copy this ability if discord is on the battlefield.
 Whtz, the Bibliophile	{3}, {t}: you draw a card and gain 1 life. this ability costs {3} less to activate if you had 200 or more cards in your starting deck.
 Paleontologist's Pick-Axe // Dinosaur Headdress	as this equipment becomes attached to a creature, choose an exiled creature card used to craft this equipment.
-Coin of Fate	{3}{w}, {t}, exile two creature cards from your graveyard, sacrifice this artifact: an opponent chooses one of the exiled cards. you put that card on the bottom of your library and return the other to the battlefield tapped. you become the monarch.
 Mr. House, President and CEO	{4}, {t}: roll a six-sided die plus an additional six-sided die for each mana from treasures spent to activate this ability.
 Marshland Bloodcaster	{1}{b}, {t}: rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value.
 Liberated Livestock	when this creature dies, create a 1/1 white cat creature token with lifelink, a 1/1 white bird creature token with flying, and a 2/4 white ox creature token. for each of those tokens, you may put an aura card from your hand and/or graveyard onto the battlefield attached to it.

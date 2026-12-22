@@ -167,7 +167,7 @@ public sealed class SearchTests
         var mountain = Cards.Basic("Mountain");
         var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
         var giant = Cards.Vanilla("Giant", "{4}{G}", 5, 5);
-        var tree = new TreeSearchAgent(new PassiveAgent(), new TreeSearchOptions(Iterations: 24, Seed: 6));
+        var tree = new TreeSearchAgent(new PassiveAgent(), new TreeSearchOptions(Iterations: 24, Seed: 6, Parallelism: 1));
         var game = GameExtensions.Started(
             Cards.DeckOf("A", (Cards.Named("Lightning Bolt"), 1), (mountain, 19)),
             Cards.DeckOf("B", (bear, 5), (giant, 5), (Cards.Basic("Forest"), 10)), tree, new PassiveAgent());
