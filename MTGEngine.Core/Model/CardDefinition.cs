@@ -89,12 +89,17 @@ public sealed record CardDefinition(
         if (back is not null && layout == CardLayout.Transform && rules.Back.Info?.ManaCost is null)
             back = back with { ManaCost = cost };
 
+        // "Summon Knights", "Summon Dragon": an old type line, a creature of that type.
+        var (types, subtypes) = (Split(rules.Types), Split(info.Subtypes));
+        if (types.Contains("Summon"))
+            (types, subtypes) = (["Creature"], subtypes.Union(types.Remove("Summon").Select(x => x == "Knights" ? "Knight" : x)));
+
         return new CardDefinition(
             rules.Name,
             cost,
             Split(info.Supertypes),
-            Split(rules.Types),
-            Split(info.Subtypes),
+            types,
+            subtypes,
             Stat(info.Power),
             Stat(info.Toughness),
             Stat(info.Loyalty),

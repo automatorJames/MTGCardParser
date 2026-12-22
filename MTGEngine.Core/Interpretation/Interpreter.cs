@@ -6394,6 +6394,21 @@ public static class Interpreter
                 }
                 return ctx;
             }
+            // "Choose a color at random", "choose a random creature type from those in target opponent's deck": chosen by no one.
+            if (choose.AtRandom == true)
+            {
+                var lots = choose.From is [var deckOf] && kind == "CreatureType"
+                    ? state.Objects.Values.Where(x => !x.IsToken && Resolver.Players(deckOf, ctx).Contains(x.Owner)).Select(x => x.FrontFace ?? x.Card).Where(x => x.IsCreature)
+                        .SelectMany(x => x.Subtypes.Where(t => !Characteristics.IsLandType(t) && !TypeChange.OtherSubtypes.Contains(t))).Distinct().Order(StringComparer.Ordinal).ToImmutableList()
+                    : Choices.Options(kind, chooser, ctx, choose.Except);
+                if (lots is not { Count: > 0 })
+                    return ctx;
+                var lot = lots[game.Rng.Next(lots.Count)];
+                game.Emit(new ChoiceMade(chooser, kind, lot));
+                if (ctx.Source is { } lotHolder)
+                    game.Emit(new ChoiceRecorded(lotHolder, Choices.Category(kind), lot));
+                return ctx;
+            }
             var options = Choices.Options(kind, chooser, ctx, choose.Except);
             // "Name a nonland card" with no card seen yet: any name may still be typed where the host knows the cards.
             if (options is not { Count: > 0 } && !(options is not null && game.CardNamed is not null && Choices.Category(kind) == "CardName"))

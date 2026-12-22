@@ -1,7 +1,6 @@
 Territorial Hellkite	at the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. this creature attacks that player this combat if able. if you can't choose an opponent this way, tap this creature.
 Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
 Sinister Concierge	when this creature dies, you may exile it and put three time counters on it. if you do, exile up to one target creature and put three time counters on it. each card exiled this way that doesn't have suspend gains suspend. (for each card with suspend, its owner removes a time counter from it at the beginning of their upkeep. when the last is removed, they may cast it without paying its mana cost. those creature spells have haste.)
-Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards from your graveyard, where x is the number of times zethi was kicked. put a kick counter on each of them.
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
@@ -41,7 +40,6 @@ Hot Pursuit	when this enchantment enters, suspect target creature an opponent co
 Hot Pursuit	at the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. untap them. they gain haste until end of turn.
 Sunken Palace	{1}{u}, {t}, exile seven cards from your graveyard: add {u}. when you spend this mana to cast a spell or activate an ability, copy that spell or ability. you may choose new targets for the copy. (mana abilities can't be copied.)
 Custodi Peacekeeper	{w}, {t}: tap target creature with power less than or equal to the highest number you noted for cards named {this}.
-Averna, the Chaos Bloom	as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped. (do this after the last card is exiled but before deciding whether to cast a nonland card.)
 Kaya, Ghost Haunter	[0]: exile {this} haunting target creature for as long as that creature remains on the battlefield.
 Kaya, Ghost Haunter	[−1]: you get an emblem with, "at the beginning of your upkeep, this emblem deals 3 damage to the owner of target haunted creature."
 Kaya, Ghost Haunter	[−2]: you get an emblem with, "at the beginning of your upkeep, gain control of target haunted creature for as long as it remains haunted."
@@ -53,9 +51,6 @@ Mishra, Eminent One	at the beginning of combat on your turn, create a token that
 Volo, Itinerant Scholar	when volo enters, create volo's journal, a legendary colorless book artifact token with hexproof and "whenever you cast a creature spell, note one of its creature types that hasn't been noted for volo's journal."
 Volo, Itinerant Scholar	{2}, {t}: draw a card for each creature type noted for target permanent you control named volo's journal.
 Radiant Performer	when this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. copy that spell or ability for each other permanent or player the spell or ability could target. each copy targets a different one of those permanents and players.
-Aswan Jaguar	when {this} comes into play, choose a random creature type from those in target opponent's deck.
-Aswan Jaguar	{g}{g}, {t}: bury target creature of the chosen type.
-Capricopian	{2}: put a +1/+1 counter on this creature, then you may reselect which player this creature is attacking. only the player this creature is attacking may activate this ability and only during the declare attackers step. (it can't attack its controller.)
 Circle of Protection: Art	as this enchantment enters, choose an artist.
 Circle of Protection: Art	{1}{w}: the next time a source of your choice with art by the chosen artist would deal damage to you this turn, prevent that damage.
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
@@ -63,7 +58,6 @@ Araumi of the Dead Tide	{t}, exile cards from your graveyard equal to the number
 Rootweaver Druid	when this creature enters, each opponent may search their library for up to three basic land cards. they each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. then each player who searched their library this way shuffles.
 Expert-Level Safe	{1}, {t}: you and target opponent each secretly choose 1, 2, or 3. then those choices are revealed. if they match, sacrifice this artifact and put all cards exiled with it into their owners' hands. otherwise, exile the top card of your library face down.
 Akroma, Vision of Ixidor	at the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.
-Camato Scout	as {this} enters, choose a basic land type at random. {this} has landwalk of the chosen type.
 Faerie Dragon	{1}{g}{g}: play a random effect.
 Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
 Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.
@@ -90,15 +84,9 @@ The Celestial Toymaker	at the beginning of each end step, each opponent loses 2 
 Share the Spoils	when this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.
 Ore-Rich Stalactite // Cosmium Catalyst	craft with four or more red instant and/or sorcery cards {3}{r}{r} ({3}{r}{r}, exile this artifact, exile the four or more from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Ore-Rich Stalactite // Cosmium Catalyst	{1}{r}, {t}: choose an exiled card used to craft this artifact at random. you may cast that card without paying its mana cost.
-Lydari Elephant	as {this} enters, choose two numbers from 3 to 7 at random. {this}'s power is equal to the first number chosen and its toughness equal to the second number chosen.
-Prismatic Dragon	{2}: {this} becomes a random color permanently.
-Sanctuary Blade	as this equipment becomes attached to a creature, choose a color.
 Spire Phantasm	when this creature enters, if you guessed correctly for a card named {this}, draw a card.
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
 Sin, Unending Cataclysm	as sin enters, remove all counters from any number of artifacts, creatures, and enchantments. sin enters with x +1/+1 counters on it, where x is twice the number of counters removed this way.
-Gem Bazaar	when {this} comes into play, choose a random color.
-Gem Bazaar	{t}: add to your mana pool one mana of the color last chosen. then choose a random color.
-Lydari Druid	when {this} enters, for each land on the battlefield, choose a basic land type at random. those lands become the land types chosen this way. (this effect lasts indefinitely.)
 Apple of Eden, Isu Relic	{t}, pay 4 life, sacrifice apple of eden: look at target opponent's hand and exile those cards face down. you may play those cards this turn, and mana of any type can be spent to cast them. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card. at the beginning of the next end step, return the exiled cards to their owner's hand. activate only as a sorcery.
 Oracle of the Alpha	when {this} enters the battlefield, conjure the power nine into your library, then shuffle.
 The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to twice the number of auras you control. for each aura attached to you, attach it to an opponent of your choice.
@@ -112,10 +100,7 @@ Rayami, First of the Fallen	as long as an exiled creature card with a blood coun
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
 Dog Umbra	as long as another player controls enchanted creature, it can't attack or block. otherwise, this aura has umbra armor. (if enchanted creature would be destroyed, instead remove all damage from it and destroy this aura.)
 Fluttershy	{1}, {t}: put a +1/+1 counter on each creature with a tail target player controls. stare down up to one target creature until end of turn. (it can't attack or block as long as you're looking directly at it.)
-Rainbow Knights	when {this} comes into play, it gains protection from a random color permanently.
-Rainbow Knights	{w}{w}: +0/+0, +1/+0 or +2/+0 until end of turn chosen at random.
 Canoptek Wraith	transdimensional scout — when this creature deals combat damage to a player, you may pay {3} and sacrifice it. if you do, choose a land you control. then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.
-Spaghetti Junction	when this land has eight traffic counters on it, sacrifice it. if you do, create atlantakul, a legendary 20/20 colorless eldrazi creature token with annihilator 2.
 Winter, Cynical Opportunist	delirium — at the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them. if you do, put a permanent card from among them onto the battlefield with a finality counter on it.
 Synthesis Pod	{1}{u/p}, {t}, exile a spell you control: target opponent reveals cards from the top of their library until they reveal a card with mana value equal to 1 plus the exiled spell's mana value. exile that card, then that player shuffles. you may cast that exiled card without paying its mana cost.
 Archangel of Strife	as this creature enters, each player chooses war or peace.

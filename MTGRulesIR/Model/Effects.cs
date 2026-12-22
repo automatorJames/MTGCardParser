@@ -493,7 +493,7 @@ public sealed record Transform(Selector Objects) : Effect;
 
 /// <summary>A choice made as part of an effect: "choose an opponent", "choose a color".</summary>
 /// <summary>A player choosing something: a kind of thing ("choose a color", "choose a creature type"), or an object or player ("choose a creature"), possibly with exceptions ("other than wall").</summary>
-public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds = null, IReadOnlyList<Selector> From = null, IReadOnlyList<string> Except = null, IReadOnlyList<int> Range = null) : Effect;
+public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds = null, IReadOnlyList<Selector> From = null, IReadOnlyList<string> Except = null, IReadOnlyList<int> Range = null, bool? AtRandom = null) : Effect;
 
 /// <summary>Playing or casting a card: "cast it without paying its mana cost", "play that card this turn".</summary>
 /// <param name="If">"You may play it if you control a kavu": what must hold each time it's played.</param>
@@ -698,6 +698,9 @@ public sealed record DevotionIncrease(Selector Player, Quantity Amount) : Effect
 /// than pay this vehicle's crew cost"): it becomes an artifact creature until end of turn and becomes crewed, as crewing makes it.
 /// </summary>
 public sealed record BecomeCrewed(Selector Objects) : Effect;
+
+/// <summary>"As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped": before the choice whether to cast the nonland card.</summary>
+public sealed record CascadePutsALand(bool Tapped = false) : Effect;
 
 /// <summary>"Ward abilities of those creatures don't trigger": the abilities a keyword gives the objects don't trigger.</summary>
 public sealed record KeywordDoesntTrigger(Selector Objects, string Keyword) : Effect;

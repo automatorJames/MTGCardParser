@@ -436,6 +436,17 @@ public static class KeywordActions
                         }
                         exiled.Add(top);
                     }
+                    // "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped": once for each
+                    // permanent that says so, before the nonland card is cast or not.
+                    if (keyword.Keyword == "Cascade")
+                        foreach (var puts in Characteristics.ActiveStatics(ctx.State).Where(x => x.Effect is CascadePutsALand && x.Source.Controller == ctx.Controller).Select(x => (CascadePutsALand)x.Effect).ToList())
+                        {
+                            var lands = exiled.Where(id => ctx.State.Object(id) is { Zone: Zone.Exile, Card.IsLand: true }).Select(TargetRef.Of).ToImmutableList();
+                            if (lands.Count == 0 || game.Decide(new ChooseTargets(ctx.Controller, "Put a land card from among the exiled cards onto the battlefield", lands, 0, 1)).Targets?.FirstOrDefault(lands.Contains) is not { IsObject: true } planted)
+                                continue;
+                            exiled.Remove(planted.Object.Value);
+                            game.MoveToZone(planted.Object.Value, Zone.Battlefield, ctx.Controller, tapped: puts.Tapped);
+                        }
                     if (found is { } discovered)
                     {
                         if (!(game.Decide(new YesNo(ctx.Controller, $"{keyword.Keyword}: cast {ctx.State.Object(discovered).Card.Name} without paying its mana cost?")).Yes && game.CastFree(discovered, ctx.Controller)))
