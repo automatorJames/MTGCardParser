@@ -1,12 +1,13 @@
 """Batches for a blind read-back: a line's record (IR) alone, to be put into a sentence before its text is looked at.
 
-    python -I -X utf8 tools/validate/readback.py shapes <rules.jsonl> <out-dir> [--size 50] [--from N] [--long N] [--seed N] [--min-len N] [--max-len N]
+    python -I -X utf8 tools/validate/readback.py shapes <rules.jsonl> <out-dir> [--size 50] [--from N] [--long N] [--seed N] [--min-len N] [--max-len N] [--skip key.txt ...]
     python -I -X utf8 tools/validate/readback.py measure <rules.jsonl> <pairs.jsonl> <out-dir> [--size 40] [--seed N] [--skip seen.txt ...]
     python -I -X utf8 tools/validate/readback.py find <rules.jsonl> <regex on the compact record> [<regex on the text>]
 
 "shapes" folds the lines without an override whose records differ only in numbers, colors, names and subtypes, orders the shapes by how many
 cards share them, and writes a batch: records only in batch.txt, the texts under the same numbers in key.txt. --from skips the shapes read
-before; --long draws that many of the batch from the long records instead of the most shared ones.
+before, and --skip those in the key files of earlier batches, whatever their size and order were; --long draws that many of the batch from
+the long records instead of the most shared ones.
 
 "measure" mixes records history shows were wrong (pairs.jsonl: Card, Text, Types, Old, New) with as many live lines of like length, unmarked:
 batch.txt, key.txt (texts) and truth.txt (which was which, and the corrected record), to be opened in that order.
@@ -164,12 +165,24 @@ def write(out, name, rows):
         f.write("\n".join(rows) + "\n")
 
 
+def texts_in(paths):
+    """The card texts of key files written before."""
+    read = set()
+    for path in paths:
+        with open(path, encoding="utf-8") as f:
+            read |= {row.rstrip("\n").split(" | ", 1)[1] for row in f if " | " in row}
+    return read
+
+
 def shapes(a):
     groups = collections.OrderedDict()
+    before, read = texts_in(a.skip), set()
     for card, types, text, abilities in live(a.rules):
+        if text in before:
+            read.add(hash(shape(abilities)))
         g = groups.setdefault(hash(shape(abilities)), [set(), card, types, text, abilities])
         g[0].add(card)
-    ranked = sorted(groups.values(), key=lambda g: -len(g[0]))
+    ranked = sorted((g for k, g in groups.items() if k not in read), key=lambda g: -len(g[0]))
     sized = [(len(show(g[4])), g) for g in ranked]
     longest = [g for n, g in sized if a.min_len <= n <= a.max_len]
     random.Random(a.seed).shuffle(longest)
@@ -179,7 +192,7 @@ def shapes(a):
     total = sum(len(g[0]) for g in ranked)
     write(a.out, "batch.txt", [f"{i}. [{g[2]}] {record(g[4])}\n" for i, g in enumerate(batch, 1)])
     write(a.out, "key.txt", [f"{i}. {g[1]} (×{len(g[0])}) | {g[3]}" for i, g in enumerate(batch, 1)])
-    print(f"{len(ranked)} shapes on {total} card lines; {len(batch)} written, shared by {sum(len(g[0]) for g in batch)} cards")
+    print(f"{len(ranked)} shapes not read yet on {total} card lines; {len(batch)} written, shared by {sum(len(g[0]) for g in batch)} cards")
 
 
 def measure(a):
@@ -226,6 +239,7 @@ if __name__ == "__main__":
     p.add_argument("rules"), p.add_argument("out")
     p.add_argument("--size", type=int, default=50), p.add_argument("--from", dest="start", type=int, default=0), p.add_argument("--long", type=int, default=0)
     p.add_argument("--seed", type=int, default=1), p.add_argument("--min-len", type=int, default=500), p.add_argument("--max-len", type=int, default=2500)
+    p.add_argument("--skip", nargs="*", default=[])
     p.set_defaults(run=shapes)
     p = subs.add_parser("measure")
     p.add_argument("rules"), p.add_argument("pairs"), p.add_argument("out")
