@@ -193,14 +193,14 @@ public sealed partial class Game
             foreach (var card in decks[p].Cards)
             {
                 var id = new ObjectId(game.State.NextObjectId);
-                game.Emit(new ObjectCreated(new GameObject(id, card, new PlayerId(p), new PlayerId(p), Zone.Library)));
+                game.Emit(new ObjectCreated(new GameObject(id, game.Circled(card, new PlayerId(p), decks[p]), new PlayerId(p), new PlayerId(p), Zone.Library)));
             }
 
         // Each sideboard, outside the game, its ids apart from the game's.
         var outside = GameState.OutsideIds;
         for (var p = 0; p < decks.Count; p++)
             foreach (var card in decks[p].Sideboard ?? [])
-                game.Emit(new ObjectCreated(new GameObject(new ObjectId(outside++), card, new PlayerId(p), new PlayerId(p), Zone.Outside)));
+                game.Emit(new ObjectCreated(new GameObject(new ObjectId(outside++), game.Circled(card, new PlayerId(p), decks[p]), new PlayerId(p), new PlayerId(p), Zone.Outside)));
 
         if (shuffle)
             foreach (var player in game.State.PlayerIds)
@@ -271,6 +271,33 @@ public sealed partial class Game
             foreach (var card in bottom)
                 MoveToZone(card.Object.Value, Zone.Library, position: int.MaxValue);
         }
+    }
+
+    readonly Dictionary<(PlayerId, string), CardDefinition> _circled = [];
+
+    /// <summary>
+    /// "As you create your deck, circle two of the colors below" (Cryptic Spires): the card with its mana ability making only
+    /// the two its owner picks as the game starts, the same for each copy. The deck's own colors are offered first.
+    /// </summary>
+    CardDefinition Circled(CardDefinition card, PlayerId owner, Deck deck)
+    {
+        if (card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<CirclesColors>().FirstOrDefault() is not { } circles)
+            return card;
+        if (_circled.TryGetValue((owner, card.Name), out var known))
+            return known;
+        var left = Colors.All.OrderByDescending(color => deck.Cards.Count(x => x.Colors.Contains(color))).ToList();
+        List<string> picked = [];
+        for (var i = 0; i < circles.Count; i++)
+        {
+            var color = left[Math.Clamp(Decide(new ChooseOne(owner, $"Circle color {i + 1} of {circles.Count} on {card.Name}", left.Select(x => x.ToString()).ToImmutableList())).Index, 0, left.Count - 1)];
+            left.Remove(color);
+            picked.Add(color switch { Color.White => "{w}", Color.Blue => "{u}", Color.Black => "{b}", Color.Red => "{r}", _ => "{g}" });
+        }
+        return _circled[(owner, card.Name)] = card with
+        {
+            Abilities = card.Abilities.Select(x => x is ActivatedAbility { Effect: AddMana { Options.Count: 5 } any } tap
+                ? tap with { Effect = any with { Options = any.Options.Where(o => o is ManaAmount { Symbols: [var symbol] } && picked.Contains(symbol)).ToList() } } : x).ToImmutableList(),
+        };
     }
 
     void OpeningHands()
@@ -3006,7 +3033,9 @@ public sealed partial class Game
                 var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionFor(cast.Card, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
                 // "For each nonland card type, you may cast a spell of that type from among the exiled cards": the type it's cast as.
                 var perType = cast.Free && cast.Alternative == -1 && State.Object(cast.Card) is { } typed && PermissionFor(cast.Card, player) is { PerCardType: true, Source: { } typeGranter }
-                    ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, typed)) : default;
+                    ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, typed))
+                    : cast.Alternative == -1 && State.Object(cast.Card) is { Zone: Zone.Graveyard } buried && PermissionFor(cast.Card, player) is { PerPermanentTypeOf: { } eachType }
+                    ? (Prompt: CastPerType(eachType), Types: TypesLeft(State, eachType, player, buried, permanents: true)) : default;
                 _offered = true;
                 try { Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative); }
                 finally { _offered = false; }

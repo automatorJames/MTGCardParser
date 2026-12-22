@@ -18,6 +18,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
     /// <summary>"For each nonland card type, you may cast a spell of that type from among the exiled cards" (Aminatou's Augury): one for each type (Game.TypesLeft).</summary>
     public bool PerCardType { get; init; }
 
+    /// <summary>"A permanent spell of each permanent type from your graveyard": the permanent that allows one for each type.</summary>
+    public ObjectId? PerPermanentTypeOf { get; init; }
+
     /// <summary>"You may spend colorless mana as though it were mana of any color to cast that spell" (Abstruse Appropriation).</summary>
     public bool ColorlessAsAny { get; init; }
 
@@ -55,13 +58,16 @@ public sealed partial class Game
     /// <summary>"You may cast it", with its costs to pay and no time named: cast as the ability resolves or not at all (rule 608.2g), whatever its type.</summary>
     internal bool CastingNow;
 
+    /// <summary>"… and mana of any type can be spent to cast it", of what is cast now.</summary>
+    internal bool CastingNowAnyMana;
+
     /// <summary>Casts one or each of <paramref name="cards"/> now, for its costs, as the effect naming them resolves (<see cref="CastingNow"/>).</summary>
     /// <summary>The permission the spell being cast now, as an ability resolves, is cast under: its cost is the one to pay, from a hand too.</summary>
     PlayPermission CastingNowUnder;
 
     void CastNowForCosts(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, SpellRider rider, bool oneOf)
     {
-        PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
+        PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, AnyMana: CastingNowAnyMana, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
             ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: ctx.Source, Rider: rider);
         bool Castable(ObjectId id) => State.Object(id) is { Card.IsLand: false, Zone: not (Zone.Battlefield or Zone.Stack) } obj && !Forbidden(player, obj)
             && TargetsAvailable(SpellSlots(obj.Card), player, id) && ModesAvailable(obj.Card, player, id) && CanAffordToCast(obj, player, For(obj));
@@ -324,12 +330,12 @@ public sealed partial class Game
     public const string CastPerTypePrefix = "CastPerType:";
 
     /// <summary>The nonland card types of <paramref name="card"/> no spell has been cast as yet under what <paramref name="source"/> gave; none for a land.</summary>
-    static ImmutableList<string> TypesLeft(GameState state, ObjectId source, PlayerId player, GameObject card)
+    static ImmutableList<string> TypesLeft(GameState state, ObjectId source, PlayerId player, GameObject card, bool permanents = false)
     {
         if (card.Card.IsLand)
             return [];
         var used = state.ThisTurnEventList.OfType<ChoiceMade>().Where(x => x.Player == player && x.Prompt == CastPerType(source)).Select(x => x.Choice).ToHashSet();
-        return card.Card.Types.Where(x => x != "Land" && !used.Contains(x)).Order(StringComparer.Ordinal).ToImmutableList();
+        return card.Card.Types.Where(x => x != "Land" && !used.Contains(x) && (!permanents || x is "Artifact" or "Battle" or "Creature" or "Enchantment" or "Planeswalker")).Order(StringComparer.Ordinal).ToImmutableList();
     }
 
     /// <summary>The permanent of <paramref name="searcher"/>'s opponent with the static <typeparamref name="T"/> about searches, if there is one.</summary>
@@ -626,8 +632,9 @@ public sealed partial class Game
                 // "From the top of your graveyard": only the card on top.
                 var onTop = zone == Zone.Graveyard && elsewhere.From.Position == "Top" ? State.Player(player).Graveyard.LastOrDefault() : (ObjectId?)null;
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
-                    if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere) }, card);
+                    // "A permanent spell of each permanent type": one spell cast as each type a turn (Muldrotha).
+                    if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)) && (elsewhere.OnePerPermanentType != true || TypesLeft(State, source.Id, player, card, permanents: true).Count > 0))
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere), PerPermanentTypeOf = elsewhere.OnePerPermanentType == true ? source.Id : null }, card);
             }
             else if (effect is MayPlayFrom { From: null } among && (source.Controller == player || EachTheirOwn(among)) && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {

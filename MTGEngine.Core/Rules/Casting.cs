@@ -1667,6 +1667,9 @@ public sealed partial class Game
     {
         if (change.Spells is not ObjectSelector spells)
             return;
+        // "Costs {1} less for each counter removed this way": as many as were removed now.
+        if (change.PerEach is CountOf { Of: ObjectSelector { Filter.Qualifiers: { } removing } } removals && removing.Any(q => q.Quality == "RemovedThisWay"))
+            change = change with { PerEach = new Fixed(Quantities.Evaluate(removals, ctx) ?? 0) };
         var filter = spells.Filter ?? new ObjectFilter();
         var whose = filter.With?.OfType<CastBy>().FirstOrDefault()?.Player ?? filter.Controller?.Player;
         var players = whose is null ? State.Players.Select(x => x.Id).ToList() : Resolver.Players(whose, ctx).ToList();

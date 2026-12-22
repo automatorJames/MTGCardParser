@@ -667,7 +667,9 @@ public static class Interpreter
                     var wasAgreed = game.FreeCastAgreed;
                     game.FreeCastAgreed = agreed || wasAgreed;
                     var wasCasting = game.CastingNow;
+                    var wasAnyMana = game.CastingNowAnyMana;
                     game.CastingNow = CastsNow(optional);
+                    game.CastingNowAnyMana = game.CastingNow && optional.Effect is Sequence;
                     try
                     {
                         // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
@@ -677,6 +679,7 @@ public static class Interpreter
                     {
                         game.FreeCastAgreed = wasAgreed;
                         game.CastingNow = wasCasting;
+                        game.CastingNowAnyMana = wasAnyMana;
                     }
                 }
                 // "You may choose a creature card in your graveyard. If you do, return it": choosing one, which logs nothing, is doing it.
@@ -1684,6 +1687,22 @@ public static class Interpreter
                             continue;
                         game.Emit(new CountersChanged(id, kind, -take));
                         removed += take;
+                    }
+                // "Remove all counters from up to one target permanent or opponent": the opponent's.
+                if (all && removeAll.Objects is ObjectSelector { Quantifier: Quantifier.Target } orPlayer)
+                    foreach (var player in Resolver.Targets(orPlayer, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToList())
+                    {
+                        var (poison, energy) = (game.State.Player(player).Poison, game.State.Player(player).Energy);
+                        if (poison > 0)
+                            game.Emit(new PoisonChanged(player, -poison));
+                        if (energy > 0)
+                            game.Emit(new EnergyChanged(player, -energy));
+                        removed += poison + energy;
+                        foreach (var (kind, have) in (game.State.Player(player).Counters ?? ImmutableDictionary<string, int>.Empty).Where(x => x.Value > 0).ToList())
+                        {
+                            game.Emit(new PlayerCountersChanged(player, kind, -have));
+                            removed += have;
+                        }
                     }
                 RecordRemoved(game, ctx, removed);
                 return ctx with { LastAmount = removed };
@@ -5692,12 +5711,12 @@ public static class Interpreter
 
     /// <summary>
     /// "You may cast it", its costs to be paid, with no time named: cast then and there or not at all (Vaan, Toshiro Umezawa). Not
-    /// "you may cast it this turn", nor a play of a land ("until you exile a nonland card" names no time); and mana of any type for it is still a permission for the turn.
+    /// "you may cast it this turn", nor a play of a land ("until you exile a nonland card" names no time). "… and mana of any type can be spent to cast it" is cast now too, with any mana.
     /// </summary>
     static bool CastsNow(Optional optional) =>
-        optional.Effect is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
+        (optional.Effect is Sequence { Steps: [var cast, SpendManaAsThough { Spent: null }] } ? cast : optional.Effect) is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
         && LineText.TryGetValue(optional, out var said) && said.Contains("may cast", StringComparison.OrdinalIgnoreCase)
-        && System.Text.RegularExpressions.Regex.Replace(said, "until (you|they|that player) (exiles?|reveals?)|gets [^ ]+ until end of turn", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
+        && System.Text.RegularExpressions.Regex.Replace(said, "mana of any (type|color) can be spent|until (you|they|that player) (exiles?|reveals?)|gets [^ ]+ until end of turn", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
         && !LaterWords.Any(x => timed.Contains(x, StringComparison.OrdinalIgnoreCase));
 
     static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during"];

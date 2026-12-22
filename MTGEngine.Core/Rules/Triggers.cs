@@ -204,7 +204,7 @@ public static class Triggers
                 // "Whenever you gain life during your turn", "… for the first time during each of your turns".
                 if (ability.Trigger is PlayerEvent { Timing: "DuringYourTurn" or "FirstTimeDuringEachOfYourTurns" } && after.ActivePlayer != source.Controller)
                     continue;
-                if (ability.Trigger is PlayerEvent { Timing: "FirstTimeEachTurn" or "FirstTimeDuringEachOfYourTurns" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
+                if (ability.Trigger is PlayerEvent { Timing: "FirstTimeEachTurn" or "FirstTimeDuringEachOfYourTurns" } && (after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0 || HappenedBeforeItCame(ability.Trigger, source, after, before)))
                     continue;
                 // "Whenever this creature attacks for the first time each turn", "… becomes the target of a spell or ability for the first time each turn".
                 if (ability.Trigger is ObjectEvent { Only: "FirstTimeEachTurn" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
@@ -587,6 +587,17 @@ public static class Triggers
             PlayerSelector { Kind: PlayerKind.Chosen } => source.Chosen("Player") is { } picked && int.TryParse(picked, out var number) && new PlayerId(number) == player,
             _ => false,
         };
+
+    /// <summary>
+    /// "For the first time each turn" when it had happened already this turn before <paramref name="source"/> came to where it is:
+    /// what it sees next is the second time, though the first it could have seen.
+    /// </summary>
+    static bool HappenedBeforeItCame(Event trigger, GameObject source, GameState after, GameState before)
+    {
+        var events = after.ThisTurnEventList;
+        var came = events.FindLastIndex(x => x is ZoneMoved moved && moved.Object == source.Id);
+        return came > 0 && events.Take(came).Any(x => Match(trigger, x, source, after, before) is { Fires: true });
+    }
 
     internal static Matched Match(Event trigger, GameEvent evt, GameObject source, GameState after, GameState before)
     {

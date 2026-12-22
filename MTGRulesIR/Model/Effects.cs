@@ -252,6 +252,9 @@ public sealed record ExchangeTextBoxes(Selector First, Selector Second = null, D
 /// <summary>"Choose a card name that hasn't been chosen from among …. Create a copy of the card with the chosen name. You may cast the copy", for its costs.</summary>
 public sealed record CastCopyOfNamedCard(IReadOnlyList<string> Names) : Effect;
 
+/// <summary>"As you create your deck, circle two of the colors below" (Cryptic Spires): chosen as the game starts, before any card is drawn.</summary>
+public sealed record CirclesColors(int Count) : Effect;
+
 /// <summary>Space sculptor: the battlefield is divided into alpha, beta and gamma sectors, and each creature is assigned to one by its controller, opponents first.</summary>
 public sealed record SpaceSculptor : Effect;
 
@@ -605,7 +608,7 @@ public sealed record CantBeRegenerated(Selector Objects, Duration Duration = nul
 public sealed record RevealUntil(Selector Player, string Verb, ZoneRef Library, Event Until, Quantity AtMost = null) : Effect;
 
 /// <summary>A standing permission to play cards from somewhere other than the hand, or from among particular cards ("from among those cards").</summary>
-public sealed record MayPlayFrom(Selector Player, IReadOnlyList<Playable> Plays, ZoneRef From, bool Free = false, Cost Using = null, Duration Duration = null, Selector Among = null) : Effect;
+public sealed record MayPlayFrom(Selector Player, IReadOnlyList<Playable> Plays, ZoneRef From, bool Free = false, Cost Using = null, Duration Duration = null, Selector Among = null, bool? OnePerPermanentType = null) : Effect;
 
 /// <summary>The alternative to a preceding condition or choice: "otherwise, …".</summary>
 public sealed record Otherwise(Effect Effect) : Effect;

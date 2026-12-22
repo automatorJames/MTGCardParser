@@ -75,9 +75,10 @@ def main(rules, prefix):
             continue
         for text in todo:
             out[theme(text)].append(f"{card['Name']}\t{text}")
-    for key, rows in sorted(out.items()):
+    for key in "ABC":
+        rows = out[key]
         with open(f"{prefix}-{key}.tsv", "w", encoding="utf-8") as f:
-            f.write("\n".join(rows) + "\n")
+            f.write("".join(row + "\n" for row in rows))
         print(f"{key}: {len(rows)} lines on {len({r.split(chr(9))[0] for r in rows})} cards")
     print(f"{excluded} blocked cards left off as excluded (Commander/multiplayer/pinned/not tournament-legal)")
 
