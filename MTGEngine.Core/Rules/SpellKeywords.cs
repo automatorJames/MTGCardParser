@@ -10,13 +10,24 @@ public sealed partial class Game
     static readonly PlayerSelector _you = new(PlayerKind.You);
 
     /// <summary>
+    /// A card as the spell it would be if <paramref name="player"/> cast it from where it is, which is known before the cast is
+    /// recorded ("spells you cast from exile have convoke", "spells you cast from your graveyard cost {1} less"). A spell on the stack stays as it is.
+    /// </summary>
+    static GameObject AsCast(GameObject spell, PlayerId player) => spell with
+    {
+        Zone = Zone.Stack,
+        Controller = player,
+        CastWith = spell.Zone == Zone.Stack ? spell.CastWith : (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + spell.Zone),
+    };
+
+    /// <summary>
     /// The keywords permanents give to <paramref name="spell"/>, as they are written: "instant and sorcery spells you
     /// control have rebound", "the first spell you cast each turn has cascade", "spells you cast have ripple 4". The
     /// spell is judged as on the stack under <paramref name="controller"/>, so a card about to be cast can be asked.
     /// </summary>
     internal static IEnumerable<KeywordInstance> GrantedKeywords(GameState state, GameObject spell, PlayerId controller)
     {
-        var asSpell = spell with { Zone = Zone.Stack, Controller = controller };
+        var asSpell = AsCast(spell, controller);
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Kinds: { } kinds } filter } } pump
                 && kinds.Any(x => x.Value == "Spell") && (pump.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source))

@@ -40,7 +40,6 @@ Genku, Future Shaper	• 2/2 white fox with vigilance.
 Genku, Future Shaper	• 1/2 blue moonfolk with flying.
 Genku, Future Shaper	• 1/1 black rat with lifelink.
 The Five Doctors	search your library and/or graveyard for up to five doctor cards, reveal them, and put them into your hand. if you search your library this way, shuffle. if this spell was kicked, put those cards onto the battlefield instead of putting them into your hand.
-Calibrated Blast	reveal cards from the top of your library until you reveal a nonland card. put the revealed cards on the bottom of your library in a random order. when you reveal a nonland card this way, {this} deals damage equal to that card's mana value to any target.
 Whimsy	play x random fast effects.
 Bloatfly Swarm	if damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way.
 Truth or Consequences	secret council — each player secretly votes for {this}, then those votes are revealed. you draw cards equal to the number of truth votes. then choose an opponent at random. {this} deals 3 damage to that player for each consequences vote.
@@ -56,23 +55,18 @@ Sauron's Ransom	choose an opponent. they look at the top four cards of your libr
 Lethal Scheme	destroy target creature or planeswalker. each creature that convoked this spell connives. (draw a card, then discard a card. if you discarded a nonland card, put a +1/+1 counter on that creature.)
 Collision of Realms	each player shuffles all creatures they own into their library. each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order.
 Weathered Sentinels	this creature can attack players who attacked you during their last turn as though it didn't have defender.
-Hatchery Sliver	each sliver spell you cast has replicate. the replicate cost is equal to its mana cost. (a copy of a permanent spell becomes a token.)
-Blitzball Stadium	go for the goal! — {3}, {t}: until end of turn, target creature gains "whenever this creature deals combat damage to a player, draw a card for each kind of counter on it" and it can't be blocked this turn.
 Hew the Entwood	sacrifice any number of lands. reveal the top x cards of your library, where x is the number of lands sacrificed this way. choose any number of artifact and/or land cards revealed this way. put all nonland cards chosen this way onto the battlefield, then put all land cards chosen this way onto the battlefield tapped, then put the rest on the bottom of your library in a random order.
 Lae'zel, Vlaakith's Champion	if you would put one or more counters on a creature or planeswalker you control or on yourself, put that many plus one of each of those kinds of counters on that permanent or player instead.
 Yurlok of Scorch Thrash	a player losing unspent mana causes that player to lose that much life.
 Regal Sliver	sliver creatures you control have "when this creature enters, slivers you control get +1/+1 until end of turn if you're the monarch. otherwise, you become the monarch."
 Seize the Spotlight	each opponent chooses fame or fortune. for each player who chose fame, gain control of a creature that player controls until end of turn. untap those creatures and they gain haste until end of turn. for each player who chose fortune, you draw a card and create a treasure token.
-Ace, Fearless Rebel	nitro-9 — whenever ace attacks, you may sacrifice an artifact. when you do, put a +1/+1 counter on ace, then it fights up to one target creature defending player controls.
 Omo, Queen of Vesuva	each land with an everything counter on it is every land type in addition to its other types.
 Lifestream's Blessing	draw x cards, where x is the greatest power among creatures you controlled as you cast this spell. if this spell was cast from exile, you gain twice x life.
 Ensnared by the Mara	each opponent faces a villainous choice — they exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost, or that player exiles the top four cards of their library and {this} deals damage equal to the total mana value of those exiled cards to that player.
 Convention Maro	— as you create your deck, choose an [a] and a [b] —
 Everdream	splice onto instant or sorcery {2}{u} (as you cast an instant or sorcery spell, you may reveal this card from your hand and pay its splice cost. if you do, add this card's effects to that spell.)
 Forge Anew	you may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
-Swarmyard Massacre	create two 1/1 green squirrel creature tokens. then each creature that isn't an insect, rat, spider, or squirrel gets -1/-1 until end of turn for each creature you control that's an insect, rat, spider, or squirrel.
 Thundermane Dragon	you may cast creature spells with power 4 or greater from the top of your library. if you cast a creature spell this way, it gains haste until end of turn.
-Noctis, Heir Apparent	warp-strike — {3}: exile noctis. return it to the battlefield under its owner's control tapped and attacking at the beginning of that player's next declare attackers step. it can't be blocked that combat.
 Mob Verdict	secret council — each player secretly votes for another player, then those votes are revealed. for each vote an opponent received, {this} deals 2 damage to that player and each creature that player controls. for each vote you received, draw a card.
 Carth the Lion	planeswalkers' loyalty abilities you activate cost an additional [+1] to activate.
 Saw in Half	destroy target creature. if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness. round up each time.
@@ -91,19 +85,15 @@ Winds of Abandon	exile target creature you don't control. for each creature exil
 Earl of Squirrel	squirrellink (damage dealt by this creature also causes you to create that many 1/1 green squirrel creature tokens.)
 Eye of Ojer Taq // Apex Observatory	craft with two that share a card type {6} ({6}, exile this artifact, exile the two from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Eye of Ojer Taq // Apex Observatory	this artifact enters tapped. as it enters, choose a card type shared among two exiled cards used to craft it.
-Rassilon, the War President	each noncreature spell you cast from exile has conspire. (as you cast that spell, you may tap two untapped creatures you control that share a color with it. when you do, copy it and you may choose new targets for the copy.)
 Idris, Soul of the TARDIS	idris has all activated and triggered abilities of the exiled card and gets +x/+x, where x is the exiled card's mana value.
 Coram, the Undertaker	during each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.
 The First Tyrannic War	i — you may put a creature card from your hand onto the battlefield. if its mana cost contains {x}, it enters with a number of +1/+1 counters on it equal to the number of lands you control.
 Nethergoyf	escape—{2}{b}, exile any number of other cards from your graveyard with four or more card types among them. (you may cast this card from your graveyard for its escape cost.)
 Teferi's Protection	until your next turn, your life total can't change and you gain protection from everything. all permanents you control phase out. (while they're phased out, they're treated as though they don't exist. they phase in before you untap during your untap step.)
-Excise the Imperfect	exile target nonland permanent. its controller incubates x, where x is its mana value. (they create an incubator token with x +1/+1 counters on it and "{2}: transform this token." it transforms into a 0/0 phyrexian artifact creature.)
 Stick Together	each player chooses a party from among creatures they control, then sacrifices the rest. (to choose a party, choose up to one each of cleric, rogue, warrior, and wizard.)
 Eye of Duskmantle	you may play lands and cast spells from among cards in your graveyard you've surveilled this turn. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost.
-Anep, Vizier of Hazoret	you may exert anep as it attacks. when you do, exile the top two cards of your library. until the end of your next turn, you may play those cards. (an exerted creature won't untap during your next untap step.)
 Vault 112: Sadistic Simulation	iii — pay any amount of {e}. if you paid one or more {e} this way, shuffle your library, then exile that many cards from the top. you may play one of those cards without paying its mana cost.
 Psychic Paper	equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.
-Abundant Harvest	choose land or nonland. reveal cards from the top of your library until you reveal a card of the chosen kind. put that card into your hand and the rest on the bottom of your library in a random order.
 Dan Lewis	noncreature, non-equipment artifacts you control are equipment in addition to their other types and have "equipped creature gets +1/+0" and equip {1}.
 Obsidian Charmaw	this spell costs {1} less to cast for each land your opponents control that could produce {c}.
 Tetsuo, Imperial Champion	• you may cast an instant or sorcery spell from your hand with mana value less than or equal to the greatest mana value among equipment attached to tetsuo without paying its mana cost.
@@ -117,7 +107,6 @@ K'rrik, Son of Yawgmoth	for each {b} in a cost, you may pay 2 life rather than p
 Sanctifier en-Vec	if a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.
 Druid of the Emerald Grove	9 or less | put those cards into your hand, then shuffle.
 Death by Dragons	each player other than target player creates a 5/5 red dragon creature token with flying.
-Reality Scramble	put target permanent you own on the bottom of your library. reveal cards from the top of your library until you reveal a card that shares a card type with that permanent. put that card onto the battlefield and the rest on the bottom of your library in a random order.
 Attempted Murder	choose target creature. roll x six-sided dice. for each even result, put two -1/-1 counters on that creature. for each odd result, create a 1/2 blue bird creature token with flying named storm crow.
 Rules Lawyer	state-based actions don't apply to you or other permanents you control. (you don't lose the game due to having 0 or less life or drawing from an empty library. your creatures aren't destroyed due to damage or deathtouch and aren't put into a graveyard due to having 0 or less toughness. your planeswalkers aren't put into a graveyard if they have 0 loyalty. you don't put a legendary permanent into a graveyard if you control two with the same name. counters aren't removed from your permanents due to game rules. permanents you control attached or combined illegally remain on the battlefield. for complete rules and regulations, see rule 704.)
 Become Anonymous	exile target nontoken creature you own and the top two cards of your library in a face-down pile, shuffle that pile, then cloak those cards. they enter tapped. (to cloak a card, put it onto the battlefield face down as a 2/2 creature with ward {2}. turn it face up any time for its mana cost if it's a creature card.)
@@ -129,7 +118,6 @@ Rootpath Purifier	lands you control and land cards in your library are basic.
 Blink	i, iii — choose target creature. its owner shuffles it into their library, then investigates. (they create a clue token.)
 Blink	ii, iv — create a 2/2 black alien angel artifact creature token with first strike, vigilance, and "whenever an opponent casts a creature spell, this token isn't a creature until end of turn."
 Verdant Command	• counter target loyalty ability of a planeswalker.
-Press the Enemy	return target spell or nonland permanent an opponent controls to its owner's hand. you may cast an instant or sorcery spell with equal or lesser mana value from your hand without paying its mana cost.
 Olórin's Searing Light	spell mastery — if there are two or more instant and/or sorcery cards in your graveyard, {this} deals damage to each opponent equal to the power of the creature they exiled.
 Sharkey, Tyrant of the Shire	sharkey has all activated abilities of lands your opponents control except mana abilities.
 Sharkey, Tyrant of the Shire	mana of any type can be spent to activate sharkey's abilities.
@@ -138,7 +126,6 @@ Paleontologist's Pick-Axe // Dinosaur Headdress	craft with one or more creatures
 Paleontologist's Pick-Axe // Dinosaur Headdress	equipped creature is a copy of the last chosen card.
 Frenzied Saddlebrute	all creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.
 Chef's Kiss	gain control of target spell that targets only a single permanent or player. copy it, then reselect the targets at random for the spell and the copy. the new targets can't be you or a permanent you control.
-Surrounded by Orcs	amass orcs 3, then target player mills x cards, where x is the amassed army's power. (to amass orcs 3, put three +1/+1 counters on an army you control. it's also an orc. if you don't control an army, create a 0/0 black orc army creature token first.)
 Manifold Insights	reveal the top ten cards of your library. starting with the next opponent in turn order, each opponent chooses a different nonland card from among them. put the chosen cards into your hand and the rest on the bottom of your library in a random order.
 Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name.
 Sigurd, Jarl of Ravensthorpe	boast — {1}: put a lore counter on target saga you control or remove one from it. (activate only if this creature attacked this turn and only once each turn.)
@@ -153,12 +140,10 @@ Sauron, Dino Devotee	• turn people into dinosaurs — put a saurian counter on
 Rain of Riches	the first spell you cast each turn that mana from a treasure was spent to cast has cascade. (when you cast the spell, exile cards from the top of your library until you exile a nonland card that costs less. you may cast it without paying its mana cost. put the exiled cards on the bottom in a random order.)
 Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
 Diviner's Portent	roll a d20 and add the number of cards in your hand.
-Bounty of Skemfar	reveal the top six cards of your library. you may put up to one land card from among them onto the battlefield tapped and up to one elf card from among them into your hand. put the rest on the bottom of your library in a random order.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Disciple of Caelus Nin	permanents can't phase in.
 Candlekeep Inspiration	until end of turn, creatures you control have base power and toughness x/x, where x is the number of cards you own in exile and in your graveyard that are instant cards, are sorcery cards, and/or have an adventure.
 Oversimplify	exile all creatures. each player creates a 0/0 green and blue fractal creature token and puts a number of +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.
-Ian Chesterton	science teacher — each saga spell you cast has replicate. the replicate cost is equal to its mana cost. (when you cast that saga, copy it for each time you paid its replicate cost. copies of saga spells become tokens.)
 Scourge of Nel Toth	you may cast this creature from your graveyard by paying {b}{b} and sacrificing two creatures rather than paying its mana cost.
 Strago and Relm	sketch and lore — {2}{r}, {t}: target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card. you may cast that card without paying its mana cost. if you cast a creature spell this way, it gains haste and "at the beginning of the end step, sacrifice this creature." activate only as a sorcery.
 Wave of Vitriol	each player sacrifices all artifacts, enchantments, and nonbasic lands they control. for each land sacrificed this way, its controller may search their library for a basic land card and put it onto the battlefield tapped. then each player who searched their library this way shuffles.

@@ -758,7 +758,7 @@ public sealed partial class Game
         if (card.Keywords.Contains("Convoke") || card.Abilities.Any(a => a is StaticAbility { Effect: Convoke { Spells: Self or null } }))
             return true;
         // "Creature spells you cast have convoke": a permanent of the caster's gives it to the spells it names.
-        var asSpell = spell with { Card = card, Zone = Zone.Stack, Controller = player };
+        var asSpell = AsCast(spell with { Card = card }, player);
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
             if (effect is Convoke { Spells: ObjectSelector granted } && source.Controller == player && Filters.Matches(State, SpellsCast(granted.Filter), asSpell, source.Controller, source.Id))
                 return true;
@@ -1226,13 +1226,7 @@ public sealed partial class Game
     /// </summary>
     public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets, bool manaCostUnpaid = false)
     {
-        // Where it's being cast from is known before the cast is recorded ("spells you cast from your graveyard cost {1} less").
-        var asSpell = spell with
-        {
-            Zone = Zone.Stack,
-            Controller = player,
-            CastWith = spell.Zone == Zone.Stack ? spell.CastWith : (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + spell.Zone),
-        };
+        var asSpell = AsCast(spell, player);
         var reduction = 0;
         var withoutManaCost = false;
         var state = State;
@@ -1580,7 +1574,8 @@ public sealed partial class Game
         var filter = spells.Filter ?? new ObjectFilter();
         var whose = filter.With?.OfType<CastBy>().FirstOrDefault()?.Player ?? filter.Controller?.Player;
         var players = whose is null ? State.Players.Select(x => x.Id).ToList() : Resolver.Players(whose, ctx).ToList();
-        var with = filter.With?.Where(x => x is not CastBy).ToList();
+        // (Who casts it is settled here; where from is asked of each spell.)
+        var with = filter.With?.Where(x => x is not CastBy { From: null }).ToList();
         var kept = filter with { With = with is { Count: > 0 } ? with : null, Controller = null };
         var next = filter.Qualifiers?.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "Next" }) == true;
         foreach (var player in players)

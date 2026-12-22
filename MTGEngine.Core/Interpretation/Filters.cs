@@ -831,7 +831,10 @@ public static class Filters
             case Related { Relation: Relation.ExiledWith } exiledWith:
             {
                 var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
-                return obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => holders.Contains(x.Source) && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount);
+                // (A spell cast from among them, or a card asked as one: the card it was in exile.)
+                var cast = obj.Zone == Zone.Stack && obj.WasCastWith("FromExile");
+                return (obj.Zone == Zone.Exile || cast) && state.ExileLinkList.Any(x => holders.Contains(x.Source) && x.Card == obj.Id
+                    && (x.CardZoneChanges == obj.ZoneChangeCount || cast && x.CardZoneChanges == obj.ZoneChangeCount - 1));
             }
             // "All creatures banded with it": the other members of a band it attacks in (GameState.BandList).
             case Related { Relation: Relation.BandedWith } banded:
