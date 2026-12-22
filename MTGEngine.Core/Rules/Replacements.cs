@@ -427,6 +427,18 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>How a shield that prevents a number chosen at random each time says so (<see cref="PreventionShield.Half"/>): "AtRandom:1-3".</summary>
+    const string ByLot = "AtRandom:";
+
+    /// <summary>How much of <paramref name="amount"/> a shield that prevents half, or a number chosen at random, prevents.</summary>
+    int PreventedPart(string half, int amount, bool asked)
+    {
+        if (!half.StartsWith(ByLot, StringComparison.Ordinal))
+            return half == "Up" ? (amount + 1) / 2 : amount / 2;
+        var range = half[ByLot.Length..].Split('-').Select(int.Parse).ToArray();
+        return Math.Min(amount, asked ? range[0] : Rng.Next(range[0], range[1] + 1));
+    }
+
     /// <summary>A damage replacement's parts: "the next time target creature would deal damage, prevent that damage", "if damage would be dealt to this creature, prevent that damage. remove a counter".</summary>
     public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount, int AllBut, Selector RedirectTo, bool Optional, string Half, bool KeepDamage)? DamageReplacement(Replacement replacement)
     {
@@ -437,6 +449,9 @@ public sealed partial class Game
         if (replacement.Instead is PreventDamage { Amount: Scaled { Base: Special { Kind: "ThatMuch" }, Factor: "Half" } scaled } halved)
             return DamageReplacement(replacement with { Instead = halved with { Amount = new Special("All") } }) is { } whole
                 ? whole with { Half = scaled.Rounding is "Up" or "RoundedUp" ? "Up" : "Down" } : null;
+        // "Prevent x of that damage, where x is a number from 1 to 3 chosen at random each time" (Tornellan Protector).
+        if (replacement.Instead is PreventDamage { Amount: RandomNumber { Min: Fixed { Value: var low }, Max: Fixed { Value: var high } } } byLot)
+            return DamageReplacement(replacement with { Instead = byLot with { Amount = new Special("All") } }) is { } lot ? lot with { Half = $"{ByLot}{low}-{high}" } : null;
         // "If a source would deal 3 or less damage to this creature, prevent that damage": shields have no threshold yet.
         if (dealt.Portions?.Any(x => x.Amount is not null) == true)
             return null;

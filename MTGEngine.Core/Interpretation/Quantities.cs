@@ -717,6 +717,12 @@ public static class Quantities
                 return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number") ?? ctx.State.LastKnownOf(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
             case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:
                 return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
+            // "If you had 200 or more cards in your starting deck": the cards you own that didn't begin outside the game.
+            case Special { Kind: "CardsInYourStartingDeck" }:
+                return ctx.State.Objects.Values.Count(x => x.Owner == ctx.Controller && !x.IsToken && x.Zone != Zone.Outside);
+            // "For each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn."
+            case Special { Kind: "GuessesAndPilesThisTurn" }:
+                return ctx.State.ThisTurnEventList.OfType<ChoiceMade>().Where(x => x.Prompt == Game.GuessedOrPiled).Select(x => x.Choice).Distinct().Count();
             case Special { Kind: "LastDieRoll" }:
                 return ctx.Game?.LastDieRoll ?? 0;
             case Special { Kind: "EvenDieRolls" }:
@@ -939,11 +945,12 @@ public static class Quantities
     }
 
     /// <summary>The cards exiled to craft the source, as it is now (Game.CraftedInto): none if it wasn't crafted, or has moved since.</summary>
-    static IEnumerable<GameObject> CraftMaterials(EffectContext ctx)
+    internal static IEnumerable<GameObject> CraftMaterials(EffectContext ctx)
     {
         if (ctx.Source is not { } id || ctx.State.Object(id) is not { } crafted)
             return [];
-        var mark = $"{id.Value}:{crafted.ZoneChangeCount}";
+        // (As it enters, before the move is made, it's the object it will be.)
+        var mark = $"{id.Value}:{crafted.ZoneChangeCount + (crafted.Zone == Zone.Battlefield ? 0 : 1)}";
         return ctx.State.Objects.Values.Where(x => x.Chosen(Game.CraftedInto) == mark);
     }
 }
@@ -1637,6 +1644,14 @@ public static class Conditions
             case HasDesignation { Designation: "MonarchAsTheTurnBegan" } wasMonarch:
                 return state.ThisTurnEventList.OfType<TurnBeganWith>().LastOrDefault()?.Monarch is { } reigned
                     && Resolver.Players(wasMonarch.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(reigned);
+            case SharesColorWithManaMade { Object: var likened, Producer: var producer }:
+            {
+                if (Resolver.Objects(producer, ctx) is not [var tapped, ..])
+                    return false;
+                var made = state.ThisTurnEventList.Reverse().SkipWhile(x => !(x is ManaAdded { Color: not null } m && m.Source == tapped))
+                    .TakeWhile(x => !(x is TappedForMana t && t.Object == tapped)).OfType<ManaAdded>().Where(x => x.Source == tapped && x.Color is not null).Select(x => x.Color.Value).ToHashSet();
+                return Resolver.Objects(likened, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Overlaps(made));
+            }
             case HasDesignation { Designation: "Monarch" } monarch:
                 return state.Monarch is { } crowned && Resolver.Players(monarch.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(crowned);
             case HasDesignation { Designation: "EnduringStory" } story:

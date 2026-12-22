@@ -274,6 +274,24 @@ public static class Resolver
                 ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
             return some;
         }
+        // "Exile the two that share a card type": the first among those with another to go with it, the rest each sharing it with those before.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count, UpTo: false, Count: Fixed { Value: > 1 and var wantedAlike }, Filter.With: { } sharedBy } alikeOnes
+            && sharedBy.OfType<ShareAspect>().FirstOrDefault(x => x.Aspect is "CardType") is { Aspect: var aspect } && ctx.Game is { } picker)
+        {
+            var left = Objects(alikeOnes with { Quantifier = Quantifier.All, Count = null, Binding = null }, ctx).Where(x => ctx.State.Object(x) is not null).ToList();
+            bool Alike(ObjectId a, ObjectId b) => Filters.SharesAspect(ctx.State, ctx.State.Object(a), ctx.State.Object(b), aspect);
+            left = left.Where(x => left.Count(y => y != x && Alike(x, y)) >= wantedAlike - 1).ToList();
+            List<ObjectId> alike = [];
+            while (alike.Count < wantedAlike && left.Count > 0)
+            {
+                var options = left.Select(TargetRef.Of).ToImmutableList();
+                alike.Add((picker.Decide(new ChooseTargets(ctx.Controller, "Choose", options, 1, 1)).Targets?.FirstOrDefault(options.Contains) is { Object: { } one } ? one : left[0]));
+                left = left.Where(x => !alike.Contains(x) && alike.All(y => Alike(x, y))).ToList();
+            }
+            if (alikeOnes.Binding is { } named)
+                ctx.Binds[named] = alike.Select(TargetRef.Of).ToImmutableList();
+            return alike.ToImmutableList();
+        }
         // "Exile four or more nonlands with activated abilities": at least that many, the rest the player's choice.
         if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: var orMore } } atLeast && Quantities.AtLeast(orMore) is { } least && ctx.Game is not null)
         {

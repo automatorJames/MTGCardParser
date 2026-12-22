@@ -173,6 +173,9 @@ public sealed record Did(Effect Effect) : Condition;
 /// <summary>How much mana, and of what color and from what, was spent to cast or activate something.</summary>
 public sealed record ManaSpent(Quantity Amount, Selector For, string Color = null, bool Exactly = false, Selector From = null) : Condition;
 
+/// <summary>"If that creature shares a color with the mana that land produced": the mana made as <see cref="Producer"/> was last tapped for mana.</summary>
+public sealed record SharesColorWithManaMade(Selector Object, Selector Producer) : Condition;
+
 /// <summary>Whether a player has a designation: "you have the city's blessing".</summary>
 public sealed record HasDesignation(Selector Player, string Designation) : Condition;
 

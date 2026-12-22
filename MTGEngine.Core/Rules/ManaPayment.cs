@@ -489,7 +489,9 @@ public static class ManaPayment
         var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
         var colorlessAsAny = purpose?.Spell is { } colored && state.PermissionList.Any(x => x.ColorlessAsAny && x.Card == colored.Id && x.Player == player);
 
-        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
+        // "You may tap lands you don't control for mana. Spend this mana only to cast spells" (Piracy).
+        var piracy = purpose?.Spell is not null && state.PlayRestrictionList.Any(x => x.Player == player && x.Verb == Game.TapsOthersLandsRule);
+        foreach (var obj in state.Battlefield.Where(x => (x.Controller == player || piracy && Characteristics.Of(state, x).Types.Contains("Land")) && !x.Tapped))
         {
             var traits = Characteristics.Of(state, obj);
             if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))

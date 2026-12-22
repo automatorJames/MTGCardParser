@@ -933,6 +933,9 @@ public static class Filters
                 return true;
             case NotAmong others when ctx is not null:
                 return !Resolver.Objects(others.Of, ctx).Contains(obj.Id);
+            // "Whenever you play a land or cast a spell this way": one of those fixed as the effect was set up.
+            case Related { Relation: Relation.Among, To: PinnedObjects pinned }:
+                return pinned.Ids.Contains(obj.Id);
             case Related { Relation: Relation.Among } related when ctx is not null:
                 return Resolver.Objects(related.To, ctx).Contains(obj.Id);
             // "To activate those abilities" (the ones this creature has gained, Drana and Linvala): the source itself, with or without an effect's context.

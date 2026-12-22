@@ -243,6 +243,9 @@ public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter =
 /// <summary>"Secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal it": then what follows a wrong guess (that much the number guessed) or a right one.</summary>
 public sealed record GuessTheNumber(int Min, int Max, Effect Wrong, Effect Right) : Effect;
 
+/// <summary>"You may tap lands you don't control for mana. Spend this mana only to cast spells" (Piracy).</summary>
+public sealed record TapsOthersLands(Selector Player, Duration Duration = null) : Effect;
+
 /// <summary>"That player guesses whether the card's mana value is greater than 4": they answer yes or no, and whether they were right is
 /// what "if the player guessed wrong" reads.</summary>
 public sealed record GuessWhether(Selector Player, Condition Statement) : Effect;

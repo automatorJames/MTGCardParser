@@ -747,6 +747,12 @@ public static class Interpreter
                 var expires = lasting.Duration is UntilPhase { Phase: { Phase: "EndOfCombat", Next: false } } ? UntilCombatEnds : UntilTurn(lasting.Duration, state, ctx.Controller);
                 if (expires is null)
                     return Skipped(game, lasting, "duration not understood", ctx);
+                // "Until end of turn, whenever you play a land or cast a spell this way, …": the cards as they're known now.
+                scoped = scoped with
+                {
+                    When = (Event)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(scoped.When, x => x is Related { Relation: Relation.Among, To: Reference { Binding: { } cards } } among && ctx.Binds.TryGetValue(cards, out var these)
+                        ? among with { To = new PinnedObjects(these.Where(y => y.IsObject).Select(y => y.Object.Value).ToImmutableList()) } : x),
+                };
                 // "Until the end of defending player's next turn, … whenever they cast a spell": who is defending now, not whoever would be then.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(scoped.When).Any(x => x is PlayerSelector { Kind: PlayerKind.DefendingPlayer })
                     && Resolver.Players(new PlayerSelector(PlayerKind.DefendingPlayer), ctx).FirstOrDefault(ctx.Controller) is var defending)
@@ -1174,6 +1180,7 @@ public static class Interpreter
                 var guessed = all[Math.Clamp(game.Decide(new ChooseOne(guesser, "Guess the number chosen", all.Select(x => x.ToString()).ToImmutableList())).Index, 0, all.Count - 1)];
                 game.Emit(new ChoiceRecorded(trap, "SecretlyChosen", string.Join(",", chosenBefore.Append(picked.ToString()))));
                 game.Emit(new ChoiceMade(guesser, "Guess", guessed.ToString()));
+                game.NoteGuessOrPile(guesser);
                 return Execute(guessed == picked ? guessing.Right : guessing.Wrong, ctx with { LastAmount = guessed });
             }
 
@@ -2429,6 +2436,12 @@ public static class Interpreter
                     left = left.Where(x => !chosen.Contains(x)).ToImmutableList();
                 }
                 bindings[$"#pile{Math.Max(2, piles.Piles)}"] = left;
+                // "Into a face-down pile and a face-up pile": the first is the face-down one, unseen by whoever picks (Game.ChoosePile).
+                if (piles.FaceDown)
+                    bindings[Game.FaceDownPile] = [TargetRef.Of(separator)];
+                else
+                    bindings.Remove(Game.FaceDownPile);
+                game.NoteGuessOrPile(separator);
                 return ctx with { Bindings = bindings, Last = candidates, Affected = candidates };
             }
 
@@ -3801,6 +3814,12 @@ public static class Interpreter
             }
 
             // "That player guesses whether the card's mana value is greater than 4": asked blind, then the statement is checked.
+            // "Until end of turn, you may tap lands you don't control for mana" (ManaPayment.Sources).
+            case TapsOthersLands pirate:
+                foreach (var tapper in Resolver.Players(pirate.Player, ctx))
+                    game.Emit(new PlayRestricted(new PlayRestriction(tapper, Game.TapsOthersLandsRule, null, ctx.Source, ctx.Controller, state.Turn)));
+                return ctx;
+
             case GuessWhether guess:
             {
                 var guesser = Resolver.Players(guess.Player, ctx).FirstOrDefault(ctx.Controller);
@@ -3808,6 +3827,7 @@ public static class Interpreter
                 var truth = Conditions.Evaluate(guess.Statement, ctx) ?? false;
                 game.Emit(new ChoiceMade(guesser, "guess", said ? "yes" : "no"));
                 game.GuessedRight = said == truth;
+                game.NoteGuessOrPile(guesser);
                 return ctx;
             }
 

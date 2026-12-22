@@ -3796,6 +3796,8 @@ public sealed partial class Game
             // keeps its restriction in the pool.
             if (!source.Convoke && State.Object(source.Id) is { } maker && RestrictionOfMana(maker, color, source.AbilityIndex) is { } restriction)
                 RestrictRecentMana(player, restriction, source.Id);
+            else if (!source.Convoke && State.Object(source.Id) is { Zone: Zone.Battlefield } others && others.Controller != player)
+                RestrictRecentMana(player, _onlySpells, source.Id);
             if (!source.Convoke)
                 Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
             // "This land deals 1 damage to you": what else the ability that made this color does.
@@ -3956,6 +3958,16 @@ public sealed partial class Game
     /// <summary>The stack item being resolved, whose spell leaves the stack as part of resolving; -1 between resolutions.</summary>
     int _resolvingItem = -1;
     internal int ResolvingItem => _resolvingItem;
+
+    /// <summary>What a choice is recorded under when a spell or ability had someone guess, or group cards into piles: which one it was.</summary>
+    public const string GuessedOrPiled = "GuessedOrPiled";
+
+    internal void NoteGuessOrPile(PlayerId player) => Emit(new ChoiceMade(player, GuessedOrPiled, _resolvingItem.ToString()));
+
+    /// <summary>A permission for the turn: "you may tap lands you don't control for mana. Spend this mana only to cast spells".</summary>
+    public const string TapsOthersLandsRule = "TapsOthersLands";
+
+    static readonly ManaRestriction _onlySpells = new("OnlyFor", [new Playable("Cast", new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))])))]);
 
     void ResolveTop()
     {
@@ -5822,7 +5834,12 @@ public sealed partial class Game
 
         if (lifelink && dealer is not null)
             ChangeLife(dealer.Controller, amount, "lifelink", dealer.Id);
+        // Squirrellink: the damage also makes that many squirrels, no trigger between them (Earl of Squirrel).
+        if (traits?.HasKeyword("Squirrellink") == true && dealer is not null)
+            Interpreter.Execute(new CreateTokens(_squirrel, new Fixed(amount)), new EffectContext(this, dealer.Controller, dealer.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
     }
+
+    static readonly TokenSpec _squirrel = new(Types: ["Creature"], Subtypes: ["Squirrel"], Colors: ["Green"], Power: new Fixed(1), Toughness: new Fixed(1));
 
     /// <summary>
     /// What a damage source deals damage with: as it is now on the battlefield or the stack, or, for the resolving ability of a

@@ -3,7 +3,6 @@ Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disench
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
-Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
 Convention Maro	• [a1] "is an elemental" | [a2] "has a watermark or landscape orientation" | [a3] "targets a creature you control"
 Convention Maro	• [b1] "cards in your hand" | [b2] "card types among cards in your graveyard" | [b3] "artists among nonland, nontoken permanents you control"
 Goblin Mime	when you speak, sacrifice this creature.
@@ -13,12 +12,10 @@ Havengul Laboratory // Havengul Mystery	when the creature put onto the battlefie
 Blacker Lotus	{t}: tear this artifact into pieces. add four mana of any one color. remove the pieces from the game.
 Pandora's Box	{3}, {t}: choose a random summon card from all players' decks. for each player, flip a coin. if the flip ends up heads, put a token creature into play and treat it as though an exact copy of the chosen summon card were just played.
 Ruby Collector	when you attack with three or more creatures, conjure a card named mox ruby into your hand. this ability triggers only once.
-Eye of Ojer Taq // Apex Observatory	{t}: the next spell you cast this turn of the chosen type can be cast without paying its mana cost.
 In Residence	at the beginning of your first main phase, you may introduce the exiled card using an introduction you haven't used this game. if you do, put that card onto the battlefield. it gains haste. exile that creature at the beginning of the next end step.
 Psychic Paper	as this equipment becomes attached to a creature, choose a creature card name and a creature type.
 Exchange of Words	when this enchantment enters, choose two target creatures. for as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures.
 Discord, Lord of Disharmony	at the beginning of your end step, choose a random nonland magic card name. until your next end step, you may cast a copy of a spell with that name, and mana of any type can be spent to cast it. if you cast a spell this way, copy this ability if discord is on the battlefield.
-Whtz, the Bibliophile	{3}, {t}: you draw a card and gain 1 life. this ability costs {3} less to activate if you had 200 or more cards in your starting deck.
 Paleontologist's Pick-Axe // Dinosaur Headdress	as this equipment becomes attached to a creature, choose an exiled creature card used to craft this equipment.
 Custodi Peacekeeper	{w}, {t}: tap target creature with power less than or equal to the highest number you noted for cards named {this}.
 Kaya, Ghost Haunter	[0]: exile {this} haunting target creature for as long as that creature remains on the battlefield.
@@ -39,10 +36,8 @@ Space Beleren	[−5]: destroy all creatures in the sector of your choice.
 Overcooked	celebration — at the beginning of your end step, create a food token. if two or more nonland permanents entered the battlefield under your control this turn, instead conjure a card named food fight onto the battlefield.
 Emerald Collector	when you draw your third card in a turn, conjure a card named mox emerald into your hand. this ability triggers only once.
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
-The Celestial Toymaker	at the beginning of each end step, each opponent loses 2 life for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn.
 Spire Phantasm	when this creature enters, if you guessed correctly for a card named {this}, draw a card.
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
-Apple of Eden, Isu Relic	{t}, pay 4 life, sacrifice apple of eden: look at target opponent's hand and exile those cards face down. you may play those cards this turn, and mana of any type can be spent to cast them. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card. at the beginning of the next end step, return the exiled cards to their owner's hand. activate only as a sorcery.
 Oracle of the Alpha	when {this} enters the battlefield, conjure the power nine into your library, then shuffle.
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
@@ -53,4 +48,3 @@ Cryptic Spires	{t}: add one mana of either of the circled colors.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.
 Applejack	family gathering — at the beginning of your end step, put a toy you own onto the battlefield as a 2/2 creature token with that toy's name, colors, and creature types. if the toy has wings, the token has flying. if the toy has a horn, scry 2. if it has neither, create a food token.
 Bicycle Elemental	as this creature enters, choose a word.
-Tornellan Protector	{t}: until end of turn, each time damage is dealt to target creature or player, prevent x of that damage, where x is a number from 1 to 3 chosen at random each time.

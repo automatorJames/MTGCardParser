@@ -355,7 +355,7 @@ public sealed partial class Game
         if (modifier is not null)
             return $"{from}: change the amount of damage";
         var what = shield.Redirects ? "deal the damage to something else instead"
-            : shield.Half is not null ? "prevent half of the damage"
+            : shield.Half is { } part ? part.StartsWith(ByLot, StringComparison.Ordinal) ? "prevent some of the damage at random" : "prevent half of the damage"
             : shield.AllBut > 0 ? $"prevent all but {shield.AllBut} of the damage"
             : shield.Remaining is { } left ? $"prevent {left} of the damage" : "prevent the damage";
         return shield.Then is { } then ? $"{from}: {what}, then {Interpreter.Describe(then)}" : $"{from}: {what}";
@@ -405,7 +405,7 @@ public sealed partial class Game
             shields.RemoveAt(shields.FindIndex(x => ReferenceEquals(x, shield)));
             var instead = pick.Instead;
             // "Prevent half that damage, rounded up"; "prevent all but 1 of that damage".
-            var prevented = shield.Half is { } half ? (half == "Up" ? (amount + 1) / 2 : amount / 2)
+            var prevented = shield.Half is { } half ? PreventedPart(half, amount, asked: false)
                 : shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
             if (prevented <= 0)
             {
@@ -454,7 +454,7 @@ public sealed partial class Game
             // "If a source would deal 3 or less damage to this creature": only damage of that size.
             if (shield.Threshold is not null && !MeetsThreshold(shield.Threshold, amount))
                 return false;
-            var prevents = shield.Half is { } half ? (half == "Up" ? (amount + 1) / 2 : amount / 2)
+            var prevents = shield.Half is { } half ? PreventedPart(half, amount, asked: true)
                 : shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
             return prevents > 0 || shield.OneShot && shield.Half is not null;
         }

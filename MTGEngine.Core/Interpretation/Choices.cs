@@ -57,12 +57,14 @@ public static class Choices
         {
             "NonlandCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => "CardName",
             // "Choose a permanent type": a card type a permanent can have.
-            "PermanentType" => "CardType",
+            "PermanentType" or SharedByCrafted => "CardType",
             // "Choose a color word": a color, recorded as the chosen "Color".
             "ColorWord" => "Color",
             "BasicLandType" or "LandType" or "NonbasicLandType" => "LandType",
             _ => kind,
         };
+
+    public const string SharedByCrafted = "CardTypeSharedByCrafted";
 
     /// <summary>
     /// The options for a choice of <paramref name="kind"/>, the likeliest first for the chooser: creature types by how
@@ -80,6 +82,8 @@ public static class Choices
             "NonbasicLandType" => state.Objects.Values.Where(x => x.Card.IsLand).OrderBy(x => x.Owner == chooser ? 0 : 1).ThenBy(x => x.Id.Value).SelectMany(x => x.Card.Subtypes.Order(StringComparer.Ordinal))
                 .Where(x => Characteristics.IsLandType(x) && !_basicLandTypes.Contains(x)).Concat(Characteristics.LandTypes.Except(_basicLandTypes).Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
+            // "Choose a card type shared among two exiled cards used to craft it."
+            SharedByCrafted => Quantities.CraftMaterials(ctx).SelectMany(x => x.Card.Types).GroupBy(x => x).Where(x => x.Count() > 1).Select(x => x.Key),
             "PermanentType" => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"],
             "OddOrEven" => ["Odd", "Even"],
             // "Choose a planeswalker type": those of the planeswalkers in the game, the chooser's own first.

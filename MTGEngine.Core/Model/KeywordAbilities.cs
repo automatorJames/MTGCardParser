@@ -310,12 +310,19 @@ public static class KeywordAbilities
                 var oneOrMore = parameter.StartsWith("one or more", StringComparison.OrdinalIgnoreCase);
                 if (oneOrMore)
                     parameter = parameter["one or more".Length..].Trim().TrimEnd('s');
+                // "Craft with two that share a card type" (Eye of Ojer Taq): any two of the kind.
+                IReadOnlyList<Predicate> alike = null;
+                if (parameter.EndsWith(" that share a card type", StringComparison.OrdinalIgnoreCase))
+                {
+                    parameter = parameter[..^" that share a card type".Length] + " ";
+                    alike = [new ShareAspect("CardType")];
+                }
                 var counted = parameter.Split(' ', 2) is [var word, var rest] && word.ToLowerInvariant() switch { "two" => 2, "three" => 3, "four" => 4, "five" => 5, "six" => 6, _ => 0 } is > 0 and var number ? number : 1;
                 if (counted > 1)
-                    parameter = parameter.Split(' ', 2)[1].TrimEnd('s');
+                    parameter = parameter.Split(' ', 2)[1].Trim().TrimEnd('s');
                 Qualifier[] qualifiers = parameter.Length == 0 ? [] : [TypeQualifier(parameter)];
                 var materials = new ObjectSelector(Quantifier.Count,
-                    new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: qualifiers, Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
+                    new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: qualifiers, With: alike, Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
                     oneOrMore ? new Special("OneOrMore") : new Fixed(counted), Other: true);
                 yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(materials))],
                     new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));

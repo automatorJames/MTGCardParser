@@ -2036,6 +2036,10 @@ public sealed partial class Game
                     case Discard discard:
                         return State.Player(player).Hand.Count(h => h != spell && (discard.Filter is null || State.Object(h) is { } card && Resolver.PoolMatches(discard.Filter, card, ctx)))
                             >= (discard.Count is Special { Kind: "All" } ? 0 : Count(discard.Count));
+                    // "Exile the two that share a card type" (craft): that many that have it in common.
+                    case Exile { Objects: ObjectSelector { Filter.With: { } together } objects } when together.OfType<ShareAspect>().FirstOrDefault(x => x.Aspect == "CardType") is { } inCommon:
+                        return Conditions.MostSharing(Resolver.Candidates(objects.Filter, ctx)
+                            .Where(o => Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx)), inCommon.Aspect, State) >= Wanted(objects);
                     case Exile { Objects: ObjectSelector objects }:
                         return Matching(objects) >= Wanted(objects);
                     case Reveal { What: ObjectSelector objects }:
