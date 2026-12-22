@@ -54,6 +54,10 @@ public static class SharedUntil
             Animate { Duration: null } animate => animate with { Objects = Whose(animate.Objects), Duration = until },
             LoseAllAbilities lose => new Lasting(lose with { Objects = Whose(lose.Objects) }, until),
             GrantAbility grant => new Lasting(grant with { Objects = Whose(grant.Objects) }, until),
+            // "Target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal
+            // to its toughness" (Walking Bulwark).
+            CanAsThough { Duration: null, During: null } can => can with { Objects = Whose(can.Objects), Duration = until },
+            AssignsDamageByToughness { Duration: null } assigns => assigns with { Objects = Whose(assigns.Objects), Duration = until },
             BecomesAspect { Duration: null } becomes => new Lasting(becomes with { Objects = Whose(becomes.Objects) }, until),
             // "Gains trample if it's red, and gains vigilance if it's white" (Aurelia, Exemplar of Justice).
             Conditional { Then: Pump { Duration: null }, Else: null } asked => asked with { Then = Held(asked.Then, until, asked.If is ObjectIs { Object: Reference { Binding: { } named } } ? new Reference(named, "it") : about, namesItself) },

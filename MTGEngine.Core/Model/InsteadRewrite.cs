@@ -87,7 +87,14 @@ public static class InsteadRewrite
         return list;
     }
 
-    static Ability RewriteAbility(Ability ability) =>
+    /// <remarks>
+    /// (And in an ability a permanent gives: "equipped creature has "{T}: this creature deals 1 damage …. If this creature is a Wizard,
+    /// it deals 2 damage instead"", Sorcerer's Wand, which dealt both.)
+    /// </remarks>
+    static Ability RewriteAbility(Ability ability) => (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(RewriteOwn(ability), node =>
+        node is GrantAbility { Ability: { } given } grant && RewriteOwn(given) is var told && !ReferenceEquals(told, given) ? grant with { Ability = told } : node);
+
+    static Ability RewriteOwn(Ability ability) =>
         ability switch
         {
             SpellAbility spell => spell with { Effect = RewriteEffect(spell.Effect) },
@@ -97,8 +104,8 @@ public static class InsteadRewrite
             ChapterAbility chapter => chapter with { Effect = RewriteEffect(chapter.Effect) },
             // "Channel — {x}{g}{g}, discard this card: …. It becomes a 0/0 green spirit creature with haste. It's still a land."
             ZoneAbility zoned => zoned with { Ability = zoned.Ability with { Effect = RewriteEffect(zoned.Ability.Effect) } },
-            LabeledAbility labeled => labeled with { Ability = RewriteAbility(labeled.Ability) },
-            FlavorAbility flavor => flavor with { Ability = RewriteAbility(flavor.Ability) },
+            LabeledAbility labeled => labeled with { Ability = RewriteOwn(labeled.Ability) },
+            FlavorAbility flavor => flavor with { Ability = RewriteOwn(flavor.Ability) },
             _ => ability,
         };
 
@@ -157,6 +164,9 @@ public static class InsteadRewrite
     /// </remarks>
     static Effect Merge(Effect previous, Conditional conditional) =>
         previous is Conditional { If: OutcomeCondition { Result: "Did" }, Else: null } did ? did with { Then = Merge(did.Then, conditional) } :
+        // "When you do, this creature deals damage equal to the sacrificed creature's power to any target. If the sacrificed creature was a
+        // Giant, this creature deals twice that much damage instead" (Surtland Flinger): asked in the "when you do", which has the target.
+        previous is WhenDone reflexive ? reflexive with { Effect = Merge(reflexive.Effect, conditional) } :
         new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
     /// <summary>

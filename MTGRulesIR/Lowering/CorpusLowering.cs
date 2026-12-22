@@ -394,6 +394,16 @@ public sealed class CorpusLowering
         abilities = OneOfThem.Restore(abilities);
         // "Look at the top X cards, where X is the number of Forests. You may reveal a creature card from among them" (FromAmongThem).
         abilities = FromAmongThem.Restore(abilities);
+        // "You may pay X life, where X is its power. If you do, draw X cards": the same X (StillX).
+        abilities = StillX.Restore(abilities, line.SourceText.FormattedText);
+        // "Each creature you control deals damage … to that creature": the one chosen (WhoIsMeant). "That player" attacked (AttackedPlayer).
+        abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
+        // "When you search your library this way, …", "that creature is a black Zombie" (LaterSentence).
+        // (One reminder at the end may stay told apart, a place earlier for each sentence joined: Sandstorm Crasher.)
+        var before = abilities.Count;
+        abilities = LaterSentence.Restore(abilities, line.SourceText.FormattedText, own: fromReminders.Count == 0 ? before : fromReminders[0] == before - 1 ? before - 1 : 0);
+        if (abilities.Count < before && fromReminders.Count > 0)
+            fromReminders = [abilities.Count - 1];
         // "10—19 | Exile the top two cards of your library. You may play them this turn.": all of it is that row's (DieRows).
         abilities = DieRows.Restore(abilities, fromReminders, line.SourceText.FormattedText,
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));

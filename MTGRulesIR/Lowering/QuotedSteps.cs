@@ -35,7 +35,9 @@ public static class QuotedSteps
     /// </summary>
     public static List<Ability> Yours(List<Ability> abilities)
     {
-        static bool Thing(Selector player) => player is ObjectSelector { Filter.Kinds: { Count: > 0 } kinds } && kinds.All(x => x.Value is not (nameof(ObjectKind.Player) or "Opponent"));
+        // (Or for the card itself: "as long as you control another Wizard, this creature has "when this creature dies, draw a card"",
+        // Expedition Diviner.)
+        static bool Thing(Selector player) => player is Self || player is ObjectSelector { Filter.Kinds: { Count: > 0 } kinds } && kinds.All(x => x.Value is not (nameof(ObjectKind.Player) or "Opponent"));
         var you = new PlayerSelector(PlayerKind.You);
         Ability Said(Ability quoted) => (Ability)SelfReferenceRepair.Rewrite(quoted, node => node switch
         {

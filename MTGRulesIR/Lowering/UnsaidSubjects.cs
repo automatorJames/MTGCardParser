@@ -36,6 +36,9 @@ public static class UnsaidSubjects
             // "Whenever this creature deals damage, destroy target Equipment attached to it" (Shackles of Treachery): to the creature.
             GrantAbility { Ability: TriggeredAbility { Trigger: ObjectEvent { Subject: Self } } } grant => grant with { Ability = (Ability)SelfReferenceRepair.Rewrite(grant.Ability, x =>
                 x is Related { Relation: Relation.AttachedTo, To: Reference { Binding: null, Text: "it" } } attached ? attached with { To = new Self() } : x) },
+            // "Until end of turn, target creature … gain "this creature can't block"" (Incite Hysteria) on a sorcery: what a creature is
+            // given is a rule about it, and no spell's effect, which a creature never carries out.
+            GrantAbility { Objects: not (null or Self), Ability: SpellAbility { Effect: (CombatRestriction { Objects: Self } or CanBlock { Objects: Self } or MustCombat { Objects: Self }) and var rule } } grant => grant with { Ability = new StaticAbility(rule) },
             Sequence sequence when they => Regenerated(sequence),
             _ => node,
         })).ToList();

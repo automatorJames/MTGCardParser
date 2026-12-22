@@ -675,7 +675,7 @@ public sealed record CardDefinition(
     /// yours and one of your opponent's, chosen as any targets are. ("For each other player", Kaya: your opponent's alone.)
     /// </summary>
     static Ability TargetForEachPlayer(Ability ability) =>
-        ability is null ? null : (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
+        ability is null ? null : TargetOfOpponent((Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
         {
             if (node is not ForEachOf { Effect: { } each, Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.Each, Filter: { Kinds: [{ Value: nameof(ObjectKind.Player) }], Qualifiers: null or { Count: 0 } } } players } })
                 return node;
@@ -694,7 +694,25 @@ public sealed record CardDefinition(
                 };
                 return players.Other ? Of(PlayerKind.AnyOpponent, "") : new Union([Of(PlayerKind.You, ""), Of(PlayerKind.AnyOpponent, "'")], Connective.And);
             });
-        });
+        }));
+
+    /// <summary>
+    /// "When this enchantment enters, for each opponent, exile up to one target nonland permanent that player controls" (Grasp of Fate):
+    /// a target is chosen before any opponent is in hand, and "that player" in a trigger was then the trigger's own controller, who had to
+    /// aim at their own permanents. It's the opponent's. (Also in the "when you do" after the step done for each opponent, Nihiloor.)
+    /// </summary>
+    static Ability TargetOfOpponent(Ability ability)
+    {
+        var opponents = MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<ForEachOf>().Select(x => (x.Count as CountOf)?.Of).OfType<ObjectSelector>()
+            .Where(x => x is { Quantifier: Quantifier.Each, Filter: { Kinds: [{ Value: nameof(ObjectKind.Player) }], Qualifiers: [{ Quality: "Opponent", Negated: false }] } }).ToList();
+        if (opponents.Count == 0)
+            return ability;
+        bool Theirs(Selector player) => player is Reference { Text: "that player" or "that opponent" or "they" } said
+            && (said.Binding is { } bound ? opponents.Any(x => x.Binding == bound) : said.Antecedent is null or "opponent" or "opponents");
+        return (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
+            node is ObjectSelector { Quantifier: Quantifier.Target, Filter: { Controller: { Negated: false, Player: { } player } controlled } filter } target && Theirs(player)
+                ? target with { Filter = filter with { Controller = controlled with { Player = new PlayerSelector(PlayerKind.AnyOpponent) } } } : node);
+    }
 
     public static IEnumerable<Ability> FoldSpecialEffectLines(IEnumerable<Ability> abilities)
     {

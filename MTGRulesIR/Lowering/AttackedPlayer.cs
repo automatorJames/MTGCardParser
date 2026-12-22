@@ -1,0 +1,25 @@
+using System.Text.RegularExpressions;
+using MTGRulesIR.Model;
+
+namespace MTGRulesIR.Lowering;
+
+/// <summary>
+/// "Whenever this creature attacks a player, exile all cards from that player's hand, then they draw that many cards" (Elder Brain),
+/// "whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward" (Gornog, the Red
+/// Reaper): the player attacked. It had been the one whose creature attacks.
+/// </summary>
+public static class AttackedPlayer
+{
+    static readonly Regex _they = new(@"\bthey draw\b", RegexOptions.IgnoreCase);
+
+    public static List<Ability> Restore(List<Ability> abilities, string text) =>
+        abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+            node is TriggeredAbility { Trigger: ObjectEvent { Events: ["AttacksAPlayer"] } } triggered
+                ? triggered with { Effect = (Effect)SelfReferenceRepair.Rewrite(triggered.Effect, x => x switch
+                {
+                    PlayerSelector { Kind: PlayerKind.ThatPlayer } or Reference { Binding: null, Text: "that player" or "that player's" } => new PlayerSelector(PlayerKind.DefendingPlayer),
+                    Draw { Player: Self } draw when _they.IsMatch(text ?? "") => draw with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) },
+                    _ => x,
+                }) }
+                : node)).ToList();
+}

@@ -25,6 +25,9 @@ public static class Continuations
             TriggeredAbility triggered => triggered.Effect,
             ActivatedAbility activated => activated.Effect,
             LoyaltyAbility loyalty => loyalty.Effect,
+            // ("Domain — {7}{G}: return this card …. It gains "if this permanent would leave the battlefield, exile it …"", Llanowar Greenwidow.)
+            LabeledAbility labeled => EffectOf(labeled.Ability),
+            FlavorAbility flavor => EffectOf(flavor.Ability),
             _ => null,
         };
 
@@ -34,6 +37,8 @@ public static class Continuations
             TriggeredAbility triggered => triggered with { Effect = effect },
             ActivatedAbility activated => activated with { Effect = effect },
             LoyaltyAbility loyalty => loyalty with { Effect = effect },
+            LabeledAbility labeled => labeled with { Ability = WithEffect(labeled.Ability, effect) },
+            FlavorAbility flavor => flavor with { Ability = WithEffect(flavor.Ability, effect) },
             _ => null,
         };
 

@@ -19,6 +19,13 @@ public static class WhatWasMade
     static readonly Regex _revealIt = new(@"\breveal it\b", RegexOptions.IgnoreCase);
     static readonly Regex _onIt = new(@"\bcreate an? [^.""]*\btoken\b[^.""]*\. (then )?put [^.""]*\bcounters? on it\b", RegexOptions.IgnoreCase);
 
+    static readonly Regex _quoted = new(@"""[^""]*""");
+
+    /// <summary>Whether the text puts counters of that kind on "it", and none on "this …" or on the card by name.</summary>
+    static bool OnlyOnIt(string kind, string text) =>
+        kind is not null && Regex.IsMatch(text, $@"(?<!\S){Regex.Escape(kind)} counters? on it\b", RegexOptions.IgnoreCase)
+        && !Regex.IsMatch(text, $@"(?<!\S){Regex.Escape(kind)} counters? on (?:\{{this\}}|~|this \w+)", RegexOptions.IgnoreCase);
+
     static readonly Regex _several = new(@"\b(those cards|them)\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
@@ -31,9 +38,12 @@ public static class WhatWasMade
         // Whether the line speaks of one card found ("that card", "it"), never of several.
         var one = text is not null && !_several.IsMatch(text);
         // "Create a 0/0 Fractal creature token. Put X +1/+1 counters on it" (Paradox Zone, Lattice Library, Fractal Harness): on the
-        // token, where "it" was already taken for the card itself.
-        if (text is not null && _onIt.IsMatch(text) && abilities.SelectMany(NodeWalker.Nodes).Count(x => x is PutCounters { Objects: Self }) == 1)
-            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PutCounters { Objects: Self } put ? put with { Objects = new Reference(null, "it") } : node)).ToList();
+        // token, where "it" was already taken for the card itself. (What the token is quoted to do ends its sentence; and with counters
+        // for the card too, "put a +1/+1 counter on it for each invasion counter on this enchantment, then put an invasion counter on
+        // this enchantment", Alien Invasion, those of the kind the text puts on "it".)
+        if (text is not null && _onIt.IsMatch(_quoted.Replace(text, ".")) && abilities.SelectMany(NodeWalker.Nodes).OfType<PutCounters>().Where(x => x.Objects is Self).ToList() is { Count: > 0 } placed)
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PutCounters { Objects: Self } put && (placed.Count == 1 || OnlyOnIt(put.Counters?.Kind, text))
+                ? put with { Objects = new Reference(null, "it") } : node)).ToList();
         Selector latest = null;
         return abilities.Select(ability =>
         {
