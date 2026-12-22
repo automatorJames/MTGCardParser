@@ -191,6 +191,11 @@ public static class Triggers
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
                     && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
+                // "This ability triggers only twice each turn" (Nadu, Winged Wisdom).
+                if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits several
+                    && several.Timings.FirstOrDefault(t => t.Kind == nameof(TimingKind.TimesEachTurn))?.Times is Fixed { Value: var most }
+                    && after.Activations.GetValueOrDefault($"{source.Id}:{index}") >= most)
+                    continue;
                 // "This ability triggers only once": once in the permanent's life; a new object after a zone change starts afresh (400.7).
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits lifetime && lifetime.Timings.Any(t => t.Kind == nameof(TimingKind.Once))
                     && source.Chosen(Game.TriggeredOnceKey(index)) is not null)

@@ -5,7 +5,6 @@ Strong, the Brutish Thespian	you gain life rather than lose life from radiation.
 Dynaheir, Invoker Adept	you may activate abilities of other creatures you control as though those creatures had haste.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
 The Fourteenth Doctor	you may have {this} enter as a copy of a doctor card in your graveyard that was put there from your library this turn. if you do, it gains haste until end of turn.
-Nadu, Winged Wisdom	creatures you control have "whenever this creature becomes the target of a spell or ability, reveal the top card of your library. if it's a land card, put it onto the battlefield. otherwise, put it into your hand. this ability triggers only twice each turn."
 The Blue Spirit	you may cast the first creature spell you cast each turn as though it had flash.
 Elsha of the Infinite	you may cast noncreature spells from the top of your library. if you cast a spell this way, you may cast it as though it had flash.
 Secret Arcade // Dusty Parlor	nonland permanents you control and permanent spells you control are enchantments in addition to their other types.
@@ -56,7 +55,6 @@ Cramped Vents // Access Maze	once during each of your turns, you may cast a spel
 Rainbow Dash	sonic rainboom — {t}: if you're at least 100% cool, add {w}{u}{b}{r}{g}, draw a card, and reset your coolness.
 Alms Collector	if an opponent would draw two or more cards, instead you and that player each draw a card.
 Ranar the Ever-Watchful	the first card you foretell each turn costs {0} to foretell.
-Bello, Bard of the Brambles	during your turn, each non-equipment artifact and non-aura enchantment you control with mana value 4 or greater is a 4/4 elemental creature in addition to its other types and has indestructible, haste, and "whenever this creature deals combat damage to a player, draw a card."
 Gemcutter Buccaneer	treasures you control are equipment in addition to their other types and have "equipped creature gets +2/+0," equip pirate {1}, and equip {3}.
 Flash Photography	you may cast this spell as though it had flash if it targets a permanent you control.
 Earl of Squirrel	squirrellink (damage dealt by this creature also causes you to create that many 1/1 green squirrel creature tokens.)
@@ -102,7 +100,6 @@ Comeuppance	prevent all damage that would be dealt to you and planeswalkers you 
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Disciple of Caelus Nin	permanents can't phase in.
 Lion Umbra	enchant modified creature (equipment, auras its controller controls, and counters are modifications.)
-Synthetic Destiny	exile all creatures you control. at the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library.
 First Contact	mill four cards. you may put a permanent card from among them into your hand. if this spell is the first spell you've cast this game, you gain 2 life. (to mill four cards, put the top four cards of your library into your graveyard.)
 Vault 13: Dweller's Journey	iii — return two cards exiled with this saga to the battlefield under their owners' control and put the rest on the bottom of their owners' libraries.
 Banon, the Returners' Leader	pray — once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.
@@ -116,7 +113,6 @@ The War Games	i — each player creates three tapped 1/1 white warrior creature 
 Magus Lucea Kane	psychic stimulus — {t}: add {c}{c}. when you next cast a spell with {x} in its mana cost or activate an ability with {x} in its activation cost this turn, copy that spell or ability. you may choose new targets for the copy. (a copy of a permanent spell becomes a token.)
 Dune Chanter	lands you control and land cards you own that aren't on the battlefield are deserts in addition to their other types.
 Hellish Rebuke	until end of turn, permanents your opponents control gain "when this permanent deals damage to the player who cast {this}, sacrifice this permanent. you lose 2 life."
-Sorcerous Squall	target opponent mills nine cards, then you may cast an instant or sorcery spell from that player's graveyard without paying its mana cost. if that spell would be put into a graveyard, exile it instead.
 Volo, Itinerant Scholar	choose a background
 Gorm the Great	gorm must be blocked if able, and gorm must be blocked by two or more creatures if able.
 Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target creature gains "if this creature would deal combat damage to a player, prevent that damage. this creature's controller and that player each draw half that many cards, rounded down."
@@ -134,7 +130,6 @@ Wheel of Misfortune	each player secretly chooses a number 0 or greater, then all
 Onakke Oathkeeper	creatures can't attack planeswalkers you control unless their controller pays {1} for each creature they control that's attacking a planeswalker you control.
 Glimpse of Tomorrow	shuffle all permanents you own into your library, then reveal that many cards from the top of your library. put all non-aura permanent cards revealed this way onto the battlefield, then do the same for aura cards, then put the rest on the bottom of your library in a random order.
 Benevolent Blessing	enchanted creature has protection from the chosen color. this effect doesn't remove auras and equipment you control that are already attached to it.
-Muse Vortex	exile the top x cards of your library. you may cast an instant or sorcery spell with mana value x or less from among them without paying its mana cost. then put the exiled instant and sorcery cards that weren't cast this way into your hand and the rest on the bottom of your library in a random order.
 The Valeyard	if an opponent would face a villainous choice, they face that choice an additional time. (they can make the same or different choices.)
 Opposition Agent	you control your opponents while they're searching their libraries.
 Opposition Agent	while an opponent is searching their library, they exile each card they find. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
@@ -146,19 +141,14 @@ Druidic Ritual	you may mill three cards. then return up to one creature card and
 Akroma, Vision of Ixidor	partner
 Call from the Grave	put a random creature from a random graveyard into play under your control. {this} deals to you an amount of damage equal to that creature's casting cost.
 Serra's Emissary	you and creatures you control have protection from the chosen card type.
-Suppression Ray // Orderly Plaza	tap all creatures target player controls. you may pay any amount of {e}. if you do, choose up to that many creatures tapped this way. put a stun counter on each of them. (if a permanent with a stun counter would become untapped, remove one from it instead.)
 An Unearthly Child	i, ii, iii — reveal cards from the top of your library until you reveal a doctor card, a card with doctor's companion, or a vehicle card. put that card into your hand and the rest on the bottom of your library in a random order.
 New Blood	gain control of target creature. change the text of that creature by replacing all instances of one creature type with vampire.
 Mari, the Killing Quill	assassins, mercenaries, and rogues you control have deathtouch and "whenever this creature deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. if you do, draw a card and create two treasure tokens."
-Wild-Magic Sorcerer	the first spell you cast from exile each turn has cascade. (when you cast your first spell from exile, exile cards from the top of your library until you exile a nonland card that costs less. you may cast it without paying its mana cost. put the exiled cards on the bottom in a random order.)
 Dance with Calamity	shuffle your library. as many times as you choose, you may exile the top card of your library. if the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among those cards without paying their mana costs.
 Esix, Fractal Bloom	the first time you would create one or more tokens during each of your turns, you may instead choose a creature other than esix and create that many tokens that are copies of that creature.
-Kindred Summons	choose a creature type. reveal cards from the top of your library until you reveal x creature cards of the chosen type, where x is the number of creatures you control of that type. put those cards onto the battlefield, then shuffle the rest of the revealed cards into your library.
-The War in Heaven	iii — choose up to three target creature cards with total mana value 8 or less in your graveyard. return each of them to the battlefield with a necrodermis counter on it. they're artifacts in addition to their other types.
 Echoes of Eternity	if a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time.
 Aether Spike	choose target spell. you get {e}{e} (two energy counters), then you may pay any amount of {e}. counter that spell unless its controller pays {1} for each {e} paid this way.
 Richard Garfield, Ph.D.	you may play cards as though they were other cards of your choice with the same mana cost. you can't choose the same card twice. (mana cost includes color.)
-Rejoin the Fight	mill three cards. then starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen. return each card chosen this way to the battlefield under your control.
 Case of the Lost Witness	solved — you may look at the top card of your library any time and you may play lands and cast spells from the top of your library.
 Vault 21: House Gambit	iii — reveal up to five nonland cards from your hand. for each of those cards that has the same mana value as another card revealed this way, create a treasure token.
 Prisoner's Dilemma	each opponent secretly chooses silence or snitch, then the choices are revealed. if each opponent chose silence, {this} deals 4 damage to each of them. if each opponent chose snitch, {this} deals 8 damage to each of them. otherwise, {this} deals 12 damage to each opponent who chose silence.
