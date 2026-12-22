@@ -1460,9 +1460,12 @@ public static class Triggers
                 "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" or "AttacksThePlayerWithTheMostLife" or "AttacksTheMonarch" when evt is AttackersDeclared attacking =>
                     name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
                         : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
-                "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
+                // (An arm that takes the event is the only one asked: "blocks or becomes blocked" looks at both sides in its own.)
+                "BlocksOrBecomesBlocked" when evt is BlockersDeclared either =>
+                    AnySubject(trigger, either.Blocks.SelectMany(b => new[] { b.Blocker, b.Attacker }).Distinct(), source, after),
+                "Blocks" or "AttacksOrBlocks" or "BlocksACreature" when evt is BlockersDeclared blockers =>
                     AnySubject(trigger, blockers.Blocks.Select(b => b.Blocker).Distinct(), source, after),
-                "BecomesBlocked" or "BlocksOrBecomesBlocked" when evt is BlockersDeclared blocked =>
+                "BecomesBlocked" when evt is BlockersDeclared blocked =>
                     AnySubject(trigger, blocked.Blocks.Select(b => b.Attacker).Distinct(), source, after),
                 // "Whenever this creature attacks and isn't blocked": once blockers are declared, an attacker none block.
                 "AttacksAndIsntBlocked" when evt is BlockersDeclared declared =>
