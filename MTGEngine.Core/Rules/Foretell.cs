@@ -31,7 +31,9 @@ public sealed partial class Game
         obj.Zone == Zone.Hand && (State.ActivePlayer == player || ForetellsOnAnyTurn(player)) && ForetellCost(WithGranted(obj)) is PayMana && ManaPayment.CanPay(State, player, ForetellFee(player), purpose: _foretelling);
 
     /// <summary>The {2} foretelling costs, as the standing rules about it change it ("foretelling cards from your hand costs {1} less").</summary>
-    ManaCost ForetellFee(PlayerId player) => _foretellFee.AdjustGeneric(KeywordCostChange(player, Foretelling));
+    ManaCost ForetellFee(PlayerId player) =>
+        // "The first card you foretell each turn costs {0} to foretell."
+        KeywordCostOffered(player, Foretelling) is PayMana { Symbols: ["{0}"] } ? ManaCost.Free : _foretellFee.AdjustGeneric(KeywordCostChange(player, Foretelling));
 
     /// <summary>Whether a "foretelling … can be done on any player's turn" rule is one the engine reads.</summary>
     public static bool ForetellAnyTurnRead(ActivateAnyTime rule) =>

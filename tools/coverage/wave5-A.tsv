@@ -9,7 +9,6 @@ Pearl Collector	at the beginning of your second main phase, if you gained 4 or m
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
 The Pandorica	{1}{w}, {t}: untap another target nonland permanent, then it phases out. it can't phase in for as long as {this} remains tapped. when {this} becomes untapped or leaves the battlefield, that permanent phases in. activate only as a sorcery.
 Slicer, Hired Muscle // Slicer, High-Speed Antagonist	at the beginning of each opponent's upkeep, you may have that player gain control of slicer until end of turn. if you do, untap slicer, goad it, and it can't be sacrificed this turn. if you don't, convert it.
-Boltbender	when this creature is turned face up, you may choose new targets for any number of other spells and/or abilities.
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
 The Animus	{t}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it. activate only as a sorcery.
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
@@ -80,7 +79,6 @@ Second City	{t}: add one mana of any color. spend this mana only to cast your se
 Ace's Baseball Bat	as long as equipped creature is attacking, it has first strike and must be blocked by a dalek if able.
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
 Rod of Absorption	{x}, {t}, sacrifice this artifact: you may cast any number of spells from among cards exiled with this artifact with total mana value x or less without paying their mana costs.
-Guardian Archon	as this creature enters, secretly choose an opponent.
 Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.
 Aeon Engine	{t}, exile this artifact: reverse the game's turn order. (for example, if play had proceeded clockwise around the table, it now goes counterclockwise.)
 Space Beleren	[+1]: creatures in each sector can be blocked this turn only by creatures in the same sector.
@@ -110,7 +108,6 @@ Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drin
 Sin, Unending Cataclysm	as sin enters, remove all counters from any number of artifacts, creatures, and enchantments. sin enters with x +1/+1 counters on it, where x is twice the number of counters removed this way.
 Gem Bazaar	when {this} comes into play, choose a random color.
 Gem Bazaar	{t}: add to your mana pool one mana of the color last chosen. then choose a random color.
-Sower of Discord	as this creature enters, choose two players.
 Displaced Dinosaurs	as a historic permanent you control enters, it becomes a 7/7 dinosaur creature in addition to its other types. (artifacts, legendaries, and sagas are historic.)
 Lydari Druid	when {this} enters, for each land on the battlefield, choose a basic land type at random. those lands become the land types chosen this way. (this effect lasts indefinitely.)
 Apple of Eden, Isu Relic	{t}, pay 4 life, sacrifice apple of eden: look at target opponent's hand and exile those cards face down. you may play those cards this turn, and mana of any type can be spent to cast them. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card. at the beginning of the next end step, return the exiled cards to their owner's hand. activate only as a sorcery.
@@ -124,8 +121,6 @@ The Lady of Otaria	at the beginning of each end step, if a land you controlled w
 Triumph of Saint Katherine	praesidium protectiva — when this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a face-down pile. if you do, shuffle that pile and put it back on top of your library.
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
-Bitter Feud	as this enchantment enters, choose two players.
-Hawkins National Laboratory // The Upside Down	when the creature put onto the battlefield with {this} leaves the battlefield, transform {this}.
 Rayami, First of the Fallen	as long as an exiled creature card with a blood counter on it has flying, rayami has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
 Dog Umbra	as long as another player controls enchanted creature, it can't attack or block. otherwise, this aura has umbra armor. (if enchanted creature would be destroyed, instead remove all damage from it and destroy this aura.)
@@ -134,13 +129,10 @@ Rainbow Knights	when {this} comes into play, it gains protection from a random c
 Rainbow Knights	{w}{w}: +0/+0, +1/+0 or +2/+0 until end of turn chosen at random.
 Canoptek Wraith	transdimensional scout — when this creature deals combat damage to a player, you may pay {3} and sacrifice it. if you do, choose a land you control. then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.
 Spaghetti Junction	when this land has eight traffic counters on it, sacrifice it. if you do, create atlantakul, a legendary 20/20 colorless eldrazi creature token with annihilator 2.
-Emissary of Grudges	as this creature enters, secretly choose an opponent.
 Winter, Cynical Opportunist	delirium — at the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them. if you do, put a permanent card from among them onto the battlefield with a finality counter on it.
 Synthesis Pod	{1}{u/p}, {t}, exile a spell you control: target opponent reveals cards from the top of their library until they reveal a card with mana value equal to 1 plus the exiled spell's mana value. exile that card, then that player shuffles. you may cast that exiled card without paying its mana cost.
 Archangel of Strife	as this creature enters, each player chooses war or peace.
 Auspicious Aquarium	at the beginning of your upkeep, if you control twelve different creatures from the above list and don't control a brushwagg, you win the game.
-Vronos, Masked Inquisitor	[+1]: up to two other target planeswalkers you control phase out at the beginning of the next end step. (treat them and anything attached to them as though they don't exist until your next turn.)
-Vronos, Masked Inquisitor	[−7]: target artifact you control becomes a 9/9 construct artifact creature and gains vigilance, indestructible, and "this creature can't be blocked."
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.

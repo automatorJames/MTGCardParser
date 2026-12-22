@@ -169,7 +169,7 @@ public static class Filters
         else if (filter.Kinds is null || filter.Kinds.All(x => x.Vocabulary != nameof(ObjectKind) || x.Value is nameof(ObjectKind.Permanent) or nameof(ObjectKind.Any)))
         {
             // A filter with no zone describes permanents, unless it names cards or spells, or says it isn't one ("a creature card not on the battlefield").
-            if (obj.Zone != Zone.Battlefield && !(filter.Kinds?.Any(x => x.Value is nameof(ObjectKind.Spell) or nameof(ObjectKind.Card) or nameof(ObjectKind.Source)) ?? false)
+            if (obj.Zone != Zone.Battlefield && !(filter.Kinds?.Any(x => x.Value is nameof(ObjectKind.Spell) or nameof(ObjectKind.Card) or nameof(ObjectKind.Source) || x.Vocabulary == "StackAbilityKind" && obj.Zone == Zone.Stack) ?? false)
                 && filter.Qualifiers?.Any(x => x is { Quality: nameof(Distinction.NotOnTheBattlefield), Negated: false }) != true)
                 return false;
         }
@@ -949,14 +949,17 @@ public static class Filters
                     return chosenTargets.Count > 0;
                 // "That targets only this creature": every target it has is this one.
                 Func<Func<TargetRef, bool>, bool> each = targeting.Count == "Only" ? test => chosenTargets.Count > 0 && chosenTargets.All(test) : chosenTargets.Any;
-                return each(target => targeting.Target switch
+                bool Is(TargetRef target, Selector wanted) => wanted switch
                 {
+                    // "That targets you or a permanent you control".
+                    Union union => union.Members.Any(member => Is(target, member)),
                     Self => target.Object == source,
                     ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, ctx: ctx),
                     PlayerSelector { Kind: PlayerKind.You } => target.Player == you,
                     PlayerSelector => target.IsPlayer,
                     _ => false,
-                });
+                };
+                return each(target => Is(target, targeting.Target));
             }
             case Named named:
                 return HasName(obj, named.Name);

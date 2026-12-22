@@ -2254,6 +2254,9 @@ public sealed partial class Game
                     case StaticAbility { Effect: AlternativeCostOffer { Alternative: { Replaces: "FirstCycling", Spells: null, If: null } first } } when keyword == "Cycling"
                         && !State.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Controller == player && x.Item.Costs?.Any(c => c is DiscardThis { Cycling: true }) == true):
                         return first.Cost;
+                    case StaticAbility { Effect: AlternativeCostOffer { Alternative: { Replaces: "FirstForetelling", Spells: null, If: null } firstForetold } } when keyword == Foretelling
+                        && !State.ThisTurnEventList.OfType<KeywordActionTaken>().Any(x => x.Keyword == "Foretell" && x.Player == player):
+                        return firstForetold.Cost;
                     case AlternativeCost { Spells: null, If: null } alternative when alternative.Replaces == keyword:
                         return alternative.Cost;
                     case StaticAbility { Effect: AlternativeCostOffer { Alternative: { Spells: null, If: null } offer } } standing when offer.Replaces == keyword

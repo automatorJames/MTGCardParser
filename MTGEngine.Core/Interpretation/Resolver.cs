@@ -727,6 +727,9 @@ public static class Resolver
         // "Target spell or permanent": the stack and the battlefield both, when the kinds name something besides spells.
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)
             return filter.Kinds.Any(x => x.Value == nameof(ObjectKind.Permanent)) ? state.InZone(Zone.Stack).Concat(state.Battlefield) : state.InZone(Zone.Stack);
+        // "Any number of other spells and/or abilities": the spells among them (the abilities are Resolver.Abilities).
+        if (filter?.Kinds is { Count: > 0 } onStack && onStack.All(x => x.Vocabulary == "StackAbilityKind"))
+            return state.InZone(Zone.Stack);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Card)) == true)
             return state.Objects.Values.Where(x => x.Zone != Zone.Battlefield && x.Zone != Zone.Stack);
         return state.Battlefield;

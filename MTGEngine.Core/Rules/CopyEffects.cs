@@ -82,6 +82,10 @@ public sealed partial class Game
                         Take(step);
                     return;
                 // "Except its name is {this}": the name of what became the copy.
+                // "Except it's a legendary alien named Prisoner Zero".
+                case KeepsName { Name: { } named }:
+                    card = card with { Name = named };
+                    return;
                 case KeepsName when copier is not null:
                     card = card with { Name = (copier.OriginalCard ?? copier.Card).Name };
                     return;

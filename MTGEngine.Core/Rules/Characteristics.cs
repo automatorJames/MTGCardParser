@@ -63,6 +63,9 @@ public sealed record Characteristics(
 
     public static bool IsLandType(string subtype) => _landTypes.Contains(subtype);
 
+    /// <summary>"Is every land type": all of them, the basic ones among them.</summary>
+    public static IEnumerable<string> LandTypes => _landTypes;
+
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Power, int Toughness)?> _statCounters = new();
 
     /// <summary>The counters that give the permanent they are on a keyword ability.</summary>
@@ -1703,6 +1706,9 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     break;
                 case "TypeDesignation" when aspect.Value == SecondChosenType:
                     return new TypeChange(InAddition: true);
+                case "TypeDesignation" when aspect.Value == "EveryLandType":
+                    subtypes.AddRange(Characteristics.LandTypes);
+                    break;
                 case "TypeDesignation" when aspect.Value == "EveryBasicLandType":
                     subtypes.AddRange(["Plains", "Island", "Swamp", "Mountain", "Forest"]);
                     break;

@@ -415,8 +415,8 @@ public sealed record PlayOnlyWhen(Selector Player, string Verb, Selector What, b
 /// <summary>"Creature cards in graveyards and libraries can't enter the battlefield."</summary>
 public sealed record CantEnterBattlefield(Selector Objects) : Effect;
 
-/// <summary>Among what a copy differs in: "except its name is {this}", the copy keeping the name of what became it.</summary>
-public sealed record KeepsName : Effect;
+/// <summary>Among what a copy differs in: "except its name is {this}", the copy keeping the name of what became it; Name: "except it's … named prisoner zero", that name.</summary>
+public sealed record KeepsName(string Name = null) : Effect;
 
 /// <summary>
 /// "If this card is in a graveyard, effects from spells named flame burst count it as a card named flame burst": while
