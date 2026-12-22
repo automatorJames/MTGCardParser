@@ -175,7 +175,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _effects =
     [
         typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes), typeof(ManaSpentRider),
-        typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(NoteNumber), typeof(NoteManaType), typeof(BidLife), typeof(SecretNumbers), typeof(FlipCoinForStakes), typeof(SwapBlocks), typeof(PayLifeRounds), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(ExchangeZones), typeof(Destroy), typeof(Exile),
+        typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(NoteNumber), typeof(NoteManaType), typeof(BidLife), typeof(SecretNumbers), typeof(GuessTheNumber), typeof(FlipCoinForStakes), typeof(SwapBlocks), typeof(PayLifeRounds), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(ExchangeZones), typeof(Destroy), typeof(Exile),
         typeof(Sacrifice), typeof(Tap), typeof(BecomeBlocked), typeof(UntapLimit), typeof(Untap), typeof(TapOrUntap), typeof(ToggleTapped), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),
         typeof(CounterSpell), typeof(AddMana), typeof(GainControl), typeof(Fight), typeof(Attach), typeof(GameOutcome), typeof(ExtraTurn),
@@ -1061,7 +1061,7 @@ public static class InterpreterSupport
         {
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor" or "EveryBasicLandType" or "EveryLandType" or TypeChange.SecondChosenType,
-            "Supertype" => aspect.Value is "Snow" or "Legendary",
+            "Supertype" => aspect.Value is "Snow" or "Legendary" or "Basic",
             "SetColor" or "AllColors" => aspect.Value == "AllColors",
             "PermanentDesignation" => aspect.Value is "RingBearer" or "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved" or "Plotted" or "Harnessed",
             "CardAspect" => aspect.Value is "NoManaCost" or "DistinctNames",

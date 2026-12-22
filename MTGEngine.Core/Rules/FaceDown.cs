@@ -82,11 +82,11 @@ public sealed partial class Game
 
     /// <summary>Manifests <paramref name="card"/>: it enters the battlefield face down as a 2/2 creature under <paramref name="controller"/>; a creature card manifested this way can be turned face up for its mana cost.</summary>
     /// <param name="cloaked">Cloaked rather than manifested: the face-down creature has ward {2}.</param>
-    public ObjectId? Manifest(ObjectId card, PlayerId controller, bool cloaked = false)
+    public ObjectId? Manifest(ObjectId card, PlayerId controller, bool cloaked = false, bool tapped = false)
     {
         if (State.Object(card) is not { } obj || obj.Zone == Zone.Battlefield)
             return null;
-        if (!EnterFaceDown(card, controller))
+        if (!EnterFaceDown(card, controller, tapped))
             return null;
         Emit(new ChoiceRecorded(card, "Manifested", "true"));
         if (cloaked)

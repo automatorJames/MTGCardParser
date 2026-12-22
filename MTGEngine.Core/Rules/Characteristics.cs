@@ -1562,7 +1562,7 @@ public sealed record Characteristics(
     static (Zone Zone, PlayerKind Owner)? InZone(ObjectSelector selector) =>
         selector.Filter is { With: null or { Count: 0 }, Controller: null, Kinds: [{ Value: "Card" }], Zone: { Zone: var named, Owner: var owner, Position: null, State: null } } filter
             && (filter.Qualifiers ?? []).All(x => _cardTypes.Contains(x.Quality))
-            && named switch { "Graveyard" => Zone.Graveyard, "Hand" => Zone.Hand, "Exile" => Zone.Exile, _ => (Zone?)null } is { } zone
+            && named switch { "Graveyard" => Zone.Graveyard, "Hand" => Zone.Hand, "Exile" => Zone.Exile, "Library" => Zone.Library, _ => (Zone?)null } is { } zone
             && (owner switch { null => PlayerKind.EachPlayer, PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.You or PlayerKind.EachOpponent } player => player.Kind, _ => (PlayerKind?)null }) is { } whose
             ? (zone, whose)
             : null;
@@ -1685,7 +1685,7 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     types.Add(aspect.Value);
                     break;
                 // "Becomes snow", "is legendary": a supertype, always in addition to what it is.
-                case "Supertype" when aspect.Value is "Snow" or "Legendary":
+                case "Supertype" when aspect.Value is "Snow" or "Legendary" or "Basic":
                     supertypes.Add(aspect.Value);
                     break;
                 case "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype":

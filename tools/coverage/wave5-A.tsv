@@ -3,7 +3,6 @@ Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disench
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
-Slicer, Hired Muscle // Slicer, High-Speed Antagonist	at the beginning of each opponent's upkeep, you may have that player gain control of slicer until end of turn. if you do, untap slicer, goad it, and it can't be sacrificed this turn. if you don't, convert it.
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
 The Face of Boe	{t}: you may cast a spell with suspend from your hand. if you do, pay its suspend cost rather than its mana cost. activate only as a sorcery.
 Convention Maro	• [a1] "is an elemental" | [a2] "has a watermark or landscape orientation" | [a3] "targets a creature you control"
@@ -18,16 +17,12 @@ Ruby Collector	when you attack with three or more creatures, conjure a card name
 Alaundo the Seer	{t}: draw a card, then exile a card from your hand and put a number of time counters on it equal to its mana value. it gains "when the last time counter is removed from this card, if it's exiled, you may cast it without paying its mana cost. if you cast a creature spell this way, it gains haste until end of turn." then remove a time counter from each other card you own in exile.
 Eye of Ojer Taq // Apex Observatory	{t}: the next spell you cast this turn of the chosen type can be cast without paying its mana cost.
 In Residence	at the beginning of your first main phase, you may introduce the exiled card using an introduction you haven't used this game. if you do, put that card onto the battlefield. it gains haste. exile that creature at the beginning of the next end step.
-Aminatou, the Fateshifter	[−6]: choose left or right. each player gains control of all nonland permanents other than aminatou controlled by the next player in the chosen direction.
-Benthic Anomaly	when you cast this spell, for each opponent, choose a creature that player controls. create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless eldrazi creature.
 Psychic Paper	as this equipment becomes attached to a creature, choose a creature card name and a creature type.
 Exchange of Words	when this enchantment enters, choose two target creatures. for as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures.
 Discord, Lord of Disharmony	at the beginning of your end step, choose a random nonland magic card name. until your next end step, you may cast a copy of a spell with that name, and mana of any type can be spent to cast it. if you cast a spell this way, copy this ability if discord is on the battlefield.
 Whtz, the Bibliophile	{3}, {t}: you draw a card and gain 1 life. this ability costs {3} less to activate if you had 200 or more cards in your starting deck.
 Paleontologist's Pick-Axe // Dinosaur Headdress	as this equipment becomes attached to a creature, choose an exiled creature card used to craft this equipment.
 Marshland Bloodcaster	{1}{b}, {t}: rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value.
-Hot Pursuit	when this enchantment enters, suspect target creature an opponent controls. as long as this enchantment remains on the battlefield, that creature is also goaded.
-Hot Pursuit	at the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. untap them. they gain haste until end of turn.
 Custodi Peacekeeper	{w}, {t}: tap target creature with power less than or equal to the highest number you noted for cards named {this}.
 Kaya, Ghost Haunter	[0]: exile {this} haunting target creature for as long as that creature remains on the battlefield.
 Kaya, Ghost Haunter	[−1]: you get an emblem with, "at the beginning of your upkeep, this emblem deals 3 damage to the owner of target haunted creature."
@@ -39,7 +34,6 @@ Volo, Itinerant Scholar	{2}, {t}: draw a card for each creature type noted for t
 Circle of Protection: Art	as this enchantment enters, choose an artist.
 Circle of Protection: Art	{1}{w}: the next time a source of your choice with art by the chosen artist would deal damage to you this turn, prevent that damage.
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
-Araumi of the Dead Tide	{t}, exile cards from your graveyard equal to the number of opponents you have: target creature card in your graveyard gains encore until end of turn. the encore cost is equal to its mana cost. (exile the creature card and pay its mana cost: for each opponent, create a token copy that attacks that opponent this turn if able. they gain haste. sacrifice them at the beginning of the next end step. activate only as a sorcery.)
 Akroma, Vision of Ixidor	at the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.
 Faerie Dragon	{1}{g}{g}: play a random effect.
 Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
@@ -51,7 +45,6 @@ Space Beleren	[+1]: creatures in each sector can be blocked this turn only by cr
 Space Beleren	[−1]: put a +1/+1 counter on each creature in the sector of your choice.
 Space Beleren	[−5]: destroy all creatures in the sector of your choice.
 Eon Frolicker	when this creature enters, if you cast it, target opponent takes an extra turn after this one. until your next turn, you and planeswalkers you control gain protection from that player. (you and planeswalkers you control can't be targeted, dealt damage, or enchanted by anything controlled by that player.)
-Gollum, Obsessed Stalker	at the beginning of your end step, each opponent dealt combat damage this game by a creature named {this} loses life equal to the amount of life you gained this turn.
 Overcooked	celebration — at the beginning of your end step, create a food token. if two or more nonland permanents entered the battlefield under your control this turn, instead conjure a card named food fight onto the battlefield.
 Emerald Collector	when you draw your third card in a turn, conjure a card named mox emerald into your hand. this ability triggers only once.
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
@@ -66,13 +59,11 @@ Oracle of the Alpha	when {this} enters the battlefield, conjure the power nine i
 The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to twice the number of auras you control. for each aura attached to you, attach it to an opponent of your choice.
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
-The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
 Fluttershy	{1}, {t}: put a +1/+1 counter on each creature with a tail target player controls. stare down up to one target creature until end of turn. (it can't attack or block as long as you're looking directly at it.)
 Auspicious Aquarium	at the beginning of your upkeep, if you control twelve different creatures from the above list and don't control a brushwagg, you win the game.
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.
 Applejack	family gathering — at the beginning of your end step, put a toy you own onto the battlefield as a 2/2 creature token with that toy's name, colors, and creature types. if the toy has wings, the token has flying. if the toy has a horn, scry 2. if it has neither, create a food token.
-Itazura, Lingering Wick	at the beginning of your upkeep, exile the top three cards of your library. each opponent secretly chooses a number 0 or greater. then those numbers are revealed. choose an opponent with the highest number. itazura deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost. you put a card from among them that wasn't cast this way into your hand.
 Bicycle Elemental	as this creature enters, choose a word.
 Tornellan Protector	{t}: until end of turn, each time damage is dealt to target creature or player, prevent x of that damage, where x is a number from 1 to 3 chosen at random each time.

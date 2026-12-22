@@ -1161,6 +1161,22 @@ public static class Interpreter
             }
 
             // Each player secretly chooses a number (each asked without seeing the others'), then all are revealed.
+            // "Secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses …" (The Toymaker's Trap): the
+            // numbers chosen before are kept on the source.
+            case GuessTheNumber guessing when ctx.Source is { } trap:
+            {
+                var chosenBefore = (state.Object(trap)?.Chosen("SecretlyChosen") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+                var open = Enumerable.Range(guessing.Min, guessing.Max - guessing.Min + 1).Where(x => !chosenBefore.Contains(x.ToString())).ToList();
+                if (open.Count == 0 || state.OpponentsOf(ctx.Controller).ToList() is not [var guesser, ..])
+                    return ctx;
+                var picked = open[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Secretly choose a number", open.Select(x => x.ToString()).ToImmutableList())).Index, 0, open.Count - 1)];
+                var all = Enumerable.Range(guessing.Min, guessing.Max - guessing.Min + 1).ToList();
+                var guessed = all[Math.Clamp(game.Decide(new ChooseOne(guesser, "Guess the number chosen", all.Select(x => x.ToString()).ToImmutableList())).Index, 0, all.Count - 1)];
+                game.Emit(new ChoiceRecorded(trap, "SecretlyChosen", string.Join(",", chosenBefore.Append(picked.ToString()))));
+                game.Emit(new ChoiceMade(guesser, "Guess", guessed.ToString()));
+                return Execute(guessed == picked ? guessing.Right : guessing.Wrong, ctx with { LastAmount = guessed });
+            }
+
             case SecretNumbers secret:
             {
                 var least = Math.Max(0, secret.Min);
@@ -3525,7 +3541,8 @@ public static class Interpreter
                 var spells = copy.Spell is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Spell, ctx);
                 // (What the copy is of where nothing was named: the spell that set the trigger off, a spell, not a card.)
                 var named = copy.Spell is not Self && spells.Count > 0;
-                if (spells.Count == 0 && ctx.TriggerSubject is { IsObject: true } subject)
+                // ("All other abilities you control" with none there is none, not the spell.)
+                if (spells.Count == 0 && copy.Spell is not ObjectSelector { Quantifier: Quantifier.All } && ctx.TriggerSubject is { IsObject: true } subject)
                     spells = [subject.Object.Value];
                 var times = copy.Times is null ? 1 : Quantities.Evaluate(copy.Times, ctx) ?? 1;
                 // "That player copies that spell": the caster, for a trigger on a spell cast.
@@ -6445,6 +6462,14 @@ public static class Interpreter
         var game = ctx.Game;
         var state = ctx.State;
         var chooser = Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller);
+
+        // Every one there is, kept under its name for what follows, when each side's are settled before either changes hands (Aminatou, the Fateshifter).
+        if (choose is { Kinds: null, From: [ObjectSelector { Quantifier: Quantifier.All, Binding: { } allOf } everyOne] })
+        {
+            var every = Resolver.Objects(everyOne with { Binding = null }, ctx).Select(TargetRef.Of).ToImmutableList();
+            ctx.Binds[allOf] = every;
+            return ctx with { Last = every, Affected = every };
+        }
 
         // "Choose a creature at random, then destroy the rest": one of them by lot, chosen by no one; "the rest" are the others.
         if (choose is { Kinds: [RandomObject], From: [ObjectSelector lotFrom] })

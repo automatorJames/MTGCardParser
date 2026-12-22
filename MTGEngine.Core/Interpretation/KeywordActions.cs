@@ -471,7 +471,7 @@ public static class KeywordActions
                     var cards = action.Objects is { } named ? Resolver.ForEffect(named, ctx) : ctx.State.Player(ctx.Controller).Library.Take(amount).ToImmutableList();
                     List<TargetRef> manifested = [];
                     foreach (var card in cards.ToList())
-                        if (game.Manifest(card, ctx.Controller, keyword.Keyword == "Cloak") is { } id)
+                        if (game.Manifest(card, ctx.Controller, keyword.Keyword == "Cloak", tapped: keyword.Parameter == "Tapped") is { } id)
                             manifested.Add(TargetRef.Of(id));
                     ctx = ctx with { Last = manifested.ToImmutableList(), Affected = manifested.ToImmutableList() };
                     break;
