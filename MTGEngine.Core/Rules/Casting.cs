@@ -60,6 +60,7 @@ public sealed partial class Game
         {
             _exiledForCost = null;
             _exiledForCostCards = null;
+            _heldForCost = null;
         }
         if (turned && State.Object(id) is { Zone: not Zone.Stack, Transformed: true })
         {
@@ -76,24 +77,64 @@ public sealed partial class Game
     /// </summary>
     int? _exiledForCost;
     ImmutableList<TargetRef> _exiledForCostCards;
+
+    /// <summary>The permanents being sacrificed for the spell's own reduction, which make none of its mana: a Treasure is spent once, for one or the other.</summary>
+    ImmutableHashSet<ObjectId> _heldForCost;
+
+    ManaPayment.Purpose SpellPurpose(GameObject spell) => new(Spell: spell, Held: _heldForCost);
+
     const string ExiledForCostBinding = "#exiledForCost";
 
     static bool PerExiledThisWay(CostModification modification) =>
-        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality == "ExiledThisWay");
+        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality is "ExiledThisWay" or "SacrificedThisWay");
 
     static bool ReducesPerExiled(CardDefinition card) =>
         card is not null && card.Abilities.SelectMany(CostModifications).Any(x => x.Modification.Spells is Self && PerExiledThisWay(x.Modification));
 
-    /// <summary>The cards in hand an "exile any number of … cards from your hand" additional cost could take, not the spell itself.</summary>
+    /// <summary>
+    /// The cards in hand an "exile any number of … cards from your hand" additional cost could take, not the spell itself; or the
+    /// permanents "sacrifice any number of creatures" could (Torgaar, Famine Incarnate), those that make no mana first.
+    /// </summary>
     List<ObjectId> ExilableForCost(GameObject spell, PlayerId player)
     {
         var selector = AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf)
             .Select(c => c is ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } chosen } } } ? chosen : null)
             .FirstOrDefault(x => x is not null);
+        if (AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
+        {
+            var given = AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).OfType<ActionCost>().Select(c => c.Action).OfType<Optional>().Select(o => o.Effect).OfType<Sacrifice>().First();
+            var wanted = ((ObjectSelector)given.Objects).Filter ?? new ObjectFilter();
+            var makers = ManaPayment.Sources(State, player, spending: true).Select(x => x.Id).ToHashSet();
+            return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, wanted, x, player, spell.Id) && !Characteristics.Of(State, x).Cant("BeSacrificed"))
+                .OrderBy(x => makers.Contains(x.Id) ? 1 : 0).Select(x => x.Id).ToList();
+        }
         if (selector is null)
             return [];
         var filter = (selector.Filter ?? new ObjectFilter()) with { Zone = null };
         return State.Player(player).Hand.Where(id => id != spell.Id && State.Object(id) is { } card && Filters.Matches(State, filter, card, player, spell.Id)).ToList();
+    }
+
+    static bool SacrificesAnyNumber(Cost cost) => cost is ActionCost { Action: Optional { Effect: Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } };
+
+    /// <summary>The fewest of <paramref name="candidates"/> given up, the first of them, that leave <paramref name="spell"/> payable; -1 when none do.</summary>
+    int FewestForCost(GameObject spell, PlayerId player, ManaCost mana, IReadOnlyList<ObjectId> candidates, bool sacrificed)
+    {
+        var (counted, held) = (_exiledForCost, _heldForCost);
+        try
+        {
+            for (var n = 0; n <= candidates.Count; n++)
+            {
+                _exiledForCost = n;
+                _heldForCost = sacrificed ? candidates.Take(n).ToImmutableHashSet() : null;
+                if (ManaPayment.CanPay(State, player, CostToCast(spell, player, mana, null), HasConvoke(spell, spell.Card, player), SpellPurpose(spell)))
+                    return n;
+            }
+            return -1;
+        }
+        finally
+        {
+            (_exiledForCost, _heldForCost) = (counted, held);
+        }
     }
 
     /// <summary>Set when a cast turned a card to its back face and fell through, turning it back: an action that changed nothing.</summary>
@@ -264,7 +305,7 @@ public sealed partial class Game
                 // "Overload {x}{x}{r}{r}": x is chosen for the keyword's cost, as for a mana cost with x, and is the spell's x.
                 if (keywordCost is PayMana { Symbols: var symbols } && ManaCost.Parse(string.Concat(symbols)) is { X: > 0 } keywordMana)
                 {
-                    var most = ManaPayment.MaxX(State, player, CostToCast(obj, player, keywordMana, null), new ManaPayment.Purpose(Spell: obj));
+                    var most = ManaPayment.MaxX(State, player, CostToCast(obj, player, keywordMana, null), SpellPurpose(obj));
                     x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
                 }
                 if (!PlanAdditional(keywordCost, player, id, x, ref mana, actions, options))
@@ -477,7 +518,7 @@ public sealed partial class Game
                     specialized = Overloaded(specialized);
                 // Entwine: all the modes for an extra cost, if it can be paid on top of what's due.
                 var entwine = OptionalCosts(card, "Entwine").FirstOrDefault();
-                var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) ? entwine : null;
+                var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(obj, card, player), SpellPurpose(obj)) ? entwine : null;
                 // (Spree: each mode offered is one whose cost can still be paid on top of what's due, Game.ResolveModes.)
                 _modesPaidFor = (obj, mana);
                 var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id, options, x: x);
@@ -498,7 +539,7 @@ public sealed partial class Game
                 if (SpliceCostOf(spliced.Card, card.Subtypes.Contains("Arcane")) is { } spliceCost
                     && (spliceCost is PayMana || spliceCost is ActionCost && AdditionalPayable(spliceCost, player, id, x))
                     && (spliceCost is PayMana symbols ? ManaCost.Parse(string.Concat(symbols.Symbols)) : ManaCost.Free) is var splice
-                    && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(splice), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj))
+                    && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(splice), null), HasConvoke(obj, card, player), SpellPurpose(obj))
                     && Decide(new YesNo(player, $"Splice {spliced.Card.Name} onto {card.Name}{(spliceCost is PayMana ? $" for {splice}" : "")}?")).Yes)
                 {
                     mana = mana.Plus(splice);
@@ -547,7 +588,7 @@ public sealed partial class Game
         var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
-        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) || LifeShort(actions, player, id, x, bySelector))
+        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj)) || LifeShort(actions, player, id, x, bySelector))
             && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var trim and >= 0)
         {
             var end = targetCounts.Take(trim + 1).Sum();
@@ -579,7 +620,7 @@ public sealed partial class Game
         var manaFrom = total.IsFree ? [] : FloatingManaFrom(player);
         var floating = State.Player(player).Pool.Total;
         // "Spend this mana only to cast face-down spells": the spell as it is being cast.
-        if (!Pay(player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: options.Contains("FaceDown") ? obj with { FaceDown = true } : obj)))
+        if (!Pay(player, total, HasConvoke(obj, card, player), SpellPurpose(options.Contains("FaceDown") ? obj with { FaceDown = true } : obj)))
             return;
         var spent = _lastSpent;
         var spentFrom = _lastSpentFrom;
@@ -691,8 +732,11 @@ public sealed partial class Game
         // was offered with two lands and then couldn't be cast).
         if (permission?.Free != true && CheapestModeCost(card) is { } cheapest)
             mana = mana.Plus(cheapest);
+        // "Costs {2} less for each creature sacrificed this way": as many as it takes, none of them making mana for it too.
+        if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
+            return FewestForCost(obj, player, mana, ExilableForCost(obj, player), true) >= 0;
         bool Affords(Dictionary<IrNode, ImmutableList<TargetRef>> targets) =>
-            ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), targets)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj));
+            ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), targets)), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
         // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if
         // the targets it could be cast with would bring it within reach (the cost is judged again with those chosen).
         return (Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player) is { } kindest && Affords(kindest))
@@ -828,7 +872,7 @@ public sealed partial class Game
         if (alternative.If is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
             return false;
         var mana = new[] { alternative.Cost, alternative.Additional }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
             && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
@@ -898,7 +942,7 @@ public sealed partial class Game
             return [];
         var emerge = ManaCost.Parse(string.Concat(symbols.Symbols));
         return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).IsCreature
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj)))
             .ToImmutableList();
     }
 
@@ -1140,7 +1184,7 @@ public sealed partial class Game
     {
         // "Flashback {x}{r}{r}{r}": as large as the mana can pay.
         if (KeywordAbilities.CostOf(flashback) is PayMana { Symbols: var symbols } && ManaCost.Parse(string.Concat(symbols)) is { X: > 0 } withX)
-            return ManaPayment.MaxX(State, player, CostToCast(obj, player, withX, null), new ManaPayment.Purpose(Spell: obj));
+            return ManaPayment.MaxX(State, player, CostToCast(obj, player, withX, null), SpellPurpose(obj));
         int low = 0, high = 99;
         while (low < high)
         {
@@ -1662,37 +1706,40 @@ public sealed partial class Game
                     options.Add("AdditionalCost");
                 return true;
             }
-            case ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } } when State.Object(spell) is { } casting && ReducesPerExiled(casting.Card):
+            case ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } or Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } } when State.Object(spell) is { } casting && ReducesPerExiled(casting.Card):
             {
                 var exilable = ExilableForCost(casting, player);
+                var sacrificing = SacrificesAnyNumber(KeywordAbilities.CostOf(cost));
                 // The fewest that leave the spell payable with the X chosen, and up to all of them.
-                var need = -1;
-                for (var n = 0; n <= exilable.Count && need < 0; n++)
-                {
-                    _exiledForCost = n;
-                    if (ManaPayment.CanPay(State, player, CostToCast(casting, player, mana, null), HasConvoke(casting, casting.Card, player), new ManaPayment.Purpose(Spell: casting)))
-                        need = n;
-                }
+                var need = FewestForCost(casting, player, mana, exilable, sacrificing);
                 if (need < 0)
-                {
-                    _exiledForCost = null;
                     return false;
-                }
                 var chosen = ImmutableList<TargetRef>.Empty;
                 if (exilable.Count > 0)
                 {
                     var candidates = exilable.Select(TargetRef.Of).ToImmutableList();
-                    var picked = Decide(new ChooseTargets(player, $"Exile cards from your hand to reduce the cost ({need} needed): {Interpreter.Said(cost, cost)}", candidates, need, exilable.Count, spell)).Targets ?? [];
+                    var picked = Decide(new ChooseTargets(player, $"{(sacrificing ? "Sacrifice permanents" : "Exile cards from your hand")} to reduce the cost ({need} needed): {Interpreter.Said(cost, cost)}", candidates, need, exilable.Count, spell)).Targets ?? [];
                     chosen = picked.Where(candidates.Contains).Distinct().Take(exilable.Count).ToImmutableList();
                     if (chosen.Count < need)
                         chosen = chosen.AddRange(candidates.Where(x => !chosen.Contains(x)).Take(need - chosen.Count));
                 }
                 _exiledForCost = chosen.Count;
+                if (sacrificing)
+                {
+                    _heldForCost = chosen.Select(x => x.Object.Value).ToImmutableHashSet();
+                    // Those chosen would have made the mana for the rest: the fewest that do for it instead.
+                    if (!ManaPayment.CanPay(State, player, CostToCast(casting, player, mana, null), HasConvoke(casting, casting.Card, player), SpellPurpose(casting)))
+                    {
+                        chosen = exilable.Take(need).Select(TargetRef.Of).ToImmutableList();
+                        _exiledForCost = need;
+                        _heldForCost = exilable.Take(need).ToImmutableHashSet();
+                    }
+                }
                 _exiledForCostCards = chosen;
                 if (chosen.Count > 0)
                 {
                     options.Add("AdditionalCost");
-                    actions.Add(new Exile(new Reference(ExiledForCostBinding, "the chosen cards")));
+                    actions.Add(sacrificing ? new Sacrifice(new PlayerSelector(PlayerKind.You), new Reference(ExiledForCostBinding, "the chosen permanents")) : new Exile(new Reference(ExiledForCostBinding, "the chosen cards")));
                 }
                 return true;
             }
@@ -1763,7 +1810,7 @@ public sealed partial class Game
     /// </summary>
     bool KeywordCastPayable(Cost cost, GameObject obj, PlayerId player) =>
         KeywordAbilities.CostOf(cost) is PayMana symbols
-            ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
+            ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
             : AdditionalPayable(cost, player, obj.Id, 0);
 
     bool AdditionalPayable(Cost cost, PlayerId player, ObjectId spell, int x)

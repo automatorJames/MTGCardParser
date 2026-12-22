@@ -537,6 +537,12 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Lasting { Effect: Replacement { Duration: null } forTheTurn, Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } } && Game.IsStandingReplacement(forTheTurn))
                 Read(forTheTurn);
+        // A token with one of its own ("if enchanted player would lose life, they lose twice that much life instead"): read from the token as from any permanent.
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is TokenSpec { Abilities: { } tokens })
+                foreach (var tokenOwn in tokens.OfType<ReplacementAbility>())
+                    if (tokenOwn.Effect is Replacement tokenStanding && Game.IsStandingReplacement(tokenStanding))
+                        Read(tokenStanding);
         // "Unless its controller pays {2} plus an additional {1} for each faerie you control": the further payment is added where the first is asked (Interpreter UnlessPaid).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is UnlessPaid { Payment: { Cost: PayMana, PerEach: null, Plus: null, More: { Cost: PayMana, PerEach: not null, Plus: null, More: null } } withMore })
@@ -675,7 +681,7 @@ public static class InterpreterSupport
             CantPhase { Direction: not ("In" or "Out") } => "CantPhase.Direction",
             CantPhase { Duration: { } duration } when !(Keeps(duration) || duration is UntilPhase { Phase.Phase: "Turn", Phase.Part: "End", Phase.Whose: PlayerSelector { Kind: PlayerKind.You } }) => $"CantPhase.Duration[{Describe(duration)}]",
             AssignsNoCombatDamage { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "AssignsNoCombatDamage.Duration",
-            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "PutIntoAGraveyardFromLibrary" or "Descended" or "Attacked" or "ActivatedAbility" or "EnteredFromExile") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
+            ActedOn { Action: not ("Fought" or "Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "PutIntoAGraveyardFromLibrary" or "Descended" or "Attacked" or "ActivatedAbility" or "EnteredFromExile") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
             DistinctCount { Aspect: not ("Color" or "Colors" or "ColorPair" or "ColorPairs" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "ManaCosts" or "ManaCost" or "PermanentTypes" or "PlaneswalkerTypes" or "Power" or "Powers" or "CounterKinds" or "CounterKind") } distinct => $"DistinctCount.{distinct.Aspect}",
             DistributeCounters { Among: not ObjectSelector } => "DistributeCounters.Untargeted",
             // The phases and steps Game.AddPhase can add.

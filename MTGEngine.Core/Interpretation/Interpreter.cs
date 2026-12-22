@@ -1750,7 +1750,15 @@ public static class Interpreter
                 // "Create a royal role token attached to target creature you control": it enters attached to that, and with
                 // nothing to be attached to ("up to one target creature", a target that has gone) it isn't made.
                 IReadOnlyList<ObjectId?> hosts = [null];
-                if (spec.AttachedTo is { } attachedTo)
+                // "… attached to target opponent" (Selenia's Curse): a player.
+                PlayerId? cursed = null;
+                if (spec.AttachedTo is PlayerSelector enchanting)
+                {
+                    cursed = Resolver.Players(enchanting, ctx).Select(x => (PlayerId?)x).FirstOrDefault();
+                    if (cursed is null)
+                        return ctx with { Affected = [], Last = [] };
+                }
+                else if (spec.AttachedTo is { } attachedTo)
                 {
                     hosts = Resolver.ForEffect(attachedTo, ctx).Where(x => game.State.Object(x) is { Zone: Zone.Battlefield }).Select(x => (ObjectId?)x).ToList();
                     if (hosts.Count == 0)
@@ -1770,6 +1778,9 @@ public static class Interpreter
                         made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
                         if (host is { } attachTo)
                             game.Emit(new Attached(token, attachTo));
+                        if (cursed is { } toPlayer)
+                            foreach (var aura in game.ExtraTokens.Prepend(token).ToList())
+                                game.Emit(new Attached(aura, null, toPlayer));
                         foreach (var blocker in game.ExtraTokens.Prepend(token).ToList())
                         foreach (var attacker in blockingWhom)
                             if (game.State.Object(blocker) is { Zone: Zone.Battlefield } && game.State.Object(blocker).Card.IsCreature)

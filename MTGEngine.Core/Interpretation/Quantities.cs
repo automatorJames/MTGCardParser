@@ -343,6 +343,16 @@ public static class Quantities
                     .Where(x => x.Spell is not null && Filters.Matches(ctx.State, others, x.Spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
                     .Sum(x => (x.Spell with { Zone = Zone.Graveyard }).ManaValue + x.Item.X * (x.Spell.Card.ManaCost?.X ?? 0));
             }
+            // "The greatest mana value among instant and sorcery spells you've cast this turn": likewise.
+            case Extreme { Characteristic: "ManaValue", Which: "Greatest", Among: ObjectSelector { Filter.With: { } greatestPredicates } greatestOnes } when greatestPredicates.OfType<ActedOn>().FirstOrDefault() is { Action: "Cast", Span: "ThisTurn" or null } greatestBy:
+            {
+                var casters = Resolver.Players(greatestBy.By, ctx).ToHashSet();
+                var others = greatestOnes.Filter with { Kinds = null, Zone = null, With = greatestPredicates.Where(x => x is not ActedOn).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<SpellCast>().Where(x => casters.Contains(x.Item.Controller) && x.Item.Spell is not null)
+                    .Select(x => (x.Item, Spell: ctx.State.LastOnStackOf(x.Item.Spell.Value) ?? ctx.State.Object(x.Item.Spell.Value)))
+                    .Where(x => x.Spell is not null && Filters.Matches(ctx.State, others, x.Spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
+                    .Select(x => (x.Spell with { Zone = Zone.Graveyard }).ManaValue + x.Item.X * (x.Spell.Card.ManaCost?.X ?? 0)).DefaultIfEmpty(0).Max();
+            }
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(id => total.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? TotaledAsItWas(id, total.Characteristic, ctx.State) : ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
@@ -897,6 +907,8 @@ public static class Conditions
         objects.Select(x => Characteristics.Of(state, x))
             .SelectMany(traits => aspect switch
             {
+                // "Two cards that share all their card types": the very same types.
+                "AllCardTypes" => [string.Join(' ', traits.Types.Order(StringComparer.Ordinal))],
                 "Color" => traits.Colors.Select(x => x.ToString()),
                 "CreatureType" => traits.Types.Contains("Creature") || traits.Types.Contains("Kindred") ? traits.Subtypes : [],
                 "PermanentType" => traits.Types.Where(x => _permanentTypes.Contains(x)),
