@@ -4427,12 +4427,17 @@ public static class Interpreter
 
             // "If a creature enters this way, it enters with an additional +1/+1 counter on it": a step after the move, so the
             // counters go on the permanent that just entered.
-            case EntersBattlefield { Duration: null, States: null or { Count: 0 }, With: { Count: > 0 } with } entered when entered.Objects is not (null or Self):
+            case EntersBattlefield { Duration: null, States: null or { Count: 0 }, With: { Count: > 0 } with } entered
+                when entered.Objects is not (null or Self) || entered.Objects is Self && ctx.Source is { } cast && state.Object(cast) is { Zone: Zone.Stack }:
             {
                 // "When you cast a bolas planeswalker spell, … that planeswalker enters with an additional loyalty counter on it": a
                 // spell still on the stack carries the counters to the permanent it becomes.
-                foreach (var spell in Resolver.Objects(entered.Objects, ctx).Select(state.Object).Where(x => x is { Zone: Zone.Stack }).ToList())
-                    game.Emit(new EntryRiderAdded(new EntryRider(spell.Id, spell.ZoneChangeCount, with.ToImmutableList())));
+                // ("When you cast this spell, each player sacrifices x creatures. This creature enters with two +1/+1 counters on it
+                // for each creature sacrificed this way" (Gluttonous Hellkite): how many is known now, and not once it enters.)
+                var known = with.Select(x => x is PutCounters { Counters: { Count: { } many and not Fixed } counted } put && Quantities.Evaluate(many, ctx) is { } now
+                    ? put with { Counters = counted with { Count = new Fixed(now) } } : x).ToImmutableList();
+                foreach (var spell in (entered.Objects is Self ? [ctx.Source.Value] : Resolver.Objects(entered.Objects, ctx)).Select(state.Object).Where(x => x is { Zone: Zone.Stack }).ToList())
+                    game.Emit(new EntryRiderAdded(new EntryRider(spell.Id, spell.ZoneChangeCount, known)));
                 foreach (var id in Resolver.Objects(entered.Objects, ctx).Where(x => state.Object(x) is { Zone: Zone.Battlefield, EnteredThisTurn: true }).ToList())
                     foreach (var step in with)
                         Execute(step, ctx with { Source = id, Last = [TargetRef.Of(id)] });
