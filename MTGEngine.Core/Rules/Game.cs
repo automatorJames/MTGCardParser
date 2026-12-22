@@ -651,7 +651,7 @@ public sealed partial class Game
             return;
         var spellsLastTurn = State.Turn == 0 ? -1 : State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == State.ActivePlayer);
         Emit(new TurnBegan(State.Turn + 1, player, extra));
-        Emit(new TurnBeganWith([.. State.Battlefield.Select(x => new PermanentAtTurnStart(x.Id, x.Controller, x.Tapped, x.ZoneChangeCount))]));
+        Emit(new TurnBeganWith([.. State.Battlefield.Select(x => new PermanentAtTurnStart(x.Id, x.Controller, x.Tapped, x.ZoneChangeCount))], State.Monarch));
         _spellsLastTurn = spellsLastTurn;
         _attackersThisCombat = false;
 
@@ -4650,7 +4650,7 @@ public sealed partial class Game
         var dealt = new Dictionary<(ObjectId, TriggeredAbility, ObjectId?, int?), int>();
         for (var i = 0; i < triggered.Count; i++)
         {
-            if (triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage"] } || triggered[i] is { Bound: null, Delayed: null })
+            if (triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage" or "DealsDamageToOneOrMore"] } || triggered[i] is { Bound: null, Delayed: null })
                 continue;
             var key = (triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound, triggered[i].Delayed?.Id);
             if (dealt.TryGetValue(key, out var first))
@@ -5005,7 +5005,8 @@ public sealed partial class Game
         var entersTransformed = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield
             && obj.Card.Keywords.Contains("Daybound") && State.DayNight == "Night" && !obj.Transformed && obj.Card.Back is not null;
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable(), Transformed: entersTransformed));
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable(), Transformed: entersTransformed,
+            EffectOf: _resolvingItem >= 0 ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller : null));
         // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
         // from it: it doesn't resolve.
         if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)

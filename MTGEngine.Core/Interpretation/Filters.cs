@@ -436,6 +436,9 @@ public static class Filters
                 "Blocked" => state is not null && History.WasBlocked(state, obj.Id),
                 "Unblocked" => obj.Attacking && (state is null || !History.WasBlocked(state, obj.Id)),
                 // "As long as it's attacking alone": attacking, and no other creature is.
+                // "Another target creature attacking the same player or planeswalker": as the ability's source is.
+                "AttackingTheSame" => obj.Attacking && state is not null && source is { } alongside && (state.Object(alongside) is { Zone: Zone.Battlefield } beside ? beside : state.LastKnownOf(alongside)) is { Attacking: true } attacker
+                    && Game.AttackTargetOf(state, obj) is { } attacked && attacked == Game.AttackTargetOf(state, attacker),
                 "AttackingAlone" => obj.Attacking && (state is null || !state.Battlefield.Any(x => x.Attacking && x.Id != obj.Id)),
                 _ => false,
             },
@@ -879,6 +882,10 @@ public static class Filters
                 return state is not null && state.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Spell == obj.Id
                     && (castThisTurn.By is null || Resolver.Players(state, castThisTurn.By, you, source).Contains(x.Item.Controller)));
             // "If you control a creature that fought this turn": either of the two.
+            // "A creature dealt damage this turn by a spider you controlled": judged as the dealer is, or as it last was.
+            case ActedOn { Action: "DealtDamageBy", By: ObjectSelector { Filter: { } dealing }, Span: "ThisTurn" or null }:
+                return state is not null && state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id && x.Source is { } hitter
+                    && (state.Object(hitter) is { Zone: Zone.Battlefield } there ? there : state.LastKnownOf(hitter)) is { } was && Matches(state, dealing with { Zone = null }, was with { Zone = Zone.Battlefield }, you, source));
             case ActedOn { Action: "Fought", Span: "ThisTurn" or null }:
                 return state is not null && state.ThisTurnEventList.OfType<KeywordActionTaken>().Any(x => x.Keyword == "Fight" && (x.Object == obj.Id || x.Other == obj.Id));
             // "If one or more of them entered from exile": put onto the battlefield from exile this turn.

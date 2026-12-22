@@ -14,7 +14,7 @@ public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
-public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false) : GameEvent;
+public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false, PlayerId? EffectOf = null) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 /// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
@@ -37,7 +37,7 @@ public sealed record PermanentAtTurnStart(ObjectId Object, PlayerId Controller, 
 /// The battlefield as the turn began, before its untap step: "the number of untapped lands they controlled at the
 /// beginning of this turn", "a creature they controlled since the beginning of the turn".
 /// </summary>
-public sealed record TurnBeganWith(ImmutableList<PermanentAtTurnStart> Permanents) : GameEvent;
+public sealed record TurnBeganWith(ImmutableList<PermanentAtTurnStart> Permanents, PlayerId? Monarch = null) : GameEvent;
 
 /// <summary>Damage dealt; <c>Excess</c> is, of damage to a creature or planeswalker, how much was beyond lethal as it was dealt (rule 120.4a).</summary>
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false, int Excess = 0, bool SingleCreatureTargetSpell = false) : GameEvent;

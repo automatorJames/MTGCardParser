@@ -105,7 +105,8 @@ public sealed record CantPhase(Selector Objects, string Direction, Duration Dura
 public sealed record Meld(Selector Partner, string Into, IReadOnlyList<string> States = null) : Effect;
 
 /// <summary>Counters moved from one object to another.</summary>
-public sealed record MoveCounters(CounterSpec Counters, Selector From, Selector To) : Effect;
+/// <remarks><paramref name="Copy"/>: "put the same number of each kind of counter on that creature", taking none away.</remarks>
+public sealed record MoveCounters(CounterSpec Counters, Selector From, Selector To, bool Copy = false) : Effect;
 
 /// <summary>Counters distributed among objects as the controller chooses.</summary>
 public sealed record DistributeCounters(CounterSpec Counters, Selector Among, string Range, bool Targeted = false) : Effect;

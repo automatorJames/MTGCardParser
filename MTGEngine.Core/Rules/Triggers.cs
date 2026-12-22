@@ -222,7 +222,7 @@ public static class Triggers
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
                 {
                     var together = ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
-                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
+                    yield return new PendingTrigger(source, OfThatKind(ability, evt), matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
                     {
                         // (Of "whenever one or more creatures you control deal combat damage to a player", the creatures - the
                         // damage's subject is the player, and the creature that dealt it is what's bound.)
@@ -930,6 +930,9 @@ public static class Triggers
             case PlayerEvent { Event: "ManifestsDread" } dreads when evt is KeywordActionTaken { Keyword: "ManifestDread" } dreaded:
                 return new Matched(PlayerIs(dreads.Player, dreaded.Player, source), dreaded.Other is { } milled ? TargetRef.Of(milled) : TargetRef.Of(dreaded.Player));
 
+            case PlayerEvent { Event: "BecomesTheMonarch" } monarch when evt is BecameMonarch crownedNow:
+                return new Matched(PlayerIs(monarch.Player, crownedNow.Player, source), TargetRef.Of(crownedNow.Player));
+
             case PlayerEvent { Event: "Discovers" } discovers when evt is KeywordActionTaken { Keyword: "Discover" } discovered:
                 return new Matched(PlayerIs(discovers.Player, discovered.Player, source), TargetRef.Of(discovered.Player), Amount: discovered.Amount);
 
@@ -1366,6 +1369,11 @@ public static class Triggers
                     Subject(trigger, buried.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoAnOpponentsGraveyardFromTheirLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } milledTheirs && after.Object(milledTheirs.Object)?.Owner != source.Controller =>
                     Subject(trigger, milledTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),
+                // "Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more
+                // permanents from the battlefield": tokens too, which are permanents.
+                "ExiledFromYourHandOrByYou" when evt is ZoneMoved { To: Zone.Exile } byYou
+                    && (byYou.From == Zone.Hand && after.Object(byYou.Object)?.Owner == source.Controller || byYou.From == Zone.Battlefield && byYou.EffectOf == source.Controller) =>
+                    new Matched(true, TargetRef.Of(byYou.Object), Amount: 1),
                 "PutIntoExile" when evt is ZoneMoved { To: Zone.Exile, From: not Zone.Exile } intoExile =>
                     Subject(trigger, intoExile.Object, source, after, before, judgedIn: Zone.Exile),
                 "ExiledFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Exile } fromMine && after.Object(fromMine.Object)?.Owner == source.Controller =>
@@ -1454,7 +1462,8 @@ public static class Triggers
                     Subject(trigger, milled.Card, source, after, before, judgedIn: Zone.Graveyard),
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
-                "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToAnOpponentOrBattle" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
+                // "Deals damage to one or more permanents and/or players": once for all it deals at one time (Game.CheckStateAndTriggers).
+                "DealsDamageToOneOrMore" or "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToAnOpponentOrBattle" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
                     when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source, after) =>
                     // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
                     Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
@@ -1484,7 +1493,8 @@ public static class Triggers
                 "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
                     Subject(trigger, discarded.Card, source, after, before),
                 // "Whenever one or more +1/+1 counters are put on Lonis, investigate that many times": "that many" is the counters put.
-                "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after) =>
+                "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after)
+                    && (trigger.Actor is null || (put.By ?? after.Object(put.Object)?.Controller) is { } putter && PlayerIs(trigger.Actor, putter, source)) =>
                     Subject(trigger, put.Object, source, after, before) is { Fires: true } putOn ? putOn with { Amount = putOn.Amount ?? put.Delta } : null,
                 // "Whenever one or more loyalty counters are removed from …": once, for that many; "whenever a +1/+1 counter is
                 // removed from this creature": once for each.
@@ -1592,8 +1602,28 @@ public static class Triggers
     }
 
     /// <summary>"Whenever a +1/+1 counter is put on …", "when the third plan counter is put on this": the kind, and with "Nth" the count just reached.</summary>
+    /// <summary>
+    /// "Whenever an opponent puts one or more counters on a creature they control, they put the same number and kind of counters on
+    /// this creature": the kind put, written into the ability that triggered.
+    /// </summary>
+    static TriggeredAbility OfThatKind(TriggeredAbility ability, GameEvent evt)
+    {
+        if (evt is not CountersChanged { Kind: var kind })
+            return ability;
+        return ability.Effect switch
+        {
+            PutCounters { Counters: { Kind: ThatKind } counters } put => ability with { Effect = put with { Counters = counters with { Kind = kind } } },
+            Optional { Effect: PutCounters { Counters: { Kind: ThatKind } counters } put } may => ability with { Effect = may with { Effect = put with { Counters = counters with { Kind = kind } } } },
+            _ => ability,
+        };
+    }
+
+    public const string ThatKind = "ThatKind";
+
     static bool CountersFit(CounterSpec wanted, CountersChanged put, GameState after)
     {
+        if (Game.IsMarkerCounter(put.Kind))
+            return false;
         if (wanted is null)
             return true;
         if (wanted.Kind is { } kind && kind != put.Kind)

@@ -2113,9 +2113,9 @@ public static class Interpreter
                             if (amount == 0)
                                 continue;
                         }
-                        if (live)
+                        if (live && !move.Copy)
                             game.Emit(new CountersChanged(holder.Id, kind, -amount));
-                        game.Emit(new CountersChanged(to[0], kind, amount));
+                        game.Emit(new CountersChanged(to[0], kind, amount, move.Copy ? ctx.Controller : null));
                         moved += amount;
                     }
                 return ctx with { LastAmount = moved };
@@ -2457,6 +2457,10 @@ public static class Interpreter
                         game.EnterFaceDown(id, under ?? ctx.Controller, tappedHere);
                     else
                         game.MoveToZone(id, zone, under, tappedHere, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
+                    // "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree): it was.
+                    if (zone == Zone.Battlefield && ctx.Source is { } putting && (state.Object(putting) ?? state.LastKnownOf(putting)) is { } putter
+                        && putter.Card.Abilities.OfType<TriggeredAbility>().Any(x => x.If is ObjectIs { Aspects: [{ Value: GameObject.PutWithThis }] }))
+                        game.Emit(new ChoiceRecorded(id, GameObject.PutWithThis, putting.Value.ToString()));
                     // It enters as its back face: a planeswalker there with that face's loyalty.
                     if (enterTransformed && (turnedFirst || game.Transform(id, toBack: true))
                         && arriving && game.State.Object(id) is { Zone: Zone.Battlefield, Card: { IsPlaneswalker: true, Loyalty: { } loyalty } } turned && turned.CountersOf("loyalty") == 0)

@@ -589,6 +589,22 @@ public static class Quantities
             case Special { Kind: "EmergeSacrificeToughness" }:
                 return ctx.Source is { } emerged && (ctx.State.Object(emerged) ?? ctx.State.LastKnownOf(emerged))?.CastWith?.FirstOrDefault(x => x.StartsWith("EmergedToughness:", StringComparison.Ordinal)) is { } noted
                     && int.TryParse(noted["EmergedToughness:".Length..], out var eatenToughness) ? eatenToughness : 0;
+            // "1 plus the number of instant and sorcery spells cast before that spell this turn" (Sentinel Tower): by any player.
+            case Special { Kind: "OneMoreThanInstantsAndSorceriesCastBeforeIt" }:
+            {
+                var castBefore = 0;
+                foreach (var each in ctx.State.ThisTurnEventList.OfType<SpellCast>())
+                {
+                    if (each.Item.Spell is not { } thatSpell || ctx.TriggerSubject is { IsObject: true } castNow && castNow.Object == thatSpell && !castAgainLater(each))
+                        break;
+                    if ((ctx.State.Object(thatSpell) ?? ctx.State.LastKnownOf(thatSpell)) is { } earlier && earlier.Card.Types.Any(x => x is "Instant" or "Sorcery"))
+                        castBefore++;
+                }
+                return castBefore + 1;
+                // The same card cast twice this turn (flashback): the later cast is the one the trigger is about.
+                bool castAgainLater(SpellCast cast) =>
+                    ctx.State.ThisTurnEventList.OfType<SpellCast>().Reverse().First(x => x.Item.Spell == cast.Item.Spell) is { } last && !ReferenceEquals(last, cast);
+            }
             case Special { Kind: "GreatestPowerAsCast" }:
                 return ctx.Source is { } casting && ctx.State.Object(casting)?.CastWith?.FirstOrDefault(x => x.StartsWith("GreatestPower:", StringComparison.Ordinal)) is { } greatestNoted
                     && int.TryParse(greatestNoted["GreatestPower:".Length..], out var greatestPower) ? greatestPower : 0;
@@ -1268,6 +1284,15 @@ public static class Conditions
                 });
                 return holds != kind.Negated;
             }
+            // "If it exploited that creature": this one's exploit sacrificed it, a token as well as a card.
+            case ObjectIs { Aspects: [{ Value: "ExploitedByThis" }] } exploited:
+            {
+                var eaten = Resolver.Targets(exploited.Object, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToList();
+                return state.ThisTurnEventList.OfType<KeywordActionTaken>().Any(x => x.Keyword == "Exploit" && x.Object == ctx.Source && x.Other is { } other && eaten.Contains(other)) != exploited.Negated;
+            }
+            // "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree): this one's (Interpreter's ChangeZone).
+            case ObjectIs { Aspects: [{ Value: GameObject.PutWithThis }] } putWith:
+                return Resolver.Targets(putWith.Object, ctx).Any(x => x.IsObject && ctx.Source is { } putter && state.Object(x.Object.Value)?.Chosen(GameObject.PutWithThis) == putter.Value.ToString()) != putWith.Negated;
             case ObjectIs aspect:
             {
                 var objects = Resolver.Objects(aspect.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
@@ -1539,6 +1564,10 @@ public static class Conditions
             // "If you have the initiative", "if you or a player you're attacking has the initiative".
             case HasDesignation { Designation: "Initiative" } initiative:
                 return state.Initiative is { } holder && Resolver.Players(initiative.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(holder);
+            // "If you were the monarch as the turn began".
+            case HasDesignation { Designation: "MonarchAsTheTurnBegan" } wasMonarch:
+                return state.ThisTurnEventList.OfType<TurnBeganWith>().LastOrDefault()?.Monarch is { } reigned
+                    && Resolver.Players(wasMonarch.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(reigned);
             case HasDesignation { Designation: "Monarch" } monarch:
                 return state.Monarch is { } crowned && Resolver.Players(monarch.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(crowned);
             case HasDesignation { Designation: "EnduringStory" } story:

@@ -66,6 +66,9 @@ public sealed record GameObject(
     /// <summary>The choice that records the x a spell was cast with: "this creature enters with x +1/+1 counters on it", "when this creature enters, draw x cards".</summary>
     public const string PaidX = "X";
 
+    /// <summary>The permanent whose ability put this one onto the battlefield, where that ability asks ("if it wasn't put onto the battlefield with this ability").</summary>
+    public const string PutWithThis = "PutWithThis";
+
     /// <summary>The cards a spell's delve exiled, as ids ("if a creature card with flying was exiled with this creature's delve ability").</summary>
     public const string Delved = "Delved";
 
