@@ -374,7 +374,7 @@ public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
 /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
 /// <summary><paramref name="OrRemove"/>: "put another counter of that kind on it or remove one from it", chosen kind by kind.</summary>
 /// <summary><paramref name="Among"/>: the kinds are those among other objects, each put on one of <paramref name="On"/> ("for each kind of counter among creatures you control, put a counter of that kind on either of those tokens").</summary>
-public sealed record AddCounterOfEachKind(Selector On, bool OrRemove = false, Selector Among = null) : Effect;
+public sealed record AddCounterOfEachKind(Selector On, bool OrRemove = false, Selector Among = null, bool? OrPlusOne = null) : Effect;
 
 /// <summary>"That player loses all unspent mana."</summary>
 public sealed record LoseUnspentMana(Selector Player) : Effect;
@@ -552,7 +552,13 @@ public sealed record Otherwise(Effect Effect) : Effect;
 public sealed record SetStats(Selector Objects, string Which, Quantity Amount) : Effect;
 
 /// <summary>Creatures that must be blocked if able: "must be blocked this turn if able".</summary>
-public sealed record MustBeBlocked(Selector Objects, Duration Duration = null) : Effect;
+public sealed record MustBeBlocked(Selector Objects, Duration Duration = null, int? ByAtLeast = null) : Effect;
+
+/// <summary>"Counters remain on {this} as it moves to any zone other than a player's hand or library".</summary>
+public sealed record KeepsCounters(Selector Objects) : Effect;
+
+/// <summary>"Reselect which player or permanent target attacking creature is attacking".</summary>
+public sealed record ReselectAttack(Selector Objects) : Effect;
 
 /// <summary>Creatures that assign no combat damage: "assigns no combat damage this turn".</summary>
 public sealed record AssignsNoCombatDamage(Selector Objects, Duration Duration = null) : Effect;

@@ -668,7 +668,8 @@ public static class Interpreter
                     }
                 }
                 // "You may choose a creature card in your graveyard. If you do, return it": choosing one, which logs nothing, is doing it.
-                game.LastOptionalTaken = game.Log.Count > before || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
+                // (A note that no counter was removed is nothing done: "you may remove a counter from it. If you do" with none there.)
+                game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
                 game.LastOptionalTaker = taker;
                 return ctx;
             }
@@ -1473,6 +1474,19 @@ public static class Interpreter
                 var receivers = Resolver.ForEffect(fromAmong.On, ctx).Where(x => state.Object(x) is { Zone: Zone.Battlefield }).Select(TargetRef.Of).ToImmutableList();
                 if (receivers.Count == 0)
                     return ctx;
+                // "For each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that
+                // kind on this creature": chosen for each.
+                if (fromAmong.OrPlusOne == true)
+                {
+                    foreach (var kind in kinds)
+                    {
+                        ImmutableList<string> options = [$"A {kind} counter", .. kind == "+1/+1" ? [] : new[] { "A +1/+1 counter" }, "No counter"];
+                        var picked = Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, $"For the {kind} counters", options)).Index, 0, options.Count - 1);
+                        if (picked < options.Count - 1)
+                            game.Emit(new CountersChanged(receivers[0].Object.Value, picked == 0 ? kind : "+1/+1", 1, ctx.Controller));
+                    }
+                    return ctx with { Last = receivers };
+                }
                 foreach (var kind in kinds)
                 {
                     var onto = receivers.Count == 1 ? receivers[0]
@@ -3481,6 +3495,11 @@ public static class Interpreter
                 return ctx with { Last = copies.ToImmutableList(), Affected = copies.ToImmutableList() };
             }
 
+            case ReselectAttack reselect:
+                foreach (var attacker in Resolver.Objects(reselect.Objects, ctx))
+                    game.ReselectAttack(attacker, ctx.Controller);
+                return ctx;
+
             case ChangeTargets change:
             {
                 // "Change the target of target spell with a single target", "… that targets only this creature", "change the
@@ -4587,7 +4606,7 @@ public static class Interpreter
                 }
                 // "When you next cast an instant or sorcery spell this turn": gone with the turn if none is cast.
                 // "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn": likewise.
-                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } || delayed.When is SpellCastEvent { NextThisTurn: true }
+                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } || delayed.When is SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }
                     || delayed.When is EitherEvent { Events: var either } && either.Any(x => x is SpellCastEvent { NextThisTurn: true }) ? state.Turn : (int?)null;
                 // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.

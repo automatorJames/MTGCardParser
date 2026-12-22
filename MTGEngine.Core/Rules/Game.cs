@@ -5070,7 +5070,9 @@ public sealed partial class Game
             && obj.Card.Keywords.Contains("Daybound") && State.DayNight == "Night" && !obj.Transformed && obj.Card.Back is not null;
 
         Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable(), Transformed: entersTransformed,
-            EffectOf: _resolvingItem >= 0 ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller : null));
+            KeepsCounters: zone is not (Zone.Hand or Zone.Library or Zone.Battlefield) && obj.Counters is { Count: > 0 }
+                && (obj.Zone == Zone.Battlefield ? Characteristics.AbilitiesOf(State, obj) : obj.Card.Abilities).Any(x => x is StaticAbility { Effect: KeepsCounters }),
+            EffectOf: _resolvingItem >= 0 && !_playingLand ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller : null));
         // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
         // from it: it doesn't resolve.
         if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)
@@ -5243,6 +5245,9 @@ public sealed partial class Game
     }
 
     /// <summary>Counters another permanent's replacement puts on what enters, their number counted as that permanent sees it.</summary>
+    /// <summary>Whether a land is being played while a spell or ability resolves (Word of Command): no effect put it there.</summary>
+    bool _playingLand;
+
     Effect CountedBy(Effect effect, GameObject source, GameObject entering = null)
     {
         if (effect is PutCounters { Counters.Count: CountOf count } put
@@ -5346,7 +5351,10 @@ public sealed partial class Game
                         onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));
                     // "Each other creature you control enters with an additional x +1/+1 counters on it, where x is the number of +1/+1
                     // counters on this creature": "this creature" is the replacement's holder, counted as the other one enters.
-                    onEntry.AddRange((enters.With ?? []).Select(with => self ? with : CountedBy(with, source, entering)));
+                    onEntry.AddRange((enters.With ?? []).SelectMany(with =>
+                        // "For each kind of counter on {this}, each other dinosaur you control enters with a counter of that kind on it."
+                        with is AddCounterOfEachKind { Among: Self } ? source.CounterMap.Where(x => x.Value > 0 && !IsMarkerCounter(x.Key)).Select(x => (Effect)new PutCounters(new Self(), new CounterSpec(x.Key, new Fixed(1))))
+                            : [self ? with : CountedBy(with, source, entering)]));
                     return;
                 }
                 // "As this land enters, you may reveal an elf card from your hand. If you don't, this land enters tapped": the

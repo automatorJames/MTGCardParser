@@ -1,6 +1,5 @@
 Territorial Hellkite	at the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. this creature attacks that player this combat if able. if you can't choose an opponent this way, tap this creature.
 Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
-Dynaheir, Invoker Adept	{t}: when you next activate an ability that isn't a mana ability this turn by spending four or more mana to activate it, copy that ability. you may choose new targets for the copy.
 Sinister Concierge	when this creature dies, you may exile it and put three time counters on it. if you do, exile up to one target creature and put three time counters on it. each card exiled this way that doesn't have suspend gains suspend. (for each card with suspend, its owner removes a time counter from it at the beginning of their upkeep. when the last is removed, they may cast it without paying its mana cost. those creature spells have haste.)
 Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards from your graveyard, where x is the number of times zethi was kicked. put a kick counter on each of them.
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
@@ -12,7 +11,6 @@ Slicer, Hired Muscle // Slicer, High-Speed Antagonist	at the beginning of each o
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
 The Animus	{t}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it. activate only as a sorcery.
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
-Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
 The Mimeoplasm	as {this} enters, you may exile two creature cards from graveyards. if you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.
@@ -52,7 +50,6 @@ Kaya, Ghost Haunter	[−2]: you get an emblem with, "at the beginning of your up
 Harold and Bob, First Numens	when harold and bob dies, if it was a creature, return it to the battlefield. it's an aura enchantment with enchant forest you control and "enchanted forest has '{t}: add three mana of any one color. you get two rad counters.'" harold and bob loses all other abilities.
 Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
 Euru, Acorn Scrounger	when euru enters, you may forage. when you do, conjure a card named chitterspitter onto the battlefield. (to forage, exile three cards from your graveyard or sacrifice a food.)
-Misleading Signpost	when this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (it can't attack its controller or their permanents.)
 River Song's Diary	at the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. you may cast it without paying its mana cost.
 Mishra, Eminent One	at the beginning of combat on your turn, create a token that's a copy of target noncreature artifact you control, except its name is mishra's warform and it's a 4/4 construct artifact creature in addition to its other types. it gains haste until end of turn. sacrifice it at the beginning of the next end step.
 Volo, Itinerant Scholar	when volo enters, create volo's journal, a legendary colorless book artifact token with hexproof and "whenever you cast a creature spell, note one of its creature types that hasn't been noted for volo's journal."
@@ -61,9 +58,7 @@ Radiant Performer	when this creature enters, if you cast it from your hand, choo
 Aswan Jaguar	when {this} comes into play, choose a random creature type from those in target opponent's deck.
 Aswan Jaguar	{g}{g}, {t}: bury target creature of the chosen type.
 Windshaper Planetar	when this creature enters during the declare attackers step, for each attacking creature, you may reselect which player or permanent that creature is attacking. (it can't attack its controller or their permanents.)
-Portal Mage	when this creature enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (it can't attack its controller or their permanents.)
 Capricopian	{2}: put a +1/+1 counter on this creature, then you may reselect which player this creature is attacking. only the player this creature is attacking may activate this ability and only during the declare attackers step. (it can't attack its controller.)
-Out of Time	when this enchantment enters, untap all creatures, then those creatures phase out until this enchantment leaves the battlefield. put a time counter on this enchantment for each creature that phased out this way.
 Circle of Protection: Art	as this enchantment enters, choose an artist.
 Circle of Protection: Art	{1}{w}: the next time a source of your choice with art by the chosen artist would deal damage to you this turn, prevent that damage.
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
@@ -76,7 +71,6 @@ Faerie Dragon	{1}{g}{g}: play a random effect.
 Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
 Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.
 Second City	{t}: add one mana of any color. spend this mana only to cast your second spell in a turn. when that mana is spent, create a deep dish pizza token. (it's a food artifact with "{3}, {t}, sacrifice this token: you gain 3 life and draw a card.")
-Ace's Baseball Bat	as long as equipped creature is attacking, it has first strike and must be blocked by a dalek if able.
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
 Rod of Absorption	{x}, {t}, sacrifice this artifact: you may cast any number of spells from among cards exiled with this artifact with total mana value x or less without paying their mana costs.
 Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.

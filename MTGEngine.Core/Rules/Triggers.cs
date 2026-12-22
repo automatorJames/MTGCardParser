@@ -1063,6 +1063,9 @@ public static class Triggers
                 // Whether the ability is a keyword's: its holder has that keyword (printed, wherever the card went to pay for it).
                 bool KeywordOf(string keyword) => holder is not null && (holder.Card.Keywords.Any(k => string.Equals(k, keyword, StringComparison.OrdinalIgnoreCase))
                     || Characteristics.Of(after, holder).HasKeyword(keyword));
+                // "By spending four or more mana to activate it".
+                if (activated.ManaSpent is { } least && (ability.Item.SpentToActivate?.Total ?? 0) < least)
+                    fits = false;
                 return new Matched(fits, TargetRef.Of(ability.Item.Controller), Activated: TargetRef.OfAbility(ability.Item.Id));
             }
 
@@ -1280,6 +1283,12 @@ public static class Triggers
                 // "When this land enters untapped": not when it entered tapped.
                 "EntersUntapped" when evt is ZoneMoved { To: Zone.Battlefield } enteredUntapped && (enteredUntapped.Tapped || after.Object(enteredUntapped.Object)?.Tapped == true) =>
                     null,
+                // "Whenever one or more lands enter … without being played": an effect put it there.
+                "EntersWithoutBeingPlayed" when evt is ZoneMoved { To: Zone.Battlefield, EffectOf: not null } unplayed =>
+                    Subject(trigger, unplayed.Object, source, after, before: null, under: trigger.UnderControlOf),
+                // "Whenever equipped creature mentors a creature": what it mentored is "that creature".
+                "Mentors" when evt is KeywordActionTaken { Keyword: "Mentored", Object: { } mentor, Other: { } mentored } =>
+                    Subject(trigger, mentor, source, after, before) is { Fires: true } taught ? taught with { Subject = TargetRef.Of(mentored), Bound = mentor } : null,
                 "EntersTheBattlefield" or "Enters" or "EntersOrTransforms" or "EntersUntapped" when evt is ZoneMoved { To: Zone.Battlefield } entered =>
                     Subject(trigger, entered.Object, source, after, before: null, under: trigger.UnderControlOf),
                 // "Whenever a permanent you control enters transformed."

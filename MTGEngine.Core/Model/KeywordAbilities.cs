@@ -703,10 +703,10 @@ public static class KeywordAbilities
                 break;
             // Mentor: whenever it attacks, a +1/+1 counter on target attacking creature with lesser power.
             case "Mentor":
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new PutCounters(
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Sequence([new PutCounters(
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", Vocabulary: "CombatState")],
                         With: [new CharacteristicBound(["Power"], new CharacteristicOf(new Self(), "Power"), Comparison.Less)])),
-                    new CounterSpec("+1/+1", new Fixed(1))));
+                    new CounterSpec("+1/+1", new Fixed(1))), new KeywordAction([new KeywordInstance("Mentored")])]));
                 break;
             // Evolve: whenever another creature you control enters, if it has greater power or toughness than this creature, a +1/+1 counter on this creature.
             case "Evolve":

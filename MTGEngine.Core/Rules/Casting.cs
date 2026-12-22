@@ -1110,7 +1110,9 @@ public sealed partial class Game
             {
                 if (State.Player(player).LandsPlayedThisTurn < LandPlays(player))
                 {
+                    _playingLand = true;
                     MoveToZone(card, Zone.Battlefield, player);
+                    _playingLand = false;
                     Emit(new LandPlayed(player, card, Zone.Hand));
                 }
                 return;

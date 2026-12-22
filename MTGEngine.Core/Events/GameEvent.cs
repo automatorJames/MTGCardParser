@@ -14,7 +14,7 @@ public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
-public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false, PlayerId? EffectOf = null) : GameEvent;
+public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false, PlayerId? EffectOf = null, bool KeepsCounters = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 /// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
@@ -126,6 +126,9 @@ public sealed record DelayedTriggerRemoved(int Id) : GameEvent;
 /// <summary>A permanent put onto the battlefield attacking (ninjutsu): attacking, but it wasn't declared as an attacker.</summary>
 /// <paramref name="Target"/>: what it attacks (506.3); null for the defending player.
 public sealed record EnteredAttacking(ObjectId Object, TargetRef? Target = null) : GameEvent;
+
+/// <summary>What an attacking creature attacks was chosen again.</summary>
+public sealed record AttackReselected(ObjectId Object, TargetRef Target) : GameEvent;
 /// <summary>A permanent put onto the battlefield blocking an attacking creature: blocking it, but it wasn't declared as a blocker.</summary>
 public sealed record EnteredBlocking(ObjectId Object, ObjectId Attacker) : GameEvent;
 
@@ -503,8 +506,9 @@ public static class Reducer
                     Tapped = entering && moved.Tapped,
                     Damage = 0,
                     EnteredThisTurn = entering,
-                    Counters = entering ? obj.Counters : null,
-                    CounterStamps = entering ? obj.CounterStamps : null,
+                    // ("Counters remain on Skullbriar as it moves to any zone other than a player's hand or library.")
+                    Counters = entering ? obj.Counters : moved.KeepsCounters ? obj.CounterMap.RemoveRange(obj.CounterMap.Keys.Where(Game.IsMarkerCounter).ToList()) : null,
+                    CounterStamps = entering || moved.KeepsCounters ? obj.CounterStamps : null,
                     AttachedTo = entering ? moved.AttachTo : null,
                     // A curse enchants a player.
                     AttachedToPlayer = entering ? moved.AttachToPlayer : null,
@@ -639,6 +643,9 @@ public static class Reducer
 
             case EnteredAttacking attacking:
                 return state.Object(attacking.Object) is { } entered ? state.WithObject(entered with { Attacking = true, AttackTarget = attacking.Target }) : state;
+
+            case AttackReselected reselected:
+                return state.Object(reselected.Object) is { Attacking: true } redirected ? state.WithObject(redirected with { AttackTarget = reselected.Target }) : state;
 
             case EnteredBlocking blocking:
                 return state.Object(blocking.Object) is { } joining

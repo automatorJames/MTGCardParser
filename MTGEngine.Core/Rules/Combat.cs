@@ -304,6 +304,14 @@ public sealed partial class Game
             if (mustBlock is null && chosen.All(x => x.Attacker != attacker) && legal.FirstOrDefault(x => x.Attacker == attacker && chosen.All(y => y.Blocker != x.Blocker)) is { Blocker.Value: > 0 } any)
                 chosen.Add(any);
 
+        // "Must be blocked by two or more creatures if able": others not blocking already join, as many as are wanted and there are.
+        foreach (var (effect, objects, source) in Characteristics.StaticEffects(State))
+            if (effect is MustBeBlocked { Duration: null, ByAtLeast: { } wanted })
+                foreach (var attacker in attackers.Where(x => Characteristics.Covers(State, objects, source, x)))
+                    while (chosen.Count(x => x.Attacker == attacker.Id) < wanted
+                        && legal.FirstOrDefault(x => x.Attacker == attacker.Id && chosen.All(y => y.Blocker != x.Blocker)) is { Blocker.Value: > 0 } another)
+                        chosen.Add(another);
+
         // Creatures that block each combat if able do.
         foreach (var blocker in blockers)
             if (Characteristics.Of(State, blocker).Cant("MustBlock") && chosen.All(x => x.Blocker != blocker.Id) && legal.FirstOrDefault(x => x.Blocker == blocker.Id) is { Blocker.Value: > 0 } forced)
@@ -481,6 +489,16 @@ public sealed partial class Game
     /// <summary>What may be attacked this combat: the defending player, then the planeswalkers they control and the battles they protect.</summary>
     ImmutableList<TargetRef> AttackTargets() =>
         [TargetRef.Of(_defender), .. State.Battlefield.Where(x => Attackable(State, x, _defender)).Select(x => TargetRef.Of(x.Id))];
+
+    /// <summary>"Reselect which player or permanent target attacking creature is attacking": any of what may be attacked this combat, what it attacks now among them.</summary>
+    internal void ReselectAttack(ObjectId id, PlayerId chooser)
+    {
+        if (State.Object(id) is not { Zone: Zone.Battlefield, Attacking: true } attacker)
+            return;
+        var targets = AttackTargets();
+        if (targets.Count > 1 && Decide(new ChooseTargets(chooser, $"Choose what {attacker.Card.Name} attacks", targets, 1, 1)).Targets is [var chosen, ..] && targets.Contains(chosen))
+            Emit(new AttackReselected(id, chosen));
+    }
 
     /// <summary>What a creature that joins the attack without being told what attacks: the defending player, or where it can't, the first thing it may attack.</summary>
     TargetRef DefaultAttack(ObjectId id, ImmutableList<(ObjectId Attacker, TargetRef At)> legal) =>

@@ -1,6 +1,5 @@
 Last Night Together	choose two target creatures. untap them. put two +1/+1 counters on each of them. they gain vigilance, indestructible, and haste until end of turn. after this main phase, there is an additional combat phase. only the chosen creatures can attack during that combat phase.
 Sakashima of a Thousand Faces	you may have sakashima enter as a copy of another creature you control, except it has sakashima's other abilities.
-Dynaheir, Invoker Adept	you may activate abilities of other creatures you control as though those creatures had haste.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
 The Fourteenth Doctor	you may have {this} enter as a copy of a doctor card in your graveyard that was put there from your library this turn. if you do, it gains haste until end of turn.
 Pyretic Hunter	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
@@ -13,7 +12,6 @@ Emrakul, the World Anew	flying, protection from spells and from permanents that 
 Emrakul, the World Anew	madness—pay six {c}.
 The Muckslinger Gang	each other creature you control gets +3/+3 as long as it's not attacking or blocking.
 The Muckslinger Gang	creature spells you control and creature cards you own in any zone other than the battlefield or the stack get +3/+3.
-Skullbriar, the Walking Grave	counters remain on skullbriar as it moves to any zone other than a player's hand or library.
 Genku, Future Shaper	• 2/2 white fox with vigilance.
 Genku, Future Shaper	• 1/2 blue moonfolk with flying.
 Genku, Future Shaper	• 1/1 black rat with lifelink.
@@ -55,12 +53,10 @@ Rain of Riches	the first spell you cast each turn that mana from a treasure was 
 Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Wheel of Potential	each player may exile their hand and draw a number of cards equal to the amount of {e} paid this way. if seven or more {e} was paid this way, you may play cards you own exiled this way until the end of your next turn.
-Me, the Immortal	counters remain on me as it moves to any zone other than a player's hand or library.
 Bigger on the Inside	enchanted permanent has "{t}: target player adds two mana of any one color. the next spell they cast this turn has cascade." (when they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. they may cast it without paying its mana cost. they put the exiled cards on the bottom in a random order.)
 Aminatou, Veil Piercer	each enchantment card in your hand has miracle. its miracle cost is equal to its mana cost reduced by {4}. (you may cast a card for its miracle cost when you draw it if it's the first card you drew this turn.)
 Magus Lucea Kane	psychic stimulus — {t}: add {c}{c}. when you next cast a spell with {x} in its mana cost or activate an ability with {x} in its activation cost this turn, copy that spell or ability. you may choose new targets for the copy. (a copy of a permanent spell becomes a token.)
 Volo, Itinerant Scholar	choose a background
-Gorm the Great	gorm must be blocked if able, and gorm must be blocked by two or more creatures if able.
 Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target creature gains "if this creature would deal combat damage to a player, prevent that damage. this creature's controller and that player each draw half that many cards, rounded down."
 Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each equal to the total power of the exiled cards used to craft it.
 Altar of the Wretched // Wretched Bonemass	this creature has flying as long as an exiled card used to craft it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
@@ -92,7 +88,6 @@ Genesis of the Daleks	iv — target opponent faces a villainous choice — destr
 Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
 Bell Borca, Spectral Sergeant	note the mana value of each card as it's put into exile.
 Bell Borca, Spectral Sergeant	bell borca's power is equal to the greatest number noted for it this turn.
-Haldan, Avid Arcanist	you may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.
 March from Velis Vel	choose a nonbasic land type. each land you control of that type becomes a copy of target creature you control until end of turn and gains haste until end of turn.
 Wand of Wonder	1—9 | x is one.
 Wand of Wonder	10—19 | x is two.
@@ -122,9 +117,7 @@ Galactus, Devourer of Worlds	insatiable hunger — galactus attacks an opponent 
 Grenzo's Rebuttal	create a 4/4 red ogre creature token. starting with you, each player chooses an artifact, a creature, and a land from among the permanents controlled by the player to their left. destroy each permanent chosen this way.
 Abstruse Appropriation	exile target nonland permanent. you may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.
 Cunning Giant	if this creature is unblocked, you may have it assign its combat damage to a creature defending player controls.
-Arcade Gannon	for auld lang syne — once during each of your turns, you may cast an artifact or human spell from your graveyard with mana value less than or equal to the number of quest counters on {this}.
 Mairsil, the Pretender	mairsil has all activated abilities of all cards you own in exile with cage counters on them. you may activate each of those abilities only once each turn.
-Blue, Loyal Raptor	for each kind of counter on {this}, each other dinosaur you control enters with a counter of that kind on it.
 The Wedding of River Song	draw two cards, then you may exile a nonland card from your hand with a number of time counters on it equal to its mana value. then target opponent does the same. cards exiled this way that don't have suspend gain suspend.
 The Day of the Doctor	i, ii, iii — exile cards from the top of your library until you exile a legendary card. you may play that card for as long as this saga remains on the battlefield. put the rest of those exiled cards on the bottom of your library in a random order.
 Mirror Match	for each creature attacking you or a planeswalker you control, create a token that's a copy of that creature and that's blocking that creature. exile those tokens at end of combat.

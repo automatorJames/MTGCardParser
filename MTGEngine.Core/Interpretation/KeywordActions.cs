@@ -90,6 +90,11 @@ public static class KeywordActions
             switch (keyword.Keyword)
             {
                 // What an evolve, training or enlist ability says once it is done: "whenever this creature evolves", "… trains", "… enlists a creature" (KeywordAbilities).
+                // "Whenever equipped creature mentors a creature": the creature its mentor ability put the counter on is the other.
+                case "Mentored":
+                    actedOn = ctx.Source;
+                    eaten = ctx.TargetsBySelector.Values.SelectMany(x => x).FirstOrDefault(x => x.IsObject).Object;
+                    break;
                 case "Evolved" or "Trained" or "Enlisted":
                     actedOn = ctx.Source;
                     break;
