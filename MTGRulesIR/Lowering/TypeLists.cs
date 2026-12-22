@@ -12,7 +12,8 @@ namespace MTGRulesIR.Lowering;
 public static class TypeLists
 {
     static readonly Regex _aside = new(@"\([^()]*\)");
-    static readonly Regex _list = new(@"\b(?<item>[a-z]+)(?:, (?<item>[a-z]+))+,? (?:and/or|and) (?<item>[a-z]+) (?:creature|artifact|permanent|spell|card)s?\b", RegexOptions.IgnoreCase);
+    static readonly Regex _list = new(@"\b(?<item>[a-z]+)(?:, (?<item>[a-z]+))+,? (?:and/or|and|or) (?<item>[a-z]+) (?:creature|artifact|permanent|spell|card)s?\b", RegexOptions.IgnoreCase);
+    static readonly Regex _oneOf = new(@"\bthat's (?<item>[a-z]+)(?:, (?<item>[a-z]+))+,? or (?<item>[a-z]+)\b", RegexOptions.IgnoreCase);
     static readonly Regex _twice = new(@"\b(?<first>[a-z]+) (?<noun>creature|artifact|enchantment|land|permanent) or (?<second>[a-z]+) \k<noun>\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
@@ -22,10 +23,14 @@ public static class TypeLists
         var said = _aside.Replace(text, "");
         var lists = _list.Matches(said).Select(x => x.Groups["item"].Captures.Select(c => c.Value).ToList()).ToList();
         var twice = _twice.Matches(said).ToList();
-        if (lists.Count == 0 && twice.Count == 0)
+        // "A spell that's white, blue, black, or red" (Quirion Dryad): one of the colors will do.
+        var oneOf = _oneOf.Matches(said).Select(x => x.Groups["item"].Captures.Select(c => c.Value).ToList()).ToList();
+        if (lists.Count == 0 && twice.Count == 0 && oneOf.Count == 0)
             return abilities;
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
         {
+            if (node is QualifierChoice { Conjunction: Connective.And } all && oneOf.Any(list => list.Count == all.Options.Count && all.Options.All(x => list.Any(word => Is(x, word)))))
+                return all with { Conjunction = Connective.Or };
             if (node is not ObjectFilter { Qualifiers: { Count: > 0 } } filter)
                 return node;
             foreach (var list in lists)
@@ -44,9 +49,9 @@ public static class TypeLists
         if (asked.Count == 0 || asked.Count == 1 && choice is null)
             return filter;
         var known = asked.Concat(choice?.Options ?? []).ToList();
-        // A word the reading dropped ("vampire, cleric, and/or demon spells", Master of Dark Rites) is a creature type, or the list isn't understood.
+        // A word the reading dropped ("vampire, cleric, and/or demon spells", Master of Dark Rites) is a card type or a creature type, or the list isn't understood.
         var options = list.Select(word => known.FirstOrDefault(x => Is(x, word))
-            ?? (Enum.TryParse<CreatureType>(word, true, out var type) ? new Qualifier(type.ToString(), Vocabulary: nameof(CreatureType)) : null)).ToList();
+            ?? (Enum.TryParse<CardType>(word, true, out var card) ? new Qualifier(card.ToString(), Vocabulary: nameof(CardType)) : Enum.TryParse<CreatureType>(word, true, out var type) ? new Qualifier(type.ToString(), Vocabulary: nameof(CreatureType)) : null)).ToList();
         if (options.Contains(null))
             return filter;
         var rest = filter.Qualifiers.Except(asked).ToList();

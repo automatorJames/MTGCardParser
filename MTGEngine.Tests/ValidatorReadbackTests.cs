@@ -623,4 +623,74 @@ public sealed class ValidatorReadbackTests
         Settle(game);
         Assert.Equal((mine, theirs), (game.State.Player(P0).Life, game.State.Player(P1).Life));
     }
+
+    /// <summary>"That creature gets +5/+5 … instead": the target, not the black permanent the condition asks for.</summary>
+    [Fact]
+    public void AnaSanctuary_TheTargetGrows()
+    {
+        var game = Start(new Eager());
+        Put(game, Cards.Named("Ana Sanctuary"), P0);
+        Put(game, Cards.Vanilla("Blue", "{U}", 1, 1, "Bear"), P0);
+        Put(game, Cards.Vanilla("Black", "{B}", 1, 1, "Bear"), P0);
+        var theirs = Put(game, Creature("Target", 2, 2), P1);
+        To(game, Step.Upkeep, P0);
+        Settle(game);
+        Assert.Equal(7, Power(game, theirs));
+    }
+
+    /// <summary>"A +0/+1 counter or a +1/+0 counter": one of them.</summary>
+    [Fact]
+    public void DwarvenArmorer_PutsOneCounter()
+    {
+        var game = Start(new Eager());
+        var armorer = Put(game, Cards.Named("Dwarven Armorer"), P0);
+        var target = Put(game, Creature("Target", 2, 2), P1);
+        Put(game, Creature("Discarded", 1, 1), P0, Zone.Hand);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Mana(game, (Color.Red, 1));
+        Activate(game, armorer);
+        Assert.Equal(1, Counters(game, target, "+0/+1") + Counters(game, target, "+1/+0"));
+    }
+
+    /// <summary>"When this creature becomes monstrous, create x x/x … tokens": the X of the monstrosity.</summary>
+    [Fact]
+    public void HydraBroodmaster_MakesAsManyAsTheMonstrosity()
+    {
+        var game = Start(new Eager());
+        var hydra = Put(game, Cards.Named("Hydra Broodmaster"), P0);
+        Mana(game, (Color.Green, 7));
+        Activate(game, hydra);
+        Assert.Equal(3, Counters(game, hydra));
+        var tokens = game.BattlefieldOf(0).Where(x => x.IsToken).ToList();
+        Assert.Equal([3, 3, 3], tokens.Select(x => Power(game, x.Id)));
+    }
+
+    [Theory]
+    [InlineData("Death Kiss")]
+    [InlineData("Vitality Hunter")]
+    public void MonstrousTriggers_TakeUpToX(string name)
+    {
+        var game = Start(new Eager());
+        var monster = Put(game, Cards.Named(name), P0);
+        var theirs = Enumerable.Range(0, 5).Select(i => Put(game, Creature($"Other {i}", 2, 2), P1)).ToList();
+        Mana(game, (Color.Red, 3), (Color.White, 3));
+        Activate(game, monster);
+        var x = Counters(game, monster);
+        Assert.InRange(x, 1, 4);
+        Assert.Equal(x, name == "Vitality Hunter" ? theirs.Count(id => Counters(game, id, "lifelink") == 1) : theirs.Count(id => Of(game, id).Has("Goaded")));
+    }
+
+    /// <summary>"Each of those creatures deals damage equal to its power to Polukranos": its own power, not Polukranos's.</summary>
+    [Fact]
+    public void Polukranos_IsHitForWhatTheyHave()
+    {
+        var game = Start(new Eager());
+        var hydra = Put(game, Cards.Named("Polukranos, World Eater"), P0);
+        Put(game, Creature("Small", 1, 9), P1);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Mana(game, (Color.Green, 5));
+        Activate(game, hydra);
+        Assert.True(Counters(game, hydra) > 0);
+        Assert.Equal(1, game.State.Object(hydra).Damage);
+    }
 }

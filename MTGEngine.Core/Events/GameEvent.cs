@@ -44,7 +44,11 @@ public sealed record TurnBeganWith(ImmutableList<PermanentAtTurnStart> Permanent
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false, int Excess = 0, bool SingleCreatureTargetSpell = false) : GameEvent;
 /// <summary>A life total changed; <see cref="Source"/>, where known, is what caused it ("whenever a white instant or sorcery spell causes you to gain life").</summary>
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason, ObjectId? Source = null) : GameEvent;
-public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent;
+public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent
+{
+    /// <summary>"When this creature becomes monstrous, create x x/x … tokens" (Hydra Broodmaster): the number of the monstrosity that made it so.</summary>
+    public int? X { get; init; }
+}
 public sealed record ManaAdded(PlayerId Player, Color? Color, int Amount, ObjectId? Source = null) : GameEvent;
 /// <summary>"If that mana is spent on a creature spell, it gains haste": the rider goes with the mana <see cref="Source"/> just made for <see cref="Player"/>.</summary>
 public sealed record ManaRiderAttached(PlayerId Player, ObjectId Source, ManaSpentRider Rider) : GameEvent;

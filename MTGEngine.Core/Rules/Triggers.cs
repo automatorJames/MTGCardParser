@@ -232,7 +232,9 @@ public static class Triggers
                         Activated = matched.Activated,
                         // "Whenever you cast your first spell with {x} in its mana cost each turn, put x +1/+1 counters on nev": the X
                         // is the spell's, not the permanent's.
-                        X = ability.Trigger is SpellCastEvent && evt is SpellCast { Item.Spell: { } castX } && castX != source.Id
+                        // "When this creature becomes monstrous, …": the monstrosity's.
+                        X = evt is CountersChanged { Kind: "monstrous", X: { } monstrosity } ? monstrosity
+                            : ability.Trigger is SpellCastEvent && evt is SpellCast { Item.Spell: { } castX } && castX != source.Id
                             && after.Object(castX) is { Card.ManaCost.X: > 0 } withX ? withX.XPaid : null,
                     };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).

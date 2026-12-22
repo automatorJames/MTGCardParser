@@ -372,7 +372,7 @@ public static class KeywordActions
                     if (ctx.Source is { } monster && ctx.State.Object(monster) is { } beast && beast.CountersOf("monstrous") == 0)
                     {
                         game.Emit(new CountersChanged(monster, "+1/+1", amount));
-                        game.Emit(new CountersChanged(monster, "monstrous", 1));
+                        game.Emit(new CountersChanged(monster, "monstrous", 1) { X = amount });
                     }
                     break;
                 case "Populate":
