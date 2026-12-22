@@ -439,6 +439,7 @@ public static class Quantities
                     "Twice" => value * 2,
                     "ThreeTimes" => value * 3,
                     "AThird" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 2) / 3 : value.Value / 3,
+                    "ATenth" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 9) / 10 : value.Value / 10,
                     "ASeventh" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 6) / 7 : value.Value / 7,
                     _ => null,
                 };

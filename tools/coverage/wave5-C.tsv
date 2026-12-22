@@ -78,7 +78,6 @@ Sharkey, Tyrant of the Shire	sharkey has all activated abilities of lands your o
 Sharkey, Tyrant of the Shire	mana of any type can be spent to activate sharkey's abilities.
 Paleontologist's Pick-Axe // Dinosaur Headdress	craft with one or more creatures {5} ({5}, exile this artifact, exile one or more creatures you control and/or creature cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Paleontologist's Pick-Axe // Dinosaur Headdress	equipped creature is a copy of the last chosen card.
-Frenzied Saddlebrute	all creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.
 Chef's Kiss	gain control of target spell that targets only a single permanent or player. copy it, then reselect the targets at random for the spell and the copy. the new targets can't be you or a permanent you control.
 Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name.
 Sigurd, Jarl of Ravensthorpe	boast — {1}: put a lore counter on target saga you control or remove one from it. (activate only if this creature attacked this turn and only once each turn.)
@@ -106,7 +105,6 @@ Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target 
 Call for Aid	gain control of all creatures target opponent controls until end of turn. untap those creatures. they gain haste until end of turn. you can't attack that player this turn. you can't sacrifice those creatures this turn.
 Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each equal to the total power of the exiled cards used to craft it.
 Altar of the Wretched // Wretched Bonemass	this creature has flying as long as an exiled card used to craft it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
-Fast // Furious	target creature gains haste until end of turn. it can't be blocked this turn except by vehicles or by creatures with haste.
 Illusionist's Gambit	remove all attacking creatures from combat and untap them. after this phase, there is an additional combat phase. each of those creatures attacks that combat if able. they can't attack you or planeswalkers you control that combat.
 Wheel of Misfortune	each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way. {this} deals damage equal to the highest number to each player who chose that number. each player who didn't choose the lowest number discards their hand, then draws seven cards.
 Onakke Oathkeeper	creatures can't attack planeswalkers you control unless their controller pays {1} for each creature they control that's attacking a planeswalker you control.
@@ -179,7 +177,6 @@ Ride the Avalanche	the next spell you cast this turn can be cast as though it ha
 Welcome the Dead	draw two cards, then discard a card and you lose 2 life. create x tapped 2/2 black zombie druid creature tokens, where x is the number of cards that were put into your graveyard from your hand or library this turn.
 Share the Spoils	during each player's turn, that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any color to cast that spell. when they do, exile the top card of their library.
 Aminatou's Augury	exile the top eight cards of your library. you may put a land card from among them onto the battlefield. until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.
-Contractual Safeguard	choose a kind of counter on a creature you control. put a counter of that kind on each other creature you control.
 Empty the Laboratory	sacrifice x zombies, then reveal cards from the top of your library until you reveal a number of zombie creature cards equal to the number of zombies sacrificed this way. put those cards onto the battlefield and the rest on the bottom of your library in a random order.
 Banish to Another Universe	affinity for historic permanents (this spell costs {1} less to cast for each artifact, legendary, and/or saga permanent you control.)
 Stunning Reversal	the next time you would lose the game this turn, instead draw seven cards and your life total becomes 1.
@@ -284,7 +281,6 @@ Black Panther, Wakandan King	mine vibranium — {3}: move all +1/+1 counters fro
 Garbage Fire	{this} deals damage to target creature equal to the highest number you noted for cards named {this}.
 Nathan Drake, Treasure Hunter	you may spend mana as though it were mana of any color to cast spells you don't own or to activate abilities of permanents you control but don't own.
 Take the Bait	prevent all combat damage that would be dealt to you and planeswalkers you control this turn. untap all attacking creatures and goad them. after this phase, there is an additional combat phase.
-Venser, Visionary Traveler	each nontoken creature you control that wasn't cast from your hand enters with two additional +1/+1 counters on it.
 Courageous Resolve	up to one target creature you control gains protection from each of your opponents until end of turn. draw a card. (it can't be blocked, targeted, dealt damage, enchanted, or equipped by anything controlled by those players.)
 Courageous Resolve	fateful hour — if you have 5 or less life, you can't lose life this turn, you can't lose the game this turn, and your opponents can't win the game this turn.
 Sudden Substitution	exchange control of target noncreature spell and target creature. then the spell's controller may choose new targets for it.
@@ -292,4 +288,3 @@ Dominion Saboteur	you may have this creature enter as a copy of any artifact or 
 The Brothers' War	ii — choose two target players. until your next turn, each creature they control attacks the other chosen player each combat if able.
 Furygale Flocking	for each opponent, create two 3/3 blue and red elemental creature tokens with flying that attack that opponent this turn if able. they gain haste until end of turn.
 Mandate of Peace	end the combat phase. (remove all attackers and blockers from combat. exile all spells and abilities from the stack, including this spell.)
-Coin of Mastery	each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it.

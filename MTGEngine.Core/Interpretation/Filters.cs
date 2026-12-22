@@ -914,7 +914,7 @@ public static class Filters
             case WithCounters counters:
                 return counters.Counters.Kind is { } kind
                     ? (counters.Counters.Count is Fixed count ? obj.CountersOf(kind) >= count.Value : obj.CountersOf(kind) > 0)
-                    : obj.CounterMap.Count > 0;
+                    : obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield" or Game.DamageRemovalShield));
             case ChosenBy:
                 return true;
             case Targeting targeting:

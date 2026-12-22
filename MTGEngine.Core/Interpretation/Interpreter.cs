@@ -6128,7 +6128,8 @@ public static class Interpreter
             yield break;
         }
         if (on.IsObject && state.Object(on.Object.Value) is { } obj)
-            foreach (var (kind, count) in obj.CounterMap)
+            // In one order always: a dictionary's own differs from run to run, and a game must replay from its seed.
+            foreach (var (kind, count) in obj.CounterMap.OrderBy(x => x.Key, StringComparer.Ordinal))
                 if (count > 0 && !Game.IsMarkerCounter(kind))
                     yield return kind;
     }

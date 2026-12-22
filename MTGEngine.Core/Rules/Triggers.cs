@@ -1357,6 +1357,8 @@ public static class Triggers
                     Subject(trigger, intoExile.Object, source, after, before, judgedIn: Zone.Exile),
                 "ExiledFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Exile } fromMine && after.Object(fromMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromMine.Object, source, after, before, judgedIn: Zone.Exile) is { Fires: true } gone ? gone with { Amount = 1 } : null,
+                "ExiledFromYourLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Exile } fromDeck && after.Object(fromDeck.Object)?.Owner == source.Controller =>
+                    Subject(trigger, fromDeck.Object, source, after, before, judgedIn: Zone.Exile) is { Fires: true } dealt ? dealt with { Amount = 1 } : null,
                 // "Whenever this creature deals damage to a creature or opponent."
                 "DealsDamageToACreatureOrOpponent" when evt is DamageDealt { Source: { } reaver } reaved
                     && (reaved.Target.IsPlayer ? reaved.Target.Player != source.Controller : reaved.Target.IsObject && after.Object(reaved.Target.Object.Value) is { } struck && Characteristics.Of(after, struck).IsCreature) =>

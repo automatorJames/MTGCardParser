@@ -64,7 +64,6 @@ River Song's Diary	imprint — whenever a player casts an instant or sorcery spe
 Ulalek, Fused Atrocity	whenever you cast an eldrazi spell, you may pay {c}{c}. if you do, copy all spells you control, then copy all other activated and triggered abilities you control. you may choose new targets for the copies. (mana abilities can't be copied.)
 Sanwell, Avenger Ace	whenever sanwell becomes tapped, exile the top six cards of your library. you may cast a vehicle or artifact creature spell from among them. then put the rest on the bottom of your library in a random order.
 Verrak, Warped Sengir	whenever you activate an ability that isn't a mana ability, if life was paid to activate it, you may pay that much life again. if you do, copy that ability. you may choose new targets for the copy.
-Laelia, the Blade Reforged	whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on laelia.
 Willie Lumpkin, Postman	whenever willie lumpkin deals combat damage to an opponent, you draw a card and that player may draw a card. if they do, that player can't attack you or permanents you control during their next turn.
 Rose Noble	whenever you cast a doctor spell or creature spell with doctor's companion, draw a card.
 Garland, Royal Kidnapper	whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch.
@@ -101,7 +100,6 @@ Jaya's Phoenix	whenever this creature deals combat damage to a player or planesw
 Glorfindel, Dauntless Rescuer	whenever you scry, choose one and glorfindel gets +1/+1 until end of turn.
 Leori, Sparktouched Hunter	whenever leori deals combat damage to a player, choose a planeswalker type. until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability. you may choose new targets for the copies.
 Mindleecher	whenever this creature mutates, exile the top card of each opponent's library face down. you may look at and play those cards for as long as they remain exiled.
-Smirking Spelljacker	whenever this creature attacks, if a card is exiled with it, you may cast the exiled card without paying its mana cost.
 Bane, Lord of Darkness	whenever another nontoken creature you control dies, target opponent may have you draw a card. if they don't, you may put a creature card with equal or lesser toughness from your hand onto the battlefield.
 Mr. Foxglove	whenever {this} attacks, draw cards equal to the number of cards in defending player's hand minus the number of cards in your hand. if you didn't draw cards this way, you may put a creature card from your hand onto the battlefield.
 Frodo, Adventurous Hobbit	whenever frodo attacks, if you gained 3 or more life this turn, the ring tempts you. then if frodo is your ring-bearer and the ring has tempted you two or more times this game, draw a card.
@@ -144,12 +142,10 @@ Bill Potts	whenever you cast an instant or sorcery spell that targets only {this
 Squall, Gunblade Duelist	whenever one or more creatures attack one of your opponents, if any of those creatures have power or toughness equal to the chosen number, squall deals damage equal to its power to defending player.
 Amzu, Swarm's Hunger	whenever one or more cards leave your graveyard, you may create a 1/1 black and green insect creature token, then put a number of +1/+1 counters on it equal to the greatest mana value among those cards. do this only once each turn.
 Hulkling, Young Avenger	whenever you cast a noncreature spell, hulkling becomes a copy of up to one other target creature until end of turn, except his name is {this}, he's 4/4, and he has flying and this ability.
-Gorex, the Tombshell	whenever gorex attacks or dies, choose a card at random exiled with gorex and put that card into its owner's hand.
 Swindler's Scheme	whenever an opponent casts a spell from their hand, you may reveal the top card of your library. if it shares a card type with that spell, counter that spell and that opponent may cast the revealed card without paying its mana cost.
 Denry Klin, Editor in Chief	whenever a nontoken creature you control enters, if denry klin has counters on it, put the same number of each kind of counter on that creature.
 Thijarian Witness	bear witness — whenever another creature dies, if it was attacking or blocking alone, exile it and investigate. (create a clue token. it's an artifact with "{2}, sacrifice this token: draw a card.")
 Spaghetti Junction	whenever a vehicle you control attacks, put a traffic counter on this land.
-Ugin's Mastery	whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up.
 Massimo, the Magician	whenever massimo or another creature you control enters, exile up to one target instant or sorcery card with mana value 1 from your graveyard. if a card is exiled this way, that creature gains "whenever this creature deals combat damage to a player, copy the exiled card. you may cast the copy without paying its mana cost."
 Ogre Battlecaster	whenever this creature attacks, you may cast target instant or sorcery card from your graveyard by paying {r}{r} in addition to its other costs. if that spell would be put into a graveyard, exile it instead. when you cast that spell, this creature gets +x/+0 until end of turn, where x is that spell's mana value.
 Jacob Frye	whenever one or more assassins you control deal combat damage to a player, exile up to one target assassin card or card with freerunning from your graveyard. if you do, copy it. you may cast the copy.

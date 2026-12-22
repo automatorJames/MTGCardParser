@@ -124,14 +124,11 @@ Overcooked	celebration — at the beginning of your end step, create a food toke
 Amped Raptor	when this creature enters, you get {e}{e} (two energy counters). then if you cast it from your hand, exile cards from the top of your library until you exile a nonland card. you may cast that card by paying an amount of {e} equal to its mana value rather than paying its mana cost.
 Emerald Collector	when you draw your third card in a turn, conjure a card named mox emerald into your hand. this ability triggers only once.
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
-Vivien's Stampede	at the beginning of the next main phase this turn, draw a card for each player who was dealt combat damage this turn.
 Neverwinter Hydra	as this creature enters, roll x d6. it enters with a number of +1/+1 counters on it equal to the total of those results.
-Aetherflux Conduit	{t}, pay fifty {e}: draw seven cards. you may cast any number of spells from your hand without paying their mana costs.
 Zagorka, Mother of Sanctum	at the beginning of your end step, each player may create a tapped land token named sanctum with "{t}: add one mana of any color." each opponent who does can't attack you during their next turn.
 Plasma Caster	pay {e}{e}: choose target creature that's blocking equipped creature. flip a coin. if you win the flip, exile the chosen creature. otherwise, this equipment deals 1 damage to it.
 The Celestial Toymaker	at the beginning of each end step, each opponent loses 2 life for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn.
 Share the Spoils	when this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.
-Inversion Behemoth	at the beginning of combat on your turn, switch the power and toughness of each of any number of target creatures until end of turn.
 Hulk's Thunderclap	as an additional cost to cast this spell, you may behold a gamma creature. (you may choose a gamma creature you control or reveal a gamma creature card from your hand.)
 Enchanter's Bane	at the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it.
 Selenia, the Cursed Heart	when selenia dies, create a legendary black aura curse enchantment token named selenia's curse attached to target opponent. the token has enchant player and "if enchanted player would lose life, they lose twice that much life instead."
@@ -167,8 +164,6 @@ Chandra, Legacy of Fire	[0]: remove a loyalty counter from each of any number of
 Communal Brewing	when this enchantment enters, any number of target opponents each draw a card. put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.
 Dr. Eggman	at the beginning of your end step, draw a card. then each opponent faces a villainous choice — that player discards a card, or you may put a construct, robot, or vehicle card from your hand onto the battlefield.
 The Lady of Otaria	at the beginning of each end step, if a land you controlled was put into a graveyard from the battlefield this turn, reveal the top four cards of your library. you may put any number of dwarf cards from among them into your hand. put the rest on the bottom of your library in a random order.
-Imoen, Mystic Trickster	at the beginning of your end step, if you have the initiative, draw a card. draw another card if you've completed a dungeon.
-Legate Lanius, Caesar's Ace	decimate — when legate lanius enters, each opponent sacrifices a tenth of the creatures they control of their choice, rounded up.
 Triumph of Saint Katherine	praesidium protectiva — when this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a face-down pile. if you do, shuffle that pile and put it back on top of your library.
 Ozox, the Clattering King	when ozox dies, create jumblebones, a legendary 2/1 black skeleton creature token with "jumblebones can't block" and "when jumblebones leaves the battlefield, return target card named {this} from your graveyard to your hand."
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.

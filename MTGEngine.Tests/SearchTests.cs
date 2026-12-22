@@ -132,7 +132,7 @@ public sealed class SearchTests
     [Fact]
     public void TheTreeSearchCastsTheBiggerCreature()
     {
-        var tree = new TreeSearchAgent(new PassiveAgent(), new TreeSearchOptions(Iterations: 24, Seed: 3));
+        var tree = new TreeSearchAgent(new PassiveAgent(), new TreeSearchOptions(Iterations: 24, Seed: 3, Parallelism: 1));
         var game = OneOfTwo(tree);
 
         game.Run(maxTurns: 1);
