@@ -4472,14 +4472,6 @@ public static class Interpreter
                 return ctx;
             }
 
-            // "Unless any player pays {3}": each is asked in turn until one has, the others before the one whose effect it is.
-            case UnlessPaid { Payment: { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer }, Cost: PayMana or PayLife } offer } open:
-            {
-                foreach (var asked in state.TurnOrderFrom(state.ActivePlayer).Where(x => !state.Player(x).Lost).OrderBy(x => x == ctx.Controller).Reverse())
-                    open = new UnlessPaid(ReferenceEquals(open.Payment, offer) ? open.Effect : open, offer with { Player = new PinnedTargets([TargetRef.Of(asked)]) });
-                return Execute(open, ctx);
-            }
-
             case UnlessPaid unless:
             {
                 var payer = Payer(unless, ctx);
@@ -4499,7 +4491,10 @@ public static class Interpreter
                     game.LastOptionalTaken = true;
                     return ctx;
                 }
-                if (payer is { } who && !state.Player(who).Lost)
+                // "Unless any player pays {2}" (Rhystic Tutor): each in turn may, until one does.
+                foreach (var who in Payers(unless, payer, ctx).TakeWhile(_ => !paid))
+                {
+                    payer = who;
                     switch (EachTime(Stated(KeywordAbilities.CostOf(unless.Payment.Cost), ctx), unless.Payment.PerEach, times))
                     {
                         case PayMana mana:
@@ -4620,6 +4615,7 @@ public static class Interpreter
                             game.Skip(unless.Payment.Cost, "unless-cost kind");
                             break;
                     }
+                }
                 game.LastOptionalTaken = paid;
                 // "Whenever you pay this enchantment's cumulative upkeep", "when a player doesn't pay …": seen while the permanent is
                 // still there, before it's sacrificed; with the mana the payment took, for "each {b} or {r} spent this way".
@@ -5571,6 +5567,18 @@ public static class Interpreter
             _ => selector,
         };
 
+    /// <summary>
+    /// The players an "unless … pays" asks, one after another: the one it names, or with "any player" everyone in turn order. The
+    /// one whose effect it is isn't asked to stop what only does them good ("search your library …"), only what costs someone something.
+    /// </summary>
+    static ImmutableList<PlayerId> Payers(UnlessPaid unless, PlayerId? payer, EffectContext ctx)
+    {
+        if (unless.Payment is not { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer }, Cost: not ActionCost { Action: DealDamage } })
+            return payer is { } one && !ctx.State.Player(one).Lost ? [one] : [];
+        var asksOwn = unless.Effect is Destroy or Sacrifice or Exile or DealDamage or LoseLife or MTGRulesIR.Model.Discard;
+        return ctx.State.TurnOrderFrom(ctx.State.ActivePlayer).Where(x => !ctx.State.Player(x).Lost && (asksOwn || x != ctx.Controller)).ToImmutableList();
+    }
+
     /// <summary>Who an "unless … pays" asks: the named player, else the controller of what the effect targets, else that player, else an opponent.</summary>
     static PlayerId? Payer(UnlessPaid unless, EffectContext ctx)
     {
@@ -5897,11 +5905,8 @@ public static class Interpreter
                 chosen.AddRange(ChooseFromSelector(parts.Members[i], player, ctx, prompt, mustControl, chosen, parts.Members.Skip(i + 1).ToList()));
             return chosen.ToImmutableList();
         }
-        if (selector is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } objects)
-        {
-            var anyNumber = objects.Count is Special { Kind: "AnyNumber" };
-            var count = objects.Quantifier == Quantifier.Any ? 1 : anyNumber ? int.MaxValue : Quantities.Evaluate(objects.Count, ctx) ?? 1;
-            var candidates = Resolver.Candidates(objects.Filter, ctx)
+        ImmutableList<TargetRef> Choosable(ObjectSelector objects) =>
+            Resolver.Candidates(objects.Filter, ctx)
                 .Where(obj => (!mustControl || obj.Controller == player) && Filters.Matches(ctx.State, objects.Filter, obj, ctx.Controller, ctx.Source, objects.Other ? ctx.Source : null, ctx: ctx))
                 // "Players can't sacrifice creatures to cast spells or activate abilities": not among what a cost may take.
                 .Where(obj => !(mustControl && ctx.Game is { PayingCosts: true } paying && paying.CantSacrificeAsCost(player, obj)))
@@ -5909,6 +5914,18 @@ public static class Interpreter
                 .Where(obj => !(mustControl && Characteristics.Of(ctx.State, obj).Cant("BeSacrificed")))
                 .Where(obj => taken?.Contains(obj.Id) != true && (later is not { Count: > 0 } || LeavesEnough(obj.Id, taken, later, player, ctx, mustControl)))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        // "Sacrifices a plains or a white permanent" (Omen of Fire): one of all that is either.
+        if (selector is Union { Conjunction: Connective.Or } either && either.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Any }))
+        {
+            var pool = either.Members.Cast<ObjectSelector>().SelectMany(Choosable).Distinct().ToImmutableList();
+            var one = pool.Count > 1 && ctx.Game.Decide(new ChooseTargets(player, prompt, pool, 1, 1)).Targets?.Where(pool.Contains).ToImmutableList() is { Count: > 0 } picked ? picked : pool;
+            return one.Take(1).Select(x => x.Object.Value).ToImmutableList();
+        }
+        if (selector is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } objects)
+        {
+            var anyNumber = objects.Count is Special { Kind: "AnyNumber" };
+            var count = objects.Quantifier == Quantifier.Any ? 1 : anyNumber ? int.MaxValue : Quantities.Evaluate(objects.Count, ctx) ?? 1;
+            var candidates = Choosable(objects);
             if (candidates.Count == 0)
                 return [];
             if (anyNumber)

@@ -17,6 +17,8 @@ public static class WhatWasMade
     static readonly ObjectSelector _card = new(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));
 
     static readonly Regex _revealIt = new(@"\breveal it\b", RegexOptions.IgnoreCase);
+    static readonly Regex _onIt = new(@"\bcreate an? [^.""]*\btoken\b[^.""]*\. (then )?put [^.""]*\bcounters? on it\b", RegexOptions.IgnoreCase);
+
     static readonly Regex _several = new(@"\b(those cards|them)\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
@@ -28,6 +30,10 @@ public static class WhatWasMade
                 ? (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Reveal { What: Self } reveal ? reveal with { What = _card } : node) : ability).ToList();
         // Whether the line speaks of one card found ("that card", "it"), never of several.
         var one = text is not null && !_several.IsMatch(text);
+        // "Create a 0/0 Fractal creature token. Put X +1/+1 counters on it" (Paradox Zone, Lattice Library, Fractal Harness): on the
+        // token, where "it" was already taken for the card itself.
+        if (text is not null && _onIt.IsMatch(text) && abilities.SelectMany(NodeWalker.Nodes).Count(x => x is PutCounters { Objects: Self }) == 1)
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PutCounters { Objects: Self } put ? put with { Objects = new Reference(null, "it") } : node)).ToList();
         Selector latest = null;
         return abilities.Select(ability =>
         {

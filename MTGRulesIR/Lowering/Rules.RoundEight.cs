@@ -156,7 +156,17 @@ public sealed partial class Lowerer
                 Kinds: [Kind("counter")],
                 Qualifiers: [.. g.CounterType is { } kind ? [Q(PatternOf(kind), "CounterKind")] : Array.Empty<Qualifier>(), .. g.ThisWay ? [Q(AffectedThisWay.RemovedThisWay)] : Array.Empty<Qualifier>()])));
         Rule<G.OneOfTwoPiles>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(ObjectKind.Pile)]), Count: new Fixed(1)));
-        Rule<G.CounterPlace>((g, ctx) => LowerAs<Selector>(g.Permanent, ctx));
+        // "Target permanent or suspended card" (Timebender), "each permanent and each suspended card" (Dust of Moments): the
+        // suspended cards in exile too, as one target or one choice with the permanent.
+        Rule<G.CounterPlace>((g, ctx) =>
+        {
+            var place = LowerAs<Selector>(g.Permanent, ctx);
+            if (!g.OrSuspendedCard || place is not ObjectSelector permanent)
+                return place;
+            var suspended = new ZoneRef(nameof(Zone.Exile), ctx.TextOf(g)?.Contains("card you own", StringComparison.OrdinalIgnoreCase) == true ? new PlayerSelector(PlayerKind.You) : null, State: "Suspended");
+            return new Union([permanent, new ObjectSelector(permanent.Quantifier, new ObjectFilter(Kinds: [Kind("card")], Zone: suspended), Binding: permanent.Quantifier == Quantifier.Target ? permanent.Binding : null)],
+                permanent.Quantifier is Quantifier.Each or Quantifier.All ? Connective.And : Connective.Or);
+        });
 
         // Quantities.
         Rule<G.AmountThisWay>((g, ctx) => new AmountThisWay(g.Kind.ToString()));

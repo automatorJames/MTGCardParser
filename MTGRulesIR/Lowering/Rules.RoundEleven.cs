@@ -74,7 +74,7 @@ public sealed partial class Lowerer
         // after the first on what the first went on.
         Rule<G.PlaceCounterKinds>((g, ctx) =>
         {
-            var objects = LowerAs<Selector>(g.Place.Permanent, ctx);
+            var objects = LowerAs<Selector>(g.Place, ctx);
             var again = objects is ObjectSelector { Binding: { } binding } ? new Reference(binding, "that permanent") : objects;
             List<Effect> steps = [];
             foreach (var kind in g.Kinds.Items)

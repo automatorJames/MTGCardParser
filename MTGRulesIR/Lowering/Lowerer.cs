@@ -109,7 +109,7 @@ public sealed partial class Lowerer
                 return new Term(value.ToString(), type.Name);
 
             case Glyph glyph when IsWrapper(type):
-                var combined = Combine(LowerAll(glyph, ctx), ctx.TextOf(glyph), type);
+                var combined = Combine(LowerAll(glyph, ctx), ctx.TextOf(glyph), type, type.GetProperty(nameof(Glyphotype.Conjunction))?.GetValue(glyph) is Glyphotype.Conjunction.Or);
                 ctx.Record(combined, glyph);
                 return combined;
 
@@ -368,11 +368,11 @@ public sealed partial class Lowerer
         : family == typeof(Cost) ? new OpaqueCost(text, glyph)
         : new OpaqueNode(text, glyph);
 
-    /// <summary>Several nodes where one is wanted: selectors join as a <see cref="Union"/>, effects as a <see cref="Sequence"/>, conditions as an <see cref="And"/>; anything mixed stays opaque.</summary>
-    static IrNode Combine(List<IrNode> nodes, string text, Type type) =>
+    /// <summary>Several nodes where one is wanted: selectors join as a <see cref="Union"/>, effects as a <see cref="Sequence"/>, conditions as an <see cref="And"/>; anything mixed stays opaque. Selectors a list joins with "or" (<paramref name="or"/>) are one of them or the other: "sacrifice another creature or an artifact" (Mold Folk) took both.</summary>
+    static IrNode Combine(List<IrNode> nodes, string text, Type type, bool or = false) =>
         nodes.Count == 0 ? null
         : nodes.Count == 1 ? nodes[0]
-        : nodes.All(x => x is Selector) ? new Union(nodes.Cast<Selector>().ToList())
+        : nodes.All(x => x is Selector) ? new Union(nodes.Cast<Selector>().ToList(), or ? Connective.Or : Connective.And)
         : nodes.All(x => x is Effect) ? new Sequence(nodes.Cast<Effect>().ToList())
         : nodes.All(x => x is Condition) ? new And(nodes.Cast<Condition>().ToList())
         : new OpaqueNode(text ?? string.Join(", ", nodes.Select(x => x.ToString())), FriendlyName(type));

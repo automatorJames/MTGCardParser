@@ -1946,6 +1946,7 @@ public sealed partial class Game
             // A given ability's "sacrifice {this}", "remove a counter from {this}", "tap {this}": the permanent giving it (Game.NamedObject).
             Sacrifice { Objects: Reference { Binding: GranterBinding } } or RemoveCounters { Objects: Reference { Binding: GranterBinding } } or Tap { Objects: Reference { Binding: GranterBinding } } => true,
             Sacrifice { Objects: Union { Conjunction: Connective.And, Members: var parts } } => parts.All(x => x is Self or ObjectSelector),
+            Sacrifice { Objects: Union { Conjunction: Connective.Or, Members: var kinds } } => kinds.All(x => x is ObjectSelector { Quantifier: Quantifier.Any }),
             Exile { Objects: ObjectSelector or Reference or Self } or ChangeZone { Objects: ObjectSelector or Reference or Self } => true,
             Exile { Objects: Union { Conjunction: Connective.And, Members: var parts } } => parts.All(x => x is Self or ObjectSelector { Quantifier: not Quantifier.Any }),
             Reveal { What: ObjectSelector or Self } => true,
@@ -2055,6 +2056,9 @@ public sealed partial class Game
                     // "Sacrifice a creature and a swamp", "sacrifice this creature and a creature named spitting drake": a permanent of the payer's for each part, none for two.
                     case Sacrifice { Objects: Union { Conjunction: Connective.And } parts }:
                         return Parts(parts, o => o.Controller == player && o.Zone == Zone.Battlefield && !CantSacrificeAsCost(player, o));
+                    // "Sacrifice a plains or a white permanent": something that is either.
+                    case Sacrifice { Objects: Union { Conjunction: Connective.Or, Members: var kinds } }:
+                        return kinds.OfType<ObjectSelector>().Any(kind => Matching(kind, o => o.Controller == player && o.Zone == Zone.Battlefield && !CantSacrificeAsCost(player, o)) >= 1);
                     // "Exile two cards from your graveyard and this creature".
                     case Exile { Objects: Union { Conjunction: Connective.And } parts }:
                         return Parts(parts, null);

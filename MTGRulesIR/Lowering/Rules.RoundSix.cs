@@ -141,7 +141,8 @@ public sealed partial class Lowerer
                     _ => null,
                 },
                 LowerAs<Selector>(g.Use, ctx),
-                g.Color?.ToString(),
+                // "Three mana of the same color" (Clockwork Servant), "two or more colors of mana" (Steel Exemplar): not just how much.
+                g.Color?.ToString() ?? g.Mana switch { G.SpentManaPhrase.ManaOfOneColor => "SameColor", G.SpentManaPhrase.ColorsOfMana => "ColorsOfMana", _ => null },
                 g.Exactly,
                 g.Source is null ? null : LowerAs<Selector>(g.Source.Source, ctx)));
         Rule<G.CastByPlayerFrom>((g, ctx) => new WasCast(new Reference(null, "it"), Player(g.Player), g.From is null ? null : ZoneOf(g.From, ctx), g.Negated));

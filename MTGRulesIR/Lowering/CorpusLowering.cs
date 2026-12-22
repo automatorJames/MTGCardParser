@@ -277,6 +277,8 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.Pronouns(abilities);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
+        // "Equipped creature has …, is …, and can't …" (SharedHost).
+        abilities = SharedHost.Restore(abilities, line.SourceText.FormattedText);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the
         // sentences after it, which would come first in the ability otherwise ("draw a card, then discard a card. That player loses …").
         abilities = SelfReferenceRepair.GrantedTail(QuotedSteps.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);
@@ -346,8 +348,6 @@ public sealed class CorpusLowering
         abilities = RevealedRest.Restore(abilities);
         // "Otherwise, you lose that much life" (OtherwiseThatMuch).
         abilities = OtherwiseThatMuch.Restore(abilities);
-        // "Unless any player pays {3}" (AnyPlayerPays).
-        abilities = AnyPlayerPays.Restore(abilities, line.SourceText.FormattedText);
         // "They put it onto the battlefield", "its controller reveals …, puts that card onto the battlefield": them, not you (TheyPut).
         abilities = TheyPut.Restore(abilities, line.SourceText.FormattedText);
         // "Flip a coin at end of combat. If you lose the flip, …": asked when the coin is flipped (AskedLater).
@@ -356,6 +356,18 @@ public sealed class CorpusLowering
         abilities = ReferenceKinds.Restore(abilities);
         // "This effect reduces only the amount of colored mana you pay" (ReductionLimits).
         abilities = ReductionLimits.Restore(abilities, line.SourceText.FormattedText);
+        // "Sacrifice another creature or an artifact": one of either (EitherOne). "If you control an artifact and an enchantment": one of each (OneOfEach).
+        abilities = OneOfEach.Restore(EitherOne.Restore(abilities));
+        // "Until end of turn, target creature gets …, gains …, and becomes …" (SharedUntil).
+        abilities = SharedUntil.Restore(abilities, line.SourceText.FormattedText);
+        // A card's own name in what it gives a token (NamedInTokens). "A creature or basic land card" (KindOrNarrowerKind).
+        abilities = KindOrNarrowerKind.Restore(NamedInTokens.Restore(abilities, document.Name), line.SourceText.FormattedText);
+        // "At the beginning of the upkeep of enchanted creature's controller, …, untap that creature" (EnchantedOnes).
+        abilities = EnchantedOnes.Restore(abilities);
+        // "Unless they pay …", "unless any player pays …": who is asked (WhoPays).
+        abilities = WhoPays.Restore(abilities, line.SourceText.FormattedText);
+        // "Firebending X, where X is …", "you get twice that many {E} instead" (StatedAmounts).
+        abilities = StatedAmounts.Restore(abilities);
         // "The player or planeswalker it's attacking" (WhatItAttacks).
         abilities = WhatItAttacks.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).

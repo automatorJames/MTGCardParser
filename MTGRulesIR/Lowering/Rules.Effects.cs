@@ -87,7 +87,7 @@ public sealed partial class Lowerer
 
         Rule<G.PlaceCounters>((g, ctx) =>
         {
-            var objects = g.Place is null ? ctx.Subject ?? new Self() : LowerAs<Selector>(g.Place.Permanent, ctx);
+            var objects = g.Place is null ? ctx.Subject ?? new Self() : LowerAs<Selector>(g.Place, ctx);
             // "Put your choice of a reach counter, a vigilance counter, or a trample counter on it": one of them.
             if (g.Action != G.CounterAction.Remove && g.Counters.GetResolvedValue() is G.ChoiceOfCounters choice
                 && WrappedItems(choice.Options).Select(x => Lower(x, ctx)).ToList() is { Count: > 1 } kinds && kinds.All(x => x is CounterSpec))

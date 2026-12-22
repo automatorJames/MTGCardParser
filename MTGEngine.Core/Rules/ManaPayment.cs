@@ -1403,7 +1403,7 @@ public static class ManaPayment
         // A spell that counts the colors spent on it (converge, sunburst: Bring to Light paid with three colors of five
         // lands that made five) spends as many as it can before anything else is weighed.
         var converge = purpose?.Spell is { } paying && paying.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
-            .Any(x => x is ColorsSpentToCast or DistinctCount { Among: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }] } });
+            .Any(x => x is ColorsSpentToCast or ManaSpent { Color: "ColorsOfMana" } or DistinctCount { Among: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }] } });
         int Better((int Castable, int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) a,
             (int Castable, int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) b) =>
             converge && a.Spent != b.Spent ? a.Spent.CompareTo(b.Spent) : a.CompareTo(b);

@@ -1103,17 +1103,23 @@ public static class Conditions
                 var none = spent.Amount is Fixed { Value: 0 } && spent.Color is null;
                 // "If no colored mana was spent to cast it" (Void Mirror): none of any color, a spell cast free among them.
                 var noColored = spent.Amount is Fixed { Value: 0 } && spent.Exactly && spent.Color == "Colored";
-                var objects = Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x is not null && (x.SpentToCast is not null || (none || noColored) && x.Zone == Zone.Stack)).ToList();
-                if (objects.Count == 0)
+                // "If mana from a treasure was spent to activate this ability" (Jetmir's Fixer): asked of the ability resolving.
+                var ability = spent.For is SelfAbility ? state.Stack.FirstOrDefault(x => x.Id == ctx.Game?.ResolvingItem) : null;
+                var objects = spent.For is SelfAbility ? [] : Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x is not null && (x.SpentToCast is not null || (none || noColored) && x.Zone == Zone.Stack)).ToList();
+                if (objects.Count == 0 && ability is null)
                     return false;
-                var pool = objects[0].SpentToCast ?? ManaPool.Empty;
+                var pool = (ability is not null ? ability.SpentToActivate : objects[0].SpentToCast) ?? ManaPool.Empty;
                 if (none)
                     return pool.Total == 0;
                 // "If {s} of any of that spell's colors was spent to cast it": how many of its colors snow mana was.
                 // "If at least three mana of the same color was spent to cast it" (Clockwork Servant): the most spent of any one color.
-                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Colored" ? Colors.All.Sum(pool.Of) : colorName == "Snow" ? pool.Snow
+                // "If three or more mana from creatures was spent to cast it" (Inga and Esika): only what those made.
+                var amount = spent.From is not null ? Quantities.Evaluate(new AmountOfManaSpent(spent.For, From: spent.From), ctx) ?? 0
+                    // "If exactly three colors of mana were spent" (Paragon of Modernity): how many colors, not how much mana.
+                    : spent.Color == "ColorsOfMana" ? Colors.All.Count(c => pool.Of(c) > 0)
+                    : spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Colored" ? Colors.All.Sum(pool.Of) : colorName == "Snow" ? pool.Snow
                     : colorName == "SameColor" ? Colors.All.Max(pool.Of)
-                    : colorName == "SnowOfItsColors" ? (pool.SnowColors ?? []).Count(Characteristics.Of(state, objects[0]).Colors.Contains) : 0 : pool.Total;
+                    : colorName == "SnowOfItsColors" && objects.Count > 0 ? (pool.SnowColors ?? []).Count(Characteristics.Of(state, objects[0]).Colors.Contains) : 0 : pool.Total;
                 return spent.Amount switch
                 {
                     Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),
