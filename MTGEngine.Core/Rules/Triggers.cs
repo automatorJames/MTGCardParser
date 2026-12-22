@@ -575,7 +575,7 @@ public static class Triggers
         {
             null => true,
             PlayerSelector { Kind: PlayerKind.You } => player == source.Controller,
-            PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => player != source.Controller,
+            PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachOtherPlayer } => player != source.Controller,
             PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
             // "Whenever enchanted player is attacked": the player the curse is attached to.
             PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == player,
@@ -657,8 +657,10 @@ public static class Triggers
                 {
                     null => true,
                     PlayerSelector { Kind: PlayerKind.You } => step.Player == source.Controller,
-                    PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => step.Player != source.Controller,
+                    PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachOtherPlayer } => step.Player != source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+                    // "At the beginning of the monarch's end step."
+                    PlayerSelector { Kind: PlayerKind.Monarch } => after.Monarch == step.Player,
                     // "At the beginning of enchanted player's upkeep": a curse's player.
                     PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == step.Player,
                     // "At the beginning of the end step": the end step of whoever's turn it is.
@@ -929,6 +931,10 @@ public static class Triggers
 
             case PlayerEvent { Event: "PutsCardsOnBottomWhileScrying" } bottomed when evt is Scryed { Surveil: false, Bottom.Count: > 0 } scryBottom:
                 return new Matched(PlayerIs(bottomed.Player, scryBottom.Player, source), TargetRef.Of(scryBottom.Player), Amount: scryBottom.Bottom.Count);
+
+            // "Whenever damage that would be dealt to you is prevented, put that many …": that many is what was prevented.
+            case PlayerEvent { Event: "HasDamagePrevented" } spared when evt is DamagePrevented { Target.Player: { } sparedPlayer, Amount: > 0 } prevention:
+                return new Matched(PlayerIs(spared.Player, sparedPlayer, source), TargetRef.Of(sparedPlayer), Amount: prevention.Amount);
 
             // "Whenever you get one or more {E}."
             case PlayerEvent { Event: "GetsEnergy" } gets when evt is EnergyChanged { Delta: > 0 } energy:
@@ -1291,6 +1297,9 @@ public static class Triggers
                 // "Whenever a land card is put into your graveyard from anywhere": judged as the card it now is in the graveyard.
                 "PutIntoYourGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoMine && after.Object(intoMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
+                // "Whenever one or more cards are put into a library from anywhere": not one that only changes its place there.
+                "PutIntoALibrary" when evt is ZoneMoved { To: Zone.Library, From: not Zone.Library } shelved && after.Object(shelved.Object) is { IsToken: false } =>
+                    Subject(trigger, shelved.Object, source, after, before, judgedIn: Zone.Library),
                 // "Whenever … a creature card is put into a graveyard from a library": any player's.
                 "PutIntoAGraveyardFromALibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } milled =>
                     Subject(trigger, milled.Object, source, after, before, judgedIn: Zone.Graveyard),

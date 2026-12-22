@@ -35,7 +35,6 @@ Rukarumel, Biologist	slivers you control and nontoken creatures you control are 
 Mizzix's Mastery	exile target card that's an instant or sorcery from your graveyard. for each card exiled this way, copy it, and you may cast the copy without paying its mana cost. exile {this}.
 Sauron's Ransom	choose an opponent. they look at the top four cards of your library and separate them into a face-down pile and a face-up pile. put one pile into your hand and the other into your graveyard. the ring tempts you.
 Collision of Realms	each player shuffles all creatures they own into their library. each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order.
-Weathered Sentinels	this creature can attack players who attacked you during their last turn as though it didn't have defender.
 Lae'zel, Vlaakith's Champion	if you would put one or more counters on a creature or planeswalker you control or on yourself, put that many plus one of each of those kinds of counters on that permanent or player instead.
 Yurlok of Scorch Thrash	a player losing unspent mana causes that player to lose that much life.
 Omo, Queen of Vesuva	each land with an everything counter on it is every land type in addition to its other types.
@@ -92,7 +91,6 @@ Rain of Riches	the first spell you cast each turn that mana from a treasure was 
 Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Disciple of Caelus Nin	permanents can't phase in.
-Lion Umbra	enchant modified creature (equipment, auras its controller controls, and counters are modifications.)
 First Contact	mill four cards. you may put a permanent card from among them into your hand. if this spell is the first spell you've cast this game, you gain 2 life. (to mill four cards, put the top four cards of your library into your graveyard.)
 Vault 13: Dweller's Journey	iii — return two cards exiled with this saga to the battlefield under their owners' control and put the rest on the bottom of their owners' libraries.
 Banon, the Returners' Leader	pray — once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.
@@ -110,7 +108,6 @@ Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each
 Altar of the Wretched // Wretched Bonemass	this creature has flying as long as an exiled card used to craft it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 Fast // Furious	target creature gains haste until end of turn. it can't be blocked this turn except by vehicles or by creatures with haste.
 Illusionist's Gambit	remove all attacking creatures from combat and untap them. after this phase, there is an additional combat phase. each of those creatures attacks that combat if able. they can't attack you or planeswalkers you control that combat.
-Seal of the Guildpact	each spell you cast costs {1} less to cast for each of the chosen colors it is.
 Wheel of Misfortune	each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way. {this} deals damage equal to the highest number to each player who chose that number. each player who didn't choose the lowest number discards their hand, then draws seven cards.
 Onakke Oathkeeper	creatures can't attack planeswalkers you control unless their controller pays {1} for each creature they control that's attacking a planeswalker you control.
 Glimpse of Tomorrow	shuffle all permanents you own into your library, then reveal that many cards from the top of your library. put all non-aura permanent cards revealed this way onto the battlefield, then do the same for aura cards, then put the rest on the bottom of your library in a random order.
@@ -146,7 +143,6 @@ Space Beleren	space sculptor ({this} divides the battlefield into alpha, beta, a
 Sudden Salvation	choose up to three target permanent cards in graveyards that were put there from the battlefield this turn. return them to the battlefield tapped under their owners' control. you draw a card for each opponent who controls one or more of those permanents.
 Tetzin, Gnome Champion // The Golden-Gear Colossus	craft with six artifacts {4} ({4}, exile this artifact, exile the six from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Booster Tutor	open a sealed magic booster pack, reveal the cards, and put one of them into your hand. (remove that card from your deck before beginning a new game.)
-V.A.T.S.	choose any number of target creatures with equal toughness. destroy the chosen creatures.
 Impact Resonance	{this} deals x damage divided as you choose among any number of target creatures, where x is the greatest amount of damage dealt by a source to a permanent or player this turn.
 Herigast, Erupting Nullkite	each creature spell you cast has emerge. the emerge cost is equal to its mana cost.
 River Song	meet in reverse — you draw cards from the bottom of your library rather than the top.
@@ -199,7 +195,6 @@ Perch Protection	create four 2/2 blue bird creature tokens with flying. if the g
 Everything Comes to Dust	exile all creatures except those that share a creature type with a creature that convoked this spell, all artifacts, and all enchantments.
 First Family	you draw x cards and gain x life, where x is the number of colors among permanents you control and spells you've cast this turn.
 Henry Wu, InGen Geneticist	henry wu and other human creatures you control have exploit. (when a creature with exploit enters, you may sacrifice a creature.)
-Arcus Acolyte	each other creature you control without a +1/+1 counter on it has outlast {g/w}.
 Splicer's Skill	splice onto instant or sorcery {3}{w} (as you cast an instant or sorcery spell, you may reveal this card from your hand and pay its splice cost. if you do, add this card's effects to that spell.)
 Ass Whuppin'	destroy target silver-bordered or acorn permanent in any game you can see from your seat.
 Activated Sleeper	you may have this creature enter as a copy of any creature card in a graveyard that was put there from the battlefield this turn, except it's a phyrexian in addition to its other types.
@@ -231,10 +226,8 @@ Wall of Stolen Identity	you may have this creature enter as a copy of any creatu
 Bitter Feud	if a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead.
 Quantum Reduction	you may cast this spell as though it had flash if it's cast using teamwork.
 Lurking Automaton	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
-Armed with Proof	clues you control are equipment in addition to their other types and have "equipped creature gets +2/+0" and equip {2}.
 Cogwork Tracker	this creature attacks a player you noted for cards named {this} each combat if able.
 Trial of a Time Lord	iv — starting with you, each player votes for innocent or guilty. if guilty gets more votes, the owner of each card exiled with this saga puts that card on the bottom of their library.
-Manascape Refractor	you may spend mana as though it were mana of any color to pay the activation costs of this artifact's abilities.
 Berserker's Frenzy	cast this spell only before combat or during combat before blockers are declared.
 Berserker's Frenzy	roll two d20 and ignore the lower roll.
 Berserker's Frenzy	15—20 | you choose which creatures block this turn and how those creatures block.
@@ -252,7 +245,6 @@ Hierophant Bio-Titan	frenzied metabolism — as an additional cost to cast this 
 Haunting Imitation	each player reveals the top card of their library. for each creature card revealed this way, create a token that's a copy of that card, except it's 1/1, it's a spirit in addition to its other types, and it has flying. if no creature cards were revealed this way, return {this} to its owner's hand.
 Into the Pit	you may cast spells from the top of your library by sacrificing a nonland permanent in addition to paying their other costs.
 Order of Succession	choose left or right. starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction. each player gains control of the creature they chose.
-Cloud's Limit Break	• blade beam — {1} — destroy any number of target tapped creatures with different controllers.
 Denry Klin, Editor in Chief	denry klin enters with your choice of a +1/+1, first strike, or vigilance counter on it.
 Emissary of Grudges	reveal the player you chose: choose new targets for target spell or ability if it's controlled by the chosen player and if it targets you or a permanent you control. activate only once.
 Multiclass Baldric	equipped creature has lifelink if you control a cleric, deathtouch if you control a rogue, haste if you control a warrior, and flying if you control a wizard.

@@ -859,6 +859,8 @@ public static class Conditions
 
     /// <summary>The most of <paramref name="objects"/> that have one color, card type, creature type or name in common.</summary>
     internal static int MostSharing(IEnumerable<GameObject> objects, string aspect, GameState state) =>
+        // "Three cards with different names": how many names there are among them.
+        aspect == "DifferentNames" ? objects.Select(x => x.Card.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() :
         // "Two nonland cards with the same name": a name in common.
         aspect == "Name" ? objects.SelectMany(Filters.NamesOf).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Select(x => x.Count()).DefaultIfEmpty(0).Max() :
         objects.Select(x => Characteristics.Of(state, x))

@@ -82,7 +82,6 @@ Wan Shi Tong, All-Knowing	whenever one or more cards are put into a library from
 Hero of Bretagard	whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, put that many +1/+1 counters on this creature.
 Astral Drift	whenever you cycle this card or cycle another card while this enchantment is on the battlefield, you may exile target creature. if you do, return that card to the battlefield under its owner's control at the beginning of the next end step.
 Helmut Zemo, Mastermind	whenever helmut zemo attacks, you may cast target instant or sorcery card with mana value less than or equal to his power from your graveyard. if that spell would be put into your graveyard, exile it instead. if you cast a spell this way, put a +1/+1 counter on helmut zemo.
-Dutiful Knowledge Seeker	whenever one or more cards are put into a library from anywhere, put a +1/+1 counter on this creature.
 Parnesse, the Subtle Brush	whenever you copy a spell, up to one target opponent may also copy that spell. they may choose new targets for that copy.
 Bladegriff Prototype	whenever this creature deals combat damage to a player, destroy target nonland permanent of that player's choice that one of your opponents controls.
 Rod of Absorption	whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.
@@ -114,7 +113,6 @@ Amy Pond	whenever {this} deals combat damage to a player, choose a suspended car
 Henry Wu, InGen Geneticist	whenever a creature you control exploits a non-human creature, draw a card. if the exploited creature had power 3 or greater, create a treasure token.
 Mighty Servant of Leuk-o	whenever this vehicle becomes crewed for the first time each turn, if it was crewed by exactly two creatures, it gains "whenever this creature deals combat damage to a player, draw two cards" until end of turn.
 Anrakyr the Traveller	lord of the pyrrhian legions — whenever {this} attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.
-Cheering Fanatic	whenever this creature attacks, choose a card name. spells with the chosen name cost {1} less to cast this turn.
 Virtual Assistant	whenever you cast a spell using teamwork, create a 1/1 colorless robot hero artifact creature token with flying.
 Krile Baldesion	trace aether — whenever you cast a noncreature spell, you may return target creature card with mana value equal to that spell's mana value from your graveyard to your hand. do this only once each turn.
 C.A.M.P.	whenever fortified land is tapped for mana, put a +1/+1 counter on target creature you control. if that creature shares a color with the mana that land produced, create a junk token. (it's an artifact with "{t}, sacrifice this token: exile the top card of your library. you may play that card this turn. activate only as a sorcery.")
@@ -123,7 +121,6 @@ Matoc, Lavamancer	whenever a source you control deals damage, if at least one pe
 Primo, the Unbounded	whenever one or more creatures you control with base power 0 deal combat damage to a player, create a 0/0 green and blue fractal creature token. put a number of +1/+1 counters on it equal to the damage dealt.
 Aisha of Sparks and Smoke	whenever aisha deals combat damage, you may cast a sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.
 Amber Gristle O'Maul	whenever {this} attacks, you may discard your hand. if you do, draw a card for each player being attacked.
-Selfless Squire	whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.
 Sower of Discord	whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life.
 Alandra, Sky Dreamer	whenever you draw your fifth card each turn, alandra and drakes you control each get +x/+x until end of turn, where x is the number of cards in your hand.
 Scriv, the Obligator	whenever scriv enters or attacks, create a white aura enchantment token named contract attached to target creature an opponent controls. the token has enchant creature and "whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents. otherwise, its controller loses 2 life."

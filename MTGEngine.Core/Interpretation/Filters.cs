@@ -1057,6 +1057,10 @@ public static class Filters
             "Owner" => one.Owner == two.Owner,
             // "Discard two nonland cards with the same name".
             "Name" => SameName(one, two),
+            // "Discard three cards with different names": each apart from the others.
+            "DifferentNames" => !SameName(one, two),
+            // "Any number of target creatures with equal toughness."
+            "Toughness" => a.Toughness == b.Toughness,
             _ => a.Types.Overlaps(b.Types),
         };
     }

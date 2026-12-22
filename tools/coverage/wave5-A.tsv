@@ -66,7 +66,6 @@ Harold and Bob, First Numens	when harold and bob dies, if it was a creature, ret
 Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
 Euru, Acorn Scrounger	when euru enters, you may forage. when you do, conjure a card named chitterspitter onto the battlefield. (to forage, exile three cards from your graveyard or sacrifice a food.)
 Vislor Turlough	deal with the black guardian — when {this} enters, you may have an opponent gain control of it. if you do, it's goaded for as long as they control it.
-Asmoranomardicadaistinaculdacar	as long as you've discarded a card this turn, you may pay {b/r} to cast this spell.
 Misleading Signpost	when this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (it can't attack its controller or their permanents.)
 River Song's Diary	at the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. you may cast it without paying its mana cost.
 Mishra, Eminent One	at the beginning of combat on your turn, create a token that's a copy of target noncreature artifact you control, except its name is mishra's warform and it's a 4/4 construct artifact creature in addition to its other types. it gains haste until end of turn. sacrifice it at the beginning of the next end step.
@@ -117,11 +116,9 @@ Necropolis of Azar	{5}, remove a husk counter from {this}: put a spawn of azar t
 Eon Frolicker	when this creature enters, if you cast it, target opponent takes an extra turn after this one. until your next turn, you and planeswalkers you control gain protection from that player. (you and planeswalkers you control can't be targeted, dealt damage, or enchanted by anything controlled by that player.)
 Indominus Rex, Alpha	as indominus rex enters, discard any number of creature cards. it enters with a flying counter on it if a card discarded this way has flying. the same is true for first strike, double strike, deathtouch, hexproof, haste, indestructible, lifelink, menace, reach, trample, and vigilance.
 Forger's Foundry	{t}: add {u}. when you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting it into its owner's graveyard as it resolves.
-Ormos, Archive Keeper	{1}{u}{u}, discard three cards with different names: draw five cards.
 Gollum, Obsessed Stalker	at the beginning of your end step, each opponent dealt combat damage this game by a creature named {this} loses life equal to the amount of life you gained this turn.
 Mysterious Stranger	when this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard. if two or more cards are exiled this way, choose one of them at random and copy it. you may cast the copy without paying its mana cost.
 Wand of Wonder	{4}, {t}: roll a d20. each opponent exiles cards from the top of their library until they exile an instant or sorcery card, then shuffles the rest into their library. you may cast up to x instant and/or sorcery spells from among cards exiled this way without paying their mana costs.
-Ratonhnhaké꞉ton	as long as {this} hasn't dealt damage yet, it has hexproof and can't be blocked.
 Sister of Silence	psychic abomination — when this creature enters, counter target instant spell, sorcery spell, activated ability, or triggered ability.
 Overcooked	celebration — at the beginning of your end step, create a food token. if two or more nonland permanents entered the battlefield under your control this turn, instead conjure a card named food fight onto the battlefield.
 Amped Raptor	when this creature enters, you get {e}{e} (two energy counters). then if you cast it from your hand, exile cards from the top of your library until you exile a nonland card. you may cast that card by paying an amount of {e} equal to its mana value rather than paying its mana cost.
@@ -140,7 +137,6 @@ Enchanter's Bane	at the beginning of your end step, target enchantment deals dam
 Selenia, the Cursed Heart	when selenia dies, create a legendary black aura curse enchantment token named selenia's curse attached to target opponent. the token has enchant player and "if enchanted player would lose life, they lose twice that much life instead."
 Ore-Rich Stalactite // Cosmium Catalyst	craft with four or more red instant and/or sorcery cards {3}{r}{r} ({3}{r}{r}, exile this artifact, exile the four or more from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Ore-Rich Stalactite // Cosmium Catalyst	{1}{r}, {t}: choose an exiled card used to craft this artifact at random. you may cast that card without paying its mana cost.
-Archivist of Gondor	at the beginning of the monarch's end step, that player draws a card.
 Thomil, the Destroyer	[−5]: create a lord of the pit token. (it's a {4}{b}{b}{b} 7/7 demon creature with flying, trample, and "at the beginning of your upkeep, sacrifice another creature. if you can't, this token deals 7 damage to you.")
 Lydari Elephant	as {this} enters, choose two numbers from 3 to 7 at random. {this}'s power is equal to the first number chosen and its toughness equal to the second number chosen.
 Prismatic Dragon	{2}: {this} becomes a random color permanently.

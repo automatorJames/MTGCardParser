@@ -3322,6 +3322,8 @@ public sealed partial class Game
                 // A single graveyard must supply the whole number (Pestilent Cauldron). "Up to" may stop at any pick.
                 var left = aspect == "Owner"
                     ? candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Owner).Where(g => g.Count() >= min).SelectMany(g => g).ToImmutableList()
+                    // "Any number of target creatures with equal toughness": one alone will do.
+                    : slot.UpTo ? candidates.Where(c => c.IsObject).ToImmutableList()
                     : candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
                 while (alike.Count < slot.Count && left.Count > 0)
                 {
