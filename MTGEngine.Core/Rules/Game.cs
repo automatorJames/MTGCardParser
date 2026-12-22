@@ -3043,6 +3043,7 @@ public sealed partial class Game
         Dictionary<string, ImmutableList<TargetRef>> costBindings = [];
         ImmutableHashSet<Color> spentColors = null;
         ManaPool spentToActivate = null;
+        ImmutableList<ManaOrigin> spentFromToActivate = null;
         var prevCraft = _activatingCraft;
         _activatingCraft = obj.Card.Keywords.Contains("Craft") && ability.Effect is ChangeZone { States: ["Transformed"] };
         try
@@ -3063,6 +3064,7 @@ public sealed partial class Game
                         return;
                     spentColors = (spentColors ?? []).Union(_lastSpent.Colored.Where(c => c.Value > 0).Select(c => c.Key));
                     spentToActivate = spentToActivate is null ? _lastSpent : With(spentToActivate, _lastSpent);
+                    spentFromToActivate = (spentFromToActivate ?? []).AddRange(_lastSpentFrom ?? []);
                     break;
                 case PayLife life:
                     if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source)) is > 0 and var due)
@@ -3287,7 +3289,7 @@ public sealed partial class Game
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {AbilityWords(ability, effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
             // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
             Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null,
-            SpentColors: spentColors, SpentToActivate: spentToActivate);
+            SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {
             var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
@@ -4667,7 +4669,9 @@ public sealed partial class Game
             var silencers = TriggerSilencers(evt, before, after);
             var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before, lookBack).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after))
                 .Where(x => !KeywordSilenced(x, after)).Where(x => !manaTriggered.Contains(evt) || !ManaPayment.IsManaTrigger(x.Ability))
-                .Select(x => x.Subject is { IsObject: true } about && after.Object(about.Object.Value) is { Zone: Zone.Battlefield } subject ? x with { SubjectZoneChanges = subject.ZoneChangeCount } : x).ToList();
+                // (Sacrificed or destroyed, it is about to go to its graveyard: "put that card onto the battlefield" is the card there,
+                // It That Betrays and Tergrid, who left everything where it was.)
+                .Select(x => evt is not (Sacrificed or Destroyed) && x.Subject is { IsObject: true } about && after.Object(about.Object.Value) is { Zone: Zone.Battlefield } subject ? x with { SubjectZoneChanges = subject.ZoneChangeCount } : x).ToList();
             var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
@@ -4745,6 +4749,15 @@ public sealed partial class Game
         // (Stormchaser's Talent's level 3 trigger was listed at level 1).
         triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
             && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0)) != true);
+
+        // "This ability triggers only once each turn": likewise, two cards discarded before either trigger is on the stack.
+        HashSet<(ObjectId, int)> limited = [];
+        for (var i = 0; i < triggered.Count; i++)
+            if (triggered[i] is { AbilityIndex: >= 0, Delayed: null } onceOnly
+                && Characteristics.AbilitiesOf(State, onceOnly.Source).ElementAtOrDefault(onceOnly.AbilityIndex + 1) is ActivationLimits only
+                && only.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
+                && !limited.Add((onceOnly.Source.Id, onceOnly.AbilityIndex)))
+                triggered.RemoveAt(i--);
 
         var any = false;
         // 702.179d: Start your engines! speed increase is an inherent triggered ability that uses the stack.

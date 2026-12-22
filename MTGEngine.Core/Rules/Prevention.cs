@@ -214,6 +214,11 @@ public sealed partial class Game
                 return (null, group);
             case PlayerSelector { Kind: PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer } players:
                 return (null, players);
+            // "To you and creatures you control this turn": the creatures as they are when damage would be dealt, one that came
+            // after among them (611.2c: no characteristic is changed, so the set isn't fixed).
+            case Union { Members: { } both } union when both.All(x => x is PlayerSelector { Kind: PlayerKind.You }
+                or ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Other: false, Filter: { With: null or { Count: 0 }, Controller: null or { Player: PlayerSelector { Kind: PlayerKind.You } } } }):
+                return (null, union);
             case ObjectSelector { Quantifier: Quantifier.Any } any when choose:
             {
                 var candidates = State.Objects.Values

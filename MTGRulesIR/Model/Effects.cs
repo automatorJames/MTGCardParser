@@ -589,7 +589,9 @@ public sealed record BidLife(Quantity Opening = null, Selector Bidders = null, s
 /// choose ("hides at least one item"); Lowest reads the lowest instead; EachLosesTheirs has each player lose life equal to their own number
 /// ("each player loses life equal to the number of items they revealed").
 /// </summary>
-public sealed record SecretNumbers(string Binding = null, int Min = 0, bool Lowest = false, bool EachLosesTheirs = false) : Effect;
+/// <param name="Max">"Each secretly choose 1, 2, or 3": the most that may be chosen.</param>
+/// <param name="Match">"If they match": whether every number is the same is what "if you do" asks after.</param>
+public sealed record SecretNumbers(string Binding = null, int Min = 0, bool Lowest = false, bool EachLosesTheirs = false, int? Max = null, bool? Match = null) : Effect;
 
 /// <summary>
 /// "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life." Then, for each player, what

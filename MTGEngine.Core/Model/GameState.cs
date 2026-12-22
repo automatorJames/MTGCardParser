@@ -119,7 +119,8 @@ public sealed record StackItem(
     ImmutableHashSet<Color> SpentColors = null,
     ManaPool SpentToActivate = null,
     int SourceZoneChanges = -1,
-    bool FinalChapter = false)
+    bool FinalChapter = false,
+    ImmutableList<ManaOrigin> SpentFromToActivate = null)
 {
     // FinalChapter: a saga's final chapter ability ("whenever the final chapter ability of a saga you control triggers").
     // SpentColors: of an activated ability, the colors of the mana spent on its cost ("a source of your choice that shares a color with

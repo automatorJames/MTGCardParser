@@ -353,6 +353,13 @@ public static class Quantities
                     .Where(x => x.Spell is not null && Filters.Matches(ctx.State, others, x.Spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
                     .Select(x => (x.Spell with { Zone = Zone.Graveyard }).ManaValue + x.Item.X * (x.Spell.Card.ManaCost?.X ?? 0)).DefaultIfEmpty(0).Max();
             }
+            // "The total power of daleks that died this turn": each as it last was on the battlefield.
+            case TotalOf { Of: ObjectSelector { Filter: { Zone: null, With: [Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, UnderControlOf: null, Events: ["Died"] }, Span: "ThisTurn" } }] } fallen } } died:
+                return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Where(x => x is { From: Zone.Battlefield, To: Zone.Graveyard })
+                    .Select(x => (ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was ? was with { Zone = Zone.Battlefield } : null)
+                    .Where(x => x is not null).Select(x => (Was: x, Traits: ctx.State.LastKnownTraitsOf(x.Id) ?? Characteristics.Of(ctx.State, x)))
+                    .Where(x => x.Traits.IsCreature && Filters.Matches(ctx.State, fallen with { With = null }, x.Was, ctx.Controller, ctx.Source, ctx: ctx))
+                    .Sum(x => Filters.CharacteristicValue(died.Characteristic, x.Was, x.Traits));
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(id => total.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? TotaledAsItWas(id, total.Characteristic, ctx.State) : ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
@@ -708,6 +715,10 @@ public static class Quantities
                 return ctx.Game?.LastDice.Count(x => x % 2 == 0) ?? 0;
             case Special { Kind: "OddDieRolls" }:
                 return ctx.Game?.LastDice.Count(x => x % 2 != 0) ?? 0;
+            case Special { Kind: "RollsOfFourOrMore" }:
+                return ctx.Game?.LastDice.Count(x => x >= 4) ?? 0;
+            case Special { Kind: "RollsOfSixOrMore" }:
+                return ctx.Game?.LastDice.Count(x => x >= 6) ?? 0;
             case Special { Kind: "SixesRolled" }:
                 return ctx.Game?.LastDice.Count(x => x == 6) ?? 0;
             // "Equal to the total power of creatures they controlled that were exiled this way" (Oversimplify).
@@ -796,6 +807,10 @@ public static class Quantities
                     : spentOn.Kind == "Snow" ? paid[0].SpentToCast.Snow
                     : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
             }
+            // "For each mana from treasures spent to activate this ability": likewise, of the ability resolving.
+            case AmountOfManaSpent { Kind: null, For: SelfAbility, From: ObjectSelector { Filter: var madeBy } }:
+                return (ctx.State.Stack.FirstOrDefault(x => x.Id == ctx.Game?.ResolvingItem)?.SpentFromToActivate ?? [])
+                    .Where(x => madeBy is null || Filters.Matches(ctx.State, madeBy with { Zone = null }, x.Made, ctx.Controller, ctx.Source)).Sum(x => x.Amount);
             // "For each mana from a treasure spent to cast it": the mana spent that sources of that kind made, as they were then.
             case AmountOfManaSpent { Kind: null, From: ObjectSelector { Filter: var made } } spentFrom:
             {

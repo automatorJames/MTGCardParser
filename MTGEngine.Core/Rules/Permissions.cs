@@ -281,6 +281,12 @@ public sealed partial class Game
                 free = true;
                 flash |= withFlash;
             }
+        // "You may cast spells from your hand this turn without paying their mana costs": held by the player for the turn, whatever
+        // became of the permanent that gave it.
+        foreach (var held in State.Temporary.Where(t => t.Standing && t.ActiveIn(State) && t.WhileController == player && t.Abilities is { Count: > 0 }))
+            foreach (var ability in held.Abilities)
+                free |= FreeCastPermission(ability) is ({ Card: ObjectSelector { Filter: var cast } }, _)
+                    && Filters.Matches(State, (cast ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, player, held.Target);
         return (free, flash);
     }
 

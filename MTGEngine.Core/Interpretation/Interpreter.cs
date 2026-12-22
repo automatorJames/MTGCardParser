@@ -448,6 +448,12 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(twiceCard, 0, 0, [], state.Turn, Abilities: [new StaticAbility(twice with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            // "You may cast spells from your hand this turn without paying their mana costs" (Yusri): the permission a permanent would
+            // give, held for the turn, for cards drawn later too (Game.FreeCastGrant).
+            case Optional { Effect: PlayCard { Free: true, From: "Hand", Duration: ThisTurn, Card: ObjectSelector { Quantifier: Quantifier.All } } free } offered when ctx.Source is { } freeing:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(freeing, 0, 0, [], state.Turn, Abilities: [new EffectLine(offered with { Effect = free with { Duration = null } })], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield": each in turn, for themselves.
             // "Each player may play the cards they exiled this way": a permission each of them holds, not a choice made now.
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer }, Effect: PlayCard { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.Players }, Free: false } permission }:
@@ -1145,7 +1151,7 @@ public static class Interpreter
             case SecretNumbers secret:
             {
                 var least = Math.Max(0, secret.Min);
-                var chosen = state.PlayersInGame.ToDictionary(p => p, p => Math.Max(least, game.Decide(new ChooseNumber(p, "Secretly choose a number", least, Math.Max(least, Math.Max(0, state.Player(p).Life) + 20))).Number));
+                var chosen = state.PlayersInGame.ToDictionary(p => p, p => Math.Max(least, game.Decide(new ChooseNumber(p, "Secretly choose a number", least, Math.Max(least, secret.Max ?? Math.Max(0, state.Player(p).Life) + 20))).Number));
                 foreach (var (player, number) in chosen)
                     game.Emit(new ChoiceMade(player, "Number", number.ToString()));
                 if (secret.EachLosesTheirs)
@@ -1153,7 +1159,7 @@ public static class Interpreter
                         game.ChangeLife(player, -number, "lose");
                 var highest = chosen.Count == 0 ? 0 : secret.Lowest ? chosen.Values.Min() : chosen.Values.Max();
                 var those = chosen.Where(x => x.Value == highest).Select(x => TargetRef.Of(x.Key)).ToImmutableList();
-                game.LastOptionalTaken = those.Contains(TargetRef.Of(ctx.Controller));
+                game.LastOptionalTaken = secret.Match == true ? chosen.Values.Distinct().Count() == 1 : those.Contains(TargetRef.Of(ctx.Controller));
                 ctx = ctx with { X = highest, LastAmount = highest, Last = those };
                 if (secret.Binding is { } highestBinding)
                 {
