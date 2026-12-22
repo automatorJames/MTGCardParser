@@ -172,6 +172,14 @@ public static class Keywords
                         yield return ProtectionFrom + color;
                 continue;
             }
+            // "Protection from each of that creature's colors": the creature the step before was done to (exiled), as it last was.
+            if (quality is "EachOfThatCreatureSColors")
+            {
+                foreach (var that in (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => ctx.State.LastKnownOf(x.Object.Value) ?? ctx.State.Object(x.Object.Value)).Where(x => x is not null))
+                    foreach (var color in Characteristics.Of(ctx.State, that).Colors)
+                        yield return ProtectionFrom + color;
+                continue;
+            }
             string other = null;
             if (quality.EndsWith("OrFromTheColorOfYourChoice", StringComparison.Ordinal))
                 (other, quality) = (quality[..^"OrFromTheColorOfYourChoice".Length], "TheColorOfYourChoice");

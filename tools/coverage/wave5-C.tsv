@@ -138,7 +138,6 @@ Pirated Copy	you may have this creature enter as a copy of any creature on the b
 Soulfire Eruption	choose any number of target creatures, planeswalkers, and/or players. for each of them, exile the top card of your library, then {this} deals damage equal to that card's mana value to that permanent or player. you may play the exiled cards until the end of your next turn.
 Genesis of the Daleks	iv — target opponent faces a villainous choice — destroy all dalek creatures and each of your opponents loses life equal to the total power of daleks that died this turn, or destroy all non-dalek creatures.
 Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
-In Too Deep	enchanted permanent is a colorless clue artifact with "{2}, sacrifice this artifact: draw a card" and loses all other abilities. (it's no longer a creature or planeswalker.)
 Bell Borca, Spectral Sergeant	note the mana value of each card as it's put into exile.
 Bell Borca, Spectral Sergeant	bell borca's power is equal to the greatest number noted for it this turn.
 Haldan, Avid Arcanist	you may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.
@@ -181,7 +180,6 @@ First Family	you draw x cards and gain x life, where x is the number of colors a
 Henry Wu, InGen Geneticist	henry wu and other human creatures you control have exploit. (when a creature with exploit enters, you may sacrifice a creature.)
 Splicer's Skill	splice onto instant or sorcery {3}{w} (as you cast an instant or sorcery spell, you may reveal this card from your hand and pay its splice cost. if you do, add this card's effects to that spell.)
 Ass Whuppin'	destroy target silver-bordered or acorn permanent in any game you can see from your seat.
-Activated Sleeper	you may have this creature enter as a copy of any creature card in a graveyard that was put there from the battlefield this turn, except it's a phyrexian in addition to its other types.
 Threefold Signal	each spell you cast that's exactly three colors has replicate {3}. (when you cast it, copy it for each time you paid its replicate cost. you may choose new targets for the copies. a copy of a permanent spell becomes a token.)
 Galactus, Devourer of Worlds	insatiable hunger — galactus attacks an opponent with the most life among your opponents each combat if able unless you control a creature named silver surfer, galactus's herald.
 Grenzo's Rebuttal	create a 4/4 red ogre creature token. starting with you, each player chooses an artifact, a creature, and a land from among the permanents controlled by the player to their left. destroy each permanent chosen this way.
@@ -239,7 +237,6 @@ Auspicious Aquarium	each creature you control that's a clamfolk, crab, crocodile
 Vault 101: Birthday Party	ii, iii — you may put an aura or equipment card from your hand or graveyard onto the battlefield. if an equipment is put onto the battlefield this way, you may attach it to a creature you control.
 Illusion of Choice	you choose how each player votes this turn.
 Wurmquake	corrupted — create an x/x green phyrexian wurm creature token with trample and toxic 1, where x is the amount of mana spent to cast this spell. then for each opponent with three or more poison counters, you create another one of those tokens.
-Ent's Fury	put a +1/+1 counter on target creature you control if its power is 4 or greater. then that creature gets +1/+1 until end of turn and fights target creature you don't control.
 The Eleventh Hour	iii — create a token that's a copy of target creature, except it's a legendary alien named prisoner zero.
 Teferi's Talent	enchanted planeswalker has "[−12]: you get an emblem with 'you may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.'"
 Become the Pilot	enchanted creature gets +2/+2 and can't be blocked unless it's attacking its owner or a permanent its owner controls.
@@ -256,7 +253,6 @@ Yume, Chronicler of Valor	the first spell you cast during each of your turns has
 Pinkie Pie	everypony's invited — your party consists of each creature you control, and your party is always full.
 Guff Rewrites History	for each player, choose target nonenchantment, nonland permanent that player controls. those permanents' owners shuffle them into their libraries. each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order. each player may cast the nonland card they exiled without paying its mana cost.
 Auditore Ambush	• target player searches their library and/or graveyard for a card named ezio, blade of vengeance, reveals it, and puts it into their hand. if they search their library this way, they shuffle.
-Black Panther, Wakandan King	mine vibranium — {3}: move all +1/+1 counters from target land you control onto target creature. if one or more +1/+1 counters are moved this way, you gain that much life and draw a card.
 Garbage Fire	{this} deals damage to target creature equal to the highest number you noted for cards named {this}.
 Nathan Drake, Treasure Hunter	you may spend mana as though it were mana of any color to cast spells you don't own or to activate abilities of permanents you control but don't own.
 Take the Bait	prevent all combat damage that would be dealt to you and planeswalkers you control this turn. untap all attacking creatures and goad them. after this phase, there is an additional combat phase.
@@ -265,5 +261,4 @@ Courageous Resolve	fateful hour — if you have 5 or less life, you can't lose l
 Sudden Substitution	exchange control of target noncreature spell and target creature. then the spell's controller may choose new targets for it.
 Dominion Saboteur	you may have this creature enter as a copy of any artifact or creature on the battlefield, except it isn't legendary. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it.
 The Brothers' War	ii — choose two target players. until your next turn, each creature they control attacks the other chosen player each combat if able.
-Furygale Flocking	for each opponent, create two 3/3 blue and red elemental creature tokens with flying that attack that opponent this turn if able. they gain haste until end of turn.
 Mandate of Peace	end the combat phase. (remove all attackers and blockers from combat. exile all spells and abilities from the stack, including this spell.)
