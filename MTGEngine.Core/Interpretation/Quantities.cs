@@ -1369,6 +1369,9 @@ public static class Conditions
             }
             case HasCountersCondition counters:
             {
+                // "If it doesn't have a counter of that kind on it": the kind chosen before.
+                if (counters.Counters.Kind == Interpreter.OfTheChosenKind)
+                    counters = counters with { Counters = counters.Counters with { Kind = Interpreter.CounterKindOf(counters.Counters.Kind, ctx) } };
                 var holders = Resolver.Targets(counters.Holder, ctx);
                 // "When this creature dies, if it had …" of a token, which has ceased to exist: as it last was.
                 if (holders.Count == 0 && counters is { Tense: "Had", Holder: Self } && ctx.Source is { } ceased && state.LastKnownOf(ceased) is not null)

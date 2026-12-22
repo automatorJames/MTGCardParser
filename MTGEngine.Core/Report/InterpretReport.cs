@@ -793,7 +793,7 @@ public static class InterpreterSupport
             LoseAllAbilities { Except: not (null or Characteristics.ManaAbilities) } => "LoseAllAbilities.Except",
             // "Choose a counter on target permanent": among the counters on what the choice is from (Interpreter.Choose).
             // "… on target permanent or suspended card": either of the targets one slot takes (TargetSlots.Of).
-            ChooseEffect { Kinds: [Interpreter.ChosenCounterKind], From: var from } when from is not [ObjectSelector { Quantifier: Quantifier.Target } or Reference { Binding: not null }, ..]
+            ChooseEffect { Kinds: [Interpreter.ChosenCounterKind], From: var from } when from is not [ObjectSelector { Quantifier: Quantifier.Target or Quantifier.All } or Reference { Binding: not null }, ..]
                 && !(from is [Union { Conjunction: Connective.Or, Members: var either }, ..] && either.All(x => x is ObjectSelector { Quantifier: Quantifier.Target })) => "ChooseEffect.CounterKind",
             // "Choose a color and a creature type": each kind in turn (Interpreter.Choose), so each must be one the engine makes.
             ChooseEffect { Kinds: { Count: > 0 } kinds } when kinds.FirstOrDefault(kind => kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "RandomPlayer" or Interpreter.RandomObject or "Number" or Interpreter.RandomNumber or Choices.TwoBasicLandTypes or Choices.TwoColors or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven" or "PlaneswalkerType")) is { } kind => $"ChooseEffect.{kind}",

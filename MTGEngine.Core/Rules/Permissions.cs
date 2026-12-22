@@ -50,6 +50,9 @@ public sealed partial class Game
     internal bool CastingNow;
 
     /// <summary>Casts one or each of <paramref name="cards"/> now, for its costs, as the effect naming them resolves (<see cref="CastingNow"/>).</summary>
+    /// <summary>The permission the spell being cast now, as an ability resolves, is cast under: its cost is the one to pay, from a hand too.</summary>
+    PlayPermission CastingNowUnder;
+
     void CastNowForCosts(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, SpellRider rider, bool oneOf)
     {
         PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, Cost: ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
@@ -67,7 +70,10 @@ public sealed partial class Game
             var permission = For(obj);
             Emit(new PermissionGranted(permission));
             var maxX = XCostOf(obj.Card).X == 0 ? 0 : PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, permission.Cost ?? obj.Card.ManaCost, null), new ManaPayment.Purpose(Spell: obj)));
+            var outer = CastingNowUnder;
+            CastingNowUnder = permission;
             Cast(id, player, maxX);
+            CastingNowUnder = outer;
             RideSpell(id, player, rider, ctx.Source);
         }
     }

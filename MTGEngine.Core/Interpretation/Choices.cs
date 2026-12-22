@@ -76,6 +76,9 @@ public static class Choices
             "Color" or "ColorWord" or TwoColors => Colors.All.Select(x => x.ToString()),
             "BasicLandType" or TwoBasicLandTypes => _basicLandTypes,
             "LandType" => _basicLandTypes.Concat(state.Objects.Values.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
+            // Those of the lands in the game, then the rest (rule 205.3i).
+            "NonbasicLandType" => state.Objects.Values.Where(x => x.Card.IsLand).OrderBy(x => x.Owner == chooser ? 0 : 1).ThenBy(x => x.Id.Value).SelectMany(x => x.Card.Subtypes.Order(StringComparer.Ordinal))
+                .Where(x => Characteristics.IsLandType(x) && !_basicLandTypes.Contains(x)).Concat(Characteristics.LandTypes.Except(_basicLandTypes).Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
             "PermanentType" => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"],
             "OddOrEven" => ["Odd", "Even"],

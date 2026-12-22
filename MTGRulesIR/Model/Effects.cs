@@ -276,7 +276,7 @@ public abstract record Token : IrNode;
 public sealed record OpaqueToken(string Text, string Glyph) : Token, IOpaque;
 
 /// <summary>A token that is a copy of another object, with the exceptions the text makes ("except it's a 1/1").</summary>
-public sealed record TokenCopy(Selector Of, bool Tapped = false, StatsMod Stats = null, IReadOnlyList<Effect> Exceptions = null, bool Attacking = false) : Token;
+public sealed record TokenCopy(Selector Of, bool Tapped = false, StatsMod Stats = null, IReadOnlyList<Effect> Exceptions = null, bool Attacking = false, Selector Blocking = null) : Token;
 
 /// <summary>The tokens an earlier effect of the card described, made again: "create twelve of those tokens instead".</summary>
 public sealed record ThoseTokens : Token;
@@ -841,7 +841,7 @@ public sealed record EventsDontTrigger(Selector Objects, IReadOnlyList<string> E
 public sealed record Exert(Selector Objects) : Effect;
 
 /// <summary>Controlling another player for a period: "you control target player during that player's next turn".</summary>
-public sealed record ControlPlayer(Selector Player, string Period) : Effect;
+public sealed record ControlPlayer(Selector Player, string Period, Selector By = null) : Effect;
 
 /// <summary>
 /// "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once": a

@@ -1451,8 +1451,9 @@ public static class Interpreter
             // "You control target player during that player's next turn": you make their decisions then (GameState.DecidingFor).
             case ControlPlayer { Period: "Turn" or "CombatPhase" } control:
                 foreach (var player in Resolver.Players(control.Player, ctx))
-                    if (player != ctx.Controller)
-                        game.Emit(new PlayerControlGained(player, ctx.Controller, control.Period));
+                    // "The second player controls the first player during the first player's next turn": another than you may be the one.
+                    if ((control.By is null ? ctx.Controller : Resolver.Players(control.By, ctx).FirstOrDefault(ctx.Controller)) is var commander && player != commander)
+                        game.Emit(new PlayerControlGained(player, commander, control.Period));
                 return ctx;
 
             // "That player loses all unspent mana."
@@ -1770,6 +1771,9 @@ public static class Interpreter
                                 Execute(exception, ctx with { Source = token, Last = [TargetRef.Of(token)], TriggerSubject = TargetRef.Of(token) });
                             copies.Add(TargetRef.Of(token));
                             copies.AddRange(game.ExtraTokens.Select(TargetRef.Of));
+                            // "A copy of that creature and that's blocking that creature".
+                            if (copy.Blocking is { } blocked)
+                                EnterBlocking(game, game.ExtraTokens.Prepend(token).ToList(), Resolver.ForEffect(blocked, ctx).Where(x => game.State.Object(x) is { Zone: Zone.Battlefield, Attacking: true }));
                         }
                     return ctx with { Affected = copies.ToImmutableList(), Last = copies.ToImmutableList() };
                 }
@@ -1822,14 +1826,7 @@ public static class Interpreter
                         if (cursed is { } toPlayer)
                             foreach (var aura in game.ExtraTokens.Prepend(token).ToList())
                                 game.Emit(new Attached(aura, null, toPlayer));
-                        foreach (var blocker in game.ExtraTokens.Prepend(token).ToList())
-                        foreach (var attacker in blockingWhom)
-                            if (game.State.Object(blocker) is { Zone: Zone.Battlefield } && game.State.Object(blocker).Card.IsCreature)
-                            {
-                                if (!History.WasBlocked(game.State, attacker))
-                                    game.Emit(new BecameBlocked(attacker));
-                                game.Emit(new EnteredBlocking(blocker, attacker));
-                            }
+                        EnterBlocking(game, game.ExtraTokens.Prepend(token).ToList(), blockingWhom);
                     }
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
             }
@@ -6253,7 +6250,20 @@ public static class Interpreter
     }
 
     /// <summary>A counter kind as written, with "of the chosen kind" read as the one the source recorded; null when none was chosen.</summary>
-    static string CounterKindOf(string kind, EffectContext ctx) =>
+    /// <summary>Creatures put onto the battlefield blocking: each attacker named is blocked from then on.</summary>
+    static void EnterBlocking(Game game, IReadOnlyList<ObjectId> blockers, IEnumerable<ObjectId> attackers)
+    {
+        foreach (var attacker in attackers.ToList())
+        foreach (var blocker in blockers)
+            if (game.State.Object(blocker) is { Zone: Zone.Battlefield } && game.State.Object(blocker).Card.IsCreature)
+            {
+                if (!History.WasBlocked(game.State, attacker))
+                    game.Emit(new BecameBlocked(attacker));
+                game.Emit(new EnteredBlocking(blocker, attacker));
+            }
+    }
+
+    internal static string CounterKindOf(string kind, EffectContext ctx) =>
         kind != OfTheChosenKind ? kind : ctx.Source is { } source ? (ctx.State.Object(source) ?? ctx.State.LastKnownOf(source))?.Chosen(ChosenCounterKind) : null;
 
     /// <summary>The choice kind of "choose a creature at random": one of the objects its selector names, by lot.</summary>

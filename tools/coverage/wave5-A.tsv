@@ -6,10 +6,8 @@ Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disench
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
-The Pandorica	{1}{w}, {t}: untap another target nonland permanent, then it phases out. it can't phase in for as long as {this} remains tapped. when {this} becomes untapped or leaves the battlefield, that permanent phases in. activate only as a sorcery.
 Slicer, Hired Muscle // Slicer, High-Speed Antagonist	at the beginning of each opponent's upkeep, you may have that player gain control of slicer until end of turn. if you do, untap slicer, goad it, and it can't be sacrificed this turn. if you don't, convert it.
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
-The Animus	{t}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it. activate only as a sorcery.
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
@@ -57,7 +55,6 @@ Volo, Itinerant Scholar	{2}, {t}: draw a card for each creature type noted for t
 Radiant Performer	when this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. copy that spell or ability for each other permanent or player the spell or ability could target. each copy targets a different one of those permanents and players.
 Aswan Jaguar	when {this} comes into play, choose a random creature type from those in target opponent's deck.
 Aswan Jaguar	{g}{g}, {t}: bury target creature of the chosen type.
-Windshaper Planetar	when this creature enters during the declare attackers step, for each attacking creature, you may reselect which player or permanent that creature is attacking. (it can't attack its controller or their permanents.)
 Capricopian	{2}: put a +1/+1 counter on this creature, then you may reselect which player this creature is attacking. only the player this creature is attacking may activate this ability and only during the declare attackers step. (it can't attack its controller.)
 Circle of Protection: Art	as this enchantment enters, choose an artist.
 Circle of Protection: Art	{1}{w}: the next time a source of your choice with art by the chosen artist would deal damage to you this turn, prevent that damage.
@@ -91,7 +88,6 @@ Emerald Collector	when you draw your third card in a turn, conjure a card named 
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
 The Celestial Toymaker	at the beginning of each end step, each opponent loses 2 life for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn.
 Share the Spoils	when this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.
-Hulk's Thunderclap	as an additional cost to cast this spell, you may behold a gamma creature. (you may choose a gamma creature you control or reveal a gamma creature card from your hand.)
 Ore-Rich Stalactite // Cosmium Catalyst	craft with four or more red instant and/or sorcery cards {3}{r}{r} ({3}{r}{r}, exile this artifact, exile the four or more from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Ore-Rich Stalactite // Cosmium Catalyst	{1}{r}, {t}: choose an exiled card used to craft this artifact at random. you may cast that card without paying its mana cost.
 Lydari Elephant	as {this} enters, choose two numbers from 3 to 7 at random. {this}'s power is equal to the first number chosen and its toughness equal to the second number chosen.
@@ -102,15 +98,12 @@ Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drin
 Sin, Unending Cataclysm	as sin enters, remove all counters from any number of artifacts, creatures, and enchantments. sin enters with x +1/+1 counters on it, where x is twice the number of counters removed this way.
 Gem Bazaar	when {this} comes into play, choose a random color.
 Gem Bazaar	{t}: add to your mana pool one mana of the color last chosen. then choose a random color.
-Displaced Dinosaurs	as a historic permanent you control enters, it becomes a 7/7 dinosaur creature in addition to its other types. (artifacts, legendaries, and sagas are historic.)
 Lydari Druid	when {this} enters, for each land on the battlefield, choose a basic land type at random. those lands become the land types chosen this way. (this effect lasts indefinitely.)
 Apple of Eden, Isu Relic	{t}, pay 4 life, sacrifice apple of eden: look at target opponent's hand and exile those cards face down. you may play those cards this turn, and mana of any type can be spent to cast them. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card. at the beginning of the next end step, return the exiled cards to their owner's hand. activate only as a sorcery.
-Lucius the Eternal	armour of shrieking souls — when {this} dies, exile it and choose target creature an opponent controls. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner's control.
 Oracle of the Alpha	when {this} enters the battlefield, conjure the power nine into your library, then shuffle.
 The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to twice the number of auras you control. for each aura attached to you, attach it to an opponent of your choice.
 Kosei, Penitent Warlord	as long as kosei is enchanted, equipped, and has a counter on it, kosei has "whenever kosei deals combat damage to an opponent, you draw that many cards and kosei deals that much damage to each other opponent."
 Senu, Keen-Eyed Protector	when a legendary creature you control attacks and isn't blocked, if this card is exiled, put it onto the battlefield attacking.
-Chandra, Legacy of Fire	[0]: remove a loyalty counter from each of any number of permanents you control. exile that many cards from the top of your library. you may play them this turn.
 The Lady of Otaria	at the beginning of each end step, if a land you controlled was put into a graveyard from the battlefield this turn, reveal the top four cards of your library. you may put any number of dwarf cards from among them into your hand. put the rest on the bottom of your library in a random order.
 Triumph of Saint Katherine	praesidium protectiva — when this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a face-down pile. if you do, shuffle that pile and put it back on top of your library.
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.

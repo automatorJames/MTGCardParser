@@ -1,7 +1,6 @@
 Last Night Together	choose two target creatures. untap them. put two +1/+1 counters on each of them. they gain vigilance, indestructible, and haste until end of turn. after this main phase, there is an additional combat phase. only the chosen creatures can attack during that combat phase.
 Sakashima of a Thousand Faces	you may have sakashima enter as a copy of another creature you control, except it has sakashima's other abilities.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
-The Fourteenth Doctor	you may have {this} enter as a copy of a doctor card in your graveyard that was put there from your library this turn. if you do, it gains haste until end of turn.
 Pyretic Hunter	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
 Henzie "Toolbox" Torre	each creature spell you cast with mana value 4 or greater has blitz. the blitz cost is equal to its mana cost. (you may choose to cast that spell for its blitz cost. if you do, it gains haste and "when this creature dies, draw a card." sacrifice it at the beginning of the next end step.)
 Bewitching Leechcraft	enchanted creature has "if this creature would untap during your untap step, remove a +1/+1 counter from it instead. if you do, untap it." (otherwise, it doesn't untap.)
@@ -15,9 +14,7 @@ The Muckslinger Gang	creature spells you control and creature cards you own in a
 Genku, Future Shaper	• 2/2 white fox with vigilance.
 Genku, Future Shaper	• 1/2 blue moonfolk with flying.
 Genku, Future Shaper	• 1/1 black rat with lifelink.
-The Five Doctors	search your library and/or graveyard for up to five doctor cards, reveal them, and put them into your hand. if you search your library this way, shuffle. if this spell was kicked, put those cards onto the battlefield instead of putting them into your hand.
 Whimsy	play x random fast effects.
-Bloatfly Swarm	if damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way.
 Flesh Duplicate	you may have this creature enter as a copy of any creature on the battlefield, except it has vanishing 3 if that creature doesn't have vanishing. (a permanent with vanishing 3 enters with three time counters on it. at the beginning of your upkeep, remove a time counter from it. when the last is removed, sacrifice it.)
 Blast-Furnace Hellkite	artifact offering (you may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. mana cost includes color.)
 Rukarumel, Biologist	slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types. the same is true for creature spells you control and creature cards you own that aren't on the battlefield.
@@ -48,7 +45,6 @@ Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature 
 Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one +1/+1 counters are put on it instead.
 Granny's Payback	you gain life equal to your age.
 The Master, Multiplied	triggered abilities you control can't cause you to sacrifice or exile creature tokens you control.
-Sauron, Dino Devotee	• turn people into dinosaurs — put a saurian counter on another target creature. it's a green dinosaur with base power and toughness 5/5 for as long as it has a saurian counter on it.
 Rain of Riches	the first spell you cast each turn that mana from a treasure was spent to cast has cascade. (when you cast the spell, exile cards from the top of your library until you exile a nonland card that costs less. you may cast it without paying its mana cost. put the exiled cards on the bottom in a random order.)
 Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
@@ -65,7 +61,6 @@ Glimpse of Tomorrow	shuffle all permanents you own into your library, then revea
 The Valeyard	if an opponent would face a villainous choice, they face that choice an additional time. (they can make the same or different choices.)
 Opposition Agent	you control your opponents while they're searching their libraries.
 Opposition Agent	while an opponent is searching their library, they exile each card they find. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
-Parapet Thrasher	• this creature deals 4 damage to each other opponent.
 Akroma, Vision of Ixidor	partner
 Call from the Grave	put a random creature from a random graveyard into play under your control. {this} deals to you an amount of damage equal to that creature's casting cost.
 Dance with Calamity	shuffle your library. as many times as you choose, you may exile the top card of your library. if the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among those cards without paying their mana costs.
@@ -88,7 +83,6 @@ Genesis of the Daleks	iv — target opponent faces a villainous choice — destr
 Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
 Bell Borca, Spectral Sergeant	note the mana value of each card as it's put into exile.
 Bell Borca, Spectral Sergeant	bell borca's power is equal to the greatest number noted for it this turn.
-March from Velis Vel	choose a nonbasic land type. each land you control of that type becomes a copy of target creature you control until end of turn and gains haste until end of turn.
 Wand of Wonder	1—9 | x is one.
 Wand of Wonder	10—19 | x is two.
 Wand of Wonder	20 | x is three.
@@ -114,13 +108,11 @@ Celestial Judgment	for each different power among creatures on the battlefield, 
 Don't Blink	until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead.
 Ass Whuppin'	destroy target silver-bordered or acorn permanent in any game you can see from your seat.
 Galactus, Devourer of Worlds	insatiable hunger — galactus attacks an opponent with the most life among your opponents each combat if able unless you control a creature named silver surfer, galactus's herald.
-Grenzo's Rebuttal	create a 4/4 red ogre creature token. starting with you, each player chooses an artifact, a creature, and a land from among the permanents controlled by the player to their left. destroy each permanent chosen this way.
 Abstruse Appropriation	exile target nonland permanent. you may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.
 Cunning Giant	if this creature is unblocked, you may have it assign its combat damage to a creature defending player controls.
 Mairsil, the Pretender	mairsil has all activated abilities of all cards you own in exile with cage counters on them. you may activate each of those abilities only once each turn.
 The Wedding of River Song	draw two cards, then you may exile a nonland card from your hand with a number of time counters on it equal to its mana value. then target opponent does the same. cards exiled this way that don't have suspend gain suspend.
 The Day of the Doctor	i, ii, iii — exile cards from the top of your library until you exile a legendary card. you may play that card for as long as this saga remains on the battlefield. put the rest of those exiled cards on the bottom of your library in a random order.
-Mirror Match	for each creature attacking you or a planeswalker you control, create a token that's a copy of that creature and that's blocking that creature. exile those tokens at end of combat.
 Solemn Doomguide	each creature card in your graveyard that's a cleric, rogue, warrior, and/or wizard has unearth {1}{b}. ({1}{b}: return the card to the battlefield. the creature gains haste. exile it at the beginning of the next end step or if it would leave the battlefield. unearth only as a sorcery.)
 The Eighth Doctor	once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. if you do, it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else."
 Ripples of Potential	proliferate, then choose any number of permanents you control that had a counter put on them this way. those permanents phase out. (to proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there. treat phased-out permanents and anything attached to them as though they don't exist until their controller's next turn.)
@@ -134,7 +126,6 @@ Trial of a Time Lord	iv — starting with you, each player votes for innocent or
 Berserker's Frenzy	cast this spell only before combat or during combat before blockers are declared.
 Berserker's Frenzy	roll two d20 and ignore the lower roll.
 Berserker's Frenzy	15—20 | you choose which creatures block this turn and how those creatures block.
-Cruel Entertainment	choose target player and another target player. the first player controls the second player during the second player's next turn, and the second player controls the first player during the first player's next turn.
 Wild Magic Surge	destroy target permanent an opponent controls. its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. they put that card onto the battlefield and the rest on the bottom of their library in a random order.
 Piracy	until end of turn, you may tap lands you don't control for mana. spend this mana only to cast spells.
 Power Struggle	during each player's upkeep, that player exchanges control of random target artifact, creature or land he or she controls, for control of random target permanent of the same type that a random opponent controls.
@@ -159,7 +150,6 @@ Ashling, the Limitless	elemental permanent spells you cast from your hand gain e
 Yume, Chronicler of Valor	the first spell you cast during each of your turns has assist. when you cast that spell, if another player spent mana to cast it, you and that player each draw a card. (as you cast a spell with assist, you may choose another player. they may pay some or all of the generic mana in the spell's cost.)
 Pinkie Pie	everypony's invited — your party consists of each creature you control, and your party is always full.
 Guff Rewrites History	for each player, choose target nonenchantment, nonland permanent that player controls. those permanents' owners shuffle them into their libraries. each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order. each player may cast the nonland card they exiled without paying its mana cost.
-Auditore Ambush	• target player searches their library and/or graveyard for a card named ezio, blade of vengeance, reveals it, and puts it into their hand. if they search their library this way, they shuffle.
 Garbage Fire	{this} deals damage to target creature equal to the highest number you noted for cards named {this}.
 Sudden Substitution	exchange control of target noncreature spell and target creature. then the spell's controller may choose new targets for it.
 The Brothers' War	ii — choose two target players. until your next turn, each creature they control attacks the other chosen player each combat if able.
