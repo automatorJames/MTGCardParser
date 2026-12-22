@@ -86,19 +86,27 @@ public sealed partial class Game
     {
         if (State.Object(card) is not { } obj || obj.Zone == Zone.Battlefield)
             return null;
-        // Face down before it moves, so it enters as a nameless 2/2 and its own "when this enters" doesn't trigger.
-        Emit(new TurnedFace(card, FaceDown: true));
-        _enteringFaceDown = card;
-        try { MoveToZone(card, Zone.Battlefield, controller); }
-        finally { _enteringFaceDown = null; }
-        if (State.Object(card) is not { Zone: Zone.Battlefield })
+        if (!EnterFaceDown(card, controller))
             return null;
-        if (!State.Object(card).FaceDown)
-            Emit(new TurnedFace(card, FaceDown: true));
         Emit(new ChoiceRecorded(card, "Manifested", "true"));
         if (cloaked)
             Emit(new ChoiceRecorded(card, Cloaked, "true"));
         return card;
+    }
+
+    /// <summary>Puts a card onto the battlefield face down, and whether it got there: "return it to the battlefield face down under your control".</summary>
+    public bool EnterFaceDown(ObjectId card, PlayerId controller, bool tapped = false)
+    {
+        // Face down before it moves, so it enters as a nameless 2/2 and its own "when this enters" doesn't trigger.
+        Emit(new TurnedFace(card, FaceDown: true));
+        _enteringFaceDown = card;
+        try { MoveToZone(card, Zone.Battlefield, controller, tapped); }
+        finally { _enteringFaceDown = null; }
+        if (State.Object(card) is not { Zone: Zone.Battlefield })
+            return false;
+        if (!State.Object(card).FaceDown)
+            Emit(new TurnedFace(card, FaceDown: true));
+        return true;
     }
 
     /// <summary>

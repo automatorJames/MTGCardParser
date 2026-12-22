@@ -11,7 +11,6 @@ Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Wayta, Trainer Prodigy	{2}{g}, {t}: target creature you control fights another target creature. this ability costs {2} less to activate if it targets two creatures you control.
-Idol of False Gods	as long as this artifact has eight or more +1/+1 counters on it, it's a 0/0 creature in addition to its other types and it has annihilator 2.
 Tasha, the Witch Queen	[−3]: you may cast a spell from among cards in exile with page counters on them without paying its mana cost.
 Adipose Offspring	when this creature enters, create a 2/2 white alien creature token. if this creature's emerge cost was paid, instead create x of those tokens, where x is the sacrificed creature's toughness.
 Fraying Line	at the beginning of each player's upkeep, that player may pay {2}. if they do, they put a rope counter on a creature they control. otherwise, exile this artifact and each creature without a rope counter on it, then remove all rope counters from all creatures.
@@ -26,7 +25,6 @@ The Animus	{t}: until your next turn, target legendary creature you control beco
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
 Myriad Landscape	{2}, {t}, sacrifice this land: search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.
 Magus of the Balance	{4}{w}, {t}, sacrifice this creature: each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. players discard cards and sacrifice creatures the same way.
-Brass Infiniscope	{t}: add {c}{c}. when you next cast a spell with {x} in its mana cost this turn, you draw a card and gain half x life, rounded down.
 Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
 Laboratory Drudge	at the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
@@ -34,7 +32,6 @@ Quinjet Technician	{t}: add {r}{r}. spend this mana only to activate power-up ab
 Palace Jailer	when this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.
 Kozilek, the Broken Reality	when you cast this spell, up to two target players each manifest two cards from their hands. for each card manifested this way, you draw a card. (to manifest a card, put it onto the battlefield face down as a 2/2 creature. turn it face up any time for its mana cost if it's a creature card.)
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
-Luck Bobblehead	{1}, {t}: roll x six-sided dice, where x is the number of bobbleheads you control. create a tapped treasure token for each even result. if you rolled 6 exactly seven times, you win the game.
 The Black Gate	{1}{b}, {t}: choose a player with the most life or tied for most life. target creature can't be blocked by creatures that player controls this turn.
 Malik, Grim Manipulator	when {this} enters, you and target opponent each secretly choose a creature that player controls. then those choices are revealed, and that player sacrifices those creatures.
 Storm of Forms	when you cast this spell, copy it for each kind of counter among permanents you control. you may choose new targets for the copies.
@@ -44,7 +41,6 @@ Chaos Dragon	at the beginning of combat on your turn, each player rolls a d20. i
 Scholarship Sponsor	when this creature enters, each player who controls fewer lands than the player who controls the most lands searches their library for a number of basic land cards less than or equal to the difference, puts those cards onto the battlefield tapped, then shuffles.
 Convention Maro	• [a1] "is an elemental" | [a2] "has a watermark or landscape orientation" | [a3] "targets a creature you control"
 Convention Maro	• [b1] "cards in your hand" | [b2] "card types among cards in your graveyard" | [b3] "artists among nonland, nontoken permanents you control"
-Illithid Harvester // Plant Tadpoles	ceremorphosis — when this creature enters, turn any number of target tapped nontoken creatures face down. they're 2/2 horror creatures.
 Trenzalore Clocktower	{1}{u}, {t}, remove twelve time counters from {this} and exile it: shuffle your graveyard and hand into your library, then draw seven cards. activate only if you control a time lord.
 Goblin Mime	when you speak, sacrifice this creature.
 Deadpool, Trading Card	as deadpool enters, you may exchange his text box and another creature's.
@@ -108,7 +104,6 @@ Out of Time	when this enchantment enters, untap all creatures, then those creatu
 Circle of Protection: Art	as this enchantment enters, choose an artist.
 Circle of Protection: Art	{1}{w}: the next time a source of your choice with art by the chosen artist would deal damage to you this turn, prevent that damage.
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
-Clown Car	when this vehicle enters, roll x six-sided dice. for each odd result, create a 1/1 white clown robot artifact creature token. for each even result, put a +1/+1 counter on this vehicle.
 Araumi of the Dead Tide	{t}, exile cards from your graveyard equal to the number of opponents you have: target creature card in your graveyard gains encore until end of turn. the encore cost is equal to its mana cost. (exile the creature card and pay its mana cost: for each opponent, create a token copy that attacks that opponent this turn if able. they gain haste. sacrifice them at the beginning of the next end step. activate only as a sorcery.)
 Rootweaver Druid	when this creature enters, each opponent may search their library for up to three basic land cards. they each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. then each player who searched their library this way shuffles.
 Éowyn, Fearless Knight	when éowyn enters, exile target creature an opponent controls with greater power. legendary creatures you control gain protection from each of that creature's colors until end of turn.
@@ -126,7 +121,6 @@ Grell Philosopher	aberrant tinkering — when this creature enters and at the be
 Serene Sleuth	at the beginning of combat on your turn, investigate for each goaded creature you control. then each creature you control is no longer goaded.
 Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.
 Second City	{t}: add one mana of any color. spend this mana only to cast your second spell in a turn. when that mana is spent, create a deep dish pizza token. (it's a food artifact with "{3}, {t}, sacrifice this token: you gain 3 life and draw a card.")
-The Cyber-Controller	when {this} enters, each opponent mills x cards. put all creature cards milled this way onto the battlefield face down under your control. they're 2/2 cyberman artifact creatures.
 Ace's Baseball Bat	as long as equipped creature is attacking, it has first strike and must be blocked by a dalek if able.
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
 Rod of Absorption	{x}, {t}, sacrifice this artifact: you may cast any number of spells from among cards exiled with this artifact with total mana value x or less without paying their mana costs.

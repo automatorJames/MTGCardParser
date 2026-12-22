@@ -1,4 +1,3 @@
-Smoldering Stagecoach	whenever this vehicle attacks, the next instant spell and the next sorcery spell you cast this turn each have cascade.
 Scarlet Witch, Chaotic Avenger	whenever scarlet witch deals combat damage to a player, look at the top two cards of your library, then exile them face down. then you may cast a hero or noncreature spell from among cards exiled with scarlet witch without paying its mana cost.
 Shelob, Child of Ungoliant	whenever another creature dealt damage this turn by a spider you controlled dies, create a token that's a copy of that creature, except it's a food artifact with "{2}, {t}, sacrifice this token: you gain 3 life," and it loses all other card types.
 The Red Terror	advanced species — whenever a red source you control deals damage to one or more permanents and/or players, put a +1/+1 counter on {this}.
@@ -10,7 +9,6 @@ Toggo, Goblin Weaponsmith	landfall — whenever a land you control enters, creat
 Rikku, Resourceful Guardian	whenever you put one or more counters on a creature, until end of turn, that creature can't be blocked by creatures your opponents control.
 Aradesh, the Founder	whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn. if that creature's power is 4 or greater, draw a card.
 Seven of Nine	whenever you face a dilemma, draw a card. (you face a dilemma as you choose one or more modes for a spell or ability.)
-Yedora, Grave Gardener	whenever another nontoken creature you control dies, you may return it to the battlefield face down under its owner's control. it's a forest land. (it has no other types or abilities.)
 Sengir, the Dark Baron	whenever another player loses the game, you gain life equal to that player's life total as the turn began.
 Heirloom Blade	whenever equipped creature dies, you may reveal cards from the top of your library until you reveal a creature card that shares a creature type with it. put that card into your hand and the rest on the bottom of your library in a random order.
 Aragorn, Company Leader	whenever the ring tempts you, if you chose a creature other than aragorn as your ring-bearer, put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on aragorn.
@@ -33,7 +31,6 @@ Megatron, Tyrant // Megatron, Destructive Force	whenever megatron attacks, you m
 Iron Mastiff	whenever this creature attacks, roll a d20 for each player being attacked and ignore all but the highest roll.
 Donna Noble	whenever {this} or a creature it's paired with is dealt damage, {this} deals that much damage to target opponent.
 Firemane Commando	whenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you.
-Vulpine Harvester	whenever one or more phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power.
 Omo, Queen of Vesuva	whenever omo enters or attacks, put an everything counter on each of up to one target land and up to one target creature.
 Shaun, Father of Synths	whenever you attack, you may create a tapped and attacking token that's a copy of target attacking legendary creature you control other than shaun, except it's not legendary and it's a synth artifact creature in addition to its other types.
 Convention Maro	whenever you cast a spell that [choice a], create a green elemental creature token named maro with "this creature's power and toughness are each equal to the number of [choice b]."
@@ -58,7 +55,6 @@ Veronica, Dissident Scribe	whenever you discard one or more nonland cards for th
 Infesting Radroach	whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand.
 Mirror of Life Trapping	whenever a creature enters, if it was cast, exile it, then return all other permanent cards exiled with this artifact to the battlefield under their owners' control.
 Kaust, Eyes of the Glade	whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card.
-Cybership	whenever this vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. they're 2/2 cyberman artifact creatures.
 Gandalf of the Secret Fire	whenever you cast an instant or sorcery spell from your hand during an opponent's turn, exile that card with three time counters on it instead of putting it into your graveyard as it resolves. then if the exiled card doesn't have suspend, it gains suspend. (at the beginning of your upkeep, remove a time counter. when the last is removed, you may play it without paying its mana cost.)
 Battlemage's Bracers	whenever an ability of equipped creature is activated, if it isn't a mana ability, you may pay {1}. if you do, copy that ability. you may choose new targets for the copy.
 Lady Loki, Agent of Chaos	whenever you cast your first instant, sorcery, or villain spell each turn, exile it, then exile cards from the top of your library until you exile a nonland card. lady loki deals damage to each opponent equal to the difference between that spell's mana value and that nonland card's mana value. you may cast that card without paying its mana cost.
@@ -80,7 +76,6 @@ Adrestia	whenever {this} attacks, if an assassin crewed it this turn, draw a car
 Gandalf, Westward Voyager	whenever you cast a spell with mana value 5 or greater, each opponent reveals the top card of their library. if any of those cards shares a card type with that spell, copy that spell, you may choose new targets for the copy, and each opponent draws a card. otherwise, you draw a card. (a copy of a permanent spell becomes a token.)
 Mr. House, President and CEO	whenever you roll a 4 or higher, create a 3/3 colorless robot artifact creature token. if you rolled 6 or higher, instead create that token and a treasure token.
 Coveted Jewel	whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact. untap it.
-Rhoda, Geist Avenger	whenever a creature an opponent controls becomes tapped, if it isn't being declared as an attacker, put a +1/+1 counter on rhoda.
 Arna Kennerüd, Skycaptain	whenever a modified creature you control attacks, double the number of each kind of counter on it. then for each nontoken permanent attached to it, create a token that's a copy of that permanent attached to that creature.
 Bold Plagiarist	whenever an opponent puts one or more counters on a creature they control, they put the same number and kind of counters on this creature.
 Wedding Ring	whenever an opponent who controls an artifact named {this} draws a card during their turn, you draw a card.
@@ -104,7 +99,6 @@ Ramses, Assassin Lord	whenever a player loses the game, if they were attacked th
 Unbound Flourishing	whenever you cast a permanent spell with a mana cost that contains {x}, double the value of x.
 Unbound Flourishing	whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {x}, copy that spell or ability. you may choose new targets for the copy.
 Ashnod the Uncaring	whenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more permanents were sacrificed to activate it, you may copy that ability. you may choose new targets for the copy. (sacrificing an artifact for mana to activate an ability doesn't count.)
-Missy	whenever another nonartifact creature dies, return it to the battlefield under your control face down and tapped. it's a 2/2 cyberman artifact creature.
 Ghyrson Starn, Kelermorph	three autostubs — whenever another source you control deals exactly 1 damage to a permanent or player, ghyrson starn deals 2 damage to that permanent or player.
 Grime Gorger	whenever this creature attacks, exile up to one card of each card type from defending player's graveyard. put a +1/+1 counter on this creature for each card exiled this way.
 Feather, Radiant Arbiter	whenever you cast a noncreature spell that targets only feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures. if you do, for each of those creatures, copy that spell. the copy targets that creature. (copies of permanent spells become tokens.)

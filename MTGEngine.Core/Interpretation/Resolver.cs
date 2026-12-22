@@ -1205,7 +1205,8 @@ public static class TargetSlots
         selector.Where is null || Conditions.Evaluate(selector.Where, ctx with { Subject = TargetRef.Of(player) }) != false;
 
     /// <summary>What may be chosen for a slot: objects matching its filter in its zone, players for player targets, both for "any target".</summary>
-    public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0)
+    public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0,
+        ImmutableDictionary<string, ImmutableList<TargetRef>> bound = null)
     {
         var state = game.State;
         // "Target creature card with mana value x or less": judged with the x chosen; "target land that player
@@ -1213,7 +1214,8 @@ public static class TargetSlots
         // combat damage to a player, destroy target artifact that player controls": with what the trigger is about.
         // "Whenever this creature becomes untapped, … target permanent you control and target permanent an opponent controls
         // that shares a card type with it": a name bound to a target chosen before is that target, not what the trigger is about.
-        var earlier = new Dictionary<string, ImmutableList<TargetRef>>();
+        // ("… with mana value less than or equal to their total power": what the trigger's own words name, first.)
+        var earlier = bound is null ? new Dictionary<string, ImmutableList<TargetRef>>() : new Dictionary<string, ImmutableList<TargetRef>>(bound);
         foreach (var (node, picked) in chosen ?? [])
             if (((node as ObjectSelector)?.Binding ?? (node as PlayerSelector)?.Binding) is { } named)
                 earlier[named] = picked;

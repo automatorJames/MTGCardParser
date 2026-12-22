@@ -1792,6 +1792,22 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "The next creature spell you cast this turn has cascade": kept for that spell, whichever it turns out to be (GrantedKeywords).
+            case Pump { Remove: false, Keywords: { Count: > 0 } upcoming, Objects: ObjectSelector { Filter: { Kinds: [{ Value: "Spell" }], Qualifiers: { } said } } next }
+                when said.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "Next" }):
+            {
+                var fits = next with
+                {
+                    Filter = next.Filter with
+                    {
+                        Qualifiers = said.Where(q => q.Vocabulary is not ("SpellOrdinal" or "SpellTurnScope")).ToList(),
+                        With = next.Filter.With?.Where(p => p is not CastBy { From: null }).ToList(),
+                    },
+                };
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellHas, fits, ctx.Source, ctx.Controller, state.Turn) { Keywords = KeywordsNow(upcoming, ctx) }));
+                return ctx;
+            }
+
             case Pump pump:
             {
                 // 400.7: a pre-blink trigger referring to "this creature" (Mausoleum Wanderer after Essence Flux) must not buff the new object.
@@ -2372,7 +2388,9 @@ public static class Interpreter
                         continue;
                     // (A sorcery that enters transformed enters as its back face: "put this card from your graveyard onto the battlefield
                     // transformed", Startled Awake.)
-                    if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard && !(change.States?.Contains("Transformed") == true && obj.Card.Back is { IsPermanentCard: true }))
+                    // "Put the top two cards of that player's library onto the battlefield face down": any card can be there face down.
+                    var faceDown = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && change.States?.Contains("FaceDown") == true;
+                    if (zone == Zone.Battlefield && !faceDown && !obj.Card.IsPermanentCard && !(change.States?.Contains("Transformed") == true && obj.Card.Back is { IsPermanentCard: true }))
                         continue;
                     // ("Under their owners' control": each its own owner's. "Return the exiled card to the battlefield under its owner's
                     // control": the card's, not the source's - an unbound "its" is the card moving.)
@@ -2383,7 +2401,7 @@ public static class Interpreter
                         attachTo = game.ChooseHost(each, [obj with { Controller = under ?? obj.Controller }], ctx, under) is [var mine, ..] ? mine : null;
                     // 303.4f: an aura put onto the battlefield without being cast goes onto something it could enchant: the host
                     // the effect names, else one its controller chooses (Game.ChooseEnteringHost). With none, it stays where it is.
-                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.Card.IsAura && !obj.FaceDown && change.States?.Contains(Game.NonAura) != true)
+                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.Card.IsAura && !obj.FaceDown && !faceDown && change.States?.Contains(Game.NonAura) != true)
                     {
                         if (attachTo is null && onto is null)
                             (attachTo, attachToPlayer) = game.ChooseEnteringHost(obj, under ?? obj.Controller);
@@ -2410,7 +2428,10 @@ public static class Interpreter
                     var turnedFirst = enterTransformed && arriving && game.Transform(id, toBack: true);
                     // "Return those cards to the battlefield … If a land enters this way, it enters tapped" (Silver Surfer, Cosmic Voyager).
                     var tappedHere = change.Tapped || change.States?.Contains("LandsTapped") == true && obj.Card.IsLand;
-                    game.MoveToZone(id, zone, under, tappedHere, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
+                    if (faceDown)
+                        game.EnterFaceDown(id, under ?? ctx.Controller, tappedHere);
+                    else
+                        game.MoveToZone(id, zone, under, tappedHere, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
                     // It enters as its back face: a planeswalker there with that face's loyalty.
                     if (enterTransformed && (turnedFirst || game.Transform(id, toBack: true))
                         && arriving && game.State.Object(id) is { Zone: Zone.Battlefield, Card: { IsPlaneswalker: true, Loyalty: { } loyalty } } turned && turned.CountersOf("loyalty") == 0)
@@ -3578,6 +3599,7 @@ public static class Interpreter
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
                 var total = rolls.Take(count).Sum();
+                game.LastDice = [.. rolls.Take(count)];
                 // "Roll two d8 and choose one result. Draw cards equal to that result. Then … the other result": the roller keeps
                 // one of the dice as the result; the rest is "the other result".
                 if (roll.ChooseOne && count > 1)
@@ -5824,7 +5846,8 @@ public static class Interpreter
         if (nodes.Any(n => n is Self))
             return null;
         var bound = nodes.OfType<Reference>().Where(r => r.Binding is not null).ToList();
-        if (bound.Count == 0 || !bound.All(r => ctx.Bindings?.TryGetValue(r.Binding, out var held) == true && held is [{ IsObject: true } only] && only.Object == target))
+        // (Among several, each is judged for itself: "they're 2/2 Cyberman artifact creatures", each while it's face down.)
+        if (bound.Count == 0 || !bound.All(r => Resolver.Objects(r, ctx).Contains(target)))
             return null;
         return (Condition)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(condition, n => n is Reference { Binding: not null } ? new Self() : n);
     }

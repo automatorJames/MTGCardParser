@@ -27,7 +27,7 @@ public sealed partial class Game
             var mine = item.Targets.Skip(at).Take(counts[i]).ToImmutableList();
             if (mine.Count > 0)
             {
-                var candidates = TargetSlots.Candidates(slots[i], this, item.Controller, item.Source, item.X, chosenSoFar, item.Subject, item.Amount ?? 0).ToHashSet();
+                var candidates = TargetSlots.Candidates(slots[i], this, item.Controller, item.Source, item.X, chosenSoFar, item.Subject, item.Amount ?? 0, item.Bindings).ToHashSet();
                 for (var j = 0; j < mine.Count; j++)
                     if (!candidates.Contains(mine[j]))
                         legal[at + j] = false;

@@ -422,6 +422,8 @@ public static class Triggers
                 yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Bound: matched.Bound, Amount: matched.Amount)
                 {
                     Group = delayed.Repeats && together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
+                    // "When you next cast a spell with {x} in its mana cost this turn, … gain half x life": the x of that spell.
+                    X = delayed.When is SpellCastEvent && evt is SpellCast { Item.Spell: { } castX } && after.Object(castX) is { Card.ManaCost.X: > 0 } withX ? withX.XPaid : null,
                     // "When you next … activate a loyalty ability this turn, copy that … ability": the ability that set it off.
                     Activated = matched.Activated,
                 };

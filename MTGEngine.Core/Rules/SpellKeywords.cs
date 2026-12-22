@@ -35,6 +35,30 @@ public sealed partial class Game
                 && Filters.Matches(state, filter, asSpell, source.Controller, source.Id, ctx: EffectContext.Snapshot(state, source.Controller, source.Id)))
                 foreach (var keyword in given)
                     yield return CostedFor(keyword, spell.Card);
+        foreach (var grant in state.PlayRestrictionList)
+            if (grant.Verb == NextSpellHas && grant.Player == controller && IsNextSpellOf(state, grant, asSpell))
+                foreach (var keyword in grant.Keywords)
+                    yield return CostedFor(keyword, spell.Card);
+    }
+
+    /// <summary>What a permission given says when it is keywords for the next spell cast: "the next spell you cast this turn has convoke".</summary>
+    public const string NextSpellHas = "NextSpellHas";
+
+    /// <summary>Whether <paramref name="spell"/> is the first spell of the kind <paramref name="grant"/> names cast since it was given, or would be if cast now.</summary>
+    static bool IsNextSpellOf(GameState state, PlayRestriction grant, GameObject spell)
+    {
+        bool Fits(GameObject candidate) => grant.What is not ObjectSelector { Filter: { } filter }
+            || Filters.Matches(state, filter, candidate, grant.Controller, grant.Source, ctx: EffectContext.Snapshot(state, grant.Controller, grant.Source));
+        if (!Fits(spell))
+            return false;
+        var events = state.ThisTurnEventList;
+        var given = events.FindLastIndex(x => x is PlayRestricted { Restriction: var made } && ReferenceEquals(made, grant));
+        if (given < 0)
+            given = events.FindLastIndex(x => x is PlayRestricted { Restriction: var made } && made == grant);
+        var casts = events.Skip(given + 1).OfType<SpellCast>().Where(x => x.Item.Controller == grant.Player).Select(x => x.Item.Spell).ToList();
+        // One already cast is judged by the spells before it, one about to be by all of them.
+        var before = casts.LastIndexOf(spell.Id) is var own and >= 0 ? casts.Take(own) : casts;
+        return !before.Any(id => id is { } earlier && (state.Object(earlier) ?? state.LastKnownOf(earlier)) is { } cast && Fits(AsCast(cast, grant.Player)));
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, System.Collections.Concurrent.ConcurrentDictionary<string, KeywordInstance>> _costed = new();

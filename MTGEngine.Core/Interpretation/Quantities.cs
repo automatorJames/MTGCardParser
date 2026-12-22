@@ -443,6 +443,9 @@ public static class Quantities
                     _ => null,
                 };
             }
+            // "Damage to that player equal to their total power": the sum over them all.
+            case CharacteristicOf { Characteristic: "TotalPower" } together:
+                return Evaluate(new TotalOf(together.Of, "Power"), ctx);
             case CharacteristicOf characteristic:
             {
                 var objects = Resolver.Objects(characteristic.Of, ctx);
@@ -644,6 +647,12 @@ public static class Quantities
                 return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
             case Special { Kind: "LastDieRoll" }:
                 return ctx.Game?.LastDieRoll ?? 0;
+            case Special { Kind: "EvenDieRolls" }:
+                return ctx.Game?.LastDice.Count(x => x % 2 == 0) ?? 0;
+            case Special { Kind: "OddDieRolls" }:
+                return ctx.Game?.LastDice.Count(x => x % 2 != 0) ?? 0;
+            case Special { Kind: "SixesRolled" }:
+                return ctx.Game?.LastDice.Count(x => x == 6) ?? 0;
             case Special { Kind: "OtherDieRoll" }:
                 return ctx.Game?.OtherDieRoll ?? 0;
             case Special { Kind: "CardTypesSharedWithExiled" }:
@@ -1202,6 +1211,9 @@ public static class Conditions
                 // "If it's white" about the equipped creature when nothing is equipped: it isn't.
                 if (objects.Count == 0)
                     return aspect.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached } or Reference ? aspect.Negated : null;
+                // "For as long as it's face down": the card's own state, read without its characteristics, which may hang on this.
+                if (aspect.Aspects is [{ Value: "FaceDown" or "FaceUp" } face])
+                    return objects.All(x => x.FaceDown == (face.Value == "FaceDown")) != aspect.Negated;
                 if (aspect.Aspects is [{ Vocabulary: "ColorRelation", Value: "SameColors" }])
                 {
                     var firstColors = Characteristics.Of(state, objects[0]).Colors;

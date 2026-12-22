@@ -132,6 +132,8 @@ public sealed partial class Game
 
     /// <summary>The last die roll's result, for a die's table of results.</summary>
     public int LastDieRoll { get; set; }
+    /// <summary>Each die of the last roll by itself, those ignored left out: "for each even result", "if you rolled 6 exactly seven times".</summary>
+    public ImmutableList<int> LastDice { get; set; } = [];
     /// <summary>"Roll two d6 and choose one result": the die not chosen, for "the other result".</summary>
     public int OtherDieRoll { get; set; }
     public Dictionary<string, int> Skips { get; } = new();
@@ -3215,12 +3217,13 @@ public sealed partial class Game
     /// a <paramref name="cancelable"/> choice (a spell they're casting or an ability they're activating): nothing has
     /// happened yet at that point (601.2c comes before any cost is paid), so the cast or activation just doesn't happen.
     /// </summary>
-    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null, bool flagbearers = false, bool cancelable = false)
+    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null, bool flagbearers = false, bool cancelable = false,
+        ImmutableDictionary<string, ImmutableList<TargetRef>> bound = null)
     {
         _targetingCancelled = false;
         try
         {
-            return ChooseTargetsAsked(slots, player, source, x, about, amount, xChosen, judgedBy, allowed, flagbearers, cancelable);
+            return ChooseTargetsAsked(slots, player, source, x, about, amount, xChosen, judgedBy, allowed, flagbearers, cancelable, bound);
         }
         catch (TargetingCancelled)
         {
@@ -3230,7 +3233,7 @@ public sealed partial class Game
         }
     }
 
-    ImmutableList<TargetRef> ChooseTargetsAsked(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x, TargetRef? about, int amount, bool xChosen, PlayerId? judgedBy, Func<TargetRef, bool> allowed, bool flagbearers, bool cancelable)
+    ImmutableList<TargetRef> ChooseTargetsAsked(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x, TargetRef? about, int amount, bool xChosen, PlayerId? judgedBy, Func<TargetRef, bool> allowed, bool flagbearers, bool cancelable, ImmutableDictionary<string, ImmutableList<TargetRef>> bound)
     {
         // Only the player whose spell or ability it is may back out (not an opponent choosing its targets for them).
         DecisionResponse Ask(ChooseTargets asked)
@@ -3274,7 +3277,7 @@ public sealed partial class Game
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can unless the spell says "any other target" (Arc Trail).
             var mode = ModeOf(each);
             var taken = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") == mode).SelectMany(c => c.Value).ToHashSet();
-            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer && slot.Selector is not ObjectSelector { Other: true } || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
+            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount, bound).Where(c => (c.IsPlayer && slot.Selector is not ObjectSelector { Other: true } || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
             // Flagbearer rule: while an opponent is choosing targets for a spell or ability they control, they must choose at least one Flagbearer if able.
             if (flagbearers && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } chosenFlag && chosenFlag.Controller != judge && Characteristics.Of(State, chosenFlag).Cant("MustBeTargetedByOpponentsIfAble")))
             {
@@ -3291,7 +3294,7 @@ public sealed partial class Game
             // And the target before it is one that leaves such a target to choose.
             if (slots.Skip(slots.IndexOf(each) + 1).FirstOrDefault(s => s.Selector is ObjectSelector { Filter.With: { } later } && later.OfType<SharedController>().Any(c => c.Which == "WithEarlier")) is { } partner)
             {
-                var partners = TargetSlots.Candidates(partner, this, judge, source, x, chosenSoFar, about, amount).Where(c => c.IsObject).ToList();
+                var partners = TargetSlots.Candidates(partner, this, judge, source, x, chosenSoFar, about, amount, bound).Where(c => c.IsObject).ToList();
                 candidates = candidates.Where(c => c.IsObject && partners.Any(p => !p.Equals(c) && State.Object(p.Object.Value)?.Controller == State.Object(c.Object.Value)?.Controller)).ToImmutableList();
             }
             // "Two target creatures controlled by the same opponent": none of the chooser's own.
@@ -4709,7 +4712,7 @@ public sealed partial class Game
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
                 var paidX = TriggerX(trigger);
-                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: paidX > 0);
+                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: paidX > 0, bound: bindings);
                 if (targets is null)
                     continue;
                 var targetCounts = _lastTargetCounts;
