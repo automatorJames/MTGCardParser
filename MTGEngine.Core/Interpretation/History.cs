@@ -111,7 +111,8 @@ public static class History
         if (happened is { Span: "ThisWay", Event: PlayerAction thisWay })
         {
             if (thisWay.Action == "SearchedLibrary")
-                return ctx.Game?.SearchedThisWay;
+                // "Each player who searched their library this way": that player did (one who declined the search doesn't shuffle).
+                return thisWay.Player is Reference { Text: "who" } && ctx.Subject is { Player: { } asked } ? ctx.Game?.SearchersThisWay.Contains(asked) : ctx.Game?.SearchedThisWay;
             var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
             // "Each player who sacrificed a plains this way": what it was as it was sacrificed (a forest that was a plains then).
             if (thisWay.Action is "Sacrifice" or "Sacrificed")

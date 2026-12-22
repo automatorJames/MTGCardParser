@@ -1,10 +1,10 @@
 # Next steps: from provisional coverage to a trained opponent
 
-The overall plan, drafted 2026-12-22 for the user's review. Every card in scope is executable (31,800 of 31,938), but
+The overall plan, drafted 2026-12-22 for the user's review. Every card in scope is executable (31,877 of 31,938), but
 "executable" isn't "right": units 71–73 alone corrected about 45 cards that already counted as done. This file sets
 the order of what follows. Each phase keeps its own manual; this one only says what comes next, why, and when it's done.
 
-**Status:** the order is agreed (2026-12-22). Phase 0 is next.
+**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is next.
 
 ## What we have, measured on 2026-12-22
 
@@ -78,7 +78,7 @@ spread its mistake to its siblings.
 
 **The bot is last.** A model trains on whatever the engine does, bugs included, and would need retraining.
 
-## Phase 0: agreed scope
+## Phase 0: agreed scope (done, coverage unit 75)
 
 The user agreed on 2026-12-22:
 1. Tempt with Discovery, Tempt with Mayhem, Fortunate Few and Explosion of Riches count as two-player cards ("each other

@@ -118,6 +118,9 @@ public sealed partial class Game
     /// <summary>Whether the last library search an effect offered happened, for "if you search your library this way".</summary>
     public bool SearchedThisWay { get; set; }
 
+    /// <summary>Who has searched a library while the spell or ability being resolved has been, for "each player who searched their library this way".</summary>
+    internal ImmutableHashSet<PlayerId> SearchersThisWay { get; set; } = [];
+
     /// <summary>Whether the last coin flip was won, for "if you win the flip".</summary>
     public bool WonLastFlip { get; set; }
 
@@ -4046,7 +4049,9 @@ public sealed partial class Game
     void ResolveTop()
     {
         var outer = _resolvingItem;
+        var searchers = SearchersThisWay;
         _resolvingItem = State.Stack[^1].Id;
+        SearchersThisWay = [];
         try
         {
             ResolveTopItem();
@@ -4054,6 +4059,7 @@ public sealed partial class Game
         finally
         {
             _resolvingItem = outer;
+            SearchersThisWay = searchers;
         }
     }
 

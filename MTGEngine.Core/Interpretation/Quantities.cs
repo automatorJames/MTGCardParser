@@ -961,6 +961,19 @@ public static class Quantities
 /// <summary>Conditions as true or false in the game now; null when the engine can't evaluate one.</summary>
 public static class Conditions
 {
+    /// <summary>How many of the counters "if it had one or more … counters on it" asks about what it's about had, as it last was on the battlefield if it has left.</summary>
+    internal static int CountersHad(HasCountersCondition had, EffectContext ctx)
+    {
+        var state = ctx.State;
+        var holders = Resolver.Targets(had.Holder, ctx);
+        // (A token that died has ceased to exist.)
+        if (holders.Count == 0 && had.Holder is Self && ctx.Source is { } ceased)
+            holders = [TargetRef.Of(ceased)];
+        return holders.Where(x => x.IsObject).Select(x => x.Object.Value)
+            .Select(id => state.Object(id) is { Zone: Zone.Battlefield } still ? still : state.LastKnownOf(id) ?? state.Object(id))
+            .Sum(x => x is null ? 0 : had.Counters.Kind is { } kind ? x.CountersOf(kind) : x.CounterMap.Values.Sum());
+    }
+
     static readonly string[] _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
 
     /// <summary>The most of <paramref name="objects"/> that have one color, card type, creature type or name in common.</summary>

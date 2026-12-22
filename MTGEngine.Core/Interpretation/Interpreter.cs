@@ -721,6 +721,11 @@ public static class Interpreter
                 // Skinripper): "that much" is how many.
                 if (holds.Value && conditional.If is Happened { Event: PlayerAction } && game.LastHappenedCount is { } happened)
                     ctx = ctx with { LastAmount = happened };
+                // "If it had one or more -1/-1 counters on it, its owner draws that many cards" (Oft-Nabbed Goat), "if that artifact
+                // had counters on it, put that many …" (Dismantle): how many it had.
+                if (holds.Value && conditional.If is HasCountersCondition { Tense: "Had", Negated: false } had
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(conditional.Then).Any(x => x is Special { Kind: "ThatMany" or "ThatMuch" }))
+                    ctx = ctx with { LastAmount = Conditions.CountersHad(had, ctx) };
                 // "If you gained life this turn, distribute up to that many +1/+1 counters" (Lathiel, the Bounteous Dawn): the life gained.
                 if (holds.Value && conditional.If is Happened { Event: NamedEvent { Kind: "YouGainedLife" } })
                     ctx = ctx with { LastAmount = state.Player(ctx.Controller).LifeGainedThisTurn };
@@ -5130,6 +5135,7 @@ public static class Interpreter
                 game.SearchedThisWay = searching.Count > 0;
                 foreach (var searcher in searching)
                     game.Emit(new LibrarySearched(searchedBy ?? searcher));
+                game.SearchersThisWay = game.SearchersThisWay.Union(searching.Select(x => searchedBy ?? x));
                 // "While you're searching your library, you may cast this card from your library."
                 foreach (var searcher in searching.Where(x => searchedBy is null || searchedBy == x))
                     game.CastWhileSearching(searcher);

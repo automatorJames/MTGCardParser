@@ -696,7 +696,7 @@ public static class ManaPayment
         }
 
         if (spending)
-            sources.AddRange(CostlySources(state, player, sources, purpose?.Spell?.Id));
+            sources.AddRange(CostlySources(state, player, sources, purpose));
         // What is given up for the spell another way makes none of its mana.
         if (purpose?.Held is { Count: > 0 } held)
             sources.RemoveAll(x => held.Contains(x.Id));
@@ -751,8 +751,9 @@ public static class ManaPayment
     /// are no mining counters on this land, sacrifice it" (Gemstone Mine). They count for what can be cast, and payment
     /// spends them after everything else. Costs that take other cards (discarding a hand) aren't spent for the player.
     /// </summary>
-    static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain, ObjectId? paying = null)
+    static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain, Purpose purpose = null)
     {
+        var paying = purpose?.Spell?.Id;
         // "Exile this card from your hand: add {r}" (Simian Spirit Guide): a card in hand, spent only when nothing else pays
         // (not the card being cast).
         foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
@@ -780,6 +781,10 @@ public static class ManaPayment
             for (var index = 0; index < traits.Abilities.Count; index++)
             {
                 if (traits.Abilities[index] is not ActivatedAbility ability)
+                    continue;
+                // "{t}, sacrifice this artifact: add three mana … spend this mana only to cast your commander" (Jeweled Lotus), "remove
+                // a +1/+1 counter …: add {c}{c}. spend this mana only to activate abilities" (Cryptic Trilobite): not for anything else.
+                if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is StaticAbility { Effect: ManaRestriction only } && !Allows(only, purpose, state, obj))
                     continue;
                 if (!isPlain)
                 {

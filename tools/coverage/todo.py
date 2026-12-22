@@ -4,15 +4,15 @@ Usage: todo.py <rules.jsonl> <out-prefix>
 Writes <out-prefix>-A.tsv (timing: "when", "at the beginning", "as ... enters", activated and loyalty abilities),
 <out-prefix>-B.tsv ("whenever" triggers) and <out-prefix>-C.tsv (statics, spells, everything else), each row
 "card<TAB>blocked line", and prints the counts. A card is left off when every blocked line it has is excluded:
-Commander or more-than-two-player rules (the game is always two-player), Planechase, draft-matters. The 17 pinned
+rules that need more than two players (the game is always two-player), Planechase, draft-matters. The 17 pinned
 exception cards (ante, dexterity, subgame, contraptions, data gaps; HANDOFF.md "Intentional exceptions") are
 listed in PINNED, cards legal in no format in NOT_LEGAL, and Alchemy cards in ARENA_ONLY. Run interpret after lower to include closed lines the interpreter rejects.
 """
 import collections, json, re, sys
 from pathlib import Path
 
-SKIP = re.compile(r"commander|command zone|lieutenant|other than (you|defending player)\b|join forces|"
-                  r"tempting offer|player to your (right|left)|\bplaneswalk\b|planar|chaos ensues|\bdraft|^assist\b|each other player|"
+SKIP = re.compile(r"other than (you|defending player)\b|join forces|"
+                  r"player to your (right|left)|\bplaneswalk\b|planar|chaos ensues|\bdraft|^assist\b|"
                   r"attacks? a player other|player of your choice other|each opponent attacking|friend or foe|"
                   r"undercover|\bante\b", re.I)
 PINNED = {"Amulet of Quoz", "Bronze Tablet", "Contract from Below", "Darkpact", "Demonic Attorney", "Jeweled Bird",

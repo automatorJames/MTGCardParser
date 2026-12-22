@@ -78,6 +78,25 @@ public sealed class CorpusLowering
         @"^(?:commander creatures you own |(?:when|whenever) (?:your commander|you cast your commander|you attack with your commander)\b|lieutenant [—-] |when you cast this spell, copy it for each time you've cast your commander\b|when you cast this spell while you control your commander, copy this spell|.*: when you next cast .* copy it for each time you've cast your commander from the command zone this game)",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// Lines that can never do anything where no one has a commander, whatever else happens: abilities of commanders ("commanders you control have
+    /// ward {2}"), triggers on them or on a command zone that holds no card, conditions on controlling one, and activated abilities that need one to be activated
+    /// ("activate only if you control your commander", "target commander", War Room's life "equal to the number of colors in your
+    /// commanders' color identity": the rulings say it can't be paid without one). A line that still does part of what it says isn't here: Command
+    /// Beacon can be sacrificed for nothing.
+    /// </summary>
+    static readonly System.Text.RegularExpressions.Regex _nothingWithoutCommander = new(
+        @"^(?:[a-z' ]+ [—-] )?(?:(?:during your turn, )?commanders you control have |commander creatures you control (?:get|have) |commander spells you cast have |equip commander "
+        + @"|whenever a commander (?:you control|an opponent controls) |spells your opponents cast that target one or more commanders you control cost "
+        + @"|if [^,.]+ is your commander, choose a color before the game begins|as long as you control your commander, |this creature gets \S+ as long as you control a commander"
+        + @"|at the beginning of your upkeep, if (?:[^,.]+ is in the command zone|you control a commander), "
+        + @"|whe(?:n|never) this creature (?:enters|deals combat damage to a player), you may (?:put a commander you own|cast your commander) from the command zone"
+        + @"|rather than pay \{2\} for each previous time you've cast this spell from the command zone|you may cast this spell as though it had flash if it targets a commander"
+        + @"|(?:\{[^}]+\})+: put [^.:]+ onto the battlefield from the command zone|[^:]+: (?:return |choose )?target commander\b|[^:]+: [^:]+ activate only if you control your commander"
+        + @"|[^:]+, pay life equal to the number of colors in your commanders' color identity: "
+        + @"|(?:instant and sorcery spells you cast cost|when [^,.]+ enters, create|whenever [^,.]+ attacks, pirates you control get) [^.]+ for each time you've cast a commander from the command zone this game)",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>The keywords that are something done ("scry 1", "investigate") and not something a card has.</summary>
     static readonly HashSet<string> _keywordActions =
         ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture", "Discover", "ManifestDread", "TheRingTemptsYou", "TimeTravel", "BecomeTheMonarch", "TakeTheInitiative"];
@@ -329,7 +348,7 @@ public sealed class CorpusLowering
         }
         // A line that opens with Commander-only text (CommanderOnlyText) is nothing to its end: the later sentences of a background's
         // quoted ability, a trigger on your commander or a lieutenant ability, which would otherwise be read as the card's own.
-        if (line.SourceText.FormattedText is { } commanderLine && _commanderOnlyLine.IsMatch(commanderLine))
+        if (line.SourceText.FormattedText is { } commanderLine && (_commanderOnlyLine.IsMatch(commanderLine) || _nothingWithoutCommander.IsMatch(commanderLine)))
         {
             abilities = [];
             fromReminders = [];
