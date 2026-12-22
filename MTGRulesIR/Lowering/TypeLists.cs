@@ -31,7 +31,7 @@ public static class TypeLists
         {
             if (node is QualifierChoice { Conjunction: Connective.And } all && oneOf.Any(list => list.Count == all.Options.Count && all.Options.All(x => list.Any(word => Is(x, word)))))
                 return all with { Conjunction = Connective.Or };
-            if (node is not ObjectFilter { Qualifiers: { Count: > 0 } } filter)
+            if (node is not ObjectFilter filter || filter.Qualifiers is not { Count: > 0 } && filter.With?.Any(x => x is QualifierChoice) != true)
                 return node;
             foreach (var list in lists)
                 filter = AnyOf(filter, list);
@@ -46,7 +46,8 @@ public static class TypeLists
         bool Listed(Qualifier x) => !x.Negated && list.Any(word => Is(x, word));
         var asked = (filter.Qualifiers ?? []).Where(Listed).ToList();
         var choice = (filter.With ?? []).OfType<QualifierChoice>().FirstOrDefault(x => x.Options.All(Listed));
-        if (asked.Count == 0 || asked.Count == 1 && choice is null)
+        // (Only the last word may be left of the list: "cleric, rogue, warrior, wizard, and/or ally cards", Tazri, Beacon of Unity.)
+        if (choice is null ? asked.Count < 2 : asked.Count == 0 && choice.Options.Count >= list.Count)
             return filter;
         var known = asked.Concat(choice?.Options ?? []).ToList();
         // A word the reading dropped ("vampire, cleric, and/or demon spells", Master of Dark Rites) is a card type or a creature type, or the list isn't understood.
@@ -54,7 +55,7 @@ public static class TypeLists
             ?? (Enum.TryParse<CardType>(word, true, out var card) ? new Qualifier(card.ToString(), Vocabulary: nameof(CardType)) : Enum.TryParse<CreatureType>(word, true, out var type) ? new Qualifier(type.ToString(), Vocabulary: nameof(CreatureType)) : null)).ToList();
         if (options.Contains(null))
             return filter;
-        var rest = filter.Qualifiers.Except(asked).ToList();
+        var rest = (filter.Qualifiers ?? []).Except(asked).ToList();
         return filter with { Qualifiers = rest.Count == 0 ? null : rest, With = [.. (filter.With ?? []).Where(x => !ReferenceEquals(x, choice)), new QualifierChoice(options)] };
     }
 

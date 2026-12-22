@@ -132,13 +132,12 @@ public sealed class EngineRoundTwoHundredFiveTests
     public void BrightglassGearhulkFindsArtifactsAndCreaturesOfManaValueOneOrLess()
     {
         var game = Started();
-        var filter = ListedFilter(Cards.Named("Brightglass Gearhulk"));
         var thopter = Put(game, Cards.Named("Ornithopter"), 0, Zone.Library);
         var small = Put(game, Cards.Vanilla("Small", "{G}", 1, 1), 0, Zone.Library);
         var bear = Put(game, Bear(), 0, Zone.Library);
+        Put(game, Cards.Named("Brightglass Gearhulk"), 0);
+        Settle(game);
 
-        Assert.True(Fits(game, filter, thopter));
-        Assert.True(Fits(game, filter, small));
-        Assert.False(Fits(game, filter, bear));
+        Assert.Equal((Zone.Hand, Zone.Hand, Zone.Library), (game.State.Object(thopter).Zone, game.State.Object(small).Zone, game.State.Object(bear).Zone));
     }
 }

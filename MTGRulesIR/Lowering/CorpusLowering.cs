@@ -281,6 +281,8 @@ public sealed class CorpusLowering
         abilities = TypeLists.Restore(abilities, line.SourceText.FormattedText);
         // "If you control a black permanent, destroy the creature instead": the target (PassingMentions).
         abilities = PassingMentions.Restore(abilities, line.SourceText.FormattedText);
+        // "Except it's 1/1 and has toxic 1", "a card of an opponent's choice" (CopyExceptions).
+        abilities = CopyExceptions.Restore(abilities, line.SourceText.FormattedText);
         // "Equipped creature has …, is …, and can't …" (SharedHost).
         abilities = SharedHost.Restore(abilities, line.SourceText.FormattedText);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the
