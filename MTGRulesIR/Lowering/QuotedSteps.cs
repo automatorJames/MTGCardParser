@@ -1,0 +1,58 @@
+using System.Text.RegularExpressions;
+using MTGRulesIR.Model;
+
+namespace MTGRulesIR.Lowering;
+
+/// <summary>
+/// "You get an emblem with "whenever you cast an Elf spell, it gains haste until end of turn and you draw two cards"" (Tyvar Kell),
+/// "this artifact has "whenever a creature you control dies, each opponent loses 1 life and you gain 1 life"" (Relic Vial): where the
+/// quotes end the line, a step after the one that gives the quoted ability is said inside them. It had been done once, by the card,
+/// and never by the ability. (A sentence of its own inside the quotes is SelfReferenceRepair.GrantedTail's.)
+/// </summary>
+public static class QuotedSteps
+{
+    static readonly Regex _aside = new(@"\([^()]*\)");
+
+    public static List<Ability> Restore(List<Ability> abilities, string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return abilities;
+        var said = _aside.Replace(text, "").TrimEnd(' ', '.');
+        if (!said.EndsWith('"') || said.Count(x => x == '"') != 2)
+            return abilities;
+        return abilities.Select(ability =>
+        {
+            var joined = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? Joined(sequence) : node);
+            // What is left of a line that only gives an ability is what such a line always is.
+            return joined is EffectLine { Effect: GrantAbility { } grant } && !ReferenceEquals(joined, ability) ? new StaticAbility(grant) : joined;
+        }).ToList();
+    }
+
+    static Effect Joined(Sequence sequence)
+    {
+        var at = sequence.Steps.ToList().FindLastIndex(x => Given(x) is not null);
+        if (at < 0 || at == sequence.Steps.Count - 1)
+            return sequence;
+        var given = Given(sequence.Steps[at]);
+        var rest = sequence.Steps.Skip(at + 1).ToList();
+        Effect With(Effect first) => new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. rest]);
+        Ability whole = given switch
+        {
+            TriggeredAbility triggered => triggered with { Effect = With(triggered.Effect) },
+            ActivatedAbility activated => activated with { Effect = With(activated.Effect) },
+            LoyaltyAbility loyalty => loyalty with { Effect = With(loyalty.Effect) },
+            _ => null,
+        };
+        var host = (Effect)SelfReferenceRepair.Rewrite(sequence.Steps[at], node => ReferenceEquals(node, given) ? whole : node);
+        return at == 0 ? host : new Sequence([.. sequence.Steps.Take(at), host]);
+    }
+
+    /// <summary>The ability in quotes that a step gives: to permanents, for a time, or as an emblem's.</summary>
+    static Ability Given(Effect step) => step switch
+    {
+        GrantAbility { Ability: TriggeredAbility or ActivatedAbility or LoyaltyAbility } grant => grant.Ability,
+        CreateEmblem { Ability: TriggeredAbility or ActivatedAbility } emblem => emblem.Ability,
+        Lasting { Effect: { } inner } => Given(inner),
+        _ => null,
+    };
+}

@@ -141,7 +141,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 9,396 at the last one, in shards
+   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 9,412 at the last one, in shards
      side by side), or `tests.sh ir` when `MTGRulesIR` changed (adds the 203 of MTGRulesIR.Tests).
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.

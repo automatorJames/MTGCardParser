@@ -639,6 +639,9 @@ public static class Resolver
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));
+            // "Return that card to the battlefield. If you do, return the other cards exiled this way": the ones still in exile.
+            else if (named is not null && filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && filter.Qualifiers.Any(q => q.Quality == "ExiledThisWay"))
+                affected = affected.Where(id => ctx.State.Object(id)?.Zone == Zone.Exile).ToList();
             // "For each card exiled from their hand this way" (Unmoored Ego, Lost Legacy): of those affected, the ones that came
             // from the zone named, where they've since left it.
             if (filter.Zone is { Zone: { } fromName } && Enum.TryParse<Zone>(fromName, out var fromZone))
@@ -694,11 +697,16 @@ public static class Resolver
         // where they went, but whose they are still counts.
         if (filter.Zone?.Owner is { } owner && !Players(owner, ctx).Contains(obj.Owner))
             return false;
+        // "Return that card to the battlefield. If you do, return the other cards exiled this way" (Flickerform, exiled with it):
+        // other than the card just named (which PoolOf leaves out), and not other than the source.
+        var otherThanNamed = filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) == true
+            && filter.Qualifiers?.Any(q => q is { Vocabulary: "AffectedThisWay", Quality: "ExiledThisWay" or "RevealedThisWay", Negated: false }) == true;
         var rest = filter with
         {
             Zone = null,
             Kinds = filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true ? null : filter.Kinds,
-            Qualifiers = filter.Qualifiers?.Where(q => q.Vocabulary is not ("LeftoverCards" or "AffectedThisWay" or "DamageHistory" or "ThisWayAction" or "Position" or "FromAmongCards")).ToList(),
+            Qualifiers = filter.Qualifiers?.Where(q => q.Vocabulary is not ("LeftoverCards" or "AffectedThisWay" or "DamageHistory" or "ThisWayAction" or "Position" or "FromAmongCards")
+                && !(otherThanNamed && q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) })).ToList(),
             // "Cards discarded this way": the pool is what that step affected, so the "this way" predicate is already met.
             With = filter.With?.Where(p => p is not (Related { Relation: Relation.Among } or Satisfying { Condition: Happened { Span: "ThisWay", Event: ObjectEvent { Subject: null } } })).ToList(),
         };

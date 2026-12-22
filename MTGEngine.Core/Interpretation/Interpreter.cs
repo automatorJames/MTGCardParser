@@ -608,7 +608,8 @@ public static class Interpreter
                     // card(s) the chooser just looked at so the yes/no prompt tells them what they saw. The log every player
                     // reads names only those everyone has seen (Azcanta, the Sunken Ruin: the three left unrevealed stay hidden).
                     var logged = asked;
-                    if (ctx.Last is { Count: > 0 } looked
+                    // (A question that names its card type among many revealed doesn't list them all: Atraxa, Grand Unifier.)
+                    if (PerTypeAmong(optional) is null && ctx.Last is { Count: > 0 } looked
                         && MTGRulesIR.Lowering.NodeWalker.Nodes(optional.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Reference)
                         && looked.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value))
                             // (And a card just exiled: Chandra, Torch of Defiance's "exile the top card of your library. You may cast
@@ -653,7 +654,9 @@ public static class Interpreter
                     else if (optional.Effect is ChangeZone)
                         ctx = ctx with { Affected = [] };
                     // "If they don't, they lose 3 life": the one who declined.
-                    return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
+                    // ("You may pay {3}{b}. If you don't, return that card" (Koya, Death from Above): declining it yourself, "that card"
+                    // is still what it was.)
+                    return optional.Chooser is null or PlayerSelector { Kind: PlayerKind.You } ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
                 }
                 // "If you do": saying yes to something that then does nothing (no land in hand to put) isn't doing it.
                 var before = game.Log.Count;
@@ -5091,6 +5094,11 @@ public static class Interpreter
                 // … and the binding that named them names all of them then too; an effect naming two bindings ("destroy the other
                 // creature …, put a +1/+1 counter on the first creature") keeps each.
                 var carried = bound is { Count: > 1 } || named.Count > 1 ? named.Where(b => ctx.Binds.TryGetValue(b, out var held) && held.Count > 0).ToImmutableDictionary(b => b, b => ctx.Binds[b]) : null;
+                // "At the beginning of the next end step, return that card …. If you do, return the other cards exiled this way"
+                // (Flickerform): what was done this way before the trigger was set up.
+                foreach (var way in MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<Qualifier>().Where(x => x is { Vocabulary: "AffectedThisWay", Negated: false }).Select(x => ThisWayKey(x.Quality)).Distinct())
+                    if (ctx.Binds.TryGetValue(way, out var doneThisWay) && doneThisWay.Count > 0)
+                        carried = (carried ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(way, doneThisWay);
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat,
                     Bindings: carried is { Count: > 0 } ? carried : null)));
                 return ctx;

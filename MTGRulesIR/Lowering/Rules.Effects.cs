@@ -122,6 +122,8 @@ public sealed partial class Lowerer
             {
                 PlayerSelector { Kind: PlayerKind.You } => null,
                 PlayerSelector or Reference => ctx.Subject,
+                // "You and that player each create an x/x green treefolk creature token" (Sylvan Offering): both, where only you did.
+                Union { Members: var makers } when makers.All(x => x is PlayerSelector or Reference) => ctx.Subject,
                 // "Each opponent who voted for a choice you voted for creates a treasure token": players picked out by what they did.
                 ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } => ctx.Subject,
                 _ => null,

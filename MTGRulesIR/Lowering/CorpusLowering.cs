@@ -278,6 +278,8 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
+        // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps).
+        abilities = QuotedSteps.Restore(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GranterSelf(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.ThatPlayerAdds(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.UnlessTheyPay(abilities, line.SourceText.FormattedText);
@@ -332,6 +334,8 @@ public sealed class CorpusLowering
         abilities = WhatWasMade.Restore(abilities, line.SourceText.FormattedText);
         // "They put it onto the battlefield", "its controller reveals …, puts that card onto the battlefield": them, not you (TheyPut).
         abilities = TheyPut.Restore(abilities, line.SourceText.FormattedText);
+        // "Flip a coin at end of combat. If you lose the flip, …": asked when the coin is flipped (AskedLater).
+        abilities = AskedLater.Restore(abilities, line.SourceText.FormattedText);
         // "That creature" tied to an artifact, "it" tied to a player (ReferenceKinds).
         abilities = ReferenceKinds.Restore(abilities);
         // "This effect reduces only the amount of colored mana you pay" (ReductionLimits).

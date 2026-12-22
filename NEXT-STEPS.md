@@ -4,7 +4,7 @@ The overall plan, drafted 2026-12-22 for the user's review. Every card in scope 
 "executable" isn't "right": units 71–73 alone corrected about 45 cards that already counted as done. This file sets
 the order of what follows. Each phase keeps its own manual; this one only says what comes next, why, and when it's done.
 
-**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is under way (4,753 overridden lines left).
+**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is under way (4,745 overridden lines left).
 
 ## What we have, measured on 2026-12-22
 
@@ -112,7 +112,7 @@ checks earn their cost before they run on everything.
   gives 13 findings on the corrected ones. Cheap, but a small net.
 - `tools/validate/twins.py` (check 2, same wording): 399 of 3,806 shared wordings are lowered in more than one way, mostly harmless.
 - Override against grammar (check 2) finds the most. Read as families, the differences showed general faults, now fixed as lowering rules
-  (`WhatWasMade`, `TheyPut`, `WheneverThisTurn`, `WhatItAttacks`, `ReferenceKinds` and `ReductionLimits`). They made 141 overrides unnecessary and corrected cards that had none
+  (`WhatWasMade`, `TheyPut`, `WheneverThisTurn`, `WhatItAttacks`, `ReferenceKinds`, `ReductionLimits`, `QuotedSteps` and `AskedLater`). They made 149 overrides unnecessary and corrected cards that had none
   and counted as playable. The overrides are the answer key: write a rule, lower the overridden lines without their overrides, and
   see whether each comes nearer. No line that matched its override may stop matching.
 - Before an override is retired, compare each reference's wording and antecedent too, not only its binding: the engine reads both, and Slab Hammer

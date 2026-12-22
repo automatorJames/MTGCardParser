@@ -799,4 +799,200 @@ public sealed class ValidatorFindingsTests
         Assert.Equal(4, Power(game, fighter));
         Assert.Equal(attached ? fighter : null, game.State.Object(sword).AttachedTo);
     }
+
+    /// <summary>"An emblem with 'whenever you cast an Elf spell, … and you draw two cards'": two for each spell, none for the emblem.</summary>
+    [Theory]
+    [InlineData("Tyvar Kell", "Elf", 20)]
+    [InlineData("Ral, Izzet Viceroy", "Lightning Bolt", 6)]
+    public void The_emblem_draws_two_cards_for_each_spell(string walker, string spell, int life)
+    {
+        var game = Start(new Eager(face: true));
+        var planeswalker = Put(game, Cards.Named(walker), P0);
+        game.Emit(new CountersChanged(planeswalker, "loyalty", 9));
+        EmptyHand(game, P0);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Last(x => x.Source == planeswalker), P0);
+        Settle(game);
+        Assert.Equal(0, Hand(game));
+        for (var i = 1; i <= 2; i++)
+        {
+            Play(game, Put(game, spell == "Elf" ? Creature($"Elf {i}", 1, 1, "Elf") : Cards.Named(spell), P0, Zone.Hand));
+            Assert.Equal(2 * i, Hand(game));
+        }
+        Assert.Equal(life, Life(game, P1));
+    }
+
+    /// <summary>"Until end of turn, it gains '…, remove a shield counter from it. If you do, draw a card'": the creature's to do, when it hits.</summary>
+    [Fact]
+    public void Family_s_favor_draws_when_the_creature_hits()
+    {
+        var game = Start(new Eager());
+        var bear = Put(game, Bear, P0);
+        Put(game, Cards.Named("Family's Favor"), P0);
+        EmptyHand(game, P0);
+        Attack(game, bear);
+        Assert.Equal((1, 0), (Counters(game, bear, "shield"), Hand(game)));
+        Hit(game, bear, P1, 2);
+        Assert.Equal((0, 1), (Counters(game, bear, "shield"), Hand(game)));
+    }
+
+    /// <summary>"Choose an opponent. You and that player each create …": both of you, and not only you.</summary>
+    [Fact]
+    public void An_offering_gives_the_opponent_tokens_too()
+    {
+        var game = Start(new Eager());
+        Spell(game, "Benevolent Offering", (Color.White, 4));
+        Assert.Equal((3, 3), (Tokens(game, P0, "Spirit"), Tokens(game, P1, "Spirit")));
+    }
+
+    static int Tokens(Game game, PlayerId player, string type) => game.State.Battlefield.Count(x => x.IsToken && x.Controller == player && x.Card.Subtypes.Contains(type));
+
+    /// <summary>Plays <paramref name="game"/>'s setup over until the coin lands as wanted (it is the game's own dice).</summary>
+    static void Flipped(bool won, Action<Game> play, Action<Game> check)
+    {
+        for (var seed = 0; seed < 64; seed++)
+        {
+            var game = Game.Start([Cards.DeckOf("A", (Cards.Basic("Forest"), 40)), Cards.DeckOf("B", (Cards.Basic("Plains"), 40))], [new Eager(), new Eager()], seed: seed, handSize: 0, shuffle: false);
+            game.Emit(new TurnBegan(1, P0));
+            game.Emit(new StepBegan(Step.Main1, P0));
+            play(game);
+            if (game.WonLastFlip != won)
+                continue;
+            check(game);
+            return;
+        }
+        Assert.Fail("the coin never landed that way");
+    }
+
+    static bool HasFlipped(Game game) => game.Log.OfType<MTGEngine.Core.ChoiceMade>().Any(x => x.Prompt == "flip");
+
+    /// <summary>"Flip a coin at the beginning of the next end step. If you lose the flip, sacrifice that creature": nothing before the flip.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Goblin_kites_asks_when_the_coin_is_flipped(bool won)
+    {
+        var bear = default(ObjectId);
+        Flipped(won, game =>
+        {
+            var kites = Put(game, Cards.Named("Goblin Kites"), P0);
+            bear = Put(game, Bear, P0);
+            Mana(game, (Color.Red, 1));
+            Activate(game, kites);
+            Assert.False(HasFlipped(game));
+            Assert.Equal(Zone.Battlefield, game.State.Object(bear).Zone);
+            To(game, Step.End, P0);
+        }, game => Assert.Equal(won ? Zone.Battlefield : Zone.Graveyard, game.State.Object(bear).Zone));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fickle_efreet_asks_when_the_coin_is_flipped(bool won)
+    {
+        var efreet = default(ObjectId);
+        Flipped(won, game =>
+        {
+            efreet = Put(game, Cards.Named("Fickle Efreet"), P0);
+            Attack(game, efreet);
+            Assert.False(HasFlipped(game));
+            Assert.Equal(P0, game.State.Object(efreet).Controller);
+            To(game, Step.EndCombat, P0);
+        }, game => Assert.Equal(won ? P0 : P1, game.State.Object(efreet).Controller));
+    }
+
+    /// <summary>"If you win the flip, exile this permanent and return it … at the beginning of the next end step": gone until then.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Frenetic_sliver_is_exiled_at_once(bool won)
+    {
+        var sliver = default(ObjectId);
+        Flipped(won, game =>
+        {
+            sliver = Put(game, Cards.Named("Frenetic Sliver"), P0);
+            Activate(game, sliver);
+        }, game =>
+        {
+            Assert.Equal(won ? Zone.Exile : Zone.Graveyard, game.State.Object(sliver).Zone);
+            To(game, Step.End, P0);
+            Assert.Equal(won ? 1 : 0, game.State.Battlefield.Count(x => x.Card.Name == "Frenetic Sliver"));
+        });
+    }
+
+    /// <summary>"That creature's controller sacrifices it at end of combat. If the player does, they create …": they, and then.</summary>
+    [Fact]
+    public void Basalt_golem_gives_the_blocker_s_controller_a_wall()
+    {
+        var game = Start(new Eager());
+        var golem = Put(game, Cards.Named("Basalt Golem"), P0);
+        var blocker = Put(game, Bear, P1);
+        Attack(game, golem);
+        game.Emit(new BlockersDeclared(P1, [(blocker, golem)]));
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, 0, 0), (game.State.Object(blocker).Zone, Tokens(game, P0, "Wall"), Tokens(game, P1, "Wall")));
+        To(game, Step.EndCombat, P0);
+        Assert.Equal((Zone.Graveyard, 0, 1), (game.State.Object(blocker).Zone, Tokens(game, P0, "Wall"), Tokens(game, P1, "Wall")));
+    }
+
+    /// <summary>"At the beginning of the next end step, sacrifice that creature. If you do, return this card to the battlefield."</summary>
+    [Fact]
+    public void Shifty_doppelganger_returns_when_the_creature_is_sacrificed()
+    {
+        var game = Start(new Eager());
+        EmptyHand(game, P0);
+        var shifty = Put(game, Cards.Named("Shifty Doppelganger"), P0);
+        var bear = Put(game, Bear, P0, Zone.Hand);
+        Mana(game, (Color.Blue, 4));
+        Activate(game, shifty);
+        Assert.Equal((1, 0), (On(game, P0, "Test Bear"), On(game, P0, "Shifty Doppelganger")));
+        To(game, Step.End, P0);
+        Assert.Equal((0, 1), (On(game, P0, "Test Bear"), On(game, P0, "Shifty Doppelganger")));
+    }
+
+    /// <summary>"Exile up to one other target creature. At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card."</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Koya_returns_the_creature_only_if_you_don_t_pay(bool pay)
+    {
+        var game = Start(new Eager(yes: pay));
+        Put(game, Bear, P1);
+        Enter(game, "Koya, Death from Above");
+        Assert.Equal(0, On(game, P1, "Test Bear"));
+        game.Emit(new StepBegan(Step.End, P0));
+        Mana(game, (Color.Black, 4));
+        Settle(game);
+        Assert.Equal(pay ? 0 : 1, On(game, P1, "Test Bear"));
+    }
+
+    /// <summary>"At the beginning of the next end step, return that card …. If you do, return the other cards exiled this way … attached to that creature."</summary>
+    [Fact]
+    public void Flickerform_returns_the_creature_with_its_auras()
+    {
+        var game = Start(new Eager());
+        var bear = Put(game, Bear, P0);
+        var form = Put(game, Cards.Named("Flickerform"), P0);
+        game.Emit(new Attached(form, bear));
+        Mana(game, (Color.White, 4));
+        Activate(game, form);
+        Assert.Equal((0, 0), (On(game, P0, "Test Bear"), On(game, P0, "Flickerform")));
+        To(game, Step.End, P0);
+        Assert.Equal((1, 1), (On(game, P0, "Test Bear"), On(game, P0, "Flickerform")));
+        Assert.Equal(game.State.Battlefield.Single(x => x.Card.Name == "Test Bear").Id, game.State.Battlefield.Single(x => x.Card.Name == "Flickerform").AttachedTo);
+    }
+
+    /// <summary>"Doubt — At the beginning of your end step, you may return a nonland permanent you own to your hand. If you do, draw a card."</summary>
+    [Fact]
+    public void Phenomenon_investigators_in_doubt_draws_at_the_end_step()
+    {
+        var game = Start(new Eager(option: 1));
+        EmptyHand(game, P0);
+        Enter(game, "Phenomenon Investigators");
+        Assert.Equal(0, Hand(game));
+        To(game, Step.End, P0);
+        Assert.Equal(2, Hand(game));
+    }
+
+    static int On(Game game, PlayerId player, string name) => game.State.Battlefield.Count(x => x.Controller == player && x.Card.Name == name);
 }
