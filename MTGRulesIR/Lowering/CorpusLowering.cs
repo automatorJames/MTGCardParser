@@ -307,6 +307,8 @@ public sealed class CorpusLowering
                     : node)).ToList();
         // "A token with '… . If you can't, …'": the quote's later sentences go on the token's ability (TokenAbilities.RestoreTail).
         abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);
+        // "Create a token. Put a +1/+1 counter on it": the token, not this card, which the rest of the line never names (ItIsTheOther).
+        abilities = ItIsTheOther.Restore(abilities, line.SourceText.FormattedText, document.Name);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.

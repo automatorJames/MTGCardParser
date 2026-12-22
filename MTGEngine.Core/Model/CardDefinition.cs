@@ -35,7 +35,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(PreventionRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
             .Select(TargetForEachPlayer)
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)

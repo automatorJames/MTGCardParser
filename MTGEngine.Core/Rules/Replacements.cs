@@ -193,10 +193,10 @@ public sealed partial class Game
             if (damage.RedirectTo is not null && rule is null && redirectTo.Count == 0)
                 return true;
             Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, damage.Amount, damage.CombatOnly, to, toSelector,
-                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, damage.Then,
+                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, Held(damage.Then, ctx, out var held),
                 redirectTo, damage.AllBut, rule, damage.Optional, Half: damage.Half,
                 // "The next time target creature would deal combat damage to one or more players this combat": gone as the combat ends.
-                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" }, KeepDamage: damage.KeepDamage)));
+                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" }, KeepDamage: damage.KeepDamage) { Held = held }));
             return true;
         }
 

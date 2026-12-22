@@ -37,6 +37,9 @@ public sealed record PreventionShield(
     bool KeepDamage = false,
     bool ByTargeting = false)
 {
+    /// <summary>What <see cref="Then"/> names that was settled as the shield was made: the targets chosen for it, "that creature".</summary>
+    public ImmutableDictionary<string, ImmutableList<TargetRef>> Held { get; init; }
+
     /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
     public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
         RedirectTo is { Count: > 0 } fixedTo ? fixedTo[0]
@@ -173,9 +176,33 @@ public sealed partial class Game
             return;
         }
 
-        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, Then: prevent.Then, ThisCombat: thisCombat, ByTargeting: byTargeting)));
+        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, Then: Held(prevent.Then, ctx, out var held), ThisCombat: thisCombat, ByTargeting: byTargeting) { Held = held }));
         if (prevent.ToAndBy)
             Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires, ThisCombat: thisCombat)));
+    }
+
+    /// <summary>
+    /// What a shield will do, with what it names fixed as the shield is made: the targets chosen for it ("if damage is
+    /// prevented this way, {this} deals that much damage to any target") and what earlier words were bound to.
+    /// </summary>
+    static Effect Held(Effect then, EffectContext ctx, out ImmutableDictionary<string, ImmutableList<TargetRef>> held)
+    {
+        held = null;
+        if (then is null)
+            return null;
+        var kept = ImmutableDictionary.CreateBuilder<string, ImmutableList<TargetRef>>();
+        var fixedThen = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(then, node =>
+        {
+            if (node is Reference { Binding: { } said } && ctx.Bindings?.TryGetValue(said, out var known) == true)
+                kept[said] = known;
+            if (node is not (ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }) || !ctx.TargetsBySelector.TryGetValue(node, out var chosen))
+                return node;
+            var name = $"#held{kept.Count}";
+            kept[name] = chosen;
+            return new Reference(name, "it");
+        });
+        held = kept.Count > 0 ? kept.ToImmutable() : null;
+        return fixedThen;
     }
 
     /// <summary>
@@ -467,8 +494,14 @@ public sealed partial class Game
             return;
         var about = shield.KeepDamage && dealer is { } src ? TargetRef.Of(src) : target;
         var ctx = new EffectContext(this, shield.Controller, shield.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [about], LastAmount: prevented);
+        var named = shield.Held?.ToDictionary(x => x.Key, x => x.Value) ?? [];
         if (dealer is { } dealt && AboutTheDealer(shield))
-            ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>> { [DealerBinding] = [TargetRef.Of(dealt)] } };
+            named[DealerBinding] = [TargetRef.Of(dealt)];
+        if (named.Count > 0)
+            ctx = ctx with { Bindings = named };
+        // The amount as it is now, for what is only done later ("at the beginning of the next end step, … for each 1 damage prevented this way").
+        then = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(then, node =>
+            node is AmountThisWay { Kind: "DamagePrevented" } or DamageOrLifeTotal { Unit: "Damage", Change: "Prevented", When: "ThisWay" } ? new Fixed(prevented) : node);
         Interpreter.Execute(then, ctx);
     }
 
