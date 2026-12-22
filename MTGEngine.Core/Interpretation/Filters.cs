@@ -826,6 +826,9 @@ public static class Filters
                     // (Counting cards in a hand needs no characteristics, so it's done while statics are being applied too.)
                     CountOf { Of: var counted } when source is { } counting && (withStatics || counted is ObjectSelector { Filter.Zone.Zone: { } zone } && zone != "Battlefield")
                         => Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, state.Object(counting)?.Controller ?? you, counting)),
+                    // "Whenever you cast a creature spell with mana value equal to Jackal's power" (Jackal, Genius Geneticist).
+                    CharacteristicOf { Of: Self } when source is { } measured && withStatics
+                        => Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, state.Object(measured)?.Controller ?? you, measured)),
                     _ => null,
                 };
                 bool Statted(string characteristic) => characteristic is not ("Power" or "Toughness") || traits.Types.Contains("Creature") || obj.Card.Power is not null;

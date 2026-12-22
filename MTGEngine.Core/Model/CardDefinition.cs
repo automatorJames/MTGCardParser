@@ -59,7 +59,7 @@ public sealed record CardDefinition(
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later && !Triggers.WorksWhileSuspended(later) && !Triggers.WorksFromExile(later) ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
-        abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
+        abilities = AcrossSentences(abilities.Select(TokenCopyPronouns).ToImmutableList());
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities, rules.Name);
         NoteEmblemTexts(rules.Lines, rules.Name);
@@ -930,22 +930,55 @@ public sealed record CardDefinition(
     static Ability TokenCopyPronouns(Ability ability) =>
         (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
         {
-            if (node is not Sequence { Steps: var steps } sequence || !steps.Any(x => x is CreateTokens { Token: TokenCopy { Of: Selector { } } }))
+            if (node is not Sequence { Steps: var steps } sequence || !steps.Any(x => CopiedBy(x).Count > 0))
                 return node;
-            string copied = null;
+            IReadOnlyList<string> copied = [];
             var changed = false;
             var rewritten = new List<Effect>();
             foreach (var step in steps)
             {
-                var now = copied is null ? step : (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(step, inner =>
-                    inner is Reference { Text: "it" or "them" } pronoun && pronoun.Binding == copied ? pronoun with { Binding = null } : inner);
+                var now = copied.Count == 0 ? step : (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(step, inner =>
+                    inner is Reference { Text: "it" or "them" } pronoun && pronoun.Binding is { } about && (copied.Contains(about) || pronoun.Text == "them" && copied.Contains(EarlierOnes))
+                        ? pronoun with { Binding = null, Antecedent = pronoun.Text == "them" ? null : pronoun.Antecedent } : inner);
                 changed |= !ReferenceEquals(now, step);
                 rewritten.Add(now);
-                if (step is CreateTokens { Token: TokenCopy { Of: var of } } && BindingOf(of) is { } binding)
-                    copied = binding;
+                if (CopiedBy(step) is { Count: > 0 } bindings)
+                    copied = bindings;
             }
             return changed ? sequence with { Steps = rewritten } : node;
         });
+
+    /// <summary>Stands for whatever an earlier sentence named, where "for each of those creatures" gives it no name.</summary>
+    const string EarlierOnes = "#earlier";
+
+    /// <summary>
+    /// The names of what a step's token copies are made of: the copying itself, "for each of those creatures, create a token
+    /// that's a copy of that creature", "if you do, create …" where the copying comes last.
+    /// </summary>
+    static IReadOnlyList<string> CopiedBy(Effect step) => step switch
+    {
+        CreateTokens { Token: TokenCopy { Of: { } of } } => BindingOf(of) is { } binding ? [binding] : [],
+        ForEachOf { Effect: CreateTokens { Token: TokenCopy } each, Count: CountOf { Of: { } counted } } => [.. CopiedBy(each), .. new[] { BindingOf(counted) ?? EarlierOnes }],
+        Conditional { Then: { } then, Else: null } => CopiedBy(then),
+        Sequence { Steps: [.., var last] } => CopiedBy(last),
+        _ => [],
+    };
+
+    /// <summary>
+    /// The same over a spell's sentences, each an ability of its own: "Exile target attacking creature. Create a token that's a
+    /// copy of that creature. Exile it at the beginning of the next end step" (Nemesis Trap) exiles the token, and "exile them"
+    /// (Hate Mirage, Kindred Charge) all the tokens.
+    /// </summary>
+    static ImmutableList<Ability> AcrossSentences(ImmutableList<Ability> abilities)
+    {
+        var sentences = abilities.OfType<SpellAbility>().ToList();
+        if (sentences.Count < 2 || !sentences.SkipLast(1).Any(x => CopiedBy(x.Effect).Count > 0))
+            return abilities;
+        if (TokenCopyPronouns(new SpellAbility(new Sequence([.. sentences.Select(x => x.Effect)]))) is not SpellAbility { Effect: Sequence { Steps: var told } } || told.Count != sentences.Count)
+            return abilities;
+        var next = 0;
+        return abilities.Select(x => x is SpellAbility sentence ? sentence with { Effect = told[next++] } : x).ToImmutableList();
+    }
 
     static string BindingOf(Selector selector) => selector switch
     {

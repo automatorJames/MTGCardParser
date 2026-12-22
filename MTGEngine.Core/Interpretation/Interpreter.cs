@@ -4192,6 +4192,7 @@ public static class Interpreter
 
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
+                var firstMade = state.NextObjectId;
                 // "For each opponent, …": each player; otherwise each object.
                 var items = each.Filter?.Kinds is [{ Value: nameof(ObjectKind.Player) }] ? Resolver.Players(each, ctx).Select(TargetRef.Of).ToList() : Resolver.Objects(each, ctx).Select(TargetRef.Of).ToList();
                 foreach (var item in items)
@@ -4201,7 +4202,7 @@ public static class Interpreter
                         bindings[binding] = [item];
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
                 }
-                return ctx;
+                return EveryTokenMade(game, forEach, firstMade, ctx);
             }
 
             // "Choose any number of target players or planeswalkers. For each of them, reveal cards … until you reveal a nonland
@@ -4210,22 +4211,24 @@ public static class Interpreter
             case ForEachOf { Count: CountOf { Of: Reference { Binding: { } named } targets } } forTargets
                 when MTGRulesIR.Lowering.NodeWalker.Nodes(forTargets.Effect).OfType<Reference>().Any(r => r.Binding == named):
             {
+                var firstMade = state.NextObjectId;
                 foreach (var item in Resolver.Targets(targets, ctx).ToList())
                 {
                     var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { [named] = [item] };
                     ctx = Execute(forTargets.Effect, ctx with { Last = [item], Bindings = bindings }) with { Bindings = ctx.Bindings };
                 }
-                return ctx;
+                return EveryTokenMade(game, forTargets, firstMade, ctx);
             }
 
             // "Create two 4/5 green spirit creature tokens. For each of them, put your choice of a reach counter, a
             // vigilance counter, or a trample counter on it": one at a time, "it" being that one.
             case ForEachOf { Count: CountOf { Of: Reference those } } forEach
-                when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).Any(n => n is Reference { Binding: null, Text: "it" or "its" } or ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [] } }):
+                when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).Any(n => n is Reference { Binding: null, Text: "it" or "its" or "that creature" or "that permanent" or "that card" or "that artifact" } or ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [] } }):
             {
+                var firstMade = state.NextObjectId;
                 foreach (var item in Resolver.Objects(those, ctx).Select(TargetRef.Of).ToList())
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], Affected = [item], TriggerSubject = item }) with { TriggerSubject = ctx.TriggerSubject };
-                return ctx;
+                return EveryTokenMade(game, forEach, firstMade, ctx);
             }
 
             // "Each player draws a card for each creature card in their graveyard": each player as many times as their own count says.
@@ -4979,8 +4982,10 @@ public static class Interpreter
                     if (tokens.Count > 0)
                     {
                         var bindings = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>()
-                            .Select(x => x.Binding).Where(b => b is not null && ctx.Binds.ContainsKey(b)).Distinct()
-                            .ToImmutableDictionary(b => b, b => ctx.Binds[b]);
+                            // (What the trigger was about has no binding of its own: "return the exiled card", Hofri Ghostforge.)
+                            .Where(x => x.Binding is not null).DistinctBy(x => x.Binding)
+                            .Select(x => (x.Binding, Found: ctx.Binds.TryGetValue(x.Binding, out var held) ? held : Resolver.Objects(x, ctx).Select(TargetRef.Of).ToImmutableList()))
+                            .Where(x => x.Found.Count > 0).ToImmutableDictionary(x => x.Binding, x => x.Found);
                         var watch = tokenLeaves with { Subject = new Reference(null, "that token") };
                         game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, watch, delayed.Effect, ctx.Controller,
                             ctx.Source, null, null, Subjects: tokens, Bindings: bindings)));
@@ -6665,6 +6670,16 @@ public static class Interpreter
     }
 
     /// <summary>A counter kind as written, with "of the chosen kind" read as the one the source recorded; null when none was chosen.</summary>
+    /// <summary>"For each artifact you control, create a token that's a copy of it. Those tokens gain haste. Exile those tokens …"
+    /// (Saheeli, the Gifted): those are all the tokens made, not the last one.</summary>
+    static EffectContext EveryTokenMade(Game game, ForEachOf forEach, int firstMade, EffectContext ctx)
+    {
+        if (forEach.Effect is not CreateTokens)
+            return ctx;
+        var made = game.State.Battlefield.Where(x => x.IsToken && x.Id.Value >= firstMade).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        return made.Count == 0 ? ctx : ctx with { Affected = made, Last = made };
+    }
+
     /// <summary>Creatures put onto the battlefield blocking: each attacker named is blocked from then on.</summary>
     static void EnterBlocking(Game game, IReadOnlyList<ObjectId> blockers, IEnumerable<ObjectId> attackers)
     {
