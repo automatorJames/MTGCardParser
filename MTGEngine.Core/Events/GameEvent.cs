@@ -185,7 +185,7 @@ public sealed record TookInitiative(PlayerId Player) : GameEvent;
 /// <summary>The players finished voting: the votes cast, read by what the vote's spell or ability does next.</summary>
 public sealed record VotesCast(ImmutableList<VoteCast> Votes) : GameEvent;
 public sealed record LinkedExileCreated(LinkedExile Link) : GameEvent;
-public sealed record LinkedExileEnded(ObjectId Source) : GameEvent;
+public sealed record LinkedExileEnded(ObjectId Source, bool ByMonarch = false) : GameEvent;
 public sealed record ZoneReplacementCreated(ZoneReplacement Replacement) : GameEvent;
 
 /// <summary>A draw replacement was set up for a player's next draw, or (Used) stood in for it.</summary>
@@ -986,7 +986,7 @@ public static class Reducer
                 return state with { LinkedExiles = state.LinkedExileList.Add(linked.Link) };
 
             case LinkedExileEnded ended:
-                return state with { LinkedExiles = state.LinkedExileList.RemoveAll(x => x.Source == ended.Source) };
+                return state with { LinkedExiles = state.LinkedExileList.RemoveAll(x => x.Source == ended.Source && x.MonarchNot is not null == ended.ByMonarch) };
 
             case LifeGainBanned banned:
                 return state with { LifeGainBans = state.LifeGainBanList.Add(banned.Ban) };

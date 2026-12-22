@@ -209,7 +209,11 @@ public sealed record EntryRider(ObjectId Spell, int SpellZoneChanges, ImmutableL
 
 /// <summary>A link from a permanent to what it exiled "until this leaves the battlefield".</summary>
 /// <remarks><paramref name="FromHand"/>: cards exiled from a hand, which return there rather than to the battlefield (Valki, God of Lies).</remarks>
-public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, ImmutableList<(ObjectId Card, int ZoneChangeCount)> Exiled, ImmutableHashSet<ObjectId> FromHand = null);
+public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, ImmutableList<(ObjectId Card, int ZoneChangeCount)> Exiled, ImmutableHashSet<ObjectId> FromHand = null)
+{
+    /// <summary>"Until an opponent becomes the monarch": the player whose opponent it takes, whatever becomes of the source; null for a source's own leaving.</summary>
+    public PlayerId? MonarchNot { get; init; }
+}
 
 /// <summary>A trigger an effect set up for later: "when that creature dies this turn, …". One-shot; gone after it fires or its turn ends.</summary>
 /// <summary>A trigger set up by an effect: one that fires once ("at the beginning of the next end step, …"), or one that keeps firing until it expires ("until end of turn, whenever …").</summary>

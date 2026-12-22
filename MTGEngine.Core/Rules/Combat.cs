@@ -420,6 +420,7 @@ public sealed partial class Game
             "You" => target.Player == controller,
             "YouOrYourPlaneswalkers" => target.Player == controller
                 || target.Object is { } id && state.Object(id) is { } walker && walker.Controller == controller && Characteristics.Of(state, walker).Types.Contains("Planeswalker"),
+            "YourPlaneswalkers" => target.Object is { } pid && state.Object(pid) is { } yours && yours.Controller == controller && Characteristics.Of(state, yours).Types.Contains("Planeswalker"),
             // "Can't attack its owner", "… or planeswalkers its owner controls": the attacking creature's owner, whoever controls it.
             "ItsOwner" => owner is { } own && target.Player == own,
             "ItsOwnerOrTheirPlaneswalkers" => owner is { } owns && (target.Player == owns
@@ -961,6 +962,14 @@ public sealed partial class Game
     internal void BecomeMonarch(PlayerId player)
     {
         if (State.Monarch != player)
+        {
             Emit(new BecameMonarch(player));
+            // "Exile target creature until an opponent becomes the monarch."
+            foreach (var link in State.LinkedExileList.Where(x => x.MonarchNot is { } not && not != player).ToList())
+            {
+                Emit(new LinkedExileEnded(link.Source, ByMonarch: true));
+                ReturnLinked(link);
+            }
+        }
     }
 }

@@ -1352,6 +1352,10 @@ public static class Interpreter
                         Resolver.Chosen(hostTarget, hostTarget.Binding, ctx).FirstOrDefault(x => x.IsObject).Object,
                     _ => null,
                 };
+                // "Until an opponent becomes the monarch" (Palace Jailer): whether or not this is still there.
+                if (exile.Until is UntilEvent { Event: PlayerEvent { Event: "BecomesTheMonarch" } } && ctx.Source is { } jailer
+                    && objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList() is { Count: > 0 } jailed)
+                    game.Emit(new LinkedExileCreated(new LinkedExile(jailer, -1, jailed) { MonarchNot = ctx.Controller }));
                 if (linkedHost is { } keeper && game.State.Object(keeper) is { Zone: Zone.Battlefield } holder)
                 {
                     var exiled = objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();
@@ -2093,7 +2097,7 @@ public static class Interpreter
                 var to = (move.To is Self ? (ctx.Source is { } self ? [self] : []) : Resolver.Objects(move.To, ctx)).Where(x => state.Object(x) is { Zone: Zone.Battlefield }).ToList();
                 if (to.Count == 0)
                     return ctx;
-                var count = move.Counters.Count is Special { Kind: "All" or "AnyNumber" } ? int.MaxValue : Quantities.Evaluate(move.Counters.Count, ctx) ?? 1;
+                var count = move.Counters.Count is Special { Kind: "All" or "AnyNumber" or "OneOfEachKindNotThere" } ? int.MaxValue : Quantities.Evaluate(move.Counters.Count, ctx) ?? 1;
                 var moved = 0;
                 // "When this creature dies, … put this creature's counters on that token": one that has left has the counters it
                 // last had, put on the other without being taken from anything.
@@ -2104,6 +2108,9 @@ public static class Interpreter
                     foreach (var (kind, have) in holder.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key) && (move.Counters.Kind is null || x.Key == move.Counters.Kind)).ToList())
                     {
                         var amount = Math.Min(have, count - moved);
+                        // "A counter of each kind not on Goldberry": one of every kind the other has none of.
+                        if (move.Counters.Count is Special { Kind: "OneOfEachKindNotThere" })
+                            amount = game.State.Object(to[0]) is { } receiver && receiver.CountersOf(kind) == 0 ? 1 : 0;
                         if (amount <= 0 || to[0] == holder.Id)
                             continue;
                         // "Any number" includes leaving counters on the source (Scrounging Bandar).
@@ -4725,6 +4732,9 @@ public static class Interpreter
                         var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, least, take)).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
                         if (chosen.Count < least)
                             chosen.AddRange(library.Where(x => !chosen.Contains(x)).Take(least - chosen.Count));
+                        // "Up to two basic land cards that share a land type": the first chosen, and those that share one with it.
+                        if (selector.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } alike && chosen.Count > 1)
+                            chosen = chosen.Where((x, i) => i == 0 || Filters.SharesAspect(state, state.Object(chosen[0].Object.Value), state.Object(x.Object.Value), alike.Aspect)).ToList();
                         found.AddRange(chosen);
                         if (selector.Binding is { } foundName)
                             (foundAs.TryGetValue(foundName, out var named) ? named : foundAs[foundName] = []).AddRange(chosen);

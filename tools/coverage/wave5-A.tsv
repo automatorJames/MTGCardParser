@@ -13,10 +13,8 @@ Boltbender	when this creature is turned face up, you may choose new targets for 
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
 The Animus	{t}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it. activate only as a sorcery.
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
-Myriad Landscape	{2}, {t}, sacrifice this land: search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.
 Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
-Palace Jailer	when this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
 The Mimeoplasm	as {this} enters, you may exile two creature cards from graveyards. if you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.
 The Face of Boe	{t}: you may cast a spell with suspend from your hand. if you do, pay its suspend cost rather than its mana cost. activate only as a sorcery.
@@ -55,7 +53,6 @@ Kaya, Ghost Haunter	[−2]: you get an emblem with, "at the beginning of your up
 Harold and Bob, First Numens	when harold and bob dies, if it was a creature, return it to the battlefield. it's an aura enchantment with enchant forest you control and "enchanted forest has '{t}: add three mana of any one color. you get two rad counters.'" harold and bob loses all other abilities.
 Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
 Euru, Acorn Scrounger	when euru enters, you may forage. when you do, conjure a card named chitterspitter onto the battlefield. (to forage, exile three cards from your graveyard or sacrifice a food.)
-Vislor Turlough	deal with the black guardian — when {this} enters, you may have an opponent gain control of it. if you do, it's goaded for as long as they control it.
 Misleading Signpost	when this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (it can't attack its controller or their permanents.)
 River Song's Diary	at the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. you may cast it without paying its mana cost.
 Mishra, Eminent One	at the beginning of combat on your turn, create a token that's a copy of target noncreature artifact you control, except its name is mishra's warform and it's a 4/4 construct artifact creature in addition to its other types. it gains haste until end of turn. sacrifice it at the beginning of the next end step.
@@ -75,7 +72,6 @@ Araumi of the Dead Tide	{t}, exile cards from your graveyard equal to the number
 Rootweaver Druid	when this creature enters, each opponent may search their library for up to three basic land cards. they each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. then each player who searched their library this way shuffles.
 Expert-Level Safe	{1}, {t}: you and target opponent each secretly choose 1, 2, or 3. then those choices are revealed. if they match, sacrifice this artifact and put all cards exiled with it into their owners' hands. otherwise, exile the top card of your library face down.
 Akroma, Vision of Ixidor	at the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.
-Eladamri, Korvecdal	{g}, {t}, tap two untapped creatures you control: reveal a card from your hand or the top card of your library. if you reveal a creature card this way, put it onto the battlefield. activate only during your turn.
 Camato Scout	as {this} enters, choose a basic land type at random. {this} has landwalk of the chosen type.
 Faerie Dragon	{1}{g}{g}: play a random effect.
 Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
@@ -84,7 +80,6 @@ Second City	{t}: add one mana of any color. spend this mana only to cast your se
 Ace's Baseball Bat	as long as equipped creature is attacking, it has first strike and must be blocked by a dalek if able.
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
 Rod of Absorption	{x}, {t}, sacrifice this artifact: you may cast any number of spells from among cards exiled with this artifact with total mana value x or less without paying their mana costs.
-Goldberry, River-Daughter	{t}: move a counter of each kind not on goldberry from another target permanent you control onto goldberry.
 Guardian Archon	as this creature enters, secretly choose an opponent.
 Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.
 Aeon Engine	{t}, exile this artifact: reverse the game's turn order. (for example, if play had proceeded clockwise around the table, it now goes counterclockwise.)

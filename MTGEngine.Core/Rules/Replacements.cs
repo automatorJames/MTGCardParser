@@ -16,6 +16,9 @@ public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? 
 public sealed partial class Game
 {
     /// <summary>Whether a replacement stands in for drawing a card.</summary>
+    /// <summary>"If an opponent would draw two or more cards": a replacement of a draw of several as one, not of each card's.</summary>
+    static bool IsWholeDraw(Replacement replacement) => replacement.Would is WouldHappen { What: MTGRulesIR.Model.Draw { Count: Special { Kind: "TwoOrMore" } } };
+
     public static bool IsDrawReplacement(Replacement replacement) => replacement.Would is WouldHappen { What: MTGRulesIR.Model.Draw };
 
     /// <summary>
@@ -91,7 +94,7 @@ public sealed partial class Game
         foreach (var oneShot in State.DrawReplacementList.Where(x => x.Player == player))
             yield return new DrawReplacementOption(oneShot, oneShot.Instead, oneShot.Source, oneShot.Controller, oneShot, (oneShot.Source is { } named ? State.Object(named)?.Card.Name : null) ?? "a draw replacement");
         foreach (var (holder, replacement) in StandingDrawReplacements(player))
-            if (replacement.Instead is not MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } })
+            if (replacement.Instead is not MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } } && !IsWholeDraw(replacement))
                 yield return new DrawReplacementOption((holder.Id, replacement), replacement.Instead, holder.Id, holder.Controller, null, holder.Card.Name);
     }
 

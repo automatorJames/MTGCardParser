@@ -708,7 +708,22 @@ public static class KeywordActions
                     var goaded = Resolver.ForEffect(goading, ctx).Where(id => game.State.Object(id) is { Zone: Zone.Battlefield }).ToImmutableList();
                     foreach (var id in goaded)
                         // ("The token is goaded for the rest of the game": with no end.)
-                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], keyword.Parameter == "RestOfGame" ? null : Interpreter.UntilNextTurnOf(ctx.Controller), Restrictions: ["MustAttack", "Goaded"])));
+                    {
+                        var goad = new TemporaryEffect(id, 0, 0, [], null, Restrictions: ["MustAttack", "Goaded"]);
+                        const string whileItHas = "WhileItHas:";
+                        game.Emit(new TemporaryEffectAdded(keyword.Parameter switch
+                        {
+                            "RestOfGame" => goad,
+                            // "It's goaded for as long as they control it": the one who controls it now.
+                            "WhileTheyControlIt" => goad with { While = new Controls(new PlayerSelector(PlayerKind.You), new Self()), WhileSource = id, WhileController = game.State.Object(id).Controller, WhileSourceZoneChanges = game.State.Object(id).ZoneChangeCount },
+                            // "Goaded for as long as this saga remains on the battlefield."
+                            "WhileThisRemains" => goad with { WhileSource = ctx.Source, WhileSourceZoneChanges = ctx.Source is { } goader && game.State.Object(goader) is { } remains ? remains.ZoneChangeCount : 0 },
+                            // "For as long as that creature has a duty counter on it."
+                            { } held when held.StartsWith(whileItHas, StringComparison.Ordinal) =>
+                                goad with { While = new HasCountersCondition(new Self(), new CounterSpec(held[whileItHas.Length..], new Fixed(1))), WhileSource = id, WhileController = ctx.Controller },
+                            _ => goad with { UntilEndOfTurn = Interpreter.UntilNextTurnOf(ctx.Controller) },
+                        }));
+                    }
                     if (goaded.Count > 0)
                         ctx = ctx with { Last = goaded.Select(TargetRef.Of).ToImmutableList(), Affected = goaded.Select(TargetRef.Of).ToImmutableList() };
                     break;

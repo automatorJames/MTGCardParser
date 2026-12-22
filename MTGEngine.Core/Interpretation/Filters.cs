@@ -1074,6 +1074,8 @@ public static class Filters
             "CreatureType" => a.HasKeyword("Changeling") && b.Types.Contains("Creature") || b.HasKeyword("Changeling") && a.Types.Contains("Creature")
                 || a.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(b.Subtypes.Contains),
             "PermanentType" => a.Types.Where(x => _permanentTypes.Contains(x)).Any(b.Types.Contains),
+            // "Two basic land cards that share a land type."
+            "LandType" => a.Subtypes.Where(Characteristics.IsLandType).Any(b.Subtypes.Contains),
             // "Two target cards from a single graveyard": one player's.
             "Owner" => one.Owner == two.Owner,
             // "Discard two nonland cards with the same name".

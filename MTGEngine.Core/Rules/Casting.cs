@@ -860,7 +860,7 @@ public sealed partial class Game
                     continue;
                 var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                 if (granted is { Replaces: "Mana" or "ItsManaCost", Spells: ObjectSelector { Filter: var spells } }
-                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player, CastWith = obj.Zone == Zone.Stack ? obj.CastWith : (obj.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + obj.Zone) }, holder.Controller, holder.Id, ctx: ctx))
+                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player, CastWith = obj.Zone == Zone.Stack ? obj.CastWith : (obj.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + obj.Zone).Add(State.ActivePlayer == player ? "DuringYourTurn" : "DuringOpponentsTurn") }, holder.Controller, holder.Id, ctx: ctx))
                     yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null }, holder, once);
             }
         }
@@ -941,7 +941,9 @@ public sealed partial class Game
         if (cost is not PayMana symbols)
             return [];
         var emerge = ManaCost.Parse(string.Concat(symbols.Symbols));
-        return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).IsCreature
+        // "Emerge from artifact": an artifact, in place of a creature.
+        var from = obj.Card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => x.Keyword == "Emerge")?.Parameter ?? "Creature";
+        return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).Types.Contains(from)
                 && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj)))
             .ToImmutableList();
     }
@@ -953,7 +955,7 @@ public sealed partial class Game
         if (fodder.Count == 0 || cost is not PayMana symbols)
             return false;
         var candidates = fodder.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-        var picked = Decide(new ChooseTargets(player, $"Emerge: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
+        var picked = Decide(new ChooseTargets(player, $"Emerge: choose what to sacrifice to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
         var eaten = State.Object(picked.Object.Value);
         // "X of those tokens, where x is the sacrificed creature's toughness", as it last was, for when the creature cast has entered.
         var toughness = eaten is null ? 0 : Characteristics.Of(State, eaten).Toughness;

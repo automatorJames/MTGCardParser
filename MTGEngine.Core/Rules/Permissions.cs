@@ -10,7 +10,11 @@ namespace MTGEngine.Core;
 /// <param name="If">"… if you control a kavu": what must hold for it to be used, judged from <paramref name="Source"/>.</param>
 /// <param name="Rider">"If that spell would be put into your graveyard, exile it instead": set up on the spell cast under it.</param>
 /// <param name="SourceZoneChanges">"For as long as Intet remains on the battlefield": good only while <paramref name="Source"/> is the permanent it was (this zone-change count) on the battlefield; -1 for no such limit.</param>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null, bool AsAdventure = false, bool LandsEnterTapped = false, bool OneOf = false, ObjectFilter WaivedIfTargeting = null, int FromTurn = 0);
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null, bool AsAdventure = false, bool LandsEnterTapped = false, bool OneOf = false, ObjectFilter WaivedIfTargeting = null, int FromTurn = 0)
+{
+    /// <summary>Whether the once-a-turn use is the lands' own ("play a land and cast a spell": one of each).</summary>
+    public bool OnceForLands { get; init; }
+}
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -349,14 +353,19 @@ public sealed partial class Game
     {
         var abilities = Characteristics.AbilitiesOf(State, source);
         for (var i = 0; i + 1 < abilities.Count; i++)
-            if (abilities[i] is StaticAbility { Effect: MayPlayFrom said } && (ReferenceEquals(said, effect) || said.Free == effect.Free && Equals(said.From, effect.From))
+            if (abilities[i] is StaticAbility { Effect: MayPlayFrom said } && (ReferenceEquals(said, effect) || said.Free == effect.Free && Equals(said.From, effect.From) && ForLands(said) == ForLands(effect))
                 && abilities[i + 1] is ActivationLimits { ForCasting: true } limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn)))
                 return true;
         return false;
     }
 
     /// <summary>Whether <paramref name="source"/>'s once-each-turn permission has been used this turn.</summary>
-    bool UsedThisTurn(GameObject source) => source.Chosen(PermissionUsed) == State.Turn.ToString();
+    bool UsedThisTurn(GameObject source, MayPlayFrom effect = null) => source.Chosen(effect is not null && ForLands(effect) ? LandPermissionUsed : PermissionUsed) == State.Turn.ToString();
+
+    /// <summary>"You may play a land and cast a spell from among …": the land and the spell are each once a turn, kept apart.</summary>
+    static bool ForLands(MayPlayFrom effect) => effect.Plays.Count > 0 && effect.Plays.All(x => x is { Verb: "Play", What: ObjectSelector { Filter.Kinds: [{ Value: "Land" }] } });
+
+    const string LandPermissionUsed = "LandPermissionUsedTurn";
 
     /// <summary>The permanent whose standing offer lets <paramref name="obj"/>, in <paramref name="player"/>'s hand, be cast without paying its mana cost now; null when none does.</summary>
     GameObject FreeFromHand(GameObject obj, PlayerId player)
@@ -557,7 +566,7 @@ public sealed partial class Game
             {
                 // "Once during each of your turns, you may cast …": not again this turn.
                 var once = OnceEachTurn(source, elsewhere);
-                if (once && UsedThisTurn(source))
+                if (once && UsedThisTurn(source, elsewhere))
                     continue;
                 var zone = elsewhere.From.Zone == nameof(Zone.Graveyard) ? Zone.Graveyard : Zone.Exile;
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
@@ -565,7 +574,7 @@ public sealed partial class Game
                 var onTop = zone == Zone.Graveyard && elsewhere.From.Position == "Top" ? State.Player(player).Graveyard.LastOrDefault() : (ObjectId?)null;
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere) }, card);
             }
             else if (effect is MayPlayFrom { From: null } among && (source.Controller == player || EachTheirOwn(among)) && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {

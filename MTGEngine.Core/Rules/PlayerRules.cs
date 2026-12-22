@@ -13,7 +13,7 @@ public sealed partial class Game
     [
         "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
-        LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities,
+        LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities, LosingLifeToRadiation,
     ];
 
     /// <summary>"Players can't lose life this turn": not to damage, an effect or a cost.</summary>
@@ -21,6 +21,9 @@ public sealed partial class Game
 
     /// <summary>"Damage doesn't cause you to lose life": it is dealt all the same.</summary>
     public const string LosingLifeToDamage = "LoseLifeToDamage";
+
+    /// <summary>"You gain life rather than lose life from radiation."</summary>
+    public const string LosingLifeToRadiation = "LoseLifeFromRadiationButGainsIt";
 
     /// <summary>"During that turn, power-up abilities can't be activated."</summary>
     public const string ActivatePowerUpAbilities = "ActivatePowerUpAbilities";

@@ -996,7 +996,11 @@ public sealed partial class Game
         }
         if (nonland == 0)
             return;
-        ChangeLife(active, -nonland, "lose");
+        // "You gain life rather than lose life from radiation."
+        if (Barred(active, LosingLifeToRadiation))
+            ChangeLife(active, nonland, "gain");
+        else
+            ChangeLife(active, -nonland, "lose");
         Emit(new PlayerCountersChanged(active, "rad", -nonland));
     }
 
@@ -1646,7 +1650,8 @@ public sealed partial class Game
                         // "Loyalty abilities of planeswalkers your opponents control cost {1} more to activate."
                         if (ActivationCost(obj, _noMana, loyalty.Effect, player) is { IsFree: false } tax && !ManaPayment.CanPay(state, player, tax))
                             continue;
-                        var change = (loyalty.Change as Fixed)?.Value ?? 0;
+                        var more = LoyaltyCostMore(player);
+                        var change = ((loyalty.Change as Fixed)?.Value ?? 0) + more;
                         if (obj.CountersOf("loyalty") + change < 0)
                             continue;
                         // "Activate only if there are twenty-five or more loyalty counters among jaces you control."
@@ -1654,11 +1659,11 @@ public sealed partial class Game
                             continue;
                         var isMinusX = loyalty.Change is Negated { Of: Variable };
                         var loyaltySlots = TargetSlots.Of([loyalty.Effect]).ToList();
-                        if (isMinusX ? !Enumerable.Range(0, Math.Max(0, obj.CountersOf("loyalty")) + 1).Any(x => TargetsAvailable(loyaltySlots, player, obj.Id, x))
+                        if (isMinusX ? !Enumerable.Range(0, Math.Max(0, obj.CountersOf("loyalty") + more) + 1).Any(x => TargetsAvailable(loyaltySlots, player, obj.Id, x))
                             : !TargetsAvailable(loyaltySlots, player, obj.Id))
                             continue;
                         // "[−X]": X is chosen as it's activated (offered as "[−X]", not as the "[0]" an unknown change read as).
-                        var label = isMinusX ? "−X" : $"{change:+#;-#;0}";
+                        var label = isMinusX ? "−X" : $"{change - more:+#;-#;0}";
                         actions.Add(new ActivateAbility(obj.Id, index, $"[{label}] {LoyaltyCostless(Interpreter.Printed(loyalty.Effect))?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
                         break;
                     }
@@ -2536,6 +2541,15 @@ public sealed partial class Game
     }
 
     /// <summary>How many times <paramref name="player"/> may activate loyalty abilities of <paramref name="source"/> each turn: once, or twice under a rule that says so.</summary>
+    /// <summary>"Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate": how much loyalty more, over what the ability says.</summary>
+    int LoyaltyCostMore(PlayerId player) =>
+        State.Battlefield.Where(x => x.Controller == player && !x.FaceDown && x.Card.Abilities.Count > 0).SelectMany(x => Characteristics.AbilitiesOf(State, x)).OfType<StaticAbility>()
+            .Sum(x => x.Effect is CostModification change && LoyaltyMore(change) is { } more ? more : 0);
+
+    /// <summary>The loyalty a "cost an additional [+1] to activate" adds; null for any other change to a cost.</summary>
+    public static int? LoyaltyMore(CostModification change) =>
+        change is { Action: "ActivateLoyalty", Change: "More", Spells: null, Amount.Symbols: [['[', '+', .. var more, ']']] } && int.TryParse(more, out var value) ? value : null;
+
     int LoyaltyActivationsAllowed(PlayerId player, GameObject source) => ExtraActivationsAllowed(player, source, "Loyalty");
 
     /// <summary>What a spell is recorded as cast with when life paid for one of its Phyrexian mana symbols.</summary>
@@ -2829,7 +2843,7 @@ public sealed partial class Game
                 MoveToZone(land.Card, Zone.Battlefield, player, tapped: landPermission?.LandsEnterTapped == true);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
                 if (landOnce is { } usedBy)
-                    Emit(new ChoiceRecorded(usedBy, PermissionUsed, State.Turn.ToString()));
+                    Emit(new ChoiceRecorded(usedBy, landPermission.OnceForLands ? LandPermissionUsed : PermissionUsed, State.Turn.ToString()));
                 if (landOneOf is { } landRevoking)
                     Emit(new PermissionRevoked(landRevoking));
                 return;
@@ -2887,15 +2901,16 @@ public sealed partial class Game
 
         if (found is LoyaltyAbility loyalty)
         {
-            var change = (loyalty.Change as Fixed)?.Value ?? 0;
+            var more = LoyaltyCostMore(player);
+            var change = ((loyalty.Change as Fixed)?.Value ?? 0) + more;
             // "[−X]: exile each permanent with mana value x or less …" (Ugin): X chosen now, up to the loyalty it has; it was
             // activated for X = 0, removing nothing and exiling nothing.
             var loyaltyX = 0;
             if (loyalty.Change is Negated { Of: Variable })
             {
-                var most = Math.Max(0, obj.CountersOf("loyalty"));
+                var most = Math.Max(0, obj.CountersOf("loyalty") + more);
                 loyaltyX = Math.Clamp(Decide(new ChooseNumber(player, "Choose X (loyalty to remove)", 0, most, source)).Number, 0, most);
-                change = -loyaltyX;
+                change = more - loyaltyX;
             }
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
             var loyaltySlots = TargetSlots.Of([loyaltyEffect]).ToList();
@@ -5030,12 +5045,10 @@ public sealed partial class Game
 
         // What this permanent exiled "until it leaves the battlefield" comes back.
         if (obj.Zone == Zone.Battlefield && zone != Zone.Battlefield)
-            foreach (var link in State.LinkedExileList.Where(x => x.Source == id && x.SourceZoneChanges == obj.ZoneChangeCount).ToList())
+            foreach (var link in State.LinkedExileList.Where(x => x.Source == id && x.MonarchNot is null && x.SourceZoneChanges == obj.ZoneChangeCount).ToList())
             {
                 Emit(new LinkedExileEnded(id));
-                foreach (var (card, changes) in link.Exiled)
-                    if (State.Object(card) is { Zone: Zone.Exile } exiled && exiled.ZoneChangeCount == changes)
-                        MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
+                ReturnLinked(link);
             }
 
         // A merged permanent's other cards go where it goes (Cubwarden mutated onto Stormwild Capridor dies: both are put into
@@ -5211,6 +5224,14 @@ public sealed partial class Game
                 break;
         }
         return together;
+    }
+
+    /// <summary>What was exiled until something happened comes back, those still where they were put.</summary>
+    void ReturnLinked(LinkedExile link)
+    {
+        foreach (var (card, changes) in link.Exiled)
+            if (State.Object(card) is { Zone: Zone.Exile } exiled && exiled.ZoneChangeCount == changes)
+                MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
     }
 
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
@@ -5417,6 +5438,25 @@ public sealed partial class Game
             finally
             {
                 _drawReplacing.Remove((plusOne.Holder.Id, plusOne.Effect));
+            }
+            return;
+        }
+        // "If an opponent would draw two or more cards, instead you and that player each draw a card": the whole draw, replaced once.
+        if (count > 1 && !CantDraw(player)
+            && StandingDrawReplacements(player).FirstOrDefault(x => IsWholeDraw(x.Effect) && !_drawReplacing.Contains((x.Holder.Id, x.Effect))) is { Holder: not null } whole)
+        {
+            _drawReplacing.Add((whole.Holder.Id, whole.Effect));
+            var drawStep = _drawStepDraw;
+            _drawStepDraw = false;
+            try
+            {
+                Interpreter.Execute(whole.Effect.Instead, new EffectContext(this, whole.Holder.Controller, whole.Holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance),
+                    Last: [TargetRef.Of(player)], TriggerSubject: TargetRef.Of(player)));
+            }
+            finally
+            {
+                _drawReplacing.Remove((whole.Holder.Id, whole.Effect));
+                _drawStepDraw = drawStep;
             }
             return;
         }

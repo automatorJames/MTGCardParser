@@ -31,7 +31,7 @@ public static class Modal
         var list = abilities.ToList();
         for (var i = 0; i < list.Count; i++)
         {
-            var ability = list[i];
+            var ability = UnderItsCondition(list[i]);
             // Spree: "+ {1} — …" modes, one or more chosen, each adding its cost. Tiered: "• fira — {2} — …", one chosen, adding its cost.
             if (ability is KeywordLine spree && spree.Keywords.Select(k => CardDefinition.Normalize(k.Keyword)).FirstOrDefault(k => k is "Spree" or "Tiered") is { } costed)
             {
@@ -157,6 +157,13 @@ public static class Modal
             _ => node,
         });
     }
+
+    /// <summary>
+    /// "Whenever a player casts a spell, if it isn't that player's turn, choose one —" (Vision, Synthezoid Avenger): the condition is
+    /// the trigger's own, and the choice all it does. Left around the choice, it hid the modes, and the trigger did nothing.
+    /// </summary>
+    static Ability UnderItsCondition(Ability ability) =>
+        ability is TriggeredAbility { Effect: Conditional { If: { } when, Then: ChooseModes choose, Else: null } } trigger ? trigger with { Effect = choose, If = trigger.If ?? when } : ability;
 
     static ChooseModes ChooseModesOf(Ability ability) =>
         EffectOf(ability) switch
