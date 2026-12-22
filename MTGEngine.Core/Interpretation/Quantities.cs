@@ -1023,8 +1023,13 @@ public static class Conditions
                 var targets = affected.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(Interpreter.RevealedThisWay) is { } revealedEarlier ? revealedEarlier
                     // "Discard a card. If you do, draw a card. If a creature card was discarded this way, …": the discard, not the draw since.
                     : affected.Action == "Discarded" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("DiscardedThisWay"), out var discardedEarlier) ? discardedEarlier
+                    // "Sacrifice another creature: put a +1/+1 counter on this creature. If an outlaw was sacrificed this way, …":
+                    // the sacrifice, not what the step since did; what the cost sacrificed, where no step sacrificed anything.
+                    : affected.Action == "Sacrificed" && ctx.Binds.TryGetValue(Interpreter.ThisWayKey("SacrificedThisWay"), out var sacrificedEarlier) ? sacrificedEarlier
+                    : affected.Action == "Sacrificed" && ctx.Binds.TryGetValue("#cost", out var sacrificedAsCost) && sacrificedAsCost.Count > 0 ? sacrificedAsCost
                     : ctx.Affected ?? ctx.Last ?? [];
-                var pool = targets.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+                // What was sacrificed is asked about as it last was on the battlefield ("if a modified creature was sacrificed this way").
+                var pool = targets.Where(x => x.IsObject).Select(x => (affected.Action == "Sacrificed" ? state.LastKnownOf(x.Object.Value) : null) ?? state.Object(x.Object.Value)).Where(x => x is not null).ToList();
                 return affected.Object switch
                 {
                     // "If a player is dealt damage this way, scry 1" (Play with Fire): match players in the affected targets.

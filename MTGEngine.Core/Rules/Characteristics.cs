@@ -120,6 +120,7 @@ public sealed record Characteristics(
         : source is null || source.Id == affected.Id ? named : named switch
         {
             "ProtectionFromTheChosenColor" when global::MTGEngine.Core.Colors.OfName(source.Chosen("Color")) is { } color => global::MTGEngine.Core.Keywords.ProtectionFrom + color,
+            "ProtectionFromTheChosenCardType" when source.Chosen("CardType") is { } cardType => global::MTGEngine.Core.Keywords.ProtectionFrom + cardType,
             "ProtectionFromCreaturesOfTheChosenType" when source.Chosen("CreatureType") is { } type => global::MTGEngine.Core.Keywords.ProtectionFrom + global::MTGEngine.Core.Keywords.OfType + type,
             _ => named,
         };
@@ -950,6 +951,9 @@ public sealed record Characteristics(
         if (_statics.TryGetValue(state, out var known))
             return known;
         var found = FindStaticEffects(state).ToArray();
+        // "Artifacts you control have 'equipped creature gets +1/+0'", "enchanted equipment has 'equipped creature has flying'".
+        if (found.Any(x => x.Effect is GrantAbility { Ability: StaticAbility }))
+            found = [.. found, .. GrantedToWearers(state, found)];
         // What a source that lost its abilities says no more.
         if (found.Any(x => x.Effect is LoseAllAbilities) || state.Temporary.Any(x => x.LosesAbilities))
         {
@@ -1019,6 +1023,24 @@ public sealed record Characteristics(
                 && (temporary[i].Abilities ?? []).OfType<StaticAbility>().SelectMany(x => Flatten(x.Effect)).Any(granted => ReferenceEquals(granted, effect)))
                 return true;
         return false;
+    }
+
+    /// <summary>
+    /// What a static gives another permanent to say of what it is attached to, with that permanent as the source: one level
+    /// deep, and matched without statics, as every static's reach is, so that this never comes back to itself.
+    /// </summary>
+    static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> GrantedToWearers(GameState state, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> found)
+    {
+        foreach (var (effect, objects, source) in found)
+        {
+            if (effect is not GrantAbility { Ability: StaticAbility { While: null } given })
+                continue;
+            foreach (var holder in state.Battlefield)
+                if (holder.AttachedTo is not null && Applies(state, objects, source, holder))
+                    foreach (var said in Continuous(given.Effect))
+                        if (ObjectsOf(said) is ObjectSelector { Quantifier: Quantifier.Attached } wearer)
+                            yield return (said, wearer, holder);
+        }
     }
 
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
@@ -1337,6 +1359,10 @@ public sealed record Characteristics(
         if (_active.TryGetValue(state, out var known))
             return known;
         var found = FindActiveStatics(state).ToArray();
+        // "Equipped creature has 'you can't lose the game …'", "creatures you control with flying have 'spells your opponents cast
+        // that target this creature cost {2} more to cast'": the rule is the one's that has it, and "you" is its controller.
+        if (found.Any(x => x.Effect is GrantAbility { Ability: StaticAbility }))
+            found = [.. found, .. GrantedRules(state, found)];
         // "Reliquary Tower" under "all lands lose all abilities except mana abilities": its rule is gone with it.
         if (found.Any(x => x.Effect is LoseAllAbilities) || state.Temporary.Any(x => x.LosesAbilities))
         {
@@ -1351,6 +1377,32 @@ public sealed record Characteristics(
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, GameObject Source)[]> _active = new();
+
+    /// <summary>The rules a static gives other permanents to state, one level deep, with each of those permanents as the source.</summary>
+    static IEnumerable<(Effect Effect, GameObject Source)> GrantedRules(GameState state, IReadOnlyList<(Effect Effect, GameObject Source)> found)
+    {
+        foreach (var (effect, source) in found)
+        {
+            if (effect is not GrantAbility { Ability: StaticAbility given } || ObjectsOf(effect) is not { } objects)
+                continue;
+            foreach (var holder in state.Battlefield)
+            {
+                if (!Applies(state, objects, source, holder))
+                    continue;
+                if (given.While is { } condition)
+                {
+                    bool? holds;
+                    _judgingCondition++;
+                    try { holds = Conditions.Evaluate(condition, Judging(state, holder, condition)); }
+                    finally { _judgingCondition--; }
+                    if (holds != true)
+                        continue;
+                }
+                foreach (var said in Flatten(given.Effect))
+                    yield return (said, holder);
+            }
+        }
+    }
 
     static IEnumerable<(Effect Effect, GameObject Source)> FindActiveStatics(GameState state)
     {

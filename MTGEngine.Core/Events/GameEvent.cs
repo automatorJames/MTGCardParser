@@ -463,9 +463,12 @@ public static class Reducer
                     next = next with { ActivationsThisTurn = next.Activations.RemoveRange(uses) };
                 if (moved.From == Zone.Battlefield)
                 {
+                    // What was attached to it falls off before anything can ask whether it was modified.
+                    var was = state.Battlefield.Any(x => x.AttachedTo == obj.Id && (x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller))
+                        ? obj with { Choices = (obj.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(Filters.ModifiedAsItLeft, "true") } : obj;
                     next = next with
                     {
-                        LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj),
+                        LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, was),
                         LastKnownTraits = (next.LastKnownTraits ?? ImmutableDictionary<ObjectId, Characteristics>.Empty).SetItem(obj.Id, Characteristics.Settled(state, obj)),
                     };
                     // And what was attached to it then (GameState.AttachedAsItLeft).

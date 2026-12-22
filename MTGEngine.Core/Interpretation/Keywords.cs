@@ -73,6 +73,8 @@ public static class Keywords
             "Monocolored" => theirs.Colors.Count == 1,
             "Colorless" => theirs.Colors.Count == 0,
             "TheChosenColor" => Colors.OfName(holder?.Chosen("Color")) is { } chosen && theirs.Colors.Contains(chosen),
+            // "Protection from the chosen card type" (Serra's Emissary).
+            "TheChosenCardType" => holder?.Chosen("CardType") is { } cardType && theirs.Types.Contains(cardType),
             "TheChosenCardName" => Filters.HasName(source, holder?.Chosen("CardName")),
             // "From each of your opponents": whatever they control.
             "EachOfYourOpponents" => source.Controller != controller,

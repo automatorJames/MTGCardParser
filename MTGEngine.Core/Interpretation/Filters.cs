@@ -345,7 +345,8 @@ public static class Filters
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Goaded" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Goaded") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
-            "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or Game.DamageRemovalShield)) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
+            // One that has left the battlefield: as it last was there, what was attached to it since fallen off.
+            "Modified" => obj.Chosen(ModifiedAsItLeft) == "true" || obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or Game.DamageRemovalShield)) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,
         };
     }
@@ -677,6 +678,9 @@ public static class Filters
         bound.Total && bound.Characteristics.Count > 1
             ? compare(bound.Characteristics.Sum(characteristic => CharacteristicValue(characteristic, obj, traits)))
             : Either(bound, characteristic => compare(CharacteristicValue(characteristic, obj, traits)));
+
+    /// <summary>Kept on what an object last was: that an equipment, or an aura its controller controlled, was attached to it.</summary>
+    public const string ModifiedAsItLeft = "ModifiedAsItLeft";
 
     static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx, bool withStatics = true)
     {

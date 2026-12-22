@@ -39,7 +39,12 @@ public sealed class EngineRoundOneThousandThirtyTests
     {
         var game = Start();
         var cone = Put(game, Cards.Named("Cone of Cold"), P0, Zone.Stack);
-        var lasting = game.State.Object(cone).Card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).OfType<Lasting>().Single(x => x.Effect is EntersBattlefield);
+        // It is the 20's alone: a step of that row, and nothing the spell does on another roll.
+        static IEnumerable<Effect> Steps(Effect effect) => effect is Sequence sequence ? sequence.Steps.SelectMany(Steps) : [effect];
+        var rows = game.State.Object(cone).Card.Abilities.OfType<SpellAbility>().SelectMany(x => Steps(x.Effect)).ToList();
+        Assert.DoesNotContain(rows, x => x is Lasting);
+        var twenty = rows.OfType<Conditional>().Single(x => x.If is DieResult { Low: 20 });
+        var lasting = Steps(twenty.Then).OfType<Lasting>().Single(x => x.Effect is EntersBattlefield);
         Interpreter.Execute(lasting, new EffectContext(game, P0, cone, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
         game.MoveToZone(cone, Zone.Graveyard);
         game.Emit(new TemporaryEffectsExpired(game.State.Turn));
