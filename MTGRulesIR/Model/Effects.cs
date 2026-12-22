@@ -200,7 +200,7 @@ public sealed record IgnoreThisEffect() : Effect;
 /// <summary>"Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs": a cost like collecting evidence, of what Filter names, counting Measure.</summary>
 /// <summary>"Restart the game, leaving in exile all non-aura permanent cards exiled with karn": every card goes back to its owner's library and a new game begins, but for what LeaveInExile names, which stays in exile (what the step after reads).</summary>
 /// <summary>"Reselect its target at random. (Select from among all legal targets.)": the triggering spell or ability's one target chosen again at random, the one it had among the choices.</summary>
-public sealed record ReselectTargetAtRandom() : Effect;
+public sealed record ReselectTargetAtRandom(Selector Spells = null, bool? NotYouOrYours = null) : Effect;
 /// <summary>"Each player reveals the top card of their library. the player who reveals the card with the greatest mana value may change the target or targets. if two or more cards are tied for greatest, the target or targets remain unchanged": of the triggering spell or ability.</summary>
 public sealed record RevealContestChangesTargets() : Effect;
 /// <summary>"Note the number and kind of counters that were on that creature": recorded on the source, for ReturnExiledWithNotedCounters.</summary>
@@ -440,7 +440,7 @@ public sealed record CountsAsNamed(string Name) : Effect;
 /// <summary>Among what a copy differs in: "except it doesn't copy that creature's color", the copy keeping the color of what became it.</summary>
 public sealed record KeepsColor : Effect;
 
-public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false) : Effect;
+public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false, Effect Then = null) : Effect;
 
 public sealed record Reveal(Selector Player, Selector What) : Effect;
 
@@ -609,7 +609,7 @@ public sealed record BidLife(Quantity Opening = null, Selector Bidders = null, s
 /// </summary>
 /// <param name="Max">"Each secretly choose 1, 2, or 3": the most that may be chosen.</param>
 /// <param name="Match">"If they match": whether every number is the same is what "if you do" asks after.</param>
-public sealed record SecretNumbers(string Binding = null, int Min = 0, bool Lowest = false, bool EachLosesTheirs = false, int? Max = null, bool? Match = null) : Effect;
+public sealed record SecretNumbers(string Binding = null, int Min = 0, bool Lowest = false, bool EachLosesTheirs = false, int? Max = null, bool? Match = null, string NotLowestBinding = null) : Effect;
 
 /// <summary>
 /// "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life." Then, for each player, what
@@ -832,6 +832,9 @@ public sealed record HasCharacteristicsOf(Selector Objects, Selector From, IRead
 public sealed record ProtectionDoesntRemoveThis(bool Yours = false) : Effect;
 
 /// <summary>Blocked creatures that assign their combat damage to the player or planeswalker they attack anyway.</summary>
+/// <summary>"If this creature is unblocked, you may have it assign its combat damage to a creature defending player controls" (Cunning Giant).</summary>
+public sealed record AssignsDamageToADefendingCreature(Selector Objects = null) : Effect;
+
 public sealed record AssignsDamageAsThoughUnblocked(Selector Objects, Duration Duration = null) : Effect;
 
 /// <summary>

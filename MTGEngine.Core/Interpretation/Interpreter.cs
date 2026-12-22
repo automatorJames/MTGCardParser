@@ -1174,6 +1174,13 @@ public static class Interpreter
                 var those = chosen.Where(x => x.Value == highest).Select(x => TargetRef.Of(x.Key)).ToImmutableList();
                 game.LastOptionalTaken = secret.Match == true ? chosen.Values.Distinct().Count() == 1 : those.Contains(TargetRef.Of(ctx.Controller));
                 ctx = ctx with { X = highest, LastAmount = highest, Last = those };
+                // "Each player who didn't choose the lowest number …" (Wheel of Misfortune).
+                if (secret.NotLowestBinding is { } others)
+                {
+                    if (ctx.Bindings is null)
+                        ctx = ctx with { Bindings = [] };
+                    ctx.Binds[others] = chosen.Where(x => x.Value != chosen.Values.Min()).Select(x => TargetRef.Of(x.Key)).ToImmutableList();
+                }
                 if (secret.Binding is { } highestBinding)
                 {
                     if (ctx.Bindings is null)
@@ -3271,6 +3278,15 @@ public static class Interpreter
                     found = revealed;
                 // "When you reveal a creature card this way" a step or two later reads what was revealed here (RevealedThisWay).
                 var revealedBinds = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { [RevealedThisWay] = revealed.ToImmutableList() };
+                // What it was looking for, by its own name too: "… puts the rest on the bottom …. Each player may cast the nonland card they
+                // exiled" is said when something else was last (Guff Rewrites History).
+                // (Only a binding that says it is for the one found: others mean every card exiled, "puts the exiled cards on the bottom", Possibility Storm.)
+                if (wanted.Binding is { } foundBinding && foundBinding.StartsWith("#found", StringComparison.Ordinal))
+                {
+                    revealedBinds[foundBinding] = found.ToImmutableList();
+                    if (ctx.Bindings is not null)
+                        ctx.Binds[foundBinding] = found.ToImmutableList();
+                }
                 return ctx with { Last = found.ToImmutableList(), Affected = revealed.ToImmutableList(), Rest = revealed.Except(found).ToImmutableList(), Bindings = revealedBinds };
             }
 
@@ -3800,7 +3816,7 @@ public static class Interpreter
             }
 
             // "You may cast that card this turn, and you may spend mana as though it were mana of any type to cast that spell."
-            case SpendManaAsThough { Spent: null or "AnyType", For.Count: > 0 } asThough:
+            case SpendManaAsThough { Spent: null or "AnyType" or "Colorless", For.Count: > 0 } asThough:
             {
                 var player = asThough.Player is null ? ctx.Controller : Resolver.Players(asThough.Player, ctx).FirstOrDefault(ctx.Controller);
                 // "Mana of any type can be spent to cast spells this way": the cards it names where it names them ("the cards exiled with
@@ -3809,7 +3825,7 @@ public static class Interpreter
                 var named = asThough.For[0].What is ObjectSelector { Quantifier: not Quantifier.Those } spells ? Resolver.Objects(spells, ctx).Select(TargetRef.Of).ToImmutableList()
                     : asThough.For[0].What is Reference { Binding: not null } bound ? Resolver.Objects(bound, ctx).Select(TargetRef.Of).ToImmutableList()
                     : null;
-                game.AllowAnyMana((named ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player);
+                game.AllowAnyMana((named ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player, asThough.Spent == "Colorless");
                 return ctx;
             }
 
@@ -4487,6 +4503,15 @@ public static class Interpreter
                     if (stacked.Ability is { } contested)
                         game.RevealContestChangesTargets(contested);
                 return ctx;
+
+            // "Reselect the targets at random for the spell and the copy. The new targets can't be you or a permanent you control" (Chef's Kiss).
+            case ReselectTargetAtRandom { Spells: { } reselected } anew:
+            {
+                var spells = Resolver.Objects(reselected, ctx);
+                foreach (var stacked in game.State.Stack.Where(x => x.Spell is { } on && spells.Contains(on)).ToList())
+                    game.ReselectTargetAtRandom(stacked.Id, anew.NotYouOrYours == true ? ctx.Controller : null);
+                return ctx;
+            }
 
             case ReselectTargetAtRandom:
                 foreach (var stacked in ctx.Binds.GetValueOrDefault(Game.ActivatedAbilityBinding) ?? [])
@@ -5454,7 +5479,7 @@ public static class Interpreter
     static bool CastsNow(Optional optional) =>
         optional.Effect is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
         && LineText.TryGetValue(optional, out var said) && said.Contains("may cast", StringComparison.OrdinalIgnoreCase)
-        && System.Text.RegularExpressions.Regex.Replace(said, "until (you|they|that player) (exiles?|reveals?)", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
+        && System.Text.RegularExpressions.Regex.Replace(said, "until (you|they|that player) (exiles?|reveals?)|gets [^ ]+ until end of turn", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
         && !LaterWords.Any(x => timed.Contains(x, StringComparison.OrdinalIgnoreCase));
 
     static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during", "suspend cost"];

@@ -107,7 +107,13 @@ public sealed partial class Game
     /// dealt to this creature" names no source, so two blockers' damage is one thing it replaces; "if a source would deal
     /// damage to you, prevent 1 of that damage" applies to each source's.
     /// </summary>
-    static bool EventWide(PreventionShield shield) => shield.From is null && shield.FromSelector is null;
+    static bool EventWide(PreventionShield shield) => shield.From is null && shield.FromSelector is null && !AboutTheDealer(shield);
+
+    /// <summary>"If damage from a creature source is prevented this way, … deals that much damage to that creature" (Comeuppance): what follows is about each source.</summary>
+    static bool AboutTheDealer(PreventionShield shield) => shield.Then is { } then && MTGRulesIR.Lowering.NodeWalker.Nodes(then).Any(x => x is Reference { Binding: DealerBinding });
+
+    /// <summary>What dealt the damage a shield prevented, in what the shield then does.</summary>
+    public const string DealerBinding = "#dealer";
 
     /// <summary>Notes what a shield prevented: done with at once outside a damage event or for one source's damage, else added to what it prevented in the event open now.</summary>
     void Prevented(PreventionShield shield, TargetRef target, int prevented, ObjectId? dealer = null)
@@ -167,7 +173,7 @@ public sealed partial class Game
             return;
         }
 
-        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, ThisCombat: thisCombat, ByTargeting: byTargeting)));
+        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, Then: prevent.Then, ThisCombat: thisCombat, ByTargeting: byTargeting)));
         if (prevent.ToAndBy)
             Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires, ThisCombat: thisCombat)));
     }
@@ -461,6 +467,8 @@ public sealed partial class Game
             return;
         var about = shield.KeepDamage && dealer is { } src ? TargetRef.Of(src) : target;
         var ctx = new EffectContext(this, shield.Controller, shield.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [about], LastAmount: prevented);
+        if (dealer is { } dealt && AboutTheDealer(shield))
+            ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>> { [DealerBinding] = [TargetRef.Of(dealt)] } };
         Interpreter.Execute(then, ctx);
     }
 

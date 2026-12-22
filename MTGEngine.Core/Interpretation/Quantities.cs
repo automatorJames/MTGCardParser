@@ -1481,6 +1481,8 @@ public static class Conditions
             case DuringCombatNumber { Number: var numbered }:
                 return Game.IsCombatStep(state.Step) && Game.CombatsBegun(state) == numbered;
             // (Asked as the spell is offered, Game.AsThoughFlash.)
+            case FromModular:
+                return ctx.Game?.ModularResolving() == true;
             case WouldTarget:
                 return false;
             case AttackedLastCombat before:

@@ -873,6 +873,17 @@ public sealed partial class Game
                 continue;
             }
 
+            // "If this creature is unblocked, you may have it assign its combat damage to a creature defending player controls."
+            if (blockers.Count == 0 && traits.Has("AssignsDamageToADefendingCreature") && !History.WasBlocked(state, attacker.Id) && AttackTargetOf(state, attacker) is { } headed
+                && (headed.Player ?? (headed.Object is { } walkedTo ? state.Object(walkedTo)?.Controller : null)) is { } defends
+                && state.Battlefield.Where(x => x.Controller == defends && Characteristics.Of(state, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList() is { Count: > 0 } theirs
+                && Decide(new YesNo(attacker.Controller, $"Have {attacker.Card.Name} assign its combat damage to a creature defending player controls?")).Yes)
+            {
+                var struck = Decide(new ChooseTargets(attacker.Controller, $"Choose the creature {attacker.Card.Name} assigns its combat damage to", theirs, 1, 1)).FirstOffered(theirs, theirs[0]);
+                assignments.Add((attacker.Id, struck, power));
+                continue;
+            }
+
             if (blockers.Count == 0)
             {
                 // A blocked creature stays blocked when its blockers are gone; only trample gets its damage through.

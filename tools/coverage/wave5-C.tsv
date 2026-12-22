@@ -1,7 +1,6 @@
 Sakashima of a Thousand Faces	you may have sakashima enter as a copy of another creature you control, except it has sakashima's other abilities.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
 Pyretic Hunter	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
-Bewitching Leechcraft	enchanted creature has "if this creature would untap during your untap step, remove a +1/+1 counter from it instead. if you do, untap it." (otherwise, it doesn't untap.)
 Jeska, Thrice Reborn	partner
 Long List of the Ents	i, ii, iii, iv, v, vi — note a creature type that hasn't been noted for this saga. when you next cast a creature spell of that type this turn, that creature enters with an additional +1/+1 counter on it.
 Emrakul, the World Anew	flying, protection from spells and from permanents that were cast this turn
@@ -9,9 +8,7 @@ Emrakul, the World Anew	madness—pay six {c}.
 The Muckslinger Gang	each other creature you control gets +3/+3 as long as it's not attacking or blocking.
 The Muckslinger Gang	creature spells you control and creature cards you own in any zone other than the battlefield or the stack get +3/+3.
 Whimsy	play x random fast effects.
-Flesh Duplicate	you may have this creature enter as a copy of any creature on the battlefield, except it has vanishing 3 if that creature doesn't have vanishing. (a permanent with vanishing 3 enters with three time counters on it. at the beginning of your upkeep, remove a time counter from it. when the last is removed, sacrifice it.)
 Rukarumel, Biologist	slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types. the same is true for creature spells you control and creature cards you own that aren't on the battlefield.
-Collision of Realms	each player shuffles all creatures they own into their library. each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order.
 Lae'zel, Vlaakith's Champion	if you would put one or more counters on a creature or planeswalker you control or on yourself, put that many plus one of each of those kinds of counters on that permanent or player instead.
 Convention Maro	— as you create your deck, choose an [a] and a [b] —
 Rainbow Dash	sonic rainboom — {t}: if you're at least 100% cool, add {w}{u}{b}{r}{g}, draw a card, and reset your coolness.
@@ -26,12 +23,9 @@ Sharkey, Tyrant of the Shire	sharkey has all activated abilities of lands your o
 Sharkey, Tyrant of the Shire	mana of any type can be spent to activate sharkey's abilities.
 Paleontologist's Pick-Axe // Dinosaur Headdress	craft with one or more creatures {5} ({5}, exile this artifact, exile one or more creatures you control and/or creature cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Paleontologist's Pick-Axe // Dinosaur Headdress	equipped creature is a copy of the last chosen card.
-Chef's Kiss	gain control of target spell that targets only a single permanent or player. copy it, then reselect the targets at random for the spell and the copy. the new targets can't be you or a permanent you control.
 Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name.
-Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one +1/+1 counters are put on it instead.
 Granny's Payback	you gain life equal to your age.
 The Master, Multiplied	triggered abilities you control can't cause you to sacrifice or exile creature tokens you control.
-Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Bigger on the Inside	enchanted permanent has "{t}: target player adds two mana of any one color. the next spell they cast this turn has cascade." (when they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. they may cast it without paying its mana cost. they put the exiled cards on the bottom in a random order.)
 Aminatou, Veil Piercer	each enchantment card in your hand has miracle. its miracle cost is equal to its mana cost reduced by {4}. (you may cast a card for its miracle cost when you draw it if it's the first card you drew this turn.)
@@ -39,7 +33,6 @@ Volo, Itinerant Scholar	choose a background
 Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target creature gains "if this creature would deal combat damage to a player, prevent that damage. this creature's controller and that player each draw half that many cards, rounded down."
 Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each equal to the total power of the exiled cards used to craft it.
 Altar of the Wretched // Wretched Bonemass	this creature has flying as long as an exiled card used to craft it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
-Wheel of Misfortune	each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way. {this} deals damage equal to the highest number to each player who chose that number. each player who didn't choose the lowest number discards their hand, then draws seven cards.
 The Valeyard	if an opponent would face a villainous choice, they face that choice an additional time. (they can make the same or different choices.)
 Opposition Agent	you control your opponents while they're searching their libraries.
 Opposition Agent	while an opponent is searching their library, they exile each card they find. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
@@ -49,20 +42,12 @@ Case of the Lost Witness	solved — you may look at the top card of your library
 Space Beleren	space sculptor ({this} divides the battlefield into alpha, beta, and gamma sectors. if a creature isn't assigned to a sector, its controller assigns it to one. opponents assign first.)
 Tetzin, Gnome Champion // The Golden-Gear Colossus	craft with six artifacts {4} ({4}, exile this artifact, exile the six from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Booster Tutor	open a sealed magic booster pack, reveal the cards, and put one of them into your hand. (remove that card from your deck before beginning a new game.)
-Herigast, Erupting Nullkite	each creature spell you cast has emerge. the emerge cost is equal to its mana cost.
-Wand of Wonder	1—9 | x is one.
-Wand of Wonder	10—19 | x is two.
-Wand of Wonder	20 | x is three.
-Smoke Spirits' Aid	for each of up to x target creatures, create a red aura enchantment token named smoke blessing attached to that creature. those tokens have enchant creature and "when enchanted creature dies, it deals 1 damage to its controller and you create a treasure token."
 All-You-Can-Eat Buffet	the top card of your library is a food token. it's still a card. (it has "{2},{t}, sacrifice this token: you gain 3 life.")
 Paliano Vanguard	other creatures you control of a type you noted for cards named {this} get +1/+1.
 Share the Spoils	during each player's turn, that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any color to cast that spell. when they do, exile the top card of their library.
 Aminatou's Augury	exile the top eight cards of your library. you may put a land card from among them onto the battlefield. until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.
-Don't Blink	until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead.
 Ass Whuppin'	destroy target silver-bordered or acorn permanent in any game you can see from your seat.
 Galactus, Devourer of Worlds	insatiable hunger — galactus attacks an opponent with the most life among your opponents each combat if able unless you control a creature named silver surfer, galactus's herald.
-Abstruse Appropriation	exile target nonland permanent. you may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.
-Cunning Giant	if this creature is unblocked, you may have it assign its combat damage to a creature defending player controls.
 Mairsil, the Pretender	mairsil has all activated abilities of all cards you own in exile with cage counters on them. you may activate each of those abilities only once each turn.
 Lurking Automaton	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
 Cogwork Tracker	this creature attacks a player you noted for cards named {this} each combat if able.
@@ -74,6 +59,4 @@ Illusion of Choice	you choose how each player votes this turn.
 Bicycle Elemental	each card in your hand with the chosen word in its name, type line, and/or rules text has cycling {2}. ({2}, discard that card: draw a card.)
 Yume, Chronicler of Valor	the first spell you cast during each of your turns has assist. when you cast that spell, if another player spent mana to cast it, you and that player each draw a card. (as you cast a spell with assist, you may choose another player. they may pay some or all of the generic mana in the spell's cost.)
 Pinkie Pie	everypony's invited — your party consists of each creature you control, and your party is always full.
-Guff Rewrites History	for each player, choose target nonenchantment, nonland permanent that player controls. those permanents' owners shuffle them into their libraries. each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order. each player may cast the nonland card they exiled without paying its mana cost.
 Garbage Fire	{this} deals damage to target creature equal to the highest number you noted for cards named {this}.
-The Brothers' War	ii — choose two target players. until your next turn, each creature they control attacks the other chosen player each combat if able.

@@ -205,6 +205,8 @@ public sealed record AttackedLastCombat(Selector Object) : Condition;
 public sealed record WouldTarget(Selector What) : Condition;
 
 public sealed record HadToAttack(Selector Object) : Condition;
+/// <summary>"If a modular triggered ability would put …": what is resolving is a modular ability of a permanent that died.</summary>
+public sealed record FromModular() : Condition;
 
 /// <summary>"The top card of your library is the chosen kind", of "choose land or nonland".</summary>
 public sealed record TopCardIsChosenKind() : Condition;

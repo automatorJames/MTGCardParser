@@ -184,7 +184,7 @@ public sealed partial class Game
     /// "Reselect its target at random. (Select from among all legal targets.)": a spell or ability with one target has it chosen again at
     /// random among every legal target for it, the one it has included.
     /// </summary>
-    public void ReselectTargetAtRandom(int stackId)
+    public void ReselectTargetAtRandom(int stackId, PlayerId? sparing = null)
     {
         if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { Targets: [var current] } item)
             return;
@@ -194,7 +194,10 @@ public sealed partial class Game
             return;
         var slot = slots[at] with { Count = 1, UpTo = false };
         var legal = TargetSlots.Candidates(slot, this, item.Controller, item.Source, item.X, about: item.Subject, amount: item.Amount ?? 0)
-            .Where(x => !Itself(item, x)).Append(current).Distinct().ToList();
+            .Where(x => !Itself(item, x)).Append(current)
+            .Where(x => sparing is not { } spared || x.Player != spared && !(x.Object is { } theirs && State.Object(theirs) is { Zone: Zone.Battlefield } held && held.Controller == spared)).Distinct().ToList();
+        if (legal.Count == 0)
+            return;
         var picked = legal[Rng.Next(legal.Count)];
         if (!picked.Equals(current))
             Emit(new TargetsChanged(item.Id, [picked], item.TargetCounts));

@@ -5673,7 +5673,7 @@ public sealed partial class Game
     public void Shuffle(PlayerId player)
     {
         var order = State.Player(player).Library.OrderBy(_ => Rng.Next()).ToImmutableList();
-        Emit(new LibraryShuffled(player, order));
+        Emit(new LibraryShuffled(player, order, _resolvingItem >= 0 ? State.Stack.LastOrDefault(x => x.Id == _resolvingItem)?.Controller : null));
     }
 
     /// <summary>Whether <paramref name="player"/> can't gain life: "players can't gain life" on a permanent, or a one-shot ban that hasn't run out.</summary>

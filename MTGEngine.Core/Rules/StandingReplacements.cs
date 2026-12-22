@@ -45,7 +45,7 @@ public sealed partial class Game
         // ("The next time you would lose the game this turn": held by the spell that said it, until it's used, ReplaceLoss.)
         && (!replacement.NextTime || would.What is GameOutcome { Result: "Lose" })
         // "The first time you would create one or more tokens each turn, you may instead …": a condition on the event, read where tokens are substituted.
-        && (would.While is null || would.What is CreateTokens && TokenSubstitutes(replacement.Instead) is not null)
+        && (would.While is null || would is { While: FromModular, What: PutCounters } || would.What is CreateTokens && TokenSubstitutes(replacement.Instead) is not null)
         && (would.What, Unwrapped(replacement.Instead)) switch
         {
             // "If you would proliferate, proliferate twice instead."
@@ -90,6 +90,7 @@ public sealed partial class Game
             (MTGRulesIR.Model.CounterSpell, _) => would.Subject is ObjectSelector,
             // "If a permanent with a wind counter on it would untap during its controller's untap step, remove all wind counters from it instead."
             (Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } }, RemoveCounters { Objects: Reference }) => would.Subject is ObjectSelector,
+            (Untap { Objects: Self, During: DuringPhase { Phase.Phase: "UntapStep" } }, Conditional { Then: Sequence { Steps: [RemoveCounters { Objects: Self }, Untap { Objects: Self }] }, Else: null }) => would.Subject is Self,
             _ => false,
         };
 
@@ -244,8 +245,19 @@ public sealed partial class Game
                 Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 0, TargetRef.Of(permanent.Id)));
                 return false;
             }
+        // The same, given to it by something else ("enchanted creature has 'if this creature would untap during your untap step, …'").
+        foreach (var given in Characteristics.AbilitiesOf(State, permanent).OfType<ReplacementAbility>())
+            if (!permanent.Card.Abilities.Contains(given) && given.Effect is Replacement { Would: WouldHappen { Subject: Self, What: MTGRulesIR.Model.Untap }, Instead: var instead })
+            {
+                Interpreter.Execute(Unwrapped(instead), StandingContext(permanent, 0, TargetRef.Of(permanent.Id)));
+                return false;
+            }
         return true;
     }
+
+    /// <summary>Whether the ability resolving now is a permanent's modular: what puts its +1/+1 counters on an artifact creature as it dies.</summary>
+    internal bool ModularResolving() =>
+        State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { Kind: StackKind.Triggered, Effects: [Optional { Effect: PutCounters { Counters.Count: CountersItHad } }] };
 
     /// <summary>
     /// How many cards from the top of a library <paramref name="player"/> searches when they search one: "if an opponent would
@@ -449,6 +461,9 @@ public sealed partial class Game
             // "If an effect would put one or more counters …": not counters put as a cost (a loyalty ability's +1, "put a -1/-1
             // counter on this creature: …"). A planeswalker entering with its loyalty is given them by an effect, its own ability.
             if (PayingCosts && ByAnEffect(would))
+                continue;
+            // "If a modular triggered ability would put …" (Zabaz).
+            if (would.While is FromModular && !ModularResolving())
                 continue;
             var on = CountersGoOn(would, what);
             // "On a permanent or player": either.

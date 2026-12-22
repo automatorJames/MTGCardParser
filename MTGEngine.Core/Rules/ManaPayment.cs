@@ -487,6 +487,7 @@ public static class ManaPayment
         var manaTriggers = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is TriggeredAbility t && IsManaTrigger(t)))
             || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect)));
         var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
+        var colorlessAsAny = purpose?.Spell is { } colored && state.PermissionList.Any(x => x.ColorlessAsAny && x.Card == colored.Id && x.Player == player);
 
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
         {
@@ -678,6 +679,9 @@ public static class ManaPayment
 
             // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
             if (options.Count > 0 && snowAsAny && obj.Card.Supertypes.Contains("Snow"))
+                options.AddRange(Colors.All.Select(x => (Color?)x));
+            // "You may spend colorless mana as though it were mana of any color to cast that spell."
+            if (colorlessAsAny && options.Contains(null))
                 options.AddRange(Colors.All.Select(x => (Color?)x));
             var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
             if (options.Count > 0)

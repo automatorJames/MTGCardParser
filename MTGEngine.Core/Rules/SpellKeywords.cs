@@ -119,7 +119,7 @@ public sealed partial class Game
         card.Zone is Zone.Battlefield or Zone.Stack || card.Card.IsLand ? [] : GrantedKeywords(State, card, caster).Where(x => _givenAsCast.ContainsKey(CardDefinition.Normalize(x.Keyword)));
 
     /// <summary>Those keywords, with the option a spell cast for their cost records.</summary>
-    static readonly Dictionary<string, string> _givenAsCast = new() { ["Offspring"] = "Offspring", ["Blitz"] = "Blitz", ["Evoke"] = "Evoked" };
+    static readonly Dictionary<string, string> _givenAsCast = new() { ["Offspring"] = "Offspring", ["Blitz"] = "Blitz", ["Evoke"] = "Evoked", ["Emerge"] = "Emerged" };
 
     /// <summary>A spell cast for the cost of a keyword it was given keeps what the keyword does, whatever becomes of what gave it.</summary>
     void KeepGivenAsCast(ObjectId spell, IReadOnlyList<KeywordInstance> given, PlayerId player, IReadOnlySet<string> options)

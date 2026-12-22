@@ -16,7 +16,8 @@ public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
 public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false, PlayerId? EffectOf = null, bool KeepsCounters = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
-public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
+/// <summary>A library shuffled, and whose spell or ability had it done, if one did.</summary>
+public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order, PlayerId? EffectOf = null) : GameEvent;
 /// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
 public sealed record Drew(PlayerId Player, ObjectId? Card, bool DrawStep = false) : GameEvent;
 public sealed record Tapped(ObjectId Object, PlayerId? By = null) : GameEvent;
@@ -216,7 +217,7 @@ public sealed record PlayerControlGained(PlayerId Player, PlayerId Controller, s
 public sealed record PlayerControlEnded(PlayerId Player, string Period) : GameEvent;
 
 /// <summary>A play permission for a card now takes mana of any type ("you may spend mana as though it were mana of any type to cast that spell").</summary>
-public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
+public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player, bool Colorless = false) : GameEvent;
 
 /// <summary>"Until end of turn, you don't lose this mana as steps and phases end": the player's pool isn't emptied for the rest of the turn.</summary>
 public sealed record ManaKept(PlayerId Player, int UntilTurn, bool Combat = false) : GameEvent;
@@ -1028,7 +1029,7 @@ public static class Reducer
                 return state with { Permissions = state.PermissionList.RemoveAll(p => p.Source == revoked.Source) };
 
             case AnyManaAllowed allowed:
-                return state with { Permissions = state.PermissionList.Select(x => x.Card == allowed.Card && x.Player == allowed.Player ? x with { AnyMana = true } : x).ToImmutableList() };
+                return state with { Permissions = state.PermissionList.Select(x => x.Card == allowed.Card && x.Player == allowed.Player ? allowed.Colorless ? x with { ColorlessAsAny = true } : x with { AnyMana = true } : x).ToImmutableList() };
 
             case ShieldCreated created:
                 return state with { Shields = state.ShieldList.Add(created.Shield with { Id = state.NextShieldId }), NextShieldId = state.NextShieldId + 1 };

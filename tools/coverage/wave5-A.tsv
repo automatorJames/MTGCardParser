@@ -34,7 +34,6 @@ Kaya, Ghost Haunter	[−1]: you get an emblem with, "at the beginning of your up
 Kaya, Ghost Haunter	[−2]: you get an emblem with, "at the beginning of your upkeep, gain control of target haunted creature for as long as it remains haunted."
 Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
 Euru, Acorn Scrounger	when euru enters, you may forage. when you do, conjure a card named chitterspitter onto the battlefield. (to forage, exile three cards from your graveyard or sacrifice a food.)
-Mishra, Eminent One	at the beginning of combat on your turn, create a token that's a copy of target noncreature artifact you control, except its name is mishra's warform and it's a 4/4 construct artifact creature in addition to its other types. it gains haste until end of turn. sacrifice it at the beginning of the next end step.
 Volo, Itinerant Scholar	when volo enters, create volo's journal, a legendary colorless book artifact token with hexproof and "whenever you cast a creature spell, note one of its creature types that hasn't been noted for volo's journal."
 Volo, Itinerant Scholar	{2}, {t}: draw a card for each creature type noted for target permanent you control named volo's journal.
 Circle of Protection: Art	as this enchantment enters, choose an artist.
@@ -53,7 +52,6 @@ Space Beleren	[−1]: put a +1/+1 counter on each creature in the sector of your
 Space Beleren	[−5]: destroy all creatures in the sector of your choice.
 Eon Frolicker	when this creature enters, if you cast it, target opponent takes an extra turn after this one. until your next turn, you and planeswalkers you control gain protection from that player. (you and planeswalkers you control can't be targeted, dealt damage, or enchanted by anything controlled by that player.)
 Gollum, Obsessed Stalker	at the beginning of your end step, each opponent dealt combat damage this game by a creature named {this} loses life equal to the amount of life you gained this turn.
-Wand of Wonder	{4}, {t}: roll a d20. each opponent exiles cards from the top of their library until they exile an instant or sorcery card, then shuffles the rest into their library. you may cast up to x instant and/or sorcery spells from among cards exiled this way without paying their mana costs.
 Overcooked	celebration — at the beginning of your end step, create a food token. if two or more nonland permanents entered the battlefield under your control this turn, instead conjure a card named food fight onto the battlefield.
 Emerald Collector	when you draw your third card in a turn, conjure a card named mox emerald into your hand. this ability triggers only once.
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
@@ -69,9 +67,7 @@ The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to 
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
-Dog Umbra	as long as another player controls enchanted creature, it can't attack or block. otherwise, this aura has umbra armor. (if enchanted creature would be destroyed, instead remove all damage from it and destroy this aura.)
 Fluttershy	{1}, {t}: put a +1/+1 counter on each creature with a tail target player controls. stare down up to one target creature until end of turn. (it can't attack or block as long as you're looking directly at it.)
-Synthesis Pod	{1}{u/p}, {t}, exile a spell you control: target opponent reveals cards from the top of their library until they reveal a card with mana value equal to 1 plus the exiled spell's mana value. exile that card, then that player shuffles. you may cast that exiled card without paying its mana cost.
 Auspicious Aquarium	at the beginning of your upkeep, if you control twelve different creatures from the above list and don't control a brushwagg, you win the game.
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.

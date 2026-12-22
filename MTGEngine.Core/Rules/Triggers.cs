@@ -900,6 +900,10 @@ public static class Triggers
             case PlayerEvent { Event: "ClashesAndWins" } clashes when evt is KeywordActionTaken { Keyword: "ClashWon" } won:
                 return new Matched(PlayerIs(clashes.Player, won.Player, source), TargetRef.Of(won.Player));
 
+            // "Whenever a spell or ability causes its controller to shuffle their library" (Widespread Panic).
+            case PlayerEvent { Event: "CausesOwnShuffle" } own when evt is LibraryShuffled { EffectOf: { } causer } caused:
+                return new Matched(causer == caused.Player && PlayerIs(own.Player, causer, source), TargetRef.Of(causer));
+
             case PlayerEvent { Event: "ShufflesLibrary" } shuffles when evt is LibraryShuffled shuffled:
                 return new Matched(PlayerIs(shuffles.Player, shuffled.Player, source), TargetRef.Of(shuffled.Player));
 
@@ -1408,6 +1412,9 @@ public static class Triggers
                     Subject(trigger, intoExile.Object, source, after, before, judgedIn: Zone.Exile),
                 "ExiledFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Exile } fromMine && after.Object(fromMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromMine.Object, source, after, before, judgedIn: Zone.Exile) is { Fires: true } gone ? gone with { Amount = 1 } : null,
+                // "Whenever a spell or ability you control causes one or more cards to be exiled from an opponent's library" (The Madcap Jester).
+                "ExiledFromAnOpponentsLibraryByYou" when evt is ZoneMoved { From: Zone.Library, To: Zone.Exile } theirDeck && theirDeck.EffectOf == source.Controller && after.Object(theirDeck.Object)?.Owner != source.Controller =>
+                    Subject(trigger, theirDeck.Object, source, after, before, judgedIn: Zone.Exile) is { Fires: true } robbed ? robbed with { Amount = 1 } : null,
                 "ExiledFromYourLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Exile } fromDeck && after.Object(fromDeck.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromDeck.Object, source, after, before, judgedIn: Zone.Exile) is { Fires: true } dealt ? dealt with { Amount = 1 } : null,
                 // "Whenever this creature deals damage to a creature or opponent."

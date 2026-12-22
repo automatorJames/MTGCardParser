@@ -142,6 +142,9 @@ public sealed partial class Game
     /// <summary>The event of "would enter and it wasn't cast": a move to the battlefield from anywhere but the stack.</summary>
     public const string EntersUncast = "EntersUncast";
 
+    /// <summary>"If one or more creatures would enter from exile or after being cast from exile" (Don't Blink): the event a zone replacement names.</summary>
+    public const string EntersFromExile = "EntersFromExile";
+
     /// <summary>"Exile that spell instead of putting it into your graveyard as it resolves": a spell's own trip, not a countered one's.</summary>
     public const string ResolvesIntoGraveyard = "ResolvesIntoGraveyard";
 
@@ -208,7 +211,7 @@ public sealed partial class Game
         }
 
         // "Until end of turn, if a creature would enter and it wasn't cast, exile it instead": whatever fits, while it lasts.
-        if (ZoneReplacementOf(replacement) is { Event: EntersUncast, Subject: ObjectSelector { Filter: var entering } } uncast)
+        if (ZoneReplacementOf(replacement) is { Event: EntersUncast or EntersFromExile, Subject: ObjectSelector { Filter: var entering } } uncast)
         {
             Emit(new ZoneReplacementCreated(new ZoneReplacement(uncast.Event, [], uncast.To, expires ?? State.Turn, entering ?? new ObjectFilter(), ctx.Controller)));
             return true;
@@ -512,6 +515,8 @@ public sealed partial class Game
         // "If a creature would enter and it wasn't cast, exile it instead."
         if (name is "EntersTheBattlefield" or "Enters" && would is { While: WasCast { Negated: true }, Subject: ObjectSelector { Quantifier: Quantifier.Any } } && replacement.Instead is Exile { Objects: Reference })
             return (would.Subject, EntersUncast, Zone.Exile, -1, false, null, false);
+        if (name == EntersFromExile && replacement.Instead is ShuffleInto)
+            return (would.Subject, EntersFromExile, Zone.Library, -1, true, null, false);
         if (!ZoneEvents.Contains(name))
             return null;
         var optional = replacement.Instead is Optional;
@@ -578,11 +583,12 @@ public sealed partial class Game
             "Countered" => countered,
             "LeaveTheStack" => obj.Zone == Zone.Stack,
             EntersUncast => zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack),
+            EntersFromExile => zone == Zone.Battlefield && (obj.Zone == Zone.Exile || obj.Zone == Zone.Stack && obj.WasCastWith("FromExile")),
             _ => false,
         };
 
         // What would enter is judged as the permanent it would be.
-        GameObject Judged(string name) => name == EntersUncast ? obj with { Zone = Zone.Battlefield } : obj;
+        GameObject Judged(string name) => name is EntersUncast or EntersFromExile ? obj with { Zone = Zone.Battlefield } : obj;
 
         // "If a card would be put into a graveyard from anywhere": a permanent or a spell on its way there is also judged as the card it would be.
         bool Named(ObjectFilter filter, string name, PlayerId you, ObjectId? source, ObjectId? other) =>
@@ -601,7 +607,7 @@ public sealed partial class Game
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)
                 && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Named(any, replacement.Event, replacement.Controller ?? obj.Controller, null, null)))
-                return new Redirection(replacement.To, replacement.Position, Then: replacement.Then,
+                return new Redirection(replacement.To, replacement.Position, replacement.Event == EntersFromExile, Then: replacement.Then,
                     Holder: replacement.Holder is { } holder ? State.Object(holder) ?? State.LastKnownOf(holder) : null);
 
         // (With those leaving with it, as they were: 704.3, the creatures state-based actions destroy die at once.)

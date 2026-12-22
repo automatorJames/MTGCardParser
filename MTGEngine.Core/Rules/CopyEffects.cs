@@ -81,6 +81,11 @@ public sealed partial class Game
                     foreach (var step in sequence.Steps)
                         Take(step);
                     return;
+                // "Except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate).
+                case Conditional { If: HasKeywordsCondition { Negated: true, Keywords: var had }, Then: { } then, Else: null }:
+                    if (!copied.Abilities.OfType<KeywordLine>().Any(x => x.Keywords.Any(k => had.Contains(k.Keyword))))
+                        Take(then);
+                    return;
                 // "Except its name is {this}": the name of what became the copy.
                 // "Except it's a legendary alien named Prisoner Zero".
                 case KeepsName { Name: { } named }:

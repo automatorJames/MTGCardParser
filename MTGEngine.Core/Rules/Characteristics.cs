@@ -763,6 +763,9 @@ public sealed record Characteristics(
                 case AssignsDamageAsThoughUnblocked:
                     restrictions.Add("AssignsDamageAsThoughUnblocked");
                     break;
+                case AssignsDamageToADefendingCreature:
+                    restrictions.Add("AssignsDamageToADefendingCreature");
+                    break;
                 case DividesCombatDamageAmongDefenders:
                     restrictions.Add("DividesCombatDamageAmongDefenders");
                     break;
@@ -1223,6 +1226,7 @@ public sealed record Characteristics(
             ExhaustAgain => [effect],
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             DividesCombatDamageAmongDefenders => [effect],
+            AssignsDamageToADefendingCreature => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             HasCharacteristicsOf => [effect],
             BecomeCopy { Verb: "Becomes", Duration: null } => [effect],
@@ -1312,6 +1316,7 @@ public sealed record Characteristics(
             ExhaustAgain => new Self(),
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
             DividesCombatDamageAmongDefenders divides => divides.Objects ?? new Self(),
+            AssignsDamageToADefendingCreature toOne => toOne.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),
             HasCharacteristicsOf having => having.Objects ?? new Self(),
             BecomeCopy copy => copy.Objects ?? new Self(),

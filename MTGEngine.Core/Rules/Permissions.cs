@@ -15,6 +15,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
     /// <summary>Whether the once-a-turn use is the lands' own ("play a land and cast a spell": one of each).</summary>
     public bool OnceForLands { get; init; }
 
+    /// <summary>"You may spend colorless mana as though it were mana of any color to cast that spell" (Abstruse Appropriation).</summary>
+    public bool ColorlessAsAny { get; init; }
+
     /// <summary>"Until end of combat on your next turn": the turn it was granted in and whose next turn that is; not after combat on it.</summary>
     public (int Turn, PlayerId Whose)? ThroughCombatAfter { get; init; }
 }
@@ -519,11 +522,11 @@ public sealed partial class Game
         Permitted(player).Concat(StaticPermitted(player)).FirstOrDefault(x => x.Card.Id == card).Permission;
 
     /// <summary>"You may spend mana as though it were mana of any type to cast that spell": the permissions just given for <paramref name="cards"/> take any mana.</summary>
-    public void AllowAnyMana(IEnumerable<ObjectId> cards, PlayerId player)
+    public void AllowAnyMana(IEnumerable<ObjectId> cards, PlayerId player, bool colorless = false)
     {
         foreach (var card in cards)
             if (State.PermissionList.Any(x => x.Card == card && x.Player == player))
-                Emit(new AnyManaAllowed(card, player));
+                Emit(new AnyManaAllowed(card, player, colorless));
     }
 
     /// <summary>Whether a play permission's verb and selector allow <paramref name="player"/> playing <paramref name="card"/>: "play" lands or spells, "cast" spells only.</summary>
