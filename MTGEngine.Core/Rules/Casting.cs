@@ -89,7 +89,7 @@ public sealed partial class Game
     const string ExiledForCostBinding = "#exiledForCost";
 
     static bool PerExiledThisWay(CostModification modification) =>
-        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality is "ExiledThisWay" or "SacrificedThisWay");
+        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality is "ExiledThisWay" or "SacrificedThisWay" or "RemovedThisWay");
 
     static bool ReducesPerExiled(CardDefinition card) =>
         card is not null && card.Abilities.SelectMany(CostModifications).Any(x => x.Modification.Spells is Self && PerExiledThisWay(x.Modification));
@@ -111,11 +111,20 @@ public sealed partial class Game
             return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, wanted, x, player, spell.Id) && !Characteristics.Of(State, x).Cant("BeSacrificed"))
                 .OrderBy(x => makers.Contains(x.Id) ? 1 : 0).Select(x => x.Id).ToList();
         }
+        // "Remove any number of +1/+1 counters from among creatures you control" (Hierophant Bio-Titan): each creature once for each counter.
+        if (CountersForCost(spell) is { Objects: ObjectSelector from } counters)
+            return State.Battlefield.Where(x => Filters.Matches(State, from.Filter ?? new ObjectFilter(), x, player, spell.Id))
+                .SelectMany(x => Enumerable.Repeat(x.Id, x.CountersOf(counters.Counters.Kind))).ToList();
         if (selector is null)
             return [];
         var filter = (selector.Filter ?? new ObjectFilter()) with { Zone = null };
         return State.Player(player).Hand.Where(id => id != spell.Id && State.Object(id) is { } card && Filters.Matches(State, filter, card, player, spell.Id)).ToList();
     }
+
+    /// <summary>The "you may remove any number of … counters from among …" the spell has as an additional cost, if it has one.</summary>
+    RemoveCounters CountersForCost(GameObject spell) =>
+        AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf).Select(c => c is ActionCost { Action: Optional { Effect: RemoveCounters { Counters: { Kind: not null, Count: Special { Kind: "AnyNumber" } } } removes } } ? removes : null)
+            .FirstOrDefault(x => x is not null);
 
     static bool SacrificesAnyNumber(Cost cost) => cost is ActionCost { Action: Optional { Effect: Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } };
 
@@ -1743,6 +1752,31 @@ public sealed partial class Game
                     options.Add($"{TimesPaidPrefix}{++times}");
                 }
                 if (times > 0)
+                    options.Add("AdditionalCost");
+                return true;
+            }
+            case ActionCost { Action: Optional { Effect: RemoveCounters { Counters: { Kind: { } removedKind, Count: Special { Kind: "AnyNumber" } } } } } when State.Object(spell) is { } casting:
+            {
+                var each = ExilableForCost(casting, player);
+                var need = FewestForCost(casting, player, mana, each, false);
+                if (need < 0)
+                    return false;
+                var removing = each.Count == 0 ? 0
+                    : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {removedKind} counters to reduce the cost ({need} needed)?", need, each.Count, spell)).Number, need, each.Count);
+                _exiledForCost = removing;
+                var having = each.GroupBy(x => x).Select(x => (Id: x.Key, Count: x.Count())).ToList();
+                var (left, others) = (removing, each.Count);
+                foreach (var (id, have) in having)
+                {
+                    others -= have;
+                    var (least, most) = (Math.Max(0, left - others), Math.Min(have, left));
+                    var taken = least >= most ? most
+                        : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {removedKind} counters from {State.Object(id).Card.Name}?", least, most, id)).Number, least, most);
+                    left -= taken;
+                    if (taken > 0)
+                        actions.Add(new RemoveCounters(new PinnedTargets([TargetRef.Of(id)]), new CounterSpec(removedKind, new Fixed(taken))));
+                }
+                if (removing > 0)
                     options.Add("AdditionalCost");
                 return true;
             }

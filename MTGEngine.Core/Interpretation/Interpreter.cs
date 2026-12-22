@@ -3815,6 +3815,31 @@ public static class Interpreter
 
             // "That player guesses whether the card's mana value is greater than 4": asked blind, then the statement is checked.
             // "Until end of turn, you may tap lands you don't control for mana" (ManaPayment.Sources).
+            // "Note a creature type that hasn't been noted for this saga": one not among those noted, if any is left.
+            case NoteCreatureType note when ctx.Source is { } notebook && state.Object(notebook) is { Zone: Zone.Battlefield } notes:
+            {
+                var noted = (notes.Chosen(Game.NotedTypes) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+                var types = Choices.Options("CreatureType", ctx.Controller, ctx, null);
+                if (note.Of is not null)
+                {
+                    if (Resolver.Objects(note.Of, ctx).Select(id => state.Object(id) ?? state.LastKnownOf(id)).FirstOrDefault(x => x is not null) is not { } typed)
+                        return ctx;
+                    var traits = Characteristics.Of(state, typed);
+                    if (!traits.HasKeyword("Changeling"))
+                        types = traits.Subtypes.Where(t => !Characteristics.IsLandType(t) && !TypeChange.OtherSubtypes.Contains(t)).Order(StringComparer.Ordinal).ToImmutableList();
+                }
+                types = types.Where(t => !noted.Contains(t)).ToImmutableList();
+                if (types.Count == 0)
+                    return ctx;
+                var type = types.Count == 1 ? types[0] : types[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Note a creature type", types)).Index, 0, types.Count - 1)];
+                game.Emit(new ChoiceMade(ctx.Controller, "CreatureType", type));
+                game.Emit(new ChoiceRecorded(notebook, Game.NotedTypes, string.Join(",", noted.Append(type))));
+                game.Emit(new ChoiceRecorded(notebook, "CreatureType", type));
+                return ctx;
+            }
+            case NoteCreatureType:
+                return ctx;
+
             case TapsOthersLands pirate:
                 foreach (var tapper in Resolver.Players(pirate.Player, ctx))
                     game.Emit(new PlayRestricted(new PlayRestriction(tapper, Game.TapsOthersLandsRule, null, ctx.Source, ctx.Controller, state.Turn)));
@@ -4845,6 +4870,16 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (grant.Alongside ?? []).Select(x => x.Keyword).ToImmutableList(), null, Abilities: grant.Limits is null ? [CardDefinition.AsGranted(grant.Ability)] : [CardDefinition.AsGranted(grant.Ability), grant.Limits]), effect, ctx)));
                 return ctx;
             }
+
+            // "Note a creature type … When you next cast a creature spell of that type this turn": the type as it is now, whatever is noted next.
+            case Delayed { When: SpellCastEvent { NextThisTurn: true, Spell: ObjectSelector { Filter: { With: { } ofType } typedSpell } spellOf } awaited } typedNow
+                when ofType.OfType<OfChosen>().FirstOrDefault(x => x is { Characteristic: "OfTheChosenType" or "OfThatType", Negated: false }) is { } thatType
+                    && ctx.Source is { } typist && (state.Object(typist) ?? state.LastKnownOf(typist))?.Chosen("CreatureType") is { Length: > 0 } typeNow:
+                return Execute(typedNow with { When = awaited with { Spell = spellOf with { Filter = typedSpell with
+                {
+                    With = ofType.Where(x => !ReferenceEquals(x, thatType)).ToList(),
+                    Qualifiers = [.. typedSpell.Qualifiers ?? [], new Qualifier(typeNow, Vocabulary: "CreatureType")],
+                } } } }, ctx);
 
             case Delayed delayed:
             {

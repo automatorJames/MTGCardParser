@@ -55,7 +55,7 @@ public static class Choices
     public static string Category(string kind) =>
         kind switch
         {
-            "NonlandCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => "CardName",
+            "NonlandCardName" or "CreatureCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => "CardName",
             // "Choose a permanent type": a card type a permanent can have.
             "PermanentType" or SharedByCrafted => "CardType",
             // "Choose a color word": a color, recorded as the chosen "Color".
@@ -103,7 +103,7 @@ public static class Choices
             // "A card name other than a basic land card name", "a noncreature, nonland card name".
             // The names offered are those of cards the chooser can see or knows (their own, and others' in public zones or
             // revealed to them): an opponent's hand and library don't show through the list.
-            "CardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.Objects.Values
+            "CardName" or "CreatureCardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.Objects.Values
                 .Where(x => !x.IsToken && (x.Owner == chooser || x.IsKnownTo(chooser) || x.Zone is not (Zone.Hand or Zone.Library or Zone.Outside) && !x.FaceDown))
                 .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
                 // Each half of a split card, each face of a card with two, is a card name of its own, of its own types.
@@ -121,6 +121,7 @@ public static class Choices
     public static string Describe(string kind) => kind switch
     {
         "CardName" => "card",
+        "CreatureCardName" => "creature card",
         "NonbasicLandCardName" => "nonbasic land card",
         "NoncreatureNonlandCardName" => "noncreature, nonland card",
         "NonartifactNonlandCardName" => "nonartifact, nonland card",
@@ -132,6 +133,7 @@ public static class Choices
     static bool NameKindAllows(string kind, CardDefinition face) => kind switch
     {
         "CardName" => true,
+        "CreatureCardName" => face.IsCreature,
         "NonbasicLandCardName" => !face.IsBasicLand,
         "NoncreatureNonlandCardName" => !face.IsLand && !face.IsCreature,
         "NonartifactNonlandCardName" => !face.IsLand && !face.IsArtifact,

@@ -173,6 +173,9 @@ public sealed record Did(Effect Effect) : Condition;
 /// <summary>How much mana, and of what color and from what, was spent to cast or activate something.</summary>
 public sealed record ManaSpent(Quantity Amount, Selector For, string Color = null, bool Exactly = false, Selector From = null) : Condition;
 
+/// <summary>"For each creature type noted for target permanent": how many different ones were (<see cref="NoteCreatureType"/>).</summary>
+public sealed record CreatureTypesNoted(Selector For) : Quantity;
+
 /// <summary>"If that creature shares a color with the mana that land produced": the mana made as <see cref="Producer"/> was last tapped for mana.</summary>
 public sealed record SharesColorWithManaMade(Selector Object, Selector Producer) : Condition;
 

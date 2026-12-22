@@ -126,6 +126,42 @@ public sealed partial class Game
     /// </summary>
     bool ApplyStandingTextChanges()
     {
+        GiveNames();
+        return ApplyStandingColorWords();
+    }
+
+    /// <summary>The names statics give a permanent, kept on it as they stand: the one name it has instead, or "+" and those it has besides, "|" between them.</summary>
+    public const string GivenNames = "GivenNames";
+
+    void GiveNames()
+    {
+        var givers = State.Battlefield.Where(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: NameGiven })).ToList();
+        if (givers.Count == 0 && !State.Battlefield.Any(x => x.Chosen(GivenNames) is { Length: > 0 }))
+            return;
+        Dictionary<ObjectId, string> names = [];
+        foreach (var giver in givers)
+            foreach (var gives in Characteristics.AbilitiesOf(State, giver).OfType<StaticAbility>().Select(x => x.Effect).OfType<NameGiven>())
+                foreach (var id in Resolver.Objects(gives.Objects, EffectContext.Snapshot(State, giver.Controller, giver.Id)))
+                    if (gives.AllNonlegendaryCreatures)
+                        names[id] = names.TryGetValue(id, out var had) && had[0] != '+' ? had : "+" + string.Join("|", NonlegendaryCreatureNames());
+                    else if (giver.Chosen("CardName") is { Length: > 0 } chosen)
+                        names[id] = chosen;
+        foreach (var obj in State.Battlefield.ToList())
+            if ((obj.Chosen(GivenNames) ?? "") != names.GetValueOrDefault(obj.Id, ""))
+                Emit(new ChoiceRecorded(obj.Id, GivenNames, names.GetValueOrDefault(obj.Id, "")));
+    }
+
+    /// <summary>The names of nonlegendary creature cards that anything in this game could ask about: those of its cards, and those chosen.</summary>
+    IEnumerable<string> NonlegendaryCreatureNames()
+    {
+        static bool Fits(CardDefinition card) => card is { IsCreature: true } && !card.Supertypes.Contains("Legendary") && !string.IsNullOrEmpty(card.Name);
+        return State.Objects.Values.Where(x => !x.IsToken).Select(x => x.FrontFace ?? x.Card).Where(Fits).Select(x => x.Name.Split(" // ")[0])
+            .Concat(State.Objects.Values.Select(x => x.Chosen("CardName")).Where(x => !string.IsNullOrEmpty(x) && Fits(CardNamed?.Invoke(x))))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal);
+    }
+
+    bool ApplyStandingColorWords()
+    {
         var changed = false;
         foreach (var source in State.Battlefield.Where(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ColorWordsBecomeChosen })).ToList())
         {

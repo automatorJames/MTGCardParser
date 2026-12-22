@@ -875,6 +875,9 @@ public sealed record Characteristics(
             if (source.Chosen("ChosenObject") is not { Length: > 0 } noted || !int.TryParse(noted.Split(',')[0], out var raw))
                 return null;
             var id = new ObjectId(raw);
+            // "The last chosen card": the card where it lies, not the permanent it was.
+            if (copy.Of is ObjectSelector { Filter.Kinds: [{ Value: "Card" }] })
+                return state.Object(id);
             return (state.Object(id) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(id)) ?? state.Object(id);
         }
         if (copy.Of is ObjectSelector && _judgingCondition <= 2)

@@ -243,6 +243,18 @@ public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter =
 /// <summary>"Secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal it": then what follows a wrong guess (that much the number guessed) or a right one.</summary>
 public sealed record GuessTheNumber(int Min, int Max, Effect Wrong, Effect Right) : Effect;
 
+/// <summary>
+/// "Its name is the last chosen name": the objects have the name chosen for the source instead of their own. With
+/// <paramref name="AllNonlegendaryCreatures"/>, "has all names of nonlegendary creature cards in addition to its name".
+/// </summary>
+public sealed record NameGiven(Selector Objects, bool AllNonlegendaryCreatures = false) : Effect;
+
+/// <summary>
+/// "Note a creature type that hasn't been noted for this saga"; with <paramref name="Of"/>, one of that object's own ("note one of its
+/// creature types that hasn't been noted for Volo's Journal"). The type noted is also the source's chosen creature type ("of that type").
+/// </summary>
+public sealed record NoteCreatureType(Selector Of = null) : Effect;
+
 /// <summary>"You may tap lands you don't control for mana. Spend this mana only to cast spells" (Piracy).</summary>
 public sealed record TapsOthersLands(Selector Player, Duration Duration = null) : Effect;
 

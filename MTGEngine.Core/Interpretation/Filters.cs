@@ -18,6 +18,9 @@ public static class Filters
         if (obj is null || obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
             return [];
         var name = obj.Card.Name;
+        // "Its name is the last chosen name"; "has all names of nonlegendary creature cards in addition to its name" (Game.GiveNames).
+        if (obj.Zone == Zone.Battlefield && obj.Chosen(Game.GivenNames) is { Length: > 0 } given)
+            return given[0] == '+' ? given[1..].Split('|').Prepend(name).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : [given];
         if (string.IsNullOrEmpty(name))
             return [];
         if (!name.Contains(FaceSeparator))

@@ -717,6 +717,9 @@ public static class Quantities
                 return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number") ?? ctx.State.LastKnownOf(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
             case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:
                 return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
+            case CreatureTypesNoted types:
+                return Resolver.Objects(types.For, ctx).Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).Where(x => x is not null)
+                    .Sum(x => (x.Chosen(Game.NotedTypes) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Length);
             // "If you had 200 or more cards in your starting deck": the cards you own that didn't begin outside the game.
             case Special { Kind: "CardsInYourStartingDeck" }:
                 return ctx.State.Objects.Values.Count(x => x.Owner == ctx.Controller && !x.IsToken && x.Zone != Zone.Outside);

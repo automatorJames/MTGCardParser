@@ -626,6 +626,9 @@ public sealed partial class Game
     /// <summary>The choice kind on a source that noted the mana spent to activate it ("note the type and amount of mana spent to pay this activation cost").</summary>
     public const string NotedMana = "NotedMana";
 
+    /// <summary>The creature types noted for a permanent, comma-joined.</summary>
+    public const string NotedTypes = "NotedTypes";
+
     /// <summary>The activation limit "activate only if this is on the stack" (a spell's own activated ability).</summary>
     public const string OnlyWhileOnStack = "OnlyWhileOnStack";
 
@@ -1706,6 +1709,9 @@ public sealed partial class Game
                             continue;
                         if (limits.Any(t => t.Kind == "XCantBeZero") && Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is { } xMana
                             && ManaPayment.MaxX(state, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect)) < 1)
+                            continue;
+                        // "Remove one or more +1/+1 counters from among artifacts you control": one to remove at least.
+                        if (limits.Any(t => t.Kind == "XCantBeZero") && MostXOf(Flatten(activated.Costs).ToList(), player, obj) is < 1)
                             continue;
                         if (!TargetsAvailableForSomeX(activated, obj, player))
                             continue;
@@ -3104,7 +3110,8 @@ public sealed partial class Game
         {
             xInCost = true;
             var xSlots = TargetSlots.Of([effect]).ToList();
-            var values = Enumerable.Range(0, mostX + 1).Where(v => xSlots.Count == 0 || TargetsAvailable(xSlots, player, source, v)).ToList();
+            var leastX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits nonzero && nonzero.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
+            var values = Enumerable.Range(leastX, Math.Max(0, mostX + 1 - leastX)).Where(v => xSlots.Count == 0 || TargetsAvailable(xSlots, player, source, v)).ToList();
             if (values.Count == 0)
                 return;
             var asked = values.Count == 1 ? values[0] : Decide(new ChooseNumber(player, "Choose X", values[0], values[^1], obj.Id)).Number;
@@ -3342,7 +3349,8 @@ public sealed partial class Game
             List<ManaAdded> held;
             try
             {
-                Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings.ToDictionary()));
+                // (With the X its cost was paid for: "{1}, remove x storage counters from this land: add x mana …" made none.)
+                Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, bindings.ToDictionary()));
             }
             finally
             {
