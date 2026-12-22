@@ -112,6 +112,25 @@ public sealed class CorpusLowering
         };
     }
 
+    /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
+    static List<Ability> AsWritten(LineOverride written, string text) =>
+        // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
+        InterveningIf.Restore(QuotedLimits.Restore(written.Abilities.ToList(), text), text);
+
+    /// <summary>
+    /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
+    /// overrides on an already lowered corpus, without reading the card's text.
+    /// </summary>
+    public static LineRules Overridden(LineRules line, LineOverride written)
+    {
+        var abilities = AsWritten(written, line.Text);
+        return line with
+        {
+            Abilities = abilities, Opaque = abilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList(), Open = abilities.SelectMany(OpenSlots.In).ToList(),
+            Reminders = line.Text?.Contains('(') == true ? [] : null,
+        };
+    }
+
     (LineRules Rules, LineOrigins Origins) LowerLineWithOrigins(IDocument document, string types, ProcessedLine line)
     {
         var ctx = new LoweringContext(document, line);
@@ -300,9 +319,7 @@ public sealed class CorpusLowering
             abilities = ExiledPlayMana.Restore(abilities);
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
         {
-            abilities = QuotedLimits.Restore(written.Abilities.ToList(), line.SourceText.FormattedText);
-            // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-            abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
+            abilities = AsWritten(written, line.SourceText.FormattedText);
             fromReminders = [];
         }
         // A line that opens with Commander-only text (CommanderOnlyText) is nothing to its end: the later sentences of a background's

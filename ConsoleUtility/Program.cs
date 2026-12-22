@@ -69,6 +69,11 @@ internal class Program
                 Paraphrase.Run(args[1], args[2]);
                 break;
 
+            // trylines rules.jsonl overrides.jsonl[,more.jsonl] [out.jsonl]: overrides tried on a lowered corpus in seconds, each line's blockers printed; the cards touched written to out.
+            case "trylines":
+                TryLines.Run(args[1], args[2], args.ElementAtOrDefault(3));
+                break;
+
             // overrides-todo rules.jsonl out.jsonl [count] [skip]: skeletons for the lines blocked only by card-specific literals, for hand-written IR overrides.
             case "overrides-todo":
                 OverridesTodo.Run(args[1], args[2], int.TryParse(args.ElementAtOrDefault(3), out var todoCount) ? todoCount : 100, int.TryParse(args.ElementAtOrDefault(4), out var todoSkip) ? todoSkip : 0);

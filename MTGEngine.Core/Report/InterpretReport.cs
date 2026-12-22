@@ -678,6 +678,8 @@ public static class InterpreterSupport
             ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "PutIntoAGraveyardFromLibrary" or "Descended" or "Attacked" or "ActivatedAbility" or "EnteredFromExile") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
             DistinctCount { Aspect: not ("Color" or "Colors" or "ColorPair" or "ColorPairs" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "ManaCosts" or "ManaCost" or "PermanentTypes" or "PlaneswalkerTypes" or "Power" or "Powers" or "CounterKinds" or "CounterKind") } distinct => $"DistinctCount.{distinct.Aspect}",
             DistributeCounters { Among: not ObjectSelector } => "DistributeCounters.Untargeted",
+            // The phases and steps Game.AddPhase can add.
+            AdditionalPhase { Phase: not ("CombatPhase" or "Combat" or "Upkeep" or "UpkeepStep" or "BeginningPhase" or "MainPhase" or "Main" or "EndStep" or "End") } added => $"AdditionalPhase[{added.Phase}]",
             // A characteristic the engine can't read would compare as 0 (Filters.CharacteristicValue).
             CharacteristicCompared compared when !Filters.KnownCharacteristics.Contains(compared.Characteristic) || !Filters.KnownCharacteristics.Contains(compared.OtherCharacteristic ?? compared.Characteristic) =>
                 $"CharacteristicCompared[{compared.Characteristic}/{compared.OtherCharacteristic}]",

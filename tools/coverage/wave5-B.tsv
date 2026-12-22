@@ -1,6 +1,5 @@
 Turf War	whenever a creature deals combat damage to a player, if that player controls one or more lands with contested counters on them, that creature's controller gains control of one of those lands of their choice and untaps it.
 Smoldering Stagecoach	whenever this vehicle attacks, the next instant spell and the next sorcery spell you cast this turn each have cascade.
-Vial Smasher the Fierce	whenever you cast your first spell each turn, choose an opponent at random. vial smasher deals damage equal to that spell's mana value to that player or a planeswalker that player controls.
 Scarlet Witch, Chaotic Avenger	whenever scarlet witch deals combat damage to a player, look at the top two cards of your library, then exile them face down. then you may cast a hero or noncreature spell from among cards exiled with scarlet witch without paying its mana cost.
 Shelob, Child of Ungoliant	whenever another creature dealt damage this turn by a spider you controlled dies, create a token that's a copy of that creature, except it's a food artifact with "{2}, {t}, sacrifice this token: you gain 3 life," and it loses all other card types.
 The Red Terror	advanced species — whenever a red source you control deals damage to one or more permanents and/or players, put a +1/+1 counter on {this}.
@@ -12,7 +11,6 @@ Ghost of Ramirez DePietro	whenever {this} deals combat damage to a player, choos
 Toggo, Goblin Weaponsmith	landfall — whenever a land you control enters, create a colorless equipment artifact token named rock with "equipped creature has '{1}, {t}, sacrifice rock: this creature deals 2 damage to any target'" and equip {1}.
 Diviner of Mist	whenever this creature attacks, mill four cards. you may cast an instant or sorcery spell from your graveyard with mana value 4 or less without paying its mana cost. if that spell would be put into your graveyard, exile it instead.
 Rikku, Resourceful Guardian	whenever you put one or more counters on a creature, until end of turn, that creature can't be blocked by creatures your opponents control.
-Szarekh, the Silent King	my will be done — whenever szarekh attacks, mill three cards. you may put an artifact creature card or vehicle card from among the cards milled this way into your hand.
 Aradesh, the Founder	whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn. if that creature's power is 4 or greater, draw a card.
 Seven of Nine	whenever you face a dilemma, draw a card. (you face a dilemma as you choose one or more modes for a spell or ability.)
 Yedora, Grave Gardener	whenever another nontoken creature you control dies, you may return it to the battlefield face down under its owner's control. it's a forest land. (it has no other types or abilities.)
@@ -21,7 +19,6 @@ Heirloom Blade	whenever equipped creature dies, you may reveal cards from the to
 Aragorn, Company Leader	whenever the ring tempts you, if you chose a creature other than aragorn as your ring-bearer, put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on aragorn.
 Aragorn, Company Leader	whenever you put one or more counters on aragorn, put one of each of those kinds of counters on up to one other target creature.
 Nyssa of Traken	sonic booster — whenever {this} attacks, sacrifice any number of artifacts. when you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards.
-Apothecary White	whenever you attack, you create a food token for each player being attacked. (it's an artifact with "{2}, {t}, sacrifice this token: you gain 3 life.")
 Witch-king of Angmar	whenever one or more creatures deal combat damage to you, each opponent sacrifices a creature of their choice that dealt combat damage to you this turn. the ring tempts you.
 Genku, Future Shaper	whenever another nontoken permanent you control leaves the battlefield, choose one that hasn't been chosen this turn. create a creature token with those characteristics.
 Tzaangor Shaman	sorcerous elixir — whenever this creature deals combat damage to a player, copy the next instant or sorcery spell you cast this turn when you cast it. you may choose new targets for the copy.
@@ -37,7 +34,6 @@ Descendants' Fury	whenever one or more creatures you control deal combat damage 
 Nuka-Nuke Launcher	whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell.
 Firkraag, Cunning Instigator	whenever one or more dragons you control attack an opponent, goad target creature that player controls.
 Firkraag, Cunning Instigator	whenever a creature deals combat damage to one of your opponents, if that creature had to attack this combat, you put a +1/+1 counter on firkraag and you draw a card.
-Nesting Dragon	landfall — whenever a land you control enters, create a 0/2 red dragon egg creature token with defender and "when this token dies, create a 2/2 red dragon creature token with flying and '{r}: this token gets +1/+0 until end of turn.'"
 Jeleva, Nephalia's Scourge	whenever jeleva attacks, you may cast an instant or sorcery spell from among cards exiled with jeleva without paying its mana cost.
 Love on the Battlefield	whenever you attack with exactly two creatures, those creatures gain first strike until end of turn, then draw a card. whenever either of those creatures deals combat damage to a player this combat, put a +1/+1 counter on it.
 Bounty Board	whenever a creature with a bounty counter on it dies, each of its controller's opponents draws a card and gains 2 life.
@@ -54,15 +50,12 @@ Firemane Commando	whenever another player attacks with two or more creatures, th
 Vulpine Harvester	whenever one or more phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power.
 Dinosaurs on a Spaceship	whenever a time counter is removed from this card while it's exiled, create a 2/2 red and white dinosaur creature token with flying and haste.
 Omo, Queen of Vesuva	whenever omo enters or attacks, put an everything counter on each of up to one target land and up to one target creature.
-Scourge of the Throne	whenever this creature attacks for the first time each turn, if it's attacking the player with the most life or tied for most life, untap all attacking creatures. after this phase, there is an additional combat phase.
 Shaun, Father of Synths	whenever you attack, you may create a tapped and attacking token that's a copy of target attacking legendary creature you control other than shaun, except it's not legendary and it's a synth artifact creature in addition to its other types.
 Convention Maro	whenever you cast a spell that [choice a], create a green elemental creature token named maro with "this creature's power and toughness are each equal to the number of [choice b]."
 Deep Gnome Terramancer	mold earth — whenever one or more lands enter under an opponent's control without being played, you may search your library for a plains card, put it onto the battlefield tapped, then shuffle. do this only once each turn.
-Karlach, Fury of Avernus	whenever you attack, if it's the first combat phase of the turn, untap all attacking creatures. they gain first strike until end of turn. after this phase, there is an additional combat phase.
 Soundwave, Sonic Spy // Soundwave, Superior Captain	whenever one or more creature tokens you control deal combat damage to a player, exile target instant or sorcery card with mana value equal to the damage dealt from their graveyard. copy it. you may cast the copy without paying its mana cost. if you do, convert soundwave.
 Soundwave, Sonic Spy // Soundwave, Superior Captain	whenever you cast a spell with an odd mana value, convert soundwave. if you do, create ravage, a legendary 3/3 black robot artifact creature token with menace and deathtouch.
 Soundwave, Sonic Spy // Soundwave, Superior Captain	whenever you cast a spell with an even mana value, convert soundwave. if you do, create laserbeak, a legendary 2/2 blue robot artifact creature token with flying and hexproof.
-The Ninth Doctor	into the tardis — whenever {this} becomes untapped during your untap step, you get an additional upkeep step after this step.
 Puresteel Angel	whenever {this} deals combat damage to a player, you get an emblem with "if you would lose the game, instead your life total becomes 20, shuffle your graveyard into your library, you lose all poison counters, and you lose this emblem."
 Rose Tyler	bad wolf — whenever {this} attacks, put a time counter on it for each suspended card you own and each other permanent you control with a time counter on it.
 Conjurer's Mantle	whenever equipped creature attacks, look at the top six cards of your library. you may reveal a card that shares a creature type with that creature from among them and put it into your hand. put the rest on the bottom of your library in a random order.
@@ -71,9 +64,7 @@ Ratchet, Field Medic // Ratchet, Rescue Racer	whenever you gain life, you may co
 Ratchet, Field Medic // Ratchet, Rescue Racer	whenever one or more nontoken artifacts you control are put into a graveyard from the battlefield, convert ratchet. this ability triggers only once each turn.
 ED-E, Lonesome Eyebot	ed-e my love — whenever you attack, if the number of attacking creatures is greater than the number of quest counters on ed-e, put a quest counter on it.
 Rainbow Dash	whenever a creature you control with flying and/or haste attacks, you get 20% cooler. (you start at 0% coolness.)
-Tifa, Martial Artist	whenever one or more creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. if it's the first combat phase of your turn, there is an additional combat phase after this phase.
 Ranar the Ever-Watchful	whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white spirit creature token with flying.
-Nihiloor	whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life.
 The Ur-Sphinx	whenever one or more sphinxes you control attack, each player mills that many cards. for each player, you may cast a card that player milled this way without paying its mana cost.
 Spirit of Resilience	whenever one or more cards leave your graveyard, put a +1/+1 counter on this creature, then you may have this creature become a copy of an artifact or creature card from among those cards until end of turn.
 Armored Skyhunter	whenever this creature attacks, look at the top six cards of your library. you may put an aura or equipment card from among them onto the battlefield. if an equipment is put onto the battlefield this way, you may attach it to a creature you control. put the rest of those cards on the bottom of your library in a random order.
@@ -111,7 +102,6 @@ Mirkwood Trapper	whenever a player attacks, if they aren't attacking you, that p
 Maddening Hex	whenever enchanted player casts a noncreature spell, roll a d6. this aura deals damage to that player equal to the result. then attach this aura to another one of your opponents chosen at random.
 Selvala, Heart of the Wilds	whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.
 The Master, Gallifrey's End	make them pay — whenever a nontoken artifact creature you control dies, you may exile it. if you do, choose an opponent with the most life among your opponents. that player faces a villainous choice — they lose 4 life, or you create a token that's a copy of that card.
-Krark, the Thumbless	whenever you cast an instant or sorcery spell, flip a coin. if you lose the flip, return that spell to its owner's hand. if you win the flip, copy that spell, and you may choose new targets for the copy.
 Yennett, Cryptic Sovereign	whenever yennett attacks, reveal the top card of your library. you may cast it without paying its mana cost if its mana value is odd. if you don't cast it, draw a card.
 Saruman of Many Colors	whenever you cast your second spell each turn, each opponent mills two cards. when one or more cards are milled this way, exile target enchantment, instant, or sorcery card with equal or lesser mana value than that spell from an opponent's graveyard. copy the exiled card. you may cast the copy without paying its mana cost.
 Radagast the Brown	whenever radagast or another nontoken creature you control enters, look at the top x cards of your library, where x is that creature's mana value. you may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. put the rest on the bottom of your library in a random order.
@@ -152,7 +142,6 @@ Laelia, the Blade Reforged	whenever one or more cards are put into exile from yo
 Willie Lumpkin, Postman	whenever willie lumpkin deals combat damage to an opponent, you draw a card and that player may draw a card. if they do, that player can't attack you or permanents you control during their next turn.
 Rose Noble	whenever you cast a doctor spell or creature spell with doctor's companion, draw a card.
 Garland, Royal Kidnapper	whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch.
-Cyclonus, the Saboteur // Cyclonus, Cybertronian Fighter	whenever cyclonus deals combat damage to a player, convert it. if you do, there is an additional beginning phase after this phase. (the beginning phase includes the untap, upkeep, and draw steps.)
 Archnemesis	whenever you attack enchanted player, that player loses 2 life. you draw a card and gain 2 life.
 Archnemesis	whenever a player attacks you, you may attach this aura to that player.
 Círdan the Shipwright	secret council — whenever círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. each player draws a card for each vote they received. each player who received no votes may put a permanent card from their hand onto the battlefield.
@@ -219,7 +208,6 @@ Iron Man, Bleeding Edge	whenever you cast an artifact spell, you may copy it, ex
 Whispersteel Dagger	whenever equipped creature deals combat damage to a player, you may cast a creature spell from that player's graveyard this turn, and you may spend mana as though it were mana of any color to cast that spell.
 Shiko and Narset, Unified	flurry — whenever you cast your second spell each turn, copy that spell if it targets a permanent or player, and you may choose new targets for the copy. if you don't copy a spell this way, draw a card.
 Amy Pond	whenever {this} deals combat damage to a player, choose a suspended card you own and remove that many time counters from it.
-Lazotep Sliver	whenever a nontoken sliver you control dies, amass slivers 2. (put two +1/+1 counters on an army you control. it's also a sliver. if you don't control an army, create a 0/0 black sliver army creature token first.)
 Henry Wu, InGen Geneticist	whenever a creature you control exploits a non-human creature, draw a card. if the exploited creature had power 3 or greater, create a treasure token.
 Mighty Servant of Leuk-o	whenever this vehicle becomes crewed for the first time each turn, if it was crewed by exactly two creatures, it gains "whenever this creature deals combat damage to a player, draw two cards" until end of turn.
 Anrakyr the Traveller	lord of the pyrrhian legions — whenever {this} attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.

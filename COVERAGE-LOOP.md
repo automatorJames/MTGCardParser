@@ -12,11 +12,10 @@ described below.
 
 - **Goal (user, 2026-12-21): 100% of cards executable, excluding the excluded cards.** The playtest/bugfix loop
   (`PLAYTEST-LOOP.md`) is paused at round 1046 until this is done.
-- **State on 2026-12-21** with 31,938 cards and 61,266 lines. The interpreter can execute 30,780 cards (96.4%)
-  and 59,968 lines. Lowering marks 30,791 cards and 59,984 lines engine-closed. Use the interpreter for progress.
-  Of 1,158 blocked cards, **148 are excluded** and **1,010 are to do**, with 1,126 blocked lines.
-  913 of these cards have a single blocked line.
-- Eleven serial units have landed. The unit 10 checkpoint against r1040 found a regression on Maestros Confluence
+- **State on 2026-12-21** with 31,938 cards and 61,266 lines. The interpreter can execute 30,833 cards (96.5%)
+  and 60,026 lines. Lowering marks 30,844 cards and 60,042 lines engine-closed. Use the interpreter for progress.
+  Of 1,105 blocked cards, **145 are excluded** and **960 are to do**, with 1,073 blocked lines.
+- Twelve serial units have landed. The unit 10 checkpoint against r1040 found a regression on Maestros Confluence
   that unit 11 fixed. The next checkpoint is unit 20. Compare against `*-coverage10.txt` in lower-r15 and the
   repeatable-mode rechecks in `*coverage11-repeat.txt`. The ability check still has 14 amount differences and one
   skip. Narset of the Ancient Way's forced discard trigger now does nothing without a discarded card. The round
@@ -78,9 +77,15 @@ C=ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll
 - **Paraphrase into an override:** `dotnet $C paraphrase in.tsv out.jsonl` takes rows of `name<TAB>types<TAB>exact
   line text<TAB>rewording the grammar reads ({this} for the card)<TAB>note`. It lowers each rewording and writes an
   override for the original text when the IR closes. Read the IR before keeping it. About 1 in 4 tries works now.
+- **Try overrides without a lower (under a second):** `dotnet $C trylines $L/rules.jsonl draft.jsonl[,more.jsonl] [cards.jsonl]`
+  applies them to the lowered corpus, prints what still blocks each line and counts the cards that become executable.
+  The full lower is still required before a commit.
+- **Write overrides in Python:** `tools/coverage/irb.py` has builders for the common nodes, checks every enum and
+  vocabulary value against the corpus, looks up the exact line text from a fragment, and writes the file.
+- **Paraphrase rows from a short list:** `$PY tools/coverage/parabuild.py $L/rules.jsonl <todo-prefix> spec.txt out.tsv`,
+  with spec lines `face ~ fragment ~ paraphrase`. Split a long tsv and run the parts side by side.
 - **Check an override file after a lower:** `$PY tools/coverage/check_overrides.py $L/rules.jsonl MTGRulesIR/Overrides/line-overrides-N.jsonl | grep -v ^OK`.
-  `BAD … None` means the `Text` didn't match the line, so fix the text. Back faces key by the face's own name, and
-  this check reports them as None even when they apply. `BAD … ['X.Y']` means the engine left a slot open.
+  `BAD … None` means the `Text` didn't match the line, so fix the text. Back faces key by the face's own name. `BAD … ['X.Y']` means the engine left a slot open.
 - **Copy one card's override to identical lines:** `$PY tools/coverage/siblings.py out.jsonl N` gives blocked lines
   another card's override IR when the text matches up to how the card names itself. Rerun it after each batch.
 - **Overrides the grammar now covers:** `$PY tools/coverage/redundant.py` (SAME/DIFF).
@@ -98,7 +103,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    same shape in other wordings.
 2. **Hand-written line override.** For a one-off line: `MTGRulesIR/Overrides/line-overrides-N.jsonl`, with a `//`
    comment line, then one `{"Card","Text","Abilities","Note"}` object per line. `Text` is the line's exact lowered
-   text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1025**;
+   text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1026**;
    bump it in PLAYTEST-LOOP.md's step list and here. The loaders validate `$kind` discriminators and enum values. The
    override section of HANDOFF.md lists the shapes that tripped earlier authors.
 3. **Engine feature.** When the IR is right but `MTGEngine.Core/Report/InterpretReport.cs` doesn't accept it, or a
@@ -127,8 +132,8 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `dotnet test MTGEngine.Tests -c Debug` (about a minute; 7,338 at the last commit) before each commit, and
-     `dotnet test MTGRulesIR.Tests -c Debug` (about 2.5 minutes, 203) when `MTGRulesIR` changed.
+   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 7,386 at the last one, in shards
+     side by side), or `tests.sh ir` when `MTGRulesIR` changed (adds the 203 of MTGRulesIR.Tests).
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.
 5. Publish the duel service: `& ./MTGDuel.Server/Service/publish.ps1` in PowerShell (it serves on localhost:5385).
@@ -159,7 +164,7 @@ When the user wants speed, run 3–4 worktree agents, each on one theme list. Th
    `lower` is heavy), use 3 agents rather than 4.
 
 Waves 1–4 (2026-12-20/21) took the corpus from 30,287 to 30,740. Wave 5 was prepared but not launched: its lists are
-`tools/coverage/wave5-{A,B,C}.tsv`, and the free override ranges start at 1025.
+`tools/coverage/wave5-{A,B,C}.tsv`, and the free override ranges start at 1026.
 
 ## Where the remaining lines cluster (2026-12-21)
 

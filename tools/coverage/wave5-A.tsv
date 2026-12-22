@@ -4,21 +4,16 @@ Optimus Prime, Hero // Optimus Prime, Autobot Leader	when optimus prime dies, re
 Pippin, Guard of the Citadel	{t}: another target creature you control gains protection from the card type of your choice until end of turn. (it can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that type.)
 Protection Racket	at the beginning of your upkeep, repeat the following process for each opponent in turn order. reveal the top card of your library. that player may pay life equal to that card's mana value. if they do, exile that card. otherwise, put it into your hand.
 Smelting Vat	{1}, {t}, sacrifice another artifact: reveal the top eight cards of your library. put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield and the rest on the bottom of your library in a random order.
-Minsc & Boo, Timeless Heroes	when minsc & boo enters and at the beginning of your upkeep, you may create boo, a legendary 1/1 red hamster creature token with trample and haste.
-Minsc & Boo, Timeless Heroes	[−2]: sacrifice a creature. when you do, minsc & boo deals x damage to any target, where x is that creature's power. if the sacrificed creature was a hamster, draw x cards.
 Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
 Palantír of Orthanc	at the beginning of your end step, put an influence counter on {this} and scry 2. then target opponent may have you draw a card. if that player doesn't, you mill x cards, where x is the number of influence counters on {this}, and that player loses life equal to the total mana value of those cards.
 Grothama, All-Devouring	when grothama leaves the battlefield, each player draws cards equal to the amount of damage dealt to grothama this turn by sources they controlled.
 Halsin, Emerald Archdruid	{1}: until end of turn, target token you control becomes a green bear creature with base power and toughness 4/4 in addition to its other colors and types.
 Gluntch, the Bestower	at the beginning of your end step, choose a player. they put two +1/+1 counters on a creature they control. choose a second player to draw a card. then choose a third player to create two treasure tokens.
 Dynaheir, Invoker Adept	{t}: when you next activate an ability that isn't a mana ability this turn by spending four or more mana to activate it, copy that ability. you may choose new targets for the copy.
-Nahiri, the Lithomancer	[−10]: create a colorless equipment artifact token named stoneforged blade. it has indestructible, "equipped creature gets +5/+5 and has double strike," and equip {0}.
 Sinister Concierge	when this creature dies, you may exile it and put three time counters on it. if you do, exile up to one target creature and put three time counters on it. each card exiled this way that doesn't have suspend gains suspend. (for each card with suspend, its owner removes a time counter from it at the beginning of their upkeep. when the last is removed, they may cast it without paying its mana cost. those creature spells have haste.)
 Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards from your graveyard, where x is the number of times zethi was kicked. put a kick counter on each of them.
-Dimension X Pizzasaur	when this creature enters, put two +1/+1 counters on target creature. when you do, destroy up to one target creature with mana value less than or equal to the number of counters among permanents you control.
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Boreas Charger	when this creature leaves the battlefield, choose an opponent who controls more lands than you. search your library for a number of plains cards equal to the difference, reveal those cards, put one of them onto the battlefield tapped and the rest into your hand, then shuffle.
-Davros, Dalek Creator	at the beginning of your end step, create a 3/3 black dalek artifact creature token with menace if an opponent lost 3 or more life this turn. then each opponent who lost 3 or more life this turn faces a villainous choice — you draw a card, or that player discards a card.
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Wayta, Trainer Prodigy	{2}{g}, {t}: target creature you control fights another target creature. this ability costs {2} less to activate if it targets two creatures you control.
 Subtlety	when this creature enters, choose up to one target creature spell or planeswalker spell. its owner puts it on their choice of the top or bottom of their library.
@@ -30,7 +25,6 @@ Fraying Line	at the beginning of each player's upkeep, that player may pay {2}. 
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
 The Pandorica	{1}{w}, {t}: untap another target nonland permanent, then it phases out. it can't phase in for as long as {this} remains tapped. when {this} becomes untapped or leaves the battlefield, that permanent phases in. activate only as a sorcery.
-Archon of Coronation	as long as you're the monarch, damage doesn't cause you to lose life. (when a creature deals combat damage to you, its controller still becomes the monarch.)
 Slicer, Hired Muscle // Slicer, High-Speed Antagonist	at the beginning of each opponent's upkeep, you may have that player gain control of slicer until end of turn. if you do, untap slicer, goad it, and it can't be sacrificed this turn. if you don't, convert it.
 Boltbender	when this creature is turned face up, you may choose new targets for any number of other spells and/or abilities.
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
@@ -39,14 +33,10 @@ Keen Duelist	at the beginning of your upkeep, you and target opponent each revea
 The Animus	{t}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it. activate only as a sorcery.
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
 Dauthi Voidwalker	{t}, sacrifice this creature: choose an exiled card an opponent owns with a void counter on it. you may play it this turn without paying its mana cost.
-Daretti, Scrap Savant	[−10]: you get an emblem with "whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step."
 Myriad Landscape	{2}, {t}, sacrifice this land: search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.
 Magus of the Balance	{4}{w}, {t}, sacrifice this creature: each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. players discard cards and sacrifice creatures the same way.
 Brass Infiniscope	{t}: add {c}{c}. when you next cast a spell with {x} in its mana cost this turn, you draw a card and gain half x life, rounded down.
-Izzet Chemister	{1}{r}, {t}, sacrifice this creature: cast any number of cards exiled with this creature without paying their mana costs.
-Preston Garvey, Minuteman	at the beginning of combat on your turn, create a green aura enchantment token named settlement attached to up to one target land you control. it has enchant land and "enchanted land has '{t}: add one mana of any color.'"
 Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
-Broadside Bombardiers	boast — sacrifice another creature or artifact: this creature deals damage equal to 2 plus the sacrificed permanent's mana value to any target. (activate only if this creature attacked this turn and only once each turn.)
 Laboratory Drudge	at the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
 Rowan Kenrith	[+2]: during target player's next turn, each creature that player controls attacks if able.
@@ -72,8 +62,6 @@ Convention Maro	• [a1] "is an elemental" | [a2] "has a watermark or landscape 
 Convention Maro	• [b1] "cards in your hand" | [b2] "card types among cards in your graveyard" | [b3] "artists among nonland, nontoken permanents you control"
 Illithid Harvester // Plant Tadpoles	ceremorphosis — when this creature enters, turn any number of target tapped nontoken creatures face down. they're 2/2 horror creatures.
 Trenzalore Clocktower	{1}{u}, {t}, remove twelve time counters from {this} and exile it: shuffle your graveyard and hand into your library, then draw seven cards. activate only if you control a time lord.
-Tymna the Weaver	at the beginning of each of your postcombat main phases, you may pay x life, where x is the number of opponents that were dealt combat damage this turn. if you do, draw x cards.
-Arcane Lighthouse	{1}, {t}: until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud.
 Goblin Mime	when you speak, sacrifice this creature.
 Kaya, Ghost Assassin	[0]: exile kaya or up to one target creature. return that card to the battlefield under its owner's control at the beginning of your next upkeep. you lose 2 life.
 Estrid, the Masked	[−1]: create a white aura enchantment token named mask attached to another target permanent. the token has enchant permanent and umbra armor.
@@ -85,11 +73,9 @@ Havengul Laboratory // Havengul Mystery	when the creature put onto the battlefie
 Blacker Lotus	{t}: tear this artifact into pieces. add four mana of any one color. remove the pieces from the game.
 Pandora's Box	{3}, {t}: choose a random summon card from all players' decks. for each player, flip a coin. if the flip ends up heads, put a token creature into play and treat it as though an exact copy of the chosen summon card were just played.
 The Master, Transcendent	{t}: put target creature card in a graveyard that was milled this turn onto the battlefield under your control. it's a green mutant with base power and toughness 3/3. (it loses its other colors and creature types.)
-Wolverine, Best There Is	at the beginning of each end step, if wolverine dealt damage to another creature this turn, put a +1/+1 counter on him.
 Ruby Collector	when you attack with three or more creatures, conjure a card named mox ruby into your hand. this ability triggers only once.
 Frodo, Sauron's Bane	{w/b}{w/b}: if frodo is a citizen, it becomes a halfling scout with base power and toughness 2/3 and lifelink.
 Frodo, Sauron's Bane	{b}{b}{b}: if frodo is a scout, it becomes a halfling rogue with "whenever this creature deals combat damage to a player, that player loses the game if the ring has tempted you four or more times this game. otherwise, the ring tempts you."
-Wrenn and Six	[−7]: you get an emblem with "instant and sorcery cards in your graveyard have retrace." (you may cast instant and sorcery cards from your graveyard by discarding a land card in addition to paying their other costs.)
 Alaundo the Seer	{t}: draw a card, then exile a card from your hand and put a number of time counters on it equal to its mana value. it gains "when the last time counter is removed from this card, if it's exiled, you may cast it without paying its mana cost. if you cast a creature spell this way, it gains haste until end of turn." then remove a time counter from each other card you own in exile.
 Eye of Ojer Taq // Apex Observatory	{t}: the next spell you cast this turn of the chosen type can be cast without paying its mana cost.
 Shelob, Dread Weaver	{2}{b}, put a creature card exiled with shelob into its owner's graveyard: put two +1/+1 counters on shelob. draw a card.
@@ -98,12 +84,10 @@ Rose, Cutthroat Raider	raid — at end of combat on your turn, if you attacked t
 In Residence	at the beginning of your first main phase, you may introduce the exiled card using an introduction you haven't used this game. if you do, put that card onto the battlefield. it gains haste. exile that creature at the beginning of the next end step.
 Aminatou, the Fateshifter	[−6]: choose left or right. each player gains control of all nonland permanents other than aminatou controlled by the next player in the chosen direction.
 Gogo, Mysterious Mime	at the beginning of combat on your turn, you may have gogo become a copy of another target creature you control until end of turn, except its name is {this}. if you do, gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able.
-Sphinx of the Second Sun	at the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase. (the beginning phase includes the untap, upkeep, and draw steps.)
 Azra Bladeseeker	when this creature enters, each player on your team may discard a card, then each player who discarded a card this way draws a card.
 Bag of Devouring	{3}, {t}, sacrifice this artifact: roll a d10. return up to x cards from among cards exiled with this artifact to their owners' hands, where x is the result.
 Mount Doom	{5}{b}{r}, {t}, sacrifice {this} and a legendary artifact: choose up to two creatures, then destroy the rest. activate only as a sorcery.
 Benthic Anomaly	when you cast this spell, for each opponent, choose a creature that player controls. create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless eldrazi creature.
-Ravenous Rotbelly	when this creature enters, you may sacrifice up to three zombies. when you sacrifice one or more zombies this way, each opponent sacrifices that many creatures of their choice.
 Psychic Paper	as this equipment becomes attached to a creature, choose a creature card name and a creature type.
 Fires of Mount Doom	{2}{r}: exile the top card of your library. you may play that card this turn. when you play a card this way, {this} deals 2 damage to each player.
 Chaos Defiler	battle cannon — when this creature enters or dies, for each opponent, choose a nonland permanent that player controls. destroy one of them chosen at random.
@@ -112,7 +96,6 @@ Spectral Arcanist	when this creature enters, you may cast an instant or sorcery 
 Oft-Nabbed Goat	{1}: draw a card. gain control of this creature and put a -1/-1 counter on it. only your opponents may activate this ability and only as a sorcery.
 Grist, the Hunger Tide	as long as grist isn't on the battlefield, it's a 1/1 insect creature in addition to its other types.
 Mirror of the Forebears	{1}: until end of turn, this artifact becomes a copy of target creature you control of the chosen type, except it's an artifact in addition to its other types.
-The Ever-Changing 'Dane	{1}, sacrifice another creature: {this} becomes a copy of the sacrificed creature, except it has this ability.
 Bleeding Effect	at the beginning of combat on your turn, creatures you control gain flying until end of turn if a creature card in your graveyard has flying. the same is true for first strike, double strike, deathtouch, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance.
 Borg Queen, Perfection Manifest	when borg queen enters, assimilate target creature card from an opponent's graveyard. (put it onto the battlefield under your control with a +1/+1 counter. it's a borg artifact creature and loses all other creature types.)
 Arvinox, the Mind Flail	at the beginning of your end step, exile the bottom card of each opponent's library face down. for as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells.
@@ -123,7 +106,6 @@ Discord, Lord of Disharmony	at the beginning of your end step, choose a random n
 Rosheen, Roaring Prophet	when rosheen enters, mill six cards. you may put a card with {x} in its mana cost from among them into your hand.
 Rosheen, Roaring Prophet	{t}: reveal any number of cards with {x} in their mana cost in your hand. add {c}{c} for each card revealed this way. spend this mana only on costs that contain {x}.
 Whtz, the Bibliophile	{3}, {t}: you draw a card and gain 1 life. this ability costs {3} less to activate if you had 200 or more cards in your starting deck.
-Reef Worm	when this creature dies, create a 3/3 blue fish creature token with "when this token dies, create a 6/6 blue whale creature token with 'when this token dies, create a 9/9 blue kraken creature token.'"
 Aurora Shifter	at the beginning of combat on your turn, you may pay {e}{e}. when you do, this creature becomes a copy of another target creature you control, except it has this ability and "whenever this creature deals combat damage to a player, you get that many {e}."
 Borderland Explorer	when this creature enters, each player may discard a card. each player who discarded a card this way may search their library for a basic land card, reveal it, put it into their hand, then shuffle.
 Slimefoot and Squee	{1}{b}{r}{g}, sacrifice a saproling: return this card and up to one other target creature card from your graveyard to the battlefield. activate only as a sorcery.
@@ -153,13 +135,11 @@ Livio, Oathsworn Sentinel	{2}{w}, {t}: return all exiled cards with aegis counte
 Bag of Tricks	{4}{g}, {t}: roll a d8. reveal cards from the top of your library until you reveal a creature card with mana value equal to the result. put that card onto the battlefield and the rest on the bottom of your library in a random order.
 Lost Monarch of Ifnir	at the beginning of your second main phase, if a player was dealt combat damage by a zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand.
 Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
-Shadow of the Second Sun	at the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase. (the end step happens after the added untap, upkeep, and draw steps.)
 Euru, Acorn Scrounger	when euru enters, you may forage. when you do, conjure a card named chitterspitter onto the battlefield. (to forage, exile three cards from your graveyard or sacrifice a food.)
 Vislor Turlough	deal with the black guardian — when {this} enters, you may have an opponent gain control of it. if you do, it's goaded for as long as they control it.
 Sycorax Commander	sanctified rules of combat — when this creature enters, each opponent faces a villainous choice — that opponent discards all the cards in their hand, then draws that many cards minus one, or this creature deals damage to that player equal to the number of cards in their hand.
 Asmoranomardicadaistinaculdacar	as long as you've discarded a card this turn, you may pay {b/r} to cast this spell.
 Wernog, Rider's Chaplain	when {this} enters or leaves the battlefield, each opponent may investigate. each opponent who doesn't loses 1 life. you investigate x times, where x is one plus the number of opponents who investigated this way.
-Faramir, Prince of Ithilien	at the beginning of your end step, choose an opponent. at the beginning of that player's next end step, you draw a card if they didn't attack you that turn. otherwise, create three 1/1 white human soldier creature tokens.
 Kadena's Silencer	when this creature is turned face up, counter all abilities your opponents control.
 Misleading Signpost	when this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (it can't attack its controller or their permanents.)
 River Song's Diary	at the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. you may cast it without paying its mana cost.
@@ -188,7 +168,6 @@ Tariel, Reckoner of Souls	{t}: choose a creature card at random from target oppo
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
 Clown Car	when this vehicle enters, roll x six-sided dice. for each odd result, create a 1/1 white clown robot artifact creature token. for each even result, put a +1/+1 counter on this vehicle.
 Araumi of the Dead Tide	{t}, exile cards from your graveyard equal to the number of opponents you have: target creature card in your graveyard gains encore until end of turn. the encore cost is equal to its mana cost. (exile the creature card and pay its mana cost: for each opponent, create a token copy that attacks that opponent this turn if able. they gain haste. sacrifice them at the beginning of the next end step. activate only as a sorcery.)
-Moira Brown, Guide Author	when moira brown enters, create a colorless book equipment artifact token named wasteland survival guide with "equipped creature gets +1/+1 for each quest counter among permanents you control" and equip {1}.
 Rootweaver Druid	when this creature enters, each opponent may search their library for up to three basic land cards. they each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. then each player who searched their library this way shuffles.
 Batroc the Leaper	when batroc enters, he deals damage equal to his power to each of up to x targets, where x is the number of times he was kicked.
 Éowyn, Fearless Knight	when éowyn enters, exile target creature an opponent controls with greater power. legendary creatures you control gain protection from each of that creature's colors until end of turn.
@@ -216,7 +195,6 @@ Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or
 Second City	{t}: add one mana of any color. spend this mana only to cast your second spell in a turn. when that mana is spent, create a deep dish pizza token. (it's a food artifact with "{3}, {t}, sacrifice this token: you gain 3 life and draw a card.")
 The Cyber-Controller	when {this} enters, each opponent mills x cards. put all creature cards milled this way onto the battlefield face down under your control. they're 2/2 cyberman artifact creatures.
 Ace's Baseball Bat	as long as equipped creature is attacking, it has first strike and must be blocked by a dalek if able.
-Warrior's Resolve	at the beginning of your end step, if you control a creature with a +1/+1 counter on it that attacked this turn, draw a card.
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
 Rod of Absorption	{x}, {t}, sacrifice this artifact: you may cast any number of spells from among cards exiled with this artifact with total mana value x or less without paying their mana costs.
 Goldberry, River-Daughter	{t}: move a counter of each kind not on goldberry from another target permanent you control onto goldberry.
@@ -275,7 +253,6 @@ Prismatic Dragon	{2}: {this} becomes a random color permanently.
 Sanctuary Blade	as this equipment becomes attached to a creature, choose a color.
 Mutalith Vortex Beast	warp vortex — when this creature enters, flip a coin for each opponent you have. for each flip you win, draw a card. for each flip you lose, this creature deals 3 damage to that player.
 Corrupted Shapeshifter	as this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
-Ulamog, the Defiler	when you cast this spell, target opponent exiles the top half of their library, rounded up.
 Spire Phantasm	when this creature enters, if you guessed correctly for a card named {this}, draw a card.
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
 Demonic Covenant	at the beginning of your end step, create a 5/5 black demon creature token with flying, then mill two cards. if two cards that share all their card types were milled this way, sacrifice this enchantment.
@@ -304,7 +281,6 @@ The Lady of Otaria	at the beginning of each end step, if a land you controlled w
 Imoen, Mystic Trickster	at the beginning of your end step, if you have the initiative, draw a card. draw another card if you've completed a dungeon.
 Betor, Ancestor's Voice	at the beginning of your end step, put a number of +1/+1 counters on up to one other target creature you control equal to the amount of life you gained this turn. return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield.
 Legate Lanius, Caesar's Ace	decimate — when legate lanius enters, each opponent sacrifices a tenth of the creatures they control of their choice, rounded up.
-Captain N'ghathrod	at the beginning of your end step, choose target artifact or creature card in an opponent's graveyard that was put there from their library this turn. put it onto the battlefield under your control.
 Triumph of Saint Katherine	praesidium protectiva — when this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a face-down pile. if you do, shuffle that pile and put it back on top of your library.
 Ozox, the Clattering King	when ozox dies, create jumblebones, a legendary 2/1 black skeleton creature token with "jumblebones can't block" and "when jumblebones leaves the battlefield, return target card named {this} from your graveyard to your hand."
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.

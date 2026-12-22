@@ -8,12 +8,14 @@ found = {}
 with open(rules_path, encoding='utf-8') as f:
     for raw in f:
         card = json.loads(raw)
-        if card['Name'].lower() not in cards:
-            continue
-        for line in card['Lines']:
-            key = (card['Name'].lower(), ' '.join(line['Text'].lower().split()))
-            if key in wanted:
-                found[key] = (line['FullyLowered'], line['EngineClosed'], line['Opaque'], line.get('Open'))
+        # A back face's lines go by its own name.
+        for face in [card] + ([card['Back']] if card.get('Back') else []):
+            if face['Name'].lower() not in cards:
+                continue
+            for line in face['Lines']:
+                key = (face['Name'].lower(), ' '.join(line['Text'].lower().split()))
+                if key in wanted:
+                    found[key] = (line['FullyLowered'], line['EngineClosed'], line['Opaque'], line.get('Open'))
 for key in sorted(wanted):
     state = found.get(key)
     print(f"{'OK ' if state and state[0] and state[1] else 'BAD'} {key[0]} | {key[1][:70]} | {state}")

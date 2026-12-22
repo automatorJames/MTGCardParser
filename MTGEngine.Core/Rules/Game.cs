@@ -693,6 +693,8 @@ public sealed partial class Game
         {
             "CombatPhase" or "Combat" => [Step.BeginCombat, Step.DeclareAttackers, Step.DeclareBlockers, Step.CombatDamage, Step.EndCombat],
             "Upkeep" or "UpkeepStep" => [Step.Upkeep],
+            // "There is an additional beginning phase after this phase": untap, upkeep and draw.
+            "BeginningPhase" => [Step.Untap, Step.Upkeep, Step.Draw],
             "MainPhase" or "Main" => [Step.Main2],
             "EndStep" or "End" => [Step.End],
             _ => null,
@@ -5386,7 +5388,7 @@ public sealed partial class Game
     {
         if (reason == "cost" && delta < 0 && LifePaymentReplaced(player, -delta))
             return;
-        if (delta == 0 || State.Player(player).Lost || Barred(player, "ChangeLifeTotal"))
+        if (delta == 0 || State.Player(player).Lost || Barred(player, "ChangeLifeTotal") || delta < 0 && Barred(player, LosingLife))
             return;
         if (delta > 0 && CantGainLife(player))
             return;

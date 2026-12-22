@@ -38,7 +38,7 @@ public static class History
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
-        "DidntAttackOrEnter", "Milled", "EntersFromAGraveyard",
+        "DidntAttackOrEnter", "Milled", "EntersFromAGraveyard", "DealtDamageToAnotherCreature",
     ];
 
     /// <summary>
@@ -415,6 +415,10 @@ public static class History
                     // "If this creature regenerated this turn".
                     "Regenerated" => events.OfType<Regenerated>().Count(x => about(x.Object, Zone.Battlefield)),
                     "DealtDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
+                    // "If Wolverine dealt damage to another creature this turn": one that has died since was a creature as it was dealt it.
+                    "DealtDamageToAnotherCreature" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.IsObject && x.Target.Object != dealer
+                        && (state.Object(x.Target.Object.Value) is { Zone: Zone.Battlefield } there ? there : state.LastKnownOf(x.Target.Object.Value)) is { } dealt
+                        && Characteristics.Of(state, dealt with { Zone = Zone.Battlefield }).IsCreature && about(dealer, Zone.Battlefield)),
                     // "If a nonland permanent left the battlefield this turn".
                     "LeftTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && about(x.Object, Zone.Battlefield)),
                     // "If a +1/+1 counter was put on a permanent under your control this turn".

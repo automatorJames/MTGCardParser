@@ -979,8 +979,8 @@ public static class ManaPayment
     /// </summary>
     public static bool CanPayLife(GameState state, PlayerId player, int life) =>
         state.Player(player).Life > life
-        && !state.LifeGainBanList.Any(x => x.Action is "PayLifeOrSacrificeCreaturesAsCosts" or "PayLifeOrSacrificeNonlandPermanentsAsCosts" or "PayLifeAsCostsExceptManaAbilities" && x.Players.Contains(player))
-        && !Characteristics.ActiveStatics(state).Any(x => x.Effect is PlayerCant { Duration: null, Action: "PayLifeOrSacrificeCreaturesAsCosts" or "PayLifeOrSacrificeNonlandPermanentsAsCosts" or "PayLifeAsCostsExceptManaAbilities" } cant
+        && !state.LifeGainBanList.Any(x => x.Action is "PayLifeOrSacrificeCreaturesAsCosts" or "PayLifeOrSacrificeNonlandPermanentsAsCosts" or "PayLifeAsCostsExceptManaAbilities" or "ChangeLifeTotal" or Game.LosingLife && x.Players.Contains(player))
+        && !Characteristics.ActiveStatics(state).Any(x => x.Effect is PlayerCant { Duration: null, Action: "PayLifeOrSacrificeCreaturesAsCosts" or "PayLifeOrSacrificeNonlandPermanentsAsCosts" or "PayLifeAsCostsExceptManaAbilities" or "ChangeLifeTotal" or Game.LosingLife } cant
             && Resolver.Players(state, cant.Player ?? new PlayerSelector(PlayerKind.EachPlayer), x.Source.Controller, x.Source.Id).Contains(player));
 
     /// <summary>The way of paying <paramref name="cost"/> a pool can pay now, the ways with the least life first; null when none.</summary>

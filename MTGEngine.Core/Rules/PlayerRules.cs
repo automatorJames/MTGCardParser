@@ -13,8 +13,14 @@ public sealed partial class Game
     [
         "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
-        BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities,
+        LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities,
     ];
+
+    /// <summary>"Players can't lose life this turn": not to damage, an effect or a cost.</summary>
+    public const string LosingLife = "LoseLife";
+
+    /// <summary>"Damage doesn't cause you to lose life": it is dealt all the same.</summary>
+    public const string LosingLifeToDamage = "LoseLifeToDamage";
 
     /// <summary>"During that turn, power-up abilities can't be activated."</summary>
     public const string ActivatePowerUpAbilities = "ActivatePowerUpAbilities";
@@ -145,7 +151,7 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> can't pay life as a cost ("players can't pay life or sacrifice creatures to cast spells or activate abilities").</summary>
     public bool CantPayLife(PlayerId player) =>
-        Barred(player, "PayLifeOrSacrificeCreaturesAsCosts") || Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts") || Barred(player, "ChangeLifeTotal");
+        Barred(player, "PayLifeOrSacrificeCreaturesAsCosts") || Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts") || Barred(player, "ChangeLifeTotal") || Barred(player, LosingLife);
 
     /// <summary>
     /// Whether <paramref name="player"/> can't pay life as a cost to cast a spell or activate an ability: <see cref="CantPayLife"/>, or
@@ -171,6 +177,8 @@ public sealed partial class Game
     /// </summary>
     int LifeLostToDamage(PlayerId player, int amount)
     {
+        if (Barred(player, LosingLife) || Barred(player, LosingLifeToDamage) || Barred(player, "ChangeLifeTotal"))
+            return 0;
         var life = State.Player(player).Life;
         foreach (var (floor, reducedTo) in LifeFloors(player))
             if (life - amount < floor)

@@ -84,7 +84,7 @@ Compare each with its `-r1040` counterpart, and look into any regressions. A bac
 - **The duel service and its text:** `MTGDuel.Server/Views/` (`ViewProjector.cs`, `LogFormatter.cs`, `TargetWording.cs`), `MTGDuel.Server/Play/` (matches and their saving).
 - **Bots:** `MTGEngine.Agents/Heuristics/HeuristicAgent.cs`, `Restraint.cs` (`Pointless`, `DeadMode`, `UntappedLandHelps`), `TargetIntent.cs`, and `MTGEngine.Agents/Search/SearchAgent.cs`. Keep the bot fair: no hidden-information peeking unless it's an explicit cheat tier.
 - **When the IR itself is wrong for one card** (the sibling sweep found no others with the same lowering), an override is fine:
-  - Add a file `MTGRulesIR/Overrides/line-overrides-681.jsonl` (next number: 1025; 700–1019 are held by the parallel wave agents and the orchestrator until their merges). It holds a `//` comment line, then JSON lines `{"Card","Text","Abilities"}`.
+  - Add a file `MTGRulesIR/Overrides/line-overrides-681.jsonl` (next number: 1026; 700–1019 are held by the parallel wave agents and the orchestrator until their merges). It holds a `//` comment line, then JSON lines `{"Card","Text","Abilities"}`.
   - Rebuild ConsoleUtility Release and check the file was copied to `bin/Release/net10.0/Overrides/`.
   - Lower the corpus again (step 4), then refresh the fixtures.
 - Comments in code explain the rule with the card that showed it (see any recent round for the style).

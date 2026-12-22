@@ -1,7 +1,8 @@
 namespace MTGRulesIR.Tests;
 
 /// <summary>Round sixteen of the lowering: zones named together, and "until the end of your next turn" as a duration.</summary>
-public sealed class RoundSixteenTests(GrammarFixture fixture) : IClassFixture<GrammarFixture>
+[Collection(nameof(GrammarCollection))]
+public sealed class RoundSixteenTests(GrammarFixture fixture)
 {
     [Fact]
     public void ChoosingFromAPlayersGraveyardNamesTheZone()
