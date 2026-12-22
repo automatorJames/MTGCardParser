@@ -36,6 +36,7 @@ public sealed record CardDefinition(
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
         var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
+            .Select(TargetForEachPlayer)
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -665,6 +666,32 @@ public sealed record CardDefinition(
             }
         return list;
     }
+
+    /// <summary>
+    /// "For each player, put a contested counter on target land that player controls" (Turf War, Nils, Battle at the Helvault): a target of
+    /// yours and one of your opponent's, chosen as any targets are. ("For each other player", Kaya: your opponent's alone.)
+    /// </summary>
+    static Ability TargetForEachPlayer(Ability ability) =>
+        ability is null ? null : (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
+        {
+            if (node is not ForEachOf { Effect: { } each, Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.Each, Filter: { Kinds: [{ Value: nameof(ObjectKind.Player) }], Qualifiers: null or { Count: 0 } } } players } })
+                return node;
+            static bool Theirs(IrNode x) => x is ObjectSelector { Quantifier: Quantifier.Target, Filter.Controller: { Negated: false, Player: Reference { Text: "that player" } } };
+            if (MTGRulesIR.Lowering.NodeWalker.Nodes(each).Count(Theirs) != 1)
+                return node;
+            return MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(each, x =>
+            {
+                if (!Theirs(x))
+                    return x;
+                var target = (ObjectSelector)x;
+                ObjectSelector Of(PlayerKind whose, string mark) => target with
+                {
+                    Filter = target.Filter with { Controller = target.Filter.Controller with { Player = new PlayerSelector(whose) } },
+                    Binding = target.Binding is { } bound ? bound + mark : null,
+                };
+                return players.Other ? Of(PlayerKind.AnyOpponent, "") : new Union([Of(PlayerKind.You, ""), Of(PlayerKind.AnyOpponent, "'")], Connective.And);
+            });
+        });
 
     public static IEnumerable<Ability> FoldSpecialEffectLines(IEnumerable<Ability> abilities)
     {

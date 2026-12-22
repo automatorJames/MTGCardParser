@@ -612,6 +612,11 @@ public static class Quantities
                 bool castAgainLater(SpellCast cast) =>
                     ctx.State.ThisTurnEventList.OfType<SpellCast>().Reverse().First(x => x.Item.Spell == cast.Item.Spell) is { } last && !ReferenceEquals(last, cast);
             }
+            // "Note the mana value of each card as it's put into exile. … the greatest number noted for it this turn": while it has been on the battlefield.
+            case Special { Kind: "GreatestManaValueNotedThisTurn" }:
+                return ctx.Source is not { } noter || ctx.State.Object(noter) is not { Zone: Zone.Battlefield } ? 0
+                    : ctx.State.ThisTurnEventList.Reverse().TakeWhile(x => x is not ZoneMoved { To: Zone.Battlefield } arrival || arrival.Object != noter).OfType<ZoneMoved>()
+                        .Where(x => x.To == Zone.Exile && x.From != Zone.Exile).Select(x => ctx.State.Object(x.Object)).Where(x => x is { IsToken: false }).Select(x => x.ManaValue).DefaultIfEmpty(0).Max();
             case Special { Kind: "GreatestPowerAsCast" }:
                 return ctx.Source is { } casting && ctx.State.Object(casting)?.CastWith?.FirstOrDefault(x => x.StartsWith("GreatestPower:", StringComparison.Ordinal)) is { } greatestNoted
                     && int.TryParse(greatestNoted["GreatestPower:".Length..], out var greatestPower) ? greatestPower : 0;
@@ -1475,6 +1480,9 @@ public static class Conditions
             }
             case DuringCombatNumber { Number: var numbered }:
                 return Game.IsCombatStep(state.Step) && Game.CombatsBegun(state) == numbered;
+            // (Asked as the spell is offered, Game.AsThoughFlash.)
+            case WouldTarget:
+                return false;
             case AttackedLastCombat before:
                 return ctx.Game is null ? null : Resolver.Objects(before.Object, ctx).Any(ctx.Game.AttackedLastCombat);
             case HadToAttack forced:

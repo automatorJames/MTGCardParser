@@ -183,6 +183,14 @@ public sealed record AttachToPlayerAsTransforms() : Effect;
 /// permanent would leave the battlefield, exile it instead of putting it anywhere else'". It keeps it, whatever becomes of this one.
 /// </summary>
 public sealed record PlayedThisWayGains(Ability Ability) : Effect;
+/// <summary>"For each {b} in a cost, you may pay 2 life rather than pay that mana."</summary>
+public sealed record PayLifeForMana(string Color) : Effect;
+/// <summary>"You can't spend mana to cast this spell": only what pays for mana otherwise (convoke, delve).</summary>
+public sealed record NoManaToCast() : Effect;
+/// <summary>What a card is everywhere but on the battlefield: "as long as Grist isn't on the battlefield, it's a 1/1 insect creature in addition to its other types".</summary>
+public sealed record WhileElsewhere(Effect Effect) : Effect;
+/// <summary>"You may exile that spell instead of putting it into its owner's graveyard as it resolves": exiled then with this effect's source.</summary>
+public sealed record ExileAsItResolves(Selector Spell) : Effect;
 /// <summary>"As this creature transforms into Olag, it becomes a copy of …": done as the permanent turns to the face that has it.</summary>
 public sealed record AsThisTransforms(Effect Effect) : Effect;
 /// <summary>"Casualty x. the copy isn't legendary and has starting loyalty x": what the copy casualty makes of this spell is, beside a copy.</summary>

@@ -114,13 +114,28 @@ public sealed partial class Game
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, ImmutableList<Ability>> _grantedAbilities = new();
 
+    /// <summary>"Creature spells you cast gain offspring {2} as you cast them", "each creature spell you cast with mana value 4 or greater has blitz": the keywords with a cost to choose as it's cast that a permanent gives the spell.</summary>
+    IEnumerable<KeywordInstance> GivenAsCast(GameObject card, PlayerId caster) =>
+        card.Zone is Zone.Battlefield or Zone.Stack || card.Card.IsLand ? [] : GrantedKeywords(State, card, caster).Where(x => _givenAsCast.ContainsKey(CardDefinition.Normalize(x.Keyword)));
+
+    /// <summary>Those keywords, with the option a spell cast for their cost records.</summary>
+    static readonly Dictionary<string, string> _givenAsCast = new() { ["Offspring"] = "Offspring", ["Blitz"] = "Blitz", ["Evoke"] = "Evoked" };
+
+    /// <summary>A spell cast for the cost of a keyword it was given keeps what the keyword does, whatever becomes of what gave it.</summary>
+    void KeepGivenAsCast(ObjectId spell, IReadOnlyList<KeywordInstance> given, PlayerId player, IReadOnlySet<string> options)
+    {
+        foreach (var keyword in given.Where(x => options.Contains(_givenAsCast[CardDefinition.Normalize(x.Keyword)])).DistinctBy(x => x.Keyword))
+            foreach (var ability in GrantedAbilities(keyword))
+                Interpreter.Execute(new GrantAbility(new PinnedTargets([TargetRef.Of(spell)]), ability), new EffectContext(this, player, spell, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+    }
+
     /// <summary>What a keyword given to a card where it is lets it do there (unearth, cycling, ninjutsu): the same abilities each time it's asked.</summary>
     internal static ImmutableList<Ability> GrantedAbilities(KeywordInstance keyword) =>
         _grantedAbilities.GetValue(keyword, x => KeywordAbilities.Expand([new KeywordLine([x])], spell: false).Where(a => a is not KeywordLine).ToImmutableList());
 
     /// <summary>A card with the keywords it's given where it is written on it, so their costs are read as its own ("each instant and sorcery card in your hand has miracle {2}").</summary>
-    CardDefinition WithGranted(GameObject obj) =>
-        GrantedInZone(State, obj).ToList() is { Count: > 0 } given ? obj.Card with { Abilities = obj.Card.Abilities.Add(new KeywordLine(given)) } : obj.Card;
+    CardDefinition WithGranted(GameObject obj, PlayerId? caster = null) =>
+        GrantedInZone(State, obj).Concat(GivenAsCast(obj, caster ?? obj.Owner)).ToList() is { Count: > 0 } given ? obj.Card with { Abilities = obj.Card.Abilities.Add(new KeywordLine(given)) } : obj.Card;
 
     /// <summary>Whether a spell has a keyword: its card's own, or one a permanent gives to spells like it.</summary>
     internal static bool SpellHas(GameState state, GameObject spell, string keyword, PlayerId controller) =>

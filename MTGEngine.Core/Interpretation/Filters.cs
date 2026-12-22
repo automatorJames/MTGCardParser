@@ -564,6 +564,10 @@ public static class Filters
             "History" when qualifier.Quality == "PlusOneCountersPutOnThisTurn" => state is not null && state.ThisTurnEventList.OfType<CountersChanged>()
                 .Any(x => x.Object == obj.Id && x.Kind == "+1/+1" && x.Delta > 0 && (x.By is null || source is { } putter && x.By == state.Object(putter)?.Controller)),
             // "Two cards in your hand drawn this turn": in hand by a draw this turn, not moved anywhere since.
+            // "Cards in your graveyard you've surveilled this turn": put there as they were, and not moved since. (The card may be judged as the spell it would be.)
+            "History" when qualifier.Quality == "SurveilledThisTurn" => state is not null
+                && state.ThisTurnEventList.OfType<Scryed>().Any(x => x.Surveil && x.Player == obj.Owner && x.Bottom.Contains(obj.Id))
+                && state.ThisTurnEventList.SkipWhile(x => x is not Scryed { Surveil: true } looked || !looked.Bottom.Contains(obj.Id)).OfType<ZoneMoved>().Count(x => x.Object == obj.Id) == 1,
             "History" when qualifier.Quality == "DrawnThisTurn" => state is not null && obj.Zone == Zone.Hand
                 && state.ThisTurnEventList.LastOrDefault(x => x is Drew { Card: { } drawn } && drawn == obj.Id || x is ZoneMoved { Object: var moved } && moved == obj.Id) is Drew,
             // "All merfolk tapped this turn to pay for this creature's abilities": what the costs of its abilities activated this turn took.

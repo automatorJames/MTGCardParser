@@ -106,7 +106,7 @@ public sealed partial class Game
     IEnumerable<LegalAction> KeywordCastActions(GameObject obj, PlayerId player)
     {
         // With what a permanent gives it where it is ("red creature cards in your hand have warp {2}{r}").
-        var granted = WithGranted(obj);
+        var granted = WithGranted(obj, player);
         foreach (var (keyword, index, _) in _keywordCasts)
             if (KeywordCostFor(KeywordCost(granted, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : (cost is PayMana || AdditionalPayable(cost, player, obj.Id, 0)) && KeywordCastPayable(obj, player, cost))
                 && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id))

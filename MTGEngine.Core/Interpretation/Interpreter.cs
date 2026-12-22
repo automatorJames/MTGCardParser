@@ -1978,8 +1978,9 @@ public static class Interpreter
                 if (targets.Count == 0 || total <= 0 || distribute.Counters.Kind is not { } kind)
                     return ctx;
                 var each = targets.ToDictionary(x => x, _ => 0);
+                // "Randomly distribute x -0/-1 counters": at least one each, the others as they fall.
                 for (var i = 0; i < total; i++)
-                    each[targets[i % targets.Count]]++;
+                    each[targets[distribute.Range == "AtRandom" && i >= targets.Count ? game.Rng.Next(targets.Count) : i % targets.Count]]++;
                 foreach (var (id, count) in each.Where(x => x.Value > 0))
                     game.Emit(new CountersChanged(id, kind, count));
                 return ctx with { Affected = each.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total, DistributedCounts = each };
@@ -2751,6 +2752,12 @@ public static class Interpreter
             }
 
             // "If that mana is spent on a creature spell, it gains haste": the rider goes with the mana this ability just made.
+            case ExileAsItResolves resolving:
+                if (ctx.Source is { } exilesIt)
+                    foreach (var id in Resolver.Objects(resolving.Spell, ctx).Where(x => state.Object(x) is { Zone: Zone.Stack }))
+                        game.Emit(new ChoiceRecorded(id, Game.ExiledAsItResolves, exilesIt.ToString()));
+                return ctx;
+
             case ManaSpentRider rider:
                 if (ctx.Source is { } riderMaker)
                     game.Emit(new ManaRiderAttached(ctx.Controller, riderMaker, rider));

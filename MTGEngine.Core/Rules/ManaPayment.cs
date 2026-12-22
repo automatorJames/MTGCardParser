@@ -1007,11 +1007,34 @@ public static class ManaPayment
             .Select(x => ((Color?)Enum.Parse<Color>(x.Color), ((Fixed)x.Amount).Value)).FirstOrDefault();
 
     /// <summary>The sources to tap, and the color each makes, to pay <paramref name="cost"/> together with the pool; null when it can't be paid.</summary>
-    public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null, bool fromSources = false)
+    public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null, bool fromSources = false) =>
+        PlanFor(state, player, AsPayable(state, player, cost), convoke, purpose, fromSources);
+
+    /// <summary>
+    /// A cost with what <paramref name="player"/> may pay its symbols with: "for each {b} in a cost, you may pay 2 life rather than pay that
+    /// mana" makes each black symbol, a hybrid one that could be paid with black among them, a Phyrexian one.
+    /// </summary>
+    public static ManaCost AsPayable(GameState state, PlayerId player, ManaCost cost)
+    {
+        if (cost is null || cost.Colored.GetValueOrDefault(Color.Black) == 0 && !cost.Hybrid.Any(x => x.Contains(Color.Black))
+            || !state.Battlefield.Any(x => x.Controller == player && x.Card.Abilities.Any(a => a is StaticAbility { Effect: PayLifeForMana }) && !x.PhasedOut && !Characteristics.Of(state, x).LostAbilities))
+            return cost;
+        return cost with
+        {
+            Colored = cost.Colored.Remove(Color.Black),
+            Hybrid = cost.Hybrid.RemoveAll(x => x.Contains(Color.Black)),
+            Phyrexian = [.. cost.Phyrexians, .. Enumerable.Repeat(ImmutableArray.Create(Color.Black), cost.Colored.GetValueOrDefault(Color.Black)), .. cost.Hybrid.Where(x => x.Contains(Color.Black))],
+        };
+    }
+
+    /// <summary>"You can't spend mana to cast this spell": convoke and delve alone pay for it.</summary>
+    public static bool CantSpendMana(Purpose purpose) => purpose?.Spell?.Card.Abilities.Any(x => x is StaticAbility { Effect: NoManaToCast }) == true;
+
+    static ImmutableList<(Source Source, Color? Color)> PlanFor(GameState state, PlayerId player, ManaCost cost, bool convoke, Purpose purpose, bool fromSources)
     {
         // "Double the amount of each type of unspent mana you have": the pool is what the ability works on, so its cost is
         // paid from untapped sources where they'll do.
-        if (!fromSources && PaysFromSources(purpose) && Plan(state, player, cost, convoke, purpose, fromSources: true) is { } tapped)
+        if (!fromSources && PaysFromSources(purpose) && PlanFor(state, player, cost, convoke, purpose, fromSources: true) is { } tapped)
             return tapped;
         // "Sacrifice it unless {w} was spent to cast it" (Court Hussar): that color pays the generic where it can (Search paid
         // {u}{r}{r} with a Plains untapped, and the Hussar was sacrificed).
@@ -1020,20 +1043,23 @@ public static class ManaPayment
         {
             var extra = Math.Min(cost.Generic, wantedAmount - cost.Colored.GetValueOrDefault(wantedColor));
             var strict = cost with { Generic = cost.Generic - extra, Colored = cost.Colored.SetItem(wantedColor, cost.Colored.GetValueOrDefault(wantedColor) + extra) };
-            if (Plan(state, player, strict, convoke, purpose, fromSources) is { } spent)
+            if (PlanFor(state, player, strict, convoke, purpose, fromSources) is { } spent)
                 return spent;
         }
         // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
         if (cost.HasAlternatives)
-            return cost.WaysToPay().Select(way => Plan(state, player, way, convoke, purpose, fromSources)).FirstOrDefault(x => x is not null);
+            return cost.WaysToPay().Select(way => PlanFor(state, player, way, convoke, purpose, fromSources)).FirstOrDefault(x => x is not null);
         // 2 life for a Phyrexian symbol: only with life to spare, and not under "players can't pay life".
         if (cost.Life > 0 && !CanPayLife(state, player, cost.Life))
             return null;
-        var pool = fromSources ? ManaPool.Empty : Usable(state, player, purpose);
+        var noMana = CantSpendMana(purpose);
+        var pool = fromSources || noMana ? ManaPool.Empty : Usable(state, player, purpose);
         if (pool.Pay(cost) is not null)
             return [];
 
         var sources = Sources(state, player, convoke, purpose, spending: true);
+        if (noMana)
+            sources = sources.Where(x => x.Convoke || x.Delve).ToImmutableList();
         // "Spend only mana produced by creatures to cast this spell": only the sources named, tapped for their mana.
         if (OnlyFrom(purpose) is { } from)
             sources = sources.Where(x => !x.Convoke && !x.Delve && state.Object(x.Id) is { } producer && ProducedBy(state, from, producer, player, purpose)).ToImmutableList();

@@ -119,7 +119,7 @@ public abstract record Cost : IrNode;
 public sealed record OpaqueCost(string Text, string Glyph) : Cost, IOpaque;
 
 /// <summary><paramref name="XColor"/> is the color the cost's X must be paid in ("spend only red mana on x").</summary>
-public sealed record PayMana(IReadOnlyList<string> Symbols, string XColor = null) : Cost;
+public sealed record PayMana(IReadOnlyList<string> Symbols, string XColor = null, bool? ChosenColorOnly = null) : Cost;
 
 /// <summary>"{t}".</summary>
 public sealed record TapSelf : Cost;
@@ -201,6 +201,9 @@ public sealed record ChoiceMade(string Choice, Selector Player = null) : Conditi
 public sealed record AttackedLastCombat(Selector Object) : Condition;
 
 /// <summary>"If that creature had to attack this combat": a rule or effect requires it to.</summary>
+/// <summary>"If it targets a permanent you control", asked of a spell not yet cast: whether it could be cast with such a target (Game.AsThoughFlash), which it must then have.</summary>
+public sealed record WouldTarget(Selector What) : Condition;
+
 public sealed record HadToAttack(Selector Object) : Condition;
 
 /// <summary>"The top card of your library is the chosen kind", of "choose land or nonland".</summary>

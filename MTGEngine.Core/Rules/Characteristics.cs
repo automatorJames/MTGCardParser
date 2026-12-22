@@ -281,6 +281,9 @@ public sealed record Characteristics(
             foreach (var own in obj.Card.Abilities.OfType<StaticAbility>().Where(x => x.While is null).SelectMany(x => Continuous(x.Effect)))
                 if (own is SetStats { Objects: null or Self } or BecomesAspect { Objects: Self, Duration: null })
                     statics.Add((own, new Self(), obj));
+                // "As long as Grist isn't on the battlefield, it's a 1/1 insect creature in addition to its other types."
+                else if (own is WhileElsewhere elsewhere)
+                    statics.Add((elsewhere.Effect, new Self(), obj));
         // Inside a condition or a count, statics are left out so nothing can recurse; but those that state no condition
         // and only say what a thing is ("each land is a swamp in addition to its other land types", "permanents with ice
         // counters on them are snow", "equipped creature is every creature type") are still read, so "as long as you
@@ -1183,7 +1186,7 @@ public sealed record Characteristics(
         {
             null => [],
             Pump { Duration: null } => [effect],
-            SharesKeywords => [effect],
+            SharesKeywords or WhileElsewhere => [effect],
             CombatRestriction { Duration: null } => [effect],
             MustCombat { Period: null or "EachCombat" } => [effect],
             CantBeTargeted { Duration: null } => [effect],

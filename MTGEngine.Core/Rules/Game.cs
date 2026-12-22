@@ -1335,9 +1335,34 @@ public sealed partial class Game
                 || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, x.Controller, x.Source)))
         // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the card's own rule, under its condition.
         || card.Card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null }, While: { } condition }
-            && (Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true
+            && (condition is WouldTarget would ? TargetsAvailable(SpellSlots(Aimed(card.Card, would)), player, card.Id)
+                : Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true
                 // "If it's cast using teamwork": where it could be (PlanTeamwork then sees that it is).
                 || condition is WasCastWith { How: "Teamwork" } && TeamworkOpen(card.Card, player)));
+
+    /// <summary>The mark on a spell that is exiled as it resolves, with the permanent whose id is its value.</summary>
+    public const string ExiledAsItResolves = "ExiledAsItResolves";
+
+    /// <summary>Set while a spell is cast because its caster chose to with priority, not as an effect has it cast.</summary>
+    bool _offered;
+
+    /// <summary>The card with its targets narrowed to what <paramref name="would"/> says they must be.</summary>
+    static CardDefinition Aimed(CardDefinition card, WouldTarget would) =>
+        would.What is not ObjectSelector { Filter: { } must } ? card : card with
+        {
+            Abilities = card.Abilities.Select(a => a is not SpellAbility ? a : (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(a,
+                node => node is ObjectSelector { Quantifier: Quantifier.Target } target ? target with { Filter = (target.Filter ?? new ObjectFilter()) with { Controller = must.Controller } } : node)).ToImmutableList(),
+        };
+
+    /// <summary><paramref name="card"/> as it must be cast now when only "as though it had flash if it targets …" lets it be; null otherwise.</summary>
+    CardDefinition AimedForFlash(GameObject card, PlayerId player)
+    {
+        if (card.Card.IsInstant || card.Card.Keywords.Contains("Flash") || player == State.ActivePlayer && State.IsMainPhase && State.StackIsEmpty
+            || card.Card.Abilities.OfType<StaticAbility>().Where(x => x.Effect is CastAsThoughFlash).Select(x => x.While).OfType<WouldTarget>().FirstOrDefault() is not { } would)
+            return null;
+        var without = card with { Card = card.Card with { Abilities = card.Card.Abilities.RemoveAll(a => a is StaticAbility { Effect: CastAsThoughFlash }) } };
+        return AsThoughFlash(player, without) ? null : Aimed(card.Card, would);
+    }
 
     /// <summary>
     /// "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning): a permission
@@ -1442,7 +1467,13 @@ public sealed partial class Game
             // had flash": when only the permission's flash allows it now, only its free cast is offered.
             var onlyFree = !instantSpeed && !sorcerySpeed && grant.Flash;
             if (!instantSpeed && !sorcerySpeed && !onlyFree)
+            {
+                // "By paying {e} rather than paying their mana costs. If you cast a spell this way, you may cast it as though it had flash."
+                foreach (var (index, alternative) in GrantedAlternatives(obj, player))
+                    if (alternative.AsThoughFlash == true && CanAffordAlternative(obj, player, alternative) && TargetsAvailable(SpellSlots(card), player, id))
+                        actions.Add(new CastSpell(id, 0, Alternative: index));
                 continue;
+            }
             if (!card.Abilities.OfType<ActivationLimits>().Where(x => x.ForCasting).SelectMany(x => x.Timings).All(t => TimingAllows(t, obj, player)))
                 continue;
             if (!onlyFree && CleaveAction(obj, player) is { } cleave)
@@ -1524,7 +1555,7 @@ public sealed partial class Game
                 actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Printed(zoned.Ability.Effect)?.TrimEnd('.') ?? Interpreter.Describe(zoned.Ability.Effect)));
             }
             if (obj.Zone == Zone.Graveyard && KeywordCostFor(FlashbackCostOf(obj), player, "Flashback") is { } flashback && !Forbidden(player, obj)
-                && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed)
+                && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed || AsThoughFlash(player, obj))
                 && KeywordCastPayable(flashback, obj, player) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             {
@@ -2314,6 +2345,9 @@ public sealed partial class Game
         // "Spend only red mana on X".
         if (cost.X > 0 && mana.XColor is { } only && Enum.TryParse<Color>(only, out var paidIn))
             cost = cost with { XColor = paidIn };
+        // "Spend only mana of the chosen color to activate this ability."
+        if (mana.ChosenColorOnly == true && cost.Generic > 0 && Colors.OfName(source.Chosen("Color")) is { } chosenColor)
+            cost = cost with { Generic = 0, Colored = cost.Colored.SetItem(chosenColor, cost.Colored.GetValueOrDefault(chosenColor) + cost.Generic) };
         // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it ("x is twice the mana
         // value of that spell": with its targets chosen).
         if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
@@ -2939,7 +2973,9 @@ public sealed partial class Game
                 var spellRider = RiderOf(cast, player);
                 // "You may play one of the exiled cards": the others go once one is cast.
                 var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionFor(cast.Card, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
-                Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative);
+                _offered = true;
+                try { Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative); }
+                finally { _offered = false; }
                 if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new PermissionRevoked(revoking));
                 if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
@@ -3456,6 +3492,14 @@ public sealed partial class Game
                 if (flags.Count > 0 && slot.Count == 1 && !slot.UpTo)
                     candidates = flags;
             }
+            // "Any number of random target creatures", "a random number of random target creatures": no one chooses.
+            if (slot.Selector is ObjectSelector { Filter.Qualifiers: { } manners } && manners.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) && candidates.Count > 0)
+            {
+                var most = manners.Any(q => q.Quality == "RandomNumber") ? Math.Min(x, candidates.Count) is > 0 and var up ? Rng.Next(1, up + 1) : 0 : Math.Min(slot.Count, candidates.Count);
+                candidates = candidates.OrderBy(_ => Rng.Next()).Take(most).ToImmutableList();
+                slot = slot with { Count = most };
+                sizedBy = most;
+            }
             // "Its controller chooses target permanent …": that player picks, among what the ability's controller may target.
             var picker = slot.ChosenBy is { } by && Resolver.Players(by, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, TriggerSubject: about, Last: about is { } subject ? [subject] : null)) is [var named, ..] ? named : player;
             var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
@@ -3662,12 +3706,13 @@ public sealed partial class Game
         _lastConvoked.Clear();
         _lastDelved.Clear();
         LastLifeForMana = 0;
+        cost = ManaPayment.AsPayable(State, player, cost);
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
             return false;
         plan = ChooseDelved(player, plan, purpose);
         // "Double the amount of each type of unspent mana you have": the mana in the pool before tapping is kept if the mana tapped pays.
-        var kept = ManaPayment.PaysFromSources(purpose) ? ManaPayment.Usable(State, player, purpose) : null;
+        var kept = ManaPayment.PaysFromSources(purpose) || ManaPayment.CantSpendMana(purpose) ? ManaPayment.Usable(State, player, purpose) : null;
 
         foreach (var (source, color) in plan)
         {
@@ -5099,6 +5144,9 @@ public sealed partial class Game
         if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && CantEnter(obj))
             return;
         var redirect = RedirectWith(obj, zone, countered: false);
+        // "You may exile that spell instead of putting it into its owner's graveyard as it resolves" (ExileAsItResolves).
+        if (redirect.Zone == Zone.Graveyard && obj.Zone == Zone.Stack && obj.Chosen(ExiledAsItResolves) is { } withThis && State.Stack.Any(x => x.Spell == id && x.Id == _resolvingItem))
+            redirect = redirect with { Zone = Zone.Exile, Holder = State.Battlefield.FirstOrDefault(x => x.Id.ToString() == withThis) };
         zone = redirect.Zone;
         if (redirect.Position >= 0 && position < 0)
             position = redirect.Position;

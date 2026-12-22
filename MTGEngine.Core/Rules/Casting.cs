@@ -147,7 +147,11 @@ public sealed partial class Game
     {
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
-        var card = WithGranted(obj);
+        var given = GivenAsCast(obj, player).ToList();
+        var card = WithGranted(obj, player);
+        // "You may cast this spell as though it had flash if it targets a permanent you control": cast so, it must.
+        if (_offered && AimedForFlash(obj, player) is { } aimedCard)
+            card = aimedCard;
         // 601.2c: "destroy x target artifacts and/or creatures" can't have X more than there are targets for it to choose (the
         // bot cast Indomitable Creativity with X=4 at two). Not where the targets hang on another target chosen first (Suffer the
         // Past's "x target cards from target player's graveyard").
@@ -675,6 +679,7 @@ public sealed partial class Game
         if (State.Object(id) is { } ridden)
             spentFrom = spentFrom.Select(x => x.Rider is { } rider && !RiderFits(rider, ridden, player, x.Source) ? x with { Rider = null } : x).ToImmutableList();
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
+        KeepGivenAsCast(id, given, player, options.ToImmutable());
         // "Whenever you waterbend": the waterbend cost paid as it was cast.
         if (options.Contains(WaterbentOption))
             Emit(new KeywordActionTaken("Waterbend", player, id));
