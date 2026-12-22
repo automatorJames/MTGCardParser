@@ -4,7 +4,6 @@ Jet Collector	at the beginning of your second main phase, if there are four or m
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
 Jeska, Thrice Reborn	[0]: choose target creature. until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.
-The Face of Boe	{t}: you may cast a spell with suspend from your hand. if you do, pay its suspend cost rather than its mana cost. activate only as a sorcery.
 Convention Maro	• [a1] "is an elemental" | [a2] "has a watermark or landscape orientation" | [a3] "targets a creature you control"
 Convention Maro	• [b1] "cards in your hand" | [b2] "card types among cards in your graveyard" | [b3] "artists among nonland, nontoken permanents you control"
 Goblin Mime	when you speak, sacrifice this creature.
@@ -14,7 +13,6 @@ Havengul Laboratory // Havengul Mystery	when the creature put onto the battlefie
 Blacker Lotus	{t}: tear this artifact into pieces. add four mana of any one color. remove the pieces from the game.
 Pandora's Box	{3}, {t}: choose a random summon card from all players' decks. for each player, flip a coin. if the flip ends up heads, put a token creature into play and treat it as though an exact copy of the chosen summon card were just played.
 Ruby Collector	when you attack with three or more creatures, conjure a card named mox ruby into your hand. this ability triggers only once.
-Alaundo the Seer	{t}: draw a card, then exile a card from your hand and put a number of time counters on it equal to its mana value. it gains "when the last time counter is removed from this card, if it's exiled, you may cast it without paying its mana cost. if you cast a creature spell this way, it gains haste until end of turn." then remove a time counter from each other card you own in exile.
 Eye of Ojer Taq // Apex Observatory	{t}: the next spell you cast this turn of the chosen type can be cast without paying its mana cost.
 In Residence	at the beginning of your first main phase, you may introduce the exiled card using an introduction you haven't used this game. if you do, put that card onto the battlefield. it gains haste. exile that creature at the beginning of the next end step.
 Psychic Paper	as this equipment becomes attached to a creature, choose a creature card name and a creature type.
@@ -36,8 +34,6 @@ Circle of Protection: Art	{1}{w}: the next time a source of your choice with art
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
 Akroma, Vision of Ixidor	at the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.
 Faerie Dragon	{1}{g}{g}: play a random effect.
-Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
-Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
 Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.
 Aeon Engine	{t}, exile this artifact: reverse the game's turn order. (for example, if play had proceeded clockwise around the table, it now goes counterclockwise.)
@@ -49,14 +45,10 @@ Overcooked	celebration — at the beginning of your end step, create a food toke
 Emerald Collector	when you draw your third card in a turn, conjure a card named mox emerald into your hand. this ability triggers only once.
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
 The Celestial Toymaker	at the beginning of each end step, each opponent loses 2 life for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn.
-Share the Spoils	when this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.
-Ore-Rich Stalactite // Cosmium Catalyst	craft with four or more red instant and/or sorcery cards {3}{r}{r} ({3}{r}{r}, exile this artifact, exile the four or more from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
-Ore-Rich Stalactite // Cosmium Catalyst	{1}{r}, {t}: choose an exiled card used to craft this artifact at random. you may cast that card without paying its mana cost.
 Spire Phantasm	when this creature enters, if you guessed correctly for a card named {this}, draw a card.
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
 Apple of Eden, Isu Relic	{t}, pay 4 life, sacrifice apple of eden: look at target opponent's hand and exile those cards face down. you may play those cards this turn, and mana of any type can be spent to cast them. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card. at the beginning of the next end step, return the exiled cards to their owner's hand. activate only as a sorcery.
 Oracle of the Alpha	when {this} enters the battlefield, conjure the power nine into your library, then shuffle.
-The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to twice the number of auras you control. for each aura attached to you, attach it to an opponent of your choice.
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
 Fluttershy	{1}, {t}: put a +1/+1 counter on each creature with a tail target player controls. stare down up to one target creature until end of turn. (it can't attack or block as long as you're looking directly at it.)

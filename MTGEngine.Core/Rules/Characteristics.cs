@@ -1116,6 +1116,9 @@ public sealed record Characteristics(
         var property = effect.GetType().GetProperty("Duration");
         if (property?.GetValue(effect) is not DuringPhase during)
             return effect;
+        // "During each player's turn, that player may …": whose turn it is matters to who may (Game.PermissionTimely).
+        if (effect is MayPlayFrom && during.Phase.Whose is PlayerSelector { Kind: PlayerKind.ThatPlayer })
+            return effect;
         if (!PhaseHolds(during.Phase, state, source))
             return null;
         var copy = (Effect)effect.GetType().GetMethod("<Clone>$")!.Invoke(effect, null);
@@ -1209,6 +1212,8 @@ public sealed record Characteristics(
             DamageCantBePrevented { Duration: null } => [effect],
             RedirectDamage { Duration: null } => [effect],
             MayPlayFrom { Duration: null } => [effect],
+            // "During each player's turn, that player may …" (Game.PermissionTimely).
+            MayPlayFrom { Duration: DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } } } => [effect],
             GainControl { Duration: null } => [effect],
             ExtraLandPlays { EachTurn: true, Duration: null } => [effect],
             DoesntUntap { If: null, Step: null or { Next: false } } => [effect],

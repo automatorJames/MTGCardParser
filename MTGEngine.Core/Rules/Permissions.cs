@@ -58,7 +58,7 @@ public sealed partial class Game
 
     void CastNowForCosts(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, SpellRider rider, bool oneOf)
     {
-        PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, Cost: ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
+        PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
             ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: ctx.Source, Rider: rider);
         bool Castable(ObjectId id) => State.Object(id) is { Card.IsLand: false, Zone: not (Zone.Battlefield or Zone.Stack) } obj && !Forbidden(player, obj)
             && TargetsAvailable(SpellSlots(obj.Card), player, id) && ModesAvailable(obj.Card, player, id) && CanAffordToCast(obj, player, For(obj));
@@ -185,7 +185,7 @@ public sealed partial class Game
         }
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
-                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
+                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
                     ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat }));
     }
 
@@ -247,8 +247,13 @@ public sealed partial class Game
             _ => null,
         };
 
+    /// <summary>"Pay its suspend cost rather than its mana cost."</summary>
+    static bool PaysSuspend(Cost cost) => cost is KeywordCost { Keyword.Keyword: "Suspend" };
+
+    static ManaCost SuspendCostInstead(Cost cost, GameObject obj) => PaysSuspend(cost) && SuspendKeyword(obj.Card) is { } keyword ? SuspendCost(keyword) : null;
+
     /// <summary>The "rather than paying its mana cost" costs <see cref="GrantPlay"/> carries out.</summary>
-    public static bool PaidInstead(Cost cost) => LifeForMana(cost) || cost is PayMana || cost is ActionCost { Action: Discard { Count: Fixed, AtRandom: false, UpTo: false } };
+    public static bool PaidInstead(Cost cost) => LifeForMana(cost) || PaysSuspend(cost) || cost is PayMana || cost is ActionCost { Action: Discard { Count: Fixed, AtRandom: false, UpTo: false } };
 
     /// <summary>
     /// "You may cast spells from your hand without paying their mana costs" (Omniscience), "you may cast dragon spells without paying
@@ -460,7 +465,8 @@ public sealed partial class Game
             // "You may play lands and cast spells from among cards exiled with this creature."
             || from.From is null && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector))
         // "Each player may play lands and cast spells from among cards they exiled with this artifact this turn" (EachTheirOwn).
-        || from is { Player: PlayerSelector { Kind: PlayerKind.EachPlayer }, Free: false, Duration: null, Using: null, From: null, Plays.Count: > 0 }
+        // "During each player's turn, that player may cast a spell from among …" (PermissionTimely: the one whose turn it is).
+        || from is { Player: PlayerSelector { Kind: PlayerKind.EachPlayer }, Free: false, Duration: null or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } }, Using: null, From: null, Plays.Count: > 0 }
             && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector);
 
     /// <summary>
@@ -515,7 +521,7 @@ public sealed partial class Game
 
     /// <summary>Whether a static permission's duration allows <paramref name="player"/> now: "during each of your turns" only on their turn.</summary>
     bool PermissionTimely(MayPlayFrom from, PlayerId player) =>
-        from.Duration is not DuringPhase { Phase.Whose: PlayerSelector { Kind: PlayerKind.You } } || State.ActivePlayer == player;
+        from.Duration is not DuringPhase { Phase.Whose: PlayerSelector { Kind: PlayerKind.You or PlayerKind.ThatPlayer } } || State.ActivePlayer == player;
 
     /// <summary>The permission <paramref name="player"/> would cast or play <paramref name="card"/> under now, if any.</summary>
     PlayPermission PermissionFor(ObjectId card, PlayerId player) =>
@@ -606,7 +612,9 @@ public sealed partial class Game
             {
                 // "Each player may play lands and cast spells from among cards they exiled with this artifact this turn": a player's own,
                 // exiled this turn.
-                var theirOwn = EachTheirOwn(among);
+                // (On each player's turn that player's, whoever exiled them; "the cards they don't own exiled with it": others' only.)
+                var theirOwn = EachTheirOwn(among) && among.Duration is null;
+                var others = among.Among is ObjectSelector { Filter.Qualifiers: { } owned } && owned.Any(x => x.Quality == "OwnedByOthers");
                 var thisTurn = among.Among is ObjectSelector { Filter.Qualifiers: { } marks } && marks.Any(x => x.Quality == "ExiledThisTurn");
                 // "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this
                 // permanent without paying its mana cost": not again this turn.
@@ -617,7 +625,7 @@ public sealed partial class Game
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
-                        && (!theirOwn || (link.By ?? card.Owner) == player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
+                        && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null), card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)

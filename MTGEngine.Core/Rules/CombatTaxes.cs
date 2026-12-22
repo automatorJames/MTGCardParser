@@ -33,6 +33,12 @@ public sealed partial class Game
                 yield return (tax, restriction, source);
             }
         }
+        // Taxes an effect set up for a time ("until your next turn, creatures can't attack you unless …"), when what made them is gone
+        // (while it's on the battlefield they are among its abilities, above).
+        foreach (var held in State.Temporary.Where(t => t.Standing && t.ActiveIn(State) && t.WhileController is not null && t.Abilities is { Count: > 0 }).ToList())
+            foreach (var ability in held.Abilities.OfType<StaticAbility>())
+                if (ability.Effect is UnlessPaid { Effect: CombatRestriction restriction } tax && restriction.Cant.Contains(action) && (State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } maker && !State.Battlefield.Any(x => x.Id == held.Target && !x.FaceDown))
+                    yield return (tax, restriction, maker with { Controller = held.WhileController.Value });
     }
 
     /// <summary>Whether a tax's "for each" counts the creatures it is paid for ("for each creature they control that's attacking you", "for each of those creatures").</summary>

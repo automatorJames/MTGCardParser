@@ -3126,6 +3126,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "For each aura attached to you, attach it to an opponent of your choice": those that could enchant that player.
+            case Attach { To: PlayerSelector } onto:
+            {
+                if (Resolver.Players(onto.To, ctx) is not [var cursed, ..])
+                    return ctx;
+                foreach (var id in Resolver.Objects(onto.Attachment, ctx))
+                    if (game.State.Object(id) is { Zone: Zone.Battlefield } aura && aura.AttachedToPlayer != cursed
+                        && aura.Card.Abilities.OfType<EnchantAbility>().FirstOrDefault()?.Target is { } enchants && Resolver.Players(game.State, enchants, aura.Controller, id).Contains(cursed))
+                        game.Emit(new Attached(id, null, cursed));
+                return ctx;
+            }
+
             case Attach attach:
             {
                 // "Attach an equipment that was attached to {this} to that creature": one of them, chosen.
@@ -4269,6 +4281,17 @@ public static class Interpreter
             // "Exert this creature" as a cost or an effect: the same as the keyword action.
             case Exert exert:
                 return KeywordActions.Execute(new KeywordAction([new KeywordInstance("Exert")], Objects: exert.Objects), ctx);
+
+            // "This turn, creatures can't attack unless their controller pays {x} for each attacking creature they control", "until your
+            // next turn, creatures can't attack you unless …": a tax paid as each attack or block is declared (Game.CombatTaxes), not
+            // now, held for its time with x as it was paid.
+            case UnlessPaid { Effect: Lasting { Effect: CombatRestriction { If: null } taxing, Duration: var taxedFor } } timedTax when ctx.Source is { } taxer && taxing.Cant.All(x => x is "Attack" or "Block" or "BeBlocked") && UntilTurn(taxedFor, state, ctx.Controller) is { } taxedUntil:
+            {
+                var payment = timedTax.Payment.Cost is PayMana { Symbols: var taxSymbols }
+                    ? timedTax.Payment with { Cost = new PayMana(taxSymbols.Select(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase) ? $"{{{ctx.X}}}" : s).ToList()) } : timedTax.Payment;
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(taxer, 0, 0, [], taxedUntil == -1 ? null : taxedUntil, Abilities: [new StaticAbility(new UnlessPaid(taxing, payment))], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+            }
 
             case UnlessPaid unless:
             {
@@ -5499,7 +5522,7 @@ public static class Interpreter
         && System.Text.RegularExpressions.Regex.Replace(said, "until (you|they|that player) (exiles?|reveals?)|gets [^ ]+ until end of turn", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
         && !LaterWords.Any(x => timed.Contains(x, StringComparison.OrdinalIgnoreCase));
 
-    static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during", "suspend cost"];
+    static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during"];
 
     /// <summary>"You may cast that card this turn": the permission for the cards named, or the cast now, carrying <paramref name="rider"/> to the spell.</summary>
     static EffectContext Play(PlayCard play, SpellRider rider, EffectContext ctx)

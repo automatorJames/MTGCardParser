@@ -451,7 +451,7 @@ public static class Filters
             "LandProduction" => qualifier.Quality == "CouldProduceColorless" && state is not null && ManaPayment.Produces(state, obj).Contains(null),
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
             "CardHistory" => qualifier.Quality == "LastDrawnThisTurn" && state is not null && state.ThisTurnEventList.OfType<Drew>().LastOrDefault(x => x.Player == (ctx?.Controller ?? obj.Owner) && x.Card is not null)?.Card == obj.Id,
-            "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, _ => false },
+            "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, "DoubleFaced" => obj.Card is { Back: not null, Layout: CardLayout.Transform or CardLayout.Modal }, _ => false },
             "CombatState" => qualifier.Quality switch
             {
                 "Attacking" => obj.Attacking || DeclaringAttackers?.Contains(obj.Id) == true,

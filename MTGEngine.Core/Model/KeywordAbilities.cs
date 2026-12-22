@@ -269,6 +269,16 @@ public static class KeywordAbilities
                     yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                     break;
                 }
+                // "Craft with four or more red instant and/or sorcery cards": cards, so from the graveyard only.
+                if (parameter.Equals("four or more red instant and/or sorcery cards", StringComparison.OrdinalIgnoreCase))
+                {
+                    var spells = new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Qualifiers: [new Qualifier("Red", Vocabulary: "ManaColor")],
+                        With: [new QualifierChoice([new Qualifier("Instant", Vocabulary: "CardType"), new Qualifier("Sorcery", Vocabulary: "CardType")], Connective.Or)], Zone: new ZoneRef(nameof(Zone.Graveyard), new PlayerSelector(PlayerKind.You))), new Special("FourOrMore"));
+                    yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(spells))],
+                        new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
+                    yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                    break;
+                }
                 // "Craft with four or more nonlands with activated abilities": at least four.
                 string orMore = null;
                 foreach (var (least, kind) in new[] { ("two", "TwoOrMore"), ("three", "ThreeOrMore"), ("four", "FourOrMore"), ("five", "FiveOrMore") })
@@ -300,7 +310,7 @@ public static class KeywordAbilities
                 var oneOrMore = parameter.StartsWith("one or more", StringComparison.OrdinalIgnoreCase);
                 if (oneOrMore)
                     parameter = parameter["one or more".Length..].Trim().TrimEnd('s');
-                var counted = parameter.Split(' ', 2) is [var word, var rest] && word.ToLowerInvariant() switch { "two" => 2, "three" => 3, "four" => 4, "five" => 5, _ => 0 } is > 0 and var number ? number : 1;
+                var counted = parameter.Split(' ', 2) is [var word, var rest] && word.ToLowerInvariant() switch { "two" => 2, "three" => 3, "four" => 4, "five" => 5, "six" => 6, _ => 0 } is > 0 and var number ? number : 1;
                 if (counted > 1)
                     parameter = parameter.Split(' ', 2)[1].TrimEnd('s');
                 Qualifier[] qualifiers = parameter.Length == 0 ? [] : [TypeQualifier(parameter)];

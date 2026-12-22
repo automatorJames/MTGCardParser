@@ -578,6 +578,9 @@ public sealed record MustBeBlocked(Selector Objects, Duration Duration = null, i
 /// <summary>"Counters remain on {this} as it moves to any zone other than a player's hand or library".</summary>
 public sealed record KeepsCounters(Selector Objects) : Effect;
 
+/// <summary>"Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control": the permanents spared.</summary>
+public sealed record TriggersCantRemove(ObjectFilter Filter) : Effect;
+
 /// <summary>"Reselect which player or permanent target attacking creature is attacking".</summary>
 public sealed record ReselectAttack(Selector Objects) : Effect;
 
