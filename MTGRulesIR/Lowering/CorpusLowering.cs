@@ -404,6 +404,8 @@ public sealed class CorpusLowering
             abilities = ThisWay.Restore(PaidToEnd.Restore(abilities));
         // "Each creature you control deals damage … to that creature": the one chosen (WhoIsMeant). "That player" attacked (AttackedPlayer).
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
+        // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
+        abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
         // "When you search your library this way, …", "that creature is a black Zombie" (LaterSentence).
         // (One reminder at the end may stay told apart, a place earlier for each sentence joined: Sandstorm Crasher.)
         var before = abilities.Count;

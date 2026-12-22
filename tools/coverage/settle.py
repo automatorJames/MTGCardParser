@@ -109,6 +109,17 @@ def abouts(n):
     return [r for v in n for r in abouts(v)] if isinstance(n, list) else []
 
 
+def unnamed(n):
+    """Words the record leaves without their vocabulary, which key() ignores and the engine reads: a "Land" that isn't said to be a card type matches nothing. "Those" with no filter at all, not even an empty one, is a fault too."""
+    if isinstance(n, dict):
+        word = n.get('Quality', n.get('Value'))
+        own = {word} if isinstance(word, str) and not n.get('Vocabulary') else set()
+        if n.get('$kind') == 'ObjectSelector' and n.get('Quantifier') == 'Those' and n.get('Filter') is None:
+            own.add('no filter')
+        return own.union(*(unnamed(v) for v in n.values()))
+    return set().union(*(unnamed(v) for v in n)) if isinstance(n, list) else set()
+
+
 def complete(a):
     return '"Opaque' not in json.dumps(a)
 
@@ -220,7 +231,11 @@ def diff(base):
 def exact():
     again()
     O, M = overrides(), made()
-    remove({k for k in O if k in M and complete(M[k]) and key(O[k]) == key(M[k]) and abouts(O[k]) == abouts(M[k])})
+    same = {k for k in O if k in M and complete(M[k]) and key(O[k]) == key(M[k]) and abouts(O[k]) == abouts(M[k])}
+    lacking = {k: words for k in same if (words := unnamed(M[k]) - unnamed(O[k]))}
+    for k, words in lacking.items():
+        print('kept, the rules leave a word without its vocabulary:', k[0], sorted(words))
+    remove(same - set(lacking))
 
 
 def near(start=0, end=60, text=None):

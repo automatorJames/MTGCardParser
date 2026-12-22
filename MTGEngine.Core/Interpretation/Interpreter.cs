@@ -651,7 +651,9 @@ public static class Interpreter
                         ctx = ctx with { Affected = [], Last = [], Chosen = [] };
                     // "Each player may put a card from their hand onto the battlefield. Repeat until no one puts a card" (Hypergenesis):
                     // declined, nothing was put, not what was put the time before (which repeated it forever).
-                    else if (optional.Effect is ChangeZone)
+                    // (Not where it's the card spoken of already: "you may return that card. If you don't, at the beginning of the next end
+                    // step, return that card" (Gilraen), "you may put it onto the battlefield. If you don't, put it into your hand".)
+                    else if (optional.Effect is ChangeZone { Objects: not (ObjectSelector { Quantifier: Quantifier.Those } or Reference) })
                         ctx = ctx with { Affected = [] };
                     // "If they don't, they lose 3 life": the one who declined.
                     // ("You may pay {3}{b}. If you don't, return that card" (Koya, Death from Above): declining it yourself, "that card"
