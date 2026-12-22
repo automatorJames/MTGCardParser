@@ -1931,12 +1931,44 @@ public sealed partial class Game
         if (Flatten(activated.Costs).OfType<ActionCost>().Select(c => c.Action).OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrificeX)
             return SacrificeCandidates(XUnbound(sacrificeX), player, obj.Id).Select(o => o.ManaValue).Distinct().Any(x => TargetsAvailable(slots, player, obj.Id, x));
         if (Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is not { } xMana)
-            return false;
+            // "{t}, tap x untapped artifacts you control: copy target instant or sorcery spell with mana value x".
+            return MostXOf(Flatten(activated.Costs).ToList(), player, obj) is { } payable && Enumerable.Range(1, payable).Any(x => TargetsAvailable(slots, player, obj.Id, x));
         var most = ManaPayment.MaxX(State, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect));
         for (var x = 1; x <= most; x++)
             if (TargetsAvailable(slots, player, obj.Id, x))
                 return true;
         return false;
+    }
+
+    /// <summary>
+    /// The most an X can be that an ability's costs name besides mana: "tap x untapped artifacts you control", "remove x charge
+    /// counters from this artifact", "sacrifice x lands", "reveal x red cards from your hand", "exile x cards from your
+    /// graveyard", "pay x {e}". Null when none of them does.
+    /// </summary>
+    int? MostXOf(IReadOnlyList<Cost> costs, PlayerId player, GameObject source)
+    {
+        var ctx = new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        IEnumerable<GameObject> All(ObjectSelector named) =>
+            Resolver.Objects(named with { Quantifier = Quantifier.All, Count = null }, ctx).Select(State.Object).Where(x => x is not null);
+        int? most = null;
+        foreach (var action in costs.OfType<ActionCost>().Select(x => x.Action))
+        {
+            int? here = action switch
+            {
+                Tap { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } tapped } =>
+                    All(tapped).Count(x => x.Zone == Zone.Battlefield && !x.Tapped && (x.Id != source.Id || !costs.Any(c => c is TapSelf))),
+                RemoveCounters { Objects: null or Self, Counters: { Kind: { } kind, Count: Variable } } => source.CountersOf(kind),
+                RemoveCounters { Objects: ObjectSelector among, Counters: { Kind: { } kind, Count: Variable } } => All(among).Sum(x => x.CountersOf(kind)),
+                Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } } sacrifice => SacrificeCandidates(sacrifice, player, source.Id).Count(),
+                Reveal { What: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } revealed } => All(revealed).Count(),
+                Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Variable } exiled } => All(exiled).Count(),
+                PayCost { Cost: PayEnergy { Amount: Variable } } => Math.Max(0, State.Player(player).Energy),
+                _ => null,
+            };
+            if (here is { } bound)
+                most = Math.Min(most ?? bound, bound);
+        }
+        return most;
     }
 
     bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0)
@@ -2079,7 +2111,7 @@ public sealed partial class Game
                 case ActionCost { Action: Tap { Objects: ObjectSelector another } } when costs.Any(c => c is TapSelf):
                 {
                     var tapCtx = EffectContext.Snapshot(State, player, source.Id);
-                    var wanted = another.Quantifier == Quantifier.Count ? (another.Count as Fixed)?.Value ?? 1 : 1;
+                    var wanted = another.Quantifier == Quantifier.Count ? another.Count is Variable ? 0 : (another.Count as Fixed)?.Value ?? 1 : 1;
                     if (State.Battlefield.Count(o => o.Id != source.Id && !o.Tapped && Filters.Matches(State, another.Filter, o, player, source.Id, ctx: tapCtx)) < wanted)
                         return false;
                     break;
@@ -2905,9 +2937,7 @@ public sealed partial class Game
             var minX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits xl && xl.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
             var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf)));
             // "{x}…, exile x creature cards from your graveyard": no more than there are cards to exile.
-            if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Exile>().FirstOrDefault(e => e.Objects is ObjectSelector { Quantifier: Quantifier.Count, Count: Variable }) is { Objects: ObjectSelector exiling })
-                most = Math.Min(most, Resolver.Objects(exiling with { Quantifier = Quantifier.All, Count = null },
-                    new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))).Count);
+            most = Math.Min(most, MostXOf(costsPaid, player, obj) ?? most);
             if (most < minX)
                 return;
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most, obj.Id)).Number, minX, most) : 0;
@@ -2931,12 +2961,17 @@ public sealed partial class Game
             var most = Discardable(discardX, player, source).Count;
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most, obj.Id)).Number, 0, most) : 0;
         }
-        // "{w}{u}{u}, {t}, pay x {e}: draw x cards": no more than the energy there is to pay.
-        else if (costsPaid.OfType<ActionCost>().Any(c => c.Action is PayCost { Cost: PayEnergy { Amount: Variable } }))
+        // "{w}{u}{u}, {t}, pay x {e}: draw x cards", "{t}, tap x untapped artifacts you control: …": no more than there is to pay
+        // with, and one there are targets for ("destroy target nonland permanent with mana value x").
+        else if (MostXOf(costsPaid, player, obj) is { } mostX)
         {
             xInCost = true;
-            var most = Math.Max(0, State.Player(player).Energy);
-            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X (energy to pay)", 0, most, obj.Id)).Number, 0, most) : 0;
+            var xSlots = TargetSlots.Of([effect]).ToList();
+            var values = Enumerable.Range(0, mostX + 1).Where(v => xSlots.Count == 0 || TargetsAvailable(xSlots, player, source, v)).ToList();
+            if (values.Count == 0)
+                return;
+            var asked = values.Count == 1 ? values[0] : Decide(new ChooseNumber(player, "Choose X", values[0], values[^1], obj.Id)).Number;
+            x = values.OrderBy(v => Math.Abs(v - asked)).First();
         }
         var slots = TargetSlots.Of([effect]).ToList();
         var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost, flagbearers: true, cancelable: _takingAction);
@@ -3039,7 +3074,7 @@ public sealed partial class Game
                 // "Tap an untapped creature you control": chosen among the untapped ones (an effect's "tap a creature" may pick any).
                 case ActionCost { Action: Tap { Objects: ObjectSelector { Quantifier: not Quantifier.Target } tapping } }:
                 {
-                    var tapCtx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                    var tapCtx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);
                     var count = tapping.Quantifier == Quantifier.Count ? Quantities.Evaluate(tapping.Count, tapCtx) ?? 1 : 1;
                     var untapped = Resolver.Candidates(tapping.Filter, tapCtx)
                         .Where(o => o.Zone == Zone.Battlefield && !o.Tapped && Filters.Matches(State, tapping.Filter, o, player, source, tapping.Other ? source : null, ctx: tapCtx))
@@ -3063,6 +3098,7 @@ public sealed partial class Game
                     {
                         Special { Kind: "All" } => have,
                         Special { Kind: "AnyNumber" } => have == 0 ? 0 : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {remove.Counters.Kind} counters", 0, have)).Number, 0, have),
+                        Variable => Math.Min(x, have),
                         _ => (remove.Counters.Count as Fixed)?.Value ?? 1,
                     };
                     if (taken > 0)

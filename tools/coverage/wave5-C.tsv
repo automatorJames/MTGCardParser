@@ -85,7 +85,6 @@ Comeuppance	prevent all damage that would be dealt to you and planeswalkers you 
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Disciple of Caelus Nin	permanents can't phase in.
 First Contact	mill four cards. you may put a permanent card from among them into your hand. if this spell is the first spell you've cast this game, you gain 2 life. (to mill four cards, put the top four cards of your library into your graveyard.)
-Vault 13: Dweller's Journey	iii — return two cards exiled with this saga to the battlefield under their owners' control and put the rest on the bottom of their owners' libraries.
 Banon, the Returners' Leader	pray — once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.
 Wheel of Potential	each player may exile their hand and draw a number of cards equal to the amount of {e} paid this way. if seven or more {e} was paid this way, you may play cards you own exiled this way until the end of your next turn.
 Me, the Immortal	counters remain on me as it moves to any zone other than a player's hand or library.
@@ -201,10 +200,8 @@ Solemn Doomguide	each creature card in your graveyard that's a cleric, rogue, wa
 The Eighth Doctor	once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. if you do, it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else."
 Afterlife from the Loam	for each player, choose up to one target creature card in that player's graveyard. put those cards onto the battlefield under your control. they're zombies in addition to their other types.
 Ripples of Potential	proliferate, then choose any number of permanents you control that had a counter put on them this way. those permanents phase out. (to proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there. treat phased-out permanents and anything attached to them as though they don't exist until their controller's next turn.)
-Trazyn the Infinite	prismatic gallery — as long as trazyn is on the battlefield, it has all activated abilities of all artifact cards in your graveyard.
 Heroic Sacrifice	choose target creature you control. until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead (if it's still on the battlefield). when that creature dies this turn, put its counters on up to one target creature you control and draw a card.
 Nazgûl Battle-Mace	equipped creature has menace, deathtouch, annihilator 1, and "whenever an opponent sacrifices a nontoken permanent, put that card onto the battlefield under your control unless that player pays 3 life." (whenever a creature with annihilator 1 attacks, defending player sacrifices a permanent of their choice.)
-Planar Nexus	this land is every nonbasic land type. (nonbasic land types include cave, desert, gate, lair, locus, mine, power-plant, sphere, tower, and urza's.)
 Animal Friend	enchanted creature has "whenever this creature attacks, create a 1/1 green squirrel creature token. put a +1/+1 counter on that token for each aura and equipment attached to this creature other than {this}."
 Wall of Stolen Identity	you may have this creature enter as a copy of any creature on the battlefield, except it's a wall in addition to its other types and has defender. when you do, tap the copied creature and it doesn't untap during its controller's untap step for as long as you control this creature.
 Bitter Feud	if a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead.
@@ -252,7 +249,6 @@ Fisher's Talent	if you would create a fish token, create a 3/3 blue shark creatu
 Fisher's Talent	if you would create a shark token, create an 8/8 blue octopus creature token instead.
 Localized Destruction	you get {e} (an energy counter), then you may pay one or more {e}. if you do, each creature you control with power equal to the amount of {e} paid this way gains indestructible until end of turn.
 Ashuza's Breath	for each creature, choose a number from 0 to 2 at random. {this} deals that much damage to that creature.
-Goldwardens' Gambit	create five 2/2 red rebel creature tokens. they gain haste until end of turn. for each of those tokens, you may attach an equipment you control to it.
 Bicycle Elemental	each card in your hand with the chosen word in its name, type line, and/or rules text has cycling {2}. ({2}, discard that card: draw a card.)
 Advancing the Spirit	you may pay {0} rather than pay the power-up cost of the first power-up ability you activate during each of your turns.
 Ashling, the Limitless	elemental permanent spells you cast from your hand gain evoke {4} as you cast them. (if you cast a spell for its evoke cost, it's sacrificed when it enters.)

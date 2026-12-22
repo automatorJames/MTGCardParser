@@ -1037,9 +1037,10 @@ public static class Triggers
                 // "An ability that isn't a mana ability" (abilities on the stack never are), "a loyalty ability", "an exhaust ability".
                 var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
                 var exhaust = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits al && al.Timings.Any(t => t.Kind == "Exhaust");
-                foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "Keyword") ?? [])
+                var powerUp = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits up && up.Timings.Any(t => t.Kind == "PowerUp");
+                foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "AbilityWord" or "Keyword") ?? [])
                     // ("An ability of enchanted creature with {t} in its activation cost": TapCost.)
-                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "TapCost" => ability.HasTapCost, "Boast" or "Equip" => true,
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "PowerUp" => powerUp, "TapCost" => ability.HasTapCost, "Boast" or "Equip" => true,
                         _ when kind.Vocabulary == "Keyword" => KeywordOf(kind.Quality), _ => true }) == kind.Negated)
                         fits = false;
                 // "An eternalize or embalm ability": one of them.
@@ -1440,6 +1441,9 @@ public static class Triggers
                     && (before.Object(exact.Target.Object.Value) ?? after.Object(exact.Target.Object.Value)) is { } struck
                     && Characteristics.Of(before.Object(struck.Id) is not null ? before : after, struck) is { IsCreature: true } struckTraits && struckTraits.Toughness == exact.Amount =>
                     Subject(trigger, dealer6, source, after, before, judgedIn: DealerZone(dealer6, after)) is { Fires: true } m6 ? m6 with { Subject = exact.Target, Bound = dealer6, Amount = exact.Amount } : null,
+                // "Whenever an opponent mills a nonland card": about the card, once for each.
+                "IsMilled" when evt is Milled milled =>
+                    Subject(trigger, milled.Card, source, after, before, judgedIn: Zone.Graveyard),
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
                 "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToAnOpponentOrBattle" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"

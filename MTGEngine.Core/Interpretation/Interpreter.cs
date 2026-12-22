@@ -2187,10 +2187,11 @@ public static class Interpreter
                 return Execute(new KeywordAction([new KeywordInstance("Suspect")], Objects: suspected.Objects ?? new Self()), ctx);
 
             // "It's no longer suspected", "all suspected creatures are no longer suspected": what suspecting gave ends (KeywordActions, Suspect).
-            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Suspected" }], Negated: true } cleared:
+            // "Each creature you control is no longer goaded": likewise what goading gave.
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Suspected" or "Goaded" }], Negated: true } cleared:
             {
                 var freed = cleared.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(cleared.Objects, ctx);
-                foreach (var held in state.Temporary.Where(x => freed.Contains(x.Target) && x.Restrictions?.Contains("Suspected") == true).ToList())
+                foreach (var held in state.Temporary.Where(x => freed.Contains(x.Target) && x.Restrictions?.Contains(cleared.Aspects[0].Value) == true).ToList())
                     game.Emit(new TemporaryEffectEnded(held));
                 return ctx with { Last = freed.Select(TargetRef.Of).ToImmutableList() };
             }
@@ -2970,6 +2971,22 @@ public static class Interpreter
                         }
                 }
                 return ctx with { Affected = cameOff.ToImmutable() };
+            }
+
+            case Attach { OneEach: true } each:
+            {
+                var left = Resolver.Objects(each.Attachment, ctx);
+                foreach (var host in Resolver.Objects(each.To, ctx))
+                {
+                    var could = left.Where(x => game.State.Object(x) is { } worn && game.State.Object(host) is { } wearer && game.CouldBeAttached(worn, wearer)).Select(TargetRef.Of).ToImmutableList();
+                    if (could.Count == 0)
+                        continue;
+                    if (game.Decide(new ChooseTargets(ctx.Controller, $"Attach to {game.State.Object(host).Card.Name}", could, 0, 1, ctx.Source)).Targets?.FirstOrDefault(could.Contains) is not { IsObject: true } chosen)
+                        continue;
+                    game.Emit(new Attached(chosen.Object.Value, host));
+                    left = left.Remove(chosen.Object.Value);
+                }
+                return ctx;
             }
 
             case Attach attach:

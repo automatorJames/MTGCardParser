@@ -67,8 +67,6 @@ Vislor Turlough	deal with the black guardian — when {this} enters, you may hav
 Misleading Signpost	when this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (it can't attack its controller or their permanents.)
 River Song's Diary	at the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. you may cast it without paying its mana cost.
 Mishra, Eminent One	at the beginning of combat on your turn, create a token that's a copy of target noncreature artifact you control, except its name is mishra's warform and it's a 4/4 construct artifact creature in addition to its other types. it gains haste until end of turn. sacrifice it at the beginning of the next end step.
-Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant	at the beginning of your end step, target opponent loses life equal to the life that player lost this turn. if no life is lost this way, convert blitzwing.
-Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant	at the beginning of combat on your turn, choose flying or indestructible at random. blitzwing gains that ability until end of turn.
 Volo, Itinerant Scholar	when volo enters, create volo's journal, a legendary colorless book artifact token with hexproof and "whenever you cast a creature spell, note one of its creature types that hasn't been noted for volo's journal."
 Volo, Itinerant Scholar	{2}, {t}: draw a card for each creature type noted for target permanent you control named volo's journal.
 Radiant Performer	when this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. copy that spell or ability for each other permanent or player the spell or ability could target. each copy targets a different one of those permanents and players.
@@ -94,7 +92,6 @@ Negan, the Cold-Blooded	when negan enters the battlefield, you and target oppone
 Camato Scout	as {this} enters, choose a basic land type at random. {this} has landwalk of the chosen type.
 Faerie Dragon	{1}{g}{g}: play a random effect.
 Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
-Serene Sleuth	at the beginning of combat on your turn, investigate for each goaded creature you control. then each creature you control is no longer goaded.
 Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.
 Second City	{t}: add one mana of any color. spend this mana only to cast your second spell in a turn. when that mana is spent, create a deep dish pizza token. (it's a food artifact with "{3}, {t}, sacrifice this token: you gain 3 life and draw a card.")
 Ace's Baseball Bat	as long as equipped creature is attacking, it has first strike and must be blocked by a dalek if able.
@@ -163,7 +160,6 @@ Kuroki, Thief of Talents	at the beginning of your end step, target opponent may 
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
 Bitter Feud	as this enchantment enters, choose two players.
 Hawkins National Laboratory // The Upside Down	when the creature put onto the battlefield with {this} leaves the battlefield, transform {this}.
-Resonance Technician	{t}, tap x untapped artifacts you control: copy target instant or sorcery spell you control with mana value x. you may choose new targets for the copy.
 Dargo, the Shipwrecker	as an additional cost to cast this spell, you may sacrifice any number of artifacts and/or creatures. this spell costs {2} less to cast for each permanent sacrificed this way and {2} less to cast for each other artifact or creature you've sacrificed this turn.
 Rayami, First of the Fallen	as long as an exiled creature card with a blood counter on it has flying, rayami has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 Boxing Ring	{t}: create a treasure token. activate only if you control a creature that fought this turn.
@@ -195,7 +191,6 @@ Solar Array	{t}: add one mana of any color. when you next cast an artifact spell
 Estinien Varlineau	at the beginning of your second main phase, you draw x cards and lose x life, where x is the number of your opponents who were dealt combat damage by {this} or a dragon this turn.
 Fisher's Talent	at the beginning of your upkeep, look at the top card of your library. you may reveal it if it's a land card. create a 1/1 blue fish creature token if you revealed it this way. then draw a card.
 Applejack	family gathering — at the beginning of your end step, put a toy you own onto the battlefield as a 2/2 creature token with that toy's name, colors, and creature types. if the toy has wings, the token has flying. if the toy has a horn, scry 2. if it has neither, create a food token.
-Dimir Strandcatcher	at the beginning of each end step, if three or more cards were put into your graveyard from anywhere other than the battlefield this turn, draw a card.
 The Fantastic Four	when {this} enter and whenever you cast a spell with power, toughness, or mana value 4, choose one that hasn't been chosen this turn.
 Itazura, Lingering Wick	at the beginning of your upkeep, exile the top three cards of your library. each opponent secretly chooses a number 0 or greater. then those numbers are revealed. choose an opponent with the highest number. itazura deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost. you put a card from among them that wasn't cast this way into your hand.
 Mount Velus Manticore	at the beginning of combat on your turn, you may discard a card. when you do, this creature deals x damage to any target, where x is the number of card types the discarded card has.

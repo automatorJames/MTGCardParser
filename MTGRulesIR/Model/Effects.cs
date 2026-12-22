@@ -481,7 +481,8 @@ public sealed record ChangeTargets(Selector Spell, Selector To = null) : Effect;
 
 public sealed record ChooseCards(Selector Chooser, Quantity Count, ObjectFilter Filter, Selector From, bool UpTo = false) : Effect;
 
-public sealed record Attach(Selector Attachment, Selector To) : Effect;
+/// <param name="OneEach">"For each of those tokens, you may attach an equipment you control to it": to each of them up to one, another each time.</param>
+public sealed record Attach(Selector Attachment, Selector To, bool OneEach = false) : Effect;
 
 /// <summary>An animated permanent keeping a type it had: "it's still a land".</summary>
 public sealed record StillOfKind(IReadOnlyList<string> Kinds) : Effect;

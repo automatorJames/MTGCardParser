@@ -22,7 +22,7 @@ public static class History
     [
         "YouAttacked", "YouAttackedAPlayer", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouPlayedOrCastNotFromHand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
-        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
+        "YouCreatedTokens", "ThreeCardsToYourGraveyardFromElsewhere", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -38,7 +38,7 @@ public static class History
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
-        "DidntAttackOrEnter", "Milled", "EntersFromAGraveyard", "DealtDamageToAnotherCreature",
+        "DidntAttackOrEnter", "Milled", "WasTurnedFaceUp", "EntersFromAGraveyard", "DealtDamageToAnotherCreature",
     ];
 
     /// <summary>
@@ -175,6 +175,9 @@ public static class History
                     // nowhere (one that has since ceased to exist is known no longer, and was a token).
                     "YouCreatedTokens" => events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Command, To: Zone.Battlefield } && x.Controller == you
                         && (state.Object(x.Object) ?? state.LastKnownOf(x.Object)) is null or { IsToken: true }),
+                    // "If three or more cards were put into your graveyard from anywhere other than the battlefield this turn".
+                    "ThreeCardsToYourGraveyardFromElsewhere" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Graveyard && x.From is not (Zone.Battlefield or Zone.Graveyard)
+                        && (state.Object(x.Object) ?? state.LastKnownOf(x.Object)) is { IsToken: false } put && put.Owner == you) >= 3,
                     // A crime: targeting an opponent, something they control, or a card in their graveyard with a spell or ability.
                     "YouCommittedCrime" => events.OfType<SpellCast>().Select(x => x.Item).Concat(events.OfType<AbilityActivated>().Select(x => x.Item))
                         .Any(item => item.Controller == you && item.Targets.Any(t => Triggers.Victim(t, you, state))),
@@ -379,6 +382,7 @@ public static class History
                     // "Target land card in a graveyard that was milled this turn": milled, and in the graveyard it was milled into since.
                     "Milled" => events.Select((x, i) => (x, i)).Count(m => m.x is Milled milled && state.Object(milled.Card) is { Zone: Zone.Graveyard } && about(milled.Card, Zone.Graveyard)
                         && !events.Skip(m.i + 1).OfType<ZoneMoved>().Any(x => x.Object == milled.Card && x.From == Zone.Graveyard)),
+                    "WasTurnedFaceUp" => events.OfType<TurnedFace>().Count(x => !x.FaceDown && about(x.Object, Zone.Battlefield)),
                     "Attacked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))),
                     // "As long as it attacked a battle this turn": declared attacking one.
                     "AttackedABattle" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield)
