@@ -36,6 +36,16 @@ public static class ReplacementRiders
                 list[i] = new RiddenAbility(permits, standingRider);
                 continue;
             }
+            // "During your turn, you may cast an artifact spell from your graveyard. If you cast a spell this way, that artifact enters
+            // tapped" (Edgar, Master Machinist), "you may cast this card from your graveyard. If you do, it enters with …" (Worldheart
+            // Phoenix): held beside the standing permission likewise.
+            if (EffectOf(current[i]) is { } onEntry && EntryRiderOf(onEntry) is { } entryRider
+                && current.Take(i).LastOrDefault(x => x is not ActivationLimits) is { } allows && EffectOf(allows) is MayPlayFrom or Optional { Effect: MayPlayFrom })
+            {
+                list ??= current.ToList();
+                list[i] = new RiddenAbility(allows, entryRider);
+                continue;
+            }
             var folded = Destination(current[i]) is { } instead ? Countering(current[i - 1], instead.Spell, instead.To)
                 : Rider(current[i]) is { } rider ? WithRider(current[i - 1], rider)
                 : current[i] is ReplacementAbility { Effect: Replacement said } && SpellRiderOf(said) is { } spellRider ? Riding(current[i - 1], spellRider)
@@ -171,6 +181,37 @@ public static class ReplacementRiders
         return new SpellRider(found.To, found.Position, spells);
     }
 
+    static Effect EffectOf(Ability ability) =>
+        ability switch { EffectLine line => line.Effect, StaticAbility { While: null } always => always.Effect, _ => null };
+
+    /// <summary>
+    /// "If you do, it enters tapped", "if you cast a creature spell this way, that creature enters with an additional +1/+1 counter on
+    /// it", said after a permission to cast: what the permanent cast under it does as it enters. Settled as the permission was given, it
+    /// asked whether something had been cast before anything could be. Null for anything else.
+    /// </summary>
+    static SpellRider EntryRiderOf(Effect effect)
+    {
+        if (effect is not Conditional { If: var asked, Then: var then, Else: null })
+            return null;
+        ObjectFilter spells = null;
+        switch (asked)
+        {
+            case OutcomeCondition { Result: "Did", Player: null or PlayerSelector { Kind: PlayerKind.You } }:
+                break;
+            case Happened { Span: "ThisWay", Event: PlayerAction { Action: "Cast", Player: PlayerSelector { Kind: PlayerKind.You }, What: ObjectSelector { Filter: { } cast } } }:
+                spells = cast is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 } } ? null : cast;
+                break;
+            default:
+                return null;
+        }
+        var steps = then is Sequence { Steps: var said } ? said : [then];
+        if (steps[0] is not EntersBattlefield { Objects: Self or Reference, If: null, Duration: null, NextTime: false, States: null or { Count: 0 } or ["Tapped"] } enters
+            || !steps.Skip(1).All(x => x is BecomesAspect { Objects: Reference { Text: "it" } }))
+            return null;
+        List<Effect> entering = [.. enters.With ?? [], .. steps.Skip(1).Select(x => ((BecomesAspect)x) with { Objects = new Self() })];
+        return new SpellRider(Zone.Battlefield, Spells: spells, Entering: entering, Tapped: enters.States is ["Tapped"]);
+    }
+
     /// <summary>Whether a line keeps a "that spell would be put into your graveyard" replacement no play carries once folded: one about no object.</summary>
     public static bool SpellRiderUnheld(LineRules line) =>
         Fold(line).Abilities is { } abilities && abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Replacement said && SpellRiderOf(said) is not null))
@@ -207,7 +248,7 @@ public static class ReplacementRiders
     }
 
     static IrNode Ridden(IrNode node, SpellRider rider) =>
-        MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(node, x => x is PlayCard play ? new RiddenPlay(play, rider)
+        MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(node, x => x is PlayCard play ? new RiddenPlay(rider.Tapped ? play with { LandsEnterTapped = true } : play, rider)
             // (A permission from a zone that the interpreter grants as plays: the same, for the plays it grants.)
             : x is MayPlayFrom { Duration: null } from && from.From is { Zone: "Graveyard" or "Exile" } ? new RiddenPlayFrom(from, rider) : x);
 
@@ -218,14 +259,17 @@ public static class ReplacementRiders
     /// </summary>
     static LineRules RiddenSteps(LineRules line)
     {
-        if (line.Abilities is not { Count: > 0 } abilities || !abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Sequence { Steps: { Count: > 1 } steps } && steps.Skip(1).Any(s => s is Replacement r && SpellRiderOf(r) is not null))))
+        if (line.Abilities is not { Count: > 0 } abilities || !abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Sequence { Steps: { Count: > 1 } steps } && steps.Skip(1).Any(s => EntryRiderOf(s) is not null || s is Replacement r && SpellRiderOf(r) is not null))))
             return line;
         var list = abilities.Select(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is CreateEmblem) ? a : (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(a, x =>
         {
             if (x is not Sequence { Steps: var steps })
                 return x;
             for (var i = 1; i < steps.Count; i++)
-                if (steps[i] is Replacement said && SpellRiderOf(said) is { } rider && steps.Take(i).Select(s => (Effect)Ridden(s, rider)).ToList() is var before
+                // (Only on a permission that lasts: what is cast at once, "if you do" can ask about.)
+                if (EntryRiderOf(steps[i]) is { } entry && steps[i - 1] is Optional { Effect: PlayCard { Duration: not null } })
+                    return new Sequence([.. steps.Take(i - 1), (Effect)Ridden(steps[i - 1], entry), .. steps.Skip(i + 1)]);
+                else if (steps[i] is Replacement said && SpellRiderOf(said) is { } rider && steps.Take(i).Select(s => (Effect)Ridden(s, rider)).ToList() is var before
                     && before.Zip(steps).Any(p => !ReferenceEquals(p.First, p.Second)))
                     return new Sequence([.. before, .. steps.Skip(i + 1)]);
             return x;
@@ -241,7 +285,10 @@ public static class ReplacementRiders
 /// </summary>
 /// <param name="Position">Where in a library: "on the bottom of its owner's library"; -1 for anywhere else.</param>
 /// <param name="Spells">"If an instant or sorcery spell cast this way …": the spells it's for; null for any.</param>
-public sealed record SpellRider(Zone To, int Position = -1, ObjectFilter Spells = null);
+/// <param name="Entering">"If you do, it enters with a finality counter on it and is a Vampire in addition to its other types": what the permanent
+/// the spell becomes does as it enters, in place of where the spell goes; null for a rider about where it goes.</param>
+/// <param name="Tapped">"If you do, it enters tapped."</param>
+public sealed record SpellRider(Zone To, int Position = -1, ObjectFilter Spells = null, IReadOnlyList<Effect> Entering = null, bool Tapped = false);
 
 /// <summary>A play ("you may cast target instant card from your graveyard") with what becomes of the spell cast under it.</summary>
 public sealed record RiddenPlay(PlayCard Play, SpellRider Rider) : Effect;

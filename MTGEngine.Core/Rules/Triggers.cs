@@ -807,9 +807,9 @@ public static class Triggers
                 return attacked is { } victim ? new Matched(true, victim) : null;
             }
 
-            case PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
-                // One event for each card: "whenever you discard one or more cards, create that many" makes one for each.
-                return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Bound: discarded.Card, Amount: 1);
+            case PlayerEvent { Event: "DiscardsACard" or "DiscardsOneOrMoreCards" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
+                // One event for each card; "whenever you discard one or more cards" is made one trigger of them after (Game).
+                return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event != "CyclesOrDiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Bound: discarded.Card, Amount: 1);
 
             // ("Cycle or discard": cycling discards the card, and that discard is the one event; Horror of the Broken Lands
             // triggered twice for each card cycled.)

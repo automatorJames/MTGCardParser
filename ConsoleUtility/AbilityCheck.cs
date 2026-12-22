@@ -445,7 +445,7 @@ static class AbilityCheck
                 game.Draw(opponent, 1);
                 return true;
             case EffectEvent { Effect: Discard }:
-            case PlayerEvent { Event: "DiscardsACard" }:
+            case PlayerEvent { Event: "DiscardsACard" or "DiscardsOneOrMoreCards" }:
                 foreach (var player in new[] { you, opponent })
                     if (game.State.Player(player).ZoneList(Zone.Hand) is { Count: > 0 } hand)
                         game.Discard(player, hand[^1]);

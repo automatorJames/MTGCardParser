@@ -218,6 +218,12 @@ public sealed partial class Game
             return;
         if (rider.Spells is { } named && !Filters.Matches(State, named with { Zone = null }, cast, player, source))
             return;
+        // "If you do, it enters with a finality counter on it": carried on to the permanent it becomes.
+        if (rider.Entering is { } entering)
+        {
+            Emit(new EntryRiderAdded(new EntryRider(cast.Id, cast.ZoneChangeCount, [.. entering], rider.Tapped)));
+            return;
+        }
         Emit(new ZoneReplacementCreated(new ZoneReplacement("IsPutIntoAGraveyard", [(cast.Id, cast.ZoneChangeCount)], rider.To, null, Position: rider.Position)));
     }
 
@@ -592,7 +598,7 @@ public sealed partial class Game
                     var once = OnceEachTurn(source, fromTop);
                     if (once && UsedThisTurn(source))
                         continue;
-                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null), top);
+                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), top);
                     break;
                 }
         // "You may play the top card of their library" (Xanathar): an opponent's library, its top card (two players, so the one opponent).
@@ -654,7 +660,7 @@ public sealed partial class Game
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
                         && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
             {
@@ -679,7 +685,8 @@ public sealed partial class Game
                 var cost = (own.Using as PayMana ?? withMore) is { } paying ? ManaCost.Parse(string.Concat(paying.Symbols)) : null;
                 // "You may cast this card from your graveyard by discarding a card in addition to paying its other costs."
                 // "If you cast this card this way and it would be put into your graveyard, exile it instead": the card's own rider.
-                var rider = obj.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Replacement>().Select(ReplacementRiders.SpellRiderOf).FirstOrDefault(x => x is not null);
+                var rider = obj.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Replacement>().Select(ReplacementRiders.SpellRiderOf).FirstOrDefault(x => x is not null)
+                    ?? obj.Card.Abilities.OfType<RiddenAbility>().Select(x => x.Rider).FirstOrDefault();
                 yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost, Extra: more ?? AdditionalFor(own.Using), Rider: rider), obj);
                 break;
             }

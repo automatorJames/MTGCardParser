@@ -11,10 +11,18 @@ namespace MTGRulesIR.Lowering;
 /// </summary>
 public static class DamageSourceIt
 {
+    static readonly System.Text.RegularExpressions.Regex _spellDeals = new(@"\bif this spell was [^.,]*, it deals\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         if (string.IsNullOrEmpty(text) || text.Contains("itself", StringComparison.OrdinalIgnoreCase))
             return abilities;
+        // "Destroy target artifact or enchantment. If this spell was kicked, it deals damage …" (Orim's Thunder, Jilt): the spell deals
+        // it, and not the permanent destroyed.
+        if (_spellDeals.IsMatch(text))
+            abilities = abilities.Select(ability => ability is not SpellAbility ? ability : (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+                node is Conditional { If: WasCastWith { Spell: Self }, Then: { } then } kicked
+                    ? kicked with { Then = (Effect)SelfReferenceRepair.Rewrite(then, x => x is DealDamage { Source: Reference { Text: "it" } } dealt ? dealt with { Source = new Self() } : x) } : node)).ToList();
         var damaged = abilities.SelectMany(a => NodeWalker.Nodes(a)).OfType<DealDamage>()
             .SelectMany(d => d.Portions ?? []).Select(p => p.To switch { ObjectSelector { Binding: { } b } => b, Reference { Binding: { } r } => r, _ => null })
             .Where(x => x is not null).ToHashSet();

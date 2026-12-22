@@ -4907,6 +4907,29 @@ public sealed partial class Game
                 triggered[i] = triggered[i] with { Amount = triggered[i].Amount ?? 1 };
             }
         }
+        // "Whenever you discard one or more cards", "whenever you sacrifice one or more Foods", "when you discard one or more cards this
+        // way": once for all that were discarded or sacrificed together, about all of them ("that many" is how many). "Whenever a player
+        // discards one or more cards" is once for each player who did.
+        var lostTogether = new Dictionary<(ObjectId, TriggeredAbility, PlayerId?), int>();
+        for (var i = 0; i < triggered.Count; i++)
+        {
+            if (triggered[i].Ability.Trigger is not (PlayerEvent { Event: "DiscardsOneOrMoreCards" }
+                or EffectEvent { Effect: Discard { Count: Special { Kind: "OneOrMore" } } or Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } }
+                or PlayerAction { Action: "Discard", FromHand: false, What: ObjectSelector { Count: Special { Kind: "OneOrMore" } } }))
+                continue;
+            var key = (triggered[i].Source.Id, triggered[i].Ability, triggered[i].Subject is { IsPlayer: true } by ? by.Player : null);
+            var about = triggered[i].Bound is { } lost ? TargetRef.Of(lost) : triggered[i].Subject;
+            if (lostTogether.TryGetValue(key, out var first))
+            {
+                triggered[first] = triggered[first] with { Amount = triggered[first].Amount + 1, Group = about is { } one ? triggered[first].Group.Add(one) : triggered[first].Group };
+                triggered.RemoveAt(i--);
+            }
+            else
+            {
+                lostTogether[key] = i;
+                triggered[i] = triggered[i] with { Amount = 1, Group = about is { } one ? [one] : [] };
+            }
+        }
         // "Whenever this creature deals combat damage": combat damage a creature deals to several creatures and players at
         // once is one event, so it triggers once, for all of it.
         var dealt = new Dictionary<(ObjectId, TriggeredAbility, ObjectId?, int?), int>();
@@ -5012,6 +5035,9 @@ public sealed partial class Game
                 else if (trigger.Subject is { IsPlayer: true } stepPlayer && trigger.Ability.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer, Binding: { } stepBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(stepBinding, [stepPlayer]);
                 // "Whenever you discard a card, exile that card from your graveyard": the card, which the player's event was about.
+                // "Whenever you discard one or more cards, exile them from your graveyard" (Toluz, Clever Conductor): all of them.
+                else if (trigger.Group is { Count: > 0 } discardedTogether && trigger.Ability.Trigger is PlayerEvent { Event: "DiscardsOneOrMoreCards" } or EffectEvent or PlayerAction)
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, trigger.Group ?? []);
                 else if (trigger.Bound is { } discardedCard && trigger.Ability.Trigger is PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, [TargetRef.Of(discardedCard)]);
                 else if (trigger.Bound is { } stateHolder && trigger.Ability.Trigger is ConditionEvent { Condition: HasCountersCondition { Holder: ObjectSelector { Binding: { } holderBinding } } })
@@ -5530,7 +5556,10 @@ public sealed partial class Game
         // "When you cast a bolas planeswalker spell, … that planeswalker enters with an additional loyalty counter on it."
         if (!ownOnly)
         foreach (var rider in State.EntryRiderList.Where(x => x.Spell == obj.Id && x.SpellZoneChanges == obj.ZoneChangeCount))
+        {
             onEntry.AddRange(rider.With);
+            tapped |= rider.Tapped;
+        }
         // "It gains sunburst", of the spell (Lux Artillery, Solar Array): each time it was given works on its own (rule 702.44d).
         if (!ownOnly && obj.Zone == Zone.Stack)
             foreach (var _ in State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State) && x.Keywords?.Contains("Sunburst") == true))

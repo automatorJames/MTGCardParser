@@ -31,8 +31,11 @@ public enum PlayerEventKind
     [RegexPattern("cycles? or discards? (a|another) card")]
     CyclesOrDiscardsACard,
 
-    [RegexPattern("discards? (a card|one or more cards)")]
+    [RegexPattern("discards? a card")]
     DiscardsACard,
+
+    [RegexPattern("discards? one or more cards")]
+    DiscardsOneOrMoreCards,
 
     [RegexPattern("cycles? a card")]
     CyclesACard,

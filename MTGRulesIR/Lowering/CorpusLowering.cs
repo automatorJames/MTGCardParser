@@ -280,6 +280,8 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps).
         abilities = QuotedSteps.Restore(abilities, line.SourceText.FormattedText);
+        // "It has 'whenever …, draw a card'": you draw it, and not the creature (UnsaidSubjects).
+        abilities = UnsaidSubjects.Restore(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GranterSelf(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.ThatPlayerAdds(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.UnlessTheyPay(abilities, line.SourceText.FormattedText);

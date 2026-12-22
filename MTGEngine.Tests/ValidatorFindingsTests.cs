@@ -995,4 +995,255 @@ public sealed class ValidatorFindingsTests
     }
 
     static int On(Game game, PlayerId player, string name) => game.State.Battlefield.Count(x => x.Controller == player && x.Card.Name == name);
+
+    /// <summary>Two lands discarded at once (Seasoned Cryomancer's draw two, then discard two) with <paramref name="watcher"/> there to see it.</summary>
+    static Game TwoDiscarded(string watcher, CardDefinition theirs = null)
+    {
+        var game = Start();
+        Enter(game, watcher);
+        EmptyHand(game, P0);
+        if (theirs is not null)
+            Put(game, theirs, P1);
+        Top(game, Cards.Basic("Forest"), P0);
+        Top(game, Cards.Basic("Forest"), P0);
+        var at = game.Log.Count;
+        Enter(game, "Seasoned Cryomancer");
+        Assert.Equal(2, game.Log.Skip(at).OfType<Discarded>().Count());
+        return game;
+    }
+
+    /// <summary>"Whenever you discard one or more [land] cards": once for the two together.</summary>
+    [Theory]
+    [InlineData("Doctor Doom, King of Latveria", 18)]
+    [InlineData("Tinybones, Pocket Nuisance", 19)]
+    [InlineData("Magmakin Artillerist", 18)]
+    public void Discarding_two_together_triggers_once(string watcher, int life) => Assert.Equal(life, Life(TwoDiscarded(watcher), P1));
+
+    [Fact]
+    public void Rielle_draws_as_many_as_were_discarded() => Assert.Equal(2, Hand(TwoDiscarded("Rielle, the Everwise")));
+
+    [Fact]
+    public void Inti_exiles_one_card_for_the_two() => Assert.Single(TwoDiscarded("Inti, Seneschal of the Sun").State.Objects.Values, x => x.Zone == Zone.Exile);
+
+    [Fact]
+    public void Captain_howler_s_one_target_gets_two_for_each_card()
+    {
+        var game = TwoDiscarded("Captain Howler, Sea Scourge", Bear);
+        Assert.Equal(6, Power(game, game.State.Battlefield.Single(x => x.Card.Name == "Test Bear").Id));
+    }
+
+    [Fact]
+    public void Toluz_exiles_both()
+    {
+        var game = TwoDiscarded("Toluz, Clever Conductor");
+        Assert.All(game.Log.OfType<Discarded>(), x => Assert.Equal(Zone.Exile, game.State.Object(x.Card).Zone));
+    }
+
+    /// <summary>"Whenever you sacrifice one or more Foods, create a 1/1 green Squirrel": one for two sacrificed together.</summary>
+    [Fact]
+    public void Camellia_makes_one_squirrel_for_two_foods()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Camellia, the Seedmiser"), P0);
+        for (var i = 0; i < 2; i++)
+            Put(game, Bear with { Types = ["Artifact"], Subtypes = ["Food"], Power = null, Toughness = null }, P0);
+        var eats = new MTGRulesIR.Model.Sacrifice(new MTGRulesIR.Model.PlayerSelector(MTGRulesIR.Model.PlayerKind.You), new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.All,
+            new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Food", "ArtifactType")])));
+        var feast = Put(game, Bear with { Name = "Feast", Types = ["Sorcery"], Subtypes = [], Power = null, Toughness = null, Abilities = [new MTGRulesIR.Model.SpellAbility(eats)] }, P0, Zone.Hand);
+        Mana(game, (Color.Green, 5));
+        Cast(game, feast);
+        Assert.Equal((0, 1), (On(game, P0, x => x.Card.Subtypes.Contains("Food")), Tokens(game, P0, "Squirrel")));
+    }
+
+    /// <summary>"When you discard one or more nonland cards this way, tap up to that many target creatures. Put a stun counter on each of them."</summary>
+    [Fact]
+    public void Seasoned_cryomancer_stuns_as_many_creatures_as_cards()
+    {
+        var game = Start();
+        EmptyHand(game, P0);
+        ObjectId[] theirs = [Put(game, Bear, P1), Put(game, Bear, P1), Put(game, Bear, P1)];
+        Top(game, Bear, P0);
+        Top(game, Bear, P0);
+        Enter(game, "Seasoned Cryomancer");
+        Assert.Equal((2, 2), (theirs.Sum(x => Counters(game, x, "stun")), theirs.Count(x => game.State.Object(x).Tapped)));
+    }
+
+    /// <summary>"You may discard any number of land cards. When you discard one or more cards this way, {this} deals twice that much damage to target creature."</summary>
+    [Fact]
+    public void Borborygmos_and_fblthp_deal_twice_as_much_as_was_discarded()
+    {
+        var game = Start();
+        EmptyHand(game, P0);
+        var wall = Put(game, Creature("Wall", 0, 30), P1);
+        for (var i = 0; i < 3; i++)
+            Put(game, Cards.Basic("Mountain"), P0, Zone.Hand);
+        Enter(game, "Borborygmos and Fblthp");
+        var thrown = game.Log.OfType<Discarded>().Count();
+        Assert.True(thrown > 1);
+        Assert.Equal(2 * thrown, game.State.Object(wall).Damage);
+    }
+
+    /// <summary>"Has 'whenever this creature deals damage to an opponent, draw a card'": you draw it, and they don't.</summary>
+    [Fact]
+    public void Helm_of_the_ghastlord_draws_for_you()
+    {
+        var game = Start();
+        EmptyHand(game, P0);
+        EmptyHand(game, P1);
+        var drake = Put(game, Cards.Vanilla("Drake", "{1}{U}", 2, 2, "Drake"), P0);
+        game.Emit(new Attached(Put(game, Cards.Named("Helm of the Ghastlord"), P0), drake));
+        Hit(game, drake, P1, 3);
+        Assert.Equal((1, 0), (Hand(game), game.State.Player(P1).Hand.Count));
+    }
+
+    [Fact]
+    public void Furnace_reins_gives_you_the_treasure()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P1);
+        Spell(game, "Furnace Reins", (Color.Red, 3));
+        Hit(game, bear, P1, 2);
+        Assert.Equal((1, 0), (Tokens(game, P0, "Treasure"), Tokens(game, P1, "Treasure")));
+    }
+
+    [Fact]
+    public void Jaxis_draws_when_the_token_dies()
+    {
+        var game = Start();
+        EmptyHand(game, P0);
+        Put(game, Bear, P0);
+        var jaxis = Put(game, Cards.Named("Jaxis, the Troublemaker"), P0);
+        Put(game, Bear, P0, Zone.Hand);
+        Mana(game, (Color.Red, 1));
+        Activate(game, jaxis);
+        Assert.Equal((1, 0), (Tokens(game, P0, "Bear"), Hand(game)));
+        To(game, Step.End, P0);
+        Assert.Equal((0, 1), (Tokens(game, P0, "Bear"), Hand(game)));
+    }
+
+    [Fact]
+    public void Progenitor_mimic_makes_a_copy_each_upkeep()
+    {
+        var game = Start();
+        Put(game, Bear, P0);
+        Enter(game, "Progenitor Mimic");
+        To(game, Step.Upkeep, P0);
+        Assert.Equal(1, Tokens(game, P0, "Bear"));
+    }
+
+    /// <summary>"If this spell was kicked, it deals damage …": the spell does, and not the permanent it destroyed or returned.</summary>
+    [Theory]
+    [InlineData("Orim's Thunder", 3)]
+    [InlineData("Jilt", 2)]
+    public void The_kicked_spell_deals_the_damage(string name, int damage)
+    {
+        var game = Start();
+        Put(game, Bear with { Name = "First", ManaCost = ManaCost.Parse("{3}"), Types = name == "Jilt" ? ["Creature"] : ["Artifact"] }, P1);
+        Put(game, Creature("Second", 1, 9), P1);
+        var spell = Put(game, Cards.Named(name), P0, Zone.Hand);
+        Mana(game, [.. Colors.All.Select(x => (x, 5))]);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
+        Settle(game);
+        var hit = Assert.Single(game.Log.OfType<DamageDealt>());
+        Assert.Equal((spell, damage), (hit.Source, hit.Amount));
+    }
+
+    /// <summary>"Destroy up to X target nonblack creatures …. They can't be regenerated."</summary>
+    [Fact]
+    public void Vile_requiem_s_creatures_can_t_be_regenerated()
+    {
+        var game = Start();
+        var vile = Put(game, Cards.Named("Vile Requiem"), P0);
+        game.Emit(new CountersChanged(vile, "verse", 1));
+        var bear = Put(game, Bear, P1);
+        game.Emit(new CountersChanged(bear, "regeneration-shield", 1));
+        Mana(game, (Color.Black, 2));
+        Activate(game, vile);
+        Assert.Equal(Zone.Graveyard, game.State.Object(bear).Zone);
+    }
+
+    static void CastFrom(Game game, ObjectId card)
+    {
+        Mana(game, [.. Colors.All.Select(x => (x, 5))]);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == card), P0);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, game.State.Object(card).Zone);
+    }
+
+    /// <summary>"You may cast a creature spell from your graveyard this turn. If you do, it enters with a finality counter on it and is a Vampire in addition to its other types."</summary>
+    [Fact]
+    public void The_tomb_of_aclazotz_s_creature_enters_a_vampire_with_a_finality_counter()
+    {
+        var game = Start();
+        var tomb = Put(game, Cards.Named("Tarrian's Journal // The Tomb of Aclazotz").Back, P0);
+        var bear = Put(game, Bear, P0, Zone.Graveyard);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == tomb && x.Text.Contains("cast")), P0);
+        Settle(game);
+        CastFrom(game, bear);
+        Assert.Equal(1, Counters(game, bear, "finality"));
+        Assert.Equal(["Bear", "Vampire"], Characteristics.Of(game.State, game.State.Object(bear)).Subtypes.Order());
+    }
+
+    /// <summary>"You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped": a spell or a land.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Kaldring_s_permanent_enters_tapped(bool land)
+    {
+        var game = Start();
+        var staff = Put(game, Cards.Named("Jorn, God of Winter // Kaldring, the Rimestaff").Back, P0);
+        var snow = Put(game, (land ? Cards.Basic("Forest") : Bear) with { Supertypes = ["Snow"] }, P0, Zone.Graveyard);
+        Activate(game, staff);
+        if (land)
+        {
+            game.Emit(new PriorityGiven(P0));
+            game.Take(game.LegalActions(P0).OfType<PlayLand>().First(x => x.Card == snow), P0);
+            Settle(game);
+        }
+        else
+            CastFrom(game, snow);
+        Assert.Equal((Zone.Battlefield, true), (game.State.Object(snow).Zone, game.State.Object(snow).Tapped));
+    }
+
+    [Fact]
+    public void Edgar_s_artifact_enters_tapped()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Edgar, Master Machinist"), P0);
+        var rock = Put(game, Bear with { Types = ["Artifact"], Subtypes = [], Power = null, Toughness = null }, P0, Zone.Graveyard);
+        CastFrom(game, rock);
+        Assert.True(game.State.Object(rock).Tapped);
+    }
+
+    [Fact]
+    public void Intrepid_paleontologist_s_dinosaur_enters_with_a_finality_counter()
+    {
+        var game = Start();
+        var digger = Put(game, Cards.Named("Intrepid Paleontologist"), P0);
+        var dinosaur = Put(game, Bear with { Subtypes = ["Dinosaur"] }, P0, Zone.Graveyard);
+        Mana(game, (Color.Green, 2));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == digger && x.Text.Contains("xile")), P0);
+        Settle(game);
+        Assert.Equal(Zone.Exile, game.State.Object(dinosaur).Zone);
+        CastFrom(game, dinosaur);
+        Assert.Equal(1, Counters(game, dinosaur, "finality"));
+    }
+
+    [Theory]
+    [InlineData("Worldheart Phoenix", "+1/+1", 2)]
+    [InlineData("Hundred-Battle Veteran", "finality", 1)]
+    public void Cast_from_the_graveyard_it_enters_with_counters(string name, string kind, int count)
+    {
+        var game = Start();
+        var card = Put(game, Cards.Named(name), P0, Zone.Graveyard);
+        CastFrom(game, card);
+        Assert.Equal(count, Counters(game, card, kind));
+        var other = Put(game, Cards.Named(name), P0, Zone.Hand);
+        CastFrom(game, other);
+        Assert.Equal(0, Counters(game, other, kind));
+    }
 }

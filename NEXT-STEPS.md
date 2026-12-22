@@ -117,7 +117,12 @@ checks earn their cost before they run on everything.
   see whether each comes nearer. No line that matched its override may stop matching.
 - Before an override is retired, compare each reference's wording and antecedent too, not only its binding: the engine reads both, and Slab Hammer
   stopped working over a stale antecedent.
-- Still to do: the rest of the override differences, the blind read-back, group play-outs and the rulings.
+- The blind read-back works and keeps finding faults: `tools/validate/readback.py` writes batches of records without their
+  texts, a reader puts each into a sentence before opening the key, and suspects are played before they count. Two readers
+  each caught a bit over half of the records known to be wrong (leaving out one family the first had learned) and rarely
+  accused a good one. About 1,060 of 24,759 shapes read so far gave 71 wrong cards. Use a fresh reader each round, skip
+  the shapes read before (`--skip`), and search the corpus for the pattern behind each fault, since siblings are wrong too.
+- Still to do: the rest of the override differences, more read-back rounds, group play-outs and the rulings.
 
 A wrong record that came from the lowering, or that has siblings, gets a lowering rule. An override is the last resort.
 

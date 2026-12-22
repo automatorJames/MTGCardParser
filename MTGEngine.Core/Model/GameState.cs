@@ -211,7 +211,7 @@ public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = fa
 public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges, PlayerId? By = null);
 
 /// <summary>"That planeswalker enters with an additional loyalty counter on it": what a spell on the stack does as the permanent it becomes enters (Game.EntryReplacements).</summary>
-public sealed record EntryRider(ObjectId Spell, int SpellZoneChanges, ImmutableList<MTGRulesIR.Model.Effect> With);
+public sealed record EntryRider(ObjectId Spell, int SpellZoneChanges, ImmutableList<MTGRulesIR.Model.Effect> With, bool Tapped = false);
 
 /// <summary>A link from a permanent to what it exiled "until this leaves the battlefield".</summary>
 /// <remarks><paramref name="FromHand"/>: cards exiled from a hand, which return there rather than to the battlefield (Valki, God of Lies).</remarks>
