@@ -24,6 +24,7 @@ static class Lower
         var corpus = every > 1 ? all.Where((d, i) => i % every == 0).ToList() : all;
         var started = System.Diagnostics.Stopwatch.StartNew();
         var melded = MeldedFaces(all);
+        // A two-faced card the database has the wrong way around (UntwistFaces) has its texts put right as the rules are written.
         // A two-faced card's back face is tokenized and lowered as a document of its own, then carried under the front's rules.
         var documents = corpus.AsParallel().AsOrdered()
             .Select(d => (Front: new ProcessedDocument(d, grammar), Back: ((d as Card)?.BackFace ?? MeldedFace(d as Card, melded)) is { } back ? new ProcessedDocument(back, grammar) : null,
@@ -34,7 +35,7 @@ static class Lower
 
         started.Restart();
         var lowering = new CorpusLowering();
-        var cards = documents.AsParallel().AsOrdered().Select(d => AsMeldCard(lowering.Lower(d.Front) with { Back = d.Back is null ? null : lowering.Lower(d.Back), Cleaved = d.Cleaved is null ? null : lowering.Lower(d.Cleaved) }, d.Front.Document as Card, melded)).ToList();
+        var cards = documents.AsParallel().AsOrdered().Select(d => UntwistFaces(AsMeldCard(lowering.Lower(d.Front) with { Back = d.Back is null ? null : lowering.Lower(d.Back), Cleaved = d.Cleaved is null ? null : lowering.Lower(d.Cleaved) }, d.Front.Document as Card, melded))).ToList();
         Console.WriteLine($"Lowered {cards.Count:N0} documents in {started.Elapsed.TotalSeconds:F1}s");
 
         Directory.CreateDirectory(outDir);
@@ -54,6 +55,15 @@ static class Lower
         File.WriteAllText(Path.Combine(outDir, "census.txt"), census.ToText());
         Console.WriteLine(text);
     }
+
+    /// <summary>
+    /// A two-faced card whose faces' texts the database has swapped, put right: a front that says "when this land transforms
+    /// into" the back's own name is the back's text ("Havengul Laboratory // Havengul Mystery"). The database isn't changed.
+    /// </summary>
+    static CardRules UntwistFaces(CardRules rules) =>
+        rules.Back is { } back && rules.Name?.Split(" // ") is [_, var name]
+            && rules.Lines.Any(x => x.Text.Contains($"transforms into {name}", StringComparison.OrdinalIgnoreCase))
+            ? rules with { Lines = back.Lines, Back = back with { Lines = rules.Lines } } : rules;
 
     /// <summary>
     /// Meld: the melded face of a meld pair ("Gisela, the Broken Blade // Brisela, Voice of Nightmares") isn't a printing

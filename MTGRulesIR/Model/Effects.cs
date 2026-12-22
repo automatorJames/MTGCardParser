@@ -626,7 +626,12 @@ public sealed record KeepsCounters(Selector Objects) : Effect;
 public sealed record TriggersCantRemove(ObjectFilter Filter) : Effect;
 
 /// <summary>"Reselect which player or permanent target attacking creature is attacking".</summary>
-public sealed record ReselectAttack(Selector Objects) : Effect;
+/// <remarks><paramref name="To"/>: "those creatures are now attacking that player", with nothing to choose.</remarks>
+public sealed record ReselectAttack(Selector Objects, Selector To = null) : Effect;
+
+/// <summary>Creatures already on the battlefield put into the attack under way: "it's attacking that player".</summary>
+/// <remarks><paramref name="WhereAttacked"/>: you choose among what is being attacked ("a player or planeswalker that opponent is attacking").</remarks>
+public sealed record JoinsAttack(Selector Objects, bool? WhereAttacked = null) : Effect;
 
 /// <summary>Creatures that assign no combat damage: "assigns no combat damage this turn".</summary>
 public sealed record AssignsNoCombatDamage(Selector Objects, Duration Duration = null) : Effect;

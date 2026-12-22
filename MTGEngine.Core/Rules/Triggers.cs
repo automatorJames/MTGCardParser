@@ -1455,6 +1455,10 @@ public static class Triggers
                     AttackTogether(together, source, after, group, bound),
                 "Attacks" or "AttacksOrBlocks" or "AttacksAlone" when evt is AttackersDeclared attackers =>
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
+                // "Whenever a creature you control attacks a player, if no other creatures are attacking that player": others may
+                // attack that player's planeswalkers.
+                "AttacksAPlayerNoOtherDoes" when evt is AttackersDeclared attackers =>
+                    attackers.Attackers.Where(id => AttacksAs("AttacksAPlayer", id, source, after)).ToList() is [var lone] ? AnySubject(trigger, [lone], source, after) : null,
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
                 // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
                 "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" or "AttacksThePlayerWithTheMostLife" or "AttacksTheMonarch" when evt is AttackersDeclared attacking =>

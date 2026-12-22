@@ -3672,6 +3672,20 @@ public static class Interpreter
                     }
                 return ctx;
 
+            // "Those creatures are now attacking that player".
+            case ReselectAttack { To: { } redirectedTo } redirect:
+                if (Resolver.Players(redirectedTo, ctx) is [var nowAttacked, ..])
+                    foreach (var attacker in Resolver.Objects(redirect.Objects, ctx))
+                        if (state.Object(attacker) is { Zone: Zone.Battlefield, Attacking: true } turning && turning.Controller != nowAttacked)
+                            game.Emit(new AttackReselected(attacker, TargetRef.Of(nowAttacked)));
+                return ctx;
+
+            // "If you gain control of a creature this way, tap it, and it's attacking that player".
+            case JoinsAttack joins:
+                foreach (var joining in Resolver.Objects(joins.Objects, ctx))
+                    game.JoinAttack(joining, joins.WhereAttacked == true ? ctx.Controller : null);
+                return ctx;
+
             case ReselectAttack reselect:
                 foreach (var attacker in Resolver.Objects(reselect.Objects, ctx))
                     game.ReselectAttack(attacker, ctx.Controller);

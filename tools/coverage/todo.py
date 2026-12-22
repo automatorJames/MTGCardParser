@@ -13,7 +13,7 @@ from pathlib import Path
 
 SKIP = re.compile(r"commander|command zone|lieutenant|other than (you|defending player)\b|join forces|"
                   r"tempting offer|player to your (right|left)|\bplaneswalk\b|planar|chaos ensues|\bdraft|^assist\b|each other player|"
-                  r"attacks? a player other|player of your choice other|each opponent attacking|attacking that player|friend or foe|"
+                  r"attacks? a player other|player of your choice other|each opponent attacking|friend or foe|"
                   r"undercover|\bante\b", re.I)
 PINNED = {"Amulet of Quoz", "Bronze Tablet", "Contract from Below", "Darkpact", "Demonic Attorney", "Jeweled Bird",
           "Rebirth", "Tempest Efreet", "Timmerian Fiends", "Chaos Orb", "Falling Star", "Shahrazad", "Steamflogger Boss",

@@ -500,6 +500,23 @@ public sealed partial class Game
             Emit(new AttackReselected(id, chosen));
     }
 
+    /// <summary>
+    /// Puts a creature already on the battlefield into the attack under way: the defending player's attacker, or with a
+    /// <paramref name="chooser"/>, attacking what they choose among the player and planeswalkers now being attacked.
+    /// Only the attacking player's creatures can be attacking (508.4), and only while there is a combat.
+    /// </summary>
+    internal void JoinAttack(ObjectId id, PlayerId? chooser)
+    {
+        if (!IsCombatStep(State.Step) || State.Object(id) is not { Zone: Zone.Battlefield } joining || joining.Controller != State.ActivePlayer
+            || !Characteristics.Of(State, joining).IsCreature)
+            return;
+        var attacked = State.Battlefield.Where(x => x.Attacking && x.Id != id).Select(x => x.AttackTarget ?? TargetRef.Of(_defender)).Distinct().ToImmutableList();
+        var target = chooser is { } picks && attacked.Count > 1
+            && Decide(new ChooseTargets(picks, $"Choose what {joining.Card.Name} attacks", attacked, 1, 1)).Targets is [var chosen, ..] && attacked.Contains(chosen) ? chosen
+            : chooser is not null && attacked is [var only, ..] ? only : TargetRef.Of(_defender);
+        Emit(new EnteredAttacking(id, target));
+    }
+
     /// <summary>What a creature that joins the attack without being told what attacks: the defending player, or where it can't, the first thing it may attack.</summary>
     TargetRef DefaultAttack(ObjectId id, ImmutableList<(ObjectId Attacker, TargetRef At)> legal) =>
         MustAttack(id, legal) is { } named && named != default ? named

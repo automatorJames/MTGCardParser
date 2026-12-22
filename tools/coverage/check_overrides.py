@@ -8,13 +8,13 @@ found = {}
 with open(rules_path, encoding='utf-8') as f:
     for raw in f:
         card = json.loads(raw)
-        # A back face's lines go by its own name.
-        for face in [card] + ([card['Back']] if card.get('Back') else []):
-            if face['Name'].lower() not in cards:
+        # A back face's lines go by its own name, or by the card's where the lowering swapped the faces' texts (UntwistFaces).
+        for name, face in [(card['Name'], card)] + ([(card['Back']['Name'], card['Back']), (card['Name'], card['Back'])] if card.get('Back') else []):
+            if name.lower() not in cards:
                 continue
             for line in face['Lines']:
-                key = (face['Name'].lower(), ' '.join(line['Text'].lower().split()))
-                if key in wanted:
+                key = (name.lower(), ' '.join(line['Text'].lower().split()))
+                if key in wanted and key not in found:
                     found[key] = (line['FullyLowered'], line['EngineClosed'], line['Opaque'], line.get('Open'))
 for key in sorted(wanted):
     state = found.get(key)

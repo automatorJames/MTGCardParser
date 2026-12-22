@@ -38,6 +38,10 @@ public sealed partial class Game
                     return false;
                 attachedBy = (aura.Id, aura.ZoneChangeCount);
                 break;
+            // "Gain control of it until end of combat".
+            case UntilPhase { Phase.Phase: "EndOfCombatStep" }:
+                holds = new DuringCombat();
+                break;
             case While { Condition: var condition }:
                 holds = condition;
                 break;
@@ -65,7 +69,7 @@ public sealed partial class Game
         duration switch
         {
             null or While or ThisTurn => true,
-            UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" or "Untap" or "Upkeep" or "YourNextTurn" } => true,
+            UntilPhase { Phase.Phase: "EndOfTurn" or "EndOfCombatStep" or "EndStep" or "Cleanup" or "End" or "Untap" or "Upkeep" or "YourNextTurn" } => true,
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => true,
             _ => false,
         };
