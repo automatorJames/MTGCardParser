@@ -738,15 +738,15 @@ public static class KeywordAbilities
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [RiotChoice()]));
                 break;
             // Afflict N: whenever it becomes blocked, defending player loses N life.
-            // Firebending N: whenever it attacks, add N red mana that lasts until end of combat (kept for the turn here).
+            // Firebending N: whenever it attacks, add N red mana that lasts until end of combat.
             case "Firebending" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
-                    new Sequence([new AddMana([new ManaAmount(Enumerable.Repeat("{r}", amount).ToList())]), new ManaDoesntEmpty(), Firebent]));
+                    new Sequence([new AddMana([new ManaAmount(Enumerable.Repeat("{r}", amount).ToList())]), new ManaDoesntEmpty(new UntilPhase(new PhaseRef("EndOfCombatStep"))), Firebent]));
                 break;
             // "Firebending X, where X is this creature's power": the amount counted as the trigger resolves.
             case "Firebending" when keyword.Amount is not null:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
-                    new Sequence([new ForEachOf(new AddMana([new ManaAmount(["{r}"])]), keyword.Amount), new ManaDoesntEmpty(), Firebent]));
+                    new Sequence([new ForEachOf(new AddMana([new ManaAmount(["{r}"])]), keyword.Amount), new ManaDoesntEmpty(new UntilPhase(new PhaseRef("EndOfCombatStep"))), Firebent]));
                 break;
             case "Afflict" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new LoseLife(new PlayerSelector(PlayerKind.DefendingPlayer), new Fixed(amount)));

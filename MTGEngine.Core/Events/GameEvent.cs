@@ -212,7 +212,7 @@ public sealed record PlayerControlEnded(PlayerId Player, string Period) : GameEv
 public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
 
 /// <summary>"Until end of turn, you don't lose this mana as steps and phases end": the player's pool isn't emptied for the rest of the turn.</summary>
-public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
+public sealed record ManaKept(PlayerId Player, int UntilTurn, bool Combat = false) : GameEvent;
 
 /// <summary>A player ventured into the dungeon: into room <see cref="Room"/> of <see cref="Dungeon"/> (see Game.DungeonRoomName).</summary>
 public sealed record Ventured(PlayerId Player, int Room, string Dungeon = null) : GameEvent;
@@ -388,6 +388,9 @@ public static class Reducer
                 };
 
             case StepBegan step:
+                // "Until end of combat, you don't lose this mana": over once combat is.
+                if (step.Step is Step.Main2 or Step.End && state.Players.Any(x => x.ManaKeptForCombat))
+                    state = state with { Players = state.Players.Select(x => x.ManaKeptForCombat ? x with { ManaKeptUntilTurn = null, ManaKeptForCombat = false } : x).ToImmutableArray() };
                 return state with
                 {
                     Step = step.Step,
@@ -708,7 +711,12 @@ public static class Reducer
                 return state.WithPlayer(state.Player(emptied.Player) with { Pool = emptied.Keep ?? ManaPool.Empty, Restricted = emptied.KeepRestricted is { Count: > 0 } ? emptied.KeepRestricted : null, Origins = emptied.Keep is null ? null : state.Player(emptied.Player).Origins });
 
             case ManaKept kept:
-                return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
+                return state.WithPlayer(state.Player(kept.Player) with
+                {
+                    ManaKeptUntilTurn = kept.UntilTurn,
+                    // (Mana kept for the turn already stays kept for it.)
+                    ManaKeptForCombat = kept.Combat && (state.Player(kept.Player).ManaKeptUntilTurn != kept.UntilTurn || state.Player(kept.Player).ManaKeptForCombat),
+                });
 
             case BecameMonarch crowned:
                 return state with { Monarch = crowned.Player };

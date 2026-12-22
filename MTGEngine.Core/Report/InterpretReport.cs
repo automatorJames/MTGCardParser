@@ -802,7 +802,7 @@ public static class InterpreterSupport
             // "Until end of turn, if you tap a land you control for mana, it produces {u} instead": held for the turn (Interpreter, ManaPayment.ProductionChanges).
             Lasting { Effect: ManaProductionChange, Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaProductionChange.Duration",
             CostModification { Action: "Pay" } keywordCost when Game.KeywordCostRead(keywordCost) => null,
-            ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaDoesntEmpty.Duration",
+            ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" or "EndOfCombatStep" }) } => "ManaDoesntEmpty.Duration",
             Repeat { ForEach: not null } => "Repeat.ForEach",
             SpendManaAsThough { For: null or { Count: 0 } } => "SpendManaAsThough.For",
             DamageOrLifeTotal total when !(total is { Unit: "Damage", Change: "Prevented", When: "ThisWay" } || total is { Unit: "Damage", Change: "Dealt", When: "ThisTurn" } && (total.By is not null || total.To is not null) || total is { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" } || total is { When: "ThisTurn", Player: not null } && (total.Unit == "Life" && total.Change is "Gained" or "Lost" || total.Unit == "Damage" && total.Change == "Dealt")) => $"DamageOrLifeTotal.{total.Unit}{total.Change}{total.When}",

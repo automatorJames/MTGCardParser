@@ -144,7 +144,8 @@ public sealed partial class Lowerer
                 spells = objects with { Filter = (objects.Filter ?? new ObjectFilter()) with { Controller = new Controlled(new PlayerSelector(PlayerKind.You)) } };
             return new CantBeTargeted(spells, [nameof(TargetingBy.Countered)], Duration: g.ThisTurn ? new ThisTurn() : null);
         });
-        Rule<G.ManaDoesntEmpty>((g, ctx) => new ManaDoesntEmpty((ctx.TextOf(g) ?? "").StartsWith("until end of turn") ? new UntilPhase(new PhaseRef("EndOfTurn")) : null));
+        Rule<G.ManaDoesntEmpty>((g, ctx) => new ManaDoesntEmpty((ctx.TextOf(g) ?? "").StartsWith("until end of turn") ? new UntilPhase(new PhaseRef("EndOfTurn"))
+            : (ctx.TextOf(g) ?? "").StartsWith("until end of combat") ? new UntilPhase(new PhaseRef("EndOfCombatStep")) : null));
         Rule<G.BeginGameOnBattlefield>((g, ctx) => new BeginGameOnBattlefield());
         Rule<G.WithBaseStats>((g, ctx) => Lower(g.Stats, ctx));
 

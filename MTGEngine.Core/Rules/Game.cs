@@ -1118,7 +1118,8 @@ public sealed partial class Game
     void EmptyPools()
     {
         // "Until end of turn, you don't lose this mana as steps and phases end": the pool is kept for the turn (all of it, an approximation of "this mana").
-        foreach (var player in State.Players.Where(x => (!x.Pool.IsEmpty || x.RestrictedList.Count > 0) && x.ManaKeptUntilTurn != State.Turn))
+        // "Until end of combat, …": it empties as the end of combat step ends.
+        foreach (var player in State.Players.Where(x => (!x.Pool.IsEmpty || x.RestrictedList.Count > 0) && (x.ManaKeptUntilTurn != State.Turn || x.ManaKeptForCombat && State.Step >= Step.EndCombat)))
         {
             // "You don't lose unspent red mana as steps and phases end", "… that mana becomes colorless instead".
             if (UnspentKept(player) is not { } kept)
@@ -3884,7 +3885,8 @@ public sealed partial class Game
     /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>
     bool ReboundOnResolve(GameObject resolved, PlayerId controller)
     {
-        if (resolved.IsToken || !resolved.WasCastWith("FromHand") || !SpellHas(State, resolved, "Rebound", controller))
+        if (resolved.IsToken || !resolved.WasCastWith("FromHand") || // ("That spell gains rebound", "it gains rebound": given to the spell itself.)
+            !SpellHas(State, resolved, "Rebound", controller) && !Characteristics.Of(State, resolved).Keywords.Contains("Rebound"))
             return false;
         MoveToZone(resolved.Id, Zone.Exile);
         var you = new PlayerSelector(PlayerKind.You);

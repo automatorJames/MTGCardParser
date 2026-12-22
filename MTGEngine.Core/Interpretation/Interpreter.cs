@@ -1493,8 +1493,13 @@ public static class Interpreter
                 // "Put an additional counter of that kind on that permanent": of the kind chosen before, if one was.
                 if (kind == OfTheChosenKind && (kind = CounterKindOf(kind, ctx)) is null)
                     return ctx;
+                // "Whenever this creature deals combat damage to a player, they get four rad counters", "target opponent loses 2
+                // life, gets a poison counter": a "they" lowered as the clause's own subject is the player (Resolver.Players), as
+                // counters only players get show. The creature had got them.
+                if (put.Objects is Self && kind is "poison" or "rad" or "experience" or "energy" or "e" && Resolver.Players(put.Objects, ctx) is { Count: > 0 } they)
+                    put = put with { Objects = new PinnedTargets(they.Select(TargetRef.Of).ToImmutableList()) };
                 // "Defending player gets a poison counter": a player's counters.
-                if (put.Objects is PlayerSelector or Reference && Resolver.Targets(put.Objects, ctx).Where(x => x.IsPlayer).ToList() is { Count: > 0 } players)
+                if (put.Objects is PlayerSelector or Reference or PinnedTargets && Resolver.Targets(put.Objects, ctx).Where(x => x.IsPlayer).ToList() is { Count: > 0 } players)
                 {
                     foreach (var player in players)
                         if (kind == "poison")
@@ -2797,6 +2802,10 @@ public static class Interpreter
                 return ctx;
 
             // "Until end of turn, you don't lose this mana as steps and phases end."
+            case ManaDoesntEmpty { Duration: UntilPhase { Phase.Phase: "EndOfCombatStep" } }:
+                game.Emit(new ManaKept(ctx.Controller, state.Turn, Combat: true));
+                return ctx;
+
             case ManaDoesntEmpty { Duration: null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } }:
                 game.Emit(new ManaKept(ctx.Controller, state.Turn));
                 return ctx;

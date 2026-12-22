@@ -236,6 +236,7 @@ public sealed record PlayerState(
     int Speed = 0,
     int SpeedRaisedOnTurn = 0,
     int? ManaKeptUntilTurn = null,
+    bool ManaKeptForCombat = false,
     int DungeonRoom = 0,
     int DungeonsCompleted = 0,
     string Dungeon = null,
