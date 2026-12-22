@@ -666,6 +666,8 @@ public sealed partial class Game
         {
             TokenSpec spec => spec,
             TokenCopy { Of: Self } => holder.Card,
+            // "Choose a creature other than Esix and create that many tokens that are copies of that creature": the one chosen.
+            TokenCopy { Of: ObjectSelector { Quantifier: Quantifier.Any } } when _tokenCopied is { } picked && picked.Holder == holder.Id && State.Object(picked.Copied) is { Zone: Zone.Battlefield } chosen => chosen.Card,
             TokenCopy copy => Resolver.Objects(copy.Of, StandingContext(holder, 1, TargetRef.Of(holder.Controller))).Select(State.Object).FirstOrDefault(x => x is { Zone: Zone.Battlefield })?.Card,
             _ => null,
         };
@@ -686,9 +688,25 @@ public sealed partial class Game
         if (substitutes.May && !Decide(new YesNo(holder.Controller, $"{holder.Card.Name}: instead {string.Join(" or ", described)}?")).Yes)
             return -1;
         if (available.Count == 1)
+        {
+            ChooseCopied(substitutes.Options[available[0]], holder);
             return available[0];
+        }
         var pick = Decide(new ChooseOne(holder.Controller, $"{holder.Card.Name}: create instead", described));
         return available[Math.Clamp(pick.Index, 0, available.Count - 1)];
+    }
+
+    (ObjectId Holder, ObjectId Copied)? _tokenCopied;
+
+    /// <summary>"Choose a creature other than Esix": which one the tokens made instead are copies of, where the option leaves a choice.</summary>
+    void ChooseCopied(Token option, GameObject holder)
+    {
+        _tokenCopied = null;
+        if (option is not TokenCopy { Of: ObjectSelector { Quantifier: Quantifier.Any } any })
+            return;
+        var offered = Resolver.Objects(any with { Quantifier = Quantifier.All }, StandingContext(holder, 1, TargetRef.Of(holder.Controller))).Where(x => x != holder.Id && State.Object(x) is { Zone: Zone.Battlefield }).Select(TargetRef.Of).ToImmutableList();
+        if (offered.Count > 0)
+            _tokenCopied = (holder.Id, (offered.Count == 1 ? offered[0] : Decide(new ChooseTargets(holder.Controller, $"{holder.Card.Name}: copies of which creature?", offered, 1, 1)).FirstOffered(offered, offered[0])).Object.Value);
     }
 
     /// <summary>The tokens the last <see cref="CreateToken"/> or <see cref="CreateCopyToken"/> made beyond the one it returned ("twice that many of those tokens are created instead").</summary>

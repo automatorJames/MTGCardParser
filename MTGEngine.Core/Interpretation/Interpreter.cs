@@ -730,7 +730,8 @@ public static class Interpreter
             // "Until end of turn, whenever a player taps an island for mana, …": a trigger that lasts for a time.
             case Lasting { Effect: Delayed scoped } lasting:
             {
-                var expires = UntilTurn(lasting.Duration, state, ctx.Controller);
+                // ("… this combat": gone as the combat ends, Reducer.)
+                var expires = lasting.Duration is UntilPhase { Phase: { Phase: "EndOfCombat", Next: false } } ? UntilCombatEnds : UntilTurn(lasting.Duration, state, ctx.Controller);
                 if (expires is null)
                     return Skipped(game, lasting, "duration not understood", ctx);
                 // "Whenever that creature is dealt damage by an attacking creature this turn": the target may be the other
@@ -1618,6 +1619,25 @@ public static class Interpreter
                     }
                 RecordRemoved(game, ctx, removed);
                 return ctx with { LastAmount = removed };
+            }
+
+            // "Remove up to three stun counters from among all permanents": so many in all, from which of them the remover's choice.
+            case RemoveCounters { Counters: { Kind: { } amongKind, Prefix: "UpTo", Count: { } most }, Objects: ObjectSelector { Quantifier: Quantifier.All } among }:
+            {
+                var left = Quantities.Evaluate(most, ctx) ?? 0;
+                var taken = 0;
+                foreach (var id in Resolver.Objects(among, ctx))
+                    if (left > taken && state.Object(id)?.CountersOf(amongKind) is > 0 and var have)
+                    {
+                        var limit = Math.Min(have, left - taken);
+                        var take = Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Remove how many {amongKind} counters from {state.Object(id).Card.Name}?", 0, limit, id)).Number, 0, limit);
+                        if (take == 0)
+                            continue;
+                        game.Emit(new CountersChanged(id, amongKind, -take));
+                        taken += take;
+                    }
+                RecordRemoved(game, ctx, taken);
+                return ctx with { LastAmount = taken };
             }
 
             case RemoveCounters remove:
@@ -3536,7 +3556,10 @@ public static class Interpreter
                     if (copy.Verb == "EntersAs")
                         game.EnteredAsCopy(id);
                     // "It" in what the copy differs in is the copy, not what the trigger is about.
-                    foreach (var exception in rest)
+                    // "It enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it."
+                    foreach (var (kind, number) in rest.Any(x => x is PutCounters { Counters.Kind: Triggers.ThatKind }) ? original.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).ToList() : [])
+                        Execute(new PutCounters(new Self(), new CounterSpec(kind, new Fixed(number))), ctx with { Source = id, Last = [TargetRef.Of(id)] });
+                    foreach (var exception in rest.Where(x => x is not PutCounters { Counters.Kind: Triggers.ThatKind }))
                         Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)], TriggerSubject = ctx.TriggerSubject is null ? null : TargetRef.Of(id) });
                 }
                 return ctx;
@@ -5211,6 +5234,8 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "EndOfTurn", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextTurnOf(you ?? state.ActivePlayer),
             ThisTurn => state.Turn,
+            // "Until your next end step", said in another's turn or in your own end step: through your next turn.
+            UntilPhase { Phase: { Phase: "EndStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } when you is { } mine && (state.ActivePlayer != mine || state.Step >= Step.End) => UntilEndOfNextTurnOf(mine),
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
             UntilPhase { Phase.Phase: "EndOfCombatStep" } => state.Turn,
@@ -5244,6 +5269,9 @@ public static class Interpreter
     public static int UntilEndOfNextTurnOf(PlayerId player) => UntilEndOfNextTurnBase - player.Value;
 
     const int UntilEndOfNextTurnBase = int.MaxValue - 128;
+
+    /// <summary>The end of a triggered ability that lasts for the combat (CombatEnded).</summary>
+    public const int UntilCombatEnds = int.MaxValue - 192;
 
     /// <summary>The number of <paramref name="player"/>'s next turn after this one, in turn order.</summary>
     static int NextTurnOf(GameState state, PlayerId player)
@@ -5290,7 +5318,7 @@ public static class Interpreter
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
-        if (play.Duration is not (UntilPhase { Phase.Phase: "AnotherExiledWithThis" } or DuringPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } })
+        if (play.Duration is not (UntilPhase { Phase.Phase: "AnotherExiledWithThis" } or UntilPhase { Phase: { Phase: "EndOfCombat", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } or DuringPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } })
             && UntilTurn(play.Duration, state, ctx.Controller) is null)
             return Skipped(game, play, "play duration", ctx);
         // "Each player may play the cards they exiled this way": each player the cards they own.

@@ -68,7 +68,7 @@ public sealed record Characteristics(
     /// <summary>The counters that give the permanent they are on a keyword ability.</summary>
     public static readonly HashSet<string> KeywordCounters = new(StringComparer.OrdinalIgnoreCase)
     {
-        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance",
+        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance", "exalted",
         // As some lines name them, run together.
         "firststrike", "doublestrike",
     };
@@ -502,6 +502,10 @@ public sealed record Characteristics(
             if (counter is not null)
             {
                 keywords.Add(counter);
+                // "For each instance of exalted": an exalted counter is an instance of a triggered ability, each its own.
+                if (counter == "Exalted")
+                    for (var i = 0; i < obj.CountersOf("exalted"); i++)
+                        abilities.AddRange(Game.GrantedAbilities(new KeywordInstance("Exalted")));
                 continue;
             }
             if (held is not null)

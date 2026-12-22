@@ -840,7 +840,7 @@ public static class Reducer
                 var next = state;
                 foreach (var obj in next.Objects.Values.Where(x => x.Attacking || x.Blocking is not null || x.AttackTarget is not null))
                     next = next.WithObject(obj with { Attacking = false, Blocking = null, AlsoBlocking = null, AttackTarget = null });
-                return next with { Bands = null };
+                return next with { Bands = null, Delayed = next.DelayedTriggers.RemoveAll(x => x.ExpiresAfterTurn == Interpreter.UntilCombatEnds) };
             }
 
             case BandFormed band:

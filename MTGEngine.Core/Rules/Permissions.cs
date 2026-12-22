@@ -14,6 +14,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
 {
     /// <summary>Whether the once-a-turn use is the lands' own ("play a land and cast a spell": one of each).</summary>
     public bool OnceForLands { get; init; }
+
+    /// <summary>"Until end of combat on your next turn": the turn it was granted in and whose next turn that is; not after combat on it.</summary>
+    public (int Turn, PlayerId Whose)? ThroughCombatAfter { get; init; }
 }
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
@@ -157,6 +160,13 @@ public sealed partial class Game
             var yours = new ItsPhase(nextTurn with { Next = false, Whose = new PlayerSelector(PlayerKind.You) });
             lasting = lasting is null ? yours : new And([lasting, yours]);
         }
+        // "Until end of combat on your next turn, you may play that card": through that turn, but not after combat on it.
+        (int, PlayerId)? throughCombat = null;
+        if (play.Duration is UntilPhase { Phase: { Phase: "EndOfCombat", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } })
+        {
+            until = Interpreter.UntilEndOfNextTurnOf(ctx?.Controller ?? player);
+            throughCombat = (State.Turn, ctx?.Controller ?? player);
+        }
         int? expires = indefinite ? null : until is null or -1 ? State.Turn : until;
         // "Until you exile another card with this enchantment": revoke previous play permissions granted by this source.
         if (play.Duration is UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && ctx.Source is { } revoking)
@@ -167,7 +177,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn)));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat }));
     }
 
     /// <summary>
@@ -300,6 +310,7 @@ public sealed partial class Game
             .Where(x => x.Card.Zone != Zone.Library || state.Player(x.Card.Owner).Library.FirstOrDefault() == x.Card.Id)
             .Where(x => x.Permission.SourceZoneChanges < 0 || x.Permission.Source is { } granter && state.Object(granter) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == x.Permission.SourceZoneChanges)
             .Where(x => x.Permission.FromTurn <= state.Turn)
+            .Where(x => x.Permission.ThroughCombatAfter is not { } through || state.Turn == through.Turn || state.ActivePlayer != through.Whose || state.Step <= Step.EndCombat)
             .Where(x => x.Permission.If is not { } condition || Conditions.Evaluate(condition, EffectContext.Snapshot(state, player, x.Permission.Source ?? x.Card.Id)) == true);
 
     /// <summary>

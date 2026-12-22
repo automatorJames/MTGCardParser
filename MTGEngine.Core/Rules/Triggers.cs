@@ -1011,7 +1011,9 @@ public static class Triggers
                 if (!PlayerIs(attacked.Player, declared.Player, source))
                     return null;
                 var count = declared.Attackers.Count(id => attacked.What is not ObjectSelector selector || after.Object(id) is { } attacker && Filters.Matches(after, selector.Filter, attacker, source.Controller, source.Id));
-                var wanted = attacked.What is ObjectSelector { Count: Bound bound } && bound.Value is Fixed least ? (bound.Comparison, least.Value) : (Comparison.GreaterOrEqual, 1);
+                // ("With exactly two creatures": that many and no more.)
+                var wanted = attacked.What is ObjectSelector { Count: Bound bound } && bound.Value is Fixed least ? (bound.Comparison, least.Value)
+                    : attacked.What is ObjectSelector { Count: Fixed { Value: var exactly } } ? (Comparison.Equal, exactly) : (Comparison.GreaterOrEqual, 1);
                 return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count);
             }
 
@@ -1313,6 +1315,9 @@ public static class Triggers
                 // "Whenever a land card is put into your graveyard from anywhere": judged as the card it now is in the graveyard.
                 "PutIntoYourGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoMine && after.Object(intoMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
+                // "Whenever a desert card is put into your graveyard from your hand or library".
+                "PutIntoYourGraveyardFromHandOrLibrary" when evt is ZoneMoved { To: Zone.Graveyard, From: Zone.Hand or Zone.Library } discardedOrMilled && after.Object(discardedOrMilled.Object)?.Owner == source.Controller =>
+                    Subject(trigger, discardedOrMilled.Object, source, after, before, judgedIn: Zone.Graveyard),
                 // "Whenever one or more cards are put into a library from anywhere": not one that only changes its place there.
                 "PutIntoALibrary" when evt is ZoneMoved { To: Zone.Library, From: not Zone.Library } shelved && after.Object(shelved.Object) is { IsToken: false } =>
                     Subject(trigger, shelved.Object, source, after, before, judgedIn: Zone.Library),

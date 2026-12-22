@@ -86,7 +86,6 @@ Aeon Engine	{t}, exile this artifact: reverse the game's turn order. (for exampl
 Space Beleren	[+1]: creatures in each sector can be blocked this turn only by creatures in the same sector.
 Space Beleren	[−1]: put a +1/+1 counter on each creature in the sector of your choice.
 Space Beleren	[−5]: destroy all creatures in the sector of your choice.
-Emissary of Soulfire	pay {e}{e}: put an exalted counter on target creature you control. activate only as a sorcery. (whenever a creature you control attacks alone, it gets +1/+1 until end of turn for each instance of exalted among permanents you control.)
 Necropolis of Azar	{5}, remove a husk counter from {this}: put a spawn of azar token into play. treat this token as a black creature with a random power and toughness, each no less than 1 and no greater than 3, that has swampwalk.
 Eon Frolicker	when this creature enters, if you cast it, target opponent takes an extra turn after this one. until your next turn, you and planeswalkers you control gain protection from that player. (you and planeswalkers you control can't be targeted, dealt damage, or enchanted by anything controlled by that player.)
 Indominus Rex, Alpha	as indominus rex enters, discard any number of creature cards. it enters with a flying counter on it if a card discarded this way has flying. the same is true for first strike, double strike, deathtouch, hexproof, haste, indestructible, lifelink, menace, reach, trample, and vigilance.
@@ -129,7 +128,6 @@ Bitter Feud	as this enchantment enters, choose two players.
 Hawkins National Laboratory // The Upside Down	when the creature put onto the battlefield with {this} leaves the battlefield, transform {this}.
 Rayami, First of the Fallen	as long as an exiled creature card with a blood counter on it has flying, rayami has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
-Rory Williams	the last centurion — when you cast this spell from anywhere other than exile, exile it with three time counters on it. it gains suspend. then investigate. (create a clue token. it's an artifact with "{2}, sacrifice this token: draw a card.")
 Dog Umbra	as long as another player controls enchanted creature, it can't attack or block. otherwise, this aura has umbra armor. (if enchanted creature would be destroyed, instead remove all damage from it and destroy this aura.)
 Fluttershy	{1}, {t}: put a +1/+1 counter on each creature with a tail target player controls. stare down up to one target creature until end of turn. (it can't attack or block as long as you're looking directly at it.)
 Rainbow Knights	when {this} comes into play, it gains protection from a random color permanently.
@@ -137,7 +135,6 @@ Rainbow Knights	{w}{w}: +0/+0, +1/+0 or +2/+0 until end of turn chosen at random
 Canoptek Wraith	transdimensional scout — when this creature deals combat damage to a player, you may pay {3} and sacrifice it. if you do, choose a land you control. then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.
 Spaghetti Junction	when this land has eight traffic counters on it, sacrifice it. if you do, create atlantakul, a legendary 20/20 colorless eldrazi creature token with annihilator 2.
 Emissary of Grudges	as this creature enters, secretly choose an opponent.
-Cartographer's Hawk	when this creature deals combat damage to a player who controls more lands than you, return it to its owner's hand. if you do, you may search your library for a plains card, put it onto the battlefield tapped, then shuffle.
 Winter, Cynical Opportunist	delirium — at the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them. if you do, put a permanent card from among them onto the battlefield with a finality counter on it.
 Synthesis Pod	{1}{u/p}, {t}, exile a spell you control: target opponent reveals cards from the top of their library until they reveal a card with mana value equal to 1 plus the exiled spell's mana value. exile that card, then that player shuffles. you may cast that exiled card without paying its mana cost.
 Archangel of Strife	as this creature enters, each player chooses war or peace.
@@ -146,7 +143,6 @@ Vronos, Masked Inquisitor	[+1]: up to two other target planeswalkers you control
 Vronos, Masked Inquisitor	[−7]: target artifact you control becomes a 9/9 construct artifact creature and gains vigilance, indestructible, and "this creature can't be blocked."
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
-Kimahri, Valiant Guardian	ronso rage — at the beginning of combat on your turn, put a +1/+1 counter on kimahri and tap target creature an opponent controls. then you may have kimahri become a copy of that creature, except its name is {this} and it has vigilance and this ability.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.
 Solar Array	{t}: add one mana of any color. when you next cast an artifact spell this turn, that spell gains sunburst. (if it's a creature, it enters with a +1/+1 counter on it for each color of mana spent to cast it. otherwise, it enters with that many charge counters on it.)
 Fisher's Talent	at the beginning of your upkeep, look at the top card of your library. you may reveal it if it's a land card. create a 1/1 blue fish creature token if you revealed it this way. then draw a card.
@@ -154,8 +150,6 @@ Applejack	family gathering — at the beginning of your end step, put a toy you 
 The Fantastic Four	when {this} enter and whenever you cast a spell with power, toughness, or mana value 4, choose one that hasn't been chosen this turn.
 Itazura, Lingering Wick	at the beginning of your upkeep, exile the top three cards of your library. each opponent secretly chooses a number 0 or greater. then those numbers are revealed. choose an opponent with the highest number. itazura deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost. you put a card from among them that wasn't cast this way into your hand.
 Bicycle Elemental	as this creature enters, choose a word.
-Brazen Cannonade	raid — at the beginning of each of your postcombat main phases, if you attacked this turn, exile the top card of your library. until end of combat on your next turn, you may play that card.
-Angelic Aberration	when this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less. create that many 4/4 colorless eldrazi angel creature tokens with flying and vigilance.
 Negative Zone Portal	at the beginning of your upkeep, if there are four or more creature cards exiled with this artifact, flip a coin. if you lose the flip, sacrifice this artifact and return a card exiled with it at random to its owner's hand.
 Princess Yue	when {this} dies, if she was a nonland creature, return this card to the battlefield tapped under your control. she's a land named moon. she gains "{t}: add {c}." (she's still legendary.)
 Tornellan Protector	{t}: until end of turn, each time damage is dealt to target creature or player, prevent x of that damage, where x is a number from 1 to 3 chosen at random each time.
