@@ -122,6 +122,8 @@ public sealed partial class Game
                 {
                     null => true,
                     DrawCircumstance { Kind: "ExceptFirstDraw" } => !_drawStepDraw,
+                    // "The first time you would draw a card each turn except the first card you draw during each of your draw steps."
+                    DrawCircumstance { Kind: "FirstEachTurnExceptFirstDraw" } => !_drawStepDraw && !State.ThisTurnEventList.OfType<Drew>().Any(x => x.Player == player && !x.DrawStep),
                     // "If a cycling ability of another nonland card would cause you to draw a card" (Unpredictable Cyclone).
                     DrawCircumstance { Kind: "CyclingAnotherNonland" } => State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Costs: { } c, Source: { } cycled }
                         && c.Any(x => x is DiscardThis { Cycling: true }) && cycled != holder.Id && State.Object(cycled) is { Card.IsLand: false },

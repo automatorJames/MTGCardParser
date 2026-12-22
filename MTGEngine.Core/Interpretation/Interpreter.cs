@@ -1604,10 +1604,13 @@ public static class Interpreter
                 var objects = removeAll.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(removeAll.Objects, ctx);
                 var all = removeAll.Counters.Count is Special { Kind: "All" } or null;
                 var removed = 0;
+                // "Remove any number of counters from among permanents": how many of each kind on each is the remover's to say.
+                var anyNumber = removeAll.Counters.Count is Special { Kind: "AnyNumber" };
                 foreach (var id in objects)
-                    foreach (var (kind, have) in state.Object(id)?.CounterMap.Where(x => !Game.IsMarkerCounter(x.Key)).ToList() ?? [])
+                    foreach (var (kind, have) in state.Object(id)?.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).ToList() ?? [])
                     {
-                        var take = all ? have : Math.Min(have, (Quantities.Evaluate(removeAll.Counters.Count, ctx) ?? 1) - removed);
+                        var take = anyNumber ? Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Remove how many {kind} counters from {state.Object(id).Card.Name}?", 0, have, id)).Number, 0, have)
+                            : all ? have : Math.Min(have, (Quantities.Evaluate(removeAll.Counters.Count, ctx) ?? 1) - removed);
                         if (take <= 0)
                             continue;
                         game.Emit(new CountersChanged(id, kind, -take));
@@ -3065,8 +3068,11 @@ public static class Interpreter
                 return ctx;
             }
 
-            case EndTheTurn:
-                game.EndTheTurn();
+            case EndTheTurn ends:
+                if (ends.CombatOnly)
+                    game.EndTheCombat();
+                else
+                    game.EndTheTurn();
                 return ctx;
 
             case ExtraTurn extra:

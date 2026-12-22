@@ -822,7 +822,7 @@ public sealed record SetDayNight(string State) : Effect;
 public sealed record LifeTotalFloor(Selector Player, Quantity Floor, Quantity ReducedTo) : Effect;
 
 /// <summary>"End the turn."</summary>
-public sealed record EndTheTurn : Effect;
+public sealed record EndTheTurn(bool CombatOnly = false) : Effect;
 
 /// <summary>Playing with a hand revealed; the engine keeps no secrets, so this changes nothing.</summary>
 public sealed record PlayWithHandRevealed(Selector Player) : Effect;

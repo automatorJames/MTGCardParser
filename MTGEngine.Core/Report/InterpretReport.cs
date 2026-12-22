@@ -434,6 +434,9 @@ public static class InterpreterSupport
             // "As long as …, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             else if (node is AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeEquip)
                 replaced.Add(freeEquip);
+            // "… the cycling cost of the first card you cycle each turn", "… the power-up cost of the first power-up ability you activate …".
+            else if (node is AlternativeCostOffer { Alternative: { Replaces: "FirstCycling" or "PowerUp", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeFirst)
+                replaced.Add(freeFirst);
             // "As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs" (Game.CostsAsPaid).
             else if (node is AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeCycling)
                 replaced.Add(freeCycling);
@@ -725,7 +728,7 @@ public static class InterpreterSupport
             NoMaximumHandSize { Duration: not (null or RestOfGame or UntilPhase { Phase: { Phase: "Turn", Next: true } }) } => "NoMaximumHandSize.Duration",
             // "For the rest of the game" is read where it's known to be kept: on having no maximum hand size.
             RestOfGame => "Duration[RestOfGame]",
-            DrawCircumstance { Kind: not ("ExceptFirstDraw" or "CyclingAnotherNonland") } circumstance => $"DrawCircumstance.{circumstance.Kind}",
+            DrawCircumstance { Kind: not ("ExceptFirstDraw" or "FirstEachTurnExceptFirstDraw" or "CyclingAnotherNonland") } circumstance => $"DrawCircumstance.{circumstance.Kind}",
             LifeTotalFloor { Floor: not Fixed } or LifeTotalFloor { ReducedTo: not Fixed } => "LifeTotalFloor.Amount",
             Lasting { Effect: LifeTotalFloor, Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "LifeTotalFloor.Duration",
             CombatantLimit { Recipient: not (null or PlayerSelector { Kind: PlayerKind.You } or Self or ObjectSelector) } => "CombatantLimit.Recipient",
@@ -780,6 +783,7 @@ public static class InterpreterSupport
             // "You may pay {0} rather than pay the echo cost for permanents you control": offered as echo is paid (Interpreter, UnlessPaid).
             AlternativeCost { Replaces: "Echo", Cost: PayMana, If: null, Spells: null } => null,
             // "You may pay {0} rather than pay cycling costs": what a standing offer offers (Game.CostsAsPaid).
+            AlternativeCost { Replaces: "FirstCycling" or "PowerUp", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
             AlternativeCost { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
@@ -886,7 +890,7 @@ public static class InterpreterSupport
             // "X is the number of …", "x can't be greater than …": read by Game.XRule as the spell is cast.
             LetVariable { Name: "X" or "x", Definition: Bound { Comparison: Comparison.Equal or Comparison.LessOrEqual }, Effect: Sequence { Steps.Count: 0 } } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
-            AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
+            AlternativeCostOffer { Alternative: { Replaces: "Cycling" or "FirstCycling" or "PowerUp", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
             LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } } } => true,
             // "Those spells cost {g} less to cast if you paid life this way": the reduction half of a life-for-mana pair (Game.TakeLifeForMana).
             CostModification { Change: "Less", Action: "Cast", Condition: OutcomeCondition { Result: "Did" }, Spells: Reference, Amount.Symbols.Count: 1 } => true,

@@ -357,6 +357,9 @@ public sealed partial class Game
             Unmask(evt switch { Tapped tapped => [tapped.Object], DamageDealt dealt => [dealt.Source, dealt.Target.Object], _ => [] });
             // Turned face up, a creature that can't be tapped or dealt damage now isn't (a changed object, the same event).
         }
+        // "Stun counters can't be removed from permanents your opponents control."
+        if (evt is CountersChanged { Kind: StunCounter, Delta: < 0 } unstunning && State.Object(unstunning.Object) is { Zone: Zone.Battlefield } stunned && Barred(stunned.Controller, LosingStunCounters))
+            return;
         // "Spells and abilities you control that would add colored mana instead add that much white mana."
         if (evt is ManaAdded { Amount: > 0 } adding && State.Temporary.Count > 0)
             evt = ManaPayment.AddedInstead(State, adding);
@@ -566,17 +569,40 @@ public sealed partial class Game
     bool _regularDamageNext;
     bool _turnEnding;
 
+    /// <summary>The combat phase was ended: no more priority in the step it ended in.</summary>
+    bool _combatEnding;
+
     /// <summary>"End the turn": what's on the stack is exiled, and the turn jumps to its cleanup step.</summary>
     public void EndTheTurn()
+    {
+        ExileStack();
+        _turnEnding = true;
+        if (_turnSteps is not null)
+            _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
+    }
+
+    /// <summary>"End the combat phase": what's on the stack is exiled, nothing attacks or blocks any more, and the turn goes on after combat.</summary>
+    public void EndTheCombat()
+    {
+        if (!IsCombatStep(State.Step))
+            return;
+        ExileStack();
+        Emit(new CombatEnded());
+        _combatEnding = true;
+        _regularDamageNext = false;
+        if (_turnSteps is null)
+            return;
+        while (_stepIndex + 1 < _turnSteps.Count && IsCombatStep(_turnSteps[_stepIndex + 1]) && _turnSteps[_stepIndex + 1] != Step.BeginCombat)
+            _stepIndex++;
+    }
+
+    void ExileStack()
     {
         foreach (var item in State.Stack.ToList())
             if (item.Spell is { } spell && State.Object(spell) is { Zone: Zone.Stack })
                 MoveToZone(spell, Zone.Exile);
             else if (State.Stack.Any(x => x.Id == item.Id))
                 Emit(new Countered(item.Id, Item: item));
-        _turnEnding = true;
-        if (_turnSteps is not null)
-            _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
     }
 
     /// <summary>The choice kind on a source that noted the counters on <paramref name="card"/> ("note the number and kind of counters that were on that creature").</summary>
@@ -668,8 +694,10 @@ public sealed partial class Game
         {
             if (State.Over)
                 return;
+            _combatEnding = false;
             BeginStep(_turnSteps[_stepIndex]);
         }
+        _combatEnding = false;
         _turnSteps = null;
     }
 
@@ -1139,12 +1167,16 @@ public sealed partial class Game
         // "Until end of combat, …": it empties as the end of combat step ends.
         foreach (var player in State.Players.Where(x => (!x.Pool.IsEmpty || x.RestrictedList.Count > 0) && (x.ManaKeptUntilTurn != State.Turn || x.ManaKeptForCombat && State.Step >= Step.EndCombat)))
         {
+            var had = player.Pool.Total + player.RestrictedList.Count;
             // "You don't lose unspent red mana as steps and phases end", "… that mana becomes colorless instead".
             if (UnspentKept(player) is not { } kept)
                 Emit(new PoolEmptied(player.Id));
             else if (kept.Pool.Total != player.Pool.Total || kept.Restricted.Count != player.RestrictedList.Count
                      || Colors.All.Any(c => kept.Pool.Of(c) != player.Pool.Of(c)) || !kept.Restricted.SequenceEqual(player.RestrictedList))
                 Emit(new PoolEmptied(player.Id, kept.Pool, kept.Restricted));
+            // "A player losing unspent mana causes that player to lose that much life."
+            if (had - State.Player(player.Id).Pool.Total - State.Player(player.Id).RestrictedList.Count is > 0 and var burned && Barred(player.Id, LosingUnspentMana))
+                ChangeLife(player.Id, -burned, "lose");
         }
     }
 
@@ -1173,7 +1205,7 @@ public sealed partial class Game
             else
             {
                 CheckStateAndTriggers();
-                if (State.Over || _turnEnding && State.Step != Step.Cleanup)
+                if (State.Over || _combatEnding || _turnEnding && State.Step != Step.Cleanup)
                     return;
 
                 if (State.Player(player).Lost)
@@ -2184,6 +2216,12 @@ public sealed partial class Game
     /// condition holds, for a static that offers it): free for an equipment's controller until they've activated an equip
     /// ability this turn. Paying nothing is never worse, so the alternative is always taken.
     /// </summary>
+    /// <summary>"You may pay {0} rather than pay the power-up cost of the first power-up ability you activate during each of your turns."</summary>
+    bool FirstPowerUpFree(GameObject source, Effect effect, PlayerId player) =>
+        effect is not null && KeywordCostOffered(player, "PowerUp") is PayMana { Symbols: ["{0}"] } && AbilityIs(_powerUp, source, effect)
+        && !State.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item is { Kind: StackKind.Activated, AbilityIndex: >= 0 and var index, Source: { } by } && x.Item.Controller == player
+            && (State.Object(by) ?? State.LastKnownOf(by)) is { } used && Characteristics.AbilitiesOf(State, used).ElementAtOrDefault(index + 1) is ActivationLimits limits && limits.Timings.Any(t => t.Kind == "PowerUp"));
+
     bool FirstEquipFree(GameObject source, Effect effect, PlayerId player)
     {
         if (effect is not Attach { Attachment: Self } || source.Controller != player || !Characteristics.Of(State, source).Subtypes.Contains("Equipment"))
@@ -2212,6 +2250,10 @@ public sealed partial class Game
             foreach (var ability in Characteristics.AbilitiesOf(State, holder))
                 switch (ability)
                 {
+                    // "… rather than pay the cycling cost of the first card you cycle each turn".
+                    case StaticAbility { Effect: AlternativeCostOffer { Alternative: { Replaces: "FirstCycling", Spells: null, If: null } first } } when keyword == "Cycling"
+                        && !State.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Controller == player && x.Item.Costs?.Any(c => c is DiscardThis { Cycling: true }) == true):
+                        return first.Cost;
                     case AlternativeCost { Spells: null, If: null } alternative when alternative.Replaces == keyword:
                         return alternative.Cost;
                     case StaticAbility { Effect: AlternativeCostOffer { Alternative: { Spells: null, If: null } offer } } standing when offer.Replaces == keyword
@@ -2259,7 +2301,7 @@ public sealed partial class Game
             && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
                 with { Last = targets is { Count: > 0 } ? targets : null, Affected = targets is { Count: > 0 } ? targets : null }) is { } defined)
             cost = cost.WithX(Math.Max(0, defined));
-        if (FirstEquipFree(source, effect, activator ?? source.Controller))
+        if (FirstEquipFree(source, effect, activator ?? source.Controller) || FirstPowerUpFree(source, effect, activator ?? source.Controller))
             cost = ManaCost.Free;
         var reduction = 0;
         var floored = 0;
@@ -4371,7 +4413,8 @@ public sealed partial class Game
                 if (more.Event is null && more.Cause is null)
                 {
                     foreach (var trigger in fromEvent)
-                        if (trigger.Delayed is null && trigger.Source.Zone == Zone.Battlefield && TriggersAgainFor(more.Source, trigger.Source, holder, after, ctx))
+                        // ("… of a colorless spell you control or …": one still on the stack, where the text names spells.)
+                        if (trigger.Delayed is null && (trigger.Source.Zone == Zone.Battlefield || trigger.Source.Zone == Zone.Stack && NamesSpells(more.Source)) && TriggersAgainFor(more.Source, trigger.Source, holder, after, ctx))
                             yield return trigger;
                     continue;
                 }
@@ -4437,6 +4480,9 @@ public sealed partial class Game
     }
 
     /// <summary>Whether <paramref name="source"/> is a permanent whose triggered abilities <paramref name="holder"/> makes trigger again: "another creature you control of the chosen type", "equipped creature".</summary>
+    static bool NamesSpells(Selector source) =>
+        source is Union { Members: { } members } ? members.Any(NamesSpells) : source is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(x => x.Value == nameof(ObjectKind.Spell));
+
     static bool TriggersAgainFor(Selector whose, GameObject source, GameObject holder, GameState state, EffectContext ctx) =>
         whose switch
         {

@@ -13,7 +13,7 @@ public sealed partial class Game
     [
         "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
-        LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities, LosingLifeToRadiation,
+        LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities, LosingLifeToRadiation, LosingUnspentMana, LosingStunCounters,
     ];
 
     /// <summary>"Players can't lose life this turn": not to damage, an effect or a cost.</summary>
@@ -21,6 +21,12 @@ public sealed partial class Game
 
     /// <summary>"Damage doesn't cause you to lose life": it is dealt all the same.</summary>
     public const string LosingLifeToDamage = "LoseLifeToDamage";
+
+    /// <summary>"A player losing unspent mana causes that player to lose that much life."</summary>
+    public const string LosingUnspentMana = "LoseUnspentManaWithoutLosingLife";
+
+    /// <summary>"Stun counters can't be removed from permanents your opponents control."</summary>
+    public const string LosingStunCounters = "LoseStunCounters";
 
     /// <summary>"You gain life rather than lose life from radiation."</summary>
     public const string LosingLifeToRadiation = "LoseLifeFromRadiationButGainsIt";

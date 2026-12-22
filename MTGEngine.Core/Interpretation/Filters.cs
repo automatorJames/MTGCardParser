@@ -1016,7 +1016,9 @@ public static class Filters
                 // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.
                 // "Shares a creature type with each creature tapped this way" (Cryptic Gateway): requires sharing with ALL others.
                 var requireAll = shares.With is ObjectSelector { Quantifier: Quantifier.All, Filter.Qualifiers: { } qs } && qs.Any(q => q.Vocabulary == "ThisWayAction");
-                var candidates = others.Where(other => other.Id != obj.Id).ToList();
+                // "A creature that shares a creature type with a creature that convoked this spell": the convoker does, with itself.
+                var withItself = shares.With is ObjectSelector { Filter.With: { } relations } && relations.Any(x => x is Related { Relation: Relation.Convoked });
+                var candidates = others.Where(other => withItself || other.Id != obj.Id).ToList();
                 bool MatchesOther(GameObject other)
                 {
                     // Read as the object itself is, continuous effects and all (where those are being worked out, both without them).
@@ -1027,7 +1029,9 @@ public static class Filters
                         "ManaValue" => other.ManaValue == obj.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "ColorOrManaValue" => traits.Colors.Overlaps(theirs.Colors) || other.ManaValue == obj.ManaValue,
-                        "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
+                        // (A creature with changeling is every creature type.)
+                        "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains)
+                            || traits.HasKeyword("Changeling") && theirs.IsCreature || theirs.HasKeyword("Changeling") && traits.IsCreature,
                         // "A basic land card that doesn't share a land type with a land you control".
                         "LandType" => traits.Subtypes.Where(Characteristics.IsLandType).Any(theirs.Subtypes.Contains),
                         "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),

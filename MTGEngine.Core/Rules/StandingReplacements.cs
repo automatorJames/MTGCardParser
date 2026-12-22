@@ -41,7 +41,9 @@ public sealed partial class Game
 
     /// <summary>Whether a replacement is one the engine applies from the battlefield as life is gained, counters are put or tokens are created.</summary>
     public static bool IsStandingReplacement(Replacement replacement) =>
-        replacement is { Duration: null or DuringPhase { Phase.Phase: "Turn" }, NextTime: false, Would: WouldHappen would }
+        replacement is { Duration: null or DuringPhase { Phase.Phase: "Turn" }, Would: WouldHappen would }
+        // ("The next time you would lose the game this turn": held by the spell that said it, until it's used, ReplaceLoss.)
+        && (!replacement.NextTime || would.What is GameOutcome { Result: "Lose" })
         // "The first time you would create one or more tokens each turn, you may instead …": a condition on the event, read where tokens are substituted.
         && (would.While is null || would.What is CreateTokens && TokenSubstitutes(replacement.Instead) is not null)
         && (would.What, Unwrapped(replacement.Instead)) switch
@@ -108,6 +110,9 @@ public sealed partial class Game
             _replacingLoss.Add(holder.Id);
             try
             {
+                // "The next time you would lose the game this turn": used up by this one.
+                if (replacement.NextTime && State.Temporary.FirstOrDefault(x => x.Abilities?.Any(a => a is ReplacementAbility once && ReferenceEquals(once.Effect, replacement)) == true) is { } spent)
+                    Emit(new TemporaryEffectEnded(spent));
                 Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 0, TargetRef.Of(player)));
                 return true;
             }

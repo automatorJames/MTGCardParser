@@ -844,7 +844,14 @@ public static class Quantities
             }
             case DistinctCount distinct:
             {
-                var objects = Resolver.Objects(distinct.Among, ctx).Select(ctx.State.Object).Where(x => x is not null).ToList();
+                // "Among permanents you control and spells you've cast this turn": those spells as they were cast.
+                IEnumerable<GameObject> Counted(Selector among) =>
+                    among is Union { Members: { } members } ? members.SelectMany(Counted)
+                    : among is ObjectSelector { Filter.With: [ActedOn { Action: "Cast", Span: "ThisTurn" } cast] }
+                        ? Resolver.Players(cast.By, ctx).ToHashSet() is var casters ? ctx.State.ThisTurnEventList.OfType<SpellCast>().Where(x => casters.Contains(x.Item.Controller) && x.Item.Spell is not null)
+                            .Select(x => ctx.State.LastOnStackOf(x.Item.Spell.Value) ?? ctx.State.Object(x.Item.Spell.Value)) : []
+                    : Resolver.Objects(among, ctx).Select(ctx.State.Object);
+                var objects = Counted(distinct.Among).Where(x => x is not null).ToList();
                 return distinct.Aspect switch
                 {
                     "Color" or "Colors" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Colors).Distinct().Count(),
