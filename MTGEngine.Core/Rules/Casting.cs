@@ -248,7 +248,7 @@ public sealed partial class Game
             options.Add(keywordOption);
             if (alternative == EmergeCast)
             {
-                if (!PlanEmerge(obj, player, keywordCost, ref mana))
+                if (!PlanEmerge(obj, player, keywordCost, ref mana, options))
                     return;
             }
             else if (alternative == HarmonizeCast)
@@ -900,7 +900,7 @@ public sealed partial class Game
     }
 
     /// <summary>Emerge, as the spell is cast: a creature is sacrificed, and the emerge cost reduced by its mana value is what's paid.</summary>
-    bool PlanEmerge(GameObject obj, PlayerId player, Cost cost, ref ManaCost mana)
+    bool PlanEmerge(GameObject obj, PlayerId player, Cost cost, ref ManaCost mana, ImmutableHashSet<string>.Builder options)
     {
         var fodder = EmergeFodder(obj, player, cost);
         if (fodder.Count == 0 || cost is not PayMana symbols)
@@ -908,8 +908,11 @@ public sealed partial class Game
         var candidates = fodder.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         var picked = Decide(new ChooseTargets(player, $"Emerge: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
         var eaten = State.Object(picked.Object.Value);
+        // "X of those tokens, where x is the sacrificed creature's toughness", as it last was, for when the creature cast has entered.
+        var toughness = eaten is null ? 0 : Characteristics.Of(State, eaten).Toughness;
         if (eaten is null || !Sacrifice(player, eaten.Id, "Emerge"))
             return false;
+        options.Add($"EmergedToughness:{toughness}");
         mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.ManaValue));
         return true;
     }

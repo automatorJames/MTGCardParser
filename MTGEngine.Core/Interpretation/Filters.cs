@@ -263,7 +263,9 @@ public static class Filters
             // "If it was historic": an artifact, a legendary or a saga.
             "CardGroup" => QualifierMatches(new Qualifier(kind.Value, Vocabulary: "CardGroup"), obj, traits, null, state),
             // "If that land was nonbasic".
-            "CardAspectWord" => kind.Value switch { "Nonbasic" => traits.Supertypes?.Contains("Basic") != true, "Token" => obj.IsToken, _ => false },
+            "CardAspectWord" => kind.Value switch { "Nonbasic" => traits.Supertypes?.Contains("Basic") != true,
+                // "Unless that land had a nonbasic land type": a desert, a gate, one of urza's.
+                "NonbasicLandType" => traits.Subtypes.Any(x => Characteristics.IsLandType(x) && x is not ("Plains" or "Island" or "Swamp" or "Mountain" or "Forest")), "Token" => obj.IsToken, _ => false },
             "PlayerIdentity" => false,
             nameof(ObjectKind) => kind.Value switch
             {

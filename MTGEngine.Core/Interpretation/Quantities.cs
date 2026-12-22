@@ -575,6 +575,10 @@ public static class Quantities
             case Special { Kind: "PlayersYouAttackedThisCombat" }:
                 return ctx.State.ThisTurnEventList.OfType<AttackersDeclared>().LastOrDefault(x => x.Player == ctx.Controller) is { } declared
                     && declared.Attackers.Any(a => declared.Targets is null || !declared.Targets.TryGetValue(a, out var at) || at.IsPlayer) ? 1 : 0;
+            // The toughness of the creature sacrificed for this one's emerge cost.
+            case Special { Kind: "EmergeSacrificeToughness" }:
+                return ctx.Source is { } emerged && (ctx.State.Object(emerged) ?? ctx.State.LastKnownOf(emerged))?.CastWith?.FirstOrDefault(x => x.StartsWith("EmergedToughness:", StringComparison.Ordinal)) is { } noted
+                    && int.TryParse(noted["EmergedToughness:".Length..], out var eatenToughness) ? eatenToughness : 0;
             // "Each spell you've cast this turn from anywhere other than your hand": each casting, by where that one was from (a
             // spell cast from hand and then by its flashback counts once).
             case Special { Kind: "SpellsCastFromElsewhereThisTurn" }:

@@ -1,13 +1,10 @@
 Territorial Hellkite	at the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. this creature attacks that player this combat if able. if you can't choose an opponent this way, tap this creature.
-Smelting Vat	{1}, {t}, sacrifice another artifact: reveal the top eight cards of your library. put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield and the rest on the bottom of your library in a random order.
 Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
 Dynaheir, Invoker Adept	{t}: when you next activate an ability that isn't a mana ability this turn by spending four or more mana to activate it, copy that ability. you may choose new targets for the copy.
 Sinister Concierge	when this creature dies, you may exile it and put three time counters on it. if you do, exile up to one target creature and put three time counters on it. each card exiled this way that doesn't have suspend gains suspend. (for each card with suspend, its owner removes a time counter from it at the beginning of their upkeep. when the last is removed, they may cast it without paying its mana cost. those creature spells have haste.)
 Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards from your graveyard, where x is the number of times zethi was kicked. put a kick counter on each of them.
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
-Adipose Offspring	when this creature enters, create a 2/2 white alien creature token. if this creature's emerge cost was paid, instead create x of those tokens, where x is the sacrificed creature's toughness.
-Fraying Line	at the beginning of each player's upkeep, that player may pay {2}. if they do, they put a rope counter on a creature they control. otherwise, exile this artifact and each creature without a rope counter on it, then remove all rope counters from all creatures.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
 Pearl Collector	{2}{w}: another target creature perpetually gains lifelink.
 The Pandorica	{1}{w}, {t}: untap another target nonland permanent, then it phases out. it can't phase in for as long as {this} remains tapped. when {this} becomes untapped or leaves the battlefield, that permanent phases in. activate only as a sorcery.
@@ -20,7 +17,6 @@ Myriad Landscape	{2}, {t}, sacrifice this land: search your library for up to tw
 Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
 Palace Jailer	when this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.
-Kozilek, the Broken Reality	when you cast this spell, up to two target players each manifest two cards from their hands. for each card manifested this way, you draw a card. (to manifest a card, put it onto the battlefield face down as a 2/2 creature. turn it face up any time for its mana cost if it's a creature card.)
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
 The Mimeoplasm	as {this} enters, you may exile two creature cards from graveyards. if you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.
 The Face of Boe	{t}: you may cast a spell with suspend from your hand. if you do, pay its suspend cost rather than its mana cost. activate only as a sorcery.
@@ -42,7 +38,6 @@ Benthic Anomaly	when you cast this spell, for each opponent, choose a creature t
 Psychic Paper	as this equipment becomes attached to a creature, choose a creature card name and a creature type.
 Exchange of Words	when this enchantment enters, choose two target creatures. for as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures.
 Grist, the Hunger Tide	as long as grist isn't on the battlefield, it's a 1/1 insect creature in addition to its other types.
-Mirror of the Forebears	{1}: until end of turn, this artifact becomes a copy of target creature you control of the chosen type, except it's an artifact in addition to its other types.
 Struggle for Project Purity	• brotherhood — at the beginning of your upkeep, each opponent draws a card. you draw a card for each card drawn this way.
 Discord, Lord of Disharmony	at the beginning of your end step, choose a random nonland magic card name. until your next end step, you may cast a copy of a spell with that name, and mana of any type can be spent to cast it. if you cast a spell this way, copy this ability if discord is on the battlefield.
 Whtz, the Bibliophile	{3}, {t}: you draw a card and gain 1 life. this ability costs {3} less to activate if you had 200 or more cards in your starting deck.
@@ -55,7 +50,6 @@ Hot Pursuit	at the beginning of combat on your turn, if two or more players have
 Sunken Palace	{1}{u}, {t}, exile seven cards from your graveyard: add {u}. when you spend this mana to cast a spell or activate an ability, copy that spell or ability. you may choose new targets for the copy. (mana abilities can't be copied.)
 Custodi Peacekeeper	{w}, {t}: tap target creature with power less than or equal to the highest number you noted for cards named {this}.
 Averna, the Chaos Bloom	as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped. (do this after the last card is exiled but before deciding whether to cast a nonland card.)
-Disciple of Caelus Nin	when this creature enters, starting with you, each player chooses up to five permanents they control. all permanents other than this creature that weren't chosen this way phase out.
 Kaya, Ghost Haunter	[0]: exile {this} haunting target creature for as long as that creature remains on the battlefield.
 Kaya, Ghost Haunter	[−1]: you get an emblem with, "at the beginning of your upkeep, this emblem deals 3 damage to the owner of target haunted creature."
 Kaya, Ghost Haunter	[−2]: you get an emblem with, "at the beginning of your upkeep, gain control of target haunted creature for as long as it remains haunted."
@@ -85,7 +79,6 @@ Jared Carthalion	[−3]: choose up to two target creatures. for each of them, pu
 Jared Carthalion	[−6]: return target multicolored card from your graveyard to your hand. if that card was all colors, draw a card and create two treasure tokens.
 Akroma, Vision of Ixidor	at the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.
 Eladamri, Korvecdal	{g}, {t}, tap two untapped creatures you control: reveal a card from your hand or the top card of your library. if you reveal a creature card this way, put it onto the battlefield. activate only during your turn.
-Negan, the Cold-Blooded	when negan enters the battlefield, you and target opponent each secretly choose a creature that player controls. then those choices are revealed, and that player sacrifices those creatures.
 Camato Scout	as {this} enters, choose a basic land type at random. {this} has landwalk of the chosen type.
 Faerie Dragon	{1}{g}{g}: play a random effect.
 Grell Philosopher	aberrant tinkering — when this creature enters and at the beginning of your upkeep, each horror you control gains all activated abilities of target artifact an opponent controls until end of turn. you may spend blue mana as though it were mana of any color to activate those abilities.
@@ -128,7 +121,6 @@ Spire Phantasm	when this creature enters, if you guessed correctly for a card na
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
 Demonic Covenant	at the beginning of your end step, create a 5/5 black demon creature token with flying, then mill two cards. if two cards that share all their card types were milled this way, sacrifice this enchantment.
 Sin, Unending Cataclysm	as sin enters, remove all counters from any number of artifacts, creatures, and enchantments. sin enters with x +1/+1 counters on it, where x is twice the number of counters removed this way.
-Wonderscape Sage	{t}, return a land you control to its owner's hand: draw a card. then discard a card unless that land had a nonbasic land type.
 Gem Bazaar	when {this} comes into play, choose a random color.
 Gem Bazaar	{t}: add to your mana pool one mana of the color last chosen. then choose a random color.
 Sower of Discord	as this creature enters, choose two players.

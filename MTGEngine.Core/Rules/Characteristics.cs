@@ -59,7 +59,7 @@ public sealed record Characteristics(
     [ThreadStatic] static int _judgingCondition;
 
     static readonly ImmutableHashSet<string> _landTypes =
-        ["Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate", "Cave", "Lair", "Locus", "Mine", "Power-Plant", "Tower", "Sphere", "Town", "Urza's"];
+        ["Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate", "Cave", "Lair", "Locus", "Mine", "Power-Plant", "Tower", "Sphere", "Town", "Planet", "Urza's"];
 
     public static bool IsLandType(string subtype) => _landTypes.Contains(subtype);
 

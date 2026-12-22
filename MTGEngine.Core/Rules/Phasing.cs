@@ -35,6 +35,10 @@ public sealed partial class Game
         // "It can't phase in for as long as you control this saga", "until the end of your next turn, they can't phase in" (CantPhase).
         if (Characteristics.Of(State, obj).Cant(CantPhaseIn))
             return false;
+        // "Permanents can't phase in": a rule standing while its source is on the battlefield (and phased in itself).
+        if (State.Battlefield.Any(x => Characteristics.AbilitiesOf(State, x).Any(a => a is StaticAbility { Effect: CantPhase { Direction: "In", Duration: null, Objects: ObjectSelector { Filter: var held } } }
+            && Filters.Matches(State, held, obj, x.Controller, x.Id))))
+            return false;
         Emit(new PhaseChanged(id, Out: false));
         if (State.Object(id)?.Chosen("PhasedOutUntil") is not null)
             Emit(new ChoiceRecorded(id, "PhasedOutUntil", ""));
