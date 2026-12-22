@@ -396,6 +396,9 @@ public sealed class CorpusLowering
         abilities = FromAmongThem.Restore(abilities);
         // "You may pay X life, where X is its power. If you do, draw X cards": the same X (StillX).
         abilities = StillX.Restore(abilities, line.SourceText.FormattedText);
+        // "You may pay {U} to end this effect" (PaidToEnd).
+        if (fromReminders.Count == 0)
+            abilities = PaidToEnd.Restore(abilities);
         // "Each creature you control deals damage … to that creature": the one chosen (WhoIsMeant). "That player" attacked (AttackedPlayer).
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // "When you search your library this way, …", "that creature is a black Zombie" (LaterSentence).

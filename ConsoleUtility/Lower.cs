@@ -32,7 +32,7 @@ static class Lower
         var melded = MeldedFaces(all);
         // A two-faced card's back face is tokenized and lowered as a document of its own, then carried under the front's rules.
         var documents = corpus.AsParallel().AsOrdered()
-            .Select(d => (Front: new ProcessedDocument(d, grammar), Back: ((d as Card)?.BackFace ?? MeldedFace(d as Card, melded)) is { } back ? new ProcessedDocument(back, grammar) : null,
+            .Select(d => (Front: new ProcessedDocument(WithBracketedWords(d as Card) ?? d, grammar), Back: ((d as Card)?.BackFace ?? MeldedFace(d as Card, melded)) is { } back ? new ProcessedDocument(back, grammar) : null,
                 // A cleave card is read a second time without its bracketed words.
                 Cleaved: WithoutBracketedWords(d as Card) is { } cleaved ? new ProcessedDocument(cleaved, grammar) : null,
                 Melds: (d as Card)?.BackFace is null && MeldedFace(d as Card, melded) is not null))
@@ -106,13 +106,18 @@ static class Lower
     /// A card with cleave as it reads cast for its cleave cost: the same card with the words in square brackets (and
     /// the brackets) taken out of its text. Null for any other card.
     /// </summary>
-    public static Card WithoutBracketedWords(Card card)
+    public static Card WithoutBracketedWords(Card card) => Bracketed(card, @"\s*\[[^\]]*\]", "");
+
+    /// <summary>The same card as it reads cast for its mana cost: the words in square brackets there and only the brackets taken out.</summary>
+    static Card WithBracketedWords(Card card) => Bracketed(card, @"[\[\]]", "");
+
+    static Card Bracketed(Card card, string pattern, string with)
     {
         if (card?.Text is not { } text || !text.Contains('[') || !text.Split('\n').Any(x => x.TrimStart().StartsWith("cleave ", StringComparison.OrdinalIgnoreCase)))
             return null;
         var lines = text.Split('\n').Select(line =>
         {
-            var kept = System.Text.RegularExpressions.Regex.Replace(line, @"\s*\[[^\]]*\]", "");
+            var kept = System.Text.RegularExpressions.Regex.Replace(line, pattern, with);
             kept = System.Text.RegularExpressions.Regex.Replace(kept, @"[ \t]{2,}", " ");
             return kept.Trim();
         });

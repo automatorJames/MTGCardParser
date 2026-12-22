@@ -31,7 +31,12 @@ public sealed partial class Lowerer
             Lower(g.Stats, ctx) is StatsMod stats ? new StatsLine(stats.Power, stats.Toughness) : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.PowerToughnessBox)));
         Rule<G.CompoundTrigger>((g, ctx) =>
             new TriggeredAbility(new EitherEvent([LowerAs<Event>(g.First, ctx), LowerAs<Event>(g.Second, ctx)]), LowerAs<Effect>(g.Effect, ctx)));
-        Rule<G.DurationFirstRule>((g, ctx) => new Lasting(LowerAs<Effect>(g.Effect, ctx), DurationOf(Lower(g.Duration, ctx))));
+        Rule<G.DurationFirstRule>((g, ctx) => (Lower(g.Effect, ctx), DurationOf(Lower(g.Duration, ctx))) switch
+        {
+            // "During your turn, as long as Cloud is equipped, it has double strike": while both hold.
+            (StaticAbility { While: { } held } during, DuringPhase turn) => during with { While = new And([new ItsPhase(turn.Phase), held]) },
+            var (effect, lasts) => new Lasting(Coerce<Effect>(effect, g.Effect, ctx), lasts),
+        });
 
         // Text restating a keyword's rules means nothing to an engine that has the keyword.
         Rule<G.MadnessCast>((g, ctx) => null);

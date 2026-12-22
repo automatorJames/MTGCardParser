@@ -211,8 +211,8 @@ public sealed partial class Lowerer
         Rule<G.DelayedEffect>((g, ctx) =>
             // "You may play it until the end of your next turn": not delayed to then but lasting until then.
             g.When.TemporalDisposition == G.TemporalDisposition.Until && PhaseRefOf(g.When, ctx) is { } until
-                ? new Lasting(LowerAs<Effect>(g.Effect, ctx), new UntilPhase(until))
-                : new Delayed(PhaseEventOf(g.When, ctx), LowerAs<Effect>(g.Effect, ctx)));
+                ? Around(g.Effect, ctx, effect => new Lasting(effect, new UntilPhase(until)))
+                : Around(g.Effect, ctx, effect => new Delayed(PhaseEventOf(g.When, ctx), effect)));
 
         Rule<G.ThenEffect>((g, ctx) => Lower(g.Effect, ctx));
 

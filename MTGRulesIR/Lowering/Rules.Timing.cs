@@ -28,7 +28,7 @@ public sealed partial class Lowerer
         Rule<G.CreateSeveralTokens>((g, ctx) =>
         {
             if (g.Tokens.Conjunction == Glyphotype.Conjunction.Or)
-                return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CreateSeveralTokens));
+                return new ChoiceOf(g.Tokens.Items.Select(x => Lower(x, ctx) is var made ? (Effect)new CreateTokens(TokenOf(made, ctx, x), made is TokenSpecWithCount some ? some.Count : null) : null).ToList());
             var creator = ctx.Subject is PlayerSelector { Kind: PlayerKind.You } ? null : ctx.Subject is PlayerSelector or Reference ? ctx.Subject : null;
             List<Effect> steps = [];
             foreach (var item in g.Tokens.Items)
@@ -43,7 +43,7 @@ public sealed partial class Lowerer
         {
             var who = LowerAs<Selector>(g.Who, ctx);
             if (g.Placer == G.CounterPutBy.YouPut)
-                return who is ObjectSelector onto
+                return who is ObjectSelector or Self && who is var onto
                     ? new Happened(new EffectEvent(new PutCounters(onto, new CounterSpec(null, null))), g.Turn.ToString())
                     : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.CounterPutThisTurn));
             return new Happened(new ObjectEvent(who, [nameof(ObjectEventKind.CountersPut)]), g.Turn.ToString());

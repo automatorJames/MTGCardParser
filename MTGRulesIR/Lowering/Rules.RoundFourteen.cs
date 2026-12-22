@@ -129,7 +129,10 @@ public sealed partial class Lowerer
         Rule<G.PermanentsAreOnBattlefield>((g, ctx) =>
             LowerAs<Selector>(g.What, ctx) is ObjectSelector permanents ? new ThereAre(permanents) : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.PermanentsAreOnBattlefield)));
         Rule<G.PermanentsAreAttacking>((g, ctx) =>
-            LowerAs<Selector>(g.What, ctx) is ObjectSelector permanents
+            // "If exactly one creature is attacking."
+            g.What.GetResolvedValue() is G.ExactPermanentCount exact && LowerAs<Selector>(exact.Permanents, ctx) is ObjectSelector counted
+                ? new CountCondition(Narrow(counted with { Quantifier = Quantifier.All }, Q(G.CombatState.Attacking), ctx), Comparison.Equal, QuantityOf(exact.Count))
+            : LowerAs<Selector>(g.What, ctx) is ObjectSelector permanents
                 ? new ThereAre(Narrow(permanents, Q(G.CombatState.Attacking), ctx))
                 : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.PermanentsAreAttacking)));
 

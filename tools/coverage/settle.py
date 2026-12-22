@@ -168,6 +168,9 @@ def remove(gone):
     if gone:
         again()
         refresh({k[0] for k in gone})
+        # A reading can be complete and still be one the engine doesn't play: this count must not go down.
+        subprocess.run(['dotnet', BUILD + '/ConsoleUtility.dll', 'interpret', NOW + '/rules.jsonl', NOW], check=True, stdout=subprocess.DEVNULL)
+        print('now:', open(NOW + '/interpret-report.txt', encoding='utf-8-sig').readline().strip(), '\nbefore:', open(os.path.dirname(CORPUS) + '/interpret-report.txt', encoding='utf-8-sig').readline().strip())
 
 
 def refresh(cards):

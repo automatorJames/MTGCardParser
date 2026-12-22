@@ -58,6 +58,7 @@ public sealed partial class Lowerer
         RegisterWaveF();
         RegisterTiming();
         RegisterMoment();
+        RegisterWholePhrases();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -249,6 +250,8 @@ public sealed partial class Lowerer
             Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect is PlayerDoes does ? does.Effect : effect),
             Holds holds when typeof(T) == typeof(Condition) => (T)(IrNode)holds.Condition,
             Effect effect when typeof(T) == typeof(Condition) => (T)(IrNode)new Did(effect),
+            // "It's an artifact creature", "it's a land": said as a state, what it is made.
+            IsKind { Kinds.Count: > 0, Qualified: null } made when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(made.Object, made.Kinds, Negated: made.Negated, Verb: "Is"),
             ObjectIs aspect when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(aspect.Object, aspect.Aspects, Negated: aspect.Negated, Verb: aspect.Tense),
             Effect effect when typeof(T) == typeof(Ability) => (T)(IrNode)AsAbility(effect, ctx, source),
             ObjectFilter filter when typeof(T) == typeof(Selector) => (T)(IrNode)new ObjectSelector(Quantifier.Any, filter),

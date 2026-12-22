@@ -511,7 +511,8 @@ public sealed partial class Lowerer
     /// <summary>A vocabulary member as the text that matches it: its first pattern, else its name in lower case.</summary>
     static string PatternOf(Enum member) =>
         member.GetType().GetField(member.ToString())?.GetCustomAttribute<RegexPatternAttribute>()?.Patterns.FirstOrDefault()?.Replace("\\", "")
-        ?? member.ToString().ToLowerInvariant();
+        // ("First strike", as it's written, for a member with no pattern of its own.)
+        ?? System.Text.RegularExpressions.Regex.Replace(member.ToString(), "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
 
     PhaseRef PhaseRefOf(object value, LoweringContext ctx) =>
         Lower(value, ctx) switch

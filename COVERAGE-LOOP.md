@@ -18,7 +18,7 @@ described below.
 - **State on 2026-12-22** with 31,938 cards and 61,266 lines. The interpreter can execute 31,877 cards (99.8%)
   and 61,189 lines. Lowering marks 31,878 cards and 61,190 lines engine-closed. Use the interpreter for progress.
   Of 61 blocked cards, **61 are excluded** and **0 are to do**, with 0 blocked lines.
-- Seventy-five serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
+- Seventy-six serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
   own tests found about 20 playable cards wrong, all put right in it: a die row's later sentences (`Lowering/DieRows.cs`), and
   statics given by another static, which the engine had ignored. The unit 70 checkpoint was clean; the next is unit 80. Compare against `*-coverage70.txt`
   in lower-r15. The ability check has 16 amount differences and one skip; Decimator Web and Glowing One are only the
@@ -97,6 +97,13 @@ C=ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll
   `BAD … None` means the `Text` didn't match the line, so fix the text. Back faces key by the face's own name. `BAD … ['X.Y']` means the engine left a slot open.
 - **Copy one card's override to identical lines:** `$PY tools/coverage/siblings.py out.jsonl N` gives blocked lines
   another card's override IR when the text matches up to how the card names itself. Rerun it after each batch.
+- **Compare the corpus in seconds:** run `tools/coverage/stay.sh` in the background once (two and a half minutes: it reads every
+  card and stays). After each build of ConsoleUtility in Release, `$PY tools/coverage/settle.py diff BASE.jsonl` lowers everything
+  again and prints the changed lines. Start it again after a change to the grammar (MTGGlyphs, Glyphotype); it says so itself.
+- **Retire overrides:** `$PY tools/coverage/settle.py exact` takes out those the rules now reproduce and rewrites their test cards;
+  `near` lists the ones read completely but differently, `play` plays each both ways, and `take "Card"` retires the ones you have
+  read and judged the same. Playing alike is no proof by itself: the plays may not reach the difference.
+- **What the unread lines are missing:** `$PY tools/coverage/gaps.py`.
 - **Overrides the grammar now covers:** `$PY tools/coverage/redundant.py` (SAME/DIFF).
   `$PY tools/coverage/literals.py` drafts card-specific literal glyphs.
 - The grammar app and MCP server (DocumentAnalysisInterface, `.claude/skills/grammar/SKILL.md`) are optional. Glyph
@@ -141,7 +148,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 9,605 at the last one, in shards
+   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 9,656 at the last one, in shards
      side by side), or `tests.sh ir` when `MTGRulesIR` changed (adds the 203 of MTGRulesIR.Tests).
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.

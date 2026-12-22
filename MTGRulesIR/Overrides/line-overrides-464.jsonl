@@ -1,2 +1,1 @@
 // Batch 464: Master Warcraft.
-{"Card": "Master Warcraft", "Text": "you choose which creatures attack this turn.", "Abilities": [{"$kind": "SpellAbility", "Effect": {"$kind": "ChooseAttacks", "Chooser": {"$kind": "PlayerSelector", "Kind": "You"}, "Duration": {"$kind": "ThisTurn", "Period": "Turn"}}}], "Note": "You declare the attackers this turn."}

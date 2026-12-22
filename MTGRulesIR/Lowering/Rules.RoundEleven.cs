@@ -87,9 +87,14 @@ public sealed partial class Lowerer
         });
         Rule<G.ItIsOfType>((g, ctx) =>
         {
-            var aspects = Lower(g.Kind, ctx) switch
+            var kind = Lower(g.Kind, ctx);
+            // "It's a 1/1 spirit creature with flying in addition to its other types."
+            if (kind is TokenSpec { Power: not null } described)
+                return AnimateOf(described, ctx.Subject ?? new Reference(null, "it"), true, DurationOf(Lower(g.Duration, ctx)));
+            var aspects = kind switch
             {
                 Term term => [term],
+                TokenSpec { Colors: null, Keywords: null, Abilities: null, Types: { } types } spec => [.. (spec.Subtypes ?? []).Select(x => new Term(x, nameof(G.CreatureType))), .. types.Select(x => new Term(x, nameof(G.CardType)))],
                 QualifiedKind qualified => [qualified.Kind, .. qualified.Qualifiers.Select(q => new Term(q.Quality, q.Vocabulary))],
                 ObjectSelector { Filter.Kinds: { } kinds } => kinds.ToList(),
                 _ => null,

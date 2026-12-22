@@ -53,8 +53,9 @@ public sealed class LineOverrides
     static (string, string) KeyOf(string card, string text) =>
         ((card ?? "").Trim().ToLowerInvariant(), Normalize(text));
 
+    // (Without square brackets: a cleave card's words in them are read, and the brackets aren't.)
     static string Normalize(string text) =>
-        string.Join(' ', (text ?? "").Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        string.Join(' ', (text ?? "").Replace("[", "").Replace("]", "").Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 }
 
 /// <summary>One overridden line: the card, the line's text as the corpus has it, the abilities it lowers to, and a note on why the grammar's literal was replaced by hand.</summary>

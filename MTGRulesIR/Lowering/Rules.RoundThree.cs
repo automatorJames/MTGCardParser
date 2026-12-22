@@ -81,7 +81,10 @@ public sealed partial class Lowerer
                 return new OpaqueEffect(ctx.TextOf(g), nameof(G.Choose));
             List<string> kinds = [];
             List<Selector> from = [];
-            foreach (var choice in LowerAll(g.Choices, ctx))
+            // "An artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control": one of each, all from those.
+            if (g.Choices.GetResolvedValue() is G.KindsFromAmong among && LowerAs<Selector>(among.Pool, ctx) is ObjectSelector pool)
+                from.AddRange(among.Kinds.Items.Select(x => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: TermsOf(x.Kind, ctx), With: [new Related(Relation.Among, pool with { Quantifier = Quantifier.All })]))));
+            else foreach (var choice in LowerAll(g.Choices, ctx))
                 if (choice is Term term)
                     kinds.Add(term.Value);
                 else
@@ -127,10 +130,10 @@ public sealed partial class Lowerer
             LowerAll(g.Uses, ctx).Select(x => x as Playable).ToList() is var uses && uses.All(x => x is not null)
                 ? new ManaRestriction(g.Rule.ToString(), uses)
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ManaSpendingRestriction)));
-        Rule<G.CopySpell>((g, ctx) =>
+        Rule<G.CopySpell>((g, ctx) => ForEachOther(g.Times?.GetResolvedValue() as G.ForEachOtherTarget, ctx) is var eachOther ?
             new CopySpell(
                 LowerAs<Selector>(g.Spell, ctx),
-                g.Times is null ? null : Lower(g.Times, ctx) switch
+                g.Times is null || eachOther is not null ? null : Lower(g.Times, ctx) switch
                 {
                     Term { Value: "Twice" } => new Fixed(2),
                     Term { Value: "XTimes" } => new Variable("x"),
@@ -138,7 +141,8 @@ public sealed partial class Lowerer
                     var other => Coerce<Quantity>(other, g.Times, ctx),
                 },
                 g.NewTargets,
-                g.Except is null ? null : Lower(g.Except, ctx)));
+                g.Except is null ? null : Lower(g.Except, ctx),
+                ForEachTarget: eachOther) : null);
         Rule<G.DiscardHand>((g, ctx) => new Discard(Actor(ctx), new Special("All")));
         Rule<G.DiscardThisCard>((g, ctx) => new Discard(Actor(ctx), new Fixed(1), new ObjectFilter(With: [new Related(Relation.Is, new Self())])));
         Rule<G.GetEnergy>((g, ctx) => new GetEnergy(Actor(ctx), Multiply(LowerAs<Quantity>(g.Amount, ctx), g.Multiplier is null ? null : LowerAs<Quantity>(g.Multiplier, ctx))));

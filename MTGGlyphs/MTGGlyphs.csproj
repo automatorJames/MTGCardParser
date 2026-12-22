@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
 	  <LangVersion>14.0</LangVersion>
     <Nullable>disable</Nullable>
+    <!-- The same source builds the same file, whatever the commit: a tool that keeps parsed documents in memory compares it. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
