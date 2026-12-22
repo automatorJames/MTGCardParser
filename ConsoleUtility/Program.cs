@@ -54,6 +54,16 @@ internal class Program
                 Lower.Run(_cardDataGetter, args[1], int.TryParse(args.ElementAtOrDefault(2), out var lowerEvery) ? lowerEvery : 1);
                 break;
 
+            // playdiff triples.jsonl out.txt: whether two records of a card play alike (three rows a case: one record, the other, the card without the line).
+            case "playdiff":
+                PlayDiff.Run(args[1], args[2]);
+                break;
+
+            // lowerstay dir lines.tsv: reads the corpus once and stays, to lower it again in seconds after each build of the lowering rules.
+            case "lowerstay":
+                LowerStay.Run(_cardDataGetter, args[1], args[2]);
+                break;
+
             // lowertext "text" [types]: one line of card text lowered to the rules IR, as indented JSON.
             case "lowertext":
                 Lower.RunText(args[1], args.ElementAtOrDefault(2));

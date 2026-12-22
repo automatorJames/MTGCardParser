@@ -329,7 +329,7 @@ static class AbilityCheck
     /// Makes the event a trigger waits for happen; false when this tool has no way to stage it (the trigger is then
     /// forced).
     /// </summary>
-    static bool Happen(Event trigger, Game game, ObjectId id, Func<CardDefinition, int, Zone, ObjectId> put)
+    internal static bool Happen(Event trigger, Game game, ObjectId id, Func<CardDefinition, int, Zone, ObjectId> put)
     {
         var you = new PlayerId(0);
         var opponent = new PlayerId(1);
@@ -500,7 +500,7 @@ static class AbilityCheck
     }
 
     /// <summary>Something for a trigger to be about: the permanent itself, a permanent its subject fits, or a player.</summary>
-    static TargetRef? SubjectOf(Event trigger, Game game, ObjectId id)
+    internal static TargetRef? SubjectOf(Event trigger, Game game, ObjectId id)
     {
         var you = new PlayerId(0);
         var opponent = new PlayerId(1);
