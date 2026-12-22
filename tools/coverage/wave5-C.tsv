@@ -52,7 +52,6 @@ Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target 
 Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each equal to the total power of the exiled cards used to craft it.
 Altar of the Wretched // Wretched Bonemass	this creature has flying as long as an exiled card used to craft it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 Wheel of Misfortune	each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way. {this} deals damage equal to the highest number to each player who chose that number. each player who didn't choose the lowest number discards their hand, then draws seven cards.
-Glimpse of Tomorrow	shuffle all permanents you own into your library, then reveal that many cards from the top of your library. put all non-aura permanent cards revealed this way onto the battlefield, then do the same for aura cards, then put the rest on the bottom of your library in a random order.
 The Valeyard	if an opponent would face a villainous choice, they face that choice an additional time. (they can make the same or different choices.)
 Opposition Agent	you control your opponents while they're searching their libraries.
 Opposition Agent	while an opponent is searching their library, they exile each card they find. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
@@ -60,19 +59,16 @@ Akroma, Vision of Ixidor	partner
 Dance with Calamity	shuffle your library. as many times as you choose, you may exile the top card of your library. if the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among those cards without paying their mana costs.
 Richard Garfield, Ph.D.	you may play cards as though they were other cards of your choice with the same mana cost. you can't choose the same card twice. (mana cost includes color.)
 Case of the Lost Witness	solved — you may look at the top card of your library any time and you may play lands and cast spells from the top of your library.
-Prisoner's Dilemma	each opponent secretly chooses silence or snitch, then the choices are revealed. if each opponent chose silence, {this} deals 4 damage to each of them. if each opponent chose snitch, {this} deals 8 damage to each of them. otherwise, {this} deals 12 damage to each opponent who chose silence.
 Zinnia, Valley's Voice	creature spells you cast gain offspring {2} as you cast them. (you may pay an additional {2} as you cast a creature spell. if you do, when that creature enters, create a 1/1 token copy of it.)
 The Curse of Fenric	ii — target nontoken creature becomes a 6/6 legendary horror creature named fenric and loses all abilities.
 The Curse of Fenric	iii — target mutant fights another target creature named fenric.
 Professor Hojo	the first activated ability you activate during your turn that targets a creature you control costs {2} less to activate.
-Inquisitor Eisenhorn	you may reveal the first card you draw each turn as you draw it. whenever you reveal an instant or sorcery card this way, create cherubael, a legendary 4/4 black demon creature token with flying.
 Orcish Catapult	randomly distribute x -0/-1 counters among a random number of random target creatures.
 Space Beleren	space sculptor ({this} divides the battlefield into alpha, beta, and gamma sectors. if a creature isn't assigned to a sector, its controller assigns it to one. opponents assign first.)
 Tetzin, Gnome Champion // The Golden-Gear Colossus	craft with six artifacts {4} ({4}, exile this artifact, exile the six from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Booster Tutor	open a sealed magic booster pack, reveal the cards, and put one of them into your hand. (remove that card from your deck before beginning a new game.)
 Herigast, Erupting Nullkite	each creature spell you cast has emerge. the emerge cost is equal to its mana cost.
 River Song	meet in reverse — you draw cards from the bottom of your library rather than the top.
-Soulfire Eruption	choose any number of target creatures, planeswalkers, and/or players. for each of them, exile the top card of your library, then {this} deals damage equal to that card's mana value to that permanent or player. you may play the exiled cards until the end of your next turn.
 Genesis of the Daleks	iv — target opponent faces a villainous choice — destroy all dalek creatures and each of your opponents loses life equal to the total power of daleks that died this turn, or destroy all non-dalek creatures.
 Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
 Bell Borca, Spectral Sergeant	note the mana value of each card as it's put into exile.
@@ -114,16 +110,11 @@ Quantum Reduction	you may cast this spell as though it had flash if it's cast us
 Lurking Automaton	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
 Cogwork Tracker	this creature attacks a player you noted for cards named {this} each combat if able.
 Trial of a Time Lord	iv — starting with you, each player votes for innocent or guilty. if guilty gets more votes, the owner of each card exiled with this saga puts that card on the bottom of their library.
-Berserker's Frenzy	cast this spell only before combat or during combat before blockers are declared.
-Berserker's Frenzy	roll two d20 and ignore the lower roll.
-Berserker's Frenzy	15—20 | you choose which creatures block this turn and how those creatures block.
-Wild Magic Surge	destroy target permanent an opponent controls. its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. they put that card onto the battlefield and the rest on the bottom of their library in a random order.
 Piracy	until end of turn, you may tap lands you don't control for mana. spend this mana only to cast spells.
 Power Struggle	during each player's upkeep, that player exchanges control of random target artifact, creature or land he or she controls, for control of random target permanent of the same type that a random opponent controls.
 Shadow the Hedgehog	chaos control — each spell you cast has split second if mana from an artifact was spent to cast it. (as long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)
 Thromok the Insatiable	devour x, where x is the number of creatures devoured this way (as this creature enters, you may sacrifice any number of creatures. it enters with x +1/+1 counters on it for each of those creatures.)
 Hierophant Bio-Titan	frenzied metabolism — as an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control. this spell costs {2} less to cast for each counter removed this way.
-Haunting Imitation	each player reveals the top card of their library. for each creature card revealed this way, create a token that's a copy of that card, except it's 1/1, it's a spirit in addition to its other types, and it has flying. if no creature cards were revealed this way, return {this} to its owner's hand.
 The City on the Edge of Forever	i — all artifacts and creatures phase out. create a 0/1 white human creature token with "permanents can't phase in." (treat phased-out permanents and anything attached to them as though they don't exist.)
 Archangel of Strife	creatures controlled by players who chose war get +3/+0.
 Archangel of Strife	creatures controlled by players who chose peace get +0/+3.

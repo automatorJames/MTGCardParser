@@ -2431,6 +2431,9 @@ public static class Interpreter
                 // "Then put them back in any order" (Portent, Brainstorm's two): the player chooses the order, top first.
                 if (zone == Zone.Library && change.To.Order == "AnyOrder" && position is 0 or int.MaxValue && objects.Count > 1)
                     objects = InChosenLibraryOrder(game, ctx.Controller, objects, position == 0);
+                // "Shuffle that pile and put it back on top of your library".
+                else if (zone == Zone.Library && change.To.Order == "RandomOrder" && position == 0 && objects.Count > 1)
+                    objects = objects.OrderBy(_ => game.Rng.Next()).ToImmutableList();
                 // With no order given, their owner chooses it (401.4): Lim-Dûl's Vault put the five cards back as revealed.
                 else if (zone == Zone.Library && change.To.Order is null && position is 0 or int.MaxValue && objects.Count > 1
                     && objects.Select(id => state.Object(id)?.Owner).Distinct().ToList() is [{ } owner])
@@ -3704,8 +3707,10 @@ public static class Interpreter
                 // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
-                var total = rolls.Take(count).Sum();
-                game.LastDice = [.. rolls.Take(count)];
+                // "Roll two d20 and ignore the lower roll": the effect's own.
+                var counting = Math.Max(1, count - roll.IgnoreLowest);
+                var total = rolls.Take(counting).Sum();
+                game.LastDice = [.. rolls.Take(counting)];
                 // "Roll two d8 and choose one result. Draw cards equal to that result. Then … the other result": the roller keeps
                 // one of the dice as the result; the rest is "the other result".
                 if (roll.ChooseOne && count > 1)
@@ -5309,12 +5314,13 @@ public static class Interpreter
 
     /// <summary>
     /// "You may cast it", its costs to be paid, with no time named: cast then and there or not at all (Vaan, Toshiro Umezawa). Not
-    /// "you may cast it this turn", nor a play of a land; and mana of any type for it is still a permission for the turn.
+    /// "you may cast it this turn", nor a play of a land ("until you exile a nonland card" names no time); and mana of any type for it is still a permission for the turn.
     /// </summary>
     static bool CastsNow(Optional optional) =>
         optional.Effect is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
         && LineText.TryGetValue(optional, out var said) && said.Contains("may cast", StringComparison.OrdinalIgnoreCase)
-        && !LaterWords.Any(x => said.Contains(x, StringComparison.OrdinalIgnoreCase));
+        && System.Text.RegularExpressions.Regex.Replace(said, "until (you|they|that player) (exiles?|reveals?)", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is var timed
+        && !LaterWords.Any(x => timed.Contains(x, StringComparison.OrdinalIgnoreCase));
 
     static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during", "suspend cost"];
 

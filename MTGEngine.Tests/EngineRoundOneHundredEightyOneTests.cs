@@ -108,12 +108,8 @@ public sealed class EngineRoundOneHundredEightyOneTests
 
         game.DealDamage(cruelclaw, TargetRef.Of(P1), 3, combat: true);
         Settle(game);
-        Assert.Equal(Zone.Exile, Where(game, giant));
 
-        game.Emit(new PoolEmptied(P0));
-        game.Take(Assert.Single(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == giant), P0);
-        Settle(game);
-
+        // Cast then and there, as the ability resolves.
         Assert.Equal(Zone.Battlefield, Where(game, giant));
         Assert.Equal(Zone.Graveyard, Where(game, discarded));
     }

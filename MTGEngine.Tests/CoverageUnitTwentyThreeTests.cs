@@ -383,10 +383,8 @@ public sealed class CoverageUnitTwentyThreeTests
         var giant = Put(game, Cards.Named("Hill Giant"), P1, Zone.Library);
         var land = Put(game, Cards.Basic("Forest"), P1, Zone.Library);
         game.Emit(new LibraryShuffled(P1, game.P1().Library.Remove(giant).Remove(land).Insert(0, giant).Insert(0, land)));
+        // Cast as the ability resolves, with no time named to cast it later.
         Hit(game, "Bismuth Mindrender");
-        game.Emit(new StepBegan(Step.Main1, P0));
-        game.Emit(new PriorityGiven(P0));
-        game.Take(Assert.Single(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == giant), P0);
         game.ResolveStack();
         // A mana value of 4.
         Assert.Equal((Zone.Battlefield, P0, 16, Zone.Exile), (In(game, giant), game.State.Object(giant).Controller, game.P0().Life, In(game, land)));

@@ -1685,6 +1685,10 @@ public sealed partial class Game
             case PayLife life:
                 actions.Add(new PayCost(life));
                 return true;
+            // "By paying an amount of {e} equal to its mana value".
+            case PayEnergy energy:
+                actions.Add(new PayCost(energy));
+                return true;
             case CompoundCost compound:
                 foreach (var part in compound.Parts)
                     if (!PlanAdditional(part, player, spell, x, ref mana, actions, options))

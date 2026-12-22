@@ -372,7 +372,9 @@ public static class History
                     "IsPutIntoExile" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Exile && about(x.Object, Zone.Exile)),
                     // "If this creature hasn't been exerted this turn".
                     "Exerted" => events.OfType<KeywordActionTaken>().Count(x => x is { Keyword: "Exert", Object: { } exerted } && about(exerted, Zone.Battlefield)),
-                    "Died" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.Object(x.Object)?.Card.IsCreature == true && about(x.Object, Zone.Battlefield)
+                    "Died" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard }
+                        // ("If a land you controlled was put into a graveyard from the battlefield": what it names, creature or not.)
+                        && (state.Object(x.Object)?.Card.IsCreature == true || objectEvent.Subject is ObjectSelector { Filter.Kinds: [{ Value: "Land" or "Artifact" or "Enchantment" or "Permanent" }] }) && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.LeftController ?? state.Object(x.Object).Owner))),
                     "Entered" or "EntersTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.Controller))),

@@ -32,6 +32,27 @@ public static class Filters
         NamesOf(one) is { Count: > 0 } ones && NamesOf(two).Any(x => ones.Contains(x, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>"Spells with the chosen name", "a card named X": whether one of the object's names is <paramref name="name"/>.</summary>
+    /// <summary>
+    /// For a permanent that has left the battlefield, those that left together with it, as they last were: of two attackers
+    /// that die at once, neither was attacking alone.
+    /// </summary>
+    static IEnumerable<GameObject> LeftAlongside(GameState state, GameObject obj)
+    {
+        if (state.Object(obj.Id) is { Zone: Zone.Battlefield })
+            return [];
+        var events = state.ThisTurnEventList.ToList();
+        var at = events.FindLastIndex(x => x is ZoneMoved { From: Zone.Battlefield } moved && moved.Object == obj.Id);
+        if (at < 0)
+            return [];
+        static bool Leaving(GameEvent x) => x is Destroyed or ZoneMoved { From: Zone.Battlefield };
+        var (first, last) = (at, at);
+        while (first > 0 && Leaving(events[first - 1]))
+            first--;
+        while (last < events.Count - 1 && Leaving(events[last + 1]))
+            last++;
+        return events.GetRange(first, last - first + 1).OfType<ZoneMoved>().Where(x => x.Object != obj.Id).Select(x => state.LastKnownOf(x.Object)).Where(x => x is not null);
+    }
+
     public static bool HasName(GameObject obj, string name) =>
         name is not null && NamesOf(obj).Contains(name, StringComparer.OrdinalIgnoreCase);
 
@@ -439,7 +460,8 @@ public static class Filters
                 // "Another target creature attacking the same player or planeswalker": as the ability's source is.
                 "AttackingTheSame" => obj.Attacking && state is not null && source is { } alongside && (state.Object(alongside) is { Zone: Zone.Battlefield } beside ? beside : state.LastKnownOf(alongside)) is { Attacking: true } attacker
                     && Game.AttackTargetOf(state, obj) is { } attacked && attacked == Game.AttackTargetOf(state, attacker),
-                "AttackingAlone" => obj.Attacking && (state is null || !state.Battlefield.Any(x => x.Attacking && x.Id != obj.Id)),
+                "AttackingAlone" => obj.Attacking && (state is null || !state.Battlefield.Concat(LeftAlongside(state, obj)).Any(x => x.Attacking && x.Id != obj.Id)),
+                "BlockingAlone" => obj.Blocking is not null && (state is null || !state.Battlefield.Concat(LeftAlongside(state, obj)).Any(x => x.Blocking is not null && x.Id != obj.Id)),
                 _ => false,
             },
             nameof(ObjectKind) => qualifier.Quality switch

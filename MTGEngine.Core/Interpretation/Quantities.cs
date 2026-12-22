@@ -1309,12 +1309,14 @@ public static class Conditions
                 // "If it's white" about the equipped creature when nothing is equipped: it isn't.
                 if (objects.Count == 0)
                     return aspect.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached } or Reference ? aspect.Negated : null;
+                // "If it was attacking", "if it was tapped", of what has left the battlefield: as it last was there.
+                GameObject AsItWas(GameObject x) => aspect.Tense == "Was" && x.Zone != Zone.Battlefield && state.LastKnownOf(x.Id) is { } then ? then : x;
                 // "For as long as it's face down": the card's own state, read without its characteristics, which may hang on this.
                 if (aspect.Aspects is [{ Value: "FaceDown" or "FaceUp" } face])
                     return objects.All(x => x.FaceDown == (face.Value == "FaceDown")) != aspect.Negated;
                 // "For as long as it remains tapped" (Braided Net): likewise.
                 if (aspect.Aspects is [{ Vocabulary: "TapState" } tapState])
-                    return objects.All(x => x.Tapped == (tapState.Value == "Tapped")) != aspect.Negated;
+                    return objects.All(x => AsItWas(x).Tapped == (tapState.Value == "Tapped")) != aspect.Negated;
                 if (aspect.Aspects is [{ Vocabulary: "ColorRelation", Value: "SameColors" }])
                 {
                     var firstColors = Characteristics.Of(state, objects[0]).Colors;
@@ -1336,9 +1338,9 @@ public static class Conditions
                     // "isn't a creature or vehicle"); words of different kinds all hold ("a basic mountain", "white and untapped").
                     return aspect.Aspects.GroupBy(term => term.Vocabulary is "CardType" or "CreatureType" ? "Type" : term.Vocabulary ?? term.Value).All(alike => alike.Any(term => term.Vocabulary switch
                     {
-                        "TapState" => term.Value == "Tapped" ? obj.Tapped : !obj.Tapped,
+                        "TapState" => term.Value == "Tapped" ? AsItWas(obj).Tapped : !AsItWas(obj).Tapped,
                         // Attacking, blocking, blocked, unblocked, attacking alone: read as a description's qualifier is.
-                        "CombatState" => Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
+                        "CombatState" => Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), AsItWas(obj), traits, ctx.Source, state),
                         nameof(ChosenCharacteristic) => Choices.Matches(term.Value, ctx.Source is { } ch ? state.Object(ch) : null, obj, traits) == true,
                         _ => Filters.KindMatches(term, obj, traits, state) || Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
                     }));
