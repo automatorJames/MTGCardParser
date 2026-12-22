@@ -45,7 +45,6 @@ Sword of Hearth and Home	whenever equipped creature deals combat damage to a pla
 Aven Courier	whenever this creature attacks, choose a counter on a permanent you control. put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it.
 Vazi, Keen Negotiator	whenever an opponent casts a spell or activates an ability, if mana from a treasure was spent to cast it or activate it, put a +1/+1 counter on target creature, then draw a card.
 Megatron, Tyrant // Megatron, Destructive Force	whenever megatron attacks, you may sacrifice another artifact. when you do, megatron deals damage equal to the sacrificed artifact's mana value to target creature. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature's controller and you convert megatron.
-Uugguu, the Omniplasm	whenever another nontoken ooze creature you control dies, create two tokens that are copies of that creature, except they're 2/2 and they aren't legendary.
 Marvo, Deep Operative	whenever marvo attacks, clash with defending player. (each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. a player wins if their card had a greater mana value.)
 Marvo, Deep Operative	whenever you win a clash, draw a card. then you may cast a spell from your hand with mana value 8 or less without paying its mana cost.
 Iron Mastiff	whenever this creature attacks, roll a d20 for each player being attacked and ignore all but the highest roll.
@@ -99,6 +98,7 @@ Ghost Ark	repair barge — whenever this vehicle becomes crewed, each artifact c
 Battlemage's Bracers	whenever an ability of equipped creature is activated, if it isn't a mana ability, you may pay {1}. if you do, copy that ability. you may choose new targets for the copy.
 Rasaad yn Bashir	whenever {this} attacks, if you have the initiative, double the toughness of each creature you control until end of turn.
 Lady Loki, Agent of Chaos	whenever you cast your first instant, sorcery, or villain spell each turn, exile it, then exile cards from the top of your library until you exile a nonland card. lady loki deals damage to each opponent equal to the difference between that spell's mana value and that nonland card's mana value. you may cast that card without paying its mana cost.
+Doors of Durin	whenever you attack, scry 2, then you may reveal the top card of your library. if a creature card is revealed this way, put it onto the battlefield tapped and attacking. until your next turn, it gains trample if you control a dwarf and hexproof if you control an elf.
 The Foretold Soldier	whenever this creature deals damage, exile it face down. it becomes foretold.
 Silumgar Scavenger	whenever another creature you control dies, put a +1/+1 counter on this creature. it gains haste until end of turn if it exploited that creature.
 Struggle for Project Purity	• enclave — whenever a player attacks you with one or more creatures, that player gets twice that many rad counters.

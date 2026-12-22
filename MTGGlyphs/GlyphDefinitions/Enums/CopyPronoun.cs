@@ -5,5 +5,7 @@ public enum CopyPronoun
 {
     It,
     He,
-    She
+    She,
+    [RegexPattern("the token")]
+    TheToken
 }

@@ -274,6 +274,18 @@ public sealed class CorpusLowering
         // "If it was a creature": as it last was (PastTenseKind).
         abilities = PastTenseKind.Restore(abilities, line.SourceText.FormattedText);
         abilities = TokenAbilities.Restore(abilities, line.SourceText.FormattedText);
+        // "Except they're 3/3 dragon creatures in addition to their other types, and they have flying":
+        // even when parsed as separate steps, both changes belong to the tokens' copiable values.
+        if (line.SourceText.FormattedText.Contains("except they're", StringComparison.OrdinalIgnoreCase)
+            && line.SourceText.FormattedText.Contains("and they have", StringComparison.OrdinalIgnoreCase))
+            abilities = abilities.Select(a => (Ability)SelfReferenceRepair.Rewrite(a, node =>
+                node is Sequence { Steps: [
+                    CreateTokens { Token: TokenCopy { Exceptions: null } copy } create,
+                    Animate { Objects: ObjectSelector { Quantifier: Quantifier.Those }, InAddition: true, Duration: null } animate,
+                    Pump { Objects: Self, Keywords.Count: > 0, Duration: null } pump] }
+                    ? create with { Token = copy with { Exceptions = [animate with { Objects = new Reference(null, "it") },
+                        pump with { Objects = new Reference(null, "it") }] } }
+                    : node)).ToList();
         // "A token with '… . If you can't, …'": the quote's later sentences go on the token's ability (TokenAbilities.RestoreTail).
         abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).

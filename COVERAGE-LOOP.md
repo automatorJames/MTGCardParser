@@ -12,11 +12,15 @@ described below.
 
 - **Goal (user, 2026-12-21): 100% of cards executable, excluding the excluded cards.** The playtest/bugfix loop
   (`PLAYTEST-LOOP.md`) is paused at round 1046 until this is done.
-- **State on 2026-12-21:** 31,938 cards in the corpus. 30,788 are executable (96.4%); 61,266 lines, of which 59,981
-  are closed. 1,150 cards are still blocked:
-  - **144 are excluded** (see below);
-  - **1,006 are to do,** with 1,117 blocked lines. 898 of these cards have a single blocked line.
-- Ten serial units have landed since the coverage playbook was introduced (regression net checkpoint due now).
+- **State on 2026-12-21** with 31,938 cards and 61,266 lines. The interpreter can execute 30,780 cards (96.4%)
+  and 59,968 lines. Lowering marks 30,791 cards and 59,984 lines engine-closed. Use the interpreter for progress.
+  Of 1,158 blocked cards, **148 are excluded** and **1,010 are to do**, with 1,126 blocked lines.
+  913 of these cards have a single blocked line.
+- Eleven serial units have landed. The unit 10 checkpoint against r1040 found a regression on Maestros Confluence
+  that unit 11 fixed. The next checkpoint is unit 20. Compare against `*-coverage10.txt` in lower-r15 and the
+  repeatable-mode rechecks in `*coverage11-repeat.txt`. The ability check still has 14 amount differences and one
+  skip. Narset of the Ancient Way's forced discard trigger now does nothing without a discarded card. The round
+  1041 test covers an actual discard. Both casting policies still skip Skull Storm and have zero amount differences.
 - The big families were taken by earlier waves. What's left is mostly one-off lines. Expect hand-written overrides and
   small glyphs, plus an engine feature now and then.
 
@@ -58,8 +62,12 @@ C=ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll
   cp $L/rules.jsonl /tmp/rules-before.jsonl
   dotnet $C lower $L every > $L/lower-log.txt 2>&1; grep -E "^Cards:|^Lines:" $L/lower-log.txt; grep -c Exception $L/lower-log.txt
   $PY tools/coverage/rdiff.py /tmp/rules-before.jsonl $L/rules.jsonl     # gained / lost / changed
+  dotnet $C interpret $L/rules.jsonl $L > $L/interpret-log.txt
+  head -2 $L/interpret-report.txt
   ```
-  `lost` must be empty. Read the new IR of every `changed` card.
+  `lost` must be empty. Read the new IR of every gained or changed card. Run `interpret` after each lower to refresh
+  `blockers.txt` and `closed-blockers.tsv`. The latter adds lines that lowered but the interpreter cannot execute
+  to the to-do list. Without a fresh report, the script warns and lists only lowering blockers.
 - **To-do list:** `$PY tools/coverage/todo.py $L/rules.jsonl tools/coverage/waveN` writes `waveN-{A,B,C}.tsv` (A
   timing and activated, B "whenever", C statics, spells and the rest). `tools/coverage/wave5-*.tsv` is the current list.
 - **What blocks a card:** `grep "^Card Name" $L/blockers.txt`, or `$PY tools/coverage/showcard.py "Card Name"`.
@@ -119,8 +127,8 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `dotnet test MTGEngine.Tests -c Debug` (about a minute; 7,336 at the last commit) before each commit, and
-     `dotnet test MTGRulesIR.Tests -c Debug` (about 2.5 minutes; 199) when `MTGRulesIR` changed.
+   - Run `dotnet test MTGEngine.Tests -c Debug` (about a minute; 7,338 at the last commit) before each commit, and
+     `dotnet test MTGRulesIR.Tests -c Debug` (about 2.5 minutes, 203) when `MTGRulesIR` changed.
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.
 5. Publish the duel service: `& ./MTGDuel.Server/Service/publish.ps1` in PowerShell (it serves on localhost:5385).

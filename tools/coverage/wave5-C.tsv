@@ -1,4 +1,3 @@
-Demonic Attorney	each player antes the top card of their library.
 Last Night Together	choose two target creatures. untap them. put two +1/+1 counters on each of them. they gain vigilance, indestructible, and haste until end of turn. after this main phase, there is an additional combat phase. only the chosen creatures can attack during that combat phase.
 The Master, Formed Anew	you may have the master enter as a copy of a creature card in exile with a takeover counter on it.
 Everybody Lives!	all creatures gain hexproof and indestructible until end of turn. players gain hexproof until end of turn. players can't lose life this turn and players can't lose the game or win the game this turn.
@@ -26,6 +25,7 @@ Pyretic Hunter	this creature enters with x +1/+1 counters on it, where x is the 
 Henzie "Toolbox" Torre	each creature spell you cast with mana value 4 or greater has blitz. the blitz cost is equal to its mana cost. (you may choose to cast that spell for its blitz cost. if you do, it gains haste and "when this creature dies, draw a card." sacrifice it at the beginning of the next end step.)
 Seeker of Slaanesh	allure of slaanesh — each opponent must attack with at least one creature each combat if able.
 Bewitching Leechcraft	enchanted creature has "if this creature would untap during your untap step, remove a +1/+1 counter from it instead. if you do, untap it." (otherwise, it doesn't untap.)
+Jeska, Thrice Reborn	partner
 Long List of the Ents	i, ii, iii, iv, v, vi — note a creature type that hasn't been noted for this saga. when you next cast a creature spell of that type this turn, that creature enters with an additional +1/+1 counter on it.
 Cyber Conversion	turn target creature face down. it's a 2/2 cyberman artifact creature.
 Scion of Draco	each creature you control has vigilance if it's white, hexproof if it's blue, lifelink if it's black, first strike if it's red, and trample if it's green.
@@ -36,6 +36,7 @@ Emrakul, the World Anew	flying, protection from spells and from permanents that 
 Emrakul, the World Anew	madness—pay six {c}.
 Galea, Kindler of Hope	you may cast aura and equipment spells from the top of your library. when you cast an equipment spell this way, it gains "when this equipment enters, attach it to target creature you control."
 Raul, Trouble Shooter	once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn.
+Wire Surgeons	each artifact creature card in your graveyard has encore. its encore cost is equal to its mana cost. (exile it and pay its mana cost: for each opponent, create a token copy that attacks that opponent this turn if able. they gain haste. sacrifice them at the beginning of the next end step. activate only as a sorcery.)
 Swift Reconfiguration	enchanted permanent is a vehicle artifact with crew 5 and it loses all other card types. (it's not a creature unless it's crewed.)
 The Muckslinger Gang	each other creature you control gets +3/+3 as long as it's not attacking or blocking.
 The Muckslinger Gang	creature spells you control and creature cards you own in any zone other than the battlefield or the stack get +3/+3.
@@ -45,6 +46,7 @@ Genku, Future Shaper	• 2/2 white fox with vigilance.
 Genku, Future Shaper	• 1/2 blue moonfolk with flying.
 Genku, Future Shaper	• 1/1 black rat with lifelink.
 The Five Doctors	search your library and/or graveyard for up to five doctor cards, reveal them, and put them into your hand. if you search your library this way, shuffle. if this spell was kicked, put those cards onto the battlefield instead of putting them into your hand.
+Calibrated Blast	reveal cards from the top of your library until you reveal a nonland card. put the revealed cards on the bottom of your library in a random order. when you reveal a nonland card this way, {this} deals damage equal to that card's mana value to any target.
 Whimsy	play x random fast effects.
 Bloatfly Swarm	if damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way.
 In the Pale Moonlight	iii — you may sacrifice an artifact or creature. if you do, create two 2/2 black romulan creature tokens.
@@ -166,6 +168,7 @@ Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature 
 Sigurd, Jarl of Ravensthorpe	boast — {1}: put a lore counter on target saga you control or remove one from it. (activate only if this creature attacked this turn and only once each turn.)
 Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one +1/+1 counters are put on it instead.
 Fractured Identity	exile target nonland permanent. each player other than its controller creates a token that's a copy of it.
+Auton Soldier	you may have this creature enter as a copy of any creature on the battlefield, except it isn't legendary, is an artifact in addition to its other types, and has myriad. (whenever it attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. exile the tokens at end of combat.)
 Granny's Payback	you gain life equal to your age.
 The Master, Multiplied	triggered abilities you control can't cause you to sacrifice or exile creature tokens you control.
 Foray of Orcs	amass orcs 2. when you do, {this} deals x damage to target creature an opponent controls, where x is the amassed army's power. (to amass orcs 2, put two +1/+1 counters on an army you control. it's also an orc. if you don't control an army, create a 0/0 black orc army creature token first.)
@@ -195,7 +198,6 @@ Vault 13: Dweller's Journey	iii — return two cards exiled with this saga to th
 Banon, the Returners' Leader	pray — once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.
 Tale of Katara and Toph	creatures you control have "whenever this creature becomes tapped for the first time during each of your turns, put a +1/+1 counter on it."
 Wheel of Potential	each player may exile their hand and draw a number of cards equal to the amount of {e} paid this way. if seven or more {e} was paid this way, you may play cards you own exiled this way until the end of your next turn.
-Irenicus's Vile Duplication	create a token that's a copy of target creature you control, except the token has flying and it isn't legendary.
 Me, the Immortal	counters remain on me as it moves to any zone other than a player's hand or library.
 Gale's Redirection	exile target spell, then roll a d20 and add that spell's mana value.
 Bigger on the Inside	enchanted permanent has "{t}: target player adds two mana of any one color. the next spell they cast this turn has cascade." (when they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. they may cast it without paying its mana cost. they put the exiled cards on the bottom in a random order.)
@@ -208,6 +210,7 @@ Dune Chanter	lands you control and land cards you own that aren't on the battlef
 Sailors' Bane	this spell costs {1} less to cast for each card you own in exile and in your graveyard that's an instant card, a sorcery card, or a card that has an adventure.
 Hellish Rebuke	until end of turn, permanents your opponents control gain "when this permanent deals damage to the player who cast {this}, sacrifice this permanent. you lose 2 life."
 Sorcerous Squall	target opponent mills nine cards, then you may cast an instant or sorcery spell from that player's graveyard without paying its mana cost. if that spell would be put into a graveyard, exile it instead.
+Volo, Itinerant Scholar	choose a background
 Gorm the Great	gorm must be blocked if able, and gorm must be blocked by two or more creatures if able.
 Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target creature gains "if this creature would deal combat damage to a player, prevent that damage. this creature's controller and that player each draw half that many cards, rounded down."
 Display of Power	copy any number of target instant and/or sorcery spells. you may choose new targets for the copies.
@@ -237,10 +240,12 @@ Wrath of the Skies	you get x {e} (energy counters), then you may pay any amount 
 Sculpted Sunburst	choose a creature you control, then each opponent chooses a creature they control with equal or lesser power. if you chose a creature this way, exile each creature not chosen by any player this way.
 Parapet Thrasher	• this creature deals 4 damage to each other opponent.
 Druidic Ritual	you may mill three cards. then return up to one creature card and up to one land card from your graveyard to your hand. (to mill a card, put the top card of your library into your graveyard.)
+Akroma, Vision of Ixidor	partner
 Call from the Grave	put a random creature from a random graveyard into play under your control. {this} deals to you an amount of damage equal to that creature's casting cost.
 Serra's Emissary	you and creatures you control have protection from the chosen card type.
 Suppression Ray // Orderly Plaza	tap all creatures target player controls. you may pay any amount of {e}. if you do, choose up to that many creatures tapped this way. put a stun counter on each of them. (if a permanent with a stun counter would become untapped, remove one from it instead.)
 An Unearthly Child	i, ii, iii — reveal cards from the top of your library until you reveal a doctor card, a card with doctor's companion, or a vehicle card. put that card into your hand and the rest on the bottom of your library in a random order.
+Aether Refinery	if you would get one or more {e} (energy counters), you get twice that many {e} instead.
 New Blood	gain control of target creature. change the text of that creature by replacing all instances of one creature type with vampire.
 Mari, the Killing Quill	assassins, mercenaries, and rogues you control have deathtouch and "whenever this creature deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. if you do, draw a card and create two treasure tokens."
 Unexplained Absence	for each player, exile up to one target nonland permanent that player controls. for each permanent exiled this way, its controller cloaks the top card of their library. (to cloak a card, put it onto the battlefield face down as a 2/2 creature with ward {2}. turn it face up any time for its mana cost if it's a creature card.)
@@ -258,6 +263,7 @@ Aether Spike	choose target spell. you get {e}{e} (two energy counters), then you
 Richard Garfield, Ph.D.	you may play cards as though they were other cards of your choice with the same mana cost. you can't choose the same card twice. (mana cost includes color.)
 Lumbering Megasloth	this spell costs {1} less to cast for each counter among players and permanents.
 Rejoin the Fight	mill three cards. then starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen. return each card chosen this way to the battlefield under your control.
+Case of the Lost Witness	solved — you may look at the top card of your library any time and you may play lands and cast spells from the top of your library.
 Vault 21: House Gambit	iii — reveal up to five nonland cards from your hand. for each of those cards that has the same mana value as another card revealed this way, create a treasure token.
 Prisoner's Dilemma	each opponent secretly chooses silence or snitch, then the choices are revealed. if each opponent chose silence, {this} deals 4 damage to each of them. if each opponent chose snitch, {this} deals 8 damage to each of them. otherwise, {this} deals 12 damage to each opponent who chose silence.
 Tegwyll's Scouring	you may cast this spell as though it had flash by tapping three untapped creatures you control with flying in addition to paying its other costs.
@@ -359,6 +365,7 @@ Galactus, Devourer of Worlds	insatiable hunger — galactus attacks an opponent 
 Aetheric Amplifier	• double the number of each kind of counter you have.
 Jared Carthalion, True Heir	if damage would be dealt to jared carthalion while you're the monarch, prevent that damage and put that many +1/+1 counters on it.
 Grenzo's Rebuttal	create a 4/4 red ogre creature token. starting with you, each player chooses an artifact, a creature, and a land from among the permanents controlled by the player to their left. destroy each permanent chosen this way.
+Abstruse Appropriation	exile target nonland permanent. you may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.
 Gavi, Nest Warden	you may pay {0} rather than pay the cycling cost of the first card you cycle each turn.
 Helbrute	sarcophagus — you may cast this card from your graveyard by exiling another creature card from your graveyard in addition to paying its other costs.
 Astral Confrontation	this spell costs {1} less to cast for each opponent you're attacking.
@@ -435,6 +442,7 @@ Teferi's Talent	enchanted planeswalker has "[−12]: you get an emblem with 'you
 Become the Pilot	enchanted creature gets +2/+2 and can't be blocked unless it's attacking its owner or a permanent its owner controls.
 Callidus Assassin	polymorphine — you may have this creature enter tapped as a copy of any creature on the battlefield, except it has "when this creature enters, destroy up to one other target creature with the same name as this creature."
 Reed Richards, Smartest Man	the first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead.
+Izzet Generatorium	if you would get one or more {e} (energy counters), you get that many plus one {e} instead.
 Fisher's Talent	if you would create a fish token, create a 3/3 blue shark creature token instead.
 Fisher's Talent	if you would create a shark token, create an 8/8 blue octopus creature token instead.
 Break the Ice	destroy target land that is snow or could produce {c}.

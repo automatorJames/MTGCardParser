@@ -142,9 +142,10 @@ public static class Modal
     /// A mode chosen once more ("you may choose the same mode more than once"): the same effect as nodes of its own, its
     /// bindings renamed and its unnamed targets named, so that each time it's chosen it has targets of its own.
     /// </summary>
-    public static Mode Again(Mode mode, int time)
+    public static Mode Again(Mode mode, int time, int modeNumber = 1)
     {
-        var prefix = $"#again{time}.";
+        // "You may choose the same mode more than once": each occurrence is its own #m group for ChooseTargetsFor.
+        var prefix = $"#m{modeNumber}again{time}.";
         var unnamed = 0;
         return (Mode)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(mode, node => node switch
         {

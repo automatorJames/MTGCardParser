@@ -9,6 +9,17 @@ public sealed partial class Lowerer
 {
     void RegisterRoundTwentyFour()
     {
+        // "Except they're 3/3 dragon creatures in addition to their other types, and they have flying".
+        Rule<G.CopyKeywordTail>((g, ctx) =>
+        {
+            List<IrNode> other = [];
+            var keywords = KeywordsOf(g.Keywords, ctx, other);
+            return other.Count == 0 && keywords.Count > 0 ? new Pump(new Reference(null, "it"), Keywords: keywords)
+                : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CopyKeywordTail));
+        });
+        // "Except the token has flying and it isn't legendary", "except they're 2/2 and they aren't legendary".
+        Rule<G.CopyNotLegendaryTail>((g, ctx) =>
+            new BecomesAspect(new Reference(null, "it"), [new Term(nameof(G.Supertype.Legendary), nameof(G.Supertype))], Negated: true));
         // "Except it's not legendary and it's a 2/2 black zombie in addition to its other colors and types", "except
         // it's 1/1 and it's a nightmare in addition to its other types": both changes (the copy's exceptions take the
         // steps apart).

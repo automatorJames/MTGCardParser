@@ -6,16 +6,23 @@ Writes <out-prefix>-A.tsv (timing: "when", "at the beginning", "as ... enters", 
 "card<TAB>blocked line", and prints the counts. A card is left off when every blocked line it has is excluded:
 Commander or more-than-two-player rules (the game is always two-player), Planechase, draft-matters. The 17 pinned
 exception cards (ante, dexterity, subgame, contraptions, data gaps; HANDOFF.md "Intentional exceptions") are
-matched by the same pattern or listed in PINNED.
+listed in PINNED. Run interpret after lower to include closed lines the interpreter rejects.
 """
 import collections, json, re, sys
+from pathlib import Path
 
 SKIP = re.compile(r"commander|command zone|lieutenant|other than (you|defending player)|join forces|will of the|council's dilemma|"
                   r"tempting offer|player to your (right|left)|\bplaneswalk\b|planar|chaos ensues|\bdraft|assist \(|each other player|"
                   r"attacks? a player other|player of your choice other|each opponent attacking|attacking that player|friend or foe|"
                   r"\bfriends?\b|\bfoes?\b|undercover|\bante\b", re.I)
-PINNED = {"Chaos Orb", "Falling Star", "Shahrazad", "Steamflogger Boss", "Apocalypse Chime", "City in a Bottle",
-          "Golgothian Sylex", "Mysterious Tome"}
+PINNED = {"Amulet of Quoz", "Bronze Tablet", "Contract from Below", "Darkpact", "Demonic Attorney", "Jeweled Bird",
+          "Rebirth", "Tempest Efreet", "Timmerian Fiends", "Chaos Orb", "Falling Star", "Shahrazad", "Steamflogger Boss",
+          "Apocalypse Chime", "City in a Bottle", "Golgothian Sylex", "Mysterious Tome"}
+
+
+def included(text):
+    # Myriad is supported. Its reminder names other opponents, even in otherwise two-player text.
+    return not SKIP.search(text.partition(" (whenever it attacks, for each opponent other than defending player,")[0])
 
 
 def theme(text):
@@ -32,16 +39,27 @@ def theme(text):
 def main(rules, prefix):
     out = collections.defaultdict(list)
     excluded = 0
+    extra = collections.defaultdict(list)
+    report = Path(rules).with_name("closed-blockers.tsv")
+    if report.exists() and report.stat().st_mtime_ns >= Path(rules).stat().st_mtime_ns:
+        for row in report.read_text(encoding="utf-8-sig").splitlines():
+            name, text = row.split("\t", 1)
+            extra[name].append(text)
+    else:
+        print("Run interpret to refresh closed-blockers.tsv. Listing lowering blockers only.", file=sys.stderr)
     for raw in open(rules, encoding="utf-8"):
         card = json.loads(raw)
-        if card.get("EngineClosed"):
+        if card.get("EngineClosed") and card["Name"] not in extra:
             continue
-        if card["Name"] in PINNED:
+        if card["Name"].split(" // ", 1)[0] in PINNED:
             excluded += 1
             continue
         faces = [card["Lines"]] + ([card["Back"]["Lines"]] if card.get("Back") else [])
         blocked = [line["Text"] for lines in faces for line in lines if not line.get("EngineClosed")]
-        todo = [t for t in blocked if not SKIP.search(t)]
+        todo = [t for t in blocked if included(t)]
+        # An unsupported "partner" does not put a Commander-only card back on the list.
+        if todo or not blocked:
+            todo.extend(t for t in extra.get(card["Name"], []) if included(t))
         if not todo:
             excluded += 1
             continue

@@ -41,6 +41,9 @@ public sealed partial class Lowerer
             if (g.With is not null)
                 TokenAbilitiesOf([Lower(g.With, ctx)], keywords);
             var types = g.Types is null ? null : Terms(g.Types.Items, ctx, other);
+            // "Except they're 3/3 dragon creatures in addition to their other types".
+            if (g.Creatures)
+                (types ??= []).Add(nameof(G.CardType.Creature));
             var subtypes = g.Subtypes is null ? null : Terms(g.Subtypes.Items, ctx, other);
             var colors = Terms(g.Colors, ctx, other);
             return other.Count > 0 || g.NoManaCost

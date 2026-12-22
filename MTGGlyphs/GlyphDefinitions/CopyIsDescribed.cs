@@ -6,7 +6,7 @@
 [Dependent]
 public class CopyIsDescribed : Glyph
 {
-    public override Nib[] Nibs => [Prop(Article), Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), Prop(With), Prop(Additional), Prop(NoManaCost)];
+    public override Nib[] Nibs => [Prop(Article), Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), Prop(Creatures), Prop(With), Prop(Additional), Prop(NoManaCost)];
 
     public CopyArticle Article { get; set; }
     [Optional]
@@ -19,6 +19,8 @@ public class CopyIsDescribed : Glyph
     [Optional]
     [JoinedBy(Joiner.Space)]
     public CompoundOf<CardType> Types { get; set; }
+    [RegexPattern("creatures")]
+    public bool Creatures { get; set; }
     [Optional]
     public OneOf<WithKeywords, WithKeywordAbility> With { get; set; }
     [Optional]

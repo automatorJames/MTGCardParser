@@ -22,6 +22,9 @@ public sealed class InterpretReport
     /// <summary>Every card that isn't executable, with every node kind blocking it: the input for clustering the tail by mechanism (<c>tools/blocker_clusters.py</c>).</summary>
     public List<(string Card, IReadOnlyList<string> Blockers)> Blocked { get; } = [];
 
+    /// <summary>Blockers invisible to a scan of EngineClosed flags in rules.jsonl.</summary>
+    public List<(string Card, string Text)> ClosedBlockers { get; } = [];
+
     /// <summary>
     /// What keeps the engine from running <paramref name="card"/>, by kind; none when it runs. The same judgment as the
     /// report's executable count, for anything choosing cards to play (the duel server's deck check).
@@ -59,6 +62,8 @@ public sealed class InterpretReport
             else
             {
                 allExecutable = false;
+                if (line.EngineClosed)
+                    ClosedBlockers.Add((card.Name, line.Text));
                 foreach (var kind in line.EngineClosed ? unsupported : unsupported.Count == 0 ? ["(not engine-closed)"] : unsupported)
                 {
                     cardBlockers.Add(kind);
@@ -76,6 +81,8 @@ public sealed class InterpretReport
         {
             var cleaved = card.Cleaved is null ? ["Keyword.Cleave"]
                 : card.Cleaved.Lines.SelectMany(l => l.EngineClosed ? LineBlockers(card.Cleaved, l, permanent: false) : ["Keyword.Cleave"]).Distinct().ToList();
+            if (cleaved.Count > 0)
+                ClosedBlockers.Add((card.Name, "Keyword.Cleave"));
             foreach (var kind in cleaved)
             {
                 allExecutable = false;
@@ -93,6 +100,7 @@ public sealed class InterpretReport
         {
             allExecutable = false;
             cardBlockers.Add(faces);
+            ClosedBlockers.Add((card.Name, faces));
             if (faces == Listing)
                 listed.Add(card.Back?.Name ?? card.Name);
             var (count, example) = _blockers.GetValueOrDefault(faces);

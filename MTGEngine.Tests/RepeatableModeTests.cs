@@ -12,7 +12,7 @@ public sealed class RepeatableModeTests
         {
             ChooseNumber ask => new DecisionResponse(Number: ask.Max),
             ChooseOne { Modes: not null } ask => DecisionResponse.Choose(ask.Options.FindIndex(text => text.Contains(fragment, StringComparison.OrdinalIgnoreCase))),
-            ChooseTargets ask => DecisionResponse.Of([ask.Candidates[_target++ % 2]]),
+            ChooseTargets ask => DecisionResponse.Of([ask.Candidates[_target++ % Math.Min(2, ask.Candidates.Count)]]),
             _ => DecisionResponse.Pass
         };
     }
@@ -47,6 +47,28 @@ public sealed class RepeatableModeTests
         var game = Cast("Unite the Coalition", "draws a card", (Color.White, 3), (Color.Blue, 1), (Color.Black, 1), (Color.Red, 1), (Color.Green, 1));
         Assert.Equal(3, game.P0().Hand.Count);
         Assert.Equal(2, game.P1().Hand.Count);
+    }
+
+    [Fact]
+    public void MaestrosCanTargetTheSameGraveyardCardForAllThreeChoices()
+    {
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Island"), 20)),
+            Cards.DeckOf("B", (Cards.Basic("Forest"), 20)), new Pick("monocolored"), handSize: 0);
+        game.Emit(new StepBegan(Step.Main1, You));
+        var bolt = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(bolt, Cards.Named("Lightning Bolt"), You, You, Zone.Hand)));
+        game.MoveToZone(bolt, Zone.Graveyard, You);
+        var spell = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(spell, Cards.Named("Maestros Confluence"), You, You, Zone.Hand)));
+        foreach (var color in new[] { Color.Blue, Color.Black, Color.Red })
+            game.Emit(new ManaAdded(You, color, 2));
+
+        game.Take(Assert.Single(game.LegalActions(You).OfType<CastSpell>(), a => a.Card == spell), You);
+        var targets = Assert.Single(game.State.Stack).Targets;
+        Assert.Equal(3, targets.Count);
+        Assert.All(targets, target => Assert.Equal(bolt, target.Object));
+        game.ResolveStack();
+        Assert.Equal(bolt, Assert.Single(game.P0().Hand));
     }
 
     [Fact]

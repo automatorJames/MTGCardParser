@@ -1755,7 +1755,7 @@ public sealed partial class Game
         var options = modal.Texts is { } printed && printed.Count == modal.Modes.Count ? printed : modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
         // "You may choose the same mode more than once": resolve in printed order with independent targets per choice.
         List<Effect> RepeatedSteps(List<int> picks) => picks.Order().GroupBy(m => m)
-            .SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1).Effect)).ToList();
+            .SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1, m + 1).Effect)).ToList();
 
         // "Choose up to five {p} worth of modes. You may choose the same mode more than once": modes while the pawprints
         // last, done in the order printed, one chosen again done again with targets of its own.
@@ -3261,8 +3261,7 @@ public sealed partial class Game
             }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can unless the spell says "any other target" (Arc Trail).
             var mode = ModeOf(each);
-            var otherModes = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") != mode).SelectMany(c => c.Value).ToHashSet();
-            var taken = targets.Where(t => !otherModes.Contains(t)).ToHashSet();
+            var taken = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") == mode).SelectMany(c => c.Value).ToHashSet();
             var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer && slot.Selector is not ObjectSelector { Other: true } || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
             // Flagbearer rule: while an opponent is choosing targets for a spell or ability they control, they must choose at least one Flagbearer if able.
             if (flagbearers && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } chosenFlag && chosenFlag.Controller != judge && Characteristics.Of(State, chosenFlag).Cant("MustBeTargetedByOpponentsIfAble")))

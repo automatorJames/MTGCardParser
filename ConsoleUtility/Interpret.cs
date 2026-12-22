@@ -22,6 +22,7 @@ static class Interpret
         File.WriteAllText(Path.Combine(dir, "interpret-report.txt"), text);
         // Every non-executable card with all its blockers, tab-separated, for tools/blocker_clusters.py.
         File.WriteAllLines(Path.Combine(dir, "blockers.txt"), report.Blocked.Select(x => string.Join('\t', [x.Card, .. x.Blockers])));
+        File.WriteAllLines(Path.Combine(dir, "closed-blockers.tsv"), report.ClosedBlockers.Select(x => $"{x.Card}\t{x.Text}"));
         Console.WriteLine(text);
     }
 
