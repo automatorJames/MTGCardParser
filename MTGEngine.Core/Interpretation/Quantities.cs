@@ -567,6 +567,10 @@ public static class Quantities
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:
                 return ctx.X;
+            // "The number of cards that were put into your graveyard from your hand or library this turn".
+            case Special { Kind: "CardsPutIntoYourGraveyardFromHandOrLibraryThisTurn" }:
+                return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { To: Zone.Graveyard, From: Zone.Hand or Zone.Library }
+                    && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object))?.Owner == ctx.Controller);
             // "Each spell you've cast this turn from anywhere other than your hand": each casting, by where that one was from (a
             // spell cast from hand and then by its flashback counts once).
             case Special { Kind: "SpellsCastFromElsewhereThisTurn" }:

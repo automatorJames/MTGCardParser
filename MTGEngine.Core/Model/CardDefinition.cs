@@ -216,7 +216,8 @@ public sealed record CardDefinition(
 
         return new CardDefinition(
             name,
-            ManaCost.Free,
+            // "Create a lord of the pit token. (it's a {4}{b}{b}{b} 7/7 demon creature …)": most tokens have none.
+            spec.ManaCost is null ? ManaCost.Free : ManaCost.Parse(spec.ManaCost),
             // "Create Marit Lage, a legendary 20/20 black avatar creature token."
             spec.Legendary ? ["Legendary"] : ImmutableHashSet<string>.Empty,
             types.Count == 0 && spec.Predefined is not null ? PredefinedTypes(spec.Predefined) : types,

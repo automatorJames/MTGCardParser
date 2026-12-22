@@ -123,7 +123,6 @@ Enchanter's Bane	at the beginning of your end step, target enchantment deals dam
 Selenia, the Cursed Heart	when selenia dies, create a legendary black aura curse enchantment token named selenia's curse attached to target opponent. the token has enchant player and "if enchanted player would lose life, they lose twice that much life instead."
 Ore-Rich Stalactite // Cosmium Catalyst	craft with four or more red instant and/or sorcery cards {3}{r}{r} ({3}{r}{r}, exile this artifact, exile the four or more from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Ore-Rich Stalactite // Cosmium Catalyst	{1}{r}, {t}: choose an exiled card used to craft this artifact at random. you may cast that card without paying its mana cost.
-Thomil, the Destroyer	[−5]: create a lord of the pit token. (it's a {4}{b}{b}{b} 7/7 demon creature with flying, trample, and "at the beginning of your upkeep, sacrifice another creature. if you can't, this token deals 7 damage to you.")
 Lydari Elephant	as {this} enters, choose two numbers from 3 to 7 at random. {this}'s power is equal to the first number chosen and its toughness equal to the second number chosen.
 Prismatic Dragon	{2}: {this} becomes a random color permanently.
 Sanctuary Blade	as this equipment becomes attached to a creature, choose a color.
@@ -141,14 +140,12 @@ Lydari Druid	when {this} enters, for each land on the battlefield, choose a basi
 Apple of Eden, Isu Relic	{t}, pay 4 life, sacrifice apple of eden: look at target opponent's hand and exile those cards face down. you may play those cards this turn, and mana of any type can be spent to cast them. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card. at the beginning of the next end step, return the exiled cards to their owner's hand. activate only as a sorcery.
 Lucius the Eternal	armour of shrieking souls — when {this} dies, exile it and choose target creature an opponent controls. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner's control.
 Oracle of the Alpha	when {this} enters the battlefield, conjure the power nine into your library, then shuffle.
-Nivea, Beloved Battlemage	{5}{w}{w}{w}, sacrifice nivea: create an akroma, angel of wrath token. (she's a {5}{w}{w}{w} legendary 6/6 angel creature with flying, first strike, vigilance, trample, haste, and protection from black and from red.)
 The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to twice the number of auras you control. for each aura attached to you, attach it to an opponent of your choice.
 Kosei, Penitent Warlord	as long as kosei is enchanted, equipped, and has a counter on it, kosei has "whenever kosei deals combat damage to an opponent, you draw that many cards and kosei deals that much damage to each other opponent."
 Slippery Bogbonder	when this creature enters, put a hexproof counter on target creature. then move any number of counters from among creatures you control onto that creature.
 Senu, Keen-Eyed Protector	when a legendary creature you control attacks and isn't blocked, if this card is exiled, put it onto the battlefield attacking.
 Chandra, Legacy of Fire	[0]: remove a loyalty counter from each of any number of permanents you control. exile that many cards from the top of your library. you may play them this turn.
 Communal Brewing	when this enchantment enters, any number of target opponents each draw a card. put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.
-Dr. Eggman	at the beginning of your end step, draw a card. then each opponent faces a villainous choice — that player discards a card, or you may put a construct, robot, or vehicle card from your hand onto the battlefield.
 The Lady of Otaria	at the beginning of each end step, if a land you controlled was put into a graveyard from the battlefield this turn, reveal the top four cards of your library. you may put any number of dwarf cards from among them into your hand. put the rest on the bottom of your library in a random order.
 Triumph of Saint Katherine	praesidium protectiva — when this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a face-down pile. if you do, shuffle that pile and put it back on top of your library.
 Ozox, the Clattering King	when ozox dies, create jumblebones, a legendary 2/1 black skeleton creature token with "jumblebones can't block" and "when jumblebones leaves the battlefield, return target card named {this} from your graveyard to your hand."
@@ -182,7 +179,6 @@ Vronos, Masked Inquisitor	[−7]: target artifact you control becomes a 9/9 cons
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
 Kimahri, Valiant Guardian	ronso rage — at the beginning of combat on your turn, put a +1/+1 counter on kimahri and tap target creature an opponent controls. then you may have kimahri become a copy of that creature, except its name is {this} and it has vigilance and this ability.
-Great Unclean One	reverberating summons — at the beginning of your end step, each opponent loses 2 life. then for each opponent who has less life than you, create a 1/3 black demon creature token named plaguebearer of nurgle.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.
 Solar Array	{t}: add one mana of any color. when you next cast an artifact spell this turn, that spell gains sunburst. (if it's a creature, it enters with a +1/+1 counter on it for each color of mana spent to cast it. otherwise, it enters with that many charge counters on it.)
 Fisher's Talent	at the beginning of your upkeep, look at the top card of your library. you may reveal it if it's a land card. create a 1/1 blue fish creature token if you revealed it this way. then draw a card.

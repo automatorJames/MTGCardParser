@@ -281,8 +281,9 @@ public sealed record TokenCopy(Selector Of, bool Tapped = false, StatsMod Stats 
 public sealed record ThoseTokens : Token;
 
 /// <summary>A token described in full: its types, subtypes, colors, stats, name, keywords, and the abilities it has beyond keywords.
-/// <paramref name="Blocking"/> is the attacking creature it enters blocking: "a 1/1 token that's blocking that creature".</summary>
-public sealed record TokenSpec(IReadOnlyList<string> Types = null, IReadOnlyList<string> Subtypes = null, IReadOnlyList<string> Colors = null, Quantity Power = null, Quantity Toughness = null, string Name = null, IReadOnlyList<KeywordInstance> Keywords = null, IReadOnlyList<Ability> Abilities = null, bool Tapped = false, bool Attacking = false, string Predefined = null, Selector AttachedTo = null, bool Legendary = false, bool ChosenColor = false, bool ChosenType = false, Selector Blocking = null) : Token;
+/// <paramref name="Blocking"/> is the attacking creature it enters blocking: "a 1/1 token that's blocking that creature".
+/// <paramref name="ManaCost"/> is the one it has when the text gives it ("it's a {4}{b}{b}{b} 7/7 demon creature").</summary>
+public sealed record TokenSpec(IReadOnlyList<string> Types = null, IReadOnlyList<string> Subtypes = null, IReadOnlyList<string> Colors = null, Quantity Power = null, Quantity Toughness = null, string Name = null, IReadOnlyList<KeywordInstance> Keywords = null, IReadOnlyList<Ability> Abilities = null, bool Tapped = false, bool Attacking = false, string Predefined = null, Selector AttachedTo = null, bool Legendary = false, bool ChosenColor = false, bool ChosenType = false, Selector Blocking = null, string ManaCost = null) : Token;
 
 public sealed record Sacrifice(Selector Player, Selector Objects) : Effect;
 
