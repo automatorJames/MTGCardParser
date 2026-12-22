@@ -14,7 +14,8 @@ described below.
   (`PLAYTEST-LOOP.md`) is paused at round 1046 until this is done.
 - **Paused for the user's review (user, 2026-12-22): every card that isn't excluded is executable.** Don't start another unit
   until the user says what comes next. They plan a more efficient audit of cards that were counted as executable but play
-  wrong; what the excluded cards need is theirs to decide.
+  wrong; `NEXT-STEPS.md` has the plan. On the excluded cards they agreed (2026-12-22) that the four multiplayer cards count as
+  two-player cards, and that Commander text that does nothing without a commander counts as covered.
 - **State on 2026-12-22** with 31,938 cards and 61,266 lines. The interpreter can execute 31,800 cards (99.6%)
   and 61,109 lines. Lowering marks 31,801 cards and 61,110 lines engine-closed. Use the interpreter for progress.
   Of 138 blocked cards, **138 are excluded** and **0 are to do**, with 0 blocked lines.
