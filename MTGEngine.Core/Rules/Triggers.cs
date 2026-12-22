@@ -1438,6 +1438,11 @@ public static class Triggers
                     Subject(trigger, giver, source, after, before, judgedIn: DealerZone(giver, after)) is { Fires: true } m7 ? m7 with { Amount = gained.Delta } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
                     Subject(trigger, spellId, source, after, before),
+                // "When you play a card this way": the card named, cast as a spell or played as a land.
+                "Played" when evt is SpellCast { Item.Spell: { } playedSpell } =>
+                    Subject(trigger, playedSpell, source, after, before),
+                "Played" when evt is LandPlayed playedOne =>
+                    Subject(trigger, playedOne.Land, source, after, before),
                 // "Whenever a spell or ability you control counters a spell": countered by that player's.
                 "Countered" when evt is Countered countered && before.Stack.FirstOrDefault(x => x.Id == countered.StackId)?.Spell is { } counteredSpell
                     && (trigger.ByController is not { } counterer || countered.By is { } by && Resolver.Players(after, counterer.Player, source.Controller, source.Id).Contains(by) != counterer.Negated) =>

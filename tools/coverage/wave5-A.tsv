@@ -1,6 +1,4 @@
-Chrome Courier	when this creature enters, reveal the top two cards of your library. put one of them into your hand and the other into your graveyard. if you put an artifact card into your hand this way, you gain 3 life.
 Territorial Hellkite	at the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. this creature attacks that player this combat if able. if you can't choose an opponent this way, tap this creature.
-Optimus Prime, Hero // Optimus Prime, Autobot Leader	when optimus prime dies, return it to the battlefield converted under its owner's control.
 Pippin, Guard of the Citadel	{t}: another target creature you control gains protection from the card type of your choice until end of turn. (it can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that type.)
 Protection Racket	at the beginning of your upkeep, repeat the following process for each opponent in turn order. reveal the top card of your library. that player may pay life equal to that card's mana value. if they do, exile that card. otherwise, put it into your hand.
 Smelting Vat	{1}, {t}, sacrifice another artifact: reveal the top eight cards of your library. put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield and the rest on the bottom of your library in a random order.
@@ -33,11 +31,9 @@ Brass Infiniscope	{t}: add {c}{c}. when you next cast a spell with {x} in its ma
 Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
 Laboratory Drudge	at the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
-Rowan Kenrith	[+2]: during target player's next turn, each creature that player controls attacks if able.
 Quinjet Technician	{t}: add {r}{r}. spend this mana only to activate power-up abilities.
 Sorin of House Markov // Sorin, Ravenous Neonate	[−6]: gain control of target creature. it becomes a vampire in addition to its other types. put a lifelink counter on it if you control a white permanent other than that creature or sorin.
 Palace Jailer	when this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.
-Druid of Purification	when this creature enters, starting with you, each player may choose an artifact or enchantment you don't control. destroy each permanent chosen this way.
 Kozilek, the Broken Reality	when you cast this spell, up to two target players each manifest two cards from their hands. for each card manifested this way, you draw a card. (to manifest a card, put it onto the battlefield face down as a 2/2 creature. turn it face up any time for its mana cost if it's a creature card.)
 Zevlor, Elturel Exile	{2}, {t}: when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.
 Luck Bobblehead	{1}, {t}: roll x six-sided dice, where x is the number of bobbleheads you control. create a tapped treasure token for each even result. if you rolled 6 exactly seven times, you win the game.
@@ -53,25 +49,19 @@ Convention Maro	• [b1] "cards in your hand" | [b2] "card types among cards in 
 Illithid Harvester // Plant Tadpoles	ceremorphosis — when this creature enters, turn any number of target tapped nontoken creatures face down. they're 2/2 horror creatures.
 Trenzalore Clocktower	{1}{u}, {t}, remove twelve time counters from {this} and exile it: shuffle your graveyard and hand into your library, then draw seven cards. activate only if you control a time lord.
 Goblin Mime	when you speak, sacrifice this creature.
-Estrid, the Masked	[−1]: create a white aura enchantment token named mask attached to another target permanent. the token has enchant permanent and umbra armor.
-Estrid, the Masked	[−7]: mill seven cards. return all non-aura enchantment cards from your graveyard to the battlefield, then do the same for aura cards.
 Deadpool, Trading Card	as deadpool enters, you may exchange his text box and another creature's.
 Havengul Laboratory // Havengul Mystery	when this land transforms into havengul mystery, return target creature card from your graveyard to the battlefield.
 Havengul Laboratory // Havengul Mystery	when the creature put onto the battlefield with havengul mystery leaves the battlefield, transform havengul mystery.
 Blacker Lotus	{t}: tear this artifact into pieces. add four mana of any one color. remove the pieces from the game.
 Pandora's Box	{3}, {t}: choose a random summon card from all players' decks. for each player, flip a coin. if the flip ends up heads, put a token creature into play and treat it as though an exact copy of the chosen summon card were just played.
 Ruby Collector	when you attack with three or more creatures, conjure a card named mox ruby into your hand. this ability triggers only once.
-Frodo, Sauron's Bane	{w/b}{w/b}: if frodo is a citizen, it becomes a halfling scout with base power and toughness 2/3 and lifelink.
-Frodo, Sauron's Bane	{b}{b}{b}: if frodo is a scout, it becomes a halfling rogue with "whenever this creature deals combat damage to a player, that player loses the game if the ring has tempted you four or more times this game. otherwise, the ring tempts you."
 Alaundo the Seer	{t}: draw a card, then exile a card from your hand and put a number of time counters on it equal to its mana value. it gains "when the last time counter is removed from this card, if it's exiled, you may cast it without paying its mana cost. if you cast a creature spell this way, it gains haste until end of turn." then remove a time counter from each other card you own in exile.
 Eye of Ojer Taq // Apex Observatory	{t}: the next spell you cast this turn of the chosen type can be cast without paying its mana cost.
 In Residence	at the beginning of your first main phase, you may introduce the exiled card using an introduction you haven't used this game. if you do, put that card onto the battlefield. it gains haste. exile that creature at the beginning of the next end step.
 Aminatou, the Fateshifter	[−6]: choose left or right. each player gains control of all nonland permanents other than aminatou controlled by the next player in the chosen direction.
 Gogo, Mysterious Mime	at the beginning of combat on your turn, you may have gogo become a copy of another target creature you control until end of turn, except its name is {this}. if you do, gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able.
-Mount Doom	{5}{b}{r}, {t}, sacrifice {this} and a legendary artifact: choose up to two creatures, then destroy the rest. activate only as a sorcery.
 Benthic Anomaly	when you cast this spell, for each opponent, choose a creature that player controls. create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless eldrazi creature.
 Psychic Paper	as this equipment becomes attached to a creature, choose a creature card name and a creature type.
-Fires of Mount Doom	{2}{r}: exile the top card of your library. you may play that card this turn. when you play a card this way, {this} deals 2 damage to each player.
 Exchange of Words	when this enchantment enters, choose two target creatures. for as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures.
 Spectral Arcanist	when this creature enters, you may cast an instant or sorcery spell with mana value less than or equal to the number of spirits you control from a graveyard without paying its mana cost. if that spell would be put into a graveyard, exile it instead.
 Grist, the Hunger Tide	as long as grist isn't on the battlefield, it's a 1/1 insect creature in addition to its other types.
@@ -83,12 +73,9 @@ Scholar of the Lost Trove	when this creature enters, you may cast target instant
 Struggle for Project Purity	• brotherhood — at the beginning of your upkeep, each opponent draws a card. you draw a card for each card drawn this way.
 Naya Soulbeast	when you cast this spell, each player reveals the top card of their library. this creature enters with x +1/+1 counters on it, where x is the total mana value of all cards revealed this way.
 Discord, Lord of Disharmony	at the beginning of your end step, choose a random nonland magic card name. until your next end step, you may cast a copy of a spell with that name, and mana of any type can be spent to cast it. if you cast a spell this way, copy this ability if discord is on the battlefield.
-Rosheen, Roaring Prophet	when rosheen enters, mill six cards. you may put a card with {x} in its mana cost from among them into your hand.
-Rosheen, Roaring Prophet	{t}: reveal any number of cards with {x} in their mana cost in your hand. add {c}{c} for each card revealed this way. spend this mana only on costs that contain {x}.
 Whtz, the Bibliophile	{3}, {t}: you draw a card and gain 1 life. this ability costs {3} less to activate if you had 200 or more cards in your starting deck.
 Aurora Shifter	at the beginning of combat on your turn, you may pay {e}{e}. when you do, this creature becomes a copy of another target creature you control, except it has this ability and "whenever this creature deals combat damage to a player, you get that many {e}."
 Paleontologist's Pick-Axe // Dinosaur Headdress	as this equipment becomes attached to a creature, choose an exiled creature card used to craft this equipment.
-Scroll of Fate	{t}: manifest a card from your hand. (put that card onto the battlefield face down as a 2/2 creature. turn it face up any time for its mana cost if it's a creature card.)
 Coin of Fate	{3}{w}, {t}, exile two creature cards from your graveyard, sacrifice this artifact: an opponent chooses one of the exiled cards. you put that card on the bottom of your library and return the other to the battlefield tapped. you become the monarch.
 Mr. House, President and CEO	{4}, {t}: roll a six-sided die plus an additional six-sided die for each mana from treasures spent to activate this ability.
 Marshland Bloodcaster	{1}{b}, {t}: rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value.
@@ -242,7 +229,6 @@ Resonance Technician	{t}, tap x untapped artifacts you control: copy target inst
 Dargo, the Shipwrecker	as an additional cost to cast this spell, you may sacrifice any number of artifacts and/or creatures. this spell costs {2} less to cast for each permanent sacrificed this way and {2} less to cast for each other artifact or creature you've sacrificed this turn.
 Rayami, First of the Fallen	as long as an exiled creature card with a blood counter on it has flying, rayami has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 Boxing Ring	{t}: create a treasure token. activate only if you control a creature that fought this turn.
-The Ruinous Powers	at the beginning of your upkeep, choose an opponent at random. exile the top card of that player's library. until end of turn, you may play that card and you may spend mana as though it were mana of any color to cast it. when you cast a spell this way, its owner loses life equal to its mana value.
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
 Rory Williams	the last centurion — when you cast this spell from anywhere other than exile, exile it with three time counters on it. it gains suspend. then investigate. (create a clue token. it's an artifact with "{2}, sacrifice this token: draw a card.")
 Lavabrink Floodgates	at the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it. then if it has three or more doom counters on it, sacrifice this artifact. when you do, it deals 6 damage to each creature.

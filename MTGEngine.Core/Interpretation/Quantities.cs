@@ -333,6 +333,16 @@ public static class Quantities
                 }
                 return dealt;
             }
+            // "The total mana value of other spells you've cast this turn": each spell cast, with the X it was cast for, wherever it is now.
+            case TotalOf { Characteristic: "ManaValue", Of: ObjectSelector { Filter.With: { } castPredicates } castOnes } when castPredicates.OfType<ActedOn>().FirstOrDefault() is { Action: "Cast", Span: "ThisTurn" or null } castBy:
+            {
+                var casters = Resolver.Players(castBy.By, ctx).ToHashSet();
+                var others = castOnes.Filter with { Kinds = null, Zone = null, With = castPredicates.Where(x => x is not ActedOn).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<SpellCast>().Where(x => casters.Contains(x.Item.Controller))
+                    .Select(x => (x.Item, Spell: x.Item.Spell is { } spell && !(castOnes.Other && spell == ctx.Source) ? ctx.State.Object(spell) : null))
+                    .Where(x => x.Spell is not null && Filters.Matches(ctx.State, others, x.Spell with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
+                    .Sum(x => (x.Spell with { Zone = Zone.Graveyard }).ManaValue + x.Item.X * (x.Spell.Card.ManaCost?.X ?? 0));
+            }
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(id => total.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? TotaledAsItWas(id, total.Characteristic, ctx.State) : ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
@@ -429,6 +439,7 @@ public static class Quantities
                     "Twice" => value * 2,
                     "ThreeTimes" => value * 3,
                     "AThird" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 2) / 3 : value.Value / 3,
+                    "ASeventh" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 6) / 7 : value.Value / 7,
                     _ => null,
                 };
             }
@@ -476,6 +487,9 @@ public static class Quantities
             case Special { Kind: "EnergyPaidOrLostThisTurn" }:
                 return ctx.State.ThisTurnEventList.OfType<EnergyChanged>().Where(x => x.Player == ctx.Controller && x.Delta < 0).Sum(x => -x.Delta);
             // "Your starting life total".
+            // "If the ring has tempted you four or more times this game".
+            case Special { Kind: "TimesRingTempted" }:
+                return ctx.State.Player(ctx.Controller).RingTempted;
             case Special { Kind: "StartingLifeTotal" }:
                 return ctx.State.StartingLife;
             // "If this ability has been activated four or more times this turn": the most any one ability of the source was.

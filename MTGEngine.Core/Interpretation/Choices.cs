@@ -170,6 +170,9 @@ public static class Choices
             // "With mana value of the chosen quality": odd or even, zero being even.
             case "OfTheChosenQuality":
                 return holder?.Chosen("OddOrEven") is { } parity && (obj.ManaValue % 2 == 0) == (parity == "Even");
+            // "Each creature with power of the chosen quality".
+            case "PowerOfTheChosenQuality":
+                return holder?.Chosen("OddOrEven") is { } evenOrOdd && traits.Power is { } power && (power % 2 == 0) == (evenOrOdd == "Even");
             default:
                 return null;
         }
@@ -180,5 +183,5 @@ public static class Choices
         state.Object(source) is { } now && (now.Choices is { Count: > 0 } || state.LastKnownOf(source) is null) ? now : state.LastKnownOf(source) ?? state.Object(source);
 
     /// <summary>The "of the chosen …" characteristics <see cref="Matches"/> understands.</summary>
-    public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality", OfTheFirstChosenType];
+    public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality", "PowerOfTheChosenQuality", OfTheFirstChosenType];
 }

@@ -2385,7 +2385,9 @@ public static class Interpreter
                         : position;
                     var arriving = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield;
                     // "Return it to the battlefield with one fewer revival counter on it": how many, judged before it moves (as it was).
-                    var entering = arriving ? (change.With?.OfType<PutCounters>() ?? []).Select(c => c.Counters?.Count is null or Fixed ? c
+                    // "An additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker": as the card is.
+                    var entering = arriving ? (change.With ?? []).Select(w => w is Conditional { If: IsKind { Kinds: { } kinds, Negated: false }, Then: PutCounters onlyFor }
+                        ? kinds.Any(k => obj.Card.Types.Contains(k.Value)) ? onlyFor : null : w).OfType<PutCounters>().Select(c => c.Counters?.Count is null or Fixed ? c
                         : Quantities.Evaluate(c.Counters.Count, ctx with { Last = [TargetRef.Of(id)] }) is { } n ? c with { Counters = c.Counters with { Count = new Fixed(Math.Max(0, n)) } } : c).ToList() : [];
                     // "Return it to the battlefield transformed": turned over before it arrives, so it enters as its back face
                     // (the back's enters triggers, not the front's, see it arrive).
