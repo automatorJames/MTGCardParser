@@ -233,6 +233,9 @@ public static class Filters
             var rest = filter with { With = others.Count == 0 ? null : others };
             ObjectFilter Of(Term kind, IEnumerable<Qualifier> qualifiers) => rest with { Kinds = [kind], Qualifiers = qualifiers.ToList() };
             var top = filter.Qualifiers ?? [];
+            // "A knight, aura, equipment, or legendary artifact card" (Acclaimed Contender): "card" is the noun of the list, and not one of its kinds.
+            if (filter.Kinds is [{ Value: nameof(ObjectKind.Card) }] && top.Count == 0 && kinds.Count > 1)
+                return kinds.Select(x => rest with { Qualifiers = [new Qualifier(x.Kind.Value, Vocabulary: x.Kind.Vocabulary), .. x.Qualifiers] }).ToList();
             if (filter.Kinds is { Count: > 0 } || kinds.Count == 1)
             {
                 var narrowed = filter.Kinds?.Where(k => !kinds.Any(x => x.Kind.Value == k.Value)).ToList();

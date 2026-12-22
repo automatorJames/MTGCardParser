@@ -277,6 +277,8 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.Pronouns(abilities);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
+        // "Cleric, rogue, warrior, and wizard spells", "an enchantment creature or legendary creature" (TypeLists).
+        abilities = TypeLists.Restore(abilities, line.SourceText.FormattedText);
         // "Equipped creature has …, is …, and can't …" (SharedHost).
         abilities = SharedHost.Restore(abilities, line.SourceText.FormattedText);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the

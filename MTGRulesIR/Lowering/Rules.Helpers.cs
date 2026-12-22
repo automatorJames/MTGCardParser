@@ -200,6 +200,19 @@ public sealed partial class Lowerer
             filter.Kinds.Clear();
         }
 
+        // The same of cards: "a knight, aura, equipment, or legendary artifact card" (Acclaimed Contender), "a bird or basic land card"
+        // (Sazh Katzroy). (But "a land or legendary permanent card" has permanents for its noun, which lands are.)
+        else if (filter.Kinds is [] or [{ Value: nameof(ObjectKind.Card) }] && filter.Qualifiers.Where(x => x is { Negated: false, Vocabulary: "CardType" }).ToList() is [{ Quality: not "Permanent" } noun]
+            && filter.With.OfType<QualifierChoice>().ToList() is [{ Conjunction: Connective.Or, Options: { Count: >= 2 } listed } any]
+            && listed.SkipLast(1).All(TypeLike) && listed[^1] is { Negated: false, Vocabulary: "Supertype" or "Color" } last && !listed.Any(x => x.Quality == noun.Quality)
+            && ctx.TextOf(qualifiers)?.Contains("and/or", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            filter.Qualifiers.Remove(noun);
+            filter.With.Remove(any);
+            filter.Kinds.Clear();
+            filter.With.AddRange(listed.SkipLast(1).Select(x => new QualifiedKind(new Term(x.Quality, x.Vocabulary), [])).Append(new QualifiedKind(new Term(noun.Quality, noun.Vocabulary), [last])));
+        }
+
         return filter.ToFilter();
 
         static bool TypeLike(Qualifier x) => !x.Negated && x.Vocabulary is "CardType" or "CreatureType" or "PermanentSubtype" or "ArtifactType" or "EnchantmentType" or "LandType";

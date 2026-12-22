@@ -420,4 +420,207 @@ public sealed class ValidatorReadbackTests
         Settle(game);
         Assert.Equal(shares ? Zone.Hand : Zone.Library, game.State.Object(top).Zone);
     }
+
+    /// <summary>"A knight, aura, equipment, or legendary artifact card": only the artifact has to be legendary, and only it an artifact.</summary>
+    [Theory]
+    [InlineData("Creature", "Knight", false, true)]
+    [InlineData("Enchantment", "Aura", false, true)]
+    [InlineData("Artifact", null, true, true)]
+    [InlineData("Artifact", null, false, false)]
+    [InlineData("Creature", "Bear", true, false)]
+    public void AcclaimedContender_AnyOfTheFourKinds(string type, string subtype, bool legendary, bool taken)
+    {
+        var game = Start(new Eager(true));
+        Put(game, Creature("Squire", 1, 1, "Knight"), P0);
+        for (var i = 0; i < 4; i++)
+            Top(game, Creature("Filler", 1, 1), P0);
+        var card = Top(game, Typed("Offered", 2, 2, type) with { Subtypes = subtype is null ? [] : [subtype], Supertypes = legendary ? ["Legendary"] : [] }, P0);
+        Enter(game, "Acclaimed Contender");
+        Settle(game);
+        Assert.Equal(taken ? Zone.Hand : Zone.Library, game.State.Object(card).Zone);
+    }
+
+    [Theory]
+    [InlineData("Enchantment", false, true)]
+    [InlineData("Artifact", true, true)]
+    [InlineData("Artifact", false, false)]
+    public void RegentsAuthority_AnEnchantmentOrALegendaryCreature(string type, bool legendary, bool counter)
+    {
+        var game = Start();
+        var target = Put(game, Typed("Target", 2, 2, type, "Creature") with { Supertypes = legendary ? ["Legendary"] : [] }, P0);
+        var spell = Put(game, Cards.Named("Regent's Authority"), P0, Zone.Hand);
+        Rich(game);
+        Cast(game, spell);
+        Assert.Equal(counter ? 1 : 0, Counters(game, target));
+        Assert.Equal(4, Power(game, target));
+    }
+
+    /// <summary>"Each beast, camel, horse, elephant, and wolf creature": any one of the types is enough.</summary>
+    [Fact]
+    public void Jandor_AWolfIsAMountAndABearIsNot()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Jandor, Fortuned Traveler"), P0);
+        var wolf = Put(game, Creature("Wolf", 2, 2, "Wolf"), P0);
+        var bear = Put(game, Creature("Bear", 2, 2), P0);
+        Assert.Contains("Mount", Of(game, wolf).Subtypes);
+        Assert.True(Has(game, wolf, "Saddle"));
+        Assert.DoesNotContain("Mount", Of(game, bear).Subtypes);
+    }
+
+    static bool Castable(Game game, ObjectId card)
+    {
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
+    }
+
+    [Fact]
+    public void TheDestinedWarrior_ARogueSpellCostsLess()
+    {
+        var game = Start();
+        Put(game, Cards.Named("The Destined Warrior"), P0);
+        var rogue = Put(game, Creature("Rogue", 2, 2, "Rogue"), P0, Zone.Hand);
+        var bear = Put(game, Creature("Bear", 2, 2), P0, Zone.Hand);
+        Mana(game, (Color.Green, 1));
+        Assert.True(Castable(game, rogue));
+        Assert.False(Castable(game, bear));
+    }
+
+    [Theory]
+    [InlineData("Wizard", true)]
+    [InlineData("Bear", false)]
+    public void Nalia_AWizardIsCastFromTheTop(string type, bool may)
+    {
+        var game = Start();
+        Put(game, Cards.Named("Nalia de'Arnise"), P0);
+        var top = Top(game, Creature("Next", 2, 2, type), P0);
+        Rich(game);
+        Assert.Equal(may, Castable(game, top));
+    }
+
+    [Theory]
+    [InlineData("Fíli and Kíli, Joyous", "Dwarf", "Bear", 0)]
+    [InlineData("Master of Dark Rites", "Cleric", "Bear", 1)]
+    [InlineData("Master of Dark Rites", "Demon", "Bear", 1)]
+    public void ManaForAnyOfTheListedTypes(string source, string type, string other, int victims)
+    {
+        var game = Start();
+        var maker = Put(game, Cards.Named(source), P0);
+        for (var i = 0; i < victims; i++)
+            Put(game, Creature("Victim", 1, 1), P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        var listed = Put(game, Creature("Listed", 2, 2, type) with { ManaCost = ManaCost.Parse("{2}") }, P0, Zone.Hand);
+        var unlisted = Put(game, Creature("Unlisted", 2, 2, other) with { ManaCost = ManaCost.Parse("{2}") }, P0, Zone.Hand);
+        Assert.True(Castable(game, listed));
+        Assert.False(Castable(game, unlisted));
+    }
+
+    [Theory]
+    [InlineData("Instant", null, true)]
+    [InlineData("Creature", "Spirit", true)]
+    [InlineData("Creature", "Bear", false)]
+    public void SeanceBoard_AnInstantOrASpirit(string type, string subtype, bool may)
+    {
+        var game = Start();
+        var board = Put(game, Cards.Named("Séance Board"), P0);
+        game.Emit(new CountersChanged(board, "soul", 2));
+        var card = Put(game, Typed("Spell", 2, 2, type) with { ManaCost = ManaCost.Parse("{2}"), Subtypes = subtype is null ? [] : [subtype] }, P0, Zone.Hand);
+        Activate(game, board);
+        Assert.Equal(may, Castable(game, card));
+    }
+
+    /// <summary>"A phyrexian creature or artifact creature spell": either will do.</summary>
+    [Theory]
+    [InlineData("Artifact", "Golem", true)]
+    [InlineData("Enchantment", "Phyrexian", true)]
+    [InlineData("Enchantment", "Golem", false)]
+    public void Brimaz_AnArtifactCreatureOrAPhyrexian(string type, string subtype, bool incubates)
+    {
+        var game = Start();
+        Put(game, Cards.Named("Brimaz, Blight of Oreskos"), P0);
+        var spell = Put(game, Typed("Spell", 2, 2, type, "Creature") with { Subtypes = [subtype] }, P0, Zone.Hand);
+        Rich(game);
+        Cast(game, spell);
+        Assert.Equal(incubates ? 1 : 0, game.BattlefieldOf(0).Count(x => x.IsToken));
+    }
+
+    [Theory]
+    [InlineData("Creature", "Bird", false, true)]
+    [InlineData("Land", null, true, true)]
+    [InlineData("Land", null, false, false)]
+    public void Sazh_ABirdOrABasicLand(string type, string subtype, bool basic, bool found)
+    {
+        var game = Start(new Eager(true));
+        var card = Top(game, Typed("Wanted", 1, 1, type) with { Subtypes = subtype is null ? [] : [subtype], Supertypes = basic ? ["Basic"] : [] }, P0);
+        Enter(game, "Sazh Katzroy");
+        Settle(game);
+        Assert.Equal(found, game.State.Object(card).Zone == Zone.Hand);
+    }
+
+    /// <summary>"An enchanted creature or enchantment creature".</summary>
+    [Theory]
+    [InlineData("Enchantment", true)]
+    [InlineData("Artifact", false)]
+    public void Kestia_AnEnchantmentCreatureDrawsWithoutAnAura(string type, bool draws)
+    {
+        var game = Start();
+        Put(game, Cards.Named("Kestia, the Cultivator"), P0);
+        var attacker = Put(game, Typed("Attacker", 2, 2, type, "Creature"), P0);
+        var before = game.State.Player(P0).Hand.Count;
+        Attack(game, attacker);
+        Settle(game);
+        Assert.Equal(draws ? before + 1 : before, game.State.Player(P0).Hand.Count);
+    }
+
+    [Theory]
+    [InlineData("Enchantment", true)]
+    [InlineData("Artifact", false)]
+    public void KarametrasBlessing_AnEnchantmentCreatureGainsHexproof(string type, bool gains)
+    {
+        var game = Start();
+        var target = Put(game, Typed("Target", 2, 2, type, "Creature"), P0);
+        var spell = Put(game, Cards.Named("Karametra's Blessing"), P0, Zone.Hand);
+        Rich(game);
+        Cast(game, spell);
+        Assert.Equal((4, gains, gains), (Power(game, target), Has(game, target, "Hexproof"), Has(game, target, "Indestructible")));
+    }
+
+    /// <summary>"Instant, sorcery, and dragon spells you control can't be countered".</summary>
+    [Theory]
+    [InlineData("Dragon", true)]
+    [InlineData("Bear", false)]
+    public void Taigam_ADragonSpellCantBeCountered(string type, bool safe)
+    {
+        var game = Start(null, new Eager());
+        Put(game, Cards.Named("Taigam, Ojutai Master"), P0);
+        var spell = Put(game, Creature("Spell", 2, 2, type), P0, Zone.Hand);
+        var counter = Put(game, Cards.Named("Counterspell"), P1, Zone.Hand);
+        Rich(game);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
+        game.Emit(new ManaAdded(P1, Color.Blue, 2));
+        game.Emit(new PriorityGiven(P1));
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == counter), P1);
+        Settle(game);
+        Assert.Equal(safe ? Zone.Battlefield : Zone.Graveyard, game.State.Object(spell).Zone);
+    }
+
+    /// <summary>"If you control a green or white permanent, … If you control a green permanent and a white permanent, … instead".</summary>
+    [Theory]
+    [InlineData("Necra Sanctuary", "", "", 20, 20)]
+    [InlineData("Necra Sanctuary", "{G}", "", 20, 19)]
+    [InlineData("Necra Sanctuary", "{G}", "{W}", 20, 17)]
+    [InlineData("Dega Sanctuary", "", "", 20, 20)]
+    [InlineData("Dega Sanctuary", "{R}", "", 22, 20)]
+    [InlineData("Dega Sanctuary", "{R}", "{B}", 24, 20)]
+    public void Sanctuaries_OneColorOrBoth(string sanctuary, string one, string other, int mine, int theirs)
+    {
+        var game = Start(new Eager(face: true));
+        Put(game, Cards.Named(sanctuary), P0);
+        foreach (var symbol in new[] { one, other }.Where(x => x != ""))
+            Put(game, Cards.Vanilla("Colored", symbol, 1, 1, "Bear"), P0);
+        To(game, Step.Upkeep, P0);
+        Settle(game);
+        Assert.Equal((mine, theirs), (game.State.Player(P0).Life, game.State.Player(P1).Life));
+    }
 }
