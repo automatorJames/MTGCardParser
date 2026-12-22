@@ -120,6 +120,9 @@ public sealed partial class Game
             x = free ? stated : Math.Max(0, Math.Min(stated, maxX));
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast or ConvertedCast || KeywordCast(card, alternative) is not null || alternative == HarmonizeCast ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
+        // "The greatest power among creatures you controlled as you cast this spell": noted for when it resolves.
+        if (State.Object(id)?.Card is { } noting && noting.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Special { Kind: "GreatestPowerAsCast" }))
+            options.Add($"GreatestPower:{State.Battlefield.Where(x => x.Controller == player).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Select(x => x.Power).DefaultIfEmpty(0).Max()}");
         CastingOptions = null;
         if (also is not null)
             options.Add(also);

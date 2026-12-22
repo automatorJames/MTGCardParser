@@ -134,18 +134,17 @@ public sealed class EngineRoundTwoHundredSixtyThreeTests
     }
 
     [Fact]
-    public void ChandrasPermissionCarriesTheExileToTheSpellCastLater()
+    public void ChandrasSpellIsCastAsTheAbilityResolvesAndExiled()
     {
         // "−2: You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell
-        // would be put into your graveyard, exile it instead." Not free: a permission used later this turn, and the spell
-        // cast under it is exiled as it resolves.
+        // would be put into your graveyard, exile it instead." Not free, but cast as the ability resolves or not at all, and
+        // the spell cast this way is exiled as it resolves.
         var game = Started();
         var chandra = Put(game, Cards.Named("Chandra, Acolyte of Flame"), 0);
         var shock = Put(game, Cards.Named("Shock"), 0, Zone.Graveyard);
         Lands(game, "Mountain", 1);
         Loyalty(game, chandra, -2);
-        Assert.Equal(Zone.Graveyard, Where(game, shock));
-        CastFromWhereItIs(game, shock);
+        Settle(game);
         Assert.Equal(18, Life(game, P1));
         Assert.Equal(Zone.Exile, Where(game, shock));
     }
@@ -233,7 +232,6 @@ public sealed class EngineRoundTwoHundredSixtyThreeTests
         Lands(game, "Mountain", 1);
         game.Destroy(bear);
         Settle(game);
-        CastFromWhereItIs(game, shock);
         Assert.Equal(Zone.Exile, Where(game, shock));
     }
 
@@ -319,7 +317,6 @@ public sealed class EngineRoundTwoHundredSixtyThreeTests
         var discarded = Put(game, Cards.Named("Lightning Bolt"), 0, Zone.Hand);
         game.Discard(P0, discarded);
         Assert.Equal(Zone.Graveyard, Where(game, discarded));
-        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == card), P0);
         game.CounterSpell(card);
         Assert.Equal(countered, Where(game, card));
     }

@@ -765,6 +765,14 @@ public static class Triggers
                     ? new Matched(true, TargetRef.Of(declaredAtYou.Player), Amount: atYou) : null;
             }
 
+            // "Whenever one or more creatures an opponent controls attack you and aren't blocked": once for them all, as blockers are declared.
+            case PlayerEvent { Event: "AttacksYouAndIsntBlocked" } unblocked when evt is BlockersDeclared blocks:
+            {
+                var past = after.Battlefield.Where(x => x.Attacking && !blocks.Blocks.Any(b => b.Attacker == x.Id)
+                    && Game.AttackTargetOf(after, x) is { IsPlayer: true, Player: { } attacked } && attacked == source.Controller).ToList();
+                return past.Count > 0 && PlayerIs(unblocked.Player, past[0].Controller, source) ? new Matched(true, TargetRef.Of(past[0].Controller), Amount: past.Count) : null;
+            }
+
             // "Whenever a player attacks one of your opponents": one or more creatures attack an opponent of the trigger's
             // controller; "that opponent" is the one attacked, "that attacking player" whose turn it is.
             case PlayerEvent { Event: "AttacksOneOfYourOpponents" } attacksOpponent when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtOpponent:

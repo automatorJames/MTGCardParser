@@ -654,6 +654,8 @@ public static class Interpreter
                     var agreed = optional.Effect is PlayCard { Free: true, Duration: null } or RiddenPlay { Play: { Free: true, Duration: null } };
                     var wasAgreed = game.FreeCastAgreed;
                     game.FreeCastAgreed = agreed || wasAgreed;
+                    var wasCasting = game.CastingNow;
+                    game.CastingNow = CastsNow(optional);
                     try
                     {
                         // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
@@ -662,6 +664,7 @@ public static class Interpreter
                     finally
                     {
                         game.FreeCastAgreed = wasAgreed;
+                        game.CastingNow = wasCasting;
                     }
                 }
                 // "You may choose a creature card in your graveyard. If you do, return it": choosing one, which logs nothing, is doing it.
@@ -5228,6 +5231,17 @@ public static class Interpreter
         foreach (var token in tokens)
             game.Emit(new ChoiceRecorded(token, "CreatedWith", maker.Value.ToString()));
     }
+
+    /// <summary>
+    /// "You may cast it", its costs to be paid, with no time named: cast then and there or not at all (Vaan, Toshiro Umezawa). Not
+    /// "you may cast it this turn", nor a play of a land; and mana of any type for it is still a permission for the turn.
+    /// </summary>
+    static bool CastsNow(Optional optional) =>
+        optional.Effect is PlayCard { Free: false, Duration: null } or RiddenPlay { Play: { Free: false, Duration: null } }
+        && LineText.TryGetValue(optional, out var said) && said.Contains("may cast", StringComparison.OrdinalIgnoreCase)
+        && !LaterWords.Any(x => said.Contains(x, StringComparison.OrdinalIgnoreCase));
+
+    static readonly string[] LaterWords = ["mana of any", "this turn", "until ", "as long as", "may play", "during", "suspend cost"];
 
     /// <summary>"You may cast that card this turn": the permission for the cards named, or the cast now, carrying <paramref name="rider"/> to the spell.</summary>
     static EffectContext Play(PlayCard play, SpellRider rider, EffectContext ctx)

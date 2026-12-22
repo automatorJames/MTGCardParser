@@ -39,6 +39,32 @@ public sealed partial class Game
     /// <summary>Set while a "you may cast … without paying its mana cost" already answered yes is carried out.</summary>
     internal bool FreeCastAgreed;
 
+    /// <summary>"You may cast it", with its costs to pay and no time named: cast as the ability resolves or not at all (rule 608.2g), whatever its type.</summary>
+    internal bool CastingNow;
+
+    /// <summary>Casts one or each of <paramref name="cards"/> now, for its costs, as the effect naming them resolves (<see cref="CastingNow"/>).</summary>
+    void CastNowForCosts(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, SpellRider rider, bool oneOf)
+    {
+        PlayPermission For(GameObject obj) => new(obj.Id, player, obj.ZoneChangeCount, State.Turn, false, Cost: ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
+            ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: ctx.Source, Rider: rider);
+        bool Castable(ObjectId id) => State.Object(id) is { Card.IsLand: false, Zone: not (Zone.Battlefield or Zone.Stack) } obj && !Forbidden(player, obj)
+            && TargetsAvailable(SpellSlots(obj.Card), player, id) && ModesAvailable(obj.Card, player, id) && CanAffordToCast(obj, player, For(obj));
+        var open = cards.Where(Castable).ToList();
+        if (oneOf && open.Count > 1)
+            open = [open[Math.Clamp(Decide(new ChooseOne(player, "Cast which?", open.Select(id => State.Object(id).Card.Name).ToImmutableList())).Index, 0, open.Count - 1)]];
+        foreach (var id in open)
+        {
+            // (The "you may" before it asked already when there is one to cast.)
+            if (State.Object(id) is not { } obj || !Castable(id) || open.Count > 1 && !Decide(new YesNo(player, $"Cast {obj.Card.Name}?")).Yes)
+                continue;
+            var permission = For(obj);
+            Emit(new PermissionGranted(permission));
+            var maxX = XCostOf(obj.Card).X == 0 ? 0 : PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, permission.Cost ?? obj.Card.ManaCost, null), new ManaPayment.Purpose(Spell: obj)));
+            Cast(id, player, maxX);
+            RideSpell(id, player, rider, ctx.Source);
+        }
+    }
+
     public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false, bool oneOf = false)
     {
         // "Copy that card. You may cast the copy": a copy of a card is cast now, as the effect resolves, or not at all (rule 707.12).
@@ -91,6 +117,12 @@ public sealed partial class Game
                 if (oneOf)
                     break;
             }
+            return;
+        }
+
+        if (CastingNow && play.Duration is null)
+        {
+            CastNowForCosts(play, cards, player, ctx, rider, oneOf);
             return;
         }
 

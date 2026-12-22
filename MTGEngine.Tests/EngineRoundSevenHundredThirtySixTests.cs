@@ -130,10 +130,8 @@ public sealed class EngineRoundSevenHundredThirtySixTests
             Settle(game);
         }
 
-        Assert.Equal(0, game.State.Object(bolt).Counters.GetValueOrDefault("refine"));
-        Assert.Contains(game.State.PermissionList, x => x.Card == bolt && x.Player == P0 && x.Cost?.ManaValue == 2);
-        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == bolt), P0);
-        Settle(game);
+        // Cast as the last counter goes, for {4} less: what the two Islands make.
+        Assert.Equal(2, game.State.Battlefield.Count(x => x.Card.Name == "Island" && x.Tapped));
         Assert.Equal(Zone.Graveyard, game.State.Object(bolt).Zone);
     }
 

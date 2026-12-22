@@ -87,13 +87,11 @@ public sealed class EngineRoundOneHundredEightyOneTests
         game.Emit(new LibraryShuffled(P0, [giant, .. game.State.Player(P0).Library.Where(x => x != giant)]));
         Flush(game);
         CastOnly(game, Cards.Named("Lightning Bolt"));
-        Settle(game);
         Assert.Equal(Zone.Library, Where(game, giant));
 
-        // One generic mana, and nothing else: Hill Giant's {3}{R} couldn't be paid, {1} can.
+        // One generic mana, and nothing else: Hill Giant's {3}{R} couldn't be paid, {1} can, as the ability resolves.
         game.Emit(new PoolEmptied(P0));
         game.Emit(new ManaAdded(P0, null, 1));
-        game.Take(Assert.Single(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == giant), P0);
         Settle(game);
 
         Assert.Equal(Zone.Battlefield, Where(game, giant));

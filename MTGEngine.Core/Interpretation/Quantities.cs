@@ -579,6 +579,12 @@ public static class Quantities
             case Special { Kind: "EmergeSacrificeToughness" }:
                 return ctx.Source is { } emerged && (ctx.State.Object(emerged) ?? ctx.State.LastKnownOf(emerged))?.CastWith?.FirstOrDefault(x => x.StartsWith("EmergedToughness:", StringComparison.Ordinal)) is { } noted
                     && int.TryParse(noted["EmergedToughness:".Length..], out var eatenToughness) ? eatenToughness : 0;
+            case Special { Kind: "GreatestPowerAsCast" }:
+                return ctx.Source is { } casting && ctx.State.Object(casting)?.CastWith?.FirstOrDefault(x => x.StartsWith("GreatestPower:", StringComparison.Ordinal)) is { } greatestNoted
+                    && int.TryParse(greatestNoted["GreatestPower:".Length..], out var greatestPower) ? greatestPower : 0;
+            // "The greatest amount of damage dealt by a source to a permanent or player this turn".
+            case Special { Kind: "GreatestDamageThisTurn" }:
+                return ctx.State.ThisTurnEventList.OfType<DamageDealt>().Select(x => x.Amount).DefaultIfEmpty(0).Max();
             // "Each spell you've cast this turn from anywhere other than your hand": each casting, by where that one was from (a
             // spell cast from hand and then by its flashback counts once).
             case Special { Kind: "SpellsCastFromElsewhereThisTurn" }:
@@ -1262,6 +1268,9 @@ public static class Conditions
                 // "For as long as it's face down": the card's own state, read without its characteristics, which may hang on this.
                 if (aspect.Aspects is [{ Value: "FaceDown" or "FaceUp" } face])
                     return objects.All(x => x.FaceDown == (face.Value == "FaceDown")) != aspect.Negated;
+                // "For as long as it remains tapped" (Braided Net): likewise.
+                if (aspect.Aspects is [{ Vocabulary: "TapState" } tapState])
+                    return objects.All(x => x.Tapped == (tapState.Value == "Tapped")) != aspect.Negated;
                 if (aspect.Aspects is [{ Vocabulary: "ColorRelation", Value: "SameColors" }])
                 {
                     var firstColors = Characteristics.Of(state, objects[0]).Colors;

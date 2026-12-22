@@ -80,18 +80,21 @@ public sealed class EngineRoundOneThousandSevenTests
 
     // Batch 1006: Chandra, Torch of Defiance's +1 exiled a Mountain, Search answered yes to casting it, and no damage was dealt.
     [Theory]
-    [InlineData(true, 18)]
-    [InlineData(false, 20)]
-    public void Chandra_deals_her_damage_when_the_card_exiled_is_a_land(bool land, int opponentLife)
+    [InlineData(true, 2, 18)]
+    [InlineData(false, 2, 20)]
+    [InlineData(false, 0, 18)]
+    public void Chandra_deals_her_damage_when_the_card_exiled_is_a_land(bool land, int mana, int opponentLife)
     {
         var game = Start(new ScriptedAgent().Then((s, d) => d is YesNo ? new DecisionResponse(Yes: true) : null));
         foreach (var card in game.State.Player(P0).Library.ToList())
             game.MoveToZone(card, Zone.Exile);
         Put(game, land ? Cards.Basic("Mountain") : Cards.Vanilla("Bear", "{1}{G}", 2, 2, "Bear"), P0, Zone.Library);
         var chandra = Put(game, Cards.Named("Chandra, Torch of Defiance"), P0, Zone.Battlefield);
+        if (mana > 0)
+            game.Emit(new ManaAdded(P0, Color.Green, mana));
         var plus = game.State.Object(chandra).Card.Abilities.OfType<LoyaltyAbility>().First();
         Interpreter.Execute(plus.Effect, new EffectContext(game, P0, chandra, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
-        // Negative case: a spell she may cast, and the "yes" takes it, so no damage.
+        // Negative case: a spell she may cast, and the "yes" takes it, so no damage. With no mana for it she can't, whatever is answered.
         Assert.Equal(opponentLife, game.State.Player(P1).Life);
     }
 

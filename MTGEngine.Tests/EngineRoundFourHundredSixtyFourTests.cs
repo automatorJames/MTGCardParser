@@ -137,10 +137,11 @@ public sealed class EngineRoundFourHundredSixtyFourTests
         Assert.Equal(Zone.Graveyard, game.State.Object(you.Fodder).Zone);
         var searched = Assert.Single(you.Offered);
         Assert.Equal([TargetRef.Of(two)], searched);
-        Assert.Equal(Zone.Exile, game.State.Object(two).Zone);
         Assert.Equal(Zone.Library, game.State.Object(mono).Zone);
         Assert.Equal(Zone.Library, game.State.Object(three).Zone);
-        Assert.Contains(game.LegalActions(P0), x => x is CastSpell cast && cast.Card == two);
+        // Exiled, and cast from there as the ability resolves.
+        Assert.Contains(game.Log, x => x is ZoneMoved { To: Zone.Exile } moved && moved.Object == two);
+        Assert.Contains(game.Log, x => x is SpellCast cast && cast.Item.Spell == two);
     }
 
     [Fact]
@@ -154,6 +155,6 @@ public sealed class EngineRoundFourHundredSixtyFourTests
         Open(game, door);
 
         Assert.Equal([TargetRef.Of(mono)], Assert.Single(you.Offered));
-        Assert.Equal(Zone.Exile, game.State.Object(mono).Zone);
+        Assert.Contains(game.Log, x => x is ZoneMoved { To: Zone.Exile } moved && moved.Object == mono);
     }
 }

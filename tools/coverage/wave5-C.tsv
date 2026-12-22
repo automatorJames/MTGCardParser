@@ -4,7 +4,6 @@ Strong, the Brutish Thespian	you gain life rather than lose life from radiation.
 Dynaheir, Invoker Adept	you may activate abilities of other creatures you control as though those creatures had haste.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
 The Fourteenth Doctor	you may have {this} enter as a copy of a doctor card in your graveyard that was put there from your library this turn. if you do, it gains haste until end of turn.
-Elsha of the Infinite	you may cast noncreature spells from the top of your library. if you cast a spell this way, you may cast it as though it had flash.
 Crabomination	emerge from artifact {5}{b}{b} (you may cast this spell by sacrificing an artifact and paying the emerge cost reduced by that artifact's mana value.)
 Pyretic Hunter	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
 Henzie "Toolbox" Torre	each creature spell you cast with mana value 4 or greater has blitz. the blitz cost is equal to its mana cost. (you may choose to cast that spell for its blitz cost. if you do, it gains haste and "when this creature dies, draw a card." sacrifice it at the beginning of the next end step.)
@@ -29,12 +28,10 @@ Flesh Duplicate	you may have this creature enter as a copy of any creature on th
 The Caves of Androzani	ii, iii — for each non-saga permanent, choose a counter on it. you may put an additional counter of that kind on that permanent.
 Blast-Furnace Hellkite	artifact offering (you may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. mana cost includes color.)
 Rukarumel, Biologist	slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types. the same is true for creature spells you control and creature cards you own that aren't on the battlefield.
-Mizzix's Mastery	exile target card that's an instant or sorcery from your graveyard. for each card exiled this way, copy it, and you may cast the copy without paying its mana cost. exile {this}.
 Collision of Realms	each player shuffles all creatures they own into their library. each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order.
 Lae'zel, Vlaakith's Champion	if you would put one or more counters on a creature or planeswalker you control or on yourself, put that many plus one of each of those kinds of counters on that permanent or player instead.
 Yurlok of Scorch Thrash	a player losing unspent mana causes that player to lose that much life.
 Omo, Queen of Vesuva	each land with an everything counter on it is every land type in addition to its other types.
-Lifestream's Blessing	draw x cards, where x is the greatest power among creatures you controlled as you cast this spell. if this spell was cast from exile, you gain twice x life.
 Convention Maro	— as you create your deck, choose an [a] and a [b] —
 Forge Anew	you may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
 Thundermane Dragon	you may cast creature spells with power 4 or greater from the top of your library. if you cast a creature spell this way, it gains haste until end of turn.
@@ -53,11 +50,9 @@ The First Tyrannic War	i — you may put a creature card from your hand onto the
 Nethergoyf	escape—{2}{b}, exile any number of other cards from your graveyard with four or more card types among them. (you may cast this card from your graveyard for its escape cost.)
 Stick Together	each player chooses a party from among creatures they control, then sacrifices the rest. (to choose a party, choose up to one each of cleric, rogue, warrior, and wizard.)
 Eye of Duskmantle	you may play lands and cast spells from among cards in your graveyard you've surveilled this turn. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost.
-Vault 112: Sadistic Simulation	iii — pay any amount of {e}. if you paid one or more {e} this way, shuffle your library, then exile that many cards from the top. you may play one of those cards without paying its mana cost.
 Psychic Paper	equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.
 Tetsuo, Imperial Champion	• you may cast an instant or sorcery spell from your hand with mana value less than or equal to the greatest mana value among equipment attached to tetsuo without paying its mana cost.
 Open Communications	beam me up {2}{u} (you may cast this card from your graveyard for {2}{u} if you also return a creature you control to its owner's hand. then exile this spell.)
-Ignite the Future	exile the top three cards of your library. until the end of your next turn, you may play those cards. if this spell was cast from a graveyard, you may play cards this way without paying their mana costs.
 K'rrik, Son of Yawgmoth	for each {b} in a cost, you may pay 2 life rather than pay that mana.
 Sanctifier en-Vec	if a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.
 Rules Lawyer	state-based actions don't apply to you or other permanents you control. (you don't lose the game due to having 0 or less life or drawing from an empty library. your creatures aren't destroyed due to damage or deathtouch and aren't put into a graveyard due to having 0 or less toughness. your planeswalkers aren't put into a graveyard if they have 0 loyalty. you don't put a legendary permanent into a graveyard if you control two with the same name. counters aren't removed from your permanents due to game rules. permanents you control attached or combined illegally remain on the battlefield. for complete rules and regulations, see rule 704.)
@@ -65,14 +60,12 @@ Become Anonymous	exile target nontoken creature you own and the top two cards of
 Demon of Fate's Design	once during each of your turns, you may cast an enchantment spell by paying life equal to its mana value rather than paying its mana cost.
 Captain America, First Avenger	throw ... — {3}, unattach an equipment from captain america: he deals damage equal to that equipment's mana value divided as you choose among one, two, or three targets.
 Rootpath Purifier	lands you control and land cards in your library are basic.
-Olórin's Searing Light	spell mastery — if there are two or more instant and/or sorcery cards in your graveyard, {this} deals damage to each opponent equal to the power of the creature they exiled.
 Sharkey, Tyrant of the Shire	sharkey has all activated abilities of lands your opponents control except mana abilities.
 Sharkey, Tyrant of the Shire	mana of any type can be spent to activate sharkey's abilities.
 Paleontologist's Pick-Axe // Dinosaur Headdress	craft with one or more creatures {5} ({5}, exile this artifact, exile one or more creatures you control and/or creature cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Paleontologist's Pick-Axe // Dinosaur Headdress	equipped creature is a copy of the last chosen card.
 Chef's Kiss	gain control of target spell that targets only a single permanent or player. copy it, then reselect the targets at random for the spell and the copy. the new targets can't be you or a permanent you control.
 Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name.
-Sigurd, Jarl of Ravensthorpe	boast — {1}: put a lore counter on target saga you control or remove one from it. (activate only if this creature attacked this turn and only once each turn.)
 Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one +1/+1 counters are put on it instead.
 Granny's Payback	you gain life equal to your age.
 The Master, Multiplied	triggered abilities you control can't cause you to sacrifice or exile creature tokens you control.
@@ -92,10 +85,8 @@ Magus Lucea Kane	psychic stimulus — {t}: add {c}{c}. when you next cast a spel
 Volo, Itinerant Scholar	choose a background
 Gorm the Great	gorm must be blocked if able, and gorm must be blocked by two or more creatures if able.
 Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target creature gains "if this creature would deal combat damage to a player, prevent that damage. this creature's controller and that player each draw half that many cards, rounded down."
-Call for Aid	gain control of all creatures target opponent controls until end of turn. untap those creatures. they gain haste until end of turn. you can't attack that player this turn. you can't sacrifice those creatures this turn.
 Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each equal to the total power of the exiled cards used to craft it.
 Altar of the Wretched // Wretched Bonemass	this creature has flying as long as an exiled card used to craft it has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
-Illusionist's Gambit	remove all attacking creatures from combat and untap them. after this phase, there is an additional combat phase. each of those creatures attacks that combat if able. they can't attack you or planeswalkers you control that combat.
 Wheel of Misfortune	each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way. {this} deals damage equal to the highest number to each player who chose that number. each player who didn't choose the lowest number discards their hand, then draws seven cards.
 Onakke Oathkeeper	creatures can't attack planeswalkers you control unless their controller pays {1} for each creature they control that's attacking a planeswalker you control.
 Glimpse of Tomorrow	shuffle all permanents you own into your library, then reveal that many cards from the top of your library. put all non-aura permanent cards revealed this way onto the battlefield, then do the same for aura cards, then put the rest on the bottom of your library in a random order.
@@ -105,8 +96,6 @@ Opposition Agent	while an opponent is searching their library, they exile each c
 Parapet Thrasher	• this creature deals 4 damage to each other opponent.
 Akroma, Vision of Ixidor	partner
 Call from the Grave	put a random creature from a random graveyard into play under your control. {this} deals to you an amount of damage equal to that creature's casting cost.
-An Unearthly Child	i, ii, iii — reveal cards from the top of your library until you reveal a doctor card, a card with doctor's companion, or a vehicle card. put that card into your hand and the rest on the bottom of your library in a random order.
-Mari, the Killing Quill	assassins, mercenaries, and rogues you control have deathtouch and "whenever this creature deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. if you do, draw a card and create two treasure tokens."
 Dance with Calamity	shuffle your library. as many times as you choose, you may exile the top card of your library. if the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among those cards without paying their mana costs.
 Esix, Fractal Bloom	the first time you would create one or more tokens during each of your turns, you may instead choose a creature other than esix and create that many tokens that are copies of that creature.
 Echoes of Eternity	if a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time.
@@ -122,15 +111,11 @@ Professor Hojo	the first activated ability you activate during your turn that ta
 Inquisitor Eisenhorn	you may reveal the first card you draw each turn as you draw it. whenever you reveal an instant or sorcery card this way, create cherubael, a legendary 4/4 black demon creature token with flying.
 Orcish Catapult	randomly distribute x -0/-1 counters among a random number of random target creatures.
 Guardian Archon	reveal the player you chose: you and target permanent you control each gain protection from the chosen player until end of turn. activate only once.
-Kang Dynasty	i, ii — for each opponent, tap up to one target creature that player controls. goad those creatures. until your next turn, whenever any of those creatures deals combat damage to a player, draw a card.
 Space Beleren	space sculptor ({this} divides the battlefield into alpha, beta, and gamma sectors. if a creature isn't assigned to a sector, its controller assigns it to one. opponents assign first.)
-Sudden Salvation	choose up to three target permanent cards in graveyards that were put there from the battlefield this turn. return them to the battlefield tapped under their owners' control. you draw a card for each opponent who controls one or more of those permanents.
 Tetzin, Gnome Champion // The Golden-Gear Colossus	craft with six artifacts {4} ({4}, exile this artifact, exile the six from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Booster Tutor	open a sealed magic booster pack, reveal the cards, and put one of them into your hand. (remove that card from your deck before beginning a new game.)
-Impact Resonance	{this} deals x damage divided as you choose among any number of target creatures, where x is the greatest amount of damage dealt by a source to a permanent or player this turn.
 Herigast, Erupting Nullkite	each creature spell you cast has emerge. the emerge cost is equal to its mana cost.
 River Song	meet in reverse — you draw cards from the bottom of your library rather than the top.
-Pirated Copy	you may have this creature enter as a copy of any creature on the battlefield, except it's a pirate in addition to its other types and it has "whenever this creature or another creature with the same name deals combat damage to a player, you draw a card."
 Soulfire Eruption	choose any number of target creatures, planeswalkers, and/or players. for each of them, exile the top card of your library, then {this} deals damage equal to that card's mana value to that permanent or player. you may play the exiled cards until the end of your next turn.
 Genesis of the Daleks	iv — target opponent faces a villainous choice — destroy all dalek creatures and each of your opponents loses life equal to the total power of daleks that died this turn, or destroy all non-dalek creatures.
 Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
