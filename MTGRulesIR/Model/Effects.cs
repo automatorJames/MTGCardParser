@@ -243,6 +243,21 @@ public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter =
 /// <summary>"Secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal it": then what follows a wrong guess (that much the number guessed) or a right one.</summary>
 public sealed record GuessTheNumber(int Min, int Max, Effect Wrong, Effect Right) : Effect;
 
+/// <summary>
+/// "Exchange the text boxes of those creatures": each has the other's abilities, and nothing else of it, for as long as the
+/// duration says. The two are <paramref name="First"/>'s, or its one and <paramref name="Second"/>'s.
+/// </summary>
+public sealed record ExchangeTextBoxes(Selector First, Selector Second = null, Duration Duration = null) : Effect;
+
+/// <summary>"Choose a card name that hasn't been chosen from among …. Create a copy of the card with the chosen name. You may cast the copy", for its costs.</summary>
+public sealed record CastCopyOfNamedCard(IReadOnlyList<string> Names) : Effect;
+
+/// <summary>Space sculptor: the battlefield is divided into alpha, beta and gamma sectors, and each creature is assigned to one by its controller, opponents first.</summary>
+public sealed record SpaceSculptor : Effect;
+
+/// <summary>"Creatures in each sector can be blocked this turn only by creatures in the same sector."</summary>
+public sealed record BlockedOnlyInSector : Effect;
+
 /// <summary>"You control your opponents while they're searching their libraries": you make the choices of their searches.</summary>
 public sealed record ControlsOpponentsSearches : Effect;
 

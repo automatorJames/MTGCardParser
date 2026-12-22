@@ -634,6 +634,20 @@ public sealed partial class Game
 
     internal void TakesAChance(PlayerId player, string how) => Emit(new ChoiceMade(player, Chance, how));
 
+    /// <summary>The sector of the battlefield a creature is assigned to (space sculptor): alpha, beta or gamma.</summary>
+    public const string Sector = "Sector";
+    public const string SectorBlocks = "SectorBlocks";
+    public static readonly ImmutableList<string> Sectors = ["Alpha", "Beta", "Gamma"];
+
+    /// <summary>Space sculptor (rule 704.5): each creature in no sector is assigned to one by its controller, the opponents of the sculptor's controller first.</summary>
+    void AssignSectors()
+    {
+        if (State.Battlefield.FirstOrDefault(x => Characteristics.AbilitiesOf(State, x).Any(a => a is StaticAbility { Effect: SpaceSculptor })) is not { } sculptor)
+            return;
+        foreach (var creature in State.Battlefield.Where(x => x.Chosen(Sector) is null && Characteristics.Of(State, x).IsCreature).OrderBy(x => x.Controller == sculptor.Controller ? 1 : 0).ToList())
+            Emit(new ChoiceRecorded(creature.Id, Sector, Sectors[Math.Clamp(Decide(new ChooseOne(creature.Controller, $"Assign {creature.Card.Name} to which sector?", Sectors)).Index, 0, 2)]));
+    }
+
     /// <summary>The creature types noted for a permanent, comma-joined.</summary>
     public const string NotedTypes = "NotedTypes";
 
@@ -4391,6 +4405,7 @@ public sealed partial class Game
             if (ApplyStandingTextChanges())
                 changed = true;
             RevealStandingCards();
+            AssignSectors();
             StartEngines();
             if (Ascend())
                 changed = true;

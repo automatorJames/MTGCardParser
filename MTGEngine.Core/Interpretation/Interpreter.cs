@@ -1192,7 +1192,7 @@ public static class Interpreter
                     game.Emit(new ChoiceMade(player, "Number", number.ToString()));
                 if (secret.EachLosesTheirs)
                     foreach (var (player, number) in chosen)
-                        game.ChangeLife(player, -number, "lose");
+                        game.ChangeLife(player, -number, "lose", ctx.Source);
                 var highest = chosen.Count == 0 ? 0 : secret.Lowest ? chosen.Values.Min() : chosen.Values.Max();
                 var those = chosen.Where(x => x.Value == highest).Select(x => TargetRef.Of(x.Key)).ToImmutableList();
                 game.LastOptionalTaken = secret.Match == true ? chosen.Values.Distinct().Count() == 1 : those.Contains(TargetRef.Of(ctx.Controller));
@@ -1297,7 +1297,7 @@ public static class Interpreter
                     var before = game.State.Player(player).Life;
                     if (theirs && Quantities.Evaluate(lose.Amount, ctx with { Acting = player }) is { } own)
                         amount = Math.Max(0, own);
-                    game.ChangeLife(player, -amount.Value, "lose");
+                    game.ChangeLife(player, -amount.Value, "lose", ctx.Source);
                     lost += Math.Max(0, before - game.State.Player(player).Life);
                 }
                 return ctx with { LastAmount = lost };
@@ -3843,6 +3843,47 @@ public static class Interpreter
                 return ctx;
             }
             case NoteCreatureType:
+                return ctx;
+
+            // "Exchange the text boxes of those creatures": the abilities of each, for good or while the source stays (layer 1, as a copy's are).
+            case ExchangeTextBoxes texts:
+            {
+                var first = texts.First is ObjectSelector { Quantifier: Quantifier.Any } ? Resolver.ForEffect(texts.First, ctx) : Resolver.Objects(texts.First, ctx);
+                var pair = (texts.Second is null ? first : first.AddRange(texts.Second is ObjectSelector { Quantifier: Quantifier.Any } ? Resolver.ForEffect(texts.Second, ctx) : Resolver.Objects(texts.Second, ctx)))
+                    .Distinct().Select(state.Object).Where(x => x is not null).ToList();
+                if (pair is not [var one, var other])
+                    return ctx;
+                CopyLayer standing = null;
+                if (texts.Duration is UntilThisLeaves)
+                {
+                    if (ctx.Source is not { } keeper || state.Object(keeper) is not { Zone: Zone.Battlefield } kept)
+                        return ctx;
+                    standing = new CopyLayer(null, Source: keeper, SourceController: ctx.Controller, SourceZoneChanges: kept.ZoneChangeCount);
+                }
+                static CardDefinition WithTextOf(CardDefinition card, CardDefinition text) => card with { Abilities = text.Abilities, Keywords = text.Keywords };
+                game.Emit(new BecameCopy(one.Id, WithTextOf(one.Card, other.Card), null, standing));
+                game.Emit(new BecameCopy(other.Id, WithTextOf(other.Card, one.Card), null, standing));
+                return ctx;
+            }
+
+            // Garth One-Eye: each name once for as long as he's the same object; the card as the host knows it.
+            case CastCopyOfNamedCard named when ctx.Source is { } eye:
+            {
+                var told = (state.Object(eye)?.Chosen("NamesChosen") ?? "").Split('|');
+                var names = named.Names.Where(x => !told.Contains(x)).ToImmutableList();
+                if (names.Count == 0)
+                    return ctx;
+                var name = names[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a card name", names)).Index, 0, names.Count - 1)];
+                game.Emit(new ChoiceMade(ctx.Controller, "CardName", name));
+                game.Emit(new ChoiceRecorded(eye, "NamesChosen", string.Join("|", told.Append(name).Where(x => x.Length > 0))));
+                if (game.CardNamed?.Invoke(name) is not { } printed)
+                    return Skipped(game, named, "a card the host doesn't know", ctx);
+                game.GrantPlay(new PlayCard(new PlayerSelector(PlayerKind.You), new Self()), [game.CopyOfNamed(printed, ctx.Controller)], ctx.Controller, ctx);
+                return ctx;
+            }
+
+            case BlockedOnlyInSector:
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.SectorBlocks, null, ctx.Source, ctx.Controller, state.Turn)));
                 return ctx;
 
             case TapsOthersLands pirate:

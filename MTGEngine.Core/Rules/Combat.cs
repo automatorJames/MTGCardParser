@@ -644,6 +644,9 @@ public sealed partial class Game
     /// <summary>The combat rules of the blocker and the attacker: "can't block creatures with power 2 or greater", "can't be blocked by walls", conditional "can't block".</summary>
     bool RulesAllowBlock(Characteristics blockerTraits, GameObject blocker, Characteristics attackerTraits, GameObject attacker)
     {
+        // "Creatures in each sector can be blocked this turn only by creatures in the same sector" (Space Beleren).
+        if (attacker.Chosen(Sector) is { } sector && blocker.Chosen(Sector) != sector && State.PlayRestrictionList.Any(x => x.Verb == SectorBlocks))
+            return false;
         // Protection: creatures with the quality can't block it.
         if (Keywords.ProtectedFrom(State, attacker, attackerTraits, blocker))
             return false;

@@ -1,17 +1,13 @@
-Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
-Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
-Deadpool, Trading Card	as deadpool enters, you may exchange his text box and another creature's.
+Master of Ceremonies	at the beginning of your upkeep, each opponent chooses money, friends, or secrets. for each player who chose money, you and that player each create a treasure token. for each player who chose friends, you and that player each create a 1/1 green and white citizen creature token. for each player who chose secrets, you and that player each draw a card.
+Maeve, Insidious Singer	{2}{u}: goad target creature. whenever that creature attacks one of your opponents this turn, you draw a card. (a goaded creature attacks each combat if able and attacks a player other than you if able, until your next turn.)
+Council Guardian	will of the council — when this creature enters, starting with you, each player votes for blue, black, red, or green. this creature gains protection from each color with the most votes or tied for most votes.
+Galadriel, Elven-Queen	will of the council — at the beginning of combat on your turn, if another elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. if dominion gets more votes, the ring tempts you, then you put a +1/+1 counter on your ring-bearer. if guidance gets more votes or the vote is tied, draw a card.
 Havengul Laboratory // Havengul Mystery	when this land transforms into havengul mystery, return target creature card from your graveyard to the battlefield.
 Havengul Laboratory // Havengul Mystery	when the creature put onto the battlefield with havengul mystery leaves the battlefield, transform havengul mystery.
-Exchange of Words	when this enchantment enters, choose two target creatures. for as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures.
-Custodi Peacekeeper	{w}, {t}: tap target creature with power less than or equal to the highest number you noted for cards named {this}.
-Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
-Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.
-Space Beleren	[+1]: creatures in each sector can be blocked this turn only by creatures in the same sector.
-Space Beleren	[−1]: put a +1/+1 counter on each creature in the sector of your choice.
-Space Beleren	[−5]: destroy all creatures in the sector of your choice.
-Spire Phantasm	when this creature enters, if you guessed correctly for a card named {this}, draw a card.
-Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
+Jon Irenicus, Shattered One	at the beginning of your end step, target opponent gains control of up to one target creature you control. put two +1/+1 counters on it and tap it. it's goaded for the rest of the game and it gains "this creature can't be sacrificed." (it attacks each combat if able and attacks a player other than you if able.)
+Agitator Ant	at the beginning of your end step, each player may put two +1/+1 counters on a creature they control. goad each creature that had counters put on it this way. (until your next turn, those creatures attack each combat if able and attack a player other than you if able.)
+Rendmaw, Creaking Nest	when rendmaw enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black bird creature token with flying. the tokens are goaded for the rest of the game. (they attack each combat if able and attack a player other than you if able.)
+Kaima, the Fractured Calm	at the beginning of your end step, goad each creature your opponents control that's enchanted by an aura you control. put a +1/+1 counter on kaima for each creature goaded this way. (until your next turn, the goaded creatures attack each combat if able and attack a player other than you if able.)
+The Beamtown Bullies	{t}: target opponent whose turn it is puts target nonlegendary creature card from your graveyard onto the battlefield under their control. it gains haste. goad it. at the beginning of the next end step, exile it. (until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
-Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.

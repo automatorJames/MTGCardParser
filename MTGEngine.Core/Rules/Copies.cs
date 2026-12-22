@@ -51,6 +51,14 @@ public sealed partial class Game
     /// effect resolves, from the zone it was made in, whatever the timing (rule 707.12); one not cast (a land, no legal
     /// targets, a rule forbids it, its costs can't be paid, declined) ceases to exist.
     /// </summary>
+    /// <remarks>(Garth One-Eye's: of a card named and not in the game, as the host knows it.)</remarks>
+    internal ObjectId CopyOfNamed(CardDefinition card, PlayerId controller)
+    {
+        var id = new ObjectId(State.NextObjectId);
+        Emit(new ObjectCreated(new GameObject(id, card with { IsToken = true }, controller, controller, Zone.Exile, Choices: ImmutableDictionary<string, string>.Empty.Add(CardCopyOf, id.Value.ToString()))));
+        return id;
+    }
+
     void CastCardCopy(ObjectId id, PlayerId player, PlayCard play, bool must, SpellRider rider, ObjectId? source)
     {
         if (State.Object(id) is not { } copy || !IsCardCopy(copy))

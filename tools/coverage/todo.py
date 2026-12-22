@@ -11,10 +11,10 @@ listed in PINNED, cards legal in no format in NOT_LEGAL, and Alchemy cards in AR
 import collections, json, re, sys
 from pathlib import Path
 
-SKIP = re.compile(r"commander|command zone|lieutenant|other than (you|defending player)|join forces|will of the|council's dilemma|"
-                  r"tempting offer|player to your (right|left)|\bplaneswalk\b|planar|chaos ensues|\bdraft|assist \(|each other player|"
+SKIP = re.compile(r"commander|command zone|lieutenant|other than (you|defending player)\b|join forces|"
+                  r"tempting offer|player to your (right|left)|\bplaneswalk\b|planar|chaos ensues|\bdraft|^assist\b|each other player|"
                   r"attacks? a player other|player of your choice other|each opponent attacking|attacking that player|friend or foe|"
-                  r"\bfriends?\b|\bfoes?\b|undercover|\bante\b", re.I)
+                  r"undercover|\bante\b", re.I)
 PINNED = {"Amulet of Quoz", "Bronze Tablet", "Contract from Below", "Darkpact", "Demonic Attorney", "Jeweled Bird",
           "Rebirth", "Tempest Efreet", "Timmerian Fiends", "Chaos Orb", "Falling Star", "Shahrazad", "Steamflogger Boss",
           "Apocalypse Chime", "City in a Bottle", "Golgothian Sylex", "Mysterious Tome"}
@@ -31,8 +31,8 @@ ARENA_ONLY = {"Case of the Lost Witness", "Emerald Collector", "Euru, Acorn Scro
 
 
 def included(text):
-    # Myriad is supported. Its reminder names other opponents, even in otherwise two-player text.
-    return not SKIP.search(text.partition(" (whenever it attacks, for each opponent other than defending player,")[0])
+    # Reminder text doesn't exclude a card: goad's, myriad's and freerunning's name other players or commanders, and those play.
+    return not SKIP.search(re.sub(r"\([^()]*\)", "", text).strip())
 
 
 def theme(text):

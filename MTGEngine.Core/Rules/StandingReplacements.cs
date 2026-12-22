@@ -337,7 +337,7 @@ public sealed partial class Game
                         return 0;
                     break;
                 case LoseLife lose:
-                    ChangeLife(player, -(Quantities.Evaluate(lose.Amount, ctx) ?? amount), "lose");
+                    ChangeLife(player, -(Quantities.Evaluate(lose.Amount, ctx) ?? amount), "lose", ctx.Source);
                     return 0;
                 case var other:
                     _replacingLife = true;

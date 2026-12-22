@@ -1522,6 +1522,10 @@ public static class Triggers
                 "IsDealtExcessDamage" or "IsDealtExcessNoncombatDamage" when evt is DamageDealt { Target.IsObject: true } over && (name == "IsDealtExcessDamage" || !over.Combat)
                     && ExcessOf(over, before) is > 0 and var excess =>
                     Subject(trigger, over.Target.Object.Value, source, after, before) is { Fires: true } m5 ? m5 with { Bound = over.Target.Object.Value, Amount = excess } : null,
+                // "Whenever a spell or ability you control causes you to lose exactly 1 life": not damage, nor life paid.
+                "CausesYouToLoseLife" when evt is LifeChanged { Delta: < 0, Reason: "lose", Source: { } drainer } drained && drained.Player == source.Controller
+                    && (trigger.Exactly is not Fixed { Value: var lost } || -drained.Delta == lost) =>
+                    Subject(trigger, drainer, source, after, before, judgedIn: DealerZone(drainer, after)) is { Fires: true } m8 ? m8 with { Amount = -drained.Delta } : null,
                 // "Whenever a white instant or sorcery spell causes you to gain life": what gained the source's controller life.
                 "CausesYouToGainLife" when evt is LifeChanged { Delta: > 0, Source: { } giver } gained && gained.Player == source.Controller =>
                     Subject(trigger, giver, source, after, before, judgedIn: DealerZone(giver, after)) is { Fires: true } m7 ? m7 with { Amount = gained.Delta } : null,
