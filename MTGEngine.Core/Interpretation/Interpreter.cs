@@ -2587,6 +2587,9 @@ public static class Interpreter
                     {
                         if (attachTo is null && onto is null)
                             (attachTo, attachToPlayer) = game.ChooseEnteringHost(obj, under ?? obj.Controller);
+                        // "Put it onto the battlefield attached to that player" (a curse searched for).
+                        else if (attachTo is null && onto is PlayerSelector cursed && Resolver.Players(cursed, ctx) is [var enchantedPlayer, ..])
+                            attachToPlayer = enchantedPlayer;
                         if (attachTo is { } enchanting ? game.State.Object(enchanting) is not { } enchanted || !game.CouldEnchant(obj, enchanted, under) : attachToPlayer is null)
                         {
                             stayed.Add(id);
