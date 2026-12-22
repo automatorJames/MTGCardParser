@@ -1094,8 +1094,11 @@ public sealed partial class Game
     }
 
     /// <summary>Whether an aura says the protection it grants doesn't remove it (the Ward cycle).</summary>
-    static bool ProtectionExempt(GameObject aura) =>
-        aura.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any();
+    /// <remarks>Or whether another on the same permanent, of the same player's, says so of all of that player's (Benevolent Blessing).</remarks>
+    bool ProtectionExempt(GameObject aura) =>
+        aura.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any()
+        || aura.AttachedTo is { } worn && State.Battlefield.Any(x => x.AttachedTo == worn && x.Controller == aura.Controller
+            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Yours));
 
     /// <summary>The turn after whose cleanup an "until end of turn" emblem ceases to exist (Interpreter, CreateEmblem).</summary>
     public const string EmblemExpiresAfterTurn = "EmblemExpiresAfterTurn";
@@ -2251,7 +2254,13 @@ public sealed partial class Game
                 // choice that makes the ability affordable counts; the cost is judged again with the targets chosen.
                 var readsTargets = targets is null && effect is not null
                     && MTGRulesIR.Lowering.NodeWalker.Nodes(modification).Any(n => n is Targets or Reference { Text: "that creature" or "that permanent" or "it" });
-                if (readsTargets && TargetSlots.Of([effect]).FirstOrDefault() is { } aimedSlot)
+                // "If it targets two creatures you control" can only be so of two targets together.
+                if (readsTargets && modification.Condition is Targets { Target: ObjectSelector { Count: Fixed { Value: 2 } } } && TargetSlots.Of([effect]).ToList() is [var firstSlot, var secondSlot, ..])
+                {
+                    var seconds = TargetSlots.Candidates(secondSlot, this, activator ?? source.Controller, source.Id);
+                    reduction += TargetSlots.Candidates(firstSlot, this, activator ?? source.Controller, source.Id).SelectMany(x => seconds.Where(y => !y.Equals(x)).Select(y => ChangeWith([x, y]))).DefaultIfEmpty(0).Max();
+                }
+                else if (readsTargets && TargetSlots.Of([effect]).FirstOrDefault() is { } aimedSlot)
                     reduction += TargetSlots.Candidates(aimedSlot, this, activator ?? source.Controller, source.Id).Select(x => ChangeWith([x])).DefaultIfEmpty(0).Max();
                 else
                     reduction += ChangeWith(targets);
@@ -4632,7 +4641,7 @@ public sealed partial class Game
         // An intervening "if" that doesn't hold: it doesn't trigger (rule 603.4), so it isn't offered to be ordered either
         // (Stormchaser's Talent's level 3 trigger was listed at level 1).
         triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
-            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null)) != true);
+            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0)) != true);
 
         var any = false;
         // 702.179d: Start your engines! speed increase is an inherent triggered ability that uses the stack.
@@ -4655,7 +4664,7 @@ public sealed partial class Game
             {
                 if (trigger.Ability.If is { } condition)
                 {
-                    var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null);
+                    var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0);
                     if (Conditions.Evaluate(condition, check) != true)
                         continue;
                 }

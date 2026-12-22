@@ -2836,11 +2836,11 @@ public static class Interpreter
                     var kind = kinds.Count == 1 ? kinds[0] : kinds[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Change which kind of word?", kinds)).Index, 0, kinds.Count - 1)];
                     var words = Game.WordsIn(changed.Card, kind);
                     var from = words.Count == 1 ? words[0] : words[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Replace which word?", words)).Index, 0, words.Count - 1)];
-                    var options = (Choices.Options(kind, ctx.Controller, ctx, [from, .. change.NotTo ?? []]) ?? [])
+                    var options = (change.To is { } only ? [only] : Choices.Options(kind, ctx.Controller, ctx, [from, .. change.NotTo ?? []]) ?? [])
                         .Where(x => !x.Equals(from, StringComparison.OrdinalIgnoreCase) && !(change.NotTo ?? []).Contains(x, StringComparer.OrdinalIgnoreCase)).ToImmutableList();
                     if (options.Count == 0)
                         continue;
-                    var to = options[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, $"Replace {from} with?", options)).Index, 0, options.Count - 1)];
+                    var to = options.Count == 1 ? options[0] : options[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, $"Replace {from} with?", options)).Index, 0, options.Count - 1)];
                     game.ChangeText(id, from, to, kind, until == -1 ? null : until);
                 }
                 return ctx;

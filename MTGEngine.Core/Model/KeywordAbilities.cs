@@ -129,6 +129,8 @@ public static class KeywordAbilities
         var library = new ZoneRef(nameof(Zone.Library));
         if (type == "basic land")
             return new ObjectFilter(Qualifiers: [new Qualifier("Basic", Vocabulary: "Supertype"), new Qualifier("Land", Vocabulary: "CardType")], Zone: library);
+        if (type == "artifact land")
+            return new ObjectFilter(Qualifiers: [new Qualifier("Artifact", Vocabulary: "CardType"), new Qualifier("Land", Vocabulary: "CardType")], Zone: library);
         var name = char.ToUpperInvariant(type[0]) + type[1..];
         return new ObjectFilter(Kinds: [new Term(name, _basicLandTypes.Contains(name) ? "LandType" : "CreatureType")], Zone: library);
     }

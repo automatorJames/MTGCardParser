@@ -1091,8 +1091,9 @@ public static class Conditions
             case Targets targets when targets.Spell is Self or Reference { Text: "it" }:
             {
                 var chosen = ctx.TargetsBySelector.Values.SelectMany(x => x).Distinct().ToList();
-                if (targets.Target is ObjectSelector { Filter: var filter })
-                    return chosen.Any(t => t.IsObject && state.Object(t.Object.Value) is { } obj && Filters.Matches(state, filter, obj, ctx.Controller, ctx.Source, ctx: ctx));
+                // "If it targets two creatures you control": that many of them.
+                if (targets.Target is ObjectSelector { Filter: var filter, Count: var needed })
+                    return chosen.Count(t => t.IsObject && state.Object(t.Object.Value) is { } obj && Filters.Matches(state, filter, obj, ctx.Controller, ctx.Source, ctx: ctx)) >= ((needed as Fixed)?.Value is > 1 and var many ? many : 1);
                 if (targets.Target is PlayerSelector)
                     return chosen.Any(t => t.IsPlayer && Resolver.Players(targets.Target, ctx).Contains(t.Player.Value));
                 return null;

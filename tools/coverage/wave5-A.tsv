@@ -6,7 +6,6 @@ Sinister Concierge	when this creature dies, you may exile it and put three time 
 Zethi, Arcane Blademaster	when {this} enters, exile up to x target instant cards from your graveyard, where x is the number of times zethi was kicked. put a kick counter on each of them.
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
-Wayta, Trainer Prodigy	{2}{g}, {t}: target creature you control fights another target creature. this ability costs {2} less to activate if it targets two creatures you control.
 Adipose Offspring	when this creature enters, create a 2/2 white alien creature token. if this creature's emerge cost was paid, instead create x of those tokens, where x is the sacrificed creature's toughness.
 Fraying Line	at the beginning of each player's upkeep, that player may pay {2}. if they do, they put a rope counter on a creature they control. otherwise, exile this artifact and each creature without a rope counter on it, then remove all rope counters from all creatures.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
@@ -107,7 +106,6 @@ Goldberry, River-Daughter	{t}: move a counter of each kind not on goldberry from
 Guardian Archon	as this creature enters, secretly choose an opponent.
 Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.
 Aeon Engine	{t}, exile this artifact: reverse the game's turn order. (for example, if play had proceeded clockwise around the table, it now goes counterclockwise.)
-Daretti, Ingenious Iconoclast	[−6]: choose target artifact card in a graveyard or artifact on the battlefield. create three tokens that are copies of it.
 Space Beleren	[+1]: creatures in each sector can be blocked this turn only by creatures in the same sector.
 Space Beleren	[−1]: put a +1/+1 counter on each creature in the sector of your choice.
 Space Beleren	[−5]: destroy all creatures in the sector of your choice.
@@ -137,7 +135,6 @@ Lydari Elephant	as {this} enters, choose two numbers from 3 to 7 at random. {thi
 Prismatic Dragon	{2}: {this} becomes a random color permanently.
 Sanctuary Blade	as this equipment becomes attached to a creature, choose a color.
 Mutalith Vortex Beast	warp vortex — when this creature enters, flip a coin for each opponent you have. for each flip you win, draw a card. for each flip you lose, this creature deals 3 damage to that player.
-Corrupted Shapeshifter	as this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
 Spire Phantasm	when this creature enters, if you guessed correctly for a card named {this}, draw a card.
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
 Demonic Covenant	at the beginning of your end step, create a 5/5 black demon creature token with flying, then mill two cards. if two cards that share all their card types were milled this way, sacrifice this enchantment.
@@ -157,7 +154,6 @@ The Unluckiest Planeswalker	[−3]: discard your hand, then draw cards equal to 
 Kosei, Penitent Warlord	as long as kosei is enchanted, equipped, and has a counter on it, kosei has "whenever kosei deals combat damage to an opponent, you draw that many cards and kosei deals that much damage to each other opponent."
 Slippery Bogbonder	when this creature enters, put a hexproof counter on target creature. then move any number of counters from among creatures you control onto that creature.
 Senu, Keen-Eyed Protector	when a legendary creature you control attacks and isn't blocked, if this card is exiled, put it onto the battlefield attacking.
-Sojourner's Companion	artifact landcycling {2} ({2}, discard this card: search your library for an artifact land card, reveal it, put it into your hand, then shuffle.)
 Chandra, Legacy of Fire	[0]: remove a loyalty counter from each of any number of permanents you control. exile that many cards from the top of your library. you may play them this turn.
 Communal Brewing	when this enchantment enters, any number of target opponents each draw a card. put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.
 Dr. Eggman	at the beginning of your end step, draw a card. then each opponent faces a villainous choice — that player discards a card, or you may put a construct, robot, or vehicle card from your hand onto the battlefield.

@@ -29,8 +29,10 @@ public sealed partial class Game
             {
                 case JsonObject obj:
                     var vocab = obj["Vocabulary"]?.GetValueKind() == JsonValueKind.String ? obj["Vocabulary"].GetValue<string>() : null;
-                    foreach (var (_, child) in obj)
-                        Walk(child, vocab);
+                    // (Not the IR's own labels: "CreatureType", naming what kind of word the value is, isn't one.)
+                    foreach (var (key, child) in obj)
+                        if (key is not ("$kind" or "Vocabulary"))
+                            Walk(child, vocab);
                     break;
                 case JsonArray array:
                     foreach (var child in array)
