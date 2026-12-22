@@ -4,7 +4,7 @@ The overall plan, drafted 2026-12-22 for the user's review. Every card in scope 
 "executable" isn't "right": units 71–73 alone corrected about 45 cards that already counted as done. This file sets
 the order of what follows. Each phase keeps its own manual; this one only says what comes next, why, and when it's done.
 
-**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is next.
+**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is under way (4,773 overridden lines left).
 
 ## What we have, measured on 2026-12-22
 
@@ -105,6 +105,19 @@ No single check is enough, so use several cheap independent ones and spend judge
 **Measure it first.** Git history holds the wrong record and the corrected one for the lines fixed so far. Run the validator
 on the wrong versions (how many does it catch?) and the corrected ones (how many false alarms?). That says which
 checks earn their cost before they run on everything.
+
+**So far (2026-12-22).**
+
+- `tools/validate/lints.py` (check 1): 247 leads on 36,864 different lines in 7 seconds. It catches 21 of 351 records that history shows were wrong, and
+  gives 13 findings on the corrected ones. Cheap, but a small net.
+- `tools/validate/twins.py` (check 2, same wording): 399 of 3,806 shared wordings are lowered in more than one way, mostly harmless.
+- Override against grammar (check 2) finds the most. Read as families, the differences showed five general faults, now fixed as lowering rules
+  (`WhatWasMade`, `TheyPut`, `WheneverThisTurn` and `WhatItAttacks`). They made 121 overrides unnecessary and corrected cards that had none
+  and counted as playable. The overrides are the answer key: write a rule, lower the overridden lines without their overrides, and
+  see whether each comes nearer. No line that matched its override may stop matching.
+- Still to do: the rest of the override differences, the blind read-back, group play-outs and the rulings.
+
+A wrong record that came from the lowering, or that has siblings, gets a lowering rule. An override is the last resort.
 
 ## Phase 2: trim, then move to C#
 

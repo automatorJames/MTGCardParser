@@ -607,4 +607,138 @@ public sealed class ValidatorFindingsTests
         game.Emit(new PriorityGiven(P0));
         Assert.Equal(offered, game.LegalActions(P0).OfType<ActivateAbility>().Any(x => x.Source == mole));
     }
+
+    /// <summary>"Its controller reveals …, puts that card onto the battlefield": the creature is theirs, not the caster's.</summary>
+    [Theory]
+    [InlineData("Divergent Transformations", 2)]
+    [InlineData("Chaos Mutation", 1)]
+    public void The_exiled_creatures_controller_gets_the_one_revealed(string name, int exiled)
+    {
+        var game = Start();
+        for (var i = 0; i < exiled; i++)
+            Put(game, Bear, P1);
+        for (var i = 0; i < 3; i++)
+        {
+            OnLibrary(game, "Grizzly Bears", P1);
+            OnLibrary(game, "Lightning Bolt", P1);
+        }
+        Spell(game, name, (Color.Red, 8), (Color.Blue, 4));
+        Assert.Empty(game.BattlefieldOf(0));
+        var theirs = game.BattlefieldOf(1).ToList();
+        Assert.Equal(exiled, theirs.Count);
+        Assert.All(theirs, x => Assert.Equal("Grizzly Bears", x.Card.Name));
+    }
+
+    /// <summary>"Target player gains 2 life, then searches their library …, puts it onto the battlefield tapped, then shuffles."</summary>
+    [Fact]
+    public void Restorative_Technique_finds_the_targeted_player_a_land()
+    {
+        var game = Start(new Eager(face: true));
+        Spell(game, "Restorative Technique", (Color.Green, 4));
+        Assert.Equal((22, 1, 0), (Life(game, P1), Lands(game, 1), Lands(game, 0)));
+        Assert.True(Assert.Single(game.BattlefieldOf(1)).Tapped);
+    }
+
+    /// <summary>"Create a token that's a copy of target creature …. Sacrifice it at the beginning of the next end step": the token.</summary>
+    [Fact]
+    public void Kiki_Jikis_token_is_sacrificed_and_not_the_creature_copied()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P0);
+        var kiki = Put(game, Cards.Named("Kiki-Jiki, Mirror Breaker"), P0);
+        Use(game, kiki);
+        Assert.Single(Tokens(game, 0));
+        Begin(game, Step.End);
+        Assert.Empty(Tokens(game, 0));
+        Assert.Equal(Zone.Battlefield, In(game, bear));
+    }
+
+    /// <summary>The saga's chapter resolves: the counters before it are put on without its earlier chapters.</summary>
+    static ObjectId Chapter(Game game, string saga, int chapter)
+    {
+        var id = Put(game, Cards.Named(saga), P0);
+        var lore = Counters(game, id, "lore");
+        for (var i = lore; i < chapter; i++)
+        {
+            game.Emit(new CountersChanged(id, "lore", 1));
+            Settle(game);
+        }
+        return id;
+    }
+
+    /// <summary>"Whenever you cast a spell this turn": every spell, and only this turn's.</summary>
+    [Fact]
+    public void Origin_of_Thor_answers_every_spell_cast_this_turn()
+    {
+        var game = Start(new Eager(yes: false));
+        var bear = Put(game, Bear, P0);
+        Chapter(game, "Origin of Thor", 2);
+        Assert.Equal(0, Counters(game, bear));
+        for (var i = 1; i <= 2; i++)
+        {
+            Play(game, Put(game, Creature($"Cub {i}", 1, 1), P0, Zone.Hand));
+            Assert.Equal(i, game.BattlefieldOf(0).Sum(x => x.CountersOf("+1/+1")));
+        }
+        game.Emit(new TemporaryEffectsExpired(1));
+        game.Emit(new TurnBegan(3, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        Play(game, Put(game, Creature("Cub 3", 1, 1), P0, Zone.Hand));
+        Assert.Equal(2, game.BattlefieldOf(0).Sum(x => x.CountersOf("+1/+1")));
+    }
+
+    /// <summary>"Whenever an Assassin you control attacks this turn, put a +1/+1 counter on it": on each of them.</summary>
+    [Fact]
+    public void The_Revelations_of_Ezio_counts_for_each_attacking_Assassin()
+    {
+        var game = Start();
+        var first = Put(game, Creature("Knife", 1, 1, "Assassin"), P0);
+        var second = Put(game, Creature("Cloak", 1, 1, "Assassin"), P0);
+        var bear = Put(game, Bear, P0);
+        Chapter(game, "The Revelations of Ezio", 2);
+        Attack(game, first, second, bear);
+        Assert.Equal((1, 1, 0), (Counters(game, first), Counters(game, second), Counters(game, bear)));
+    }
+
+    /// <summary>"It gains trample, lifelink, and indestructible" is the lone attacker's, when it attacks.</summary>
+    [Fact]
+    public void The_Last_Ronins_lone_attacker_gets_counters_and_keywords()
+    {
+        var game = Start();
+        Chapter(game, "The Last Ronin", 3);
+        var bear = Put(game, Bear, P0);
+        Assert.False(Has(game, bear, "Trample"));
+        Attack(game, bear);
+        Assert.Equal((3, true, true, true), (Counters(game, bear), Has(game, bear, "Trample"), Has(game, bear, "Lifelink"), Has(game, bear, "Indestructible")));
+    }
+
+    /// <summary>"The player or planeswalker it's attacking."</summary>
+    [Theory]
+    [InlineData(true, 20, 3)]
+    [InlineData(false, 18, 5)]
+    public void Fathom_Fleet_Swordjack_hits_what_it_attacks(bool walker, int life, int loyalty)
+    {
+        var game = Start();
+        Put(game, Rock("Gear", 1, "Artifact"), P0);
+        Put(game, Rock("Cog", 1, "Artifact"), P0);
+        var them = Put(game, Cards.Vanilla("Test Walker", "{3}", 0, 0, "Test") with { Types = ["Planeswalker"] }, P1);
+        game.Emit(new CountersChanged(them, "loyalty", 5));
+        var jack = Put(game, Cards.Named("Fathom Fleet Swordjack"), P0);
+        game.Emit(new AttackersDeclared(P0, [jack], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(jack, walker ? TargetRef.Of(them) : TargetRef.Of(P1))));
+        Settle(game);
+        Assert.Equal((life, loyalty), (Life(game, P1), Counters(game, them, "loyalty")));
+    }
+
+    /// <summary>"Whenever a creature you control dies, exile the top card of your library. You may play it …": each card exiled.</summary>
+    [Fact]
+    public void Waltz_of_Rage_lets_every_card_exiled_be_played()
+    {
+        var game = Start();
+        Put(game, Creature("Dancer", 5, 5), P0);
+        Put(game, Creature("Cub 1", 1, 1), P0);
+        Put(game, Creature("Cub 2", 1, 1), P0);
+        var top = Deck(game, P0, "Lightning Bolt", "Lightning Bolt");
+        Spell(game, "Waltz of Rage", (Color.Red, 5));
+        Assert.All(top, x => Assert.Equal(Zone.Exile, In(game, x)));
+        Assert.All(top, x => Assert.True(Playable(game, x)));
+    }
 }

@@ -328,6 +328,12 @@ public sealed class CorpusLowering
         abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);
         // "Create a token. Put a +1/+1 counter on it": the token, not this card, which the rest of the line never names (ItIsTheOther).
         abilities = ItIsTheOther.Restore(abilities, line.SourceText.FormattedText, document.Name);
+        // "Exile the top card of your library. If it's a land card, …": that card, not what the trigger is about (WhatWasMade).
+        abilities = WhatWasMade.Restore(abilities, line.SourceText.FormattedText);
+        // "They put it onto the battlefield", "its controller reveals …, puts that card onto the battlefield": them, not you (TheyPut).
+        abilities = TheyPut.Restore(abilities, line.SourceText.FormattedText);
+        // "The player or planeswalker it's attacking" (WhatItAttacks).
+        abilities = WhatItAttacks.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
@@ -336,6 +342,8 @@ public sealed class CorpusLowering
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
         // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
         abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);
+        // "Whenever an assassin you control attacks this turn, …": every time, not once (WheneverThisTurn).
+        abilities = WheneverThisTurn.Restore(abilities, line.SourceText.FormattedText, merge: fromReminders.Count == 0);
         if (fromReminders.Count == 0)
             abilities = ExiledPlayMana.Restore(abilities);
         // "10—19 | Exile the top two cards of your library. You may play them this turn.": all of it is that row's (DieRows).
