@@ -65,11 +65,21 @@ public static class ManaPayment
                 // "Activate equip abilities": the ability attaches its equipment.
                 && (use.What is not ObjectSelector { Filter.Qualifiers: { } kinds } || kinds.Where(q => q.Vocabulary == "Keyword").All(q =>
                     q.Quality == "Equip" && purpose.Ability is Attach { Attachment: Self } && Characteristics.Of(state, activating).Subtypes.Contains("Equipment")))
+                // "Activate power-up abilities": the ability's own label, on the limits written after it.
+                && (use.What is not ObjectSelector { Filter.Qualifiers: { } words } || words.Where(q => q.Vocabulary == "AbilityWord").All(q => Labelled(state, activating, purpose.Ability, q.Quality)))
                 && (use.What is not ObjectSelector { Filter.With: { } with } || with.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.AbilityOf) is not { To: ObjectSelector { Filter: { } of } }
                     || Filters.Matches(state, of with { Zone = null }, activating, controller, sourceId)),
             _ => false,
         };
         return restriction.Rule == "NotFor" ? !restriction.Uses.Any(Use) : restriction.Uses.Any(Use);
+    }
+
+    /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind its limits name ("PowerUp").</summary>
+    static bool Labelled(GameState state, GameObject source, Effect effect, string label)
+    {
+        var abilities = Characteristics.AbilitiesOf(state, source).Concat(source.Card.Abilities).ToList();
+        var at = abilities.FindIndex(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility activated && Equals(activated.Effect, effect));
+        return at >= 0 && at + 1 < abilities.Count && abilities[at + 1] is ActivationLimits limits && limits.Timings.Any(x => x.Kind == label);
     }
 
     /// <summary>The pool's mana that can pay for <paramref name="purpose"/>: the unrestricted, and restricted mana whose restriction allows it.</summary>

@@ -1,11 +1,9 @@
 Last Night Together	choose two target creatures. untap them. put two +1/+1 counters on each of them. they gain vigilance, indestructible, and haste until end of turn. after this main phase, there is an additional combat phase. only the chosen creatures can attack during that combat phase.
-The Master, Formed Anew	you may have the master enter as a copy of a creature card in exile with a takeover counter on it.
 Sakashima of a Thousand Faces	you may have sakashima enter as a copy of another creature you control, except it has sakashima's other abilities.
 Strong, the Brutish Thespian	you gain life rather than lose life from radiation.
 Dynaheir, Invoker Adept	you may activate abilities of other creatures you control as though those creatures had haste.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
 The Fourteenth Doctor	you may have {this} enter as a copy of a doctor card in your graveyard that was put there from your library this turn. if you do, it gains haste until end of turn.
-The Blue Spirit	you may cast the first creature spell you cast each turn as though it had flash.
 Elsha of the Infinite	you may cast noncreature spells from the top of your library. if you cast a spell this way, you may cast it as though it had flash.
 Crabomination	emerge from artifact {5}{b}{b} (you may cast this spell by sacrificing an artifact and paying the emerge cost reduced by that artifact's mana value.)
 Pyretic Hunter	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
@@ -59,7 +57,6 @@ Stick Together	each player chooses a party from among creatures they control, th
 Eye of Duskmantle	you may play lands and cast spells from among cards in your graveyard you've surveilled this turn. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost.
 Vault 112: Sadistic Simulation	iii — pay any amount of {e}. if you paid one or more {e} this way, shuffle your library, then exile that many cards from the top. you may play one of those cards without paying its mana cost.
 Psychic Paper	equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.
-Obsidian Charmaw	this spell costs {1} less to cast for each land your opponents control that could produce {c}.
 Tetsuo, Imperial Champion	• you may cast an instant or sorcery spell from your hand with mana value less than or equal to the greatest mana value among equipment attached to tetsuo without paying its mana cost.
 Open Communications	beam me up {2}{u} (you may cast this card from your graveyard for {2}{u} if you also return a creature you control to its owner's hand. then exile this spell.)
 Ignite the Future	exile the top three cards of your library. until the end of your next turn, you may play those cards. if this spell was cast from a graveyard, you may play cards this way without paying their mana costs.
@@ -147,7 +144,6 @@ Bell Borca, Spectral Sergeant	note the mana value of each card as it's put into 
 Bell Borca, Spectral Sergeant	bell borca's power is equal to the greatest number noted for it this turn.
 Haldan, Avid Arcanist	you may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.
 March from Velis Vel	choose a nonbasic land type. each land you control of that type becomes a copy of target creature you control until end of turn and gains haste until end of turn.
-Rex, Cyber-Hound	rex has all activated abilities of all cards in exile with brain counters on them.
 Wand of Wonder	1—9 | x is one.
 Wand of Wonder	10—19 | x is two.
 Wand of Wonder	20 | x is three.
@@ -202,7 +198,6 @@ The Wedding of River Song	draw two cards, then you may exile a nonland card from
 The Day of the Doctor	i, ii, iii — exile cards from the top of your library until you exile a legendary card. you may play that card for as long as this saga remains on the battlefield. put the rest of those exiled cards on the bottom of your library in a random order.
 Mirror Match	for each creature attacking you or a planeswalker you control, create a token that's a copy of that creature and that's blocking that creature. exile those tokens at end of combat.
 Solemn Doomguide	each creature card in your graveyard that's a cleric, rogue, warrior, and/or wizard has unearth {1}{b}. ({1}{b}: return the card to the battlefield. the creature gains haste. exile it at the beginning of the next end step or if it would leave the battlefield. unearth only as a sorcery.)
-Belt of Giant Strength	equip {10}. this ability costs {x} less to activate, where x is the power of the creature it targets.
 The Eighth Doctor	once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. if you do, it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else."
 Afterlife from the Loam	for each player, choose up to one target creature card in that player's graveyard. put those cards onto the battlefield under your control. they're zombies in addition to their other types.
 Ripples of Potential	proliferate, then choose any number of permanents you control that had a counter put on them this way. those permanents phase out. (to proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there. treat phased-out permanents and anything attached to them as though they don't exist until their controller's next turn.)
@@ -255,7 +250,6 @@ Callidus Assassin	polymorphine — you may have this creature enter tapped as a 
 Reed Richards, Smartest Man	the first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead.
 Fisher's Talent	if you would create a fish token, create a 3/3 blue shark creature token instead.
 Fisher's Talent	if you would create a shark token, create an 8/8 blue octopus creature token instead.
-Break the Ice	destroy target land that is snow or could produce {c}.
 Localized Destruction	you get {e} (an energy counter), then you may pay one or more {e}. if you do, each creature you control with power equal to the amount of {e} paid this way gains indestructible until end of turn.
 Ashuza's Breath	for each creature, choose a number from 0 to 2 at random. {this} deals that much damage to that creature.
 Goldwardens' Gambit	create five 2/2 red rebel creature tokens. they gain haste until end of turn. for each of those tokens, you may attach an equipment you control to it.

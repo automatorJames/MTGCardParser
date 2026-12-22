@@ -422,6 +422,8 @@ public static class Filters
                 _ => false,
             },
             "SpellTurnScope" => true,
+            // "A land that could produce {c}": tapped or not.
+            "LandProduction" => qualifier.Quality == "CouldProduceColorless" && state is not null && ManaPayment.Produces(state, obj).Contains(null),
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
             "CardHistory" => qualifier.Quality == "LastDrawnThisTurn" && state is not null && state.ThisTurnEventList.OfType<Drew>().LastOrDefault(x => x.Player == (ctx?.Controller ?? obj.Owner) && x.Card is not null)?.Card == obj.Id,
             "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, _ => false },
@@ -800,6 +802,9 @@ public static class Filters
             case Related { Relation: Relation.AttachedTo } related:
                 return obj.AttachedTo is { } host && (ctx is null ? host == source : Resolver.Objects(related.To, ctx).Contains(host));
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
+            // Of a trigger's own creature, judged with nothing resolving ("creatures enchanted by an aura you control attack").
+            case Related { Relation: Relation.HostOf, To: ObjectSelector { Filter: { } wear } } when ctx is null && state is not null:
+                return state.Battlefield.Any(x => x.AttachedTo == obj.Id && Matches(state, wear, x, you, source));
             case Related { Relation: Relation.HostOf } worn:
                 return ctx is not null && Resolver.Objects(worn.To, ctx).Any(id => (state.Object(id) is { Zone: Zone.Battlefield } attached ? attached.AttachedTo : state.LastKnownOf(id)?.AttachedTo) == obj.Id);
             // "Search your library for an aura card that could enchant that creature": the aura as it would be on the battlefield

@@ -65,6 +65,10 @@ public sealed record CardDefinition(
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
+        // (Doctor's companion alone is taken from there: a rule about choosing commanders, whose line has no ability, though "a creature
+        // spell with doctor's companion" asks for it.)
+        if (info.Keywords?.Any(x => Normalize(x) == Normalize("Doctor's companion")) == true)
+            keywords = keywords.Add(Normalize("Doctor's companion"));
         // "Spend only black mana on X": the X of the card's cost is paid in that color.
         if (cost.X > 0 && abilities.OfType<XManaOnly>().FirstOrDefault() is { } only && Enum.TryParse<Color>(only.Color, out var paidIn))
             cost = cost with { XColor = paidIn };

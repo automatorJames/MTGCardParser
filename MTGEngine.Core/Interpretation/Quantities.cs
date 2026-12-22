@@ -567,6 +567,18 @@ public static class Quantities
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:
                 return ctx.X;
+            // "Each spell you've cast this turn from anywhere other than your hand": each casting, by where that one was from (a
+            // spell cast from hand and then by its flashback counts once).
+            case Special { Kind: "SpellsCastFromElsewhereThisTurn" }:
+            {
+                var (castings, elsewhere) = (0, false);
+                foreach (var evt in ctx.State.ThisTurnEventList)
+                    if (evt is CastOptionsChosen options)
+                        elsewhere = !options.Options.Contains("FromHand");
+                    else if (evt is SpellCast { Item: { Spell: not null } item } && item.Controller == ctx.Controller && elsewhere)
+                        castings++;
+                return castings;
+            }
             case Special { Kind: "ThatMany" or "ThatMuch" or "ThatNumber" }:
                 return ctx.LastAmount;
             // "If you win two or more flips", "for each flip you won": what the last coin-flipping effect won, however much
