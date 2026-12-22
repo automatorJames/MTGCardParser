@@ -8,6 +8,7 @@
     <Nullable>disable</Nullable>
     <!-- The same source builds the same file, whatever the commit: a tool that keeps parsed documents in memory compares it. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">

@@ -252,6 +252,8 @@ public sealed partial class Lowerer
             Effect effect when typeof(T) == typeof(Condition) => (T)(IrNode)new Did(effect),
             // "It's an artifact creature", "it's a land": said as a state, what it is made.
             IsKind { Kinds.Count: > 0, Qualified: null } made when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(made.Object, made.Kinds, Negated: made.Negated, Verb: "Is"),
+            IsKind { Kinds: [{ Value: nameof(G.CardType.Creature) } creature], Negated: false, Qualified: { Qualifiers: [{ Negated: false, Vocabulary: nameof(G.CardType) } also], Controller: null, Zone: null, With: null or { Count: 0 } } } both when typeof(T) == typeof(Effect) =>
+                (T)(IrNode)new BecomesAspect(both.Object, [new Term(also.Quality, also.Vocabulary), creature], InAddition: true, Verb: "Is"),
             ObjectIs aspect when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(aspect.Object, aspect.Aspects, Negated: aspect.Negated, Verb: aspect.Tense),
             Effect effect when typeof(T) == typeof(Ability) => (T)(IrNode)AsAbility(effect, ctx, source),
             ObjectFilter filter when typeof(T) == typeof(Selector) => (T)(IrNode)new ObjectSelector(Quantifier.Any, filter),
@@ -274,8 +276,11 @@ public sealed partial class Lowerer
             // "Copy that card three times", "twice", "x times", "that many times": as many copies as said.
             Term { Vocabulary: nameof(G.CopyRepetition), Value: var times } when typeof(T) == typeof(Quantity) && times != nameof(G.CopyRepetition.AnAdditionalTime) =>
                 (T)(IrNode)(times switch { nameof(G.CopyRepetition.Twice) => new Fixed(2), nameof(G.CopyRepetition.ThreeTimes) => new Fixed(3), nameof(G.CopyRepetition.FourTimes) => new Fixed(4), nameof(G.CopyRepetition.XTimes) => new Variable("X"), nameof(G.CopyRepetition.ThatManyTimes) => new Special("ThatMany"), _ => (Quantity)Opaque(typeof(Quantity), times, nameof(G.CopyRepetition)) }),
-            Term term => (T)Opaque(typeof(T), ctx.TextOf(source) ?? term.Value, $"{source?.GetType().Name}→Term[{term.Vocabulary}] as {typeof(T).Name}"),
-            _ => (T)Opaque(typeof(T), ctx.TextOf(source) ?? node.ToString(), $"{source?.GetType().Name}→{node.GetType().Name} as {typeof(T).Name}"),
+            // "He's attacking".
+            Self self when typeof(T) == typeof(Condition) && ctx.TextOf(source)?.TrimEnd() is { } state && (state.EndsWith("'s attacking", StringComparison.Ordinal) || state.EndsWith(" is attacking", StringComparison.Ordinal)) =>
+                (T)(IrNode)new ObjectIs(self, [new Term(nameof(G.CombatState.Attacking), nameof(G.CombatState))]),
+            Term term => (T)StrandedNouns.Keep(Opaque(typeof(T), ctx.TextOf(source) ?? term.Value, $"{source?.GetType().Name}→Term[{term.Vocabulary}] as {typeof(T).Name}"), term),
+            _ => (T)StrandedNouns.Keep(Opaque(typeof(T), ctx.TextOf(source) ?? node.ToString(), $"{source?.GetType().Name}→{node.GetType().Name} as {typeof(T).Name}"), node),
         };
 
     /// <summary>

@@ -578,7 +578,7 @@ public sealed class CoverageUnitFortySevenTests
         var forest = Put(game, Cards.Basic("Forest"), P0);
         Enter(game, "Omo, Queen of Vesuva");
         Assert.Equal(1, Counters(game, forest, "everything"));
-        Assert.All(new[] { "Forest", "Island", "Desert", "Gate", "Urza's", "Locus" }, x => Assert.True(Is(game, forest, x)));
+        Assert.All(new[] { "Forest", "Island", "Desert", "Gate", "Urzas", "Locus" }, x => Assert.True(Is(game, forest, x)));
         var marked = Assert.Single(game.State.Battlefield, x => Characteristics.Of(game.State, x).IsCreature && x.CountersOf("everything") == 1);
         Assert.True(Has(game, marked.Id, "Changeling") || Is(game, marked.Id, "Goblin"));
         game.Emit(new PriorityGiven(P0));

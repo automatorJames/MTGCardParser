@@ -1,0 +1,88 @@
+using System.Text.RegularExpressions;
+using MTGRulesIR.Model;
+
+namespace MTGRulesIR.Lowering;
+
+/// <summary>
+/// A sentence of its own about what the sentence before it permits or gives: "a spell cast this way costs {2} more to cast" (Elite
+/// Spellbinder), "mana of any type can be spent to cast spells this way" (Black Cat), "you may spend mana as though it were mana of any
+/// color to activate those abilities" (Drana and Linvala).
+/// </summary>
+public static class ThisWay
+{
+    static readonly Regex _anyType = new(@"^mana of any type can be spent to cast (?:a spell|spells) this way$");
+
+    public static List<Ability> Restore(List<Ability> abilities)
+    {
+        abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? ExiledBefore(sequence, ability) : node)).ToList();
+        for (var i = 1; i < abilities.Count; i++)
+        {
+            Ability joined = abilities[i] switch
+            {
+                StaticAbility { While: null, Effect: CostModification { Spells: OpaqueSelector { Glyph: "SpellCastThisWay" } cast, Change: "More", Action: "Cast", PerEach: null, Condition: null, Amount: { } more } }
+                    when !cast.Text.Contains(" by ") => Permission(abilities[i - 1], (play, steps) => Costing(play, more, steps)),
+                OpaqueAbility { Glyph: "SpendAnyManaRule", Text: { } said } when _anyType.IsMatch(said) =>
+                    Permission(abilities[i - 1], (play, steps) => steps[^1] is Optional { Effect: PlayCard { Duration: While { Condition: Did { Effect: Remains { State: "Exiled" } } } } }
+                        ? [.. steps, new SpendManaAsThough(play.Player, AsThough: "Type", For: [new Playable("Cast", play.Card)])] : null),
+                _ => null,
+            };
+            if (joined is null)
+                continue;
+            abilities = [.. abilities[..(i - 1)], joined, .. abilities[(i + 1)..]];
+            i--;
+        }
+        return ThoseAbilities(abilities);
+    }
+
+    /// <summary>
+    /// "Exile two of them face down, then put the rest on the bottom of their library. You may play the exiled cards": those of the exiling
+    /// step, where another step came between and "those" would be what that one moved (Black Cat).
+    /// </summary>
+    static Sequence ExiledBefore(Sequence sequence, Ability ability)
+    {
+        var steps = sequence.Steps.ToList();
+        var at = steps.FindIndex(x => x is Optional { Effect: PlayCard { Card: ObjectSelector { Quantifier: Quantifier.Those, Filter.With: [Related { Relation: Relation.ExiledWith, To: Self }] } } });
+        var from = steps.FindIndex(x => x is Exile { Objects: ObjectSelector { Binding: null, Quantifier: Quantifier.Count or Quantifier.Any } });
+        if (at < 0 || from < 0 || from >= at - 1)
+            return sequence;
+        var used = NodeWalker.Nodes(ability).Select(x => x switch { ObjectSelector selector => selector.Binding, PlayerSelector player => player.Binding, _ => null }).ToHashSet();
+        var name = Enumerable.Range(1, 99).Select(x => $"#{x}").First(x => !used.Contains(x));
+        var exile = (Exile)steps[from];
+        steps[from] = exile with { Objects = (ObjectSelector)exile.Objects with { Binding = name } };
+        var asked = (Optional)steps[at];
+        steps[at] = asked with { Effect = (PlayCard)asked.Effect with { Card = new Reference(name, "the exiled cards") } };
+        return new Sequence(steps);
+    }
+
+    static Ability Permission(Ability before, Func<PlayCard, List<Effect>, List<Effect>> with)
+    {
+        if (before is not TriggeredAbility { Effect: Sequence { Steps.Count: > 0 } sequence } triggered)
+            return null;
+        var play = sequence.Steps[^1] switch { Optional { Effect: PlayCard one } => one, Lasting { Effect: Optional { Effect: PlayCard one } } => one, _ => null };
+        return play is not null && with(play, [.. sequence.Steps]) is { } steps ? triggered with { Effect = new Sequence(steps) } : null;
+    }
+
+    /// <summary>"You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it": nothing to play where none was exiled.</summary>
+    static List<Effect> Costing(PlayCard play, PayMana more, List<Effect> steps) =>
+        steps is [.., Optional { Effect: Exile exile } asked, Lasting { Effect: Optional, Duration: var lasts }]
+            ? [.. steps[..^2], asked with { Effect = new Sequence([exile, play with { Duration = play.Duration ?? lasts, Extra = more }]) }]
+            : null;
+
+    /// <summary>"… has all activated abilities of …. You may spend mana as though it were mana of any color to activate those abilities."</summary>
+    static List<Ability> ThoseAbilities(List<Ability> abilities)
+    {
+        if (abilities.SelectMany(NodeWalker.Nodes).OfType<GainAbilitiesOf>().ToList() is not [{ Objects: { } holder }])
+            return abilities;
+        Selector whose = holder switch
+        {
+            Self => new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], With: [new Related(Relation.Is, new Self())])),
+            ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each } group => group with { Quantifier = Quantifier.All, Binding = null },
+            _ => null,
+        };
+        // "… until end of turn. You may spend blue mana …": for as long.
+        if (whose is not null && abilities.SelectMany(NodeWalker.Nodes).OfType<GainAbilitiesOf>().Single().Duration is { } lasts)
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+                node is Optional { Effect: SpendManaAsThough { For: [{ What: OpaqueSelector { Text: "those abilities" } }] } spend } ? new Lasting(spend, lasts) : node)).ToList();
+        return whose is null ? abilities : abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is OpaqueSelector { Text: "those abilities" } ? whose : node)).ToList();
+    }
+}

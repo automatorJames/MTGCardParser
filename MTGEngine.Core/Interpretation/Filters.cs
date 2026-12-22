@@ -310,7 +310,7 @@ public static class Filters
             },
             "CardType" when kind.Value == nameof(ObjectKind.Permanent) => obj.Zone == Zone.Battlefield,
             "CardType" => traits.Types.Contains(kind.Value),
-            "CreatureType" => traits.Subtypes.Contains(kind.Value) || traits.HasKeyword("Changeling"),
+            "CreatureType" => traits.IsOfNamedType(kind.Value),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(kind.Value),
             "Supertype" => (traits.Supertypes ?? obj.Card.Supertypes).Contains(kind.Value),
             "PermanentKind" => traits.Types.Contains(kind.Value) || traits.Subtypes.Contains(kind.Value),
@@ -426,7 +426,7 @@ public static class Filters
             // even when a library search checks the card as though on the battlefield: Search for Glory).
             "CardType" when qualifier.Quality == nameof(ObjectKind.Permanent) => traits.Types.Overlaps(_permanentTypes),
             "CardType" => traits.Types.Contains(qualifier.Quality),
-            "CreatureType" => traits.Subtypes.Contains(qualifier.Quality) || traits.HasKeyword("Changeling"),
+            "CreatureType" => traits.IsOfNamedType(qualifier.Quality),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(qualifier.Quality),
             // A subtype as the card has it, before any effect adds one: "non-equipment" in a static that makes such artifacts equipment, read
             // where the count can't see the static's own effect undone (Bludgeon Brawl's pump).

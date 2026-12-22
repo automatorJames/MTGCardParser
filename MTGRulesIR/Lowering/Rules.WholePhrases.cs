@@ -82,10 +82,10 @@ public sealed partial class Lowerer
         Rule<G.MeldIfBoth>((g, ctx) =>
         {
             var into = ctx.TextOf(g.Meld) is { } said && said.IndexOf(" into ", StringComparison.OrdinalIgnoreCase) is > 0 and var at ? said[(at + 6)..].Trim() : null;
-            if (into is null || LowerAs<Selector>(g.Condition.Partner, ctx) is not ObjectSelector { Filter.With: { } named } || !named.Any(x => x is Named))
+            if (into is null || Lower(g.Condition.Partner, ctx) is not Named named)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.MeldIfBoth));
             var both = new Controlled(new PlayerSelector(PlayerKind.You), "BothOwnAndControl");
-            var partner = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(g.Condition.PartnerKind)], Controller: both, With: [.. named.Where(x => x is Named)]));
+            var partner = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(g.Condition.PartnerKind)], Controller: both, With: [named]));
             var you = new PlayerSelector(PlayerKind.You);
             return new Conditional(
                 new And([
@@ -93,6 +93,10 @@ public sealed partial class Lowerer
                     new Controls(you, partner)]),
                 new Meld(partner, into));
         });
+        // "Behold three elementals."
+        Rule<G.CountedKinds>((g, ctx) => new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: TermsOf(g.Kind, ctx)), LowerAs<Quantity>(g.Count, ctx)));
+        // "To activate abilities of creatures you control."
+        Rule<G.AbilitiesOfGroup>((g, ctx) => LowerAs<Selector>(g.Group, ctx));
         // "Copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures."
         Rule<G.CopiesTargetDifferent>((g, ctx) => null);
         // "Except its name is {this}, it's legendary in addition to its other types, and it has hexproof and this ability."

@@ -1384,9 +1384,9 @@ public sealed record CardDefinition(
             ? ImmutableHashSet<string>.Empty
             : text.Split(_separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Normalize).ToImmutableHashSet();
 
-    /// <summary>A type or keyword word as the vocabulary names it: "first strike" and "FirstStrike" both become "FirstStrike".</summary>
+    /// <summary>A type or keyword word as the vocabulary names it: "first strike" and "FirstStrike" both become "FirstStrike", "Urza's" is "Urzas".</summary>
     public static string Normalize(string word) =>
-        string.IsNullOrEmpty(word) ? word : string.Concat(word.Split([' ', '-', '\''], StringSplitOptions.RemoveEmptyEntries).Select(x => char.ToUpperInvariant(x[0]) + x[1..]));
+        string.IsNullOrEmpty(word) ? word : word is "Urza's" ? "Urzas" : string.Concat(word.Split([' ', '-', '\''], StringSplitOptions.RemoveEmptyEntries).Select(x => char.ToUpperInvariant(x[0]) + x[1..]));
 
     static int? Stat(string text) => int.TryParse(text, out var value) ? value : null;
 

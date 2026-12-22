@@ -266,6 +266,8 @@ public sealed class CorpusLowering
                 abilities.RemoveAt(i);
                 reminders.RemoveAt(i);
             }
+        // "Auras, equipment, and modified creatures you control gain hexproof", "exile this, all creatures, and …" (StrandedNouns).
+        abilities = StrandedNouns.Restore(abilities, line.SourceText.FormattedText, document.Name);
         // "Tap target creature. It doesn't untap …": a sentence about what the ability before it targeted is that ability's (BoundStatics).
         GrantedEscape.Restore(abilities, reminders);
         BoundStatics.Restore(abilities, reminders);
@@ -398,7 +400,8 @@ public sealed class CorpusLowering
         abilities = StillX.Restore(abilities, line.SourceText.FormattedText);
         // "You may pay {U} to end this effect" (PaidToEnd).
         if (fromReminders.Count == 0)
-            abilities = PaidToEnd.Restore(abilities);
+            // "A spell cast this way costs {2} more to cast" (ThisWay).
+            abilities = ThisWay.Restore(PaidToEnd.Restore(abilities));
         // "Each creature you control deals damage … to that creature": the one chosen (WhoIsMeant). "That player" attacked (AttackedPlayer).
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // "When you search your library this way, …", "that creature is a black Zombie" (LaterSentence).

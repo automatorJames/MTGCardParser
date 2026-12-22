@@ -59,9 +59,19 @@ public sealed record Characteristics(
     [ThreadStatic] static int _judgingCondition;
 
     static readonly ImmutableHashSet<string> _landTypes =
-        ["Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate", "Cave", "Lair", "Locus", "Mine", "Power-Plant", "Tower", "Sphere", "Town", "Planet", "Urza's"];
+        ["Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate", "Cave", "Lair", "Locus", "Mine", "PowerPlant", "Tower", "Sphere", "Town", "Planet", "Urzas"];
 
     public static bool IsLandType(string subtype) => _landTypes.Contains(subtype);
+
+    /// <summary>The subtypes of spells and planeswalkers that records name in one list with creature types.</summary>
+    static readonly ImmutableHashSet<string> _neverCreatures = ["Arcane", "Lesson", "Trap", "Omen", "Adventure", "Angrath", "Yanling"];
+
+    /// <summary>Whether it has the type a text names where creature types are named. What is every creature type (Changeling) is no Equipment, Aura or Forest.</summary>
+    public bool IsOfNamedType(string type) => Subtypes.Contains(type) || HasKeyword("Changeling") && IsCreatureType(type);
+
+    /// <summary>Whether a subtype named beside creature types is one of them, and not an artifact's, an enchantment's, a land's or a spell's.</summary>
+    static bool IsCreatureType(string type) =>
+        !IsLandType(type) && !TypeChange.OtherSubtypes.Contains(type) && !_neverCreatures.Contains(type);
 
     /// <summary>"Is every land type": all of them, the basic ones among them.</summary>
     public static IEnumerable<string> LandTypes => _landTypes;

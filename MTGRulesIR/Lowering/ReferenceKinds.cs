@@ -50,6 +50,14 @@ public static class ReferenceKinds
                     Pump { Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: nameof(ObjectKind.Card) }] } } pump => pump with { Objects = host },
                     _ => node,
                 });
+            // "You may play those cards for as long as they remain exiled" (Petty Larceny, Shadow of the Enemy): the cards exiled, and neither
+            // the player they were taken from nor the land that entered (Valakut Exploration).
+            var entered = (ability is LabeledAbility labeled ? labeled.Ability : ability) is TriggeredAbility { Trigger: ObjectEvent { Subject: ObjectSelector { Binding: { } came } } } ? came : null;
+            ability = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Remains { State: "Exiled", Objects: Reference { Binding: { } to, Text: "it" or "they" } } remains
+                && (to == entered || ((Reference)remains.Objects).Text == "they" && said.OfType<PlayerSelector>().Any(x => x.Binding == to)) ? remains with { Objects = new Reference(null, ((Reference)remains.Objects).Text) } : node);
+            // "… and mana of any type can be spent to cast them": nor is that player cast.
+            ability = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Playable { Verb: "Cast", What: Reference { Binding: { } to, Text: "it" or "them" } } cast && said.OfType<PlayerSelector>().Any(x => x.Binding == to)
+                ? cast with { What = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))])) } : node);
             return (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Attach { Attachment: ObjectSelector { Binding: { } attached }, To: Reference { Binding: { } host, Text: "it" } } attach && host == attached
                 ? attach with { To = made ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Token", nameof(ObjectKind))]))
                     : objects.TakeWhile(x => x.Binding != attached).LastOrDefault(x => Kinds(x)?.Contains("Creature") == true) is { } creature ? new Reference(creature.Binding, "it") : about }
