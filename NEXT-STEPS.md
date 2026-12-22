@@ -4,7 +4,7 @@ The overall plan, drafted 2026-12-22 for the user's review. Every card in scope 
 "executable" isn't "right": units 71–73 alone corrected about 45 cards that already counted as done. This file sets
 the order of what follows. Each phase keeps its own manual; this one only says what comes next, why, and when it's done.
 
-**Status:** draft. Phase 0 is agreed. The order of the rest and the questions at the end are open.
+**Status:** the order is agreed (2026-12-22). Phase 0 is next.
 
 ## What we have, measured on 2026-12-22
 
@@ -28,8 +28,35 @@ overridden line was run again through the grammar and lowering without its overr
   new rules might reach, not a forecast.
 - **The glyph half of the C# home exists.** There are about 3,150 `ICardSpecific` glyphs. They hold a clause's text and lower to an opaque node.
 
-So the long tail is real and will mostly stay. The gain is in making each entry smaller (a clause, not a line), typed
-(C#, not JSON) and checked, more than in making the entries few.
+Counting repeated wording says little about whether a line can be read, though. A glyph grammar composes small patterns,
+so what matters is whether a line's *pieces* are familiar. That was tried:
+
+### Trial: can the grammar read these lines after all?
+
+- **A random sample of 40 blocked lines, sorted by hand:** about 25 lack one small piece (a word, a slot, a condition), about 10
+  need a moderate new pattern, and about 5 are truly odd (Total War, Coalition Flag, Goblin Artisans). This is a judgement, not a measurement.
+- **Seven small extensions, aimed at 7 of those lines, made 6 of them lower.** Five records equal the hand-written ones. The
+  sixth (Edgar's Awakening) is better: "when you do" becomes `WhenDone`, where the override had a plain condition.
+- **Most of the pieces were already there.** "Reduced by {4}", "7 minus the number of", "that creature's controller" and the leading "for each"
+  frame all have glyphs. What was missing was one more alternative in some slot. The noun phrases (`Permanents`,
+  `IndefinitePermanent`, `SpecificTarget`, `CountedTargets`) each keep their own list of what may follow the noun, so "that attacked this turn"
+  worked in three of them and not in the fourth.
+- **The seven extensions closed 12 lines before the literals were moved out of the way.** At that rate, one phrase at a time is slow.
+  Making the slots consistent everywhere should pay better, and so should ranking the gaps by how many lines each one blocks.
+- **Lines fail whole.** A 16-word clause with one unknown word gives nothing. Smoke Spirits' Aid shows the other failure: "for each of up to X
+  target creatures, draw a card" reads, and so does its token on its own, but the two together don't. The cause isn't known yet.
+
+So most of the tail looks readable. How much is worth reading is a question of yield per change, to be measured as phase 2 goes.
+
+### What stands in the way: glyph order
+
+- Unmarked top-level glyphs are tried longest regex first. A new alternative lengthens every glyph that contains it, which can
+  reorder glyphs that have nothing to do with it. The seven extensions together changed five other cards and broke three
+  (Hornet Cannon, Rekindling Phoenix, Kaito, Dancing Shadow); the parts tried on their own didn't break the two cards retested.
+- The 2,262 top-level literals share `[TokenizationOrder(-1)]` with 17 general frames (`TriggeredAbility`, `ConditionalEffect`, `WhereXIs` …), and
+  ties go by name, so a literal can beat the frame that would have read the line. Removing the literals freed 12 more lines
+  and lost 7 that depend on one.
+- Groups with negative orders aren't sorted among themselves.
 
 ## The order, and why
 
@@ -73,7 +100,7 @@ No single check is enough, so use several cheap independent ones and spend judge
 4. **Play it.** Group cards by wording, and for each group check what should change *and what shouldn't*. This found the
    block-trigger bug. Running a card without a crash finds almost nothing.
 5. **An outside source.** Scryfall publishes the official card rulings as a bulk file. They describe expected behaviour in the
-   cases people get wrong, and nobody here wrote them. Not downloaded yet.
+   cases people get wrong, and nobody here wrote them.
 
 **Measure it first.** Git history holds the wrong record and the corrected one for the lines fixed so far. Run the validator
 on the wrong versions (how many does it catch?) and the corrected ones (how many false alarms?). That says which
@@ -81,20 +108,41 @@ checks earn their cost before they run on everything.
 
 ## Phase 2: trim, then move to C#
 
-1. Delete the 45 overrides the grammar already matches.
-2. Judge the 490 that differ with the validator. If the grammar is right, delete the override. If the override is right, fix the rule and
-   check the rule's other cards.
-3. Work the families with the most cards as glyph and lowering changes, until a new rule retires too few entries to be
-   worth its risk.
-4. Move what remains into C#:
-   - The card-specific glyph covers **one clause**, and the rules lower the rest of the line.
-   - The glyph class stays in `MTGGlyphs`. Its IR is a typed lowering rule in `MTGRulesIR`, because `MTGRulesIR`
-     references `MTGGlyphs` and not the other way round. One file per card.
-   - A generator writes the C# from the JSON. The gate is identical IR over the whole corpus. Lines that can't be split
-     cleanly keep a whole-line glyph.
-   - **The risk is references across clauses.** "It" in one clause can name something from another, and a whole-line override hides
-     that. Try 50 varied lines before generating thousands.
-5. A test fails when a card-specific entry has become redundant, so the pile can't silently grow back.
+The aim is that the grammar reads as much as it reasonably can. Hand-written IR is the last resort.
+
+1. **Make order safe first.** Give the literals an order of their own below every general frame, sort the negative groups, and
+   mark the general glyphs whose order matters instead of leaving it to regex length. Without this every extension risks other cards.
+2. **Build a gap finder.** For a line that doesn't match, report how far the best glyph got and what it wanted next. Rank the
+   gaps by how many lines each one blocks.
+3. **Make the noun phrases consistent,** so whatever can follow one kind of noun phrase can follow all of them.
+4. **Work the ranked gaps in batches.** `tools/coverage/trim-batch-1.patch` holds the trial's seven. The gate for each batch: no other card's
+   record changes unless meant to, and a retired override's IR is equal to the grammar's or judged worse than it.
+5. **Compare records by meaning.** Many of the 490 lines that "differ" only write the same thing another way (a condition stated twice, "its"
+   for "itself", a default left out). The comparison should ignore those. The validator judges the rest, and either side can be
+   wrong: on Rebuild the City the grammar loses "vigilance and menace" from the copies.
+6. **Stop** when batches retire too few lines to be worth their risk. Then move what remains to C#.
+
+**What a card-specific entry looks like.** It needs no new system: a card-specific glyph is an ordinary glyph, and may have typed slots and an ordinary
+lowering rule. Sixteen already have a rule; none uses slots yet. For Goblin Artisans:
+
+```csharp
+// MTGGlyphs: only the odd words are literal, the rest is slots
+public class GoblinArtisansEffect : Glyph, ICardSpecific
+{
+    public override Nib[] Nibs => ["counter", Prop(Spell), "that isn't the target of an ability from another creature named", Prop(Named)];
+    public SpecificTarget Spell { get; set; }
+    public This Named { get; set; }
+}
+
+// MTGRulesIR: the slots are lowered as everywhere else, the odd part is written by hand
+Rule<G.GoblinArtisansEffect>((g, ctx) => new CounterSpell(NotAlreadyTargetedByNamesake(LowerAs<Selector>(g.Spell, ctx))));
+```
+
+(A sketch: the IR names are illustrative.) The surrounding sentence ("if you lose the flip, …") is still read by the general frames. An entry can cover a whole line when that is
+clearer, and then its rule returns the whole ability. So clause or line is a choice per card, not two systems. Because the slots
+are lowered normally, "it" and "that creature" are tied by the usual rules, which removes most of the risk of splitting a line.
+
+A test fails when a card-specific entry has become redundant, so the pile can't silently grow back.
 
 ## Phase 3: validate the rest
 
@@ -146,9 +194,8 @@ sees hidden cards.
 
 **Hardware:** this machine has an RTX 4080 with 16 GB, which suits the 5–20M-parameter model in `BOT-MODEL.md`.
 
-## Open questions
+## Decisions
 
-1. Is the order right, in particular the validator before the trimming?
-2. Is clause-level C# the right home, with whole-line glyphs only where a line won't split?
-3. May the Scryfall rulings file be downloaded for phase 1?
-4. For phase 5, which decks first: the DSK decks, or Premodern (37 decks in 15 archetypes, with arena history)?
+- 2026-12-22: the order above is agreed. The Scryfall rulings file may be used; it is at `%LocalAppData%/MTGDuel/assets/bulk/rulings.jsonl.gz`,
+  keyed by `oracle_id`. Premodern is the likely first deck set for phase 5, the details left for later.
+- Open: whether card-specific entries should look as sketched in phase 2.

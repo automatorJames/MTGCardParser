@@ -1,0 +1,166 @@
+diff --git a/MTGGlyphs/GlyphDefinitions/DiscardingThisCard.cs b/MTGGlyphs/GlyphDefinitions/DiscardingThisCard.cs
+new file mode 100644
+index 00000000..8e21ddf3
+--- /dev/null
++++ b/MTGGlyphs/GlyphDefinitions/DiscardingThisCard.cs
+@@ -0,0 +1,10 @@
++﻿namespace MTGGlyphs.GlyphDefinitions;
++
++/// <summary>"you discard this card": the event of discarding the card itself, as a trigger condition.</summary>
++/// <exampledoc>Edgar's Awakening</exampledoc>
++/// <examplecapture>you discard this card</examplecapture>
++[Dependent]
++public class DiscardingThisCard : Glyph
++{
++    public override Nib[] Nibs => ["you discard this card"];
++}
+diff --git a/MTGGlyphs/GlyphDefinitions/Enums/PastPermanentEvent.cs b/MTGGlyphs/GlyphDefinitions/Enums/PastPermanentEvent.cs
+index 7c4cb614..c9adcfbb 100644
+--- a/MTGGlyphs/GlyphDefinitions/Enums/PastPermanentEvent.cs
++++ b/MTGGlyphs/GlyphDefinitions/Enums/PastPermanentEvent.cs
+@@ -25,6 +25,8 @@ public enum PastPermanentEvent
+     [RegexPattern("attacked")]
+     Attacked,
+ 
++    [RegexPattern("was turned face up", "were turned face up")]
++    WasTurnedFaceUp,
+     [RegexPattern("was dealt damage", "were dealt damage")]
+     WasDealtDamage,
+ 
+diff --git a/MTGGlyphs/GlyphDefinitions/Enums/PermanentEvent.cs b/MTGGlyphs/GlyphDefinitions/Enums/PermanentEvent.cs
+index bae2a431..95798333 100644
+--- a/MTGGlyphs/GlyphDefinitions/Enums/PermanentEvent.cs
++++ b/MTGGlyphs/GlyphDefinitions/Enums/PermanentEvent.cs
+@@ -92,6 +92,7 @@ public enum PermanentEvent
+     [RegexPattern("becomes tapped", "become tapped")]
+     BecomesTapped,
+ 
++    [RegexPattern("becomes untapped", "become untapped")]
+     BecomesUntapped,
+ 
+     BecomesMonstrous,
+diff --git a/MTGGlyphs/GlyphDefinitions/ForEachLeading.cs b/MTGGlyphs/GlyphDefinitions/ForEachLeading.cs
+index b95a02d2..788c8ec8 100644
+--- a/MTGGlyphs/GlyphDefinitions/ForEachLeading.cs
++++ b/MTGGlyphs/GlyphDefinitions/ForEachLeading.cs
+@@ -7,6 +7,6 @@ public class ForEachLeading : Glyph
+ {
+     public override Nib[] Nibs => [Prop(Multiplier), ",", Prop(Effect)];
+ 
+-    public ForEach Multiplier { get; set; }
++    public OneOf<ForEach, ForEachOfTargets> Multiplier { get; set; }
+     public DynamicGlyph Effect { get; set; }
+ }
+diff --git a/MTGGlyphs/GlyphDefinitions/ForEachOfTargets.cs b/MTGGlyphs/GlyphDefinitions/ForEachOfTargets.cs
+new file mode 100644
+index 00000000..8c1c251c
+--- /dev/null
++++ b/MTGGlyphs/GlyphDefinitions/ForEachOfTargets.cs
+@@ -0,0 +1,12 @@
++﻿namespace MTGGlyphs.GlyphDefinitions;
++
++/// <summary>"for each of up to x target creatures": a leading multiplier that chooses its targets itself, the effect then done once for each of them.</summary>
++/// <exampledoc>Smoke Spirits' Aid</exampledoc>
++/// <examplecapture>for each of up to x target creatures</examplecapture>
++[Dependent]
++public class ForEachOfTargets : Glyph
++{
++    public override Nib[] Nibs => ["for each of", Prop(Targets)];
++
++    public CountedTargets Targets { get; set; }
++}
+diff --git a/MTGGlyphs/GlyphDefinitions/IndefinitePermanent.cs b/MTGGlyphs/GlyphDefinitions/IndefinitePermanent.cs
+index 283c09c3..97381151 100644
+--- a/MTGGlyphs/GlyphDefinitions/IndefinitePermanent.cs
++++ b/MTGGlyphs/GlyphDefinitions/IndefinitePermanent.cs
+@@ -23,5 +23,5 @@ public class IndefinitePermanent : Glyph
+     [Optional]
+     public OneOf<WithQualifier, ChosenAspect?, SharesCreatureType> With { get; set; }
+     [Optional]
+-    public ThatsColored Colored { get; set; }
++    public OneOf<ThatsColored, ThatDidThisTurn> Colored { get; set; }
+ }
+diff --git a/MTGGlyphs/GlyphDefinitions/PlayerPossessive.cs b/MTGGlyphs/GlyphDefinitions/PlayerPossessive.cs
+index 5294d68a..22dca7ed 100644
+--- a/MTGGlyphs/GlyphDefinitions/PlayerPossessive.cs
++++ b/MTGGlyphs/GlyphDefinitions/PlayerPossessive.cs
+@@ -8,5 +8,5 @@ public class PlayerPossessive : Glyph
+ {
+     public override Nib[] Nibs => [Prop(Player), "'s"];
+ 
+-    public OneOf<TargetedPlayer, ThatPlayer> Player { get; set; }
++    public OneOf<TargetedPlayer, ThatPlayer, ThatCardsController> Player { get; set; }
+ }
+diff --git a/MTGGlyphs/GlyphDefinitions/TriggeredAbility.cs b/MTGGlyphs/GlyphDefinitions/TriggeredAbility.cs
+index c9b481f1..441ca15c 100644
+--- a/MTGGlyphs/GlyphDefinitions/TriggeredAbility.cs
++++ b/MTGGlyphs/GlyphDefinitions/TriggeredAbility.cs
+@@ -8,7 +8,7 @@ public class TriggeredAbility : Glyph
+ {
+     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Condition), Prop(While), ",", Prop(Effect)];
+ 
+-    public OneOf<CastingThisSpell, PlayerEvent, DynamicGlyph> Condition { get; set; }
++    public OneOf<CastingThisSpell, DiscardingThisCard, PlayerEvent, DynamicGlyph> Condition { get; set; }
+     /// <summary>"Whenever you attack while creatures you control have total power 8 or greater, …": only while that holds.</summary>
+     [Optional]
+     public WhileCondition While { get; set; }
+diff --git a/MTGGlyphs/GlyphDefinitions/WithCharacteristicEqualToOwn.cs b/MTGGlyphs/GlyphDefinitions/WithCharacteristicEqualToOwn.cs
+new file mode 100644
+index 00000000..782e0cae
+--- /dev/null
++++ b/MTGGlyphs/GlyphDefinitions/WithCharacteristicEqualToOwn.cs
+@@ -0,0 +1,13 @@
++﻿namespace MTGGlyphs.GlyphDefinitions;
++
++/// <summary>"with power equal to its toughness": a qualifier comparing two characteristics of the same object.</summary>
++/// <exampledoc>Master Symmetrist</exampledoc>
++/// <examplecapture>with power equal to its toughness</examplecapture>
++[Dependent]
++public class WithCharacteristicEqualToOwn : Glyph
++{
++    public override Nib[] Nibs => ["with", Prop(Characteristic), "equal to its", Prop(OwnCharacteristic)];
++
++    public Characteristic Characteristic { get; set; }
++    public Characteristic OwnCharacteristic { get; set; }
++}
+diff --git a/MTGGlyphs/GlyphDefinitions/WithCountersOnIt.cs b/MTGGlyphs/GlyphDefinitions/WithCountersOnIt.cs
+index 9efa491e..6c45409d 100644
+--- a/MTGGlyphs/GlyphDefinitions/WithCountersOnIt.cs
++++ b/MTGGlyphs/GlyphDefinitions/WithCountersOnIt.cs
+@@ -6,7 +6,7 @@
+ [Dependent]
+ public class WithCountersOnIt : Glyph
+ {
+-    public override Nib[] Nibs => ["with", Prop(Counters), "on", Alt("it", "them")];
++    public override Nib[] Nibs => [Alt("with", "that have", "that has"), Prop(Counters), "on", Alt("it", "them")];
+ 
+     public OneOf<Counters, CountersOfKind> Counters { get; set; }
+ }
+diff --git a/MTGGlyphs/GlyphDefinitions/WithQualifier.cs b/MTGGlyphs/GlyphDefinitions/WithQualifier.cs
+index 259be483..b8fac2d3 100644
+--- a/MTGGlyphs/GlyphDefinitions/WithQualifier.cs
++++ b/MTGGlyphs/GlyphDefinitions/WithQualifier.cs
+@@ -28,4 +28,5 @@ public class WithQualifier : GlyphOneOf
+     public InCombatWithIt InCombatWithIt { get; set; }
+     public WithCharacteristicComparedTo CharacteristicComparedTo { get; set; }
+     public WithExtremeCharacteristic ExtremeCharacteristic { get; set; }
++    public WithCharacteristicEqualToOwn CharacteristicEqualToOwn { get; set; }
+ }
+diff --git a/MTGRulesIR/Lowering/Rules.RoundThree.cs b/MTGRulesIR/Lowering/Rules.RoundThree.cs
+index 440703bd..19a7496b 100644
+--- a/MTGRulesIR/Lowering/Rules.RoundThree.cs
++++ b/MTGRulesIR/Lowering/Rules.RoundThree.cs
+@@ -9,6 +9,13 @@ public sealed partial class Lowerer
+         Rule<G.ActionAndSubjectDoes>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
+         Rule<G.EffectForEach>((g, ctx) => WithSubject(ctx, g.Subject, () => new ForEachOf(LowerAs<Effect>(g.Effect, ctx), LowerAs<Quantity>(g.PerEach, ctx))));
+         Rule<G.ForEachLeading>((g, ctx) => new ForEachOf(LowerAs<Effect>(g.Effect, ctx), LowerAs<Quantity>(g.Multiplier, ctx)));
++        // "For each of up to X target creatures, …": the targets counted are the ones the effect goes through.
++        Rule<G.ForEachOfTargets>((g, ctx) => new CountOf(LowerAs<Selector>(g.Targets, ctx)));
++        // "With power equal to its toughness": the object against itself.
++        Rule<G.WithCharacteristicEqualToOwn>((g, ctx) =>
++            new CharacteristicCompared(g.Characteristic.ToString(), Comparison.Equal, new Reference(null, "itself"), g.OwnCharacteristic.ToString()));
++        // "When you discard this card, …"
++        Rule<G.DiscardingThisCard>((g, ctx) => new ObjectEvent(new Self(), ["Discarded"]));
+         Rule<G.Otherwise>((g, ctx) => WithSubject(ctx, g.Subject, () => new Otherwise(LowerAs<Effect>(g.Predicate, ctx))));
+         Rule<G.PredicateInstead>((g, ctx) => new Instead(LowerAs<Effect>(g.Predicate, ctx)));
+         Rule<G.EffectThenInstead>((g, ctx) => new Instead(LowerAs<Effect>(g.Effect, ctx)));
