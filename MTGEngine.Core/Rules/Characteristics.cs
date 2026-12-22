@@ -766,6 +766,9 @@ public sealed record Characteristics(
             if (effect is CantHaveKeywords cant)
                 foreach (var keyword in cant.Keywords)
                     keywords.Remove(CardDefinition.Normalize(keyword));
+        foreach (var held in temporary)
+            foreach (var keyword in held.CantHaveKeywords)
+                keywords.Remove(keyword);
         // A leveler's or class's replacement under a level it hasn't reached isn't one it has.
         abilities.RemoveAll(x => !Levels.HasAtLevel(x, state, obj));
         if (bySize.Count > 0)

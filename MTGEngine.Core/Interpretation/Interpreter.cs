@@ -17,6 +17,8 @@ public static class Interpreter
         // "Remove that many +1/+1 counters from it. When one or more counters are removed this way, …": a reflexive trigger
         // after something done without a choice asks whether that was done.
         || step is WhenDone
+        // "When you do, …, where x is the amassed army's power": the same question inside what defines x.
+        || step is LetVariable { Effect: { } defined } && AsksWhetherDone(defined)
         // "Shuffle a card from your hand into your library. If you do, draw two cards at the beginning of the next turn's
         // upkeep" (Lat-Nam's Legacy): asked as the delayed trigger is set up.
         || step is Delayed { Effect: Conditional { If: OutcomeCondition { Result: "Did" } } };
@@ -831,6 +833,14 @@ public static class Interpreter
                 var until = UntilTurn(lostFor.Duration, state, ctx.Controller) ?? -1;
                 foreach (var id in Resolver.Objects(lose.Objects, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, LosesAbilities: true, KeepsManaAbilities: lose.Except == Characteristics.ManaAbilities), lostFor, ctx)));
+                return ctx;
+            }
+
+            // "Until end of turn, creatures your opponents control … can't have hexproof or shroud" (Arcane Lighthouse).
+            case Lasting { Effect: CantHaveKeywords barred } barredFor when UntilTurn(barredFor.Duration, state, ctx.Controller) is { } barredUntil:
+            {
+                foreach (var id in Resolver.Objects(barred.Objects, ctx))
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], barredUntil == -1 ? null : barredUntil) { CantHaveKeywords = [.. barred.Keywords.Select(CardDefinition.Normalize)] }, barredFor, ctx)));
                 return ctx;
             }
 
