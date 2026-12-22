@@ -100,6 +100,9 @@ public static class SelfReferenceRepair
     /// <summary>An effect whose actor is lowered as permanents (no player, no target) with "you" as its actor instead.</summary>
     static IrNode ActorIsYou(IrNode node)
     {
+        // "All Slivers have '{t}: choose a card name …'" (Dementia Sliver): who chooses, likewise.
+        if (node is ChooseEffect { Chooser: ObjectSelector { Quantifier: not Quantifier.Target } } choosing)
+            return choosing with { Chooser = new PlayerSelector(PlayerKind.You) };
         if (node is not Effect || node.GetType().GetProperty("Player") is not { CanWrite: true } property
             || property.GetValue(node) is not ObjectSelector { Quantifier: not Quantifier.Target } actor
             || actor.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Player) || k.Vocabulary == "PlayerIdentity") == true)

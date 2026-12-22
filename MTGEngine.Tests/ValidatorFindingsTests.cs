@@ -741,4 +741,62 @@ public sealed class ValidatorFindingsTests
         Assert.All(top, x => Assert.Equal(Zone.Exile, In(game, x)));
         Assert.All(top, x => Assert.True(Playable(game, x)));
     }
+
+    /// <summary>"This effect reduces only the amount of colored mana you pay": {3}{G}{G} costs {3}{G}, not less.</summary>
+    [Fact]
+    public void Morophon_takes_only_colored_mana_off()
+    {
+        var game = Start();
+        var morophon = Put(game, Cards.Named("Morophon, the Boundless"), P0);
+        game.Emit(new ChoiceRecorded(morophon, "CreatureType", "Bear"));
+        var big = Put(game, Cards.Vanilla("Big Bear", "{3}{G}{G}", 5, 5, "Bear"), P0, Zone.Hand);
+        Assert.Equal(4, Cost(game, big));
+    }
+
+    /// <summary>"Target opponent gains control of it": the creature that entered.</summary>
+    [Fact]
+    public void Sleeper_Agent_goes_to_the_opponent()
+    {
+        var game = Start();
+        var agent = Enter(game, "Sleeper Agent");
+        Assert.Equal(P1, game.State.Object(agent).Controller);
+    }
+
+    /// <summary>"3 damage to that creature's controller" with an artifact of your own about.</summary>
+    [Fact]
+    public void Unlicensed_Disintegration_damages_the_creatures_controller()
+    {
+        var game = Start();
+        Put(game, Rock("Gear", 1, "Artifact"), P0);
+        var bear = Put(game, Bear, P1);
+        Spell(game, "Unlicensed Disintegration", (Color.Black, 2), (Color.Red, 1));
+        Assert.Equal((Zone.Graveyard, 20, 17), (In(game, bear), Life(game, P0), Life(game, P1)));
+    }
+
+    static CardDefinition Sword => Cards.Vanilla("Test Sword", "{1}", 0, 0) with { Types = ["Artifact"], Subtypes = ["Equipment"] };
+
+    /// <summary>"Attach up to one target Equipment you control to it": to Cloud, not to itself.</summary>
+    [Fact]
+    public void Clouds_Equipment_is_attached_to_Cloud()
+    {
+        var game = Start();
+        var sword = Put(game, Sword, P0);
+        var cloud = Enter(game, "Cloud, Ex-SOLDIER");
+        Assert.Equal(cloud, game.State.Object(sword).AttachedTo);
+    }
+
+    /// <summary>"If it's a Warrior, you may attach an Equipment you control to it": to the creature targeted.</summary>
+    [Theory]
+    [InlineData("Resolute Strike", "Warrior", true)]
+    [InlineData("Resolute Strike", "Bear", false)]
+    [InlineData("Vow to Erebor", "Dwarf", true)]
+    public void The_Equipment_goes_on_the_creature_targeted(string spell, string type, bool attached)
+    {
+        var game = Start(new Fed("Fighter"));
+        var fighter = Put(game, Creature("Fighter", 2, 2, type), P0);
+        var sword = Put(game, Sword, P0);
+        Spell(game, spell, (Color.White, 3));
+        Assert.Equal(4, Power(game, fighter));
+        Assert.Equal(attached ? fighter : null, game.State.Object(sword).AttachedTo);
+    }
 }

@@ -332,6 +332,10 @@ public sealed class CorpusLowering
         abilities = WhatWasMade.Restore(abilities, line.SourceText.FormattedText);
         // "They put it onto the battlefield", "its controller reveals …, puts that card onto the battlefield": them, not you (TheyPut).
         abilities = TheyPut.Restore(abilities, line.SourceText.FormattedText);
+        // "That creature" tied to an artifact, "it" tied to a player (ReferenceKinds).
+        abilities = ReferenceKinds.Restore(abilities);
+        // "This effect reduces only the amount of colored mana you pay" (ReductionLimits).
+        abilities = ReductionLimits.Restore(abilities, line.SourceText.FormattedText);
         // "The player or planeswalker it's attacking" (WhatItAttacks).
         abilities = WhatItAttacks.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
