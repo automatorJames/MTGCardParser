@@ -170,7 +170,8 @@ public Ir.IrNode Means => new Ir.Destroy(
   blocked by a single card-specific glyph, 1,662 can be cut to that glyph's piece by a script; 830 can't, as around that clause
   too the override and the rules' reading differ. Those have to be settled line by line.
 - *The cost of B:* a change to a glyph class means building the grammar again (70 to 95 seconds) before anything can be compared, where a
-  change to the lowering rules takes 3. Convert in large batches.
+  change to the lowering rules or a JSON override takes 3. So JSON overrides stay the way to work while a meaning is being worked out;
+  settled ones are moved into the glyph classes in large batches, a stage at a time.
 
 ## Phase 3: validate the rest
 

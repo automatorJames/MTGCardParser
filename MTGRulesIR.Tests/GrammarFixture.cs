@@ -1,9 +1,10 @@
 namespace MTGRulesIR.Tests;
 
-/// <summary>The MTG grammar, built once from the MTGGlyphs assembly, and a lowering over it: shared by every test in the collection.</summary>
+/// <summary>The MTG grammar, built once, and a lowering over it: shared by every test in the collection.</summary>
 public sealed class GrammarFixture
 {
-    public GlyphGrammar Grammar { get; } = new(typeof(MTGGlyphs.GlyphDefinitions.ICardSpecific).Assembly.GetTypes());
+    // The one the lowering itself reads a card-specific glyph's other words with: building a second takes over a minute.
+    public GlyphGrammar Grammar { get; } = GlyphGrammar.Default;
 
     public CorpusLowering Lowering { get; } = new();
 
