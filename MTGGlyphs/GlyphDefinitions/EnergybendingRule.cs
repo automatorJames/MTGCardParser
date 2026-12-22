@@ -6,4 +6,11 @@
 public class EnergybendingRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["lands you control gain all basic land types until end of turn"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.BecomesAspect(
+            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Land], Controller: YouControl)),
+            [TypeDesignation.EveryBasicLandType],
+            true,
+            Duration: new Ir.UntilPhase(new("EndOfTurn"))));
 }

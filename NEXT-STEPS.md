@@ -148,23 +148,29 @@ The aim is that the grammar reads as much as it reasonably can. Hand-written IR 
    wrong: on Rebuild the City the grammar loses "vigilance and menace" from the copies.
 6. **Stop** when batches retire too few lines to be worth their risk. Then move what remains to C#.
 
-**What a card-specific entry looks like.** Its IR is written in the glyph class itself, in one of two forms (names are illustrative):
+**What a card-specific entry looks like.** The glyph's class says what its clause means, in one of two ways (`ICardSpecific`). The mechanism
+and a pilot of 60 glyphs were brought forward and landed on 2026-12-22:
 
 ```csharp
-// A: reworded in English the grammar already reads, and lowered from that
-public override Ir Ir => Reads("…");
+// A: other words that the grammar reads; the line is read with these in the clause's place
+public string Reads => "whenever this enchantment or another legendary creature you control enters, create a food token";
 
-// B: typed C#, the slots lowered as everywhere else
-public override Ir Ir => new CounterSpell(Lowered(Spell) with { … });
+// B: the IR in C# (Ir. is MTGRulesIR.Model; IrWords has the short names)
+public Ir.IrNode Means => new Ir.Destroy(
+    new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], With: [new Ir.OfChosen("OfTheChosenType", true)])));
 ```
 
-- Prefer A. There is no IR to write, and it gains from every later fix to the lowering. The `paraphrase` tool does this for overrides now; about 1 in 4 tries works.
-- The IR belongs to the whole glyph, not to pieces of its text, since one node often draws on words from several places. An odd fragment
-  that needs IR of its own becomes a small glyph in a slot.
-- An entry may cover a clause or a whole line.
-- `MTGGlyphs` can't see the IR types today. `MTGRulesIR/Model` moves into a project of its own that both reference, which the browser version
-  (`BOT-MODEL.md`) needs as well. Only `Vocabularies.cs` there appears to use the grammar.
-A test fails when a card-specific entry has become redundant, so the pile can't silently grow back.
+- Prefer A. There is no IR to write, and it gains from every later fix to the lowering.
+- The entry covers its own clause and no more. The rest of the line is read by the rules, and every card with the clause gets the entry. A line
+  override still wins over it, for a line where the rules get the *rest* wrong (Chandra, Heart of Fire).
+- `ConsoleUtility irsource` writes B from an override's IR, and the override's note goes above it as a comment.
+- `CardSpecificTests` checks every entry: complete, in the vocabularies, and still needed. An entry whose clause the grammar has come to read
+  the same way fails the test, so the pile can't silently grow back.
+- *What the pilot measured:* 20 of A, 20 whole-line B, 20 part-line B; 75 lines, of which 74 needed their override no longer. Of the 2,492 lines
+  blocked by a single card-specific glyph, 1,662 can be cut to that glyph's piece by a script; 830 can't, as around that clause
+  too the override and the rules' reading differ. Those have to be settled line by line.
+- *The cost of B:* a change to a glyph class means building the grammar again (70 to 95 seconds) before anything can be compared, where a
+  change to the lowering rules takes 3. Convert in large batches.
 
 ## Phase 3: validate the rest
 

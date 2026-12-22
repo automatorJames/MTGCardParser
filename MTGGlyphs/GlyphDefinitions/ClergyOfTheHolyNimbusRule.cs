@@ -6,4 +6,7 @@
 public class ClergyOfTheHolyNimbusRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["only your opponents may activate this ability"];
+
+    // The ability as lowered, with the limit that only its controller's opponents may activate it.
+    public Ir.IrNode Means => new Ir.ActivationLimits([new("OpponentsOnly")]);
 }

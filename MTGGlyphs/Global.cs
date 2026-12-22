@@ -18,3 +18,5 @@ global using Glyphotype.GlyphPrimitives;
 global using Glyphotype.BackReferences;
 global using static Glyphotype.Extensions;
 global using MTGGlyphs.Data;
+global using Ir = MTGRulesIR.Model;
+global using static MTGGlyphs.GlyphDefinitions.IrWords;

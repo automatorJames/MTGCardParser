@@ -150,7 +150,19 @@ public sealed class CorpusLowering
         };
     }
 
-    (LineRules Rules, LineOrigins Origins) LowerLineWithOrigins(IDocument document, string types, ProcessedLine line)
+    /// <summary>
+    /// <paramref name="line"/> as lowering it in the words of its card-specific glyph gives it (<see cref="G.ICardSpecific.Reads"/>). The nodes come
+    /// from those words and not from the line's own, so no origins are given.
+    /// </summary>
+    (LineRules Rules, LineOrigins Origins) LowerReworded(IDocument document, string types, ProcessedLine line, string reworded)
+    {
+        var card = document as MTGGlyphs.Data.Card;
+        var again = ProcessedLine.GetAll(new MTGGlyphs.Data.Card { Name = document.Name, Text = reworded, Types = types, Subtypes = card?.Subtypes }, Glyphotype.StaticRegistry.GlyphGrammar.Default).Single();
+        var (rules, origins) = LowerLineWithOrigins(document, types, again, reworded: true);
+        return (rules with { Line = line.SourceText.LineIndex, Text = line.SourceText.FormattedText }, new LineOrigins(new Dictionary<IrNode, Glyphotype.Lowering.SourceSpan>(), origins.UnboundReferences));
+    }
+
+    (LineRules Rules, LineOrigins Origins) LowerLineWithOrigins(IDocument document, string types, ProcessedLine line, bool reworded = false)
     {
         var ctx = new LoweringContext(document, line);
         List<Ability> abilities = [];
@@ -256,6 +268,10 @@ public sealed class CorpusLowering
                     }
                     continue;
             }
+
+        // A clause that says in what other words it can be read. (Once: the other words are no card's own clause.)
+        if (!reworded && ctx.Reworded() is { } otherwise && !_overrides.TryGet(document.Name, line.SourceText.FormattedText, out _))
+            return LowerReworded(document, types, line, otherwise);
 
         // "Create a royal role token attached to … (… enchanted creature gets +1/+1 and has ward {1}.)", "create a blood
         // token. (it's an artifact with …)": the reminder after a token known by its name states the token's rules,

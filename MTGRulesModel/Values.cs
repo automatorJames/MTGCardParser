@@ -1,7 +1,10 @@
 namespace MTGRulesIR.Model;
 
 /// <summary>An amount: a number, X, a count of something, or an amount the text names only by what it depends on.</summary>
-public abstract record Quantity : IrNode;
+public abstract record Quantity : IrNode
+{
+    public static implicit operator Quantity(int value) => new Fixed(value);
+}
 
 public sealed record OpaqueQuantity(string Text, string Glyph) : Quantity, IOpaque;
 

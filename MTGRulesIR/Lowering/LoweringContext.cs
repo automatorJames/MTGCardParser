@@ -72,6 +72,19 @@ public sealed class LoweringContext
             _origins[node] = new(trace.Index, trace.Length);
     }
 
+    readonly Dictionary<string, string> _otherWords = [];
+
+    /// <summary>Notes a clause the lowering came to that says how it can be read (<see cref="G.ICardSpecific.Reads"/>): by its text, as a clause nested in another glyph isn't always among this line's captures.</summary>
+    public void SayOtherwise(G.ICardSpecific glyph) => _otherWords[TextOf(glyph)] = glyph.Reads;
+
+    /// <summary>The line's text with those clauses in the other words; null when there are none.</summary>
+    public string Reworded()
+    {
+        var text = Line.SourceText?.FormattedText;
+        var reworded = _otherWords.OrderByDescending(x => x.Key.Length).Aggregate(text, (said, x) => said?.Replace(x.Key, x.Value));
+        return reworded == text ? null : reworded;
+    }
+
     /// <summary>Whether <paramref name="glyph"/>, a glyph or a stretch of unmatched text at the top of this line, was captured inside parentheses - reminder text.</summary>
     public bool InParentheses(CaptureUnit glyph)
     {

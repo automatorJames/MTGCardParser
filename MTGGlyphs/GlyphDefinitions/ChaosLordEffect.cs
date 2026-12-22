@@ -6,4 +6,12 @@
 public class ChaosLordEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["target opponent gains control of this creature if the number of permanents is even"];
+
+    // Target opponent gains control of it if the number of permanents is even (Comparison.Even).
+    public Ir.IrNode Means => new Ir.Conditional(
+        new Ir.CompareCount(
+            new Ir.CountOf(new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Permanent]))),
+            Ir.Comparison.Even,
+            0),
+        new Ir.GainControl(new Ir.PlayerSelector(Ir.PlayerKind.TargetOpponent, Binding: "#2"), ThisCard));
 }

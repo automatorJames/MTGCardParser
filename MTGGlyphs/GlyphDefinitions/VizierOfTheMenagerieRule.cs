@@ -6,4 +6,10 @@
 public class VizierOfTheMenagerieRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you can spend mana of any type to cast creature spells"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.SpendManaAsThough(
+            You,
+            "AnyType",
+            For: [new("Cast", new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Spell], [CardType.Creature])))]));
 }

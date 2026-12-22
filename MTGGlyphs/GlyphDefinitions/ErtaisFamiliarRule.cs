@@ -6,4 +6,7 @@
 public class ErtaisFamiliarRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when this creature phases out or leaves the battlefield, mill three cards"];
+
+    // Triggers on PhasesOut or LeavesTheBattlefield to mill 3.
+    public Ir.IrNode Means => new Ir.TriggeredAbility(new Ir.ObjectEvent(ThisCard, ["PhasesOut", "LeavesTheBattlefield"]), new Ir.Mill(You, 3));
 }

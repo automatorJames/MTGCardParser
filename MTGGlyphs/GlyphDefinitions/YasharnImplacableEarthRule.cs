@@ -6,4 +6,6 @@
 public class YasharnImplacableEarthRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["players can't pay life or sacrifice nonland permanents to cast spells or activate abilities"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.PlayerCant(Player(Ir.PlayerKind.Players), "PayLifeOrSacrificeNonlandPermanentsAsCosts"));
 }

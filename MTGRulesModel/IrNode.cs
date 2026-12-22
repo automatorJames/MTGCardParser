@@ -26,7 +26,11 @@ public interface IOpaque
 public sealed record OpaqueNode(string Text, string Glyph) : IrNode, IOpaque;
 
 /// <summary>A vocabulary member as itself: the member's name and its vocabulary. The terminal most slots end in.</summary>
-public sealed record Term(string Value, string Vocabulary) : IrNode;
+public sealed record Term(string Value, string Vocabulary) : IrNode
+{
+    /// <summary>A vocabulary's member, named as itself: where IR is written in C#, the compiler then knows the word.</summary>
+    public static implicit operator Term(Enum member) => new(member.ToString(), member.GetType().Name);
+}
 
 /// <summary>JSON for the IR: enums by name, defaults left out, and every abstract family written with a <c>$kind</c> discriminator naming the concrete record.</summary>
 public static class IrJson

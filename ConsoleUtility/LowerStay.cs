@@ -17,7 +17,7 @@ namespace ConsoleUtility;
 /// </summary>
 static class LowerStay
 {
-    static readonly string[] _kept = ["Glyphotype.dll", "MTGGlyphs.dll"];
+    static readonly string[] _kept = ["Glyphotype.dll", "MTGGlyphs.dll", "MTGRulesModel.dll"];
 
     public static void Run(IDocumentRepository repository, string dir, string linesPath)
     {

@@ -114,7 +114,15 @@ public sealed partial class Lowerer
                 ctx.Record(combined, glyph);
                 return combined;
 
+            // A card's own clause that says itself what it means.
+            case G.ICardSpecific { Means: { } means }:
+                ctx.Record(means, value);
+                return means;
+
             case Glyph glyph:
+                // Or in what other words it can be read: the line is read again in those (CorpusLowering.LowerReworded).
+                if (glyph is G.ICardSpecific { Reads: not null } said)
+                    ctx.SayOtherwise(said);
                 var opaque = new OpaqueNode(ctx.TextOf(glyph), type.Name);
                 ctx.Record(opaque, glyph);
                 return opaque;

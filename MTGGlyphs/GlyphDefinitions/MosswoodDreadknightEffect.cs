@@ -6,4 +6,12 @@
 public class MosswoodDreadknightEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you may cast it from your graveyard as an adventure until the end of your next turn"];
+
+    // The cast is not restricted to the adventure half
+    public Ir.IrNode Means => new Ir.MayPlayFrom(
+        You,
+        [new("Cast", new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Card], [PermanentSubtype.Adventure])))],
+        new("Graveyard", You),
+        Duration: new Ir.UntilPhase(new("EndOfTurn", Whose: You, Next: true)),
+        Among: ThisCard);
 }

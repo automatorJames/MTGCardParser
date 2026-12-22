@@ -6,4 +6,7 @@
 public class KindredJudgmentRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy all creatures that aren't of the chosen type"];
+
+    public Ir.IrNode Means => new Ir.Destroy(
+        new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], With: [new Ir.OfChosen("OfTheChosenType", true)])));
 }

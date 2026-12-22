@@ -6,4 +6,21 @@
 public class CunningNightbonderRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["spells with flash you cast cost {1} less to cast and can't be countered"];
+
+    public Ir.IrNode Means => new Ir.AbilityGroup(
+        [
+            new Ir.StaticAbility(
+                new Ir.CostModification(
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.All,
+                        new([Ir.ObjectKind.Spell], With: [new Ir.HasKeywords(["Flash"]), new Ir.CastBy(You, "Control")])),
+                    new(["{1}"]),
+                    "Less",
+                    "Cast")),
+            new Ir.StaticAbility(
+                new Ir.CantBeTargeted(
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.All,
+                        new([Ir.ObjectKind.Spell], With: [new Ir.HasKeywords(["Flash"]), new Ir.CastBy(You, "Control")])),
+                    ["Countered"]))]);
 }

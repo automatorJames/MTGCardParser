@@ -79,6 +79,11 @@ internal class Program
                 Paraphrase.Run(args[1], args[2]);
                 break;
 
+            // irsource in.jsonl out.txt: IR written as the C# a card-specific glyph states its meaning in (ICardSpecific.Means).
+            case "irsource":
+                IrSource.Run(args[1], args[2]);
+                break;
+
             // trylines rules.jsonl overrides.jsonl[,more.jsonl] [out.jsonl]: overrides tried on a lowered corpus in seconds, each line's blockers printed; the cards touched written to out.
             case "trylines":
                 TryLines.Run(args[1], args[2], args.ElementAtOrDefault(3));

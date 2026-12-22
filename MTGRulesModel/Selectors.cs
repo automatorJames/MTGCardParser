@@ -63,7 +63,11 @@ public sealed record ObjectFilter(IReadOnlyList<Term> Kinds = null, IReadOnlyLis
 /// <see cref="Vocabularies"/>) - so the engine switches on the vocabulary first; null means the lowering hasn't
 /// classified the word yet.
 /// </summary>
-public sealed record Qualifier(string Quality, bool Negated = false, string Vocabulary = null) : IrNode;
+public sealed record Qualifier(string Quality, bool Negated = false, string Vocabulary = null) : IrNode
+{
+    /// <summary>A vocabulary's member as the quality it names (see <see cref="Term"/>).</summary>
+    public static implicit operator Qualifier(Enum quality) => new(quality.ToString(), false, quality.GetType().Name);
+}
 
 /// <summary>Who controls or owns something: "you control", "an opponent controls", "you don't control", "target player owns".</summary>
 public sealed record Controlled(Selector Player, string Relation = "Control", bool Negated = false) : IrNode;

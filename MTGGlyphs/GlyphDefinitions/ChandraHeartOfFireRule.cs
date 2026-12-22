@@ -6,4 +6,6 @@
 public class ChandraHeartOfFireRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["add six {r}"];
+
+    public string Reads => "add {r}{r}{r}{r}{r}{r}";
 }

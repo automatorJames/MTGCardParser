@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Glyphotype\Glyphotype.csproj" />
+    <ProjectReference Include="..\MTGRulesModel\MTGRulesModel.csproj" />
   </ItemGroup>
 
 </Project>
