@@ -336,7 +336,7 @@ public static class Filters
             _ => spell.WasCastWith("From" + from),
         };
 
-    public static readonly ImmutableHashSet<string> Designations = ["RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Goaded", "Solved", "Warped", "Plotted"];
+    public static readonly ImmutableHashSet<string> Designations = ["Haunted", "RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Goaded", "Solved", "Warped", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -348,6 +348,8 @@ public static class Filters
             "Equipped" => Attached(x => x.Card.IsEquipment || x.Card.IsArtifact && !x.Card.IsAura && !x.Card.IsFortification),
             // "Your commander": a two-player game without commanders has none.
             "Commander" => false,
+            // A card in exile haunts it, as it is now.
+            "Haunted" => state is not null && state.Objects.Values.Any(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}"),
             "Fortified" => Attached(x => x.Card.IsFortification),
             "Enchanted" => Attached(x => x.Card.IsAura),
             "FaceDown" => obj.FaceDown,

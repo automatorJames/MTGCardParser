@@ -2746,6 +2746,9 @@ public static class Interpreter
                         game.Discard(player, id, ctx.Controller);
                         affected.Add(TargetRef.Of(id));
                     }
+                if (discard.AtRandom)
+                    foreach (var (player, cards) in pending.Where(x => x.Item2.Count > 0))
+                        game.TakesAChance(player, "discard");
                 return ctx with { Affected = affected.ToImmutableList(), LastAmount = affected.Count };
             }
 
@@ -3776,6 +3779,7 @@ public static class Interpreter
                     var autoWin = game.FirstCoinFlipWins(player) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == player && c.Prompt == "flip");
                     var heads = autoWin || Coin(game, player, "your coin");
                     game.Emit(new ChoiceMade(player, "flip", heads ? "heads" : "tails"));
+                    game.TakesAChance(player, "coins");
                     if (!heads)
                         tails.Add(TargetRef.Of(player));
                 }
@@ -3803,6 +3807,7 @@ public static class Interpreter
                 {
                     var won = Coin(game, ctx.Controller, "for the stakes");
                     game.Emit(new ChoiceMade(ctx.Controller, "flip", won ? "heads" : "tails"));
+                    game.TakesAChance(ctx.Controller, "coins");
                     var (winner, loser) = won ? (ctx.Controller, opponent) : (opponent, ctx.Controller);
                     game.ChangeLife(winner, stake, "gain", ctx.Source);
                     game.ChangeLife(loser, -stake, "lose", ctx.Source);
@@ -3868,7 +3873,7 @@ public static class Interpreter
                 // "The first time you flip one or more coins each turn, those coins come up heads and you win those flips."
                 var autoWin = game.FirstCoinFlipWins(flipper) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == flipper && c.Prompt == "flip");
                 // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
-                var wins = 0;
+                var (wins, chanced) = (0, false);
                 for (var n = 0; n < flips; n++)
                 {
                     if (asChosen && n > 0 && !game.Decide(new YesNo(flipper, $"You have won {wins} flip{(wins == 1 ? "" : "s")}. Flip again?")).Yes)
@@ -3877,6 +3882,10 @@ public static class Interpreter
                     game.WonLastFlip = won;
                     game.LastOptionalTaken = won;
                     game.Emit(new ChoiceMade(flipper, "flip", won ? "won" : "lost"));
+                    // (Five coins are flipped together; "until you lose a flip", one after another.)
+                    if (flip.UntilLost || !chanced)
+                        game.TakesAChance(flipper, "coins");
+                    chanced = true;
                     wins += won ? 1 : 0;
                     if (flip.UntilLost && !won)
                         break;
@@ -3909,6 +3918,7 @@ public static class Interpreter
                     total += Quantities.Evaluate(modifier, ctx) ?? 0;
                 game.LastDieRoll = total;
                 game.Emit(new ChoiceMade(ctx.Controller, $"d{roll.Faces}", total.ToString()));
+                game.TakesAChance(ctx.Controller, "dice");
                 // "Whenever you roll a die's highest natural result": each die that shows it, whatever the result came to.
                 foreach (var natural in rolls.Take(counting).Where(x => x == roll.Faces))
                     game.Emit(new ChoiceMade(ctx.Controller, HighestNaturalResult, natural.ToString()));
@@ -4188,6 +4198,8 @@ public static class Interpreter
                     if (!heads)
                         tails.Add(TargetRef.Of(id));
                 }
+                if (objects.Count > 0)
+                    game.TakesAChance(flipper, "coins");
                 game.WonLastFlip = tails.Count == 0;
                 game.FlipsWon = objects.Count - tails.Count;
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
@@ -4739,6 +4751,21 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Exile Kaya haunting target creature for as long as that creature remains on the battlefield."
+            case ExileHaunting spirit:
+            {
+                if (ctx.Source is not { } ghost || state.Object(ghost) is not { Zone: Zone.Battlefield }
+                    || Resolver.Objects(spirit.Creature, ctx).Select(x => state.Object(x)).FirstOrDefault(x => x is { Zone: Zone.Battlefield }) is not { } host)
+                    return ctx;
+                game.MoveToZone(ghost, Zone.Exile);
+                if (game.State.Object(ghost) is { Zone: Zone.Exile } exiledGhost)
+                {
+                    game.Emit(new ChoiceRecorded(ghost, "Haunting", $"{host.Id.Value}:{host.ZoneChangeCount}"));
+                    game.Emit(new LinkedExileCreated(new LinkedExile(host.Id, host.ZoneChangeCount, [(ghost, exiledGhost.ZoneChangeCount)])));
+                }
+                return ctx;
+            }
+
             // Haunt: the card leaves the graveyard for exile, and remembers the creature it haunts.
             case HauntCreature haunt:
             {
@@ -5049,9 +5076,13 @@ public static class Interpreter
                             _ => state.InZone(Zone.Library, searcher),
                         };
                         var chooser = searchedBy ?? (search.Searcher is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } || search.Zones.Contains("Hand") ? ctx.Controller : searcher);
+                        // "You control your opponents while they're searching their libraries" (Opposition Agent).
+                        var seeker = chooser;
+                        if (game.WatchesSearches<ControlsOpponentsSearches>(seeker) is { } agent)
+                            chooser = agent.Controller;
                         // "If an opponent would search a library, that player searches the top four cards of that library instead":
                         // the library's part of the search is its top cards; a search of part of a library is still a search (701.19).
-                        if (game.SearchDepth(chooser) is { } depth)
+                        if (game.SearchDepth(seeker) is { } depth)
                         {
                             var top = state.Player(searcher).Library.Take(depth).ToHashSet();
                             searched = searched.Where(x => x.Zone != Zone.Library || top.Contains(x.Id));
@@ -5079,6 +5110,16 @@ public static class Interpreter
                         // "Up to two basic land cards that share a land type": the first chosen, and those that share one with it.
                         if (selector.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } alike && chosen.Count > 1)
                             chosen = chosen.Where((x, i) => i == 0 || Filters.SharesAspect(state, state.Object(chosen[0].Object.Value), state.Object(x.Object.Value), alike.Aspect)).ToList();
+                        // "They exile each card they find. You may play those cards for as long as they remain exiled": nothing is left for the search's own effect.
+                        if (chosen.Count > 0 && game.WatchesSearches<ExilesWhatOpponentsFind>(seeker) is { } taker)
+                        {
+                            foreach (var card in chosen)
+                                game.MoveToZone(card.Object.Value, Zone.Exile);
+                            var taken = chosen.Select(x => x.Object.Value).Where(x => game.State.Object(x) is { Zone: Zone.Exile }).ToImmutableList();
+                            game.GrantPlay(new PlayCard(new PlayerSelector(PlayerKind.You), new Self()), taken, taker.Controller, ctx with { Controller = taker.Controller, Source = taker.Id }, indefinite: true);
+                            game.AllowAnyMana(taken, taker.Controller);
+                            continue;
+                        }
                         found.AddRange(chosen);
                         if (selector.Binding is { } foundName)
                             (foundAs.TryGetValue(foundName, out var named) ? named : foundAs[foundName] = []).AddRange(chosen);

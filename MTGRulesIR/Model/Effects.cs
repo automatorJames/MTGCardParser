@@ -243,6 +243,15 @@ public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter =
 /// <summary>"Secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal it": then what follows a wrong guess (that much the number guessed) or a right one.</summary>
 public sealed record GuessTheNumber(int Min, int Max, Effect Wrong, Effect Right) : Effect;
 
+/// <summary>"You control your opponents while they're searching their libraries": you make the choices of their searches.</summary>
+public sealed record ControlsOpponentsSearches : Effect;
+
+/// <summary>"While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled", with mana of any color.</summary>
+public sealed record ExilesWhatOpponentsFind : Effect;
+
+/// <summary>"Exile this haunting target creature for as long as that creature remains on the battlefield": from the battlefield, and back as the creature leaves it.</summary>
+public sealed record ExileHaunting(Selector Creature) : Effect;
+
 /// <summary>
 /// "Its name is the last chosen name": the objects have the name chosen for the source instead of their own. With
 /// <paramref name="AllNonlegendaryCreatures"/>, "has all names of nonlegendary creature cards in addition to its name".
@@ -530,7 +539,8 @@ public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds 
 /// <param name="If">"You may play it if you control a kavu": what must hold each time it's played.</param>
 /// <param name="Extra">A cost on top of the card's own, as it's cast this way: "a spell cast this way costs {2} more to cast".</param>
 /// <param name="LandsEnterTapped">"Each land played this way enters tapped."</param>
-public sealed record PlayCard(Selector Player, Selector Card, string From = null, bool Free = false, Cost ByPaying = null, Duration Duration = null, Condition If = null, Cost Extra = null, bool LandsEnterTapped = false) : Effect;
+/// <param name="OnePerCardType">"For each nonland card type, you may cast a spell of that type from among the exiled cards": one for each type.</param>
+public sealed record PlayCard(Selector Player, Selector Card, string From = null, bool Free = false, Cost ByPaying = null, Duration Duration = null, Condition If = null, Cost Extra = null, bool LandsEnterTapped = false, bool? OnePerCardType = null) : Effect;
 
 /// <summary>Objects becoming, or being, some aspects: a color, a type, a designation; "is a black zombie in addition to its other colors and types", "becomes white until end of turn".</summary>
 public sealed record BecomesAspect(Selector Objects, IReadOnlyList<Term> Aspects, bool InAddition = false, bool Negated = false, Duration Duration = null, string Verb = null) : Effect;

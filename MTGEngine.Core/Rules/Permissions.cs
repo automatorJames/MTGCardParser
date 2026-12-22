@@ -15,6 +15,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
     /// <summary>Whether the once-a-turn use is the lands' own ("play a land and cast a spell": one of each).</summary>
     public bool OnceForLands { get; init; }
 
+    /// <summary>"For each nonland card type, you may cast a spell of that type from among the exiled cards" (Aminatou's Augury): one for each type (Game.TypesLeft).</summary>
+    public bool PerCardType { get; init; }
+
     /// <summary>"You may spend colorless mana as though it were mana of any color to cast that spell" (Abstruse Appropriation).</summary>
     public bool ColorlessAsAny { get; init; }
 
@@ -186,7 +189,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat }));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true }));
     }
 
     /// <summary>
@@ -316,6 +319,23 @@ public sealed partial class Game
     /// <summary>The permissions <paramref name="player"/> may use now: their card is still where it was when the permission was given.</summary>
     IEnumerable<(PlayPermission Permission, GameObject Card)> Permitted(PlayerId player) => Permitted(State, player);
 
+    /// <summary>What is kept as a spell is cast as one of a type, "for each nonland card type", under what <paramref name="source"/> gave.</summary>
+    public static string CastPerType(ObjectId source) => $"{CastPerTypePrefix}{source.Value}";
+    public const string CastPerTypePrefix = "CastPerType:";
+
+    /// <summary>The nonland card types of <paramref name="card"/> no spell has been cast as yet under what <paramref name="source"/> gave; none for a land.</summary>
+    static ImmutableList<string> TypesLeft(GameState state, ObjectId source, PlayerId player, GameObject card)
+    {
+        if (card.Card.IsLand)
+            return [];
+        var used = state.ThisTurnEventList.OfType<ChoiceMade>().Where(x => x.Player == player && x.Prompt == CastPerType(source)).Select(x => x.Choice).ToHashSet();
+        return card.Card.Types.Where(x => x != "Land" && !used.Contains(x)).Order(StringComparer.Ordinal).ToImmutableList();
+    }
+
+    /// <summary>The permanent of <paramref name="searcher"/>'s opponent with the static <typeparamref name="T"/> about searches, if there is one.</summary>
+    internal GameObject WatchesSearches<T>(PlayerId searcher) where T : Effect =>
+        State.Battlefield.FirstOrDefault(x => x.Controller != searcher && Characteristics.AbilitiesOf(State, x).Any(a => a is StaticAbility { Effect: T }));
+
     /// <summary>
     /// The permissions <paramref name="player"/> may use in <paramref name="state"/> (see the instance form), for a screen to
     /// show the cards they may play from exile ("you may play that card until the end of your next turn").
@@ -330,6 +350,7 @@ public sealed partial class Game
             .Where(x => x.Card.Zone != Zone.Library || state.Player(x.Card.Owner).Library.FirstOrDefault() == x.Card.Id)
             .Where(x => x.Permission.SourceZoneChanges < 0 || x.Permission.Source is { } granter && state.Object(granter) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == x.Permission.SourceZoneChanges)
             .Where(x => x.Permission.FromTurn <= state.Turn)
+            .Where(x => !x.Permission.PerCardType || x.Permission.Source is { } perType && TypesLeft(state, perType, player, x.Card).Count > 0)
             .Where(x => x.Permission.ThroughCombatAfter is not { } through || state.Turn == through.Turn || state.ActivePlayer != through.Whose || state.Step <= Step.EndCombat)
             .Where(x => x.Permission.If is not { } condition || Conditions.Evaluate(condition, EffectContext.Snapshot(state, player, x.Permission.Source ?? x.Card.Id)) == true);
 

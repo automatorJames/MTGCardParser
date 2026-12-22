@@ -12,10 +12,10 @@ described below.
 
 - **Goal (user, 2026-12-21): 100% of cards executable, excluding the excluded cards.** The playtest/bugfix loop
   (`PLAYTEST-LOOP.md`) is paused at round 1046 until this is done.
-- **State on 2026-12-22** with 31,938 cards and 61,266 lines. The interpreter can execute 31,745 cards (99.4%)
-  and 61,037 lines. Lowering marks 31,746 cards and 61,038 lines engine-closed. Use the interpreter for progress.
-  Of 193 blocked cards, **137 are excluded** and **56 are to do**, with 75 blocked lines.
-- Sixty-three serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
+- **State on 2026-12-22** with 31,938 cards and 61,266 lines. The interpreter can execute 31,755 cards (99.4%)
+  and 61,050 lines. Lowering marks 31,756 cards and 61,051 lines engine-closed. Use the interpreter for progress.
+  Of 183 blocked cards, **164 are excluded** and **19 are to do**, with 24 blocked lines.
+- Sixty-four serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
   own tests found about 20 playable cards wrong, all put right in it: a die row's later sentences (`Lowering/DieRows.cs`), and
   statics given by another static, which the engine had ignored. The next checkpoint is unit 60. Compare against `*-coverage50.txt`
   in lower-r15. The ability check has 16 amount differences and one skip; Decimator Web and Glowing One are only the
@@ -38,6 +38,10 @@ described below.
     (`Rules.Commander.cs`, `CommanderOnlyText` in CorpusLowering).
 - **Supported despite sounding multiplayer:** monarch, initiative, goad, voting, partner with, myriad, melee and
   dethrone all work two-player now and are not excluded.
+- **Cards legal in no format** (un-cards, playtest cards, holiday and Astral cards). The user said on 2026-12-22 not to worry about
+  joke cards that aren't tournament-playable; a joke card that is legal in some format stays on the list. Judge it by the
+  `legalities` in `%LocalAppData%/MTGDuel/assets/bulk/default-cards.jsonl.gz`, not by feel. They are `NOT_LEGAL` in `todo.py`;
+  the Arena-only Alchemy cards are `ARENA_ONLY`.
 - **Planechase, draft-matters (Conspiracy), un-sets and Alchemy** aren't in the corpus, or are excluded by the pattern.
 - **Battle defense:** Sieges get no defense counters, because the Magic DB has no `Card.Defense`. Don't add it from
   Scryfall without the user's OK. The same goes for color indicators.
@@ -104,7 +108,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    same shape in other wordings.
 2. **Hand-written line override.** For a one-off line: `MTGRulesIR/Overrides/line-overrides-N.jsonl`, with a `//`
    comment line, then one `{"Card","Text","Abilities","Note"}` object per line. `Text` is the line's exact lowered
-   text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1077**;
+   text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1078**;
    bump it in PLAYTEST-LOOP.md's step list and here. The loaders validate `$kind` discriminators and enum values. A field name the record doesn't have was dropped without a word until unit 22; `LineOverrideTests.EveryFieldAnOverrideNamesIsOneItsRecordHas` now fails on one. The
    override section of HANDOFF.md lists the shapes that tripped earlier authors.
 3. **Engine feature.** When the IR is right but `MTGEngine.Core/Report/InterpretReport.cs` doesn't accept it, or a
@@ -133,7 +137,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 8,906 at the last one, in shards
+   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 8,920 at the last one, in shards
      side by side), or `tests.sh ir` when `MTGRulesIR` changed (adds the 203 of MTGRulesIR.Tests).
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.
@@ -165,7 +169,7 @@ When the user wants speed, run 3–4 worktree agents, each on one theme list. Th
    `lower` is heavy), use 3 agents rather than 4.
 
 Waves 1–4 (2026-12-20/21) took the corpus from 30,287 to 30,740. Wave 5 was prepared but not launched: its lists are
-`tools/coverage/wave5-{A,B,C}.tsv`, and the free override ranges start at 1077.
+`tools/coverage/wave5-{A,B,C}.tsv`, and the free override ranges start at 1078.
 
 ## Where the remaining lines cluster (2026-12-21)
 

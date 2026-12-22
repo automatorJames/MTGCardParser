@@ -97,9 +97,9 @@ public sealed record OpaqueEvent(string Text, string Glyph) : Event, IOpaque;
 /// <summary>
 /// Something happening to an object: the events by name, the controller it happens under, how often or when it
 /// counts, a condition on it, what targets it (for becoming a target), and whose zone it concerns ("is put into an
-/// opponent's graveyard").
+/// opponent's graveyard"). <see cref="ObjectEvent.Exactly"/>: "if at least one permanent or player was dealt exactly 2 of that damage".
 /// </summary>
-public sealed record ObjectEvent(Selector Subject, IReadOnlyList<string> Events, Selector UnderControlOf = null, string Only = null, Condition While = null, string By = null, Controlled ByController = null, Selector ZoneOwner = null, Selector Other = null, Selector Actor = null, CounterSpec Counters = null) : Event;
+public sealed record ObjectEvent(Selector Subject, IReadOnlyList<string> Events, Selector UnderControlOf = null, string Only = null, Condition While = null, string By = null, Controlled ByController = null, Selector ZoneOwner = null, Selector Other = null, Selector Actor = null, CounterSpec Counters = null, Quantity Exactly = null) : Event;
 
 /// <summary>Something that happened in the turn, named: "a creature died", "you attacked", "you gained life".</summary>
 public sealed record NamedEvent(string Kind, Quantity Amount = null) : Event;

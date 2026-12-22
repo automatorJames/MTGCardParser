@@ -6,7 +6,7 @@ Writes <out-prefix>-A.tsv (timing: "when", "at the beginning", "as ... enters", 
 "card<TAB>blocked line", and prints the counts. A card is left off when every blocked line it has is excluded:
 Commander or more-than-two-player rules (the game is always two-player), Planechase, draft-matters. The 17 pinned
 exception cards (ante, dexterity, subgame, contraptions, data gaps; HANDOFF.md "Intentional exceptions") are
-listed in PINNED. Run interpret after lower to include closed lines the interpreter rejects.
+listed in PINNED, cards legal in no format in NOT_LEGAL, and Alchemy cards in ARENA_ONLY. Run interpret after lower to include closed lines the interpreter rejects.
 """
 import collections, json, re, sys
 from pathlib import Path
@@ -18,6 +18,16 @@ SKIP = re.compile(r"commander|command zone|lieutenant|other than (you|defending 
 PINNED = {"Amulet of Quoz", "Bronze Tablet", "Contract from Below", "Darkpact", "Demonic Attorney", "Jeweled Bird",
           "Rebirth", "Tempest Efreet", "Timmerian Fiends", "Chaos Orb", "Falling Star", "Shahrazad", "Steamflogger Boss",
           "Apocalypse Chime", "City in a Bottle", "Golgothian Sylex", "Mysterious Tome"}
+
+# Legal in no format, by Scryfall's legalities: un-cards, playtest cards, holiday and Astral cards. The user doesn't want these
+# worked (2026-12-22). A joke card that is legal somewhere stays on the list; one of these already playable stays playable.
+NOT_LEGAL = {"All-You-Can-Eat Buffet", "Applejack", "Ashnod's Coupon", "Ass Whuppin'", "Auspicious Aquarium", "Bicycle Elemental",
+             "Blacker Lotus", "Booster Tutor", "Circle of Protection: Art", "Convention Maro", "Discord, Lord of Disharmony",
+             "Faerie Dragon", "Fluttershy", "Goblin Mime", "Granny's Payback", "In Residence", "Pandora's Box", "Pinkie Pie",
+             "Rainbow Dash", "Richard Garfield, Ph.D.", "Rules Lawyer", "Whimsy"}
+# Alchemy cards, legal only in Arena's own formats (conjure, perpetually).
+ARENA_ONLY = {"Case of the Lost Witness", "Emerald Collector", "Euru, Acorn Scrounger", "Jet Collector", "Oracle of the Alpha",
+              "Overcooked", "Pearl Collector", "Perforator Crocodile", "Ruby Collector", "Sapphire Collector"}
 
 
 def included(text):
@@ -51,7 +61,7 @@ def main(rules, prefix):
         card = json.loads(raw)
         if card.get("EngineClosed") and card["Name"] not in extra:
             continue
-        if card["Name"].split(" // ", 1)[0] in PINNED:
+        if card["Name"].split(" // ", 1)[0] in PINNED | NOT_LEGAL | ARENA_ONLY:
             excluded += 1
             continue
         faces = [card["Lines"]] + ([card["Back"]["Lines"]] if card.get("Back") else [])
@@ -69,7 +79,7 @@ def main(rules, prefix):
         with open(f"{prefix}-{key}.tsv", "w", encoding="utf-8") as f:
             f.write("\n".join(rows) + "\n")
         print(f"{key}: {len(rows)} lines on {len({r.split(chr(9))[0] for r in rows})} cards")
-    print(f"{excluded} blocked cards left off as excluded (Commander/multiplayer/pinned)")
+    print(f"{excluded} blocked cards left off as excluded (Commander/multiplayer/pinned/not tournament-legal)")
 
 
 if __name__ == "__main__":

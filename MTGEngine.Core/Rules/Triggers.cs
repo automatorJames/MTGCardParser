@@ -860,6 +860,9 @@ public static class Triggers
             // "Whenever you roll one or more dice": the roll of one effect, however many dice it was.
             case PlayerEvent { Event: "RollsOneOrMoreDice" } rolls when evt is ChoiceMade { Prompt: { Length: > 1 } die } rolled && die[0] == 'd' && char.IsDigit(die[1]):
                 return new Matched(PlayerIs(rolls.Player, rolled.Player, source), TargetRef.Of(rolled.Player));
+            // "Whenever you discard one or more cards at random, select one or more targets at random, …, or roll one or more dice" (Game.TakesAChance).
+            case PlayerEvent { Event: Game.Chance } chances when evt is ChoiceMade { Prompt: Game.Chance } chanced:
+                return new Matched(PlayerIs(chances.Player, chanced.Player, source), TargetRef.Of(chanced.Player));
             case PlayerEvent { Event: "RollsTheHighestNaturalResult" } highest when evt is ChoiceMade { Prompt: Interpreter.HighestNaturalResult } rolledHighest:
                 return new Matched(PlayerIs(highest.Player, rolledHighest.Player, source), TargetRef.Of(rolledHighest.Player));
             case PlayerEvent { Event: "RollsANatural20" } nat20 when evt is ChoiceMade { Prompt: "d20", Choice: "20" } rolled20:
@@ -1507,7 +1510,7 @@ public static class Triggers
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
                 // "Deals damage to one or more permanents and/or players": once for all it deals at one time (Game.CheckStateAndTriggers).
                 "DealsDamageToOneOrMore" or "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToAnOpponentOrBattle" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
-                    when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source, after) =>
+                    when evt is DamageDealt { Source: { } dealer3 } any && (trigger.Exactly is not Fixed { Value: var exact } || any.Amount == exact) && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source, after) =>
                     // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
                     Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 // "When enchanted creature is dealt damage, destroy it": "it" is the creature dealt damage (what the subject's

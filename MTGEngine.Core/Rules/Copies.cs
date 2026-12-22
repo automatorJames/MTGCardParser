@@ -199,6 +199,7 @@ public sealed partial class Game
         if (legal.Count == 0)
             return;
         var picked = legal[Rng.Next(legal.Count)];
+        TakesAChance(item.Controller, "targets");
         if (!picked.Equals(current))
             Emit(new TargetsChanged(item.Id, [picked], item.TargetCounts));
     }

@@ -626,6 +626,14 @@ public sealed partial class Game
     /// <summary>The choice kind on a source that noted the mana spent to activate it ("note the type and amount of mana spent to pay this activation cost").</summary>
     public const string NotedMana = "NotedMana";
 
+    /// <summary>
+    /// What the game emits as a player leaves something to chance: discards at random, targets or modes picked at random, coins
+    /// flipped, dice rolled; once for all those of one instruction (Chira, All In).
+    /// </summary>
+    public const string Chance = "TakesAChance";
+
+    internal void TakesAChance(PlayerId player, string how) => Emit(new ChoiceMade(player, Chance, how));
+
     /// <summary>The creature types noted for a permanent, comma-joined.</summary>
     public const string NotedTypes = "NotedTypes";
 
@@ -1925,6 +1933,8 @@ public sealed partial class Game
             chosen.Add(remaining[Math.Clamp(pick, 0, remaining.Count - 1)]);
         }
 
+        if (count == "OneAtRandom" && chosen.Count > 0)
+            TakesAChance(player, "modes");
         Emit(new ModesChosen(player, chosen.ToImmutableList(), modal.Unchosen is null ? null : source));
         castOptions?.Add(ModesChosenPrefix + chosen.Count);
         _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
@@ -2980,9 +2990,14 @@ public sealed partial class Game
                 var spellRider = RiderOf(cast, player);
                 // "You may play one of the exiled cards": the others go once one is cast.
                 var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionFor(cast.Card, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
+                // "For each nonland card type, you may cast a spell of that type from among the exiled cards": the type it's cast as.
+                var perType = cast.Free && cast.Alternative == -1 && State.Object(cast.Card) is { } typed && PermissionFor(cast.Card, player) is { PerCardType: true, Source: { } typeGranter }
+                    ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, typed)) : default;
                 _offered = true;
                 try { Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative); }
                 finally { _offered = false; }
+                if (perType.Types is { Count: > 0 } castAs && State.Object(cast.Card) is { Zone: Zone.Stack })
+                    Emit(new ChoiceMade(player, perType.Prompt, castAs.Count == 1 ? castAs[0] : castAs[Math.Clamp(Decide(new ChooseOne(player, "Cast it as a spell of which type?", castAs)).Index, 0, castAs.Count - 1)]));
                 if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new PermissionRevoked(revoking));
                 if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
@@ -3508,6 +3523,8 @@ public sealed partial class Game
                 candidates = candidates.OrderBy(_ => Rng.Next()).Take(most).ToImmutableList();
                 slot = slot with { Count = most };
                 sizedBy = most;
+                if (most > 0)
+                    TakesAChance(player, "targets");
             }
             // "Its controller chooses target permanent …": that player picks, among what the ability's controller may target.
             var picker = slot.ChosenBy is { } by && Resolver.Players(by, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, TriggerSubject: about, Last: about is { } subject ? [subject] : null)) is [var named, ..] ? named : player;

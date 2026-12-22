@@ -131,7 +131,12 @@ public sealed partial class Game
             return State.Object(aura) is { Zone: Zone.Battlefield } attached && attached.ZoneChangeCount == auraChanges && attached.AttachedTo == effect.Object;
         if (effect.While is { } condition)
         {
-            var ctx = new EffectContext(this, effect.SourceController ?? effect.Player, effect.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+            // "For as long as that creature is enchanted", "for as long as it has a shield counter on it": the one taken, whatever name the
+            // effect gave it (Rootwater Matriarch and Shield Broker let go of theirs at once).
+            ImmutableList<TargetRef> taken = [TargetRef.Of(effect.Object)];
+            var names = MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Reference>().Select(x => x.Binding).Where(x => x is not null).Distinct().ToDictionary(x => x, _ => taken);
+            var ctx = new EffectContext(this, effect.SourceController ?? effect.Player, effect.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: names)
+                with { Subject = taken[0], Last = taken, Affected = taken };
             return Conditions.Evaluate(condition, ctx) == true;
         }
         return true;
