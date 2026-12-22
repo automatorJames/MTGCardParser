@@ -54,6 +54,8 @@ public sealed partial class Game
             (RollDice, RollDice { IgnoreLowest: > 0 }) => would.Subject is null or PlayerSelector,
             // "If you would flip a coin, instead flip two coins and ignore one."
             (FlipCoin, FlipCoin { Ignored: > 0 }) => would.Subject is null or PlayerSelector,
+            // "If you would copy a spell one or more times, instead copy it that many times plus an additional time."
+            (MTGRulesIR.Model.CopySpell, MTGRulesIR.Model.CopySpell { Times: Adjusted { Adjustment: Fixed { Value: 1 } } }) => would.Subject is PlayerSelector { Kind: PlayerKind.You },
             // "If an opponent would lose life during your turn, they lose twice that much life instead."
             (LoseLife { Player: null or PlayerSelector or Reference }, LoseLife { Amount: not null }) => would.Subject is null or PlayerSelector,
             // "If an opponent would mill one or more cards, they mill that many cards plus four instead."

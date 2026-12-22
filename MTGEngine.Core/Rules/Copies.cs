@@ -7,7 +7,7 @@ public sealed partial class Game
     /// effects, targets, X and bindings) under <paramref name="controller"/>, put on the stack without being cast;
     /// with new targets chosen when <paramref name="newTargets"/>. Returns the copies.
     /// </summary>
-    public ImmutableList<ObjectId> CopySpell(ObjectId spell, PlayerId controller, int times, bool newTargets, Func<CardDefinition, CardDefinition> altered = null)
+    public ImmutableList<ObjectId> CopySpell(ObjectId spell, PlayerId controller, int times, bool newTargets, Func<CardDefinition, CardDefinition> altered = null, bool counted = true)
     {
         var item = State.Stack.LastOrDefault(x => x.Spell == spell);
         var original = State.Object(spell);
@@ -25,6 +25,11 @@ public sealed partial class Game
         }
 
         List<ObjectId> copies = [];
+        // "If you would copy a spell one or more times, instead copy it that many times plus an additional time. You may choose
+        // new targets for the additional copy." (Twinning Staff)
+        var asked = times;
+        if (counted && times > 0)
+            times += AdditionalCopies(controller);
         for (var i = 0; i < times; i++)
         {
             var id = new ObjectId(State.NextObjectId);
@@ -32,7 +37,7 @@ public sealed partial class Game
             var copied = original.Card with { IsToken = true };
             Emit(new ObjectCreated(new GameObject(id, altered is null ? copied : altered(copied), controller, controller, Zone.Stack, CastWith: original.CastWith)));
             var copy = item with { Id = State.NextStackId, Controller = controller, Source = id, Spell = id, Description = $"copy of {item.Description}" };
-            if (newTargets && RetargetFor(copy, controller) is { } targets)
+            if ((newTargets || i >= asked) && RetargetFor(copy, controller) is { } targets)
                 copy = copy with { Targets = targets, TargetCounts = _lastTargetCounts };
             Emit(new SpellCopied(copy));
             copies.Add(id);
@@ -77,9 +82,15 @@ public sealed partial class Game
     /// of those creatures": a spell with one target slot, copied once for each legal target for it that <paramref name="among"/>
     /// takes in, other than what it targets now, each copy aimed at one of them.
     /// </summary>
-    public ImmutableList<ObjectId> CopyForEachTarget(ObjectId spell, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false)
+    public ImmutableList<TargetRef> CopyForEachTarget(ObjectId spell, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false, PayMana perCopy = null) =>
+        CopyForEachTarget(State.Stack.LastOrDefault(x => x.Spell == spell), controller, among, chooseOne, perCopy);
+
+    /// <summary>How many more times <paramref name="player"/> copies a spell they would copy (Twinning Staff).</summary>
+    int AdditionalCopies(PlayerId player) => Standing<MTGRulesIR.Model.CopySpell>().Count(x => x.Holder.Controller == player);
+
+    /// <summary>The same of an ability on the stack, too ("copy that ability for each other creature you control that ability could target").</summary>
+    public ImmutableList<TargetRef> CopyForEachTarget(StackItem item, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false, PayMana perCopy = null)
     {
-        var item = State.Stack.LastOrDefault(x => x.Spell == spell);
         if (item is null || TargetSlots.Of(item.Effects).ToList() is not [var slot])
             return [];
         var others = TargetSlots.Candidates(slot, this, controller, item.Source).Where(x => !item.Targets.Contains(x) && among(x)).ToList();
@@ -89,14 +100,38 @@ public sealed partial class Game
             var offered = others.ToImmutableList();
             others = [Decide(new ChooseTargets(controller, "Choose the copy's target", offered, 1, 1)).FirstOffered(offered, offered[0])];
         }
-        List<ObjectId> copies = [];
+        // "Choose any number of other creatures that spell could target and pay {2} for each of those creatures": as many as they can pay for.
+        if (perCopy is not null)
+        {
+            var each = ManaCost.Parse(string.Concat(perCopy.Symbols));
+            ManaCost For(int n) => Enumerable.Repeat(each, n).Aggregate(ManaCost.Free, (sum, x) => sum.Plus(x));
+            var most = 0;
+            while (most < others.Count && ManaPayment.CanPay(State, controller, For(most + 1)))
+                most++;
+            var offered = others.ToImmutableList();
+            others = most == 0 ? [] : Decide(new ChooseTargets(controller, $"Pay {string.Concat(perCopy.Symbols)} for each creature to copy {item.Description} for", offered, 0, most))
+                .Targets?.Where(offered.Contains).Distinct().Take(most).ToList() ?? [];
+            if (others.Count > 0 && !Pay(controller, For(others.Count)))
+                others = [];
+        }
+        List<TargetRef> copies = [];
         foreach (var target in others)
-            foreach (var copy in CopySpell(spell, controller, 1, false))
-            {
-                if (State.Stack.LastOrDefault(x => x.Spell == copy) is { } copied)
-                    Emit(new TargetsChanged(copied.Id, [target], [1]));
-                copies.Add(copy);
-            }
+            if (item.Kind == StackKind.Spell)
+                foreach (var copy in CopySpell(item.Spell.Value, controller, 1, false, counted: false))
+                {
+                    if (State.Stack.LastOrDefault(x => x.Spell == copy) is { } copied)
+                        Emit(new TargetsChanged(copied.Id, [target], [1]));
+                    copies.Add(TargetRef.Of(copy));
+                }
+            else
+                foreach (var copy in CopyAbility(item.Id, controller, 1, false))
+                {
+                    Emit(new TargetsChanged(copy, [target], [1]));
+                    copies.Add(TargetRef.OfAbility(copy));
+                }
+        // (An additional time, once for the lot of them.)
+        if (copies.Count > 0 && item.Kind == StackKind.Spell && AdditionalCopies(controller) is > 0 and var additional)
+            copies.AddRange(CopySpell(item.Spell.Value, controller, additional, true, counted: false).Select(TargetRef.Of));
         return copies.ToImmutableList();
     }
 

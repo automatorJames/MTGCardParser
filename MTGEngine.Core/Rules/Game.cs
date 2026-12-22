@@ -3308,6 +3308,10 @@ public sealed partial class Game
         if (ability.Costs.Any(c => c is KeywordCost { Keyword.Keyword: "Waterbend" } || c is CompoundCost { Parts: var parts } && parts.Any(p => p is KeywordCost { Keyword.Keyword: "Waterbend" })))
             Emit(new KeywordActionTaken("Waterbend", player, source));
         Emit(new AbilityActivated(item, Flatten(ability.Costs).Any(c => c is TapSelf), InGraveyard: obj.Zone == Zone.Graveyard));
+        // "When you spend this mana to cast a spell or activate an ability, copy that spell or ability" (Sunken Palace).
+        foreach (var origin in (spentFromToActivate ?? []).Where(x => x.Rider is { Trigger: true } rider && RidesAbilities(rider)).DistinctBy(x => (x.Source, x.Rider)).ToList())
+            _forced.Add(new PendingTrigger(State.Object(origin.Source) is { Zone: Zone.Battlefield } there ? there : origin.Made,
+                new TriggeredAbility(new PlayerAction(new PlayerSelector(PlayerKind.You), "Activate"), origin.Rider.Effect), TargetRef.Of(player), player) { Activated = TargetRef.OfAbility(item.Id) });
     }
 
     /// <summary>"Max speed — {ability}" before its controller is at max speed, "solved — {ability}" of a Case not yet solved: not to be activated.</summary>
@@ -4888,6 +4892,10 @@ public sealed partial class Game
                         if (watcherTraits.LostAbilities) continue;
                         foreach (var watcherAbility in watcherTraits.Abilities.OfType<TriggeredAbility>())
                             if (watcherAbility.Trigger is ObjectEvent { Events: ["TriggeredByPermanentEntering"] } && fromEntering.Contains(trigger)
+                                // "Whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger" (Aboleth Spawn).
+                                || watcherAbility.Trigger is ObjectEvent { Events: ["EnteringCausesItsTrigger"], Subject: ObjectSelector { Filter: var enteredAs } } && fromEntering.Contains(trigger)
+                                    && trigger.Subject is { IsObject: true } itself && itself.Object == trigger.Source.Id
+                                    && Filters.Matches(State, enteredAs, State.Object(trigger.Source.Id) ?? trigger.Source, watcher.Controller, watcher.Id)
                                 // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender Ascension).
                                 || watcherAbility.Trigger is ObjectEvent { Events: ["AttackingCausesItsTrigger"] } && fromAttacking.Contains(trigger) && trigger.Source.Controller == watcher.Controller)
                             {
@@ -5102,6 +5110,9 @@ public sealed partial class Game
         // What a zone replacement adds: "shuffle it into its owner's library", "reveal it", "create a 2/2 zombie", "you gain 2 life".
         if (redirect.Shuffle)
             Shuffle(obj.Owner);
+        // "Exile it instead of putting it into a graveyard": exiled with the permanent that says so (Rod of Absorption, River Song's Diary).
+        if (redirect is { Zone: Zone.Exile, Holder: { Zone: Zone.Battlefield } exiler } && State.Object(id) is { Zone: Zone.Exile } sentAway)
+            Emit(new ExiledWith(new ExileLink(exiler.Id, exiler.ZoneChangeCount, id, sentAway.ZoneChangeCount)));
         if (redirect.Then is { } then && redirect.Holder is { } holder)
             Interpreter.Execute(then, new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]));
 

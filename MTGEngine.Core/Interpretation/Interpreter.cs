@@ -3474,6 +3474,9 @@ public static class Interpreter
                 var copier = copy.Controller is null ? ctx.Controller : Resolver.Players(copy.Controller, ctx).FirstOrDefault(ctx.Controller);
                 // "Each other player copies that spell. Each of those players may choose new targets for their copy": each of
                 // them, in turn order from the active player, makes a copy of their own (rule 707.10: the copier controls it).
+                // "Up to one target opponent may also copy that spell."
+                if (copy.Optional == true && !game.Decide(new YesNo(copier, "Copy the spell?")).Yes)
+                    return ctx with { Affected = [] };
                 var copiers = copy.Controller is ObjectSelector { Quantifier: Quantifier.All, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] }
                     ? Resolver.Players(copy.Controller, ctx).OrderBy(state.TurnOrderFrom(state.ActivePlayer).ToList().IndexOf).ToImmutableList()
                     : [copier];
@@ -3485,7 +3488,7 @@ public static class Interpreter
                         // "For each other creature you control that the spell could target": judged as the copier sees it.
                         var judged = ctx with { Controller = copier };
                         copies.AddRange(game.CopyForEachTarget(spell, copier, target => AmongTargets(each, target, judged),
-                            chooseOne: each is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } }).Select(TargetRef.Of));
+                            chooseOne: each is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } }, perCopy: copy.PerCopy as PayMana));
                     }
                     else
                         foreach (var one in copiers)
@@ -3501,9 +3504,22 @@ public static class Interpreter
                 if (abilities.Count == 0 && copies.Count == 0 && ctx.Binds.TryGetValue(Game.ActivatedAbilityBinding, out var activated))
                     abilities = activated.Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
                 foreach (var ability in abilities)
-                    copies.AddRange(game.CopyAbility(ability, ctx.Controller, times, copy.NewTargets).Select(TargetRef.OfAbility));
+                    if (copy.ForEachTarget is { } eachOf)
+                        copies.AddRange(game.CopyForEachTarget(state.Stack.FirstOrDefault(x => x.Id == ability), copier, target => AmongTargets(eachOf, target, ctx with { Controller = copier })));
+                    else
+                        copies.AddRange(game.CopyAbility(ability, ctx.Controller, times, copy.NewTargets).Select(TargetRef.OfAbility));
                 return ctx with { Last = copies.ToImmutableList(), Affected = copies.ToImmutableList() };
             }
+
+            // "Whenever you cast a permanent spell with a mana cost that contains {x}, double the value of x."
+            case DoubleX doubled:
+                foreach (var spell in Resolver.Objects(doubled.Spell, ctx) is { Count: > 0 } named ? named : ctx.TriggerSubject is { IsObject: true } about ? [about.Object.Value] : [])
+                    if (state.Stack.FirstOrDefault(x => x.Spell == spell) is { } withX)
+                    {
+                        game.Emit(new StackXChanged(withX.Id, withX.X * 2));
+                        game.Emit(new ChoiceRecorded(spell, GameObject.PaidX, (withX.X * 2).ToString()));
+                    }
+                return ctx;
 
             case ReselectAttack reselect:
                 foreach (var attacker in Resolver.Objects(reselect.Objects, ctx))
@@ -5372,6 +5388,9 @@ public static class Interpreter
             // "You may cast a spell with mana value 4 or less from your hand" (Baral's Expertise): which one is the player's.
             : SpellsFromZone(play.Card) is ObjectSelector { Quantifier: Quantifier.Count } counted ? Resolver.ForEffect(counted, ctx)
             : Resolver.Objects(SpellsFromZone(play.Card), ctx);
+        // "Any number of spells with total mana value 10 or less": of those picked, the ones that keep within it (each alone fits).
+        if (play.Card is ObjectSelector { Filter: { } totaled })
+            cards = Filters.WithinTotal(state, totaled, cards.Select(TargetRef.Of), q => Quantities.Evaluate(q, ctx)).Select(x => x.Object.Value).ToImmutableList();
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();

@@ -144,6 +144,8 @@ public sealed record SpellCopied(StackItem Item) : GameEvent;
 /// <summary>"Gain control of target spell": the spell is its new controller's on the stack, and enters or resolves under them.</summary>
 public sealed record SpellControlChanged(int StackId, PlayerId Player) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;
+/// <summary>The value of x of a spell on the stack changed ("double the value of x").</summary>
+public sealed record StackXChanged(int StackId, int X) : GameEvent;
 /// <summary>A spell's effects rewritten on the stack: its text changed (Game.ChangeText).</summary>
 public sealed record StackEffectsChanged(int StackId, ImmutableList<Effect> Effects) : GameEvent;
 /// <summary>An object becoming a copy (layer 1) until a turn ends, for good, or for as long as <paramref name="Lasts"/> says (Copies.cs).</summary>
@@ -792,6 +794,9 @@ public static class Reducer
 
             case TargetsChanged changed:
                 return state with { Stack = state.Stack.Select(x => x.Id == changed.StackId ? x with { Targets = changed.Targets, TargetCounts = changed.Counts ?? x.TargetCounts, TargetZoneChanges = Game.TargetZoneChangesIn(state, changed.Targets) } : x).ToImmutableList() };
+
+            case StackXChanged changedX:
+                return state with { Stack = state.Stack.Select(x => x.Id == changedX.StackId ? x with { X = changedX.X } : x).ToImmutableList() };
 
             case SpellControlChanged taken:
                 return state.Stack.FirstOrDefault(x => x.Id == taken.StackId) is not { } takenItem ? state : state with

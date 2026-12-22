@@ -517,7 +517,12 @@ public sealed record Instead(Effect Effect) : Effect;
 /// targets a different one of those creatures": a copy for each such legal target other than the spell's own, aimed at it.
 /// <see cref="Controller"/>: who controls the copies ("that player copies that spell"); the ability's controller when null.
 /// </remarks>
-public sealed record CopySpell(Selector Spell, Quantity Times = null, bool NewTargets = false, IrNode Except = null, Selector ForEachTarget = null, Selector Controller = null) : Effect;
+public sealed record CopySpell(Selector Spell, Quantity Times = null, bool NewTargets = false, IrNode Except = null, Selector ForEachTarget = null, Selector Controller = null,
+    // PerCopy: "choose any number of other creatures that spell could target and pay {2} for each of those creatures" (with
+    // ForEachTarget). Optional: "target opponent may also copy that spell": the one who would copy it is asked.
+    Cost PerCopy = null, bool? Optional = null) : Effect;
+/// <summary>"Double the value of x", of a spell on the stack (Unbound Flourishing).</summary>
+public sealed record DoubleX(Selector Spell) : Effect;
 
 public sealed record GetEnergy(Selector Player, Quantity Amount) : Effect;
 

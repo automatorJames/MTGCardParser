@@ -35,7 +35,6 @@ Marshland Bloodcaster	{1}{b}, {t}: rather than pay the mana cost of the next spe
 Liberated Livestock	when this creature dies, create a 1/1 white cat creature token with lifelink, a 1/1 white bird creature token with flying, and a 2/4 white ox creature token. for each of those tokens, you may put an aura card from your hand and/or graveyard onto the battlefield attached to it.
 Hot Pursuit	when this enchantment enters, suspect target creature an opponent controls. as long as this enchantment remains on the battlefield, that creature is also goaded.
 Hot Pursuit	at the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. untap them. they gain haste until end of turn.
-Sunken Palace	{1}{u}, {t}, exile seven cards from your graveyard: add {u}. when you spend this mana to cast a spell or activate an ability, copy that spell or ability. you may choose new targets for the copy. (mana abilities can't be copied.)
 Custodi Peacekeeper	{w}, {t}: tap target creature with power less than or equal to the highest number you noted for cards named {this}.
 Kaya, Ghost Haunter	[0]: exile {this} haunting target creature for as long as that creature remains on the battlefield.
 Kaya, Ghost Haunter	[−1]: you get an emblem with, "at the beginning of your upkeep, this emblem deals 3 damage to the owner of target haunted creature."
@@ -43,11 +42,9 @@ Kaya, Ghost Haunter	[−2]: you get an emblem with, "at the beginning of your up
 Harold and Bob, First Numens	when harold and bob dies, if it was a creature, return it to the battlefield. it's an aura enchantment with enchant forest you control and "enchanted forest has '{t}: add three mana of any one color. you get two rad counters.'" harold and bob loses all other abilities.
 Volatile Chimera	{1}{r}: choose a card at random you exiled with cards named {this}. this creature becomes a copy of that card, except it has this ability.
 Euru, Acorn Scrounger	when euru enters, you may forage. when you do, conjure a card named chitterspitter onto the battlefield. (to forage, exile three cards from your graveyard or sacrifice a food.)
-River Song's Diary	at the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. you may cast it without paying its mana cost.
 Mishra, Eminent One	at the beginning of combat on your turn, create a token that's a copy of target noncreature artifact you control, except its name is mishra's warform and it's a 4/4 construct artifact creature in addition to its other types. it gains haste until end of turn. sacrifice it at the beginning of the next end step.
 Volo, Itinerant Scholar	when volo enters, create volo's journal, a legendary colorless book artifact token with hexproof and "whenever you cast a creature spell, note one of its creature types that hasn't been noted for volo's journal."
 Volo, Itinerant Scholar	{2}, {t}: draw a card for each creature type noted for target permanent you control named volo's journal.
-Radiant Performer	when this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. copy that spell or ability for each other permanent or player the spell or ability could target. each copy targets a different one of those permanents and players.
 Circle of Protection: Art	as this enchantment enters, choose an artist.
 Circle of Protection: Art	{1}{w}: the next time a source of your choice with art by the chosen artist would deal damage to you this turn, prevent that damage.
 Elrond of the White Council	secret council — when elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. for each fellowship vote, the voter chooses a creature they control. you gain control of each creature chosen this way, and they gain "this creature can't attack its owner." then for each aid vote, put a +1/+1 counter on each creature you control.
@@ -58,7 +55,6 @@ Grell Philosopher	aberrant tinkering — when this creature enters and at the be
 Sivitri, Dragon Master	[+1]: until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.
 Second City	{t}: add one mana of any color. spend this mana only to cast your second spell in a turn. when that mana is spent, create a deep dish pizza token. (it's a food artifact with "{3}, {t}, sacrifice this token: you gain 3 life and draw a card.")
 Case of the Lost Witness	when this case enters, conjure four cards named fblthp, the lost into your library, then shuffle. draw a card.
-Rod of Absorption	{x}, {t}, sacrifice this artifact: you may cast any number of spells from among cards exiled with this artifact with total mana value x or less without paying their mana costs.
 Caller of the Untamed	{x}, {t}: create a token that's a copy of a card you exiled with cards named {this}. x is the mana value of that card.
 Aeon Engine	{t}, exile this artifact: reverse the game's turn order. (for example, if play had proceeded clockwise around the table, it now goes counterclockwise.)
 Space Beleren	[+1]: creatures in each sector can be blocked this turn only by creatures in the same sector.

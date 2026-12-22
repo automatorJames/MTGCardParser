@@ -38,12 +38,10 @@ Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature 
 Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one +1/+1 counters are put on it instead.
 Granny's Payback	you gain life equal to your age.
 The Master, Multiplied	triggered abilities you control can't cause you to sacrifice or exile creature tokens you control.
-Rain of Riches	the first spell you cast each turn that mana from a treasure was spent to cast has cascade. (when you cast the spell, exile cards from the top of your library until you exile a nonland card that costs less. you may cast it without paying its mana cost. put the exiled cards on the bottom in a random order.)
 Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Bigger on the Inside	enchanted permanent has "{t}: target player adds two mana of any one color. the next spell they cast this turn has cascade." (when they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. they may cast it without paying its mana cost. they put the exiled cards on the bottom in a random order.)
 Aminatou, Veil Piercer	each enchantment card in your hand has miracle. its miracle cost is equal to its mana cost reduced by {4}. (you may cast a card for its miracle cost when you draw it if it's the first card you drew this turn.)
-Magus Lucea Kane	psychic stimulus — {t}: add {c}{c}. when you next cast a spell with {x} in its mana cost or activate an ability with {x} in its activation cost this turn, copy that spell or ability. you may choose new targets for the copy. (a copy of a permanent spell becomes a token.)
 Volo, Itinerant Scholar	choose a background
 Sokrates, Athenian Teacher	sokratic dialogue — {t}: until end of turn, target creature gains "if this creature would deal combat damage to a player, prevent that damage. this creature's controller and that player each draw half that many cards, rounded down."
 Altar of the Wretched // Wretched Bonemass	{this}'s power and toughness are each equal to the total power of the exiled cards used to craft it.
@@ -70,14 +68,10 @@ Bell Borca, Spectral Sergeant	bell borca's power is equal to the greatest number
 Wand of Wonder	1—9 | x is one.
 Wand of Wonder	10—19 | x is two.
 Wand of Wonder	20 | x is three.
-Wyll's Reversal	choose target spell or ability with one or more targets. roll a d20 and add the greatest power among creatures you control.
-Wyll's Reversal	1—14 | you may choose new targets for that spell or ability.
-Wyll's Reversal	15+ | you may choose new targets for that spell or ability. then copy it. you may choose new targets for the copy.
 Primal Prayers	you may cast creature spells with mana value 3 or less by paying {e} rather than paying their mana costs. if you cast a spell this way, you may cast it as though it had flash.
 Smoke Spirits' Aid	for each of up to x target creatures, create a red aura enchantment token named smoke blessing attached to that creature. those tokens have enchant creature and "when enchanted creature dies, it deals 1 damage to its controller and you create a treasure token."
 All-You-Can-Eat Buffet	the top card of your library is a food token. it's still a card. (it has "{2},{t}, sacrifice this token: you gain 3 life.")
 Paliano Vanguard	other creatures you control of a type you noted for cards named {this} get +1/+1.
-Twinning Staff	if you would copy a spell one or more times, instead copy it that many times plus an additional time. you may choose new targets for the additional copy.
 Selective Obliteration	each player chooses a color. then exile each permanent unless it's colorless or it's only the color its controller chose.
 Hogaak, Arisen Necropolis	you can't spend mana to cast this spell.
 Share the Spoils	during each player's turn, that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any color to cast that spell. when they do, exile the top card of their library.

@@ -37,7 +37,10 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="spell"/> is one a mana rider names ("a creature spell", "a dragon creature spell").</summary>
     bool RiderFits(ManaSpentRider rider, GameObject spell, PlayerId player, ObjectId source) =>
-        rider.On is ObjectSelector { Filter: var filter } && (filter is null || Filters.Matches(State, filter with { Zone = null }, spell, player, source));
+        RidesAbilities(rider) || rider.On is ObjectSelector { Filter: var filter } && (filter is null || Filters.Matches(State, filter with { Zone = null }, spell, player, source));
+
+    /// <summary>Whether a mana rider is about any spell cast or ability activated with the mana.</summary>
+    static bool RidesAbilities(ManaSpentRider rider) => rider.On is ObjectSelector { Filter.Kinds: [{ Vocabulary: "StackAbilityKind", Value: "SpellOrAbility" }] };
 
     /// <summary>A spell cast paying its optional waterbend cost.</summary>
     const string WaterbentOption = "Waterbent";
@@ -629,6 +632,9 @@ public sealed partial class Game
         if (State.Player(player).Pool.Total < floating)
             foreach (var kind in manaFrom)
                 options.Add("ManaFrom" + kind);
+        // (Mana the payment itself tapped for, too: a treasure sacrificed for it without waiting in the pool.)
+        foreach (var kind in spentFrom.SelectMany(x => x.Made?.Card.Subtypes ?? []))
+            options.Add("ManaFrom" + kind);
         foreach (var creature in _lastConvoked)
             options.Add($"ConvokedBy:{creature.Value}");
         var delved = _lastDelved.Count > 0 ? string.Join(",", _lastDelved.Select(x => x.Value)) : null;

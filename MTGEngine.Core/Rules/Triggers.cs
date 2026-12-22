@@ -511,6 +511,9 @@ public static class Triggers
         if (trigger.Other is ObjectSelector { Filter: { } fromFilter } && !((item.Source ?? item.Spell) is { } from && (after.Object(from) ?? after.LastKnownOf(from)) is { } origin
             && Filters.Matches(after, fromFilter with { Zone = null }, origin, source.Controller, source.Id)))
             return false;
+        // "Becomes the target of an ability that targets only it."
+        if (trigger.Only == "OnlyTarget" && (item.Targets ?? []).Distinct().Count() != 1)
+            return false;
         if (trigger.ByController is { } controller)
         {
             var players = Resolver.Players(after, controller.Player, source.Controller, source.Id);
@@ -958,6 +961,10 @@ public static class Triggers
             case PlayerEvent { Event: "IsDealtCombatDamage" } struck when evt is DamageDealt { Target.IsPlayer: true, Combat: true } strike:
                 return new Matched(PlayerIs(struck.Player, strike.Target.Player.Value, source), strike.Target, Amount: strike.Amount);
 
+            // "Whenever you face a dilemma" (Seven of Nine): one or more modes chosen.
+            case PlayerEvent { Event: "FacesADilemma" } faces when evt is ModesChosen { Modes.Count: > 0 } dilemma:
+                return new Matched(PlayerIs(faces.Player, dilemma.Player, source), TargetRef.Of(dilemma.Player));
+
             case PlayerEvent { Event: "ScriesOrSurveils" } scries when evt is Scryed scryed:
                 return new Matched(PlayerIs(scries.Player, scryed.Player, source), TargetRef.Of(scryed.Player));
 
@@ -1048,7 +1055,7 @@ public static class Triggers
                             ObjectSelector { Filter: var at } => target.IsPlayer ? at?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Player)) == true
                                 : target.IsObject && after.Object(target.Object.Value) is { } hit && Filters.Matches(after, at, hit, source.Controller, source.Id),
                             _ => true,
-                        }))
+                        }) || aimed.Count == "Only" && ability.Item.Targets.Distinct().Count() != 1)
                         fits = false;
                 // "An ability that isn't a mana ability" (abilities on the stack never are), "a loyalty ability", "an exhaust ability".
                 var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
@@ -1056,7 +1063,10 @@ public static class Triggers
                 var powerUp = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits up && up.Timings.Any(t => t.Kind == "PowerUp");
                 foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "AbilityWord" or "Keyword") ?? [])
                     // ("An ability of enchanted creature with {t} in its activation cost": TapCost.)
-                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "PowerUp" => powerUp, "TapCost" => ability.HasTapCost, "Boast" or "Equip" => true,
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "PowerUp" => powerUp, "TapCost" => ability.HasTapCost,
+                        // "With {x} in its activation cost", "if mana from a treasure was spent to activate it".
+                        "XCost" => (ability.Item.Costs ?? []).OfType<PayMana>().Any(c => c.Symbols.Any(s => string.Equals(s, "{x}", StringComparison.OrdinalIgnoreCase))),
+                        "ManaFromTreasure" => (ability.Item.SpentFromToActivate ?? []).Any(x => x.Made.Card.Subtypes.Contains("Treasure")), "Boast" or "Equip" => true,
                         _ when kind.Vocabulary == "Keyword" => KeywordOf(kind.Quality), _ => true }) == kind.Negated)
                         fits = false;
                 // "An eternalize or embalm ability": one of them.
