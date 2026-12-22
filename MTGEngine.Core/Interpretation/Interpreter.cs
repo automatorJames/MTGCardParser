@@ -1859,6 +1859,11 @@ public static class Interpreter
                 }
                 if (create.Token is not TokenSpec spec)
                     return Skipped(game, create, "token not described", ctx);
+                // "… and return the exiled card to the battlefield" in what the token has (Timothar, Baron of Bats): the card this
+                // effect is about, which the token's ability goes on naming once the effect is over.
+                if (spec.Abilities is { Count: > 0 } having && having.Any(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is Reference { Binding: not null, Text: "the exiled card" })))
+                    spec = spec with { Abilities = having.Select(x => (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(x, n =>
+                        n is Reference { Binding: not null, Text: "the exiled card" } exiled && Resolver.Objects(exiled, ctx) is [var card] ? exiled with { Binding = CardDefinition.ObjectBindingPrefix + card.Value } : n)).ToList() };
                 // "Create an x/x green elemental creature token, where x is …": its size as of now.
                 if (spec.Power is not (null or Fixed) && Quantities.Evaluate(spec.Power, ctx) is { } tokenPower)
                     spec = spec with { Power = new Fixed(tokenPower) };

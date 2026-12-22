@@ -278,6 +278,8 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
+        // "Have '…. This ability triggers only once each turn'": the given ability's own (QuotedTail).
+        abilities = QuotedTail.Restore(abilities, line.SourceText.FormattedText);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps).
         abilities = QuotedSteps.Restore(abilities, line.SourceText.FormattedText);
         // "It has 'whenever …, draw a card'": you draw it, and not the creature (UnsaidSubjects).

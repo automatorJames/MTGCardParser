@@ -1246,4 +1246,195 @@ public sealed class ValidatorFindingsTests
         CastFrom(game, other);
         Assert.Equal(0, Counters(game, other, kind));
     }
+
+    /// <summary>"Permanents you control have '… put an additional +1/+1 counter on it. This ability triggers only once each turn'": it had answered its own counter without end.</summary>
+    [Fact]
+    public void Cursed_wombat_adds_one_counter_once_each_turn()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Cursed Wombat"), P0);
+        var bear = Put(game, Bear, P0);
+        game.Emit(new CountersChanged(bear, "+1/+1", 1));
+        Settle(game);
+        Assert.Equal(2, Counters(game, bear, "+1/+1"));
+        game.Emit(new CountersChanged(bear, "+1/+1", 1));
+        Settle(game);
+        Assert.Equal(3, Counters(game, bear, "+1/+1"));
+    }
+
+    [Fact]
+    public void Dionus_untaps_an_elf_once_each_turn()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Dionus, Elvish Archdruid"), P0);
+        var elf = Put(game, Bear with { Subtypes = ["Elf"] }, P0);
+        for (var i = 0; i < 2; i++)
+        {
+            game.Tap(elf);
+            Settle(game);
+        }
+        Assert.Equal((1, true), (Counters(game, elf, "+1/+1"), game.State.Object(elf).Tapped));
+    }
+
+    [Fact]
+    public void Well_rested_works_once_each_turn()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P0);
+        game.Emit(new Attached(Put(game, Cards.Named("Well Rested"), P0), bear));
+        for (var i = 0; i < 2; i++)
+        {
+            game.Tap(bear);
+            game.Untap(bear);
+            Settle(game);
+        }
+        Assert.Equal((2, 22), (Counters(game, bear, "+1/+1"), Life(game, P0)));
+    }
+
+    [Fact]
+    public void Kellan_s_exiled_card_can_be_played()
+    {
+        var game = Start();
+        var kellan = Put(game, Cards.Named("Kellan, Planar Trailblazer"), P0);
+        Mana(game, (Color.Red, 2));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == kellan), P0);
+        Settle(game);
+        var top = Top(game, Bear, P0);
+        Hit(game, kellan, P1, 2);
+        Assert.Equal(Zone.Exile, game.State.Object(top).Zone);
+        CastFrom(game, top);
+    }
+
+    [Fact]
+    public void Time_lord_regeneration_puts_the_next_one_onto_the_battlefield()
+    {
+        var game = Start();
+        var doctor = Put(game, Bear with { Subtypes = ["TimeLord"] }, P0);
+        var next = Top(game, Bear with { Name = "Next", Subtypes = ["TimeLord"] }, P0);
+        Top(game, Cards.Basic("Forest"), P0);
+        Spell(game, "Time Lord Regeneration", (Color.Blue, 5), (Color.White, 5), (Color.Black, 5), (Color.Red, 5), (Color.Green, 5));
+        game.MoveToZone(doctor, Zone.Graveyard, P0);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, game.State.Object(next).Zone);
+    }
+
+    [Fact]
+    public void Estrid_s_invocation_comes_back()
+    {
+        var game = Start();
+        Put(game, Bear with { Name = "Glory", Types = ["Enchantment"], Subtypes = [], Power = null, Toughness = null }, P0);
+        var copy = Enter(game, "Estrid's Invocation");
+        var before = game.State.Object(copy).ZoneChangeCount;
+        To(game, Step.Upkeep, P0);
+        Assert.Equal(Zone.Battlefield, game.State.Object(copy).Zone);
+        Assert.True(game.State.Object(copy).ZoneChangeCount > before);
+    }
+
+    /// <summary>"{15}, exile {this}: …. This ability costs {X} less to activate, where X is this creature's power": the Bracelet goes, and not the creature.</summary>
+    [Theory]
+    [InlineData(6, false)]
+    [InlineData(7, true)]
+    public void The_dominion_bracelet_costs_less_by_the_creature_s_power(int mana, bool can)
+    {
+        var game = Start();
+        var giant = Put(game, Creature("Giant", 7, 7), P0);
+        var bracelet = Put(game, Cards.Named("The Dominion Bracelet"), P0);
+        game.Emit(new Attached(bracelet, giant));
+        Mana(game, (Color.Red, mana));
+        game.Emit(new PriorityGiven(P0));
+        var act = game.LegalActions(P0).OfType<ActivateAbility>().FirstOrDefault(x => x.Source == giant);
+        Assert.Equal(can, act is not null);
+        if (!can)
+            return;
+        game.Take(act, P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, Zone.Exile), (game.State.Object(giant).Zone, game.State.Object(bracelet).Zone));
+    }
+
+    [Fact]
+    public void Shackles_of_treachery_destroy_the_equipment_on_the_creature()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P1);
+        var blade = Put(game, Bear with { Name = "Blade", Types = ["Artifact"], Subtypes = ["Equipment"], Power = null, Toughness = null }, P1);
+        var other = Put(game, Bear with { Name = "Other", Types = ["Artifact"], Subtypes = ["Equipment"], Power = null, Toughness = null }, P1);
+        game.Emit(new Attached(blade, bear));
+        Spell(game, "Shackles of Treachery", (Color.Red, 3));
+        Hit(game, bear, P1, 2);
+        Assert.Equal((Zone.Graveyard, Zone.Battlefield), (game.State.Object(blade).Zone, game.State.Object(other).Zone));
+    }
+
+    /// <summary>"You may sacrifice an artifact other than {this}": not the Blunderbuss, which is all there is here.</summary>
+    [Fact]
+    public void Dire_blunderbuss_doesn_t_sacrifice_itself()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P0);
+        var gun = Put(game, Cards.Named("Dire Flail // Dire Blunderbuss").Back, P0);
+        game.Emit(new Attached(gun, bear));
+        To(game, Step.DeclareAttackers, P0);
+        game.Emit(new AttackersDeclared(P0, [bear]));
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, game.State.Object(gun).Zone);
+    }
+
+    /// <summary>Two Bats, each of which returns the Vampire exiled for it and no other.</summary>
+    [Fact]
+    public void Timothar_s_bat_returns_its_own_vampire()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Timothar, Baron of Bats"), P0);
+        ObjectId[] vampires = [Put(game, Bear with { Name = "First", Subtypes = ["Vampire"] }, P0), Put(game, Bear with { Name = "Second", Subtypes = ["Vampire"] }, P0)];
+        foreach (var vampire in vampires)
+        {
+            Mana(game, (Color.Black, 1));
+            game.MoveToZone(vampire, Zone.Graveyard, P0);
+            Settle(game);
+            Assert.Equal(Zone.Exile, game.State.Object(vampire).Zone);
+        }
+        var bats = game.State.Battlefield.Where(x => x.Card.IsToken).Select(x => x.Id).OrderBy(x => x.Value).ToList();
+        Assert.Equal(2, bats.Count);
+        Hit(game, bats[1], P1, 1);
+        Assert.Equal((Zone.Exile, Zone.Battlefield, 1), (game.State.Object(vampires[0]).Zone, game.State.Object(vampires[1]).Zone, Tokens(game, P0, "Bat")));
+    }
+
+    /// <summary>"Create a … token with '{T}: Add {R}. Spend this mana only to cast a planeswalker spell.'"</summary>
+    [Fact]
+    public void Commodore_guff_s_wizard_pays_only_for_planeswalkers()
+    {
+        var game = Start();
+        var guff = Put(game, Cards.Named("Commodore Guff"), P0);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == guff && x.Text.Contains("reate")), P0);
+        Settle(game);
+        Assert.Equal(1, Tokens(game, P0, "Wizard"));
+        game.Emit(new SummoningSicknessCleared(P0));
+        var bear = Put(game, Bear with { ManaCost = ManaCost.Parse("{R}") }, P0, Zone.Hand);
+        var walker = Put(game, Bear with { Name = "Walker", ManaCost = ManaCost.Parse("{R}"), Types = ["Planeswalker"], Subtypes = [], Power = null, Toughness = null }, P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal([walker], game.LegalActions(P0).OfType<CastSpell>().Select(x => x.Card).Where(x => x == bear || x == walker).Distinct());
+    }
+
+    [Fact]
+    public void Quicksmith_spy_s_artifact_draws_for_you()
+    {
+        var game = Start();
+        var rock = Put(game, Bear with { Types = ["Artifact"], Subtypes = [], Power = null, Toughness = null }, P0);
+        Enter(game, "Quicksmith Spy");
+        EmptyHand(game, P0);
+        Activate(game, rock);
+        Assert.Equal(1, Hand(game));
+    }
+
+    [Fact]
+    public void Warriors_lesson_draws_for_you()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P0);
+        Spell(game, "Warriors' Lesson", (Color.Green, 1));
+        EmptyHand(game, P0);
+        Hit(game, bear, P1, 2);
+        Assert.Equal(1, Hand(game));
+    }
 }

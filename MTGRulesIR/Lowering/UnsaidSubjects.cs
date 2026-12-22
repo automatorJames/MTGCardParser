@@ -17,15 +17,34 @@ public static class UnsaidSubjects
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
         var they = _they.IsMatch(text ?? "");
+        // "You may pay {1} and exile it. If you do, create a 1/1 black Bat …. It gains "when this token deals combat damage to a player,
+        // sacrifice it and return the exiled card …"" (Timothar, Baron of Bats): the card just exiled, and not what the token exiled.
+        if (text?.Contains("the exiled card", StringComparison.OrdinalIgnoreCase) == true)
+            abilities = abilities.Select(ability => NodeWalker.Nodes(ability, n => n is not TokenSpec).OfType<Exile>().Select(x => x.Objects).OfType<Reference>().FirstOrDefault(x => x.Binding is not null) is not { } gone ? ability
+                : (Ability)SelfReferenceRepair.Rewrite(ability, node => node is not TokenSpec { Abilities: { } own } spec ? node
+                    : spec with { Abilities = own.Select(x => (Ability)SelfReferenceRepair.Rewrite(x, n =>
+                        n is ObjectSelector { Quantifier: Quantifier.Those, Filter.With: [Related { Relation: Relation.ExiledWith, To: Self }] } ? new Reference(gone.Binding, "the exiled card") : n)).ToList() })).ToList();
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
             Draw { Player: Reference { Text: "it" } } draw => draw with { Player = new PlayerSelector(PlayerKind.You) },
             CreateTokens { Player: Reference { Text: "it" } } create => create with { Player = null },
             Sacrifice { Player: Reference { Text: "it" } } sacrifice => sacrifice with { Player = new PlayerSelector(PlayerKind.You) },
+            // "Target creature … gains trample and "whenever this creature deals combat damage to a player, draw that many cards""
+            // (Hunter's Prowess): nor does the creature the ability is given to.
+            Draw { Player: ObjectSelector { Filter: var kind } } draw when !Players(kind) => draw with { Player = new PlayerSelector(PlayerKind.You) },
+            LookAt { Player: ObjectSelector { Filter: var kind } } look when !Players(kind) => look with { Player = new PlayerSelector(PlayerKind.You) },
+            RevealUntil { Player: ObjectSelector { Filter: var kind } } reveal when !Players(kind) => reveal with { Player = new PlayerSelector(PlayerKind.You) },
+            Sacrifice { Player: ObjectSelector { Filter: var kind } } sacrifice when !Players(kind) => sacrifice with { Player = new PlayerSelector(PlayerKind.You) },
+            CreateTokens { Player: ObjectSelector { Filter: var kind } } create when !Players(kind) => create with { Player = null },
+            // "Whenever this creature deals damage, destroy target Equipment attached to it" (Shackles of Treachery): to the creature.
+            GrantAbility { Ability: TriggeredAbility { Trigger: ObjectEvent { Subject: Self } } } grant => grant with { Ability = (Ability)SelfReferenceRepair.Rewrite(grant.Ability, x =>
+                x is Related { Relation: Relation.AttachedTo, To: Reference { Binding: null, Text: "it" } } attached ? attached with { To = new Self() } : x) },
             Sequence sequence when they => Regenerated(sequence),
             _ => node,
         })).ToList();
     }
+
+    static bool Players(ObjectFilter filter) => filter?.Kinds?.Any(x => x.Value is "Player" or "Opponent") == true;
 
     static Effect Regenerated(Sequence sequence)
     {

@@ -53,6 +53,9 @@ public static class QuotedSteps
         GrantAbility { Ability: TriggeredAbility or ActivatedAbility or LoyaltyAbility } grant => grant.Ability,
         CreateEmblem { Ability: TriggeredAbility or ActivatedAbility } emblem => emblem.Ability,
         Lasting { Effect: { } inner } => Given(inner),
+        // "If Kellan is a Scout, it becomes a Human Faerie Detective and gains "…. You may play that card this turn"."
+        Conditional { Then: { } then, Else: null } => Given(then),
+        Sequence { Steps: [.., var last] } => Given(last),
         _ => null,
     };
 }

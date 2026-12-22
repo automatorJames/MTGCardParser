@@ -543,6 +543,10 @@ public static class SelfReferenceRepair
                 .Select(x => x.Value == "{this}").ToList();
             var selves = 0;
             Rewrite(grants[i].Ability, node => { if (node is Self) selves++; return node; });
+            // "Sacrifice an artifact other than {this}. When you do, this creature deals damage equal to its power" (Dire Blunderbuss):
+            // "its" is the creature's too.
+            if (words.Count != selves && System.Text.RegularExpressions.Regex.Matches(quote, "\\{this\\}|\\bthis (creature|permanent|land|artifact|enchantment|equipment|aura)\\b|\\bits\\b") is var withIts && withIts.Count == selves)
+                words = withIts.Select(x => x.Value == "{this}").ToList();
             if (selves == 0)
                 continue;
             List<bool> granter;
