@@ -1324,6 +1324,9 @@ public static class Triggers
                 // "Whenever this creature becomes tapped to pay a teamwork cost" (Game.PlanTeamwork).
                 "BecomesTappedToPayATeamworkCost" when evt is KeywordActionTaken { Keyword: "Teamwork", Object: { } teamed } =>
                     Subject(trigger, teamed, source, after, before: null, under: trigger.UnderControlOf),
+                // "Whenever a land you control enters from anywhere other than your hand": from another's hand too; a token comes from nowhere.
+                "EntersFromAnywhereButHand" when evt is ZoneMoved { To: Zone.Battlefield } elsewhere && (elsewhere.From != Zone.Hand || after.Object(elsewhere.Object)?.Owner != source.Controller) =>
+                    Subject(trigger, elsewhere.Object, source, after, before: null, under: trigger.UnderControlOf),
                 // "Whenever a permanent you control enters from exile."
                 "EntersFromExile" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Exile } fromExile =>
                     Subject(trigger, fromExile.Object, source, after, before: null, under: trigger.UnderControlOf),

@@ -122,7 +122,7 @@ public sealed partial class Game
         card.Zone is Zone.Battlefield or Zone.Stack || card.Card.IsLand ? [] : GrantedKeywords(State, card, caster).Where(x => _givenAsCast.ContainsKey(CardDefinition.Normalize(x.Keyword)));
 
     /// <summary>Those keywords, with the option a spell cast for their cost records.</summary>
-    static readonly Dictionary<string, string> _givenAsCast = new() { ["Offspring"] = "Offspring", ["Blitz"] = "Blitz", ["Evoke"] = "Evoked", ["Emerge"] = "Emerged" };
+    static readonly Dictionary<string, string> _givenAsCast = new() { ["Offspring"] = "Offspring", ["Blitz"] = "Blitz", ["Evoke"] = "Evoked", ["Emerge"] = "Emerged", ["Freerunning"] = "Freerunning" };
 
     /// <summary>A spell cast for the cost of a keyword it was given keeps what the keyword does, whatever becomes of what gave it.</summary>
     void KeepGivenAsCast(ObjectId spell, IReadOnlyList<KeywordInstance> given, PlayerId player, IReadOnlySet<string> options)
@@ -224,7 +224,7 @@ public sealed partial class Game
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);
         // Demonstrate: "when you cast this spell, you may copy it. if you do, choose an opponent to also copy it. players may choose
         // new targets for their copies" — with one opponent, that opponent.
-        if (spell.Card.Keywords.Contains("Demonstrate"))
+        if (spell.Card.Keywords.Contains("Demonstrate") || granted.Any(x => x.Keyword == "Demonstrate"))
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Demonstrate"), new Optional(new Sequence([
                 new CopySpell(new Self(), new Fixed(1), NewTargets: true),
                 new CopySpell(new Self(), new Fixed(1), NewTargets: true, Controller: new PlayerSelector(PlayerKind.EachOpponent))]), _you)), null, controller);

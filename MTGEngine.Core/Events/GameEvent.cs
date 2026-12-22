@@ -1129,6 +1129,12 @@ public static class Reducer
                 return state.PlayerControlList.FindLastIndex(x => x.Player == ended.Player && x.Period == ended.Period) is var endedAt and >= 0
                     ? state with { PlayerControls = state.PlayerControlList.RemoveAt(endedAt) } : state;
 
+            case ChoiceRecorded { Kind: "CardName" } named when state.Object(named.Object) is { } namer:
+            {
+                var told = namer.Chosen(Choices.NamesChosen);
+                return state.WithObject(namer with { Choices = (namer.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(named.Kind, named.Value).SetItem(Choices.NamesChosen, told is null ? named.Value : $"{told}|{named.Value}") });
+            }
+
             case ChoiceRecorded choice:
                 return state.Object(choice.Object) is { } chooser ? state.WithObject(chooser with { Choices = (chooser.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(choice.Kind, choice.Value) }) : state;
 

@@ -584,7 +584,7 @@ public sealed record DoubleX(Selector Spell, Quantity Becomes = null) : Effect;
 public sealed record GetEnergy(Selector Player, Quantity Amount) : Effect;
 
 /// <summary>A forced attack or block: "attacks each combat if able".</summary>
-public sealed record MustCombat(Selector Objects, IReadOnlyList<string> Actions, string Period = null, PlayerSelector Defender = null) : Effect;
+public sealed record MustCombat(Selector Objects, IReadOnlyList<string> Actions, string Period = null, PlayerSelector Defender = null, bool? Goaded = null) : Effect; // Goaded: "other creatures with the same name as this creature are goaded", for as long as it says so.
 
 /// <summary>A replacement effect: what would happen, and what happens instead.</summary>
 public sealed record Replacement(Event Would, Effect Instead, Duration Duration = null, bool NextTime = false) : Effect;

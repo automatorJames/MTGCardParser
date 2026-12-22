@@ -371,7 +371,9 @@ public static class Filters
             // A warped card: exiled by warp's end-step trigger, castable from exile on a later turn (Game.ExileForLater).
             "Warped" => obj.Zone == Zone.Exile && obj.Chosen("CastableFromExileAfter") is not null,
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
-            "Goaded" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Goaded") == true && x.ActiveIn(state)),
+            "Goaded" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Goaded") == true && x.ActiveIn(state))
+                || state is not null && Characteristics.ActiveStatics(state).Any(x => x.Effect is MustCombat { Goaded: true, Objects: ObjectSelector { Filter: { } goaded } named } && !(named.Other && x.Source.Id == obj.Id)
+                    && Matches(state, goaded, obj, x.Source.Controller, x.Source.Id)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             // One that has left the battlefield: as it last was there, what was attached to it since fallen off.
             "Modified" => obj.Chosen(ModifiedAsItLeft) == "true" || obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or Game.DamageRemovalShield)) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
@@ -1139,7 +1141,7 @@ public static class Filters
     }
 
     /// <summary>The characteristics <see cref="CharacteristicValue"/> reads; any other would read as 0.</summary>
-    public static readonly IReadOnlySet<string> KnownCharacteristics = new HashSet<string> { "Power", "Toughness", "ManaValue", "BasePower", "BaseToughness", "Loyalty", "Colors" };
+    public static readonly IReadOnlySet<string> KnownCharacteristics = new HashSet<string> { "CardTypes", "Power", "Toughness", "ManaValue", "BasePower", "BaseToughness", "Loyalty", "Colors" };
 
     public static int CharacteristicValue(string characteristic, GameObject obj, Characteristics traits) =>
         characteristic switch
@@ -1155,6 +1157,8 @@ public static class Filters
             "Loyalty" => obj.CountersOf("loyalty"),
             // "Count the colors of the sacrificed creature", "a creature card that's exactly that many colors plus one".
             "Colors" => traits.Colors.Count,
+            // "A card with two or more card types."
+            "CardTypes" => traits.Types.Count,
             // "If it has three or more colored mana symbols in its mana cost": each colored, hybrid, Phyrexian and {2/c} symbol.
             "ColoredManaSymbols" => obj.Card.ManaCost.Colored.Values.Sum() + (obj.Card.ManaCost.Hybrid?.Count ?? 0) + (obj.Card.ManaCost.Phyrexian?.Count ?? 0) + (obj.Card.ManaCost.TwoOrColor?.Count ?? 0),
             // "For each point of bushido it has": the amounts of each instance of that keyword it has, added up.

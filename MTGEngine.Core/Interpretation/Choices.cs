@@ -28,6 +28,9 @@ public static class Choices
         (holder?.Chosen("Color") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Colors.OfName).Where(x => x is not null).Select(x => x.Value);
 
     /// <summary>"You and an opponent each choose a card name": the second player's name, kept beside the first's ("CardName").</summary>
+    /// <summary>Every card name chosen for an object, one after another, where "CardName" is the latest.</summary>
+    public const string NamesChosen = "NamesChosen";
+    public const string AnyNameChosen = "AnyNameChosenForIt";
     public const string SecondCardName = "SecondCardName";
 
     /// <summary>A choice among card types that names "non-aura enchantment": an enchantment that isn't an aura.</summary>
@@ -182,6 +185,9 @@ public static class Choices
             // "Each creature with power of the chosen quality".
             case "PowerOfTheChosenQuality":
                 return holder?.Chosen("OddOrEven") is { } evenOrOdd && traits.Power is { } power && (power % 2 == 0) == (evenOrOdd == "Even");
+            // "All creatures with a name chosen for this enchantment": any of the names, chapter by chapter.
+            case AnyNameChosen:
+                return holder?.Chosen(NamesChosen) is { } names && names.Split('|').Any(name => Filters.HasName(obj, name));
             // "Each creature in the sector of your choice."
             case "InTheChosenSector":
                 return holder?.Chosen("ChosenSector") is { } sector && obj.Chosen(Game.Sector) == sector;
@@ -195,5 +201,5 @@ public static class Choices
         state.Object(source) is { } now && (now.Choices is { Count: > 0 } || state.LastKnownOf(source) is null) ? now : state.LastKnownOf(source) ?? state.Object(source);
 
     /// <summary>The "of the chosen …" characteristics <see cref="Matches"/> understands.</summary>
-    public static readonly ImmutableHashSet<string> Supported = ["InTheChosenSector", "OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality", "PowerOfTheChosenQuality", OfTheFirstChosenType];
+    public static readonly ImmutableHashSet<string> Supported = [AnyNameChosen, "InTheChosenSector", "OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality", "PowerOfTheChosenQuality", OfTheFirstChosenType];
 }
