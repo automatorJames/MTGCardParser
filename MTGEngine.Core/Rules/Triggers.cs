@@ -823,6 +823,10 @@ public static class Triggers
                 && (second.Event == "DrawsSecondCardEachTurn" || drew.Player == after.ActivePlayer):
                 return new Matched(PlayerIs(second.Player, drew.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drew.Player && x.Card is not null) == 2, TargetRef.Of(drew.Player));
 
+            // "Whenever you draw your fifth card each turn."
+            case PlayerEvent { Event: "DrawsFifthCardEachTurn" } fifth when evt is Drew { Card: not null } drew:
+                return new Matched(PlayerIs(fifth.Player, drew.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drew.Player && x.Card is not null) == 5, TargetRef.Of(drew.Player));
+
             // "A player casts their second spell during their turn": count only that player's casts, excluding copies.
             case PlayerEvent { Event: "CastsSecondSpellDuringTheirTurn" } secondSpell when evt is SpellCast { Item.Controller: var castingPlayer }
                 && castingPlayer == after.ActivePlayer:

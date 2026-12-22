@@ -183,6 +183,7 @@ def exile(o, **f):
 
 
 def token(types, subtypes, colors, p, t, keywords=None, n=1, tapped=False, attacking=False, name=None, legendary=False, abilities=None, who=None, **f):
+    assert not any("/" in w for w in [*words(types), *words(subtypes), *words(colors)]), "separate types with spaces"
     return N("CreateTokens", Token=N("TokenSpec", Types=words(types), Subtypes=words(subtypes) or None, Colors=words(colors) or None, Power=F(p), Toughness=F(t), Name=name,
                                      Keywords=kw(*words(keywords)) if keywords else None, Abilities=abilities, Tapped=tapped, Attacking=attacking, Legendary=legendary, **f), Count=F(n), Player=who)
 

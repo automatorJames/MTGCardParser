@@ -84,8 +84,8 @@ public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null
 /// <summary>Permanents their controller may choose not to untap during a step.</summary>
 public sealed record MayNotUntap(Selector Objects, PhaseRef Step) : Effect;
 
-/// <summary>Abilities that can't be activated, perhaps excepting mana abilities.</summary>
-public sealed record CantBeActivated(Selector Abilities, bool ExceptMana = false, bool TapCostOnly = false) : Effect;
+/// <summary>Abilities that can't be activated, perhaps excepting mana abilities; for a time, where a spell or ability says so for one ("until your next turn").</summary>
+public sealed record CantBeActivated(Selector Abilities, bool ExceptMana = false, bool TapCostOnly = false, Duration Duration = null) : Effect;
 
 /// <summary>Objects phasing out or in.</summary>
 public sealed record Phasing(Selector Objects, string Direction, Duration Duration = null) : Effect;

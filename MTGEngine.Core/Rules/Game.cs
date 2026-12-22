@@ -1955,6 +1955,13 @@ public sealed partial class Game
                 && predicates.Any(p => p is ShareAspect { Aspect: "Owner" })
                 && !candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Owner).Any(g => g.Count() >= slot.Count))
                 return false;
+            // "Two target creatures that share no creature types": one that has enough others to go with it.
+            if (!slot.UpTo && slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } sharing } && sharing.OfType<ShareAspect>().FirstOrDefault(p => p.Aspect != "Owner")?.Aspect is { } aspect)
+            {
+                var objects = candidates.Where(c => c.IsObject).Select(c => State.Object(c.Object.Value)).ToList();
+                if (!objects.Any(one => objects.Count(other => other.Id != one.Id && Filters.SharesAspect(State, one, other, aspect)) >= slot.Count - 1))
+                    return false;
+            }
             // "Return two target creature cards from your graveyard to your hand": two different ones, or it can't be cast (601.2c).
             // (Only a spell's one slot of a fixed number: where there are several, one may be a kicked "instead" the cast needn't use.)
             if (slots.Count == 1 && !slot.UpTo && slot.Sized is null && slot.Selector is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var needed } } && candidates.Count < needed)
@@ -2711,7 +2718,7 @@ public sealed partial class Game
     /// name"), chosen one at a time: each offered only if it shares it with those chosen before, the first only if enough
     /// do. Fewer when there aren't enough.
     /// </summary>
-    internal List<ObjectId> ChooseSharing(PlayerId player, IReadOnlyList<ObjectId> candidates, int count, string aspect)
+    internal List<ObjectId> ChooseSharing(PlayerId player, IReadOnlyList<ObjectId> candidates, int count, string aspect, string verb = "Discard")
     {
         List<ObjectId> picked = [];
         bool Alike(ObjectId a, ObjectId b) => State.Object(a) is { } one && State.Object(b) is { } two && Filters.SharesAspect(State, one, two, aspect);
@@ -2721,7 +2728,7 @@ public sealed partial class Game
                 && (k > 0 || candidates.Count(other => other == id || Alike(id, other)) >= count)).Select(TargetRef.Of).ToImmutableList();
             if (open.Count == 0)
                 break;
-            var answer = Decide(new ChooseTargets(player, "Discard", open, 1, 1)).Targets;
+            var answer = Decide(new ChooseTargets(player, verb, open, 1, 1)).Targets;
             picked.Add((answer?.Where(open.Contains).Select(x => x.Object).FirstOrDefault() ?? open[0].Object).Value);
         }
         return picked;
@@ -3028,7 +3035,9 @@ public sealed partial class Game
                     var untapped = Resolver.Candidates(tapping.Filter, tapCtx)
                         .Where(o => o.Zone == Zone.Battlefield && !o.Tapped && Filters.Matches(State, tapping.Filter, o, player, source, tapping.Other ? source : null, ctx: tapCtx))
                         .Select(o => TargetRef.Of(o.Id)).ToImmutableList();
-                    var chosen = untapped.Count <= count ? untapped : Decide(new ChooseTargets(player, "Tap", untapped, count, count)).Targets ?? untapped.Take(count).ToImmutableList();
+                    var chosen = tapping.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } alike
+                        ? ChooseSharing(player, untapped.Select(x => x.Object.Value).ToList(), count, alike.Aspect, "Tap").Select(TargetRef.Of).ToImmutableList()
+                        : untapped.Count <= count ? untapped : Decide(new ChooseTargets(player, "Tap", untapped, count, count)).Targets ?? untapped.Take(count).ToImmutableList();
                     foreach (var tapped in chosen.Where(x => x.IsObject).Take(count).ToList())
                     {
                         Emit(new Tapped(tapped.Object.Value));

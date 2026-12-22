@@ -90,7 +90,6 @@ Yidris, Maelstrom Wielder	whenever yidris deals combat damage to a player, as yo
 Tetzin, Gnome Champion // The Golden-Gear Colossus	whenever tetzin or another double-faced artifact you control enters, mill three cards. you may put an artifact card from among them into your hand.
 Tetzin, Gnome Champion // The Golden-Gear Colossus	whenever {this} enters or attacks, transform up to one other target double-faced artifact you control. create two 1/1 colorless gnome artifact creature tokens.
 The War Doctor	whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, put a time counter on {this}.
-Ravenloft Adventurer	whenever this creature attacks, if you've completed a dungeon, defending player loses 1 life for each card they own in exile with a hit counter on it.
 River Song	spoilers — whenever an opponent scries, surveils, or searches their library, put a +1/+1 counter on {this}. then {this} deals damage to that player equal to its power.
 Immard, the Stormcleaver	whenever {this} enters or attacks, put a charge counter on it or remove one from it. when you remove a counter this way, choose one —
 Gimli, Mournful Avenger	whenever another creature you control dies, put a +1/+1 counter on gimli. when this ability resolves for the third time this turn, gimli fights up to one target creature you don't control.
@@ -103,7 +102,6 @@ Mindleecher	whenever this creature mutates, exile the top card of each opponent'
 Bane, Lord of Darkness	whenever another nontoken creature you control dies, target opponent may have you draw a card. if they don't, you may put a creature card with equal or lesser toughness from your hand onto the battlefield.
 Mr. Foxglove	whenever {this} attacks, draw cards equal to the number of cards in defending player's hand minus the number of cards in your hand. if you didn't draw cards this way, you may put a creature card from your hand onto the battlefield.
 Frodo, Adventurous Hobbit	whenever frodo attacks, if you gained 3 or more life this turn, the ring tempts you. then if frodo is your ring-bearer and the ring has tempted you two or more times this game, draw a card.
-Seifer, Balamb Rival	whenever a creature attacking one of your opponents becomes blocked by two or more creatures, that attacking creature gains deathtouch until end of turn.
 Iron Man, Bleeding Edge	whenever you cast an artifact spell, you may copy it, except the copy isn't legendary. do this only once each turn. (the copy becomes a token.)
 Whispersteel Dagger	whenever equipped creature deals combat damage to a player, you may cast a creature spell from that player's graveyard this turn, and you may spend mana as though it were mana of any color to cast that spell.
 Shiko and Narset, Unified	flurry — whenever you cast your second spell each turn, copy that spell if it targets a permanent or player, and you may choose new targets for the copy. if you don't copy a spell this way, draw a card.
@@ -111,7 +109,6 @@ Amy Pond	whenever {this} deals combat damage to a player, choose a suspended car
 Henry Wu, InGen Geneticist	whenever a creature you control exploits a non-human creature, draw a card. if the exploited creature had power 3 or greater, create a treasure token.
 Mighty Servant of Leuk-o	whenever this vehicle becomes crewed for the first time each turn, if it was crewed by exactly two creatures, it gains "whenever this creature deals combat damage to a player, draw two cards" until end of turn.
 Anrakyr the Traveller	lord of the pyrrhian legions — whenever {this} attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.
-Virtual Assistant	whenever you cast a spell using teamwork, create a 1/1 colorless robot hero artifact creature token with flying.
 Krile Baldesion	trace aether — whenever you cast a noncreature spell, you may return target creature card with mana value equal to that spell's mana value from your graveyard to your hand. do this only once each turn.
 C.A.M.P.	whenever fortified land is tapped for mana, put a +1/+1 counter on target creature you control. if that creature shares a color with the mana that land produced, create a junk token. (it's an artifact with "{t}, sacrifice this token: exile the top card of your library. you may play that card this turn. activate only as a sorcery.")
 Glamdring	whenever equipped creature deals combat damage to a player, you may cast an instant or sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.
@@ -120,7 +117,6 @@ Primo, the Unbounded	whenever one or more creatures you control with base power 
 Aisha of Sparks and Smoke	whenever aisha deals combat damage, you may cast a sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.
 Amber Gristle O'Maul	whenever {this} attacks, you may discard your hand. if you do, draw a card for each player being attacked.
 Sower of Discord	whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life.
-Alandra, Sky Dreamer	whenever you draw your fifth card each turn, alandra and drakes you control each get +x/+x until end of turn, where x is the number of cards in your hand.
 Scriv, the Obligator	whenever scriv enters or attacks, create a white aura enchantment token named contract attached to target creature an opponent controls. the token has enchant creature and "whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents. otherwise, its controller loses 2 life."
 Sentinel Tower	whenever an instant or sorcery spell is cast during your turn, this artifact deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.
 Gollum, Scheming Guide	whenever gollum attacks, look at the top two cards of your library, put them back in any order, then choose land or nonland. an opponent guesses whether the top card of your library is the chosen kind. reveal that card. if they guessed right, remove gollum from combat. otherwise, you draw a card and gollum can't be blocked this turn.
@@ -132,7 +128,6 @@ Kassandra, Eagle Bearer	whenever a creature you control with a legendary equipme
 Aboleth Spawn	probing telepathy — whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger, you may copy that ability. you may choose new targets for the copy.
 Ethereal Valkyrie	whenever this creature enters or attacks, draw a card, then exile a card from your hand face down. it becomes foretold. its foretell cost is its mana cost reduced by {2}. (on a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)
 Nalfeshnee	whenever you cast a spell from exile, copy it. you may choose new targets for the copy. if it's a permanent spell, the copy gains haste and "at the beginning of the end step, sacrifice this permanent." (a copy of a permanent spell becomes a token.)
-Twins of Discord	whenever you attack, choose odd or even. creatures with mana value of that quality can't block this turn. (zero is even.)
 Knights of the Black Rose	whenever an opponent becomes the monarch, if you were the monarch as the turn began, that player loses 2 life and you gain 2 life.
 Olinda the Oblivious	whenever olinda enters or attacks, for each opponent, put an odor counter on up to one target creature that player controls without an odor counter on it. each of those creatures has "at the beginning of your upkeep, you lose 2 life" for as long as it has an odor counter on it. (they continue to smell after olinda has left the battlefield.)
 Boxing Ring	whenever a creature you control enters, it fights up to one target creature you don't control with the same mana value.
@@ -154,7 +149,6 @@ Lucy MacLean, Positively Armed	golden rule — whenever a token enters, you may 
 Mjölnir, Storm Hammer	whenever equipped creature attacks, tap target creature defending player controls and put a stun counter on it. then mjölnir deals damage to each opponent equal to the number of tapped creatures that opponent controls.
 Widespread Panic	whenever a spell or ability causes its controller to shuffle their library, that player puts a card from their hand on top of their library.
 The Ghoul, Gunslinger	whenever the ghoul or another nontoken zombie or mutant you control dies, target player gets two rad counters. if that player is you, create a treasure token.
-Trench Behemoth	landfall — whenever a land you control enters, target creature an opponent controls attacks during its controller's next combat phase if able.
 Rinoa, Angel Wing	whenever one or more attacking creatures you control die, you may return one of them to the battlefield tapped under its owner's control with a flying counter on it. do this only once each turn.
 Exterminator Magmarch	whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. copy that spell. the copy targets the chosen permanent.
 Pinkie Pie	whenever you cast a spell with a smile in its art, create a tapped treasure token.
@@ -162,11 +156,9 @@ Kitesail Skirmisher	whenever this creature attacks, another target creature atta
 Overclocked Electromancer	whenever this creature deals combat damage to a creature, if that creature was dealt excess damage this turn, you get x {e}, where x is that excess damage.
 Custodi Soulcaller	whenever this creature attacks, return target creature card with mana value x or less from your graveyard to the battlefield, where x is the number of players you attacked this combat.
 Inniaz, the Gale Force	whenever three or more creatures you control with flying attack, each player gains control of a nonland permanent of your choice controlled by the player to their right.
-Preston, the Vanisher	whenever another nontoken creature you control enters, if it wasn't cast, create a token that's a copy of that creature, except it's a 0/1 white illusion.
 The Madcap Jester	whenever a spell or ability you control causes one or more cards to be exiled from an opponent's library, you may play those cards until the end of your next turn. mana of any type can be spent to cast spells this way.
 Killian, Decisive Mentor	whenever one or more creatures that are enchanted by an aura you control attack, draw a card.
 Captain Marvel, Apex Avenger	whenever you put one or more counters on another creature, if it's not a kree, you may put the same number and kind of counters on captain marvel.
 The Weaver King	whenever {this} deals combat damage to a player, they mill that many cards. then for each opponent, put a creature card from that player's graveyard that was put there from their library this turn onto the battlefield under your control.
 Aegis of the Legion	whenever equipped creature mentors a creature, put a shield counter on that creature. (if that creature would be dealt damage or destroyed, remove a shield counter from it instead.)
 Marvel Boy, Noh-Varr	whenever another creature you control enters and whenever you activate a power-up ability, put a +1/+1 counter on marvel boy.
-Asgardian Inspiration	whenever a source you control deals noncombat damage to an opponent, you may pay {2}. if you do, return this card from your graveyard to your hand.

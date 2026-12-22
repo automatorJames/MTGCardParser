@@ -350,6 +350,9 @@ public static class Resolver
         {
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
+            // "Counter target activated ability, triggered ability, or noncreature spell": the one target the alternatives share.
+            case Union union:
+                return (ctx.TargetsBySelector.TryGetValue(union, out var pickedAbilities) ? pickedAbilities.Where(x => x.IsAbility).Select(x => x.Ability.Value) : union.Members.SelectMany(x => Abilities(x, ctx)).Distinct()).ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
             case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true:
@@ -1208,6 +1211,27 @@ public static class TargetSlots
     static bool Proviso(PlayerSelector selector, PlayerId player, EffectContext ctx) =>
         selector.Where is null || Conditions.Evaluate(selector.Where, ctx with { Subject = TargetRef.Of(player) }) != false;
 
+    /// <summary>
+    /// "Target instant spell, sorcery spell, activated ability, or triggered ability" written as a spell or ability of one of
+    /// those qualities: the abilities as what they are on the stack, their qualities taken from those the spells are judged by.
+    /// </summary>
+    static ObjectFilter NamingAbilities(ObjectFilter filter)
+    {
+        static bool IsAbility(Term kind) => kind is { Value: nameof(ObjectKind.Ability), Vocabulary: nameof(ObjectKind) };
+        static bool IsCategory(Qualifier quality) => quality is { Vocabulary: "AbilityCategory", Quality: "Activated" or "Triggered", Negated: false };
+        if (filter?.Kinds?.Any(IsAbility) != true)
+            return filter;
+        var named = (filter.Qualifiers ?? []).Concat((filter.With ?? []).OfType<QualifierChoice>().SelectMany(x => x.Options)).Where(IsCategory).Select(x => x.Quality).Distinct().ToList();
+        var with = (filter.With ?? []).Select(x => x is QualifierChoice choice ? choice with { Options = choice.Options.Where(o => !IsCategory(o)).ToList() } : x)
+            .Where(x => x is not QualifierChoice { Options.Count: 0 }).ToList();
+        return filter with
+        {
+            Kinds = [.. filter.Kinds.Where(x => !IsAbility(x)), new Term(named.Count == 1 ? $"{named[0]}Ability" : "ActivatedOrTriggeredAbility", "StackAbilityKind")],
+            Qualifiers = filter.Qualifiers?.Where(x => !IsCategory(x)).ToList() is { Count: > 0 } others ? others : null,
+            With = with.Count > 0 ? with : null,
+        };
+    }
+
     /// <summary>What may be chosen for a slot: objects matching its filter in its zone, players for player targets, both for "any target".</summary>
     public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0,
         ImmutableDictionary<string, ImmutableList<TargetRef>> bound = null)
@@ -1240,7 +1264,7 @@ public static class TargetSlots
                 return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source) && Proviso(player, p, ctx)).Select(TargetRef.Of).ToImmutableList();
             case ObjectSelector objects:
             {
-                var filter = objects.Filter;
+                var filter = NamingAbilities(objects.Filter);
                 List<TargetRef> candidates = [];
                 // "Target activated ability", "target spell or ability": the abilities on the stack, and for the latter the spells too.
                 if (filter?.Kinds?.Where(k => k.Vocabulary == "StackAbilityKind").ToList() is { Count: > 0 } abilityKinds)
@@ -1248,7 +1272,7 @@ public static class TargetSlots
                     candidates.AddRange(game.StackAbilities(filter, ctx).Select(item => TargetRef.OfAbility(item.Id)));
                     // ("Target activated ability, triggered ability, or legendary spell", "target triggered ability or colorless spell":
                     // the spells the alternative names too.)
-                    if (!abilityKinds.Any(k => k.Value.Contains("Spell")) && filter.With?.OfType<QualifiedKind>().Any(q => q.Kind.Value == nameof(ObjectKind.Spell)) != true)
+                    if (!abilityKinds.Any(k => k.Value.Contains("Spell")) && !filter.Kinds.Any(k => k is { Value: nameof(ObjectKind.Spell), Vocabulary: nameof(ObjectKind) }) && filter.With?.OfType<QualifiedKind>().Any(q => q.Kind.Value == nameof(ObjectKind.Spell)) != true)
                         return candidates.ToImmutableList();
                     filter = filter with { Kinds = filter.Kinds.Where(k => k.Vocabulary != "StackAbilityKind").Append(new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))).ToList() };
                 }

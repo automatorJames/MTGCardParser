@@ -891,7 +891,7 @@ public static class Conditions
         };
 
     /// <summary>The object an ability on the stack under <paramref name="stackId"/> is from: on the stack still, or, once countered, as it was put there.</summary>
-    static GameObject AbilitySource(EffectContext ctx, int stackId)
+    internal static GameObject AbilitySource(EffectContext ctx, int stackId)
     {
         var source = ctx.State.Stack.FirstOrDefault(x => x.Id == stackId)?.Source;
         if (source is null && ctx.Game is { } game)

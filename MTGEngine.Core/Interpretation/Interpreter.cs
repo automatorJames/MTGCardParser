@@ -2632,6 +2632,9 @@ public static class Interpreter
                         game.CounterSpell(id, by: ctx.Controller, counterer: ctx.Source);
                 }
                 var abilities = Resolver.Abilities(counter.Objects, ctx);
+                // "Counter target activated ability from an artifact source and destroy that artifact": the permanent the ability is of.
+                if (abilities.Count > 0 && counter.Objects is ObjectSelector { Filter.With: { } from } && from.OfType<Related>().Select(x => x.Relation == Relation.AbilityOf ? (x.To as ObjectSelector)?.Binding : null).FirstOrDefault(x => x is not null) is { } sourceName)
+                    ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [sourceName] = [.. abilities.Select(x => Conditions.AbilitySource(ctx, x)).Where(x => x is not null).Select(x => TargetRef.Of(x.Id)).Distinct()] } };
                 foreach (var ability in abilities)
                     game.CounterAbility(ability);
                 // "If that spell's mana value was 3 or less": the spell countered.
@@ -3307,13 +3310,19 @@ public static class Interpreter
 
             case CantBeActivated cantActivate:
             {
+                // "That permanent's activated abilities can't be activated this turn": the one named before, where a name was bound to it.
+                var named = (cantActivate.Abilities as ObjectSelector)?.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.AbilityOf)?.To as Reference;
                 var holders = Characteristics.AbilityHolders(cantActivate.Abilities) switch
                 {
+                    _ when named?.Binding is { } boundTo && ctx.Binds.TryGetValue(boundTo, out var bound) => bound.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(),
                     ObjectSelector { Quantifier: Quantifier.Attached } => ctx.Last?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() ?? [],
                     var selector => Resolver.Objects(selector, ctx),
                 };
+                // "Until your next turn", "this turn", "for as long as it remains tapped"; with no time said, for good.
+                if (UntilTurn(cantActivate.Duration, state, ctx.Controller) is not { } bannedUntil)
+                    return Skipped(game, cantActivate, $"duration {cantActivate.Duration.GetType().Name}", ctx);
                 foreach (var id in holders)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], state.Turn, Restrictions: [cantActivate.ExceptMana ? "ActivateNonMana" : "Activate"]), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], bannedUntil == -1 ? null : bannedUntil, Restrictions: [cantActivate.ExceptMana ? "ActivateNonMana" : "Activate"]), effect, ctx)));
                 return ctx;
             }
 

@@ -416,6 +416,8 @@ public static class Filters
             "SpellStatus" => qualifier.Quality switch
             {
                 "Kicked" => obj.WasCastWith("Kicked"),
+                // "A spell using teamwork".
+                "Teamwork" => obj.WasCastWith("Teamwork"),
                 "Modal" => obj.CastWith?.Any(x => x.StartsWith(Game.ModesChosenPrefix, StringComparison.Ordinal)) == true,
                 _ => false,
             },
@@ -1009,6 +1011,8 @@ public static class Filters
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "ColorOrManaValue" => traits.Colors.Overlaps(theirs.Colors) || other.ManaValue == obj.ManaValue,
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
+                        // "A basic land card that doesn't share a land type with a land you control".
+                        "LandType" => traits.Subtypes.Where(Characteristics.IsLandType).Any(theirs.Subtypes.Contains),
                         "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),
                         // "Target permanent an opponent controls that shares one of those types with it" after "target artifact,
                         // creature, or land you control": a card type both have among those named ("CardType:Artifact,Creature,Land").
@@ -1059,6 +1063,8 @@ public static class Filters
             "Name" => SameName(one, two),
             // "Discard three cards with different names": each apart from the others.
             "DifferentNames" => !SameName(one, two),
+            // "Two target creatures that share no creature types."
+            "DifferentCreatureTypes" => !SharesAspect(state, one, two, "CreatureType"),
             // "Any number of target creatures with equal toughness."
             "Toughness" => a.Toughness == b.Toughness,
             _ => a.Types.Overlaps(b.Types),

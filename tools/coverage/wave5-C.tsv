@@ -17,7 +17,6 @@ The Fourth Doctor	would you like a...? — once each turn, you may play a histor
 Emrakul, the World Anew	flying, protection from spells and from permanents that were cast this turn
 Emrakul, the World Anew	madness—pay six {c}.
 Galea, Kindler of Hope	you may cast aura and equipment spells from the top of your library. when you cast an equipment spell this way, it gains "when this equipment enters, attach it to target creature you control."
-Raul, Trouble Shooter	once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn.
 Swift Reconfiguration	enchanted permanent is a vehicle artifact with crew 5 and it loses all other card types. (it's not a creature unless it's crewed.)
 The Muckslinger Gang	each other creature you control gets +3/+3 as long as it's not attacking or blocking.
 The Muckslinger Gang	creature spells you control and creature cards you own in any zone other than the battlefield or the stack get +3/+3.
@@ -146,7 +145,6 @@ Herigast, Erupting Nullkite	each creature spell you cast has emerge. the emerge 
 River Song	meet in reverse — you draw cards from the bottom of your library rather than the top.
 Pirated Copy	you may have this creature enter as a copy of any creature on the battlefield, except it's a pirate in addition to its other types and it has "whenever this creature or another creature with the same name deals combat damage to a player, you draw a card."
 Soulfire Eruption	choose any number of target creatures, planeswalkers, and/or players. for each of them, exile the top card of your library, then {this} deals damage equal to that card's mana value to that permanent or player. you may play the exiled cards until the end of your next turn.
-Scrap Mastery	each player exiles all artifact cards from their graveyard, then sacrifices all artifacts they control, then puts all cards they exiled this way onto the battlefield.
 Genesis of the Daleks	iv — target opponent faces a villainous choice — destroy all dalek creatures and each of your opponents loses life equal to the total power of daleks that died this turn, or destroy all non-dalek creatures.
 Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
 In Too Deep	enchanted permanent is a colorless clue artifact with "{2}, sacrifice this artifact: draw a card" and loses all other abilities. (it's no longer a creature or planeswalker.)
@@ -165,7 +163,6 @@ Urianger Augurelt	play arcanum — {t}: until end of turn, you may play cards ex
 Primal Prayers	you may cast creature spells with mana value 3 or less by paying {e} rather than paying their mana costs. if you cast a spell this way, you may cast it as though it had flash.
 Smoke Spirits' Aid	for each of up to x target creatures, create a red aura enchantment token named smoke blessing attached to that creature. those tokens have enchant creature and "when enchanted creature dies, it deals 1 damage to its controller and you create a treasure token."
 All-You-Can-Eat Buffet	the top card of your library is a food token. it's still a card. (it has "{2},{t}, sacrifice this token: you gain 3 life.")
-Profane Transfusion	two target players exchange life totals. you create an x/x colorless horror artifact creature token, where x is the difference between those players' life totals.
 Counterpoint	counter target spell. you may cast a creature, instant, sorcery, or planeswalker spell from your graveyard with mana value less than or equal to that spell's mana value without paying its mana cost.
 Paliano Vanguard	other creatures you control of a type you noted for cards named {this} get +1/+1.
 Ecstatic Beauty	exile the top three cards of your library. you may play those cards until end of turn. put four time counters on each of those cards that has suspend.
@@ -228,7 +225,6 @@ Trial of a Time Lord	iv — starting with you, each player votes for innocent or
 Berserker's Frenzy	cast this spell only before combat or during combat before blockers are declared.
 Berserker's Frenzy	roll two d20 and ignore the lower roll.
 Berserker's Frenzy	15—20 | you choose which creatures block this turn and how those creatures block.
-Snort	each player may discard their hand and draw five cards. then {this} deals 5 damage to each opponent who discarded their hand this way.
 Cruel Entertainment	choose target player and another target player. the first player controls the second player during the second player's next turn, and the second player controls the first player during the first player's next turn.
 Cosmic Intervention	if a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead. return it to the battlefield under its owner's control at the beginning of the next end step.
 Wild Magic Surge	destroy target permanent an opponent controls. its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. they put that card onto the battlefield and the rest on the bottom of their library in a random order.
@@ -244,7 +240,6 @@ Into the Pit	you may cast spells from the top of your library by sacrificing a n
 Order of Succession	choose left or right. starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction. each player gains control of the creature they chose.
 Denry Klin, Editor in Chief	denry klin enters with your choice of a +1/+1, first strike, or vigilance counter on it.
 Emissary of Grudges	reveal the player you chose: choose new targets for target spell or ability if it's controlled by the chosen player and if it targets you or a permanent you control. activate only once.
-Multiclass Baldric	equipped creature has lifelink if you control a cleric, deathtouch if you control a rogue, haste if you control a warrior, and flying if you control a wizard.
 The City on the Edge of Forever	i — all artifacts and creatures phase out. create a 0/1 white human creature token with "permanents can't phase in." (treat phased-out permanents and anything attached to them as though they don't exist.)
 Fumble	return target creature to its owner's hand. gain control of all auras and equipment that were attached to it, then attach them to another creature.
 Desecrate Reality	for each opponent, exile up to one target permanent that player controls with an even mana value. (zero is even.)
