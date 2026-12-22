@@ -881,6 +881,16 @@ public sealed record SpendOnlyManaFrom(Selector Sources, Selector Spells = null)
 /// <summary>"Double the amount of each type of unspent mana you have": as much again of each type of mana <paramref name="Player"/> has.</summary>
 public sealed record DoubleMana(Selector Player) : Effect;
 
+/// <summary>
+/// One object chosen among some for each of several things: for each keyword named ("a card with flying, a card with first strike, and so on"),
+/// or for each different value of a characteristic among them ("for each different power among creatures, choose a creature with that power").
+/// What was chosen is bound as "#chosen", and what wasn't as "#unchosen".
+/// </summary>
+public sealed record ChooseForEach(Selector Among, IReadOnlyList<string> Keywords = null, string Characteristic = null) : Effect;
+
+/// <summary>"Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose."</summary>
+public sealed record ExileAllButChosenColors() : Effect;
+
 /// <summary>Abilities that may be activated any time one could cast an instant, perhaps on any player's turn.</summary>
 public sealed record ActivateAnyTime(Selector Abilities, bool AnyPlayersTurn = false, Duration Duration = null) : Effect;
 

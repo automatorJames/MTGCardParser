@@ -1,6 +1,5 @@
 Territorial Hellkite	at the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. this creature attacks that player this combat if able. if you can't choose an opponent this way, tap this creature.
 Noble Banneret	as long as you control one or more creatures with a name you noted for cards named {this}, this creature and those creatures get +1/+1 and have lifelink.
-Sinister Concierge	when this creature dies, you may exile it and put three time counters on it. if you do, exile up to one target creature and put three time counters on it. each card exiled this way that doesn't have suspend gains suspend. (for each card with suspend, its owner removes a time counter from it at the beginning of their upkeep. when the last is removed, they may cast it without paying its mana cost. those creature spells have haste.)
 Garth One-Eye	{t}: choose a card name that hasn't been chosen from among disenchant, braingeyser, terror, shivan dragon, regrowth, and black lotus. create a copy of the card with the chosen name. you may cast the copy. (you still pay its costs.)
 Jet Collector	at the beginning of your second main phase, if there are four or more cards in your graveyard, conjure a card named mox jet into your hand. this ability triggers only once.
 Pearl Collector	at the beginning of your second main phase, if you gained 4 or more life this turn, conjure a card named mox pearl into your hand. this ability triggers only once.
@@ -91,9 +90,7 @@ Auspicious Aquarium	at the beginning of your upkeep, if you control twelve diffe
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.
-Fisher's Talent	at the beginning of your upkeep, look at the top card of your library. you may reveal it if it's a land card. create a 1/1 blue fish creature token if you revealed it this way. then draw a card.
 Applejack	family gathering — at the beginning of your end step, put a toy you own onto the battlefield as a 2/2 creature token with that toy's name, colors, and creature types. if the toy has wings, the token has flying. if the toy has a horn, scry 2. if it has neither, create a food token.
-The Fantastic Four	when {this} enter and whenever you cast a spell with power, toughness, or mana value 4, choose one that hasn't been chosen this turn.
 Itazura, Lingering Wick	at the beginning of your upkeep, exile the top three cards of your library. each opponent secretly chooses a number 0 or greater. then those numbers are revealed. choose an opponent with the highest number. itazura deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost. you put a card from among them that wasn't cast this way into your hand.
 Bicycle Elemental	as this creature enters, choose a word.
 Princess Yue	when {this} dies, if she was a nonland creature, return this card to the battlefield tapped under your control. she's a land named moon. she gains "{t}: add {c}." (she's still legendary.)

@@ -442,7 +442,7 @@ public static class Filters
                 // "A spell using teamwork".
                 "Teamwork" => obj.WasCastWith("Teamwork"),
                 // "That mana from a treasure was spent to cast."
-                "ManaFromTreasure" => obj.WasCastWith("ManaFromTreasure"),
+                "ManaFromTreasure" or "ManaFromArtifact" => obj.WasCastWith(qualifier.Quality),
                 "Modal" => obj.CastWith?.Any(x => x.StartsWith(Game.ModesChosenPrefix, StringComparison.Ordinal)) == true,
                 _ => false,
             },

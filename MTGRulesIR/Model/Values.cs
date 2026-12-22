@@ -188,6 +188,9 @@ public sealed record RandomNumber(Quantity Min, Quantity Max) : Quantity;
 /// <summary>The number of votes <paramref name="Option"/> got in the last vote: "for each time vote", "the number of truth votes".</summary>
 public sealed record VoteCount(string Option) : Quantity;
 
+/// <summary>"It's attacking its owner or a permanent its owner controls".</summary>
+public sealed record AttackingItsOwner(Selector Object) : Condition;
+
 /// <summary>"If carnage gets more votes": <paramref name="Option"/> got more votes than each other option in the last vote ("or the vote is tied": at least as many, <paramref name="OrTied"/>).</summary>
 public sealed record VoteWon(string Option, bool OrTied = false) : Condition;
 

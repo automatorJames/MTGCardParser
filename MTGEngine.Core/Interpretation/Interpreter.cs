@@ -7,6 +7,9 @@ namespace MTGEngine.Core;
 /// </summary>
 public static class Interpreter
 {
+    /// <summary>What a die showing its highest number is reported under, for "whenever you roll a die's highest natural result".</summary>
+    public const string HighestNaturalResult = "Highest natural result";
+
     /// <summary>
     /// Runs steps in order, and runs them all again for each "repeat this process" they ask for (at most fifty passes). Only
     /// the outermost run repeats: a repeat inside a nested sequence means the whole process.
@@ -741,6 +744,13 @@ public static class Interpreter
                 var expires = lasting.Duration is UntilPhase { Phase: { Phase: "EndOfCombat", Next: false } } ? UntilCombatEnds : UntilTurn(lasting.Duration, state, ctx.Controller);
                 if (expires is null)
                     return Skipped(game, lasting, "duration not understood", ctx);
+                // "Until the end of defending player's next turn, … whenever they cast a spell": who is defending now, not whoever would be then.
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(scoped.When).Any(x => x is PlayerSelector { Kind: PlayerKind.DefendingPlayer })
+                    && Resolver.Players(new PlayerSelector(PlayerKind.DefendingPlayer), ctx).FirstOrDefault(ctx.Controller) is var defending)
+                {
+                    var fixedOne = new PlayerSelector(defending == ctx.Controller ? PlayerKind.You : PlayerKind.EachOpponent);
+                    scoped = scoped with { When = (Event)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(scoped.When, x => x is PlayerSelector { Kind: PlayerKind.DefendingPlayer } ? fixedOne : x) };
+                }
                 // "Whenever that creature is dealt damage by an attacking creature this turn": the target may be the other
                 // party to the event rather than its subject.
                 var targeted = scoped.When switch
@@ -1877,6 +1887,15 @@ public static class Interpreter
                     },
                 };
                 game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellHas, fits, ctx.Source, ctx.Controller, state.Turn) { Keywords = KeywordsNow(upcoming, ctx) }));
+                return ctx;
+            }
+
+            // "As you cast spells from your hand this turn, they gain cascade": every such spell cast in what is left of the turn.
+            case Pump { Remove: false, Keywords: { Count: > 0 } forTurn, Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector { Quantifier: Quantifier.All, Filter: { Kinds: [{ Value: "Spell" }], With: { } castNow } } theirs }
+                when castNow.Any(x => x is CastBy { ThisTurn: true }):
+            {
+                var fits = theirs with { Filter = theirs.Filter with { With = castNow.Where(x => x is not CastBy).ToList() } };
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.SpellsHave, fits, ctx.Source, ctx.Controller, state.Turn) { Keywords = KeywordsNow(forTurn, ctx) }));
                 return ctx;
             }
 
@@ -3751,6 +3770,9 @@ public static class Interpreter
                     total += Quantities.Evaluate(modifier, ctx) ?? 0;
                 game.LastDieRoll = total;
                 game.Emit(new ChoiceMade(ctx.Controller, $"d{roll.Faces}", total.ToString()));
+                // "Whenever you roll a die's highest natural result": each die that shows it, whatever the result came to.
+                foreach (var natural in rolls.Take(counting).Where(x => x == roll.Faces))
+                    game.Emit(new ChoiceMade(ctx.Controller, HighestNaturalResult, natural.ToString()));
                 return ctx with { LastAmount = total };
             }
 
@@ -4455,6 +4477,43 @@ public static class Interpreter
                 var kept = restart.LeaveInExile is { } leave ? Resolver.Objects(leave, ctx) : [];
                 var left = game.RestartGame(ctx.Controller, kept.ToList());
                 return ctx with { Affected = left, Last = left };
+            }
+
+            // "Choose from among them a card with flying, a card with first strike, and so on", "for each different power among creatures,
+            // choose a creature with that power": the same one may be chosen for more than one keyword.
+            case ChooseForEach each:
+            {
+                var among = Resolver.Objects(each.Among, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                var groups = each.Keywords is { Count: > 0 } keywords
+                    ? keywords.Select(k => (Name: k, Of: among.Where(x => Characteristics.Of(state, x).HasKeyword(k)).ToList()))
+                    : among.GroupBy(x => Filters.CharacteristicValue(each.Characteristic, x, Characteristics.Of(state, x))).OrderBy(x => x.Key).Select(x => (Name: $"{each.Characteristic} {x.Key}", Of: x.ToList()));
+                var picked = ImmutableList<TargetRef>.Empty;
+                foreach (var (name, of) in groups.Where(x => x.Of.Count > 0).ToList())
+                {
+                    var offered = of.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var pick = offered.Count == 1 ? offered[0]
+                        : game.Decide(new ChooseTargets(ctx.Controller, $"Choose one with {name}", offered, 1, 1, ctx.Source)).Targets?.FirstOrDefault(offered.Contains) ?? offered[0];
+                    if (!picked.Contains(pick))
+                        picked = picked.Add(pick);
+                }
+                ctx.Binds["#chosen"] = picked;
+                ctx.Binds["#unchosen"] = among.Select(x => TargetRef.Of(x.Id)).Except(picked).ToImmutableList();
+                return ctx with { Chosen = picked };
+            }
+
+            case ExileAllButChosenColors:
+            {
+                Dictionary<PlayerId, Color> chosen = [];
+                foreach (var player in state.TurnOrderFrom(state.ActivePlayer).ToList())
+                {
+                    var index = game.Decide(new ChooseOne(player, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList())).Index;
+                    chosen[player] = Colors.All[Math.Clamp(index, 0, Colors.All.Length - 1)];
+                    game.Emit(new ChoiceMade(player, "Choose a color", chosen[player].ToString()));
+                }
+                var gone = game.State.Battlefield.Where(x => Characteristics.Of(game.State, x).Colors is { Count: > 0 } colors && !(colors.Count == 1 && colors.Contains(chosen[x.Controller]))).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                foreach (var permanent in gone)
+                    game.MoveToZone(permanent.Object.Value, Zone.Exile);
+                return ctx with { Affected = gone, Last = gone };
             }
 
             case ExileFromGraveyardTotaling totaling:
@@ -5305,6 +5364,8 @@ public static class Interpreter
             // turn, or as your next end of turn.
             UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "EndOfTurn", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextTurnOf(you ?? state.ActivePlayer),
+            // "Until the end of defending player's next turn".
+            UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.DefendingPlayer } } } => UntilEndOfNextTurnOf(state.PlayersInGame.FirstOrDefault(x => x != state.ActivePlayer)),
             ThisTurn => state.Turn,
             // "Until your next end step", said in another's turn or in your own end step: through your next turn.
             UntilPhase { Phase: { Phase: "EndStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } when you is { } mine && (state.ActivePlayer != mine || state.Step >= Step.End) => UntilEndOfNextTurnOf(mine),

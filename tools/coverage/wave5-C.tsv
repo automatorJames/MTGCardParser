@@ -22,7 +22,6 @@ Flash Photography	you may cast this spell as though it had flash if it targets a
 Earl of Squirrel	squirrellink (damage dealt by this creature also causes you to create that many 1/1 green squirrel creature tokens.)
 Eye of Ojer Taq // Apex Observatory	craft with two that share a card type {6} ({6}, exile this artifact, exile the two from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Eye of Ojer Taq // Apex Observatory	this artifact enters tapped. as it enters, choose a card type shared among two exiled cards used to craft it.
-The First Tyrannic War	i — you may put a creature card from your hand onto the battlefield. if its mana cost contains {x}, it enters with a number of +1/+1 counters on it equal to the number of lands you control.
 Eye of Duskmantle	you may play lands and cast spells from among cards in your graveyard you've surveilled this turn. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost.
 Psychic Paper	equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.
 K'rrik, Son of Yawgmoth	for each {b} in a cost, you may pay 2 life rather than pay that mana.
@@ -62,7 +61,6 @@ Space Beleren	space sculptor ({this} divides the battlefield into alpha, beta, a
 Tetzin, Gnome Champion // The Golden-Gear Colossus	craft with six artifacts {4} ({4}, exile this artifact, exile the six from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
 Booster Tutor	open a sealed magic booster pack, reveal the cards, and put one of them into your hand. (remove that card from your deck before beginning a new game.)
 Herigast, Erupting Nullkite	each creature spell you cast has emerge. the emerge cost is equal to its mana cost.
-Selective Adaptation	reveal the top seven cards of your library. choose from among them a card with flying, a card with first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. put one of the chosen cards onto the battlefield, the other chosen cards into your hand, and the rest into your graveyard.
 Bell Borca, Spectral Sergeant	note the mana value of each card as it's put into exile.
 Bell Borca, Spectral Sergeant	bell borca's power is equal to the greatest number noted for it this turn.
 Wand of Wonder	1—9 | x is one.
@@ -72,12 +70,9 @@ Primal Prayers	you may cast creature spells with mana value 3 or less by paying 
 Smoke Spirits' Aid	for each of up to x target creatures, create a red aura enchantment token named smoke blessing attached to that creature. those tokens have enchant creature and "when enchanted creature dies, it deals 1 damage to its controller and you create a treasure token."
 All-You-Can-Eat Buffet	the top card of your library is a food token. it's still a card. (it has "{2},{t}, sacrifice this token: you gain 3 life.")
 Paliano Vanguard	other creatures you control of a type you noted for cards named {this} get +1/+1.
-Selective Obliteration	each player chooses a color. then exile each permanent unless it's colorless or it's only the color its controller chose.
 Hogaak, Arisen Necropolis	you can't spend mana to cast this spell.
 Share the Spoils	during each player's turn, that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any color to cast that spell. when they do, exile the top card of their library.
 Aminatou's Augury	exile the top eight cards of your library. you may put a land card from among them onto the battlefield. until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.
-Banish to Another Universe	affinity for historic permanents (this spell costs {1} less to cast for each artifact, legendary, and/or saga permanent you control.)
-Celestial Judgment	for each different power among creatures on the battlefield, choose a creature with that power. destroy each creature not chosen this way.
 Don't Blink	until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead.
 Ass Whuppin'	destroy target silver-bordered or acorn permanent in any game you can see from your seat.
 Galactus, Devourer of Worlds	insatiable hunger — galactus attacks an opponent with the most life among your opponents each combat if able unless you control a creature named silver surfer, galactus's herald.
@@ -90,9 +85,7 @@ Wall of Stolen Identity	you may have this creature enter as a copy of any creatu
 Quantum Reduction	you may cast this spell as though it had flash if it's cast using teamwork.
 Lurking Automaton	this creature enters with x +1/+1 counters on it, where x is the highest number you noted for cards named {this}.
 Cogwork Tracker	this creature attacks a player you noted for cards named {this} each combat if able.
-Trial of a Time Lord	iv — starting with you, each player votes for innocent or guilty. if guilty gets more votes, the owner of each card exiled with this saga puts that card on the bottom of their library.
 Piracy	until end of turn, you may tap lands you don't control for mana. spend this mana only to cast spells.
-Shadow the Hedgehog	chaos control — each spell you cast has split second if mana from an artifact was spent to cast it. (as long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)
 Thromok the Insatiable	devour x, where x is the number of creatures devoured this way (as this creature enters, you may sacrifice any number of creatures. it enters with x +1/+1 counters on it for each of those creatures.)
 Hierophant Bio-Titan	frenzied metabolism — as an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control. this spell costs {2} less to cast for each counter removed this way.
 The City on the Edge of Forever	i — all artifacts and creatures phase out. create a 0/1 white human creature token with "permanents can't phase in." (treat phased-out permanents and anything attached to them as though they don't exist.)
@@ -100,10 +93,6 @@ Archangel of Strife	creatures controlled by players who chose war get +3/+0.
 Archangel of Strife	creatures controlled by players who chose peace get +0/+3.
 Auspicious Aquarium	each creature you control that's a clamfolk, crab, crocodile, fish, homarid, jellyfish, kraken, leviathan, lobster, merfolk, nautilus, octopus, otter, oyster, seal, serpent, shark, shrimp, sponge, squid, starfish, trilobite, turtle, walrus, or whale gets +2/+2.
 Illusion of Choice	you choose how each player votes this turn.
-Teferi's Talent	enchanted planeswalker has "[−12]: you get an emblem with 'you may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.'"
-Become the Pilot	enchanted creature gets +2/+2 and can't be blocked unless it's attacking its owner or a permanent its owner controls.
-Fisher's Talent	if you would create a fish token, create a 3/3 blue shark creature token instead.
-Fisher's Talent	if you would create a shark token, create an 8/8 blue octopus creature token instead.
 Bicycle Elemental	each card in your hand with the chosen word in its name, type line, and/or rules text has cycling {2}. ({2}, discard that card: draw a card.)
 Ashling, the Limitless	elemental permanent spells you cast from your hand gain evoke {4} as you cast them. (if you cast a spell for its evoke cost, it's sacrificed when it enters.)
 Yume, Chronicler of Valor	the first spell you cast during each of your turns has assist. when you cast that spell, if another player spent mana to cast it, you and that player each draw a card. (as you cast a spell with assist, you may choose another player. they may pay some or all of the generic mana in the spell's cost.)

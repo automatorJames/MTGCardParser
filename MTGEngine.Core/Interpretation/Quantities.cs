@@ -1590,6 +1590,9 @@ public static class Conditions
             // "As long as you have an enduring story".
             // "If you're the monarch", "if an opponent is the monarch", "if there is no monarch" (any player, negated).
             // "If carnage gets more votes", "if homage gets more votes or the vote is tied".
+            case AttackingItsOwner owned:
+                return Resolver.Objects(owned.Object, ctx).Select(state.Object).Any(x => x is not null && Game.AttackTargetOf(state, x) is { } at
+                    && (at.IsPlayer ? at.Player.Value == x.Owner : state.Object(at.Object.Value)?.Controller == x.Owner));
             case VoteWon won:
             {
                 var votes = state.Votes ?? [];

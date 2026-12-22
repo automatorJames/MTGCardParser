@@ -859,6 +859,8 @@ public static class Triggers
             // "Whenever you roll one or more dice": the roll of one effect, however many dice it was.
             case PlayerEvent { Event: "RollsOneOrMoreDice" } rolls when evt is ChoiceMade { Prompt: { Length: > 1 } die } rolled && die[0] == 'd' && char.IsDigit(die[1]):
                 return new Matched(PlayerIs(rolls.Player, rolled.Player, source), TargetRef.Of(rolled.Player));
+            case PlayerEvent { Event: "RollsTheHighestNaturalResult" } highest when evt is ChoiceMade { Prompt: Interpreter.HighestNaturalResult } rolledHighest:
+                return new Matched(PlayerIs(highest.Player, rolledHighest.Player, source), TargetRef.Of(rolledHighest.Player));
             case PlayerEvent { Event: "RollsANatural20" } nat20 when evt is ChoiceMade { Prompt: "d20", Choice: "20" } rolled20:
                 return new Matched(PlayerIs(nat20.Player, rolled20.Player, source), TargetRef.Of(rolled20.Player));
             case PlayerEvent { Event: "ActivatesLoyaltyAbilityRemovingTwoOrMore" } loy2 when evt is AbilityActivated { Item: { Kind: StackKind.Activated, Source: { } loySrc, AbilityIndex: >= 0 and var loyIdx } loyItem }

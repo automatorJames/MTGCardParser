@@ -36,13 +36,17 @@ public sealed partial class Game
                 foreach (var keyword in given)
                     yield return CostedFor(keyword, spell.Card);
         foreach (var grant in state.PlayRestrictionList)
-            if (grant.Verb == NextSpellHas && grant.Player == controller && IsNextSpellOf(state, grant, asSpell))
+            if (grant.Player == controller && (grant.Verb == NextSpellHas && IsNextSpellOf(state, grant, asSpell)
+                || grant.Verb == SpellsHave && grant.What is ObjectSelector { Filter: { } each } && Filters.Matches(state, each, asSpell, grant.Controller, grant.Source, ctx: EffectContext.Snapshot(state, grant.Controller, grant.Source))))
                 foreach (var keyword in grant.Keywords)
                     yield return CostedFor(keyword, spell.Card);
     }
 
     /// <summary>What a permission given says when it is keywords for the next spell cast: "the next spell you cast this turn has convoke".</summary>
     public const string NextSpellHas = "NextSpellHas";
+
+    /// <summary>As <see cref="NextSpellHas"/>, for every spell cast in the rest of the turn: "as you cast spells from your hand this turn, they gain cascade".</summary>
+    public const string SpellsHave = "SpellsHave";
 
     /// <summary>Whether <paramref name="spell"/> is the first spell of the kind <paramref name="grant"/> names cast since it was given, or would be if cast now.</summary>
     static bool IsNextSpellOf(GameState state, PlayRestriction grant, GameObject spell)

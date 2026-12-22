@@ -644,20 +644,39 @@ public sealed partial class Game
     /// </summary>
     object TokenSubstitute(PlayerId controller, CardDefinition token)
     {
+        // (What a substitution makes is itself a token that would be created: a Fish made a Shark is made an Octopus, each rule once.)
+        object made = null;
+        HashSet<(ObjectId, Replacement)> applied = [];
+        while (TokenSubstituteOnce(controller, made is TokenSpec instead ? CardDefinition.FromToken(instead) : token, applied) is { } next)
+        {
+            made = next;
+            if (made is not TokenSpec)
+                break;
+        }
+        return made;
+    }
+
+    object TokenSubstituteOnce(PlayerId controller, CardDefinition token, HashSet<(ObjectId Holder, Replacement Rule)> applied)
+    {
         foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
         {
-            if (TokenSubstitutes(replacement.Instead) is not { } substitutes)
+            if (TokenSubstitutes(replacement.Instead) is not { } substitutes || applied.Contains((holder.Id, replacement)))
                 continue;
             if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(controller))
                 continue;
             if (((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } types } && !types.All(token.Types.Contains))
+                continue;
+            if (((CreateTokens)would.What).Token is TokenSpec { Subtypes: { Count: > 0 } subtypes } && !subtypes.All(token.Subtypes.Contains))
                 continue;
             _tokenChoices ??= [];
             var key = (holder.Id, replacement);
             if (!_tokenChoices.TryGetValue(key, out var chosen))
                 _tokenChoices[key] = chosen = ChooseSubstitute(replacement, would, holder, substitutes);
             if (chosen >= 0 && chosen < substitutes.Options.Count && SubstituteMade(substitutes.Options[chosen], holder) is { } made)
+            {
+                applied.Add((holder.Id, replacement));
                 return made;
+            }
         }
         return null;
     }

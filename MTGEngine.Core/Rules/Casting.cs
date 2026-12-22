@@ -633,7 +633,7 @@ public sealed partial class Game
             foreach (var kind in manaFrom)
                 options.Add("ManaFrom" + kind);
         // (Mana the payment itself tapped for, too: a treasure sacrificed for it without waiting in the pool.)
-        foreach (var kind in spentFrom.SelectMany(x => x.Made?.Card.Subtypes ?? []))
+        foreach (var kind in spentFrom.SelectMany(x => x.Made is { Card: var made } ? made.Types.Concat(made.Subtypes) : []))
             options.Add("ManaFrom" + kind);
         foreach (var creature in _lastConvoked)
             options.Add($"ConvokedBy:{creature.Value}");

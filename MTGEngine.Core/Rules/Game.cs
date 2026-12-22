@@ -337,7 +337,7 @@ public sealed partial class Game
                 break;
             // Mana from a kind of permanent ("if mana from a treasure was spent to cast it"): what a player's floating mana came from.
             case ManaAbilityActivated activated when (State.Object(activated.Source) ?? State.LastKnownOf(activated.Source)) is { } source:
-                foreach (var subtype in source.Card.Subtypes)
+                foreach (var subtype in source.Card.Types.Concat(source.Card.Subtypes))
                     _floatingManaKinds.Add((source.Controller, subtype));
                 break;
             case ManaPaid { Remaining.IsEmpty: true } paid:
@@ -2626,7 +2626,7 @@ public sealed partial class Game
             return of.All(x => x.To is Self ? source.Id == holder.Id : Resolver.Objects(x.To, ctx).Contains(source.Id));
         }
 
-        foreach (var holder in State.Battlefield)
+        foreach (var holder in State.Battlefield.Concat(State.Emblems))
         {
             if (holder.Controller != player || holder.FaceDown)
                 continue;
