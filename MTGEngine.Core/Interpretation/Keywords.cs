@@ -76,6 +76,10 @@ public static class Keywords
             "TheChosenCardName" => Filters.HasName(source, holder?.Chosen("CardName")),
             // "From each of your opponents": whatever they control.
             "EachOfYourOpponents" => source.Controller != controller,
+            // "Protection from the chosen player" (True-Name Nemesis): whatever they control, and their spells.
+            "TheChosenPlayer" => int.TryParse(holder?.Chosen("Player"), out var guarded) && source.Controller == new PlayerId(guarded),
+            "RingBearers" or "RingBearer" => source.Zone == Zone.Battlefield && Game.RingLevel(state, source) > 0,
+            "EachManaValueAmongArtifactsYouControl" => state.Battlefield.Any(x => x.Controller == controller && x.ManaValue == source.ManaValue && Characteristics.Of(state, x).Types.Contains("Artifact")),
             "CreaturesYourOpponentsControl" => theirs.IsCreature && source.Controller != controller,
             // "Each creature has protection from its colors."
             "EachOfItsColors" or "ItsColors" => holderTraits is not null && holderTraits.Colors.Any(theirs.Colors.Contains),

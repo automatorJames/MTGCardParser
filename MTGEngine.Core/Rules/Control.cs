@@ -78,12 +78,16 @@ public sealed partial class Game
         foreach (var (effect, objects, source) in Characteristics.StaticEffects(State))
             if (effect is GainControl { Duration: null } gain)
             {
-                var to = Resolver.Players(State, gain.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).FirstOrDefault(source.Controller);
+                var players = Resolver.Players(State, gain.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id);
+                // "The monarch controls enchanted creature": no one, while there is no monarch.
+                if (players.Count == 0 && gain.Player is PlayerSelector { Kind: PlayerKind.Monarch })
+                    continue;
+                var to = players.FirstOrDefault(source.Controller);
                 foreach (var obj in State.Battlefield.Where(x => Characteristics.Covers(State, objects, source, x)))
                     covering[(source.Id, obj.Id)] = to;
             }
         foreach (var ((source, id), to) in covering)
-            if (!State.ControlEffectList.Any(x => x.Static && x.Source == source && x.Object == id && x.ZoneChangeCount == State.Object(id).ZoneChangeCount))
+            if (!State.ControlEffectList.Any(x => x.Static && x.Source == source && x.Object == id && x.ZoneChangeCount == State.Object(id).ZoneChangeCount && x.Player == to))
                 Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, State.Object(id).ZoneChangeCount, to, State.Object(id).Controller, Source: source, Static: true)));
 
         foreach (var group in State.ControlEffectList.GroupBy(x => x.Object).ToList())
@@ -117,7 +121,8 @@ public sealed partial class Game
         if (effect.Expired)
             return false;
         if (effect.Static)
-            return effect.Source is { } source && covering.ContainsKey((source, effect.Object));
+            // (For the player it gives it to now: another monarch, another effect.)
+            return effect.Source is { } source && covering.TryGetValue((source, effect.Object), out var given) && given == effect.Player;
         if (effect.WhileAttachedBy is var (aura, auraChanges))
             return State.Object(aura) is { Zone: Zone.Battlefield } attached && attached.ZoneChangeCount == auraChanges && attached.AttachedTo == effect.Object;
         if (effect.While is { } condition)

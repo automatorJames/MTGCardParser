@@ -74,6 +74,10 @@ public sealed partial class Game
             // "Those tokens plus a 1/1 white soldier creature token are created instead".
             (CreateTokens { Token: TokenSpec }, Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec }] }) => would.Subject is null or PlayerSelector,
             // "If you would create a food token, instead create a food token and a treasure token": the same, the token named again.
+            // ("If you would create a clue, food, or treasure token, instead create one of each", a replacement for each of the three.)
+            (CreateTokens { Token: TokenSpec { Predefined: not null } each }, Sequence { Steps: { Count: > 2 } several })
+                when several.All(x => x is CreateTokens { Token: TokenSpec { Predefined: not null }, Count: null or Fixed { Value: 1 } }) && several[0] is CreateTokens { Token: TokenSpec { Predefined: var first } } && first == each.Predefined
+                => would.Subject is null or PlayerSelector,
             (CreateTokens { Token: TokenSpec { Predefined: not null } wanted }, Sequence { Steps: [CreateTokens { Token: TokenSpec { Predefined: not null } again, Count: null or Fixed { Value: 1 } }, CreateTokens { Token: TokenSpec }] })
                 when again.Predefined == wanted.Predefined => would.Subject is null or PlayerSelector,
             // "If you would lose the game, instead exile this creature and your life total becomes equal to your starting life total" (Exquisite Archangel).
@@ -550,14 +554,21 @@ public sealed partial class Game
     /// </summary>
     void AddToTokens(IReadOnlyList<(ObjectId Token, CardDefinition WouldBe)> created)
     {
+        // The tokens one permanent's replacement adds are among those the next one's sees (two Academy Manufactors make nine of
+        // one clue); its own replacements see the event as it came to it.
+        var made = created.ToList();
+        ObjectId? adding = null;
         foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
         {
+            if (adding != holder.Id)
+                (adding, created) = (holder.Id, made.ToList());
             // ("If you would create a food token, instead create a food token and a treasure token": the further token for each food
             // token made, the first step naming the token again.)
             var predefined = ((CreateTokens)would.What).Token is TokenSpec { Predefined: { } named } ? named : null;
-            var eachToken = predefined is not null && Unwrapped(replacement.Instead) is Sequence { Steps: [CreateTokens { Token: TokenSpec { Predefined: var again } }, CreateTokens { Token: TokenSpec }] }
+            var eachToken = predefined is not null && Unwrapped(replacement.Instead) is Sequence { Steps: [CreateTokens { Token: TokenSpec { Predefined: var again } }, CreateTokens { Token: TokenSpec }, ..] }
                 && again == predefined;
-            if (Unwrapped(replacement.Instead) is not Sequence { Steps: [CreateTokens { Token: ThoseTokens or TokenSpec }, CreateTokens { Token: TokenSpec } extra] }
+            if (Unwrapped(replacement.Instead) is not Sequence { Steps: [CreateTokens { Token: ThoseTokens or TokenSpec }, CreateTokens { Token: TokenSpec }, ..] added }
+                || added.Skip(1).Any(x => x is not CreateTokens { Token: TokenSpec }) || added.Count > 2 && !eachToken
                 || Unwrapped(replacement.Instead) is Sequence { Steps: [CreateTokens { Token: TokenSpec }, ..] } && !eachToken)
                 continue;
             var players = Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id);
@@ -572,7 +583,12 @@ public sealed partial class Game
                 _addingTokens = true;
                 try
                 {
-                    Interpreter.Execute(extra, StandingContext(holder, 1, TargetRef.Of(controller)) with { Controller = controller });
+                    var next = State.NextObjectId;
+                    foreach (var extra in added.Skip(1))
+                        Interpreter.Execute(extra, StandingContext(holder, 1, TargetRef.Of(controller)) with { Controller = controller });
+                    for (var id = next; id < State.NextObjectId; id++)
+                        if (State.Object(new ObjectId(id)) is { IsToken: true } token)
+                            made.Add((token.Id, token.Card));
                 }
                 finally
                 {

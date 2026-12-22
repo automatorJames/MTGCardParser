@@ -250,9 +250,9 @@ public sealed record PlayerState(
     int RingBearerZoneChanges = 0,
     ImmutableDictionary<string, int> Counters = null)
 {
-    /// <summary>A player's counters of a kind other than poison and energy ("you get an experience counter", rad counters), by the kind's name.</summary>
+    /// <summary>A player's counters of a kind other than poison and energy ("you get an experience counter", rad counters), by the kind's name; every kind together when it's null ("for each counter among players").</summary>
     public int CountersOf(string kind) =>
-        kind switch { "poison" => Poison, "energy" or "e" => Energy, _ => Counters?.GetValueOrDefault(kind) ?? 0 };
+        kind switch { null => Poison + Energy + (Counters?.Values.Sum() ?? 0), "poison" => Poison, "energy" or "e" => Energy, _ => Counters?.GetValueOrDefault(kind) ?? 0 };
 
     /// <summary>Mana in the pool that can be spent only on some things ("spend this mana only to cast creature spells"), apart from <see cref="Pool"/>.</summary>
     public ImmutableList<RestrictedMana> RestrictedList => Restricted ?? ImmutableList<RestrictedMana>.Empty;

@@ -216,6 +216,8 @@ public enum PlayerKind
     Chosen,
     /// <summary>The player whose turn it is: "creatures the active player controls attack this turn if able".</summary>
     ActivePlayer,
+    /// <summary>The player who is the monarch: no one until someone is.</summary>
+    Monarch,
 }
 
 public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null, Condition Where = null) : Selector;
