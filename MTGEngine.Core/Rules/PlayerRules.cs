@@ -13,8 +13,14 @@ public sealed partial class Game
     [
         "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
-        LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities, LosingLifeToRadiation, LosingUnspentMana, LosingStunCounters,
+        ChoosingTheirVotes, LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities, LosingLifeToRadiation, LosingUnspentMana, LosingStunCounters,
     ];
+
+    /// <summary>"You choose how each player votes this turn": the one barred votes as the other player chooses.</summary>
+    public const string ChoosingTheirVotes = "ChooseTheirVotes";
+
+    /// <summary>Who picks how <paramref name="voter"/> votes.</summary>
+    internal PlayerId VoteChooser(PlayerId voter) => Barred(voter, ChoosingTheirVotes) ? State.PlayersInGame.FirstOrDefault(p => p != voter, voter) : voter;
 
     /// <summary>"Players can't lose life this turn": not to damage, an effect or a cost.</summary>
     public const string LosingLife = "LoseLife";

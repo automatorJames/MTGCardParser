@@ -70,6 +70,9 @@ public sealed record CardDefinition(
         // spell with doctor's companion" asks for it.)
         if (info.Keywords?.Any(x => Normalize(x) == Normalize("Doctor's companion")) == true)
             keywords = keywords.Add(Normalize("Doctor's companion"));
+        // (Partner likewise, "partner with" included: "+1/+1 if it has … partner", Akroma, Vision of Ixidor.)
+        if (info.Keywords?.Any(x => Normalize(x) is "Partner" or "PartnerWith") == true)
+            keywords = keywords.Add("Partner");
         // "Spend only black mana on X": the X of the card's cost is paid in that color.
         if (cost.X > 0 && abilities.OfType<XManaOnly>().FirstOrDefault() is { } only && Enum.TryParse<Color>(only.Color, out var paidIn))
             cost = cost with { XColor = paidIn };
@@ -351,7 +354,7 @@ public sealed record CardDefinition(
         var said = text.TrimStart('•', '+', ' ').TrimEnd('.', ' ');
         said = said.Length > 0 ? char.ToUpperInvariant(said[0]) + said[1..] : said;
         foreach (var ability in line.Abilities)
-            foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Where(x => x is Optional or UnlessPaid))
+            foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Where(x => x is Optional or UnlessPaid or ChoiceOf))
                 Interpreter.LineText.AddOrUpdate(node, said);
         // "Exile the top card of your library face down. (You can't look at it.)" (Bomat Courier, Connecting the Dots): a card
         // no one knows, its exiler included.

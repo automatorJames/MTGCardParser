@@ -186,7 +186,8 @@ public sealed record VotesOn(Selector Object) : Quantity;
 public sealed record RandomNumber(Quantity Min, Quantity Max) : Quantity;
 
 /// <summary>The number of votes <paramref name="Option"/> got in the last vote: "for each time vote", "the number of truth votes".</summary>
-public sealed record VoteCount(string Option) : Quantity;
+/// <remarks>With <paramref name="By"/>, only the votes that player cast ("for each fellowship vote, the voter chooses a creature they control").</remarks>
+public sealed record VoteCount(string Option, Selector By = null) : Quantity;
 
 /// <summary>"It's attacking its owner or a permanent its owner controls".</summary>
 public sealed record AttackingItsOwner(Selector Object) : Condition;

@@ -579,7 +579,10 @@ public static class Quantities
                 return high <= low ? low : ctx.Game?.Rng.Next(low, high + 1) ?? (low + high) / 2;
             // "For each time vote", "the number of truth votes": the last vote's tally for that option.
             case VoteCount votes:
-                return ctx.State.Votes?.Count(x => x.Choice == votes.Option) ?? 0;
+            {
+                var voters = votes.By is null ? null : Resolver.Players(votes.By, ctx);
+                return ctx.State.Votes?.Count(x => x.Choice == votes.Option && (voters is null || voters.Contains(x.Voter))) ?? 0;
+            }
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:
@@ -1381,7 +1384,9 @@ public static class Conditions
                 var objects = Resolver.Objects(keywords.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
                 if (objects.Count == 0)
                     return null;
-                return objects.All(obj => keywords.Keywords.All(Characteristics.Of(state, obj).HasKeyword)) != keywords.Negated;
+                bool HasThem(GameObject obj) => keywords.Keywords.All(Characteristics.Of(state, obj).HasKeyword);
+                // "As long as a card exiled with it has flying": one of them is enough (Eater of Virtue).
+                return (keywords.Object is ObjectSelector { Quantifier: Quantifier.Any } ? objects.Any(HasThem) : objects.All(HasThem)) != keywords.Negated;
             }
             // "If it doesn't have 'at the beginning of your upkeep, destroy this creature unless you pay {1} for each music counter
             // on it,' it gains that ability": the same ability, by what it says, from whichever source gave it.

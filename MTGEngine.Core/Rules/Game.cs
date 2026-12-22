@@ -2707,7 +2707,8 @@ public sealed partial class Game
     /// </summary>
     public static bool IsManaEffect(Effect effect) =>
         effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana } or DoubleMana or AddNotedMana
-        || effect is PlayerDoes { Effect: var inner } && IsManaEffect(inner)
+        // (An ability with a target is no mana ability, rule 605.1a: "target player adds two mana of any one color".)
+        || effect is PlayerDoes { Player: not PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }, Effect: var inner } && IsManaEffect(inner)
         || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect)
         // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower), read as
         // a choice of the two.

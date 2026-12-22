@@ -1912,7 +1912,19 @@ public static class Interpreter
                         With = next.Filter.With?.Where(p => p is not CastBy { From: null }).ToList(),
                     },
                 };
-                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellHas, fits, ctx.Source, ctx.Controller, state.Turn) { Keywords = KeywordsNow(upcoming, ctx) }));
+                // "Target player adds two mana …. The next spell they cast this turn has cascade": whoever is to cast it.
+                foreach (var caster in next.Filter.With?.OfType<CastBy>().FirstOrDefault()?.Player is { } castBy and not PlayerSelector { Kind: PlayerKind.You } ? Resolver.Players(castBy, ctx) : [ctx.Controller])
+                    game.Emit(new PlayRestricted(new PlayRestriction(caster, Game.NextSpellHas, fits, ctx.Source, ctx.Controller, state.Turn) { Keywords = KeywordsNow(upcoming, ctx) }));
+                return ctx;
+            }
+
+            // "Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value"
+            // (Marshland Bloodcaster): kept for that spell (GrantedAlternativesWithHolders).
+            case AlternativeCostOffer { Alternative: { Replaces: "Mana", Spells: ObjectSelector { Filter: { Qualifiers: { } offered } offeredFilter } nextOffered } alternativeNext }
+                when offered.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "Next" }):
+            {
+                var fits = nextOffered with { Filter = offeredFilter with { Qualifiers = offered.Where(q => q.Vocabulary is not ("SpellOrdinal" or "SpellTurnScope")).ToList(), With = offeredFilter.With?.Where(p => p is not CastBy { From: null }).ToList() } };
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellCosts, fits, ctx.Source, ctx.Controller, state.Turn) { Alternative = alternativeNext }));
                 return ctx;
             }
 
@@ -3598,6 +3610,20 @@ public static class Interpreter
                 return ctx with { Last = copies.ToImmutableList(), Affected = copies.ToImmutableList() };
             }
 
+            // "You may have the value of x become 5": of the spell or the activated ability that set it off.
+            case DoubleX { Becomes: { } fixedAt }:
+            {
+                var set = Math.Max(0, Quantities.Evaluate(fixedAt, ctx) ?? 0);
+                if (ctx.Binds.TryGetValue(Game.ActivatedAbilityBinding, out var activatedWithX) && activatedWithX.FirstOrDefault(x => x.IsAbility).Ability is { } withAbilityX)
+                    game.Emit(new StackXChanged(withAbilityX, set));
+                else if (ctx.TriggerSubject is { IsObject: true, Object: { } spellSet } && state.Stack.FirstOrDefault(x => x.Spell == spellSet) is { } settingX)
+                {
+                    game.Emit(new StackXChanged(settingX.Id, set));
+                    game.Emit(new ChoiceRecorded(spellSet, GameObject.PaidX, set.ToString()));
+                }
+                return ctx;
+            }
+
             // "Whenever you cast a permanent spell with a mana cost that contains {x}, double the value of x."
             case DoubleX doubled:
                 foreach (var spell in Resolver.Objects(doubled.Spell, ctx) is { Count: > 0 } named ? named : ctx.TriggerSubject is { IsObject: true } about ? [about.Object.Value] : [])
@@ -4178,7 +4204,7 @@ public static class Interpreter
                 {
                     var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
                     for (var i = 0; i < times; i++)
-                        foreach (var id in ChooseFromSelector(candidates, voter, ctx, objectVote.Secret ? "Vote (secretly)" : "Vote", mustControl: false).Take(1))
+                        foreach (var id in ChooseFromSelector(candidates, game.VoteChooser(voter), ctx, objectVote.Secret ? "Vote (secretly)" : "Vote", mustControl: false).Take(1))
                             votes.Add(new VoteCast(voter, game.State.Object(id)?.Card.Name ?? id.ToString(), id));
                 }
                 game.Emit(new VotesCast(votes.ToImmutable()));
@@ -4195,7 +4221,7 @@ public static class Interpreter
                     var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
                     for (var i = 0; i < times; i++)
                     {
-                        var pick = game.Decide(new ChooseOne(voter, vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", vote.Options.ToImmutableList()));
+                        var pick = game.Decide(new ChooseOne(game.VoteChooser(voter), vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", vote.Options.ToImmutableList()));
                         votes.Add(new VoteCast(voter, vote.Options[Math.Clamp(pick.Index, 0, vote.Options.Count - 1)]));
                     }
                 }
@@ -4207,7 +4233,10 @@ public static class Interpreter
             // them picks, and "they" and "that player" in what they pick are them.
             case ChoiceOf { Chooser: { } chooserOf, Manner: null } faced:
             {
-                foreach (var player in Resolver.Players(chooserOf, ctx))
+                // "If an opponent would face a villainous choice, they face that choice an additional time" (The Valeyard).
+                var villainous = LineText.TryGetValue(faced, out var facedLine) && facedLine.Contains("villainous choice", StringComparison.OrdinalIgnoreCase);
+                foreach (var player in Resolver.Players(chooserOf, ctx).SelectMany(p => Enumerable.Repeat(p, 1 + (villainous ? Characteristics.ActiveStatics(state).Count(x => x.Effect is FacesChoicesAgain again
+                    && Resolver.Players(state, again.Player, x.Source.Controller, x.Source.Id).Contains(p)) : 0))).ToList())
                 {
                     var own = ctx with { Last = [TargetRef.Of(player)], Acting = player };
                     var pick = game.Decide(new ChooseOne(player, "Choose one", ChoiceLabels(faced, faced.Options, own)));
@@ -4780,6 +4809,18 @@ public static class Interpreter
             case GrantAbility grant:
             {
                 var objects = grant.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(grant.Objects, ctx);
+                // "That creature gains 'whenever this creature deals combat damage to a player, copy the exiled card …'" (Massimo): the card
+                // exiled just now, kept with the creature as one exiled with it.
+                var exiledNow = MTGRulesIR.Lowering.NodeWalker.Nodes(grant.Ability).OfType<Reference>().Where(r => r is { Binding: { }, Text: "the exiled card" }).Select(r => r.Binding).Distinct()
+                    .SelectMany(b => ctx.Binds.GetValueOrDefault(b) ?? []).Where(t => t.IsObject).Select(t => state.Object(t.Object.Value)).Where(o => o is { Zone: Zone.Exile }).ToList();
+                if (exiledNow.Count > 0)
+                {
+                    foreach (var id in objects)
+                        foreach (var kept in exiledNow)
+                            game.Emit(new ExiledWith(new ExileLink(id, state.Object(id).ZoneChangeCount, kept.Id, kept.ZoneChangeCount)));
+                    var withIt = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With: [new Related(Relation.ExiledWith, new Self())]));
+                    grant = grant with { Ability = (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(grant.Ability, node => node is Reference { Binding: { }, Text: "the exiled card" } ? withIt : node) };
+                }
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (grant.Alongside ?? []).Select(x => x.Keyword).ToImmutableList(), null, Abilities: grant.Limits is null ? [CardDefinition.AsGranted(grant.Ability)] : [CardDefinition.AsGranted(grant.Ability), grant.Limits]), effect, ctx)));
                 return ctx;

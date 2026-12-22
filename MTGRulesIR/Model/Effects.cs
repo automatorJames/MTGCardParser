@@ -538,7 +538,8 @@ public sealed record CopySpell(Selector Spell, Quantity Times = null, bool NewTa
     // ForEachTarget). Optional: "target opponent may also copy that spell": the one who would copy it is asked.
     Cost PerCopy = null, bool? Optional = null) : Effect;
 /// <summary>"Double the value of x", of a spell on the stack (Unbound Flourishing).</summary>
-public sealed record DoubleX(Selector Spell) : Effect;
+/// <remarks>With <paramref name="Becomes"/>, "the value of x becomes 5", of a spell or an activated ability.</remarks>
+public sealed record DoubleX(Selector Spell, Quantity Becomes = null) : Effect;
 
 public sealed record GetEnergy(Selector Player, Quantity Amount) : Effect;
 
@@ -848,6 +849,9 @@ public sealed record AssignsDamageAsThoughUnblocked(Selector Objects, Duration D
 /// control": blocked or not, its controller may divide its combat damage freely among the defending player and that player's creatures.
 /// </summary>
 public sealed record DividesCombatDamageAmongDefenders(Selector Objects) : Effect;
+
+/// <summary>"If an opponent would face a villainous choice, they face that choice an additional time."</summary>
+public sealed record FacesChoicesAgain(Selector Player) : Effect;
 
 /// <summary>Something players can't do: "players can't search libraries", "you can't get poison counters".</summary>
 public sealed record PlayerCant(Selector Player, string Action, Duration Duration = null) : Effect;

@@ -875,6 +875,12 @@ public sealed partial class Game
                     yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null }, holder, once);
             }
         }
+        foreach (var grant in State.PlayRestrictionList.Where(x => x.Player == player && x.Verb == NextSpellCosts))
+        {
+            var index = 1000 + n++;
+            if (IsNextSpellOf(State, grant, AsCast(obj, player)))
+                yield return (index, grant.Alternative with { Replaces = "ThisSpellsManaCost", Spells = null }, null, false);
+        }
     }
 
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now for an alternative cost: its condition holds and its costs can be paid.</summary>
@@ -1577,7 +1583,10 @@ public sealed partial class Game
         // "Until end of turn, you may spend white mana as though it were mana of any color": a rule held for the turn, for the player it was made for.
         foreach (var held in State.Temporary.Where(t => t.Standing && t.ActiveIn(State) && t.WhileController == player && t.Abilities is { Count: > 0 }))
             foreach (var ability in held.Abilities.OfType<StaticAbility>())
-                if (ability.Effect is SpendManaAsThough { For: null or { Count: 0 } } rule && Colors.OfName(rule.Spent) is { } heldSpent)
+                if (ability.Effect is SpendManaAsThough rule && Colors.OfName(rule.Spent) is { } heldSpent
+                    // "You may spend blue mana as though it were mana of any color to activate those abilities" (Grell Philosopher).
+                    && (rule.For is null or { Count: 0 } || activating is not null && rule.For.Any(x => x is { Verb: "Activate", What: ObjectSelector { Filter: var filter } }
+                        && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, activating, player, held.Target))))
                     foreach (var asThough in rule.AsThough == "Color" ? Colors.All : Colors.OfName(rule.AsThough) is { } one ? [one] : [])
                         yield return (heldSpent, asThough);
     }

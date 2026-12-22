@@ -1336,6 +1336,9 @@ public sealed record Characteristics(
     /// <summary>A GainAbilitiesOf category: activated abilities, each to be activated only once each turn.</summary>
     public const string ActivatedOnceEachTurn = "ActivatedOnceEachTurn";
 
+    /// <summary>A GainAbilitiesOf category: activated abilities that aren't mana abilities.</summary>
+    public const string ActivatedNonMana = "ActivatedNonMana";
+
     public static IEnumerable<Ability> GainedAbilities(GameState state, GainAbilitiesOf gained, EffectContext ctx)
     {
         if (_judgingCondition > 2)
@@ -1349,6 +1352,11 @@ public sealed record Characteristics(
         if (gained.Category == ActivatedOnceEachTurn)
             return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities).OfType<ActivatedAbility>()
                 .SelectMany(x => new Ability[] { x, new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))]) }).ToList();
+        // "Has all activated abilities of lands your opponents control except mana abilities", each with the limits stated after it.
+        if (gained.Category == ActivatedNonMana)
+            return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities.SelectMany((ability, i) =>
+                ability is ActivatedAbility activated && !Game.IsManaEffect(activated.Effect)
+                    ? x.Card.Abilities.Skip(i + 1).TakeWhile(next => next is ActivationLimits).Prepend(ability) : [])).ToList();
         return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities).Where(x => gained.Category switch
         {
             nameof(AbilityCategory.Activated) => x is ActivatedAbility,

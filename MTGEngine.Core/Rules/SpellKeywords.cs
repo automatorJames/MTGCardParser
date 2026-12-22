@@ -45,6 +45,9 @@ public sealed partial class Game
     /// <summary>What a permission given says when it is keywords for the next spell cast: "the next spell you cast this turn has convoke".</summary>
     public const string NextSpellHas = "NextSpellHas";
 
+    /// <summary>As <see cref="NextSpellHas"/>, for what may be paid instead of the next spell's mana cost (<see cref="PlayRestriction.Alternative"/>).</summary>
+    public const string NextSpellCosts = "NextSpellCosts";
+
     /// <summary>As <see cref="NextSpellHas"/>, for every spell cast in the rest of the turn: "as you cast spells from your hand this turn, they gain cascade".</summary>
     public const string SpellsHave = "SpellsHave";
 
