@@ -1026,6 +1026,9 @@ public static class Triggers
                 if (!PlayerIs(activated.Player, ability.Item.Controller, source))
                     return null;
                 var holder = ability.Item.Source is { } id ? after.Object(id) : null;
+                // Sacrificed to pay for its own ability, it was an artifact or creature (Ashnod the Uncaring).
+                if (holder is { Zone: Zone.Graveyard } && ability.Item.SacrificedToActivate > 0 && after.LastKnownOf(holder.Id) is { } sacrificedHolder)
+                    holder = sacrificedHolder;
                 var fits = Characteristics.AbilityHolders(activated.What) switch
                 {
                     Self => holder?.Id == source.Id,

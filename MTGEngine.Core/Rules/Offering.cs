@@ -38,8 +38,10 @@ public sealed partial class Game
     {
         if (OfferingType(obj.Card) is not { } type)
             return [];
-        return State.Battlefield.Where(x => x.Controller == player && x.Id != obj.Id && Characteristics.Of(State, x) is { IsCreature: true } seen
-                && seen.Subtypes.Any(s => string.Equals(s, type, StringComparison.OrdinalIgnoreCase))
+        return State.Battlefield.Where(x => x.Controller == player && x.Id != obj.Id && Characteristics.Of(State, x) is var seen
+                // "Artifact offering" (Blast-Furnace Hellkite) names a card type.
+                && (string.Equals(type, "artifact", StringComparison.OrdinalIgnoreCase) ? seen.Types.Contains("Artifact")
+                    : seen.IsCreature && seen.Subtypes.Any(s => string.Equals(s, type, StringComparison.OrdinalIgnoreCase)))
                 && ManaPayment.CanPay(State, player, CostToCast(obj, player, ReducedByManaCost(obj.Card.ManaCost, x.Card.ManaCost).Plus(RequiredAdditionalMana(obj.Card)), null),
                     HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
             .ToImmutableList();
@@ -60,7 +62,7 @@ public sealed partial class Game
         if (fodder.Count == 0)
             return false;
         var candidates = fodder.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-        var picked = Decide(new ChooseTargets(player, $"Offering: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
+        var picked = Decide(new ChooseTargets(player, $"Offering: sacrifice {(OfferingType(obj.Card) is "artifact" or "Artifact" ? "an artifact" : "a creature")} to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
         var offered = State.Object(picked.Object.Value);
         if (offered is null || !Sacrifice(player, offered.Id))
             return false;

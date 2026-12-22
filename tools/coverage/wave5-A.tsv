@@ -65,7 +65,6 @@ Space Beleren	[+1]: creatures in each sector can be blocked this turn only by cr
 Space Beleren	[−1]: put a +1/+1 counter on each creature in the sector of your choice.
 Space Beleren	[−5]: destroy all creatures in the sector of your choice.
 Eon Frolicker	when this creature enters, if you cast it, target opponent takes an extra turn after this one. until your next turn, you and planeswalkers you control gain protection from that player. (you and planeswalkers you control can't be targeted, dealt damage, or enchanted by anything controlled by that player.)
-Indominus Rex, Alpha	as indominus rex enters, discard any number of creature cards. it enters with a flying counter on it if a card discarded this way has flying. the same is true for first strike, double strike, deathtouch, hexproof, haste, indestructible, lifelink, menace, reach, trample, and vigilance.
 Forger's Foundry	{t}: add {u}. when you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting it into its owner's graveyard as it resolves.
 Gollum, Obsessed Stalker	at the beginning of your end step, each opponent dealt combat damage this game by a creature named {this} loses life equal to the amount of life you gained this turn.
 Mysterious Stranger	when this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard. if two or more cards are exiled this way, choose one of them at random and copy it. you may cast the copy without paying its mana cost.
@@ -87,18 +86,15 @@ Kosei, Penitent Warlord	as long as kosei is enchanted, equipped, and has a count
 Senu, Keen-Eyed Protector	when a legendary creature you control attacks and isn't blocked, if this card is exiled, put it onto the battlefield attacking.
 Smuggler Captain	when this creature enters, you may search your library for a card with a name you noted for cards named {this}, reveal it, put it into your hand, then shuffle.
 Perforator Crocodile	when {this} enters, for each creature your opponents control, conjure a card named stab wound onto the battlefield attached to that creature.
-Rayami, First of the Fallen	as long as an exiled creature card with a blood counter on it has flying, rayami has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
 Dog Umbra	as long as another player controls enchanted creature, it can't attack or block. otherwise, this aura has umbra armor. (if enchanted creature would be destroyed, instead remove all damage from it and destroy this aura.)
 Fluttershy	{1}, {t}: put a +1/+1 counter on each creature with a tail target player controls. stare down up to one target creature until end of turn. (it can't attack or block as long as you're looking directly at it.)
-Winter, Cynical Opportunist	delirium — at the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them. if you do, put a permanent card from among them onto the battlefield with a finality counter on it.
 Synthesis Pod	{1}{u/p}, {t}, exile a spell you control: target opponent reveals cards from the top of their library until they reveal a card with mana value equal to 1 plus the exiled spell's mana value. exile that card, then that player shuffles. you may cast that exiled card without paying its mana cost.
 Archangel of Strife	as this creature enters, each player chooses war or peace.
 Auspicious Aquarium	at the beginning of your upkeep, if you control twelve different creatures from the above list and don't control a brushwagg, you win the game.
 Cryptic Spires	as you create your deck, circle two of the colors below.
 Cryptic Spires	{t}: add one mana of either of the circled colors.
 Arcane Savant	when this creature enters, copy a card you exiled with cards named {this}. you may cast the copy without paying its mana cost.
-Solar Array	{t}: add one mana of any color. when you next cast an artifact spell this turn, that spell gains sunburst. (if it's a creature, it enters with a +1/+1 counter on it for each color of mana spent to cast it. otherwise, it enters with that many charge counters on it.)
 Fisher's Talent	at the beginning of your upkeep, look at the top card of your library. you may reveal it if it's a land card. create a 1/1 blue fish creature token if you revealed it this way. then draw a card.
 Applejack	family gathering — at the beginning of your end step, put a toy you own onto the battlefield as a 2/2 creature token with that toy's name, colors, and creature types. if the toy has wings, the token has flying. if the toy has a horn, scry 2. if it has neither, create a food token.
 The Fantastic Four	when {this} enter and whenever you cast a spell with power, toughness, or mana value 4, choose one that hasn't been chosen this turn.

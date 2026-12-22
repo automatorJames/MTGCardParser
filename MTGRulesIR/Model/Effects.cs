@@ -730,6 +730,8 @@ public sealed record SameIsTrueFor(IReadOnlyList<KeywordInstance> Keywords = nul
 
 /// <summary>Playing with the top card of a library revealed.</summary>
 public sealed record PlayWithTopCardRevealed(Selector Player) : Effect;
+/// <summary>"You draw cards from the bottom of your library rather than the top" (River Song).</summary>
+public sealed record DrawsFromBottom(Selector Player) : Effect;
 
 /// <summary>
 /// "Change the text of target spell or permanent by replacing all instances of one color word with another": the kinds of

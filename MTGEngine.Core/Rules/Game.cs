@@ -3044,6 +3044,8 @@ public sealed partial class Game
         ImmutableHashSet<Color> spentColors = null;
         ManaPool spentToActivate = null;
         ImmutableList<ManaOrigin> spentFromToActivate = null;
+        var lifePaid = 0;
+        var paymentStart = _log.Count;
         var prevCraft = _activatingCraft;
         _activatingCraft = obj.Card.Keywords.Contains("Craft") && ability.Effect is ChangeZone { States: ["Transformed"] };
         try
@@ -3065,10 +3067,14 @@ public sealed partial class Game
                     spentColors = (spentColors ?? []).Union(_lastSpent.Colored.Where(c => c.Value > 0).Select(c => c.Key));
                     spentToActivate = spentToActivate is null ? _lastSpent : With(spentToActivate, _lastSpent);
                     spentFromToActivate = (spentFromToActivate ?? []).AddRange(_lastSpentFrom ?? []);
+                    lifePaid += LastLifeForMana;
                     break;
                 case PayLife life:
                     if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source)) is > 0 and var due)
+                    {
                         ChangeLife(player, -due, "cost");
+                        lifePaid += due;
+                    }
                     break;
                 case ActionCost { Action: Sacrifice { Objects: Self } }:
                     Sacrifice(player, source);
@@ -3289,7 +3295,9 @@ public sealed partial class Game
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {AbilityWords(ability, effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
             // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
             Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null,
-            SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null);
+            SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null,
+            // (An artifact sacrificed for mana along the way isn't among what the ability's own costs took.)
+            LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))));
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {
             var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
@@ -5321,6 +5329,10 @@ public sealed partial class Game
         if (!ownOnly)
         foreach (var rider in State.EntryRiderList.Where(x => x.Spell == obj.Id && x.SpellZoneChanges == obj.ZoneChangeCount))
             onEntry.AddRange(rider.With);
+        // "It gains sunburst", of the spell (Lux Artillery, Solar Array): each time it was given works on its own (rule 702.44d).
+        if (!ownOnly && obj.Zone == Zone.Stack)
+            foreach (var _ in State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State) && x.Keywords?.Contains("Sunburst") == true))
+                onEntry.Add(new PutCounters(new Self(), new CounterSpec("sunburst", new ColorsSpentToCast())));
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
         var untapped = false;
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
@@ -5540,7 +5552,7 @@ public sealed partial class Game
             if (Dredged(player))
                 continue;
             var library = State.Player(player).Library;
-            var drawn = library.Count > 0 ? library[0] : (ObjectId?)null;
+            var drawn = library.Count > 0 ? library[DrawsFromBottom(player) ? ^1 : 0] : (ObjectId?)null;
             Emit(new Drew(player, drawn, _drawStepDraw));
             // Only the first card is the draw step's own; any more it draws ("that many cards plus one") aren't.
             _drawStepDraw = false;
@@ -6227,6 +6239,11 @@ public sealed partial class Game
         else if (inner.Contains('/') && inner.Split('/').Select(Colors.OfSymbol).FirstOrDefault(x => x is not null) is { } first)
             Emit(new ManaAdded(player, first, 1, source));
     }
+
+    /// <summary>"You draw cards from the bottom of your library rather than the top" (River Song).</summary>
+    bool DrawsFromBottom(PlayerId player) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is DrawsFromBottom bottom
+            && Resolver.Players(State, bottom.Player ?? new PlayerSelector(PlayerKind.You), x.Source.Controller, x.Source.Id).Contains(player));
 
     public void Win(PlayerId player)
     {

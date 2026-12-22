@@ -1141,6 +1141,10 @@ public sealed partial class Game
     internal static int EvidenceValue(CollectEvidence evidence, GameObject card) =>
         evidence.Measure == "BlackManaSymbols" ? BlackSymbols(card.Card.ManaCost) : card.ManaValue;
 
+    /// <summary>What the cards count toward collected evidence together: "four or more card types among them" counts each type once.</summary>
+    internal static int EvidenceTotal(CollectEvidence evidence, IEnumerable<GameObject> cards) =>
+        evidence.Measure == "CardTypes" ? cards.SelectMany(x => x.Card.Types).Distinct().Count() : cards.Sum(x => EvidenceValue(evidence, x));
+
     public static int BlackSymbols(ManaCost cost) =>
         cost.Colored.GetValueOrDefault(Color.Black) + cost.Hybrid.Count(h => h.Contains(Color.Black)) + cost.TwoOrColors.Count(c => c == Color.Black)
         + (cost.Phyrexian ?? []).Count(p => p.Contains(Color.Black));
@@ -2032,9 +2036,12 @@ public sealed partial class Game
                     case Exile { Objects: Reference } or ChangeZone { Objects: Reference }:
                         return true;
                     case CollectEvidence evidence:
-                        return EvidenceCards(evidence, player, spell, ctx).Sum(x => EvidenceValue(evidence, x)) >= evidence.Total;
+                        return EvidenceTotal(evidence, EvidenceCards(evidence, player, spell, ctx)) >= evidence.Total;
                     case ExileFromGraveyardTotaling totaling:
-                        return EvidenceCards(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure), player, spell, ctx).Sum(x => EvidenceValue(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure), x)) >= totaling.Total;
+                    {
+                        var asEvidence = new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure);
+                        return EvidenceTotal(asEvidence, EvidenceCards(asEvidence, player, spell, ctx)) >= totaling.Total;
+                    }
                     // "You may blight 1": a creature of the payer's to put the counter on.
                     case KeywordAction { Actions: [{ Keyword: "Blight" }] }:
                         return State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).IsCreature);

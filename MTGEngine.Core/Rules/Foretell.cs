@@ -24,7 +24,24 @@ public sealed partial class Game
     /// foretell has foretell. its foretell cost is equal to its mana cost reduced by {2}"), as it was when it was foretold.
     /// </summary>
     static Cost ForetoldCost(GameObject obj) =>
-        ForetellCost(obj.Card) ?? (obj.Chosen(ForetellCostChoice) is { } given ? new PayMana([given]) : null);
+        ForetellCost(obj.Card) is var own && obj.Chosen(ForetellCostChoice) is { } given
+            // Two foretell costs: whichever its owner likes, so the lesser.
+            ? own is PayMana { Symbols: var printed } && ManaCost.Parse(string.Concat(printed)).ManaValue <= ManaCost.Parse(given).ManaValue ? own : new PayMana([given])
+            : own;
+
+    /// <summary>
+    /// "It becomes foretold. Its foretell cost is its mana cost reduced by {2}": a card an effect exiled turned face down, to be
+    /// cast on a later turn for that. (One with no mana cost has no cost to be cast for; one with foretell keeps its own too.)
+    /// </summary>
+    internal void BecomeForetold(ObjectId id, bool reduced)
+    {
+        if (State.Object(id) is not { Zone: Zone.Exile } obj)
+            return;
+        Emit(new TurnedFace(id, FaceDown: true));
+        Emit(new ChoiceRecorded(id, "ForetoldTurn", State.Turn.ToString()));
+        if (reduced && !obj.Card.IsLand && !obj.Card.NoManaCost)
+            Emit(new ChoiceRecorded(id, ForetellCostChoice, obj.Card.ManaCost.AdjustGeneric(-2).ToString()));
+    }
 
     /// <summary>Whether <paramref name="player"/> could foretell <paramref name="obj"/> now: in their hand, on their turn, with {2}.</summary>
     bool CanForetell(GameObject obj, PlayerId player) =>

@@ -719,6 +719,15 @@ public static class Quantities
                 return ctx.Game?.LastDice.Count(x => x >= 4) ?? 0;
             case Special { Kind: "RollsOfSixOrMore" }:
                 return ctx.Game?.LastDice.Count(x => x >= 6) ?? 0;
+            // "If life was paid to activate it, you may pay that much life again", "if one or more permanents were sacrificed to
+            // activate it": of the ability whose activation is the event - the last one activated, as the trigger is judged.
+            case Special { Kind: "LifePaidToActivate" or "SacrificedToActivate" } toActivate:
+            {
+                var about = ctx.Binds?.GetValueOrDefault(Game.ActivatedAbilityBinding) is [{ IsAbility: true } bound, ..]
+                    ? ctx.State.Stack.FirstOrDefault(x => x.Id == bound.Ability.Value)
+                    : ctx.State.Stack.Where(x => x.Kind == StackKind.Activated).MaxBy(x => x.Id);
+                return toActivate.Kind == "LifePaidToActivate" ? about?.LifePaid ?? 0 : about?.SacrificedToActivate ?? 0;
+            }
             case Special { Kind: "SixesRolled" }:
                 return ctx.Game?.LastDice.Count(x => x == 6) ?? 0;
             // "Equal to the total power of creatures they controlled that were exiled this way" (Oversimplify).

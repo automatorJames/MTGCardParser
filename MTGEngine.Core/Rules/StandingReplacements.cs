@@ -177,7 +177,7 @@ public sealed partial class Game
     /// <summary>The standing replacements on the battlefield for one kind of event, each with the permanent stating it.</summary>
     IEnumerable<(Replacement Replacement, WouldHappen Would, GameObject Holder)> Standing<T>() where T : Effect
     {
-        foreach (var holder in State.Battlefield)
+        foreach (var holder in State.Battlefield.Concat(State.Emblems))
         {
             var stated = StandingOf(holder.Card);
             if (stated.Length == 0 || holder.FaceDown)

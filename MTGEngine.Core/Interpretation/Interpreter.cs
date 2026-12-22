@@ -1345,6 +1345,10 @@ public static class Interpreter
                 if (exile.Manner == "FaceDown")
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
                         game.Emit(Unlooked.TryGetValue(exile, out _) ? new TurnedFace(id, true, Unseen: true) : new TurnedFace(id, true, ctx.Controller));
+                // "Exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}"; or for its own foretell cost (The Foretold Soldier).
+                if (exile.Manner is "Foretold" or "BecomesForetold")
+                    foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
+                        game.BecomeForetold(id, reduced: exile.Manner == "Foretold");
                 // "Exile this with three time counters on it."
                 if (exile.WithCounters is { } timed && (Quantities.Evaluate(timed.Count, ctx) ?? 1) is > 0 and var counters)
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
@@ -4435,6 +4439,31 @@ public static class Interpreter
                 var kept = restart.LeaveInExile is { } leave ? Resolver.Objects(leave, ctx) : [];
                 var left = game.RestartGame(ctx.Controller, kept.ToList());
                 return ctx with { Affected = left, Last = left };
+            }
+
+            case ExileFromGraveyardTotaling totaling:
+                return Execute(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure), ctx);
+
+            // "Exile any number of cards from your graveyard with four or more card types among them": whichever they choose, made up
+            // to four types where those fall short.
+            case CollectEvidence { Measure: "CardTypes" } byType:
+            {
+                var available = Game.EvidenceCards(byType, ctx.Controller, ctx.Source, ctx).ToList();
+                if (Game.EvidenceTotal(byType, available) < byType.Total)
+                {
+                    game.LastOptionalTaken = false;
+                    return ctx with { Affected = [] };
+                }
+                var offered = available.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                var named = game.Decide(new ChooseTargets(ctx.Controller, $"Exile any number of cards with {byType.Total} or more card types among them", offered, 1, offered.Count))
+                    .Targets?.Where(offered.Contains).Distinct().ToList() ?? [];
+                var chosen = available.Where(x => named.Contains(TargetRef.Of(x.Id))).ToList();
+                while (Game.EvidenceTotal(byType, chosen) < byType.Total)
+                    chosen.Add(available.Except(chosen).MaxBy(x => Game.EvidenceTotal(byType, [.. chosen, x])));
+                foreach (var card in chosen)
+                    game.MoveToZone(card.Id, Zone.Exile);
+                var gone = chosen.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                return ctx with { Affected = gone, Last = gone };
             }
 
             case CollectEvidence evidence:
