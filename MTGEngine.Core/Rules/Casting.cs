@@ -1840,20 +1840,25 @@ public sealed partial class Game
     /// Whether each slot can have an object of its own: slot i takes one of <paramref name="slots"/>[i], none taken twice
     /// and none in <paramref name="used"/> ("sacrifice a creature and a swamp" with one swamp creature is one or the other).
     /// </summary>
-    internal static bool Assignable(IReadOnlyList<IReadOnlyList<ObjectId>> slots, ISet<ObjectId> used, int from = 0)
+    internal static bool Assignable(IReadOnlyList<IReadOnlyList<ObjectId>> slots, ISet<ObjectId> used)
     {
-        if (from == slots.Count)
-            return true;
-        foreach (var candidate in slots[from])
+        // A bipartite matching, each slot moving another off a candidate where that one has somewhere else to go: trying the
+        // slots' choices one after another took a minute to find that twelve blood tokens don't pay for thirteen.
+        var taken = new Dictionary<ObjectId, int>();
+        bool Place(int slot, HashSet<ObjectId> tried)
         {
-            if (!used.Add(candidate))
-                continue;
-            var fits = Assignable(slots, used, from + 1);
-            used.Remove(candidate);
-            if (fits)
-                return true;
+            foreach (var candidate in slots[slot])
+                if (!used.Contains(candidate) && tried.Add(candidate) && (!taken.TryGetValue(candidate, out var holder) || Place(holder, tried)))
+                {
+                    taken[candidate] = slot;
+                    return true;
+                }
+            return false;
         }
-        return false;
+        for (var slot = 0; slot < slots.Count; slot++)
+            if (!Place(slot, []))
+                return false;
+        return true;
     }
 
     /// <summary>Whether <paramref name="player"/> can do <paramref name="action"/> as a cost now: enough to sacrifice, discard, exile, reveal, tap, return, mill, or counters to remove.</summary>

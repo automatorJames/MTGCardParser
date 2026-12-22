@@ -20,7 +20,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
-        "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
+        "YouAttacked", "YouAttackedAPlayer", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouPlayedOrCastNotFromHand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
         "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
@@ -147,6 +147,8 @@ public static class History
                 return named.Kind switch
                 {
                     "YouAttacked" => events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Count > 0),
+                    // "For each opponent you attacked": the player, not only a planeswalker of theirs.
+                    "YouAttackedAPlayer" => events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Any(a => x.Targets is null || !x.Targets.TryGetValue(a, out var at) || at.IsPlayer)),
                     "YouDidntAttack" => !events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Count > 0),
                     "CreatureDied" => events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.Object(x.Object)?.Card.IsCreature == true),
                     "PermanentLeft" => events.OfType<ZoneMoved>().Any(x => x.From == Zone.Battlefield && (x.LeftController ?? state.Object(x.Object)?.Owner) == you),

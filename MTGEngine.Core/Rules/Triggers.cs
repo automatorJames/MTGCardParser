@@ -642,7 +642,9 @@ public static class Triggers
             {
                 var at = phase.At;
                 // "At the beginning of your next main phase": whichever main phase comes first, the second of this turn too.
-                if ((Conditions.StepOf(at.Phase) is not { } wanted || wanted != step.Step) && !(at is { Phase: "MainPhase", Next: true } && step.Step == Step.Main2) && !(at.Phase == "EachMainPhase" && step.Step == Step.Main2))
+                // "At end of combat" as the end of the combat phase: its last step, not its first.
+                var begins = at is { Phase: "CombatPhase" or "Combat", Part: "End" } ? Step.EndCombat : Conditions.StepOf(at.Phase);
+                if ((begins is not { } wanted || wanted != step.Step) && !(at is { Phase: "MainPhase", Next: true } && step.Step == Step.Main2) && !(at.Phase == "EachMainPhase" && step.Step == Step.Main2))
                     return null;
                 var whose = at.Whose switch
                 {

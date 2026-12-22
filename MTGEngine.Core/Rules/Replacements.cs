@@ -254,7 +254,12 @@ public sealed partial class Game
         var threshold = dealt.Portions?.FirstOrDefault()?.Amount;
         if (threshold is not (null or Bound { Value: Fixed or CharacteristicOf }))
             return null;
-        return ModifiedAmount(amount) ? (dealt.Source ?? would.Subject, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
+        // "If a source you control would deal damage to an opponent this turn, it deals …": "it" is any source that fits, not one
+        // picked as the effect is set up (which found none, and changed nothing).
+        var from = dealt.Source is Reference { Binding: { } it } && would.Subject is ObjectSelector { Binding: var named } subject && named == it
+            ? subject.Quantifier == Quantifier.Any ? subject with { Quantifier = Quantifier.All } : subject
+            : dealt.Source ?? would.Subject;
+        return ModifiedAmount(amount) ? (from, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
     }
 
     /// <summary>"It deals that much damage plus x instead, where x is this creature's power": the modifier with its x worked out.</summary>
