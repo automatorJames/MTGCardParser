@@ -57,4 +57,35 @@ public sealed class LineOverrideTests(GrammarFixture fixture)
 
         Assert.IsType<TriggeredAbility>(Assert.Single(rules.Lines[0].Abilities));
     }
+
+    /// <summary>A field a record doesn't have is dropped without a word as it's read, and the line then says less than was written.</summary>
+    [Fact]
+    public void EveryFieldAnOverrideNamesIsOneItsRecordHas()
+    {
+        List<string> unknown = [];
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Overrides"), "*.jsonl"))
+            foreach (var line in File.ReadLines(path).Where(x => !string.IsNullOrWhiteSpace(x) && !x.TrimStart().StartsWith("//")))
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(line);
+                var card = json.RootElement.GetProperty("Card").GetString();
+                unknown.AddRange(UnknownFields(json.RootElement, typeof(LineOverride)).Select(x => $"{Path.GetFileNameWithoutExtension(path)} {card}: {x}"));
+            }
+        Assert.True(unknown.Count == 0, $"{unknown.Count}\n{string.Join('\n', unknown)}");
+    }
+
+    static IEnumerable<string> UnknownFields(System.Text.Json.JsonElement json, Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (json.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            var element = type.IsArray ? type.GetElementType() : type.GetInterfaces().Append(type).FirstOrDefault(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>))?.GetGenericArguments()[0];
+            return element is null ? [] : json.EnumerateArray().SelectMany(x => UnknownFields(x, element));
+        }
+        if (json.ValueKind != System.Text.Json.JsonValueKind.Object || type.IsAssignableTo(typeof(System.Collections.IDictionary)))
+            return [];
+        if (json.TryGetProperty("$kind", out var kind) && typeof(IrNode).Assembly.GetTypes().FirstOrDefault(x => x.Name == kind.GetString() && x.IsAssignableTo(type)) is { } named)
+            type = named;
+        return json.EnumerateObject().Where(x => x.Name != "$kind").SelectMany(x =>
+            type.GetProperty(x.Name) is { } has ? UnknownFields(x.Value, has.PropertyType) : [$"{type.Name}.{x.Name} = {x.Value.GetRawText()}"]);
+    }
 }
