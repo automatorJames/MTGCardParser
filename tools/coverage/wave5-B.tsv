@@ -4,7 +4,6 @@ The Red Terror	advanced species — whenever a red source you control deals dama
 Three Dog, Galaxy News DJ	whenever you attack, you may pay {2} and sacrifice an aura attached to three dog. when you sacrifice an aura this way, for each other attacking creature you control, create a token that's a copy of that aura attached to that creature.
 Zethi, Arcane Blademaster	whenever zethi attacks, copy each exiled card you own with a kick counter on it. you may cast the copies.
 Commander Liara Portyr	whenever you attack, spells you cast from exile this turn cost {x} less to cast, where x is the number of players being attacked. exile the top x cards of your library. until end of turn, you may cast spells from among those exiled cards.
-Toggo, Goblin Weaponsmith	landfall — whenever a land you control enters, create a colorless equipment artifact token named rock with "equipped creature has '{1}, {t}, sacrifice rock: this creature deals 2 damage to any target'" and equip {1}.
 Aradesh, the Founder	whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn. if that creature's power is 4 or greater, draw a card.
 Seven of Nine	whenever you face a dilemma, draw a card. (you face a dilemma as you choose one or more modes for a spell or ability.)
 Aragorn, Company Leader	whenever the ring tempts you, if you chose a creature other than aragorn as your ring-bearer, put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on aragorn.
@@ -60,7 +59,6 @@ River Song's Diary	imprint — whenever a player casts an instant or sorcery spe
 Ulalek, Fused Atrocity	whenever you cast an eldrazi spell, you may pay {c}{c}. if you do, copy all spells you control, then copy all other activated and triggered abilities you control. you may choose new targets for the copies. (mana abilities can't be copied.)
 Sanwell, Avenger Ace	whenever sanwell becomes tapped, exile the top six cards of your library. you may cast a vehicle or artifact creature spell from among them. then put the rest on the bottom of your library in a random order.
 Verrak, Warped Sengir	whenever you activate an ability that isn't a mana ability, if life was paid to activate it, you may pay that much life again. if you do, copy that ability. you may choose new targets for the copy.
-Willie Lumpkin, Postman	whenever willie lumpkin deals combat damage to an opponent, you draw a card and that player may draw a card. if they do, that player can't attack you or permanents you control during their next turn.
 Garland, Royal Kidnapper	whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch.
 Círdan the Shipwright	secret council — whenever círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. each player draws a card for each vote they received. each player who received no votes may put a permanent card from their hand onto the battlefield.
 Ramses, Assassin Lord	whenever a player loses the game, if they were attacked this turn by an assassin you controlled, you win the game.
@@ -119,7 +117,6 @@ Nalfeshnee	whenever you cast a spell from exile, copy it. you may choose new tar
 Knights of the Black Rose	whenever an opponent becomes the monarch, if you were the monarch as the turn began, that player loses 2 life and you gain 2 life.
 Olinda the Oblivious	whenever olinda enters or attacks, for each opponent, put an odor counter on up to one target creature that player controls without an odor counter on it. each of those creatures has "at the beginning of your upkeep, you lose 2 life" for as long as it has an odor counter on it. (they continue to smell after olinda has left the battlefield.)
 Boxing Ring	whenever a creature you control enters, it fights up to one target creature you don't control with the same mana value.
-Frontline Heroism	whenever you cast a spell that targets only a single creature you control, create a 1/1 red soldier creature token with haste, then copy that spell. the copy targets that token.
 Stangg, Echo Warrior	whenever stangg attacks, create stangg twin, a legendary 3/4 red and green human warrior creature token. it enters tapped and attacking. for each aura and equipment attached to stangg, create a token that's a copy of it attached to stangg twin. sacrifice all tokens created this way at the beginning of the next end step.
 Bill Potts	whenever you cast an instant or sorcery spell that targets only {this} or activate an ability that targets only {this}, copy that spell or ability. you may choose new targets for the copy. this ability triggers only once each turn.
 Squall, Gunblade Duelist	whenever one or more creatures attack one of your opponents, if any of those creatures have power or toughness equal to the chosen number, squall deals damage equal to its power to defending player.
@@ -142,7 +139,6 @@ Exterminator Magmarch	whenever you cast an instant or sorcery spell that targets
 Pinkie Pie	whenever you cast a spell with a smile in its art, create a tapped treasure token.
 Kitesail Skirmisher	whenever this creature attacks, another target creature attacking the same player or planeswalker gains flying until end of turn.
 Overclocked Electromancer	whenever this creature deals combat damage to a creature, if that creature was dealt excess damage this turn, you get x {e}, where x is that excess damage.
-Custodi Soulcaller	whenever this creature attacks, return target creature card with mana value x or less from your graveyard to the battlefield, where x is the number of players you attacked this combat.
 Inniaz, the Gale Force	whenever three or more creatures you control with flying attack, each player gains control of a nonland permanent of your choice controlled by the player to their right.
 The Madcap Jester	whenever a spell or ability you control causes one or more cards to be exiled from an opponent's library, you may play those cards until the end of your next turn. mana of any type can be spent to cast spells this way.
 Captain Marvel, Apex Avenger	whenever you put one or more counters on another creature, if it's not a kree, you may put the same number and kind of counters on captain marvel.

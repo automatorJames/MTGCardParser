@@ -20,7 +20,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
-        "YouAttacked", "YouAttackedAPlayer", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
+        "CastOrActivatedFromAGraveyard", "YouAttacked", "YouAttackedAPlayer", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouPlayedOrCastNotFromHand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
         "YouCreatedTokens", "ThreeCardsToYourGraveyardFromElsewhere", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
@@ -146,6 +146,9 @@ public static class History
                 int Life(Func<PlayerId, bool> who, Func<int, bool> delta) => events.OfType<LifeChanged>().Count(x => who(x.Player) && delta(x.Delta));
                 return named.Kind switch
                 {
+                    // "If you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn".
+                    "CastOrActivatedFromAGraveyard" => events.OfType<AbilityActivated>().Any(x => x.InGraveyard && x.Item.Controller == you)
+                        || events.OfType<SpellCast>().Any(x => x.Item.Controller == you && x.Item.Spell is { } cast && events.OfType<ZoneMoved>().LastOrDefault(m => m.Object == cast && m.To == Zone.Stack) is { From: Zone.Graveyard }),
                     "YouAttacked" => events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Count > 0),
                     // "For each opponent you attacked": the player, not only a planeswalker of theirs.
                     "YouAttackedAPlayer" => events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Any(a => x.Targets is null || !x.Targets.TryGetValue(a, out var at) || at.IsPlayer)),

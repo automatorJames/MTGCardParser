@@ -3132,6 +3132,9 @@ public sealed partial class Game
                     // "Untap a tapped land an opponent controls: add one mana of any type that land could produce": the cost's own names carry over.
                     foreach (var (name, bound) in costCtx.Binds)
                         costBindings[name] = bound;
+                    // "{6}, roll a d8: monstrosity x, where x is the result": fixed as it's paid, whatever is rolled before it resolves.
+                    if (action is RollDice)
+                        x = LastDieRoll;
                     break;
                 }
                 case DiscardThis:
@@ -3234,7 +3237,7 @@ public sealed partial class Game
         // "Whenever you waterbend": an ability whose cost has waterbend {n}.
         if (ability.Costs.Any(c => c is KeywordCost { Keyword.Keyword: "Waterbend" } || c is CompoundCost { Parts: var parts } && parts.Any(p => p is KeywordCost { Keyword.Keyword: "Waterbend" })))
             Emit(new KeywordActionTaken("Waterbend", player, source));
-        Emit(new AbilityActivated(item, Flatten(ability.Costs).Any(c => c is TapSelf)));
+        Emit(new AbilityActivated(item, Flatten(ability.Costs).Any(c => c is TapSelf), InGraveyard: obj.Zone == Zone.Graveyard));
     }
 
     /// <summary>"Max speed — {ability}" before its controller is at max speed, "solved — {ability}" of a Case not yet solved: not to be activated.</summary>

@@ -571,6 +571,10 @@ public static class Quantities
             case Special { Kind: "CardsPutIntoYourGraveyardFromHandOrLibraryThisTurn" }:
                 return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { To: Zone.Graveyard, From: Zone.Hand or Zone.Library }
                     && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object))?.Owner == ctx.Controller);
+            // "The number of players you attacked this combat": the one opponent, if not only planeswalkers of theirs were, by the last declaration of attackers.
+            case Special { Kind: "PlayersYouAttackedThisCombat" }:
+                return ctx.State.ThisTurnEventList.OfType<AttackersDeclared>().LastOrDefault(x => x.Player == ctx.Controller) is { } declared
+                    && declared.Attackers.Any(a => declared.Targets is null || !declared.Targets.TryGetValue(a, out var at) || at.IsPlayer) ? 1 : 0;
             // "Each spell you've cast this turn from anywhere other than your hand": each casting, by where that one was from (a
             // spell cast from hand and then by its flashback counts once).
             case Special { Kind: "SpellsCastFromElsewhereThisTurn" }:

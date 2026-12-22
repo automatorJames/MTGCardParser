@@ -18,7 +18,6 @@ The Animus	{t}: until your next turn, target legendary creature you control beco
 Goblin Polka Band	{2}, {t}, pay {r} for each target: tap any number of random target creatures. goblins tapped in this way do not untap during their controllers' next untap phases.
 Myriad Landscape	{2}, {t}, sacrifice this land: search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.
 Bribe Taker	when this creature enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on this creature.
-Laboratory Drudge	at the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.
 Throne of Eldraine	{3}, {t}: draw two cards. spend only mana of the chosen color to activate this ability.
 Palace Jailer	when this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.
 Kozilek, the Broken Reality	when you cast this spell, up to two target players each manifest two cards from their hands. for each card manifested this way, you draw a card. (to manifest a card, put it onto the battlefield face down as a 2/2 creature. turn it face up any time for its mana cost if it's a creature card.)
@@ -115,7 +114,6 @@ Amped Raptor	when this creature enters, you get {e}{e} (two energy counters). th
 Emerald Collector	when you draw your third card in a turn, conjure a card named mox emerald into your hand. this ability triggers only once.
 Sapphire Collector	when you cast your second noncreature spell in a turn, conjure a card named mox sapphire into your hand. this ability triggers only once.
 Zagorka, Mother of Sanctum	at the beginning of your end step, each player may create a tapped land token named sanctum with "{t}: add one mana of any color." each opponent who does can't attack you during their next turn.
-Plasma Caster	pay {e}{e}: choose target creature that's blocking equipped creature. flip a coin. if you win the flip, exile the chosen creature. otherwise, this equipment deals 1 damage to it.
 The Celestial Toymaker	at the beginning of each end step, each opponent loses 2 life for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn.
 Share the Spoils	when this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.
 Hulk's Thunderclap	as an additional cost to cast this spell, you may behold a gamma creature. (you may choose a gamma creature you control or reveal a gamma creature card from your hand.)
@@ -130,7 +128,6 @@ Spire Phantasm	when this creature enters, if you guessed correctly for a card na
 Ashnod's Coupon	{t}, sacrifice this artifact: target player gets you target drink. you pay any costs for the drink.
 Demonic Covenant	at the beginning of your end step, create a 5/5 black demon creature token with flying, then mill two cards. if two cards that share all their card types were milled this way, sacrifice this enchantment.
 Sin, Unending Cataclysm	as sin enters, remove all counters from any number of artifacts, creatures, and enchantments. sin enters with x +1/+1 counters on it, where x is twice the number of counters removed this way.
-Clay Golem	{6}, roll a d8: monstrosity x, where x is the result. (if this creature isn't monstrous, put x +1/+1 counters on it and it becomes monstrous.)
 Wonderscape Sage	{t}, return a land you control to its owner's hand: draw a card. then discard a card unless that land had a nonbasic land type.
 Gem Bazaar	when {this} comes into play, choose a random color.
 Gem Bazaar	{t}: add to your mana pool one mana of the color last chosen. then choose a random color.

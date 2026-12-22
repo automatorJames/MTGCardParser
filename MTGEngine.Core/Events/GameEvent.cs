@@ -57,7 +57,7 @@ public sealed record PoolEmptied(PlayerId Player, ManaPool Keep = null, Immutabl
 /// <summary>A land played; <paramref name="From"/> is where it was played from ("from anywhere other than your hand").</summary>
 public sealed record LandPlayed(PlayerId Player, ObjectId Land, Zone From = Zone.Hand) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
-public sealed record AbilityActivated(StackItem Item, bool HasTapCost = false) : GameEvent;
+public sealed record AbilityActivated(StackItem Item, bool HasTapCost = false, bool InGraveyard = false) : GameEvent;
 /// <summary>Hidden cards were shown: to <paramref name="To"/> only ("look at"), or to every player.</summary>
 /// <param name="By">The permanent whose standing rule revealed them ("reveal the first card you draw each turn"), for "whenever you reveal … this way".</param>
 public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null, ObjectId? By = null) : GameEvent;

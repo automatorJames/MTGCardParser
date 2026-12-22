@@ -30,7 +30,6 @@ The Caves of Androzani	ii, iii — for each non-saga permanent, choose a counter
 Blast-Furnace Hellkite	artifact offering (you may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. mana cost includes color.)
 Rukarumel, Biologist	slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types. the same is true for creature spells you control and creature cards you own that aren't on the battlefield.
 Mizzix's Mastery	exile target card that's an instant or sorcery from your graveyard. for each card exiled this way, copy it, and you may cast the copy without paying its mana cost. exile {this}.
-Sauron's Ransom	choose an opponent. they look at the top four cards of your library and separate them into a face-down pile and a face-up pile. put one pile into your hand and the other into your graveyard. the ring tempts you.
 Collision of Realms	each player shuffles all creatures they own into their library. each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order.
 Lae'zel, Vlaakith's Champion	if you would put one or more counters on a creature or planeswalker you control or on yourself, put that many plus one of each of those kinds of counters on that permanent or player instead.
 Yurlok of Scorch Thrash	a player losing unspent mana causes that player to lose that much life.
@@ -217,11 +216,9 @@ Thromok the Insatiable	devour x, where x is the number of creatures devoured thi
 Hierophant Bio-Titan	frenzied metabolism — as an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control. this spell costs {2} less to cast for each counter removed this way.
 Haunting Imitation	each player reveals the top card of their library. for each creature card revealed this way, create a token that's a copy of that card, except it's 1/1, it's a spirit in addition to its other types, and it has flying. if no creature cards were revealed this way, return {this} to its owner's hand.
 Into the Pit	you may cast spells from the top of your library by sacrificing a nonland permanent in addition to paying their other costs.
-Order of Succession	choose left or right. starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction. each player gains control of the creature they chose.
 Denry Klin, Editor in Chief	denry klin enters with your choice of a +1/+1, first strike, or vigilance counter on it.
 Emissary of Grudges	reveal the player you chose: choose new targets for target spell or ability if it's controlled by the chosen player and if it targets you or a permanent you control. activate only once.
 The City on the Edge of Forever	i — all artifacts and creatures phase out. create a 0/1 white human creature token with "permanents can't phase in." (treat phased-out permanents and anything attached to them as though they don't exist.)
-Fumble	return target creature to its owner's hand. gain control of all auras and equipment that were attached to it, then attach them to another creature.
 Desecrate Reality	for each opponent, exile up to one target permanent that player controls with an even mana value. (zero is even.)
 Desecrate Reality	adamant — if at least three colorless mana was spent to cast this spell, return a permanent card with an odd mana value from your graveyard to the battlefield.
 Archangel of Strife	creatures controlled by players who chose war get +3/+0.
@@ -238,7 +235,6 @@ Callidus Assassin	polymorphine — you may have this creature enter tapped as a 
 Reed Richards, Smartest Man	the first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead.
 Fisher's Talent	if you would create a fish token, create a 3/3 blue shark creature token instead.
 Fisher's Talent	if you would create a shark token, create an 8/8 blue octopus creature token instead.
-Localized Destruction	you get {e} (an energy counter), then you may pay one or more {e}. if you do, each creature you control with power equal to the amount of {e} paid this way gains indestructible until end of turn.
 Ashuza's Breath	for each creature, choose a number from 0 to 2 at random. {this} deals that much damage to that creature.
 Bicycle Elemental	each card in your hand with the chosen word in its name, type line, and/or rules text has cycling {2}. ({2}, discard that card: draw a card.)
 Advancing the Spirit	you may pay {0} rather than pay the power-up cost of the first power-up ability you activate during each of your turns.
