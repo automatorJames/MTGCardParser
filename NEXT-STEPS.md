@@ -110,8 +110,13 @@ checks earn their cost before they run on everything.
 
 The aim is that the grammar reads as much as it reasonably can. Hand-written IR is the last resort.
 
-1. **Make order safe first.** Give the literals an order of their own below every general frame, sort the negative groups, and
-   mark the general glyphs whose order matters instead of leaving it to regex length. Without this every extension risks other cards.
+1. **Make order safe first, in two steps.**
+   - *Stop-gap:* a generated, checked-in file freezes today's order, so editing a glyph no longer moves it; a new glyph is inserted by
+     length and the diff shows where. Literals get a last tier of their own, and negative groups are sorted. That the reshuffled order
+     is what changed the five cards is the likely explanation, not a proven one; freezing the order tests it.
+   - *Permanent, before this phase ends:* the glyph source alone decides the order, and the file is deleted. A report lists every line that two
+     glyphs can read with different IR. Those are the places where order matters, and each is settled in the glyphs
+     themselves (a tighter pattern, or an explicit order).
 2. **Build a gap finder.** For a line that doesn't match, report how far the best glyph got and what it wanted next. Rank the
    gaps by how many lines each one blocks.
 3. **Make the noun phrases consistent,** so whatever can follow one kind of noun phrase can follow all of them.
@@ -122,26 +127,22 @@ The aim is that the grammar reads as much as it reasonably can. Hand-written IR 
    wrong: on Rebuild the City the grammar loses "vigilance and menace" from the copies.
 6. **Stop** when batches retire too few lines to be worth their risk. Then move what remains to C#.
 
-**What a card-specific entry looks like.** It needs no new system: a card-specific glyph is an ordinary glyph, and may have typed slots and an ordinary
-lowering rule. Sixteen already have a rule; none uses slots yet. For Goblin Artisans:
+**What a card-specific entry looks like.** Its IR is written in the glyph class itself, in one of two forms (names are illustrative):
 
 ```csharp
-// MTGGlyphs: only the odd words are literal, the rest is slots
-public class GoblinArtisansEffect : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["counter", Prop(Spell), "that isn't the target of an ability from another creature named", Prop(Named)];
-    public SpecificTarget Spell { get; set; }
-    public This Named { get; set; }
-}
+// A: reworded in English the grammar already reads, and lowered from that
+public override Ir Ir => Reads("…");
 
-// MTGRulesIR: the slots are lowered as everywhere else, the odd part is written by hand
-Rule<G.GoblinArtisansEffect>((g, ctx) => new CounterSpell(NotAlreadyTargetedByNamesake(LowerAs<Selector>(g.Spell, ctx))));
+// B: typed C#, the slots lowered as everywhere else
+public override Ir Ir => new CounterSpell(Lowered(Spell) with { … });
 ```
 
-(A sketch: the IR names are illustrative.) The surrounding sentence ("if you lose the flip, …") is still read by the general frames. An entry can cover a whole line when that is
-clearer, and then its rule returns the whole ability. So clause or line is a choice per card, not two systems. Because the slots
-are lowered normally, "it" and "that creature" are tied by the usual rules, which removes most of the risk of splitting a line.
-
+- Prefer A. There is no IR to write, and it gains from every later fix to the lowering. The `paraphrase` tool does this for overrides now; about 1 in 4 tries works.
+- The IR belongs to the whole glyph, not to pieces of its text, since one node often draws on words from several places. An odd fragment
+  that needs IR of its own becomes a small glyph in a slot.
+- An entry may cover a clause or a whole line.
+- `MTGGlyphs` can't see the IR types today. `MTGRulesIR/Model` moves into a project of its own that both reference, which the browser version
+  (`BOT-MODEL.md`) needs as well. Only `Vocabularies.cs` there appears to use the grammar.
 A test fails when a card-specific entry has become redundant, so the pile can't silently grow back.
 
 ## Phase 3: validate the rest
@@ -198,4 +199,5 @@ sees hidden cards.
 
 - 2026-12-22: the order above is agreed. The Scryfall rulings file may be used; it is at `%LocalAppData%/MTGDuel/assets/bulk/rulings.jsonl.gz`,
   keyed by `oracle_id`. Premodern is the likely first deck set for phase 5, the details left for later.
-- Open: whether card-specific entries should look as sketched in phase 2.
+- 2026-12-22: a frozen order file is a stop-gap only; the glyph source must come to decide the order by itself. Card-specific IR is
+  written in the glyph class, as a rewording or as typed C#. The overrides are worked gap by gap in a loop, after phases 0 and 1.
