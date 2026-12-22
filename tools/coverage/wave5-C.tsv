@@ -72,7 +72,6 @@ Rainbow Dash	sonic rainboom — {t}: if you're at least 100% cool, add {w}{u}{b}
 Alms Collector	if an opponent would draw two or more cards, instead you and that player each draw a card.
 Ranar the Ever-Watchful	the first card you foretell each turn costs {0} to foretell.
 Change of Plans	each of x target creatures you control connive. you may have any number of them phase out. (to have a creature connive, draw a card, then discard a card. if you discarded a nonland card, put a +1/+1 counter on that creature. treat phased-out permanents and anything attached to them as though they don't exist until their controller's next turn.)
-Espers to Magicite	exile each opponent's graveyard. when you do, choose up to one target creature card exiled this way. create a token that's a copy of that card, except it's an artifact and it loses all other card types.
 Bello, Bard of the Brambles	during your turn, each non-equipment artifact and non-aura enchantment you control with mana value 4 or greater is a 4/4 elemental creature in addition to its other types and has indestructible, haste, and "whenever this creature deals combat damage to a player, draw a card."
 Gemcutter Buccaneer	treasures you control are equipment in addition to their other types and have "equipped creature gets +2/+0," equip pirate {1}, and equip {3}.
 Ghouls' Night Out	for each player, choose a creature card in that player's graveyard. put those cards onto the battlefield under your control. they're black zombies in addition to their other colors and types and they gain decayed. (a creature with decayed can't block. when it attacks, sacrifice it at end of combat.)
@@ -96,22 +95,15 @@ Tarmogoyf Nest	enchanted land has "{1}{g}, {t}: create a tarmogoyf token." (it's
 Teferi's Reproach	choose target opponent. until that player's next turn, they gain protection from everything and their life total can't change. all nonland permanents they control phase out. (while they're phased out, they're treated as though they don't exist. they phase in before that player untaps during their next untap step.)
 The Hunger Tide Rises	iv — sacrifice any number of creatures. search your library and/or graveyard for a creature card with mana value less than or equal to the number of creatures sacrificed this way and put it onto the battlefield. if you search your library this way, shuffle.
 Open Communications	beam me up {2}{u} (you may cast this card from your graveyard for {2}{u} if you also return a creature you control to its owner's hand. then exile this spell.)
-Korvold, Gleeful Glutton	this spell costs {1} less to cast for each card type among permanents you've sacrificed this turn.
 Ignite the Future	exile the top three cards of your library. until the end of your next turn, you may play those cards. if this spell was cast from a graveyard, you may play cards this way without paying their mana costs.
 K'rrik, Son of Yawgmoth	for each {b} in a cost, you may pay 2 life rather than pay that mana.
 Sanctifier en-Vec	if a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.
-Druid of the Emerald Grove	9 or less | put those cards into your hand, then shuffle.
-Death by Dragons	each player other than target player creates a 5/5 red dragon creature token with flying.
 Rules Lawyer	state-based actions don't apply to you or other permanents you control. (you don't lose the game due to having 0 or less life or drawing from an empty library. your creatures aren't destroyed due to damage or deathtouch and aren't put into a graveyard due to having 0 or less toughness. your planeswalkers aren't put into a graveyard if they have 0 loyalty. you don't put a legendary permanent into a graveyard if you control two with the same name. counters aren't removed from your permanents due to game rules. permanents you control attached or combined illegally remain on the battlefield. for complete rules and regulations, see rule 704.)
 Become Anonymous	exile target nontoken creature you own and the top two cards of your library in a face-down pile, shuffle that pile, then cloak those cards. they enter tapped. (to cloak a card, put it onto the battlefield face down as a 2/2 creature with ward {2}. turn it face up any time for its mana cost if it's a creature card.)
 Demon of Fate's Design	once during each of your turns, you may cast an enchantment spell by paying life equal to its mana value rather than paying its mana cost.
-Sting, the Glinting Dagger	equipped creature has first strike as long as it's blocking or blocked by a goblin or orc.
 Captain America, First Avenger	throw ... — {3}, unattach an equipment from captain america: he deals damage equal to that equipment's mana value divided as you choose among one, two, or three targets.
 Kagha, Shadow Archdruid	once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn.
 Rootpath Purifier	lands you control and land cards in your library are basic.
-Blink	i, iii — choose target creature. its owner shuffles it into their library, then investigates. (they create a clue token.)
-Blink	ii, iv — create a 2/2 black alien angel artifact creature token with first strike, vigilance, and "whenever an opponent casts a creature spell, this token isn't a creature until end of turn."
-Verdant Command	• counter target loyalty ability of a planeswalker.
 Olórin's Searing Light	spell mastery — if there are two or more instant and/or sorcery cards in your graveyard, {this} deals damage to each opponent equal to the power of the creature they exiled.
 Sharkey, Tyrant of the Shire	sharkey has all activated abilities of lands your opponents control except mana abilities.
 Sharkey, Tyrant of the Shire	mana of any type can be spent to activate sharkey's abilities.
@@ -126,38 +118,28 @@ Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+
 Auton Soldier	you may have this creature enter as a copy of any creature on the battlefield, except it isn't legendary, is an artifact in addition to its other types, and has myriad. (whenever it attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. exile the tokens at end of combat.)
 Granny's Payback	you gain life equal to your age.
 The Master, Multiplied	triggered abilities you control can't cause you to sacrifice or exile creature tokens you control.
-Sakashima's Protege	you may have this creature enter as a copy of any permanent that entered this turn.
 Immortal Obligation	return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it. for as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.
 Sauron, Dino Devotee	• turn people into dinosaurs — put a saurian counter on another target creature. it's a green dinosaur with base power and toughness 5/5 for as long as it has a saurian counter on it.
 Rain of Riches	the first spell you cast each turn that mana from a treasure was spent to cast has cascade. (when you cast the spell, exile cards from the top of your library until you exile a nonland card that costs less. you may cast it without paying its mana cost. put the exiled cards on the bottom in a random order.)
 Comeuppance	prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. if damage from a creature source is prevented this way, {this} deals that much damage to that creature. if damage from a noncreature source is prevented this way, {this} deals that much damage to the source's controller.
-Diviner's Portent	roll a d20 and add the number of cards in your hand.
 Ian Malcolm, Chaotician	during each player's turn, that player may cast a spell from among the cards they don't own exiled with ian malcolm, and mana of any type can be spent to cast it.
 Disciple of Caelus Nin	permanents can't phase in.
-Candlekeep Inspiration	until end of turn, creatures you control have base power and toughness x/x, where x is the number of cards you own in exile and in your graveyard that are instant cards, are sorcery cards, and/or have an adventure.
-Oversimplify	exile all creatures. each player creates a 0/0 green and blue fractal creature token and puts a number of +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.
-Scourge of Nel Toth	you may cast this creature from your graveyard by paying {b}{b} and sacrificing two creatures rather than paying its mana cost.
 Strago and Relm	sketch and lore — {2}{r}, {t}: target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card. you may cast that card without paying its mana cost. if you cast a creature spell this way, it gains haste and "at the beginning of the end step, sacrifice this creature." activate only as a sorcery.
 Lion Umbra	enchant modified creature (equipment, auras its controller controls, and counters are modifications.)
 Synthetic Destiny	exile all creatures you control. at the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library.
 First Contact	mill four cards. you may put a permanent card from among them into your hand. if this spell is the first spell you've cast this game, you gain 2 life. (to mill four cards, put the top four cards of your library into your graveyard.)
-Isengard Unleashed	damage can't be prevented this turn. if a source you control would deal damage this turn to an opponent or a permanent an opponent controls, it deals triple that damage instead.
 Disorienting Choice	for each opponent, choose up to one target artifact or enchantment that player controls. for each permanent chosen this way, its controller may exile it. then if one or more of the chosen permanents are still on the battlefield, you search your library for up to that many land cards, put them onto the battlefield tapped, then shuffle.
-Ezuri's Predation	for each creature your opponents control, create a 4/4 green phyrexian beast creature token. each of those tokens fights a different one of those creatures.
 Vault 13: Dweller's Journey	iii — return two cards exiled with this saga to the battlefield under their owners' control and put the rest on the bottom of their owners' libraries.
 Banon, the Returners' Leader	pray — once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.
 Tale of Katara and Toph	creatures you control have "whenever this creature becomes tapped for the first time during each of your turns, put a +1/+1 counter on it."
 Wheel of Potential	each player may exile their hand and draw a number of cards equal to the amount of {e} paid this way. if seven or more {e} was paid this way, you may play cards you own exiled this way until the end of your next turn.
 Me, the Immortal	counters remain on me as it moves to any zone other than a player's hand or library.
-Gale's Redirection	exile target spell, then roll a d20 and add that spell's mana value.
 Bigger on the Inside	enchanted permanent has "{t}: target player adds two mana of any one color. the next spell they cast this turn has cascade." (when they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. they may cast it without paying its mana cost. they put the exiled cards on the bottom in a random order.)
 Call to the Void	each player secretly chooses a creature they control and a creature they don't control. then those choices are revealed. destroy each creature chosen this way.
-Sinister Waltz	choose three target creature cards in your graveyard. return two of them at random to the battlefield and put the other on the bottom of your library.
 Aminatou, Veil Piercer	each enchantment card in your hand has miracle. its miracle cost is equal to its mana cost reduced by {4}. (you may cast a card for its miracle cost when you draw it if it's the first card you drew this turn.)
 The War Games	i — each player creates three tapped 1/1 white warrior creature tokens. the tokens are goaded for as long as this saga remains on the battlefield.
 Magus Lucea Kane	psychic stimulus — {t}: add {c}{c}. when you next cast a spell with {x} in its mana cost or activate an ability with {x} in its activation cost this turn, copy that spell or ability. you may choose new targets for the copy. (a copy of a permanent spell becomes a token.)
 Dune Chanter	lands you control and land cards you own that aren't on the battlefield are deserts in addition to their other types.
-Sailors' Bane	this spell costs {1} less to cast for each card you own in exile and in your graveyard that's an instant card, a sorcery card, or a card that has an adventure.
 Hellish Rebuke	until end of turn, permanents your opponents control gain "when this permanent deals damage to the player who cast {this}, sacrifice this permanent. you lose 2 life."
 Sorcerous Squall	target opponent mills nine cards, then you may cast an instant or sorcery spell from that player's graveyard without paying its mana cost. if that spell would be put into a graveyard, exile it instead.
 Volo, Itinerant Scholar	choose a background

@@ -3432,7 +3432,8 @@ public sealed partial class Game
             .ToList();
         if (slots.Count == 0)
             return ctx;
-        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, ctx.X, about: ctx.TriggerSubject, amount: ctx.LastAmount);
+        // ("Choose up to one target creature card exiled this way": among what the step before named.)
+        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, ctx.X, about: ctx.TriggerSubject, amount: ctx.LastAmount, bound: ctx.Bindings?.ToImmutableDictionary());
         if (targets is null)
             return null;
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ctx.TargetsBySelector, ReferenceEqualityComparer.Instance);

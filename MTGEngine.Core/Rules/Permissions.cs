@@ -274,6 +274,10 @@ public sealed partial class Game
     /// <summary>The choice recorded on a permanent whose once-each-turn permission has been used: the turn it was used in.</summary>
     public const string PermissionUsed = "PermissionUsedTurn";
 
+    /// <summary>"By paying {b}{b} and sacrificing two creatures rather than paying its mana cost" (Scourge of Nel Toth): the mana, and what is paid with it.</summary>
+    static (PayMana Mana, Cost More) ManaAndMore(Cost cost) =>
+        cost is CompoundCost { Parts: [PayMana mana, var more] } && AdditionalFor(more) is { } paid ? (mana, paid) : default;
+
     /// <summary>"By paying 1 life in addition to their other costs", "by sacrificing a creature in addition to paying its other costs": the cost a permission adds; null for any other.</summary>
     public static Cost AdditionalFor(Cost cost) =>
         cost switch
@@ -380,6 +384,7 @@ public sealed partial class Game
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
         && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self)
+            || ManaAndMore(from.Using).Mana is not null && from.From?.Zone is nameof(Zone.Graveyard) && from.Plays.All(x => x.What is Self)
             || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Library) && from.Plays.All(x => x.What is ObjectSelector or Self)
             // "From among cards you own exiled with this creature by removing three counters … in addition to paying their other costs".
             || AdditionalFor(from.Using) is not null && from.From is null && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector))
@@ -567,11 +572,12 @@ public sealed partial class Game
                 if (!PermissionTimely(own, player))
                     continue;
                 // "You may cast this card from your graveyard by paying {w}{u}{b}{r}{g} rather than paying its mana cost."
-                var cost = own.Using is PayMana paying ? ManaCost.Parse(string.Concat(paying.Symbols)) : null;
+                var (withMore, more) = ManaAndMore(own.Using);
+                var cost = (own.Using as PayMana ?? withMore) is { } paying ? ManaCost.Parse(string.Concat(paying.Symbols)) : null;
                 // "You may cast this card from your graveyard by discarding a card in addition to paying its other costs."
                 // "If you cast this card this way and it would be put into your graveyard, exile it instead": the card's own rider.
                 var rider = obj.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Replacement>().Select(ReplacementRiders.SpellRiderOf).FirstOrDefault(x => x is not null);
-                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost, Extra: AdditionalFor(own.Using), Rider: rider), obj);
+                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost, Extra: more ?? AdditionalFor(own.Using), Rider: rider), obj);
                 break;
             }
     }

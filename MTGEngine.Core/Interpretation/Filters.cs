@@ -233,7 +233,10 @@ public static class Filters
     {
         if (_comparing > 2)
             return false;
-        _comparing++;
+        // A mana value is the card's own: no other "greatest" effect changes it, so none is judged again while the others'
+        // are measured (Favor of the Mighty: each creature measured every other three deep, and a dozen of them took minutes).
+        var deeper = extreme.Characteristic == "ManaValue" ? 3 : 1;
+        _comparing += deeper;
         try
         {
             var rest = filter with { With = filter.With.Where(x => x is not HasExtreme).ToList() };
@@ -246,7 +249,7 @@ public static class Filters
                 return true;
             return extreme.Which is "Least" or "Lowest" or "Smallest" ? mine <= values.Min() : mine >= values.Max();
         }
-        finally { _comparing--; }
+        finally { _comparing -= deeper; }
     }
 
     public static bool KindMatches(Term kind, GameObject obj, Characteristics traits, GameState state = null) =>

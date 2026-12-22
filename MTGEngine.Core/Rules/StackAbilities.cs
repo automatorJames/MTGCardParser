@@ -21,6 +21,9 @@ public sealed partial class Game
                 {
                     "ActivatedAbility" => item.Kind == StackKind.Activated,
                     "TriggeredAbility" => item.Kind == StackKind.Triggered,
+                    // "Counter target loyalty ability of a planeswalker" (Verdant Command).
+                    "LoyaltyAbility" => item is { Kind: StackKind.Activated, Source: { } walker, AbilityIndex: >= 0 } && (State.LastKnownOf(walker) is { } gone && State.Object(walker) is not { Zone: Zone.Battlefield } ? gone : State.Object(walker)) is { } holder
+                        && Characteristics.AbilitiesOf(State, holder).ElementAtOrDefault(item.AbilityIndex) is LoyaltyAbility,
                     _ => k.Contains("Ability"),
                 }))
                 continue;

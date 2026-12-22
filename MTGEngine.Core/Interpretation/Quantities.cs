@@ -653,6 +653,11 @@ public static class Quantities
                 return ctx.Game?.LastDice.Count(x => x % 2 != 0) ?? 0;
             case Special { Kind: "SixesRolled" }:
                 return ctx.Game?.LastDice.Count(x => x == 6) ?? 0;
+            // "Equal to the total power of creatures they controlled that were exiled this way" (Oversimplify).
+            case Special { Kind: "PowerExiledThisWayYouControlled" }:
+                return (ctx.Binds.GetValueOrDefault(Interpreter.ThisWayKey("ExiledThisWay")) ?? ctx.Affected ?? []).Where(x => x.IsObject)
+                    .Select(x => TotaledAsItWas(x.Object.Value, "Power", ctx.State)).Where(x => x is not null && x.Zone == Zone.Battlefield && x.Controller == ctx.Controller)
+                    .Sum(x => Characteristics.Of(ctx.State, x).Power);
             case Special { Kind: "OtherDieRoll" }:
                 return ctx.Game?.OtherDieRoll ?? 0;
             case Special { Kind: "CardTypesSharedWithExiled" }:
@@ -772,6 +777,14 @@ public static class Quantities
             // Converge: "the number of colors of mana spent to cast this spell".
             case DistinctCount { Aspect: "Color" or "Colors", Among: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }] } }:
                 return Evaluate(new ColorsSpentToCast(), ctx);
+            // "Each card type among permanents you've sacrificed this turn" (Korvold, Gleeful Glutton): each as it last was on the battlefield.
+            case DistinctCount { Aspect: "CardType" or "CardTypes", Among: ObjectSelector { Filter.With: [ActedOn { Action: "Sacrificed", Span: "ThisTurn" } gave] } }:
+            {
+                var givers = Resolver.Players(gave.By, ctx).ToHashSet();
+                return ctx.State.ThisTurnEventList.OfType<Sacrificed>().Where(x => givers.Contains(x.Player))
+                    .Select(x => ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)).Where(x => x is not null)
+                    .SelectMany(x => Characteristics.Of(ctx.State, x).Types).Distinct().Count();
+            }
             case DistinctCount distinct:
             {
                 var objects = Resolver.Objects(distinct.Among, ctx).Select(ctx.State.Object).Where(x => x is not null).ToList();
