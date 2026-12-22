@@ -120,6 +120,8 @@ public sealed partial class Lowerer
         });
 
         // Quantities: "the total power of creatures you control".
-        Rule<G.TotalOf>((g, ctx) => new TotalOf(LowerAs<Selector>(g.Group, ctx), g.Characteristic.ToString()));
+        // (The group's "other" is a word the glyph doesn't keep: "the total mana value of other permanents you control".)
+        Rule<G.TotalOf>((g, ctx) => new TotalOf(LowerAs<Selector>(g.Group, ctx) is ObjectSelector { Other: false } group && ctx.TextOf(g)?.Contains(" of other ") == true
+            ? group with { Other = true } : LowerAs<Selector>(g.Group, ctx), g.Characteristic.ToString()));
     }
 }

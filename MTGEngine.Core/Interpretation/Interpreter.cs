@@ -5527,6 +5527,11 @@ public static class Interpreter
         // cost is the payer, not the countering ability's controller.
         if (unless.Effect is CounterSpell { Objects: { } countered } && Resolver.Objects(countered, ctx).Select(x => ctx.State.Object(x)).FirstOrDefault(x => x is not null) is { } spell)
             return spell.Controller;
+        // "Each opponent loses 3 life unless that player sacrifices a permanent or discards a card": whoever would lose the life pays,
+        // though the action's "you" is only how its doer is written (Perforating Artist had its own controller pay).
+        if ((unless.Effect is Instead { Effect: var instead } ? instead : unless.Effect) is LoseLife { Player: { } loser and not PlayerSelector { Kind: PlayerKind.You } }
+            && Resolver.Players(loser, ctx) is [var losing])
+            return losing;
         // "Unless you discard two cards": the action names who does it.
         if (unless.Payment.Cost is ActionCost { Action: var action } && action.GetType().GetProperty("Player")?.GetValue(action) is Selector actor && Resolver.Players(actor, ctx) is [var doer, ..])
             return doer;
