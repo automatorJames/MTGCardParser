@@ -138,6 +138,8 @@ public sealed record SpeedChanged(PlayerId Player, int Speed, int Turn) : GameEv
 public sealed record ModesChosen(PlayerId Player, ImmutableList<int> Modes, ObjectId? Source = null) : GameEvent;
 public sealed record CastOptionsChosen(ObjectId Spell, ImmutableHashSet<string> Options, ManaPool Spent = null, ImmutableList<ManaOrigin> SpentFrom = null) : GameEvent;
 public sealed record SpellCopied(StackItem Item) : GameEvent;
+/// <summary>"Gain control of target spell": the spell is its new controller's on the stack, and enters or resolves under them.</summary>
+public sealed record SpellControlChanged(int StackId, PlayerId Player) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;
 /// <summary>A spell's effects rewritten on the stack: its text changed (Game.ChangeText).</summary>
 public sealed record StackEffectsChanged(int StackId, ImmutableList<Effect> Effects) : GameEvent;
@@ -780,6 +782,13 @@ public static class Reducer
 
             case TargetsChanged changed:
                 return state with { Stack = state.Stack.Select(x => x.Id == changed.StackId ? x with { Targets = changed.Targets, TargetCounts = changed.Counts ?? x.TargetCounts, TargetZoneChanges = Game.TargetZoneChangesIn(state, changed.Targets) } : x).ToImmutableList() };
+
+            case SpellControlChanged taken:
+                return state.Stack.FirstOrDefault(x => x.Id == taken.StackId) is not { } takenItem ? state : state with
+                {
+                    Stack = state.Stack.Replace(takenItem, takenItem with { Controller = taken.Player }),
+                    Objects = takenItem.Spell is { } takenSpell && state.Object(takenSpell) is { } onStack ? state.Objects.SetItem(takenSpell, onStack with { Controller = taken.Player }) : state.Objects,
+                };
 
             case StackEffectsChanged rewritten:
                 return state with { Stack = state.Stack.Select(x => x.Id == rewritten.StackId ? x with { Effects = rewritten.Effects } : x).ToImmutableList() };

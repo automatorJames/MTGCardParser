@@ -3,11 +3,8 @@ The Master, Formed Anew	you may have the master enter as a copy of a creature ca
 Sakashima of a Thousand Faces	you may have sakashima enter as a copy of another creature you control, except it has sakashima's other abilities.
 Strong, the Brutish Thespian	you gain life rather than lose life from radiation.
 Dynaheir, Invoker Adept	you may activate abilities of other creatures you control as though those creatures had haste.
-Invert Polarity	choose target spell, then flip a coin. if you win the flip, gain control of that spell and you may choose new targets for it. if you lose the flip, counter that spell.
 Jetfire, Ingenious Scientist // Jetfire, Air Guardian	remove one or more +1/+1 counters from among artifacts you control: target player adds that much {c}. this mana can't be spent to cast nonartifact spells. convert jetfire.
 The Fourteenth Doctor	you may have {this} enter as a copy of a doctor card in your graveyard that was put there from your library this turn. if you do, it gains haste until end of turn.
-Ultimate Magic: Meteor	{this} deals 7 damage to each creature. if this spell was cast from exile, for each opponent, choose an artifact or land that player controls. destroy the chosen permanents.
-Jailbreak	return target permanent card in an opponent's graveyard to the battlefield under their control. when that permanent enters, return up to one target permanent card with equal or lesser mana value from your graveyard to the battlefield.
 Nadu, Winged Wisdom	creatures you control have "whenever this creature becomes the target of a spell or ability, reveal the top card of your library. if it's a land card, put it onto the battlefield. otherwise, put it into your hand. this ability triggers only twice each turn."
 The Blue Spirit	you may cast the first creature spell you cast each turn as though it had flash.
 Elsha of the Infinite	you may cast noncreature spells from the top of your library. if you cast a spell this way, you may cast it as though it had flash.
@@ -32,14 +29,12 @@ Swift Reconfiguration	enchanted permanent is a vehicle artifact with crew 5 and 
 The Muckslinger Gang	each other creature you control gets +3/+3 as long as it's not attacking or blocking.
 The Muckslinger Gang	creature spells you control and creature cards you own in any zone other than the battlefield or the stack get +3/+3.
 Skullbriar, the Walking Grave	counters remain on skullbriar as it moves to any zone other than a player's hand or library.
-Aggressive Biomancy	create x tokens that are copies of target creature you control, except they have "when this token enters, it fights up to one target creature you don't control."
 Genku, Future Shaper	• 2/2 white fox with vigilance.
 Genku, Future Shaper	• 1/2 blue moonfolk with flying.
 Genku, Future Shaper	• 1/1 black rat with lifelink.
 The Five Doctors	search your library and/or graveyard for up to five doctor cards, reveal them, and put them into your hand. if you search your library this way, shuffle. if this spell was kicked, put those cards onto the battlefield instead of putting them into your hand.
 Whimsy	play x random fast effects.
 Bloatfly Swarm	if damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way.
-Truth or Consequences	secret council — each player secretly votes for {this}, then those votes are revealed. you draw cards equal to the number of truth votes. then choose an opponent at random. {this} deals 3 damage to that player for each consequences vote.
 Flesh Duplicate	you may have this creature enter as a copy of any creature on the battlefield, except it has vanishing 3 if that creature doesn't have vanishing. (a permanent with vanishing 3 enters with three time counters on it. at the beginning of your upkeep, remove a time counter from it. when the last is removed, sacrifice it.)
 The Caves of Androzani	ii, iii — for each non-saga permanent, choose a counter on it. you may put an additional counter of that kind on that permanent.
 Make an Example	each opponent separates the creatures they control into two piles. for each opponent, you choose one of their piles. each opponent sacrifices the creatures in their chosen pile. (piles can be empty.)
@@ -55,7 +50,6 @@ Weathered Sentinels	this creature can attack players who attacked you during the
 Hew the Entwood	sacrifice any number of lands. reveal the top x cards of your library, where x is the number of lands sacrificed this way. choose any number of artifact and/or land cards revealed this way. put all nonland cards chosen this way onto the battlefield, then put all land cards chosen this way onto the battlefield tapped, then put the rest on the bottom of your library in a random order.
 Lae'zel, Vlaakith's Champion	if you would put one or more counters on a creature or planeswalker you control or on yourself, put that many plus one of each of those kinds of counters on that permanent or player instead.
 Yurlok of Scorch Thrash	a player losing unspent mana causes that player to lose that much life.
-Seize the Spotlight	each opponent chooses fame or fortune. for each player who chose fame, gain control of a creature that player controls until end of turn. untap those creatures and they gain haste until end of turn. for each player who chose fortune, you draw a card and create a treasure token.
 Omo, Queen of Vesuva	each land with an everything counter on it is every land type in addition to its other types.
 Lifestream's Blessing	draw x cards, where x is the greatest power among creatures you controlled as you cast this spell. if this spell was cast from exile, you gain twice x life.
 Ensnared by the Mara	each opponent faces a villainous choice — they exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost, or that player exiles the top four cards of their library and {this} deals damage equal to the total mana value of those exiled cards to that player.
@@ -63,9 +57,7 @@ Convention Maro	— as you create your deck, choose an [a] and a [b] —
 Everdream	splice onto instant or sorcery {2}{u} (as you cast an instant or sorcery spell, you may reveal this card from your hand and pay its splice cost. if you do, add this card's effects to that spell.)
 Forge Anew	you may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
 Thundermane Dragon	you may cast creature spells with power 4 or greater from the top of your library. if you cast a creature spell this way, it gains haste until end of turn.
-Mob Verdict	secret council — each player secretly votes for another player, then those votes are revealed. for each vote an opponent received, {this} deals 2 damage to that player and each creature that player controls. for each vote you received, draw a card.
 Carth the Lion	planeswalkers' loyalty abilities you activate cost an additional [+1] to activate.
-Saw in Half	destroy target creature. if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness. round up each time.
 Revival Experiment	for each permanent type, return up to one card of that type from your graveyard to the battlefield. you lose 3 life for each card returned this way. exile {this}.
 Cramped Vents // Access Maze	once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost.
 Rainbow Dash	sonic rainboom — {t}: if you're at least 100% cool, add {w}{u}{b}{r}{g}, draw a card, and reset your coolness.
@@ -74,7 +66,6 @@ Ranar the Ever-Watchful	the first card you foretell each turn costs {0} to foret
 Change of Plans	each of x target creatures you control connive. you may have any number of them phase out. (to have a creature connive, draw a card, then discard a card. if you discarded a nonland card, put a +1/+1 counter on that creature. treat phased-out permanents and anything attached to them as though they don't exist until their controller's next turn.)
 Bello, Bard of the Brambles	during your turn, each non-equipment artifact and non-aura enchantment you control with mana value 4 or greater is a 4/4 elemental creature in addition to its other types and has indestructible, haste, and "whenever this creature deals combat damage to a player, draw a card."
 Gemcutter Buccaneer	treasures you control are equipment in addition to their other types and have "equipped creature gets +2/+0," equip pirate {1}, and equip {3}.
-Ghouls' Night Out	for each player, choose a creature card in that player's graveyard. put those cards onto the battlefield under your control. they're black zombies in addition to their other colors and types and they gain decayed. (a creature with decayed can't block. when it attacks, sacrifice it at end of combat.)
 Flash Photography	you may cast this spell as though it had flash if it targets a permanent you control.
 Earl of Squirrel	squirrellink (damage dealt by this creature also causes you to create that many 1/1 green squirrel creature tokens.)
 Eye of Ojer Taq // Apex Observatory	craft with two that share a card type {6} ({6}, exile this artifact, exile the two from among other permanents you control and/or cards from your graveyard: return this card transformed under its owner's control. craft only as a sorcery.)
@@ -83,7 +74,6 @@ Idris, Soul of the TARDIS	idris has all activated and triggered abilities of the
 Coram, the Undertaker	during each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.
 The First Tyrannic War	i — you may put a creature card from your hand onto the battlefield. if its mana cost contains {x}, it enters with a number of +1/+1 counters on it equal to the number of lands you control.
 Nethergoyf	escape—{2}{b}, exile any number of other cards from your graveyard with four or more card types among them. (you may cast this card from your graveyard for its escape cost.)
-Teferi's Protection	until your next turn, your life total can't change and you gain protection from everything. all permanents you control phase out. (while they're phased out, they're treated as though they don't exist. they phase in before you untap during your untap step.)
 Stick Together	each player chooses a party from among creatures they control, then sacrifices the rest. (to choose a party, choose up to one each of cleric, rogue, warrior, and wizard.)
 Eye of Duskmantle	you may play lands and cast spells from among cards in your graveyard you've surveilled this turn. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost.
 Vault 112: Sadistic Simulation	iii — pay any amount of {e}. if you paid one or more {e} this way, shuffle your library, then exile that many cards from the top. you may play one of those cards without paying its mana cost.
@@ -91,9 +81,7 @@ Psychic Paper	equipped creature has ward {1}, it can't be blocked, and its name 
 Dan Lewis	noncreature, non-equipment artifacts you control are equipment in addition to their other types and have "equipped creature gets +1/+0" and equip {1}.
 Obsidian Charmaw	this spell costs {1} less to cast for each land your opponents control that could produce {c}.
 Tetsuo, Imperial Champion	• you may cast an instant or sorcery spell from your hand with mana value less than or equal to the greatest mana value among equipment attached to tetsuo without paying its mana cost.
-Tarmogoyf Nest	enchanted land has "{1}{g}, {t}: create a tarmogoyf token." (it's a {1}{g} lhurgoyf creature with "tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.")
 Teferi's Reproach	choose target opponent. until that player's next turn, they gain protection from everything and their life total can't change. all nonland permanents they control phase out. (while they're phased out, they're treated as though they don't exist. they phase in before that player untaps during their next untap step.)
-The Hunger Tide Rises	iv — sacrifice any number of creatures. search your library and/or graveyard for a creature card with mana value less than or equal to the number of creatures sacrificed this way and put it onto the battlefield. if you search your library this way, shuffle.
 Open Communications	beam me up {2}{u} (you may cast this card from your graveyard for {2}{u} if you also return a creature you control to its owner's hand. then exile this spell.)
 Ignite the Future	exile the top three cards of your library. until the end of your next turn, you may play those cards. if this spell was cast from a graveyard, you may play cards this way without paying their mana costs.
 K'rrik, Son of Yawgmoth	for each {b} in a cost, you may pay 2 life rather than pay that mana.
@@ -111,7 +99,6 @@ Paleontologist's Pick-Axe // Dinosaur Headdress	craft with one or more creatures
 Paleontologist's Pick-Axe // Dinosaur Headdress	equipped creature is a copy of the last chosen card.
 Frenzied Saddlebrute	all creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.
 Chef's Kiss	gain control of target spell that targets only a single permanent or player. copy it, then reselect the targets at random for the spell and the copy. the new targets can't be you or a permanent you control.
-Manifold Insights	reveal the top ten cards of your library. starting with the next opponent in turn order, each opponent chooses a different nonland card from among them. put the chosen cards into your hand and the rest on the bottom of your library in a random order.
 Spy Kit	equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name.
 Sigurd, Jarl of Ravensthorpe	boast — {1}: put a lore counter on target saga you control or remove one from it. (activate only if this creature attacked this turn and only once each turn.)
 Zabaz, the Glimmerwasp	if a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one +1/+1 counters are put on it instead.

@@ -1956,7 +1956,7 @@ public static class Interpreter
                 if (ExchangeGroups(exchange, ctx) is { } exchanged)
                     return exchanged;
                 var objects = exchange.Objects.SelectMany(x => x is Self ? (ctx.Source is { } self ? [self] : []) : Resolver.Objects(x, ctx))
-                    .Select(x => game.State.Object(x)).Where(x => x is { Zone: Zone.Battlefield }).Distinct().ToList();
+                    .Select(x => game.State.Object(x)).Where(x => x is { Zone: Zone.Battlefield or Zone.Stack }).Distinct().ToList();
                 if (objects is not [var first, var second] || first.Controller == second.Controller)
                     return ctx;
                 game.GainControl([first.Id], second.Controller, null, ctx);

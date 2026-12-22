@@ -47,6 +47,10 @@ public sealed partial class Game
                 expires = until;
                 break;
         }
+        // "Gain control of target spell" (Aethersnatch, Commandeer): for good, as nothing takes a spell for a time.
+        foreach (var id in objects.ToList())
+            if (State.Stack.FirstOrDefault(x => x.Spell == id) is { } item && State.Object(id) is { Zone: Zone.Stack } && item.Controller != player)
+                Emit(new SpellControlChanged(item.Id, player));
         foreach (var id in objects)
             if (State.Object(id) is { Zone: Zone.Battlefield } obj && !(player != obj.Controller && Characteristics.Of(State, obj).Cant("BeGainedControlOfByOpponents")))
                 Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, obj.ZoneChangeCount, player, obj.Controller, expires, holds, ctx.Source, ctx.Controller, WhileAttachedBy: attachedBy)));
