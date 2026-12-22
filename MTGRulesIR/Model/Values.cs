@@ -195,7 +195,16 @@ public sealed record AttackingItsOwner(Selector Object) : Condition;
 public sealed record VoteWon(string Option, bool OrTied = false) : Condition;
 
 /// <summary>Whether a choice was made while casting: "the gift was promised", "evidence was collected".</summary>
-public sealed record ChoiceMade(string Choice) : Condition;
+public sealed record ChoiceMade(string Choice, Selector Player = null) : Condition;
+
+/// <summary>"That it didn't attack during your last combat", negated: it attacked in the combat before this one of its controller's.</summary>
+public sealed record AttackedLastCombat(Selector Object) : Condition;
+
+/// <summary>"If that creature had to attack this combat": a rule or effect requires it to.</summary>
+public sealed record HadToAttack(Selector Object) : Condition;
+
+/// <summary>"The top card of your library is the chosen kind", of "choose land or nonland".</summary>
+public sealed record TopCardIsChosenKind() : Condition;
 
 /// <summary>Whether it is a player's phase or turn: "it's your turn", "it's not an opponent's turn".</summary>
 /// <param name="First">"If it's the first combat phase of the turn", "the first upkeep each turn": the first such phase or step of the turn.</param>

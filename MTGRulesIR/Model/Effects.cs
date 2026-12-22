@@ -178,6 +178,11 @@ public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effe
 
 /// <summary>"As this permanent transforms into Curse of Leeches, attach it to a player."</summary>
 public sealed record AttachToPlayerAsTransforms() : Effect;
+/// <summary>
+/// What a permanent played or cast under this one's "once during each of your turns, you may play …" gains: "if you do, it gains 'if this
+/// permanent would leave the battlefield, exile it instead of putting it anywhere else'". It keeps it, whatever becomes of this one.
+/// </summary>
+public sealed record PlayedThisWayGains(Ability Ability) : Effect;
 /// <summary>"As this creature transforms into Olag, it becomes a copy of …": done as the permanent turns to the face that has it.</summary>
 public sealed record AsThisTransforms(Effect Effect) : Effect;
 /// <summary>"Casualty x. the copy isn't legendary and has starting loyalty x": what the copy casualty makes of this spell is, beside a copy.</summary>

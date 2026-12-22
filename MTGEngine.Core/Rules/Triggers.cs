@@ -472,7 +472,7 @@ public static class Triggers
 
     static ImmutableList<TargetRef> TargetsOf(GameEvent evt) => ItemOf(evt)?.Targets ?? [];
 
-    public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell", "Ability", "BackupAbility"];
+    public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell", "Ability", "ActivatedAbility", "BackupAbility"];
 
     /// <summary>Whether what's targeting is what "becomes the target of …" names: any spell or ability, a spell, an instant or sorcery spell, an aura spell, one an opponent controls.</summary>
     /// <summary>"When a spell or ability an opponent controls causes you to discard this card": a discard made by someone's effect, that someone fitting the trigger's "by".</summary>
@@ -501,6 +501,7 @@ public static class Triggers
             "InstantOrSorcerySpell" => spell is not null && (spell.Card.IsInstant || spell.Card.IsSorcery),
             "AuraSpell" => spell is not null && spell.Card.IsAura,
             "Ability" => item.Kind != StackKind.Spell,
+            "ActivatedAbility" => item.Kind == StackKind.Activated,
             // "Becomes the target of a backup ability": the backup keyword's trigger (KeywordAbilities, its "#backup" target).
             "BackupAbility" => item.Kind != StackKind.Spell && item.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is ObjectSelector { Binding: "#backup" }),
             _ => false,
@@ -1464,6 +1465,12 @@ public static class Triggers
                     Subject(trigger, dealer, source, after, before) is { Fires: true } m ? m with { Subject = combat.Target, Bound = dealer, Amount = combat.Amount } : null,
                 "DealsCombatDamageToACreature" when evt is DamageDealt { Combat: true, Source: { } dealer5 } combat5 && Recipient("DealsDamageToACreature", combat5, source, after) =>
                     Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target, Bound = dealer5, Amount = combat5.Amount } : null,
+                // "Whenever this creature deals combat damage to a creature, if that creature was dealt excess damage": that excess, as "that much".
+                "DealsExcessCombatDamageToACreature" when evt is DamageDealt { Combat: true, Target.IsObject: true, Source: { } overkiller } overkill
+                    && Recipient("DealsDamageToACreature", overkill, source, after) && ExcessOf(overkill, before) is > 0 and var beyond =>
+                    Subject(trigger, overkiller, source, after, before) is { Fires: true } m6 ? m6 with { Subject = overkill.Target, Bound = overkiller, Amount = beyond } : null,
+                // "Once each turn, you may play … When you do, …": this permanent's own permission used (Permissions.PermissionUsed).
+                "PlayPermissionUsed" when evt is ChoiceRecorded { Kind: Game.PermissionUsed } usedNow => Subject(trigger, usedNow.Object, source, after, before),
                 "LeaveYourGraveyard" or "LeavesYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } left && before.Object(left.Object)?.Owner == source.Controller =>
                     Subject(trigger, left.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoYourHandFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Hand } raisedUp && after.Object(raisedUp.Object)?.Owner == source.Controller =>

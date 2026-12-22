@@ -540,6 +540,15 @@ public sealed partial class Game
         return traits.Cant("MustAttack") || rules.Any(x => x.Action == MustAttackRule) ? default(TargetRef) : null;
     }
 
+    /// <summary>"If that creature had to attack this combat": something requires it to attack, whatever it attacks.</summary>
+    internal static bool HadToAttack(GameState state, ObjectId id) =>
+        (state.Object(id) ?? state.LastKnownOf(id)) is { } creature && Characteristics.Of(state, creature) is var traits
+        && (traits.Cant("MustAttack") || traits.Rules.Any(r => r.Cant == MustAttackController && r.Controller != creature.Controller || r.Cant == MustAttackSource && state.Object(r.Source) is { Zone: Zone.Battlefield })
+            || state.LifeGainBanList.Any(x => x.Players.Contains(creature.Controller) && x.Action?.StartsWith(MustAttackRule, StringComparison.Ordinal) == true));
+
+    /// <summary>Whether <paramref name="id"/> attacked in the last combat of its controller's before this one.</summary>
+    internal bool AttackedLastCombat(ObjectId id) => _attackedBefore.Contains(id);
+
     /// <summary>Whether a condition reads the attackers declared this combat ("unless at least two other creatures attack").</summary>
     /// <summary>
     /// The combat limits on a permanent as the game stands, for a screen to mark on it: "Attack" or "Block" when it can't (a

@@ -972,6 +972,11 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>Whether <paramref name="player"/> has creatures to tap for the teamwork of <paramref name="card"/>.</summary>
+    bool TeamworkOpen(CardDefinition card, PlayerId player) =>
+        KeywordAmount(card, "Teamwork") is { } power
+        && State.Battlefield.Where(x => x.Controller == player && !x.Tapped).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Sum(x => x.Power) >= power;
+
     /// <summary>
     /// Teamwork N, decided as the spell is cast: the caster may tap creatures they control with total power N or more, chosen
     /// one at a time (the strongest offered first) until there's enough, recorded as "Teamwork".
@@ -981,7 +986,10 @@ public sealed partial class Game
         if (KeywordAmount(card, "Teamwork") is not { } power)
             return;
         var untapped = State.Battlefield.Where(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x).IsCreature).OrderByDescending(x => Characteristics.Of(State, x).Power).ToList();
-        if (untapped.Sum(x => Characteristics.Of(State, x).Power) < power || !Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes)
+        // (Cast when only a teamwork spell could be, it is one.)
+        var needed = !SorceryTimingNow(player) && !card.IsInstant && !card.Keywords.Contains("Flash")
+            && card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self }, While: WasCastWith { How: "Teamwork" } });
+        if (!TeamworkOpen(card, player) || !needed && !Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes)
             return;
         var total = 0;
         while (total < power && untapped.Count > 0)

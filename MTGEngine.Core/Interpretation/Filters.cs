@@ -924,6 +924,11 @@ public static class Filters
                 var dealers = dealtBy.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(dealtBy.To, ctx) : [];
                 return state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id && x.Source is { } dealer && dealers.Contains(dealer));
             }
+            // (How the target is asked for, not what it is: Game.ChooseTargets.)
+            case WhereThereIsOne:
+                return true;
+            case NotAmong others when ctx is not null:
+                return !Resolver.Objects(others.Of, ctx).Contains(obj.Id);
             case Related { Relation: Relation.Among } related when ctx is not null:
                 return Resolver.Objects(related.To, ctx).Contains(obj.Id);
             // "To activate those abilities" (the ones this creature has gained, Drana and Linvala): the source itself, with or without an effect's context.

@@ -148,6 +148,12 @@ public enum Relation
     SplicedOnto,
 }
 
+/// <summary>A target asked for only where there is one to choose, and then not left out: "for each graveyard with an instant card in it, exile target instant card from that graveyard".</summary>
+public sealed record WhereThereIsOne() : Predicate;
+
+/// <summary>Objects other than those: "only the chosen creatures can attack", said of the rest.</summary>
+public sealed record NotAmong(Selector Of) : Predicate;
+
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>
 public sealed record Related(Relation Relation, Selector To) : Predicate;
 

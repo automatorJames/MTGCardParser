@@ -238,6 +238,8 @@ public static class KeywordActions
                         if (candidates.Count == 0)
                             break;
                         var picked = game.Decide(new ChooseTargets(ctx.Controller, ProliferatePrompt, candidates, 0, candidates.Count, ctx.Source)).Targets ?? [];
+                        // "Permanents you control that had a counter put on them this way."
+                        ctx = ctx with { Affected = [.. candidates.Where(picked.Contains)] };
                         foreach (var pick in candidates.Where(picked.Contains))
                         {
                             if (pick.Object is { } id && game.State.Object(id) is { Zone: Zone.Battlefield } obj)

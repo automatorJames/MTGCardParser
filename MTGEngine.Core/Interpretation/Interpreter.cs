@@ -10,6 +10,9 @@ public static class Interpreter
     /// <summary>What a die showing its highest number is reported under, for "whenever you roll a die's highest natural result".</summary>
     public const string HighestNaturalResult = "Highest natural result";
 
+    /// <summary>What a player's own choice among options is recorded under, where each player makes one.</summary>
+    public static string OptionOf(PlayerId player) => $"Option:{player.Value}";
+
     /// <summary>
     /// Runs steps in order, and runs them all again for each "repeat this process" they ask for (at most fifty passes). Only
     /// the outermost run repeats: a repeat inside a nested sequence means the whole process.
@@ -2395,6 +2398,19 @@ public static class Interpreter
 
             case ChooseEffect choose:
                 return Choose(choose, ctx);
+
+            // "Each player chooses war or peace": kept for each of them.
+            case ChooseOption { Options.Count: > 0, Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer } } eachOption when ctx.Source is { } remembering:
+            {
+                foreach (var player in state.TurnOrderFrom(state.ActivePlayer).ToList())
+                {
+                    var index = game.Decide(new ChooseOne(player, "Choose one", eachOption.Options.Select(x => x.Value).ToImmutableList())).Index;
+                    var option = eachOption.Options[Math.Clamp(index, 0, eachOption.Options.Count - 1)].Value;
+                    game.Emit(new ChoiceMade(player, "Option", option));
+                    game.Emit(new ChoiceRecorded(remembering, OptionOf(player), option));
+                }
+                return ctx;
+            }
 
             case ChooseOption { Options.Count: > 0 } optioned:
             {
@@ -5371,7 +5387,7 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "EndStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } when you is { } mine && (state.ActivePlayer != mine || state.Step >= Step.End) => UntilEndOfNextTurnOf(mine),
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
-            UntilPhase { Phase.Phase: "EndOfCombatStep" } => state.Turn,
+            UntilPhase { Phase.Phase: "EndOfCombatStep" or "EndOfNextCombat" } => state.Turn,
             // "Until your next turn", "until your next upkeep": until that player's next turn begins, whenever that is (an
             // opponent's turn or two between, or an extra turn of theirs first), which ends it (Game.PlayTurn).
             UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
@@ -6133,6 +6149,8 @@ public static class Interpreter
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
+            // "Only the chosen creatures can attack during that combat phase": the next to begin, or this one.
+            UntilPhase { Phase.Phase: "EndOfNextCombat" } => temporary with { While = new DuringCombatNumber(Game.CombatsBegun(ctx.State) + (Game.IsCombatStep(ctx.State.Step) ? 0 : 1)), WhileSource = ctx.Source, WhileController = ctx.Controller },
             // "Until end of combat": in force while the turn is in its combat steps, and gone with the turn.
             UntilPhase { Phase.Phase: "EndOfCombatStep" } => temporary with { While = new DuringCombat(), WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,

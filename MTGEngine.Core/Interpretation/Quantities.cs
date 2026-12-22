@@ -1473,6 +1473,21 @@ public static class Conditions
                 return objects.Count == 0 ? (inZone.Object is Reference ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone)
                     && objects.All(x => x.Zone == zone && (inZone.Place.State != "Suspended" || Game.IsSuspended(state, x)));
             }
+            case DuringCombatNumber { Number: var numbered }:
+                return Game.IsCombatStep(state.Step) && Game.CombatsBegun(state) == numbered;
+            case AttackedLastCombat before:
+                return ctx.Game is null ? null : Resolver.Objects(before.Object, ctx).Any(ctx.Game.AttackedLastCombat);
+            case HadToAttack forced:
+                return Resolver.Objects(forced.Object, ctx).Any(x => Game.HadToAttack(state, x));
+            case TopCardIsChosenKind:
+            {
+                if (ctx.Source is not { } choosing || state.Player(ctx.Controller).Library is not [var top, ..] || state.Object(choosing)?.Choices is not { } kinds)
+                    return false;
+                return state.Object(top).Card.IsLand ? kinds.ContainsValue("land") : kinds.ContainsValue("nonland");
+            }
+            // "Players who chose war": each player's own choice, made as the source entered (ChooseOption).
+            case MTGRulesIR.Model.ChoiceMade { Player: { } sided } side:
+                return ctx.Source is { } sides && state.Object(sides) is { } recorded && Resolver.Players(sided, ctx).Any(p => recorded.Choices?.GetValueOrDefault(Interpreter.OptionOf(p)) == side.Choice);
             case DuringCombat:
                 return Game.IsCombatStep(state.Step);
             // "If it's the first combat phase of the turn": a combat step, with no combat begun before this one.

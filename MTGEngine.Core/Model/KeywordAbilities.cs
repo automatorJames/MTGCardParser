@@ -34,6 +34,9 @@ public sealed record NinjutsuEnter : Effect;
 /// <summary>While the turn is in its combat steps: what "until end of combat" lasts for.</summary>
 public sealed record DuringCombat : Condition;
 
+/// <summary>The turn is in its combat of that number, counted from one ("only the chosen creatures can attack during that combat phase").</summary>
+public sealed record DuringCombatNumber(int Number) : Condition;
+
 public sealed record HauntCreature(Selector Target) : Effect
 {
     /// <summary>"Exile it haunting target creature."</summary>

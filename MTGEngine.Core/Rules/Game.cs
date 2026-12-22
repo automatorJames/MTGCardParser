@@ -313,6 +313,9 @@ public sealed partial class Game
     readonly Dictionary<ObjectId, int> _timesMutated = [];
     readonly List<(ObjectId Source, int Mode, int Turn)> _modesSpent = [];
     readonly HashSet<(PlayerId Player, string Kind)> _floatingManaKinds = [];
+    // The creatures that attacked in each player's combat now or last begun, and in the one before it (AttackedLastCombat).
+    readonly HashSet<ObjectId> _attackedBefore = [];
+    readonly HashSet<ObjectId> _attackedNow = [];
 
     void Remember(GameEvent evt)
     {
@@ -323,7 +326,17 @@ public sealed partial class Game
                 break;
             case StepBegan began:
                 _stepsBegun.Add(began.Step);
+                if (began.Step == Step.BeginCombat)
+                {
+                    bool TheirsNow(ObjectId x) => State.Object(x)?.Controller == State.ActivePlayer;
+                    _attackedBefore.RemoveWhere(TheirsNow);
+                    _attackedBefore.UnionWith(_attackedNow.Where(TheirsNow));
+                    _attackedNow.RemoveWhere(TheirsNow);
+                }
                 _floatingManaKinds.Clear();
+                break;
+            case AttackersDeclared attacked:
+                _attackedNow.UnionWith(attacked.Attackers);
                 break;
             case Mutated mutated:
                 _timesMutated[mutated.Object] = _timesMutated.GetValueOrDefault(mutated.Object) + 1;
@@ -334,6 +347,8 @@ public sealed partial class Game
                 break;
             case ZoneMoved { To: Zone.Battlefield } entered:
                 _modesSpent.RemoveAll(x => x.Source == entered.Object);
+                _attackedBefore.Remove(entered.Object);
+                _attackedNow.Remove(entered.Object);
                 break;
             // Mana from a kind of permanent ("if mana from a treasure was spent to cast it"): what a player's floating mana came from.
             case ManaAbilityActivated activated when (State.Object(activated.Source) ?? State.LastKnownOf(activated.Source)) is { } source:
@@ -1320,7 +1335,9 @@ public sealed partial class Game
                 || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, x.Controller, x.Source)))
         // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the card's own rule, under its condition.
         || card.Card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null }, While: { } condition }
-            && Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true);
+            && (Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true
+                // "If it's cast using teamwork": where it could be (PlanTeamwork then sees that it is).
+                || condition is WasCastWith { How: "Teamwork" } && TeamworkOpen(card.Card, player)));
 
     /// <summary>
     /// "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning): a permission
@@ -2375,11 +2392,15 @@ public sealed partial class Game
                         var holders = filter.With?.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.AbilityOf)?.To;
                         bool Held(ObjectId? id) => id is { } known && (State.Object(known) ?? State.LastKnownOf(known)) is { } was && was.Controller == activating
                             && (holders is not ObjectSelector { Filter: { } held } || Filters.Matches(State, held with { Zone = null }, was with { Zone = Zone.Battlefield }, holder.Controller, holder.Id));
+                        var aimedAt = (filter.With?.OfType<Targeting>().FirstOrDefault()?.Target as ObjectSelector)?.Filter;
                         if (State.ThisTurnEventList.Any(e => e switch
                             {
-                                AbilityActivated done => done.Item.Controller == activating && Held(done.Item.Source),
-                                ManaAbilityActivated mana => Held(mana.Source),
-                                TappedForMana tapped => Held(tapped.Object),
+                                AbilityActivated done => done.Item.Controller == activating && Held(done.Item.Source)
+                                    // "The first activated ability … that targets a creature you control": only such ones count.
+                                    && (aimedAt is null || (done.Item.Targets ?? []).Any(x => x.IsObject && (State.Object(x.Object.Value) ?? State.LastKnownOf(x.Object.Value)) is { } hit
+                                        && Filters.Matches(State, aimedAt with { Zone = null }, hit, holder.Controller, holder.Id))),
+                                ManaAbilityActivated mana => aimedAt is null && Held(mana.Source),
+                                TappedForMana tapped => aimedAt is null && Held(tapped.Object),
                                 _ => false,
                             }))
                             continue;
@@ -2391,7 +2412,10 @@ public sealed partial class Game
                             // "Activated abilities of creatures you control".
                             Related { Relation: Relation.AbilityOf } of => of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id),
                             // "That target this creature": known once targets are chosen; before that a reduction isn't counted on, and an increase is.
-                            Targeting aimed when targets is null => modification.Change != "Less",
+                            // (Counted on where some target there is would earn it; the cost is judged again with the target chosen.)
+                            Targeting aimed when targets is null => modification.Change != "Less" || effect is not null && TargetSlots.Of([effect]).FirstOrDefault() is { } aimSlot
+                                && TargetSlots.Candidates(aimSlot, this, activator ?? source.Controller, source.Id).Any(x => x.IsObject && State.Object(x.Object.Value) is { } could
+                                    && (aimed.Target is Self ? could.Id == holder.Id : aimed.Target is ObjectSelector wanted && Filters.Matches(State, wanted.Filter, could, holder.Controller, holder.Id, ctx: ctx))),
                             Targeting { Target: Self } => targets.Any(x => x.IsObject && x.Object == holder.Id),
                             Targeting { Target: ObjectSelector at } => targets.Any(x => x.IsObject && State.Object(x.Object.Value) is { } hit && Filters.Matches(State, at.Filter, hit, holder.Controller, holder.Id, ctx: ctx)),
                             _ => false,
@@ -2888,7 +2912,10 @@ public sealed partial class Game
                 MoveToZone(land.Card, Zone.Battlefield, player, tapped: landPermission?.LandsEnterTapped == true);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
                 if (landOnce is { } usedBy)
+                {
                     Emit(new ChoiceRecorded(usedBy, landPermission.OnceForLands ? LandPermissionUsed : PermissionUsed, State.Turn.ToString()));
+                    GainAsPlayed(usedBy, land.Card, player);
+                }
                 if (landOneOf is { } landRevoking)
                     Emit(new PermissionRevoked(landRevoking));
                 return;
@@ -2916,7 +2943,10 @@ public sealed partial class Game
                 if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new PermissionRevoked(revoking));
                 if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
+                {
                     Emit(new ChoiceRecorded(used, PermissionUsed, State.Turn.ToString()));
+                    GainAsPlayed(used, cast.Card, player);
+                }
                 RideSpell(cast.Card, player, spellRider, null);
                 return;
             }
@@ -2933,6 +2963,16 @@ public sealed partial class Game
                 Activate(activate.Source, activate.Index, player);
                 return;
         }
+    }
+
+    /// <summary>"If you do, it gains '…'": what <paramref name="granter"/> gives a permanent played under its permission (PlayedThisWayGains).</summary>
+    void GainAsPlayed(ObjectId granter, ObjectId played, PlayerId player)
+    {
+        if (State.Object(granter) is not { } giver)
+            return;
+        foreach (var gains in giver.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<PlayedThisWayGains>())
+            Interpreter.Execute(new GrantAbility(new PinnedTargets([TargetRef.Of(played)]), gains.Ability),
+                new EffectContext(this, player, granter, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
     }
 
     void Activate(ObjectId source, int index, PlayerId player)
@@ -3431,6 +3471,9 @@ public sealed partial class Game
             // "Two target creatures controlled by the same opponent": none of the chooser's own.
             if (shared == "SameOpponent")
                 candidates = candidates.Where(c => c.IsObject && State.Object(c.Object.Value)?.Controller != judge).ToImmutableList();
+            // "For each graveyard with an instant or sorcery card in it, exile target …": there is one, so it is chosen.
+            if (slot.UpTo && candidates.Count > 0 && slot.Selector is ObjectSelector { Filter.With: { } asked } && asked.Any(p => p is WhereThereIsOne))
+                slot = slot with { UpTo = false };
             var max = Math.Min(slot.Count, candidates.Count);
             // "Two target creatures" is two: with fewer there is no legal choice ("one or two" and "any number" say so themselves).
             var exactly = !slot.UpTo && slot.Selector is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Count: Fixed { Value: > 1 } } ? slot.Count : 0;
@@ -4760,7 +4803,11 @@ public sealed partial class Game
         // An intervening "if" that doesn't hold: it doesn't trigger (rule 603.4), so it isn't offered to be ordered either
         // (Stormchaser's Talent's level 3 trigger was listed at level 1).
         triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
-            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0)) != true);
+            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), Bindings: BoundIn(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0)) != true);
+
+        // "Whenever a creature deals combat damage to an opponent, if that creature …": what the subject's binding names, as the effect will read it.
+        static Dictionary<string, ImmutableList<TargetRef>> BoundIn(PendingTrigger trigger) =>
+            trigger.Bound is { } dealer && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } named } } ? new() { [named] = [TargetRef.Of(dealer)] } : [];
 
         // "This ability triggers only once each turn": likewise, two cards discarded before either trigger is on the stack.
         HashSet<(ObjectId, int)> limited = [];
@@ -4792,7 +4839,7 @@ public sealed partial class Game
             {
                 if (trigger.Ability.If is { } condition)
                 {
-                    var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0);
+                    var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), Bindings: BoundIn(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null, LastAmount: trigger.Amount ?? 0);
                     if (Conditions.Evaluate(condition, check) != true)
                         continue;
                 }
