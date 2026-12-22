@@ -1,0 +1,610 @@
+using System.Collections.Immutable;
+using MTGEngine.Agents;
+
+namespace MTGEngine.Tests;
+
+/// <summary>Cards that counted as playable and were wrong, found by the checks in tools/validate.</summary>
+public sealed class ValidatorFindingsTests
+{
+    static readonly PlayerId P0 = new(0), P1 = new(1);
+
+    /// <summary>Takes the most of everything offered and says yes (or no), attacking with all it can.</summary>
+    sealed class Eager(bool yes = true, int option = 0, bool face = false) : IDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            // Theirs first, creatures before players.
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.OrderBy(x => face && x.IsPlayer && x.Player != targets.Player ? -1 : x.IsObject && state.Object(x.Object.Value).Controller != targets.Player ? 0 : x.IsPlayer ? 2 : 1).Take(targets.Max)),
+            YesNo => new DecisionResponse(Yes: yes),
+            ChooseNumber number => new DecisionResponse(Number: number.Max),
+            ChooseOne one => DecisionResponse.Choose(Math.Min(option, one.Options.Count - 1)),
+            ChooseAttackers attackers => DecisionResponse.Of(attackers.Candidates),
+            _ => _rest.Decide(state, decision),
+        };
+    }
+
+    /// <summary>Picks what has the name given whenever it can, and pays or not as told.</summary>
+    sealed class Fed(string name, bool yes = true) : IDecisionMaker
+    {
+        readonly Eager _else = new(yes);
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseTargets targets && targets.Candidates.Where(x => x.IsObject && state.Object(x.Object.Value)?.Card.Name == name).ToList() is { Count: > 0 } named
+                ? DecisionResponse.Of(named.Take(1)) : _else.Decide(state, decision);
+    }
+
+    static readonly CardDefinition Bear = Cards.Vanilla("Test Bear", "{1}{G}", 2, 2, "Bear");
+
+    static ObjectId Put(Game game, CardDefinition card, PlayerId owner, Zone zone = Zone.Battlefield)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, owner, owner, Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, owner);
+        game.Emit(new SummoningSicknessCleared(owner));
+        return id;
+    }
+
+    static Game Start(IDecisionMaker first = null, IDecisionMaker second = null)
+    {
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Forest"), 40)), Cards.DeckOf("B", (Cards.Basic("Plains"), 40)), first ?? new Eager(), second ?? new Eager(), 0);
+        game.Emit(new TurnBegan(1, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        return game;
+    }
+
+    static void Settle(Game game)
+    {
+        game.CheckStateAndTriggers();
+        while (game.State.Stack.Count > 0)
+        {
+            game.ResolveStack();
+            game.CheckStateAndTriggers();
+        }
+    }
+
+    static ObjectId Enter(Game game, string name)
+    {
+        var id = Put(game, Cards.Named(name), P0);
+        Settle(game);
+        return id;
+    }
+
+    static void Mana(Game game, params (Color Color, int Count)[] mana)
+    {
+        foreach (var (color, count) in mana)
+            game.Emit(new ManaAdded(P0, color, count));
+    }
+
+    /// <summary>Activates the source's ability numbered <paramref name="nth"/> among those legal now, the mana already in the pool.</summary>
+    static void Activate(Game game, ObjectId source, int nth = 0, PlayerId? by = null)
+    {
+        var player = by ?? P0;
+        game.Emit(new PriorityGiven(player));
+        game.Take(game.LegalActions(player).OfType<ActivateAbility>().Where(x => x.Source == source).ElementAt(nth), player);
+        Settle(game);
+    }
+
+    static void To(Game game, Step step, PlayerId player)
+    {
+        game.Emit(new StepBegan(step, player));
+        Settle(game);
+    }
+
+    static int Power(Game game, ObjectId id) => Characteristics.Of(game.State, game.State.Object(id)).Power;
+
+    static CardDefinition Creature(string name, int power, int toughness, string type = "Bear") => Cards.Vanilla(name, "{1}{G}", power, toughness, type);
+
+    static void Attack(Game game, params ObjectId[] attackers)
+    {
+        var player = game.State.Object(attackers[0]).Controller;
+        var other = player == P0 ? P1 : P0;
+        foreach (var attacker in attackers)
+            game.Emit(new Tapped(attacker));
+        game.Emit(new AttackersDeclared(player, [.. attackers], attackers.ToImmutableDictionary(x => x, _ => TargetRef.Of(other))));
+        Settle(game);
+    }
+
+    static void Hit(Game game, ObjectId source, PlayerId player, int amount, bool combat = true)
+    {
+        game.DealDamage(source, TargetRef.Of(player), amount, combat);
+        Settle(game);
+    }
+
+    static void Cast(Game game, ObjectId card, PlayerId? by = null)
+    {
+        var player = by ?? P0;
+        game.Emit(new PriorityGiven(player));
+        game.Take(game.LegalActions(player).OfType<CastSpell>().First(x => x.Card == card), player);
+        Settle(game);
+    }
+
+    static int Counters(Game game, ObjectId id, string kind = "+1/+1") => game.State.Object(id).CountersOf(kind);
+
+    static bool Has(Game game, ObjectId id, string keyword) => Characteristics.Of(game.State, game.State.Object(id)).Keywords.Contains(keyword);
+
+    static CardDefinition Bolt => Cards.Named("Lightning Bolt");
+
+    static int Cost(Game game, ObjectId card) => game.CostToCast(game.State.Object(card), P0, game.State.Object(card).Card.ManaCost, null).ManaValue;
+
+    static void Spell(Game game, string name, params (Color, int)[] mana)
+    {
+        var card = Put(game, Cards.Named(name), P0, Zone.Hand);
+        Mana(game, mana);
+        Cast(game, card);
+    }
+
+    static void Turn(Game game, ObjectId planeswalker, string change)
+    {
+        game.Emit(new CountersChanged(planeswalker, "loyalty", 9));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == planeswalker && x.Text.Contains(change)), P0);
+        Settle(game);
+    }
+
+    static ObjectId OnLibrary(Game game, string name, PlayerId of)
+    {
+        var id = Put(game, Cards.Named(name), of, Zone.Library);
+        game.Emit(new LibraryShuffled(of, game.State.Player(of).Library.Remove(id).Insert(0, id)));
+        return id;
+    }
+
+    static void Play(Game game, ObjectId card)
+    {
+        Mana(game, (Color.Red, 5), (Color.Green, 5));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).First(x => x is CastSpell cast && cast.Card == card || x is PlayLand land && land.Card == card), P0);
+        Settle(game);
+    }
+
+    static void Begin(Game game, Step step, PlayerId? whose = null)
+    {
+        game.Emit(new StepBegan(step, whose ?? P0));
+        Settle(game);
+    }
+
+    static void EmptyHand(Game game, PlayerId of)
+    {
+        foreach (var held in game.State.Player(of).Hand.ToList())
+            game.Emit(new ZoneMoved(held, Zone.Hand, Zone.Library, of));
+    }
+
+    static void Use(Game game, ObjectId source, params (Color, int)[] mana)
+    {
+        Mana(game, mana);
+        game.Emit(new PriorityGiven(P0));
+        Activate(game, source);
+    }
+
+    static Characteristics Now(Game game, ObjectId id) => Characteristics.Of(game.State, game.State.Object(id));
+
+    static Zone In(Game game, ObjectId id) => game.State.Object(id).Zone;
+
+    static CardDefinition Rock(string name, int value, params string[] types) => Cards.Vanilla(name, $"{{{value}}}", 1, 1) with { Types = [.. types], Subtypes = [] };
+
+    /// <summary>A creature of player zero's hits player one for its power, as combat damage.</summary>
+    static ObjectId Hit(Game game, string name)
+    {
+        var id = Put(game, Cards.Named(name), P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.DealDamage(id, TargetRef.Of(P1), Characteristics.Of(game.State, game.State.Object(id)).Power, true);
+        Settle(game);
+        return id;
+    }
+
+    static List<GameObject> Tokens(Game game, int player) => game.BattlefieldOf(player).Where(x => x.IsToken).ToList();
+
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
+
+    /// <summary>Whether the declare blockers step would offer the block.</summary>
+    static bool CanBlock(Game game, ObjectId attacker, ObjectId by)
+    {
+        var (a, b) = (game.State.Object(attacker), game.State.Object(by));
+        var (theirs, its) = (Characteristics.Of(game.State, a), Characteristics.Of(game.State, b));
+        return (bool)typeof(Game).GetMethod("CanBlock", Hidden).Invoke(null, [its, theirs, b, a])
+            && (bool)typeof(Game).GetMethod("RulesAllowBlock", Hidden).Invoke(game, [its, b, theirs, a]);
+    }
+
+    /// <summary>The creature attacks player one, and what that sets off resolves.</summary>
+    static ObjectId Attack(Game game, string name)
+    {
+        var id = Put(game, Cards.Named(name), P0);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        game.Emit(new AttackersDeclared(P0, [id], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(id, TargetRef.Of(P1))));
+        Settle(game);
+        return id;
+    }
+
+    static void OnTop(Game game, PlayerId player, params ObjectId[] cards) =>
+        game.Emit(new LibraryShuffled(player, game.State.Player(player).Library.RemoveRange(cards).InsertRange(0, cards)));
+
+    static Characteristics Traits(Game game, ObjectId id) => Characteristics.Of(game.State, game.State.Object(id));
+
+    static bool Playable(Game game, ObjectId card)
+    {
+        Mana(game, (Color.Red, 5), (Color.Green, 5));
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
+    }
+
+    static ObjectId[] Deck(Game game, PlayerId player, params string[] names)
+    {
+        var ids = names.Select(x => Put(game, x is "Forest" or "Mountain" ? Cards.Basic(x) : Cards.Named(x), player, Zone.Library)).ToArray();
+        OnTop(game, player, ids);
+        return ids;
+    }
+
+    static bool Is(Game game, ObjectId id, string type) => Traits(game, id) is var traits && (traits.Types.Contains(type) || traits.Subtypes.Contains(type));
+
+    static Game Seeded(int seed, IDecisionMaker first = null)
+    {
+        var game = Game.Start([Cards.DeckOf("A", (Cards.Basic("Forest"), 40)), Cards.DeckOf("B", (Cards.Basic("Plains"), 40))], [first ?? new Eager(), new Eager()], seed: seed, handSize: 0, shuffle: false);
+        game.Emit(new TurnBegan(1, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        return game;
+    }
+
+    static List<ActivateAbility> Uses(Game game, ObjectId source)
+    {
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == source).ToList();
+    }
+
+    static void Link(Game game, ObjectId source, ObjectId card) => game.Emit(new ExiledWith(new ExileLink(source, game.State.Object(source).ZoneChangeCount, card, game.State.Object(card).ZoneChangeCount)));
+
+    static int Hand(Game game) => game.State.Player(P0).Hand.Count;
+
+    static bool CanCast(Game game, ObjectId card)
+    {
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).Any(x => x is CastSpell cast && cast.Card == card);
+    }
+
+    static ObjectId Wear(Game game, string name, PlayerId owner, ObjectId host)
+    {
+        var id = Put(game, Cards.Named(name), owner);
+        game.Emit(new Attached(id, host));
+        return id;
+    }
+
+    static ObjectId Marked(Game game, CardDefinition card, PlayerId owner, string counter)
+    {
+        var id = Put(game, card, owner, Zone.Exile);
+        game.Emit(new CountersChanged(id, counter, 1));
+        return id;
+    }
+
+    static CardDefinition Named(string name) => Cards.Named(name);
+
+    static int On(Game game, PlayerId player, Func<GameObject, bool> which) => game.State.Battlefield.Count(x => x.Controller == player && which(x));
+
+    static int Life(Game game, PlayerId player) => game.State.Player(player).Life;
+
+    static IEnumerable<CastSpell> Casts(Game game, ObjectId card)
+    {
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).OfType<CastSpell>().Where(x => x.Card == card);
+    }
+
+    static ObjectId Top(Game game, CardDefinition card, PlayerId of)
+    {
+        var id = Put(game, card, of, Zone.Library);
+        game.Emit(new LibraryShuffled(of, game.State.Player(of).Library.Remove(id).Insert(0, id)));
+        return id;
+    }
+
+    /// <summary>Attacks a planeswalker with everything, or the player.</summary>
+    sealed class Strikes(bool walker) : IDecisionMaker
+    {
+        readonly Eager _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseAttackers attack ? new DecisionResponse(Attacks: attack.Candidates.Select(x => (x, attack.Defenders.First(d => d.IsObject == walker))).ToImmutableList()) : _rest.Decide(state, decision);
+    }
+
+    /// <summary>Attacks with nothing and blocks with all it can.</summary>
+    sealed class Blocks : IDecisionMaker
+    {
+        readonly Eager _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseBlockers blocks => new DecisionResponse(Blocks: blocks.LegalBlocks),
+            ChooseAttackers => DecisionResponse.Of(Enumerable.Empty<ObjectId>()),
+            _ => _rest.Decide(state, decision),
+        };
+    }
+
+    static ObjectId Mark(Game game, string name, PlayerId of) => Put(game, Named(name), of);
+
+    static List<ActivateAbility> Abilities(Game game, ObjectId source, PlayerId? by = null)
+    {
+        game.Emit(new PriorityGiven(by ?? P0));
+        return game.LegalActions(by ?? P0).OfType<ActivateAbility>().Where(x => x.Source == source).ToList();
+    }
+
+    static void Upkeep(Game game, PlayerId whose, int turn)
+    {
+        game.Emit(new TurnBegan(turn, whose));
+        Begin(game, Step.Upkeep, whose);
+    }
+
+    /// <summary>Says no once, after so many yeses, to a question that mentions the words given; else as <see cref="Eager"/>.</summary>
+    sealed class Upto(int times, string about, int number = 0) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        int _left = times;
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is YesNo asked && asked.Prompt.Contains(about, StringComparison.OrdinalIgnoreCase) ? new DecisionResponse(Yes: _left-- != 0)
+            : decision is ChooseNumber && number > 0 ? new DecisionResponse(Number: number) : _else.Decide(state, decision);
+    }
+
+    static bool CanAttack(Game game, ObjectId attacker, PlayerId player) =>
+        !Characteristics.Of(game.State, game.State.Object(attacker)).Cant("Attack")
+        && !(bool)typeof(Game).GetMethod("AttackForbidden", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(game, [Characteristics.Of(game.State, game.State.Object(attacker)), attacker, null, (TargetRef?)TargetRef.Of(player)]);
+
+    static void Raid(Game game, params ObjectId[] attackers)
+    {
+        Attack(game, attackers);
+        Settle(game);
+    }
+
+    static CardDefinition Of(string name, string cost, params string[] types) => Cards.Vanilla(name, cost, 2, 2) with { Types = [.. types], Subtypes = [] };
+
+    /// <summary>Chooses the option given where it's offered.</summary>
+    sealed class Named_(string option) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseOne one && one.Options.IndexOf(option) is >= 0 and var at ? DecisionResponse.Choose(at) : _else.Decide(state, decision);
+    }
+
+    /// <summary>Casts <paramref name="card"/> from the hand with <paramref name="mana"/> red mana.</summary>
+    static ObjectId Buy(Game game, CardDefinition card, int mana)
+    {
+        Mana(game, (Color.Red, mana));
+        var id = Put(game, card, P0, Zone.Hand);
+        Cast(game, id, P0);
+        return id;
+    }
+
+    /// <summary>Ends the turn as its cleanup does, and begins <paramref name="player"/>'s.</summary>
+    static void Next(Game game, PlayerId player)
+    {
+        typeof(Game).GetMethod("Cleanup", Hidden).Invoke(game, null);
+        game.Emit(new TurnBegan(game.State.Turn + 1, player));
+    }
+
+    /// <summary>Says yes, picks the highest number and every target there is.</summary>
+    sealed class Most : IDecisionMaker
+    {
+        readonly Eager _else = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                ChooseNumber number => new DecisionResponse(Number: number.Max),
+                ChooseTargets targets => new DecisionResponse(Targets: targets.Candidates.Take(targets.Max).ToImmutableList()),
+                _ => _else.Decide(state, decision),
+            };
+    }
+
+    /// <summary>Takes away <paramref name="player"/>'s lands, so only the mana given pays.</summary>
+    static void Landless(Game game, PlayerId player)
+    {
+        foreach (var land in game.State.Battlefield.Where(x => x.Card.IsLand && x.Controller == player).ToList())
+            game.MoveToZone(land.Id, Zone.Exile);
+        game.Emit(new PoolEmptied(player));
+    }
+
+    /// <summary>P1's untap step, taken as the game takes it.</summary>
+    static void Untaps(Game game)
+    {
+        Next(game, P1);
+        typeof(Game).GetMethod("BeginStep", Hidden).Invoke(game, [Step.Untap]);
+    }
+
+    /// <summary>The ways P0 may cast <paramref name="card"/> now.</summary>
+    static List<CastSpell> Ways(Game game, ObjectId card)
+    {
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).OfType<CastSpell>().Where(x => x.Card == card).ToList();
+    }
+
+    /// <summary>Chooses <paramref name="number"/> whenever a number is asked for.</summary>
+    sealed class Says(int number) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseNumber ? new DecisionResponse(Number: number) : _else.Decide(state, decision);
+    }
+
+    /// <summary>Targets <paramref name="player"/> whenever they can be.</summary>
+    sealed class Aims(PlayerId player) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseTargets targets && targets.Candidates.Contains(TargetRef.Of(player)) ? DecisionResponse.Of([TargetRef.Of(player)]) : _else.Decide(state, decision);
+    }
+
+    /// <summary>Combat damage dealt as the game deals it.</summary>
+    static void Clash(Game game)
+    {
+        Begin(game, Step.CombatDamage, game.State.ActivePlayer);
+        typeof(Game).GetMethod("DealCombatDamage", Hidden).Invoke(game, [false]);
+        Settle(game);
+    }
+
+    static void Mana(Game game, PlayerId who, int amount) => game.Emit(new ManaAdded(who, Color.Red, amount, null));
+
+    /// <summary>Answers what is chosen from a list by its words, in order; the rest as the eager player does.</summary>
+    sealed class Picks(params string[] words) : IDecisionMaker
+    {
+        readonly Queue<string> _words = new(words);
+        readonly Eager _else = new(face: true);
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseOne one && _words.Count > 0 && one.Options.IndexOf(_words.Peek()) is >= 0 and var index && _words.Dequeue() is not null
+                ? DecisionResponse.Choose(index) : _else.Decide(state, decision);
+    }
+
+    static CardDefinition Printed(string name) => Cards.Named(name);
+
+    /// <summary>Casts a card from where it is: from the hand with mana to spare, from elsewhere for nothing.</summary>
+    static void FreeCast(Game game, ObjectId card)
+    {
+        if (In(game, card) == Zone.Hand)
+            Mana(game, [.. Colors.All.Select(x => (x, 4))]);
+        else
+            game.Emit(new PermissionGranted(new PlayPermission(card, P0, game.State.Object(card).ZoneChangeCount, game.State.Turn, Free: true)));
+        Cast(game, card);
+    }
+
+    static bool Goaded(Game game, ObjectId id) => Filters.Designated(game.State, game.State.Object(id), "Goaded");
+
+    static CardDefinition Mv(string name, int value, params string[] types) => Rock(name, value, types);
+
+    static CardDefinition Typed(string name, int power, int toughness, params string[] subtypes) => Creature(name, power, toughness) with { Subtypes = [.. subtypes] };
+
+    static void Library(Game game, PlayerId player, params string[] names)
+    {
+        foreach (var name in names.Reverse())
+            Top(game, Creature(name, 1, 1), player);
+    }
+
+    /// <summary>What a spell did: "power/toughness-damage" of A and B (yours) and C and D (theirs), "x" for one that's gone.</summary>
+    static string After(string card, Action<Game> before = null, IDecisionMaker chooser = null)
+    {
+        var game = Start(chooser ?? new Eager());
+        var a = Put(game, Creature("A", 3, 9), P0);
+        var b = Put(game, Creature("B", 2, 9), P0);
+        var c = Put(game, Creature("C", 2, 9), P1);
+        var d = Put(game, Creature("D", 1, 9), P1);
+        before?.Invoke(game);
+        FreeCast(game, Put(game, Printed(card), P0, Zone.Hand));
+        return string.Join(" ", new[] { a, b, c, d }.Select(x => In(game, x) != Zone.Battlefield ? "x"
+            : $"{Characteristics.Of(game.State, game.State.Object(x)).Power}/{Characteristics.Of(game.State, game.State.Object(x)).Toughness}-{game.State.Object(x).Damage}"));
+    }
+
+    static ObjectId[] Hand(Game game, PlayerId of) => [.. game.State.Player(of).Hand];
+
+    static int Lands(Game game, int player) => game.BattlefieldOf(player).Count(x => x.Card.IsLand);
+
+    static int Offers(Game game, ObjectId source, PlayerId? by = null)
+    {
+        Mana(game, (Color.White, 5), (Color.Blue, 5), (Color.Black, 5), (Color.Red, 5), (Color.Green, 5));
+        game.Emit(new PriorityGiven(by ?? P0));
+        return game.LegalActions(by ?? P0).OfType<ActivateAbility>().Count(x => x.Source == source);
+    }
+
+    [Theory]
+    [InlineData("Forest", Zone.Battlefield)]
+    [InlineData("Lightning Bolt", Zone.Library)]
+    public void Chaos_Warp_puts_down_the_card_revealed(string top, Zone ends)
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P1);
+        // The shuffle's order isn't known, so every card but the bear is the same one.
+        foreach (var id in game.State.Player(P1).Library.ToList())
+            game.MoveToZone(id, Zone.Exile, P1);
+        OnLibrary(game, top, P1);
+        for (var i = 0; i < 40; i++)
+            OnLibrary(game, top, P1);
+        Spell(game, "Chaos Warp", (Color.Red, 3));
+        // (If the bear itself is on top, it's the card revealed.)
+        var revealed = game.State.Battlefield.Where(x => x.Card.Name == top).ToList();
+        if (In(game, bear) == Zone.Library)
+            Assert.Equal(ends == Zone.Battlefield ? 1 : 0, revealed.Count);
+        else
+            Assert.Empty(revealed);
+        Assert.All(revealed, x => Assert.Equal(P1, x.Controller));
+        Assert.Empty(game.BattlefieldOf(0));
+    }
+
+    [Theory]
+    [InlineData("Forest", true, 20)]
+    [InlineData("Lightning Bolt", true, 17)]
+    [InlineData("Lightning Bolt", false, 20)]
+    public void Audacious_Swap_offers_the_card_exiled_to_its_owner(string top, bool casts, int life)
+    {
+        var game = Start(second: new Eager(casts, face: true));
+        var bear = Put(game, Bear, P1);
+        foreach (var id in game.State.Player(P1).Library.ToList())
+            game.MoveToZone(id, Zone.Exile, P1);
+        for (var i = 0; i < 41; i++)
+            OnLibrary(game, top, P1);
+        var exiled = game.State.InZone(Zone.Exile, P1).Count();
+        Spell(game, "Audacious Swap", (Color.Red, 4));
+        if (In(game, bear) != Zone.Library)
+            return;
+        Assert.Equal((life, top == "Forest" ? 1 : 0), (Life(game, P0), Lands(game, 1)));
+        Assert.Equal(top == "Forest" || casts ? 0 : 1, game.State.InZone(Zone.Exile, P1).Count() - exiled);
+    }
+
+    [Theory]
+    [InlineData(true, 0, 1)]
+    [InlineData(false, 1, 0)]
+    public void Only_combat_damage_takes_Risonas_counter_and_the_game_ball(bool combat, int counters, int holder)
+    {
+        var game = Start();
+        var risona = Put(game, Cards.Named("Risona, Asari Commander"), P0);
+        game.Emit(new CountersChanged(risona, "indestructible", 1 - Counters(game, risona, "indestructible")));
+        var ball = Put(game, Cards.Named("Contested Game Ball"), P0);
+        var bear = Put(game, Bear, P1);
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new StepBegan(Step.CombatDamage, P1));
+        game.DealDamage(bear, TargetRef.Of(P0), 2, combat);
+        Settle(game);
+        Assert.Equal((counters, holder), (Counters(game, risona, "indestructible"), game.State.Object(ball).Controller.Value));
+    }
+
+    [Fact]
+    public void Chandras_exiled_spells_are_there_next_turn_and_only_one_is_cast()
+    {
+        var game = Start();
+        EmptyHand(game, P0);
+        var chandra = Put(game, Cards.Named("Chandra, Hope's Beacon"), P0);
+        for (var i = 0; i < 6; i++)
+            OnLibrary(game, "Lightning Bolt", P0);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == chandra && x.Text.Contains("exile")), P0);
+        Settle(game);
+        CastSpell[] Exiled()
+        {
+            Mana(game, (Color.Red, 5));
+            game.Emit(new PriorityGiven(P0));
+            return [.. game.LegalActions(P0).OfType<CastSpell>().Where(x => game.State.Object(x.Card).Zone == Zone.Exile)];
+        }
+        Assert.NotEmpty(Exiled());
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new TurnBegan(3, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        var there = Exiled();
+        Assert.NotEmpty(there);
+        game.Take(there[0], P0);
+        Settle(game);
+        Assert.Empty(Exiled());
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void Biomancers_Familiar_leaves_an_ability_costing_one_mana(int mana, bool offered)
+    {
+        var game = Start();
+        EmptyHand(game, P0);
+        Put(game, Cards.Named("Biomancer's Familiar"), P0);
+        var mole = Put(game, Cards.Named("Drillworks Mole"), P0);
+        game.Emit(new TurnBegan(3, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        if (mana > 0)
+            Mana(game, (Color.Red, mana));
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal(offered, game.LegalActions(P0).OfType<ActivateAbility>().Any(x => x.Source == mole));
+    }
+}
