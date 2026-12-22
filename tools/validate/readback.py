@@ -85,7 +85,10 @@ def show(n):
     if kind == "TriggeredAbility" and (n.get("Effect") or {}).get("$kind") == "Conditional" and not n.get("If"):
         return f"WHEN {show(n['Trigger'])} DO (asked only on resolving) {show(n['Effect'])}{rest(n, 'Trigger', 'Effect')}"
     if kind == "TriggeredAbility":
-        return f"WHEN {show(n['Trigger'])}{' IF (asked at both times)' if n.get('If') else ''} DO {show(n.get('Effect'))}{rest(n, 'Trigger', 'Effect', 'If')}"
+        asked = show(n["If"]) if n.get("If") else ""
+        # The effect repeats the trigger's condition; said once is enough, unless it differs.
+        effect = show(n.get("Effect")).replace("Conditional(If=" + asked, "Conditional(If=THE SAME") if asked else show(n.get("Effect"))
+        return f"WHEN {show(n['Trigger'])}{' IF (asked at both times) ' + asked if asked else ''} DO {effect}{rest(n, 'Trigger', 'Effect', 'If')}"
     if kind == "Sequence":
         return "{" + many(n.get("Steps") or [], "; ") + "}" + rest(n, "Steps")
     if kind is None and "Vocabulary" in n:
