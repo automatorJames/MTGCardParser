@@ -16,10 +16,16 @@ public static class WhatWasMade
     static readonly ObjectSelector _token = new(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Token", nameof(ObjectKind))]));
     static readonly ObjectSelector _card = new(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));
 
+    static readonly Regex _revealIt = new(@"\breveal it\b", RegexOptions.IgnoreCase);
     static readonly Regex _several = new(@"\b(those cards|them)\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
+        // "You may look at the top card of your library. If it shares a creature type with this creature, you may reveal it"
+        // (Leaf-Crowned Elder): the card looked at, where the creature had revealed itself.
+        if (text is not null && _revealIt.IsMatch(text))
+            abilities = abilities.Select(ability => NodeWalker.Nodes(ability).Any(x => x is LookAt { What: ObjectSelector top, AnyTime: false } && OneFromTheTop(top))
+                ? (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Reveal { What: Self } reveal ? reveal with { What = _card } : node) : ability).ToList();
         // Whether the line speaks of one card found ("that card", "it"), never of several.
         var one = text is not null && !_several.IsMatch(text);
         Selector latest = null;

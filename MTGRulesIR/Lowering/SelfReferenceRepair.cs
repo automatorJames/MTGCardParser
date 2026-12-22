@@ -475,7 +475,10 @@ public static class SelfReferenceRepair
         var limits = abilities[^1] as ActivationLimits;
         var end = limits is null ? abilities.Count : abilities.Count - 1;
         var at = end - 1;
-        while (at >= 0 && abilities[at] is EffectLine)
+        // (As a spell gives it: "target Time Lord you control gains "when this creature dies, reveal …. Put that card …"",
+        // Time Lord Regeneration, whose second sentence had been done as the spell resolved. And "surveil 1" last in the quotes.)
+        static bool Gives(Ability ability) => NodeWalker.Nodes(ability).Skip(1).Any(x => x is ActivatedAbility or TriggeredAbility or LoyaltyAbility);
+        while (at >= 0 && (abilities[at] is EffectLine or SpellAbility && !Gives(abilities[at]) || Acts(abilities[at]) is not null))
             at--;
         if (at < 0 || at == end - 1 && limits is null)
             return abilities;
@@ -484,7 +487,7 @@ public static class SelfReferenceRepair
         var given = NodeWalker.Nodes(host).Where(x => !ReferenceEquals(x, host)).LastOrDefault(x => x is ActivatedAbility or TriggeredAbility or LoyaltyAbility);
         if (given is null || limits is not null && given is not ActivatedAbility)
             return abilities;
-        var tail = abilities.Skip(at + 1).Take(end - at - 1).Cast<EffectLine>().Select(x => x.Effect).ToList();
+        var tail = abilities.Skip(at + 1).Take(end - at - 1).Select(x => x is EffectLine line ? line.Effect : x is SpellAbility spell ? spell.Effect : Acts(x)).ToList();
         // "This ability costs {x} less to activate": a rule of the ability, not a step of what it does.
         if (tail.Any(x => NodeWalker.Nodes(x).Any(n => n is CostModification)))
             return abilities;
@@ -509,6 +512,10 @@ public static class SelfReferenceRepair
             return abilities;
         return [.. abilities.Take(at), (Ability)rewritten];
     }
+
+    /// <summary>"Surveil 1" as something done, where it is a keyword that says to do something; else null.</summary>
+    static Effect Acts(Ability ability) =>
+        ability is KeywordLine { Keywords: { Count: > 0 } actions } && actions.All(x => CorpusLowering._keywordActions.Contains(x.Keyword)) ? new KeywordAction(actions) : null;
 
     /// <summary>
     /// "Equipped creature has "{t}, sacrifice {this}: {this} deals 2 damage to any target."": in what a permanent gives, "{this}"
@@ -544,8 +551,9 @@ public static class SelfReferenceRepair
             var selves = 0;
             Rewrite(grants[i].Ability, node => { if (node is Self) selves++; return node; });
             // "Sacrifice an artifact other than {this}. When you do, this creature deals damage equal to its power" (Dire Blunderbuss):
-            // "its" is the creature's too.
-            if (words.Count != selves && System.Text.RegularExpressions.Regex.Matches(quote, "\\{this\\}|\\bthis (creature|permanent|land|artifact|enchantment|equipment|aura)\\b|\\bits\\b") is var withIts && withIts.Count == selves)
+            // "its" is the creature's too. (Not where the quote names no creature: "unattach {this}: it deals 1 damage …. Return {this} to its
+            // owner's hand", Razor Boomerang.)
+            if (words.Count != selves && !words.All(x => x) && System.Text.RegularExpressions.Regex.Matches(quote, "\\{this\\}|\\bthis (creature|permanent|land|artifact|enchantment|equipment|aura)\\b|\\bits\\b") is var withIts && withIts.Count == selves)
                 words = withIts.Select(x => x.Value == "{this}").ToList();
             if (selves == 0)
                 continue;

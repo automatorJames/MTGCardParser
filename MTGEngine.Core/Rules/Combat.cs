@@ -686,14 +686,14 @@ public sealed partial class Game
                 return false;
         // A rule about the other blockers ("unless a creature with greater power also blocks") waits for the blocks to be declared (SettleBlockers).
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "Block" && r.Modifiers is not { Count: > 0 } && !AboutThisCombat(r.If)))
-            if ((rule.By is null || RuleNames(rule, attacker)) && RuleHolds(rule, blocker.Id))
+            if ((rule.By is null || RuleNames(rule, attacker, blocker.Id)) && RuleHolds(rule, blocker.Id))
                 return false;
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers is not { Count: > 0 }))
-            if ((rule.By is null || rule.LimitsWhich && RuleNames(rule, blocker)) && RuleHolds(rule))
+            if ((rule.By is null || rule.LimitsWhich && RuleNames(rule, blocker, attacker.Id)) && RuleHolds(rule))
                 return false;
         // "Can't be blocked except by walls."
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers?.Contains("Except") == true && r.LimitsWhich))
-            if (!RuleNames(rule, blocker) && RuleHolds(rule))
+            if (!RuleNames(rule, blocker, attacker.Id) && RuleHolds(rule))
                 return false;
         return true;
     }

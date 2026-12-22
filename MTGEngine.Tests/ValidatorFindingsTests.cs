@@ -1437,4 +1437,17 @@ public sealed class ValidatorFindingsTests
         Hit(game, bear, P1, 2);
         Assert.Equal(1, Hand(game));
     }
+
+    /// <summary>"{T}, unattach {this}: It deals 1 damage to any target. Return {this} to its owner's hand": the Boomerang does and goes, and not the creature.</summary>
+    [Fact]
+    public void Razor_boomerang_comes_back_to_the_hand()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P0);
+        var boomerang = Put(game, Cards.Named("Razor Boomerang"), P0);
+        game.Emit(new Attached(boomerang, bear));
+        Activate(game, bear);
+        Assert.Equal((Zone.Hand, Zone.Battlefield), (game.State.Object(boomerang).Zone, game.State.Object(bear).Zone));
+        Assert.Equal(boomerang, Assert.Single(game.Log.OfType<DamageDealt>()).Source);
+    }
 }

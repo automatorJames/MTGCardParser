@@ -21,6 +21,17 @@ public static class ReferenceKinds
         var players = said.OfType<PlayerSelector>().Where(x => x is { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent, Binding: not null }).Select(x => x.Binding).ToHashSet();
         var objects = said.OfType<ObjectSelector>().Where(x => x.Binding is not null).DistinctBy(x => x.Binding).ToList();
         var turnedUp = said.Any(x => x is Exile { Objects: ObjectSelector { Filter.Zone: not null } } or SearchLibrary or RevealUntil or Reveal { What: ObjectSelector });
+        // "Put all permanent cards exiled with this enchantment onto the battlefield, then sacrifice it" (Journey to the Lost City):
+        // all of several is "them" and never "it", which is the card itself.
+        var all = objects.Where(x => x.Quantifier == Quantifier.All && x.Filter?.With?.Any(p => p is Related { Relation: Relation.ExiledWith, To: Self }) == true).Select(x => x.Binding).ToHashSet();
+        if (all.Count > 0)
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
+            {
+                Sacrifice { Objects: Reference { Binding: { } several, Text: "it" } } sacrifice when all.Contains(several) => sacrifice with { Objects = new Self() },
+                Transform { Objects: Reference { Binding: { } several, Text: "it" } } transform when all.Contains(several) => transform with { Objects = new Self() },
+                _ => node,
+            })).ToList();
+        abilities = abilities.Select(ability => ability is ActivatedAbility activated ? TargetNotCost(activated) : ability).ToList();
         return abilities.Select(ability =>
         {
             // The card itself, or the one the trigger is about.
@@ -34,6 +45,25 @@ public static class ReferenceKinds
                     ? turnedUp ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))])) : about
                 : Meant(reference, text, objects) is { } meant ? reference with { Binding = meant, Antecedent = null } : node);
         }).ToList();
+    }
+
+    /// <summary>
+    /// "Sacrifice an artifact …: return target artifact card … to the battlefield. It gains haste" (Scrap Welder): "it" is what the
+    /// step before names, not what the cost took.
+    /// </summary>
+    static ActivatedAbility TargetNotCost(ActivatedAbility activated)
+    {
+        var paid = (activated.Costs ?? []).SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().Select(x => x.Binding).Where(x => x is not null).ToHashSet();
+        if (paid.Count == 0 || activated.Effect is not Sequence { Steps: [var first, ..] } sequence
+            || first switch { Exile exile => exile.Objects, ChangeZone move => move.Objects, _ => null } is not ObjectSelector { Quantifier: Quantifier.Target, Binding: null } target)
+            return activated;
+        bool It(IrNode node) => node is Reference { Binding: { } binding, Text: "it" } && paid.Contains(binding);
+        if (!sequence.Steps.Skip(1).SelectMany(NodeWalker.Nodes).Any(It))
+            return activated;
+        var used = NodeWalker.Nodes(activated).OfType<ObjectSelector>().Select(x => x.Binding).ToHashSet();
+        var name = Enumerable.Range(1, 99).Select(x => $"#{x}").First(x => !used.Contains(x));
+        return activated with { Effect = (Effect)SelfReferenceRepair.Rewrite(sequence, node => ReferenceEquals(node, target) ? target with { Binding = name }
+            : It(node) ? new Reference(name, "it") : node) };
     }
 
     /// <remarks>The antecedent goes with the wrong binding: the engine takes "the creature" noted as a land for something else (Slab Hammer).</remarks>

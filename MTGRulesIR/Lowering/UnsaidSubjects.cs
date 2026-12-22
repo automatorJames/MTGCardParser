@@ -30,10 +30,7 @@ public static class UnsaidSubjects
             CreateTokens { Player: Reference { Text: "it" } } create => create with { Player = null },
             Sacrifice { Player: Reference { Text: "it" } } sacrifice => sacrifice with { Player = new PlayerSelector(PlayerKind.You) },
             // "Target creature … gains trample and "whenever this creature deals combat damage to a player, draw that many cards""
-            // (Hunter's Prowess): nor does the creature the ability is given to.
-            Draw { Player: ObjectSelector { Filter: var kind } } draw when !Players(kind) => draw with { Player = new PlayerSelector(PlayerKind.You) },
-            LookAt { Player: ObjectSelector { Filter: var kind } } look when !Players(kind) => look with { Player = new PlayerSelector(PlayerKind.You) },
-            RevealUntil { Player: ObjectSelector { Filter: var kind } } reveal when !Players(kind) => reveal with { Player = new PlayerSelector(PlayerKind.You) },
+            // (Hunter's Prowess): the same of what the creature is given; who draws or looks is QuotedSteps.Yours.
             Sacrifice { Player: ObjectSelector { Filter: var kind } } sacrifice when !Players(kind) => sacrifice with { Player = new PlayerSelector(PlayerKind.You) },
             CreateTokens { Player: ObjectSelector { Filter: var kind } } create when !Players(kind) => create with { Player = null },
             // "Whenever this creature deals damage, destroy target Equipment attached to it" (Shackles of Treachery): to the creature.

@@ -28,6 +28,32 @@ public static class QuotedSteps
         }).ToList();
     }
 
+    /// <summary>
+    /// "Target creature gets +3/+3 and gains trample and "whenever this creature deals combat damage to a player, draw that many
+    /// cards"" (Hunter's Prowess): nobody is named inside the quotes, so it's whoever has the ability. The creature it was given to had
+    /// been taken for the one who draws, and no one drew.
+    /// </summary>
+    public static List<Ability> Yours(List<Ability> abilities)
+    {
+        static bool Thing(Selector player) => player is ObjectSelector { Filter.Kinds: { Count: > 0 } kinds } && kinds.All(x => x.Value is not (nameof(ObjectKind.Player) or "Opponent"));
+        var you = new PlayerSelector(PlayerKind.You);
+        Ability Said(Ability quoted) => (Ability)SelfReferenceRepair.Rewrite(quoted, node => node switch
+        {
+            Draw draw when Thing(draw.Player) => draw with { Player = you },
+            Discard discard when Thing(discard.Player) => discard with { Player = you },
+            Mill mill when Thing(mill.Player) => mill with { Player = you },
+            GainLife gain when Thing(gain.Player) => gain with { Player = you },
+            LoseLife lose when Thing(lose.Player) => lose with { Player = you },
+            LookAt look when Thing(look.Player) => look with { Player = you },
+            Reveal reveal when Thing(reveal.Player) => reveal with { Player = you },
+            RevealUntil until when Thing(until.Player) => until with { Player = you },
+            SearchLibrary search when Thing(search.Searcher) => search with { Searcher = you },
+            _ => node,
+        });
+        return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+            node is GrantAbility { Ability: { } quoted } grant && Said(quoted) is var said && !ReferenceEquals(said, quoted) ? grant with { Ability = said } : node)).ToList();
+    }
+
     static Effect Joined(Sequence sequence)
     {
         var at = sequence.Steps.ToList().FindLastIndex(x => Given(x) is not null);

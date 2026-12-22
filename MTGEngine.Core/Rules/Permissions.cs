@@ -783,13 +783,16 @@ public sealed partial class Game
     }
 
     /// <summary>Whether <paramref name="other"/> is one of the creatures a rule's "by" names (for "can't be blocked by walls", "can't block creatures with power 2 or greater", "can't block it").</summary>
-    bool RuleNames(CombatRule rule, GameObject other) =>
+    /// <param name="about">The creature the rule is on, which "creatures with greater power" are compared with: "whenever a creature
+    /// you control with reach attacks, … it can't be blocked by creatures with greater power" (Tadeas) had compared them with Tadeas.</param>
+    bool RuleNames(CombatRule rule, GameObject other, ObjectId? about = null) =>
         rule.By switch
         {
             Self => other.Id == rule.Source,
-            ObjectSelector selector => Filters.Matches(State, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null),
+            ObjectSelector selector => Filters.Matches(State, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null,
+                ctx: about is { } compared && selector.Filter?.With?.Any(x => x is RelativeCharacteristic) == true ? EffectContext.Snapshot(State, rule.Controller, rule.Source) with { TriggerSubject = TargetRef.Of(compared) } : null),
             // "Can't be blocked by vampires or zombies", "except by walls and/or creatures with flying".
-            Union union => union.Members.Any(member => RuleNames(rule with { By = member }, other)),
+            Union union => union.Members.Any(member => RuleNames(rule with { By = member }, other, about)),
             // "Creatures in a pile with the chosen label": those the effect bound, fixed as it resolved.
             PinnedTargets pinned => pinned.Refs.Any(x => x.Object == other.Id),
             _ => false,

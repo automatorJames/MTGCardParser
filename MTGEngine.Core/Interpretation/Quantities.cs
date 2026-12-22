@@ -1286,6 +1286,12 @@ public static class Conditions
                 var threshold = Quantities.Evaluate(compare.Threshold, ctx);
                 return count is null || threshold is null ? null : Filters.Compare(count.Value, compare.Comparison, threshold.Value);
             }
+            // "If it shares a creature type with this creature" (Leaf-Crowned Elder's kinship), "if it shares a card type with the exiled card":
+            // asked of that object where it is, the top card of a library as well, and not of the permanents.
+            case ThereAre { Objects: ObjectSelector { Quantifier: Quantifier.Any, Count: null, Filter: { Kinds: null, Qualifiers: null, Zone: null, Controller: null, With: { } said } asking } }
+                when said.OfType<Related>().FirstOrDefault(x => x is { Relation: Relation.Is, To: not Self }) is { } same:
+                return Resolver.Objects(same.To, ctx).Select(state.Object).Any(x => x is not null
+                    && Filters.Matches(state, asking with { Kinds = [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With = said.Where(p => p != same).ToList() }, x, ctx.Controller, ctx.Source, ctx: ctx));
             case ThereAre exist:
             {
                 var objects = Resolver.Objects(exist.Objects is ObjectSelector { Count: Fixed { Value: 0 } } none ? none with { Quantifier = Quantifier.All, Count = null } : exist.Objects, ctx);

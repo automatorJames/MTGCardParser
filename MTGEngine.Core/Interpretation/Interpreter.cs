@@ -4472,6 +4472,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Unless any player pays {3}": each is asked in turn until one has, the others before the one whose effect it is.
+            case UnlessPaid { Payment: { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer }, Cost: PayMana or PayLife } offer } open:
+            {
+                foreach (var asked in state.TurnOrderFrom(state.ActivePlayer).Where(x => !state.Player(x).Lost).OrderBy(x => x == ctx.Controller).Reverse())
+                    open = new UnlessPaid(ReferenceEquals(open.Payment, offer) ? open.Effect : open, offer with { Player = new PinnedTargets([TargetRef.Of(asked)]) });
+                return Execute(open, ctx);
+            }
+
             case UnlessPaid unless:
             {
                 var payer = Payer(unless, ctx);
@@ -5128,8 +5136,9 @@ public static class Interpreter
             {
                 var searchers = search.Searcher is null ? [ctx.Controller] : Resolver.Players(search.Searcher, ctx);
                 game.SearchedThisWay = false;
-                // "Its controller may search their library": whether to is the searching player's to say ("search target player's library" is searched by you).
-                if (search.Optional && search.Searcher is not (null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }))
+                // "Its controller may search their library": whether to is the searching player's to say ("search target player's library" is
+                // searched by you: SearchLibrary.By).
+                if (search.Optional && search.By is null && search.Searcher is not (null or PlayerSelector { Kind: PlayerKind.You }))
                 {
                     searchers = searchers.Where(x => game.Decide(new YesNo(x, "Search your library?")).Yes).ToImmutableList();
                     if (searchers.Count == 0)
@@ -5176,7 +5185,8 @@ public static class Interpreter
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
                         };
-                        var chooser = searchedBy ?? (search.Searcher is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } || search.Zones.Contains("Hand") ? ctx.Controller : searcher);
+                        // "Target player searches their library for a basic land card" (Fertilid): theirs to choose.
+                        var chooser = searchedBy ?? searcher;
                         // "You control your opponents while they're searching their libraries" (Opposition Agent).
                         var seeker = chooser;
                         if (game.WatchesSearches<ControlsOpponentsSearches>(seeker) is { } agent)
@@ -5252,7 +5262,12 @@ public static class Interpreter
                 else if (search.Placement is not null && search.Ending is Shuffle
                     && MTGRulesIR.Lowering.NodeWalker.Nodes(search.Placement).OfType<ChangeZone>().Any(x => x.To?.Zone == nameof(Zone.Library)))
                 {
-                    ctx = Execute(search.Ending, ctx);
+                    // (Each searcher's own library: "each of them searches their library for a card, then shuffles and puts that card on top".)
+                    if (search.Ending is Shuffle { Player: null })
+                        foreach (var searcher in searchers)
+                            game.Shuffle(searcher);
+                    else
+                        ctx = Execute(search.Ending, ctx);
                     return Execute(search.Placement, ctx);
                 }
                 else if (search.Placement is not null)

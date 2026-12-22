@@ -22,7 +22,8 @@ public static class ItIsTheOther
             return abilities;
         var said = _aside.Replace(text, "");
         // What comes before the first comma of a trigger, or the colon of a cost, is what sets it off.
-        var opening = Regex.Match(said, @"^[^.]*?\b(when|whenever|at the beginning)\b[^,]*,|^[^.:]*:", RegexOptions.IgnoreCase);
+        // (And "if this artifact has five or more charge counters on it" after a trigger, Lightning Coils: what it asks first.)
+        var opening = Regex.Match(said, @"^[^.]*?\b(when|whenever|at the beginning)\b[^,]*,(\s*if\b[^,.]*,)?|^[^.:]*:", RegexOptions.IgnoreCase);
         var rest = said[opening.Length..];
         if (_own.IsMatch(rest) || NamesCard(rest, name))
             return abilities;
@@ -87,6 +88,8 @@ public static class ItIsTheOther
         node switch
         {
             ChangeZone { Objects: Self } move => move with { Objects = other },
+            Exile { Objects: Self } exile => exile with { Objects = other },
+            CopySpell { Spell: Self } copy => copy with { Spell = other },
             PutCounters { Objects: Self } put => put with { Objects = other },
             Sacrifice { Objects: Self } sacrifice => sacrifice with { Objects = other },
             Pump { Objects: Self } pump => pump with { Objects = other },

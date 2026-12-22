@@ -98,7 +98,7 @@ public sealed class CorpusLowering
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>The keywords that are something done ("scry 1", "investigate") and not something a card has.</summary>
-    static readonly HashSet<string> _keywordActions =
+    internal static readonly HashSet<string> _keywordActions =
         ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture", "Discover", "ManifestDread", "TheRingTemptsYou", "TimeTravel", "BecomeTheMonarch", "TakeTheInitiative"];
 
     static Ability Continue(Ability ability, Effect next)
@@ -134,7 +134,7 @@ public sealed class CorpusLowering
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
     static List<Ability> AsWritten(LineOverride written, string text) =>
         // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-        InterveningIf.Restore(QuotedLimits.Restore(written.Abilities.ToList(), text), text);
+        InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text);
 
     /// <summary>
     /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
@@ -277,11 +277,13 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.Pronouns(abilities);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
-        abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
+        // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the
+        // sentences after it, which would come first in the ability otherwise ("draw a card, then discard a card. That player loses …").
+        abilities = SelfReferenceRepair.GrantedTail(QuotedSteps.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);
         // "Have '…. This ability triggers only once each turn'": the given ability's own (QuotedTail).
         abilities = QuotedTail.Restore(abilities, line.SourceText.FormattedText);
-        // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps).
-        abilities = QuotedSteps.Restore(abilities, line.SourceText.FormattedText);
+        // "Target creature gains '… draw that many cards'": you draw, not the creature (QuotedSteps.Yours).
+        abilities = QuotedSteps.Yours(abilities);
         // "It has 'whenever …, draw a card'": you draw it, and not the creature (UnsaidSubjects).
         abilities = UnsaidSubjects.Restore(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GranterSelf(abilities, line.SourceText.FormattedText);
@@ -336,6 +338,16 @@ public sealed class CorpusLowering
         abilities = ItIsTheOther.Restore(abilities, line.SourceText.FormattedText, document.Name);
         // "Exile the top card of your library. If it's a land card, …": that card, not what the trigger is about (WhatWasMade).
         abilities = WhatWasMade.Restore(abilities, line.SourceText.FormattedText);
+        // "Search target player's library", "… where X is …, put them onto the battlefield, then shuffle" (WhoSearches).
+        abilities = WhoSearches.Whole(WhoSearches.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);
+        // "A creature card with greater mana value": than the one exiled before (ComparedWithWhat).
+        abilities = ComparedWithWhat.Restore(abilities);
+        // "All other cards revealed this way": the rest (RevealedRest).
+        abilities = RevealedRest.Restore(abilities);
+        // "Otherwise, you lose that much life" (OtherwiseThatMuch).
+        abilities = OtherwiseThatMuch.Restore(abilities);
+        // "Unless any player pays {3}" (AnyPlayerPays).
+        abilities = AnyPlayerPays.Restore(abilities, line.SourceText.FormattedText);
         // "They put it onto the battlefield", "its controller reveals …, puts that card onto the battlefield": them, not you (TheyPut).
         abilities = TheyPut.Restore(abilities, line.SourceText.FormattedText);
         // "Flip a coin at end of combat. If you lose the flip, …": asked when the coin is flipped (AskedLater).
@@ -358,6 +370,10 @@ public sealed class CorpusLowering
         abilities = WheneverThisTurn.Restore(abilities, line.SourceText.FormattedText, merge: fromReminders.Count == 0);
         if (fromReminders.Count == 0)
             abilities = ExiledPlayMana.Restore(abilities);
+        // "Exile one of them, then put the rest on the bottom. You may play that card": the one exiled (OneOfThem).
+        abilities = OneOfThem.Restore(abilities);
+        // "Look at the top X cards, where X is the number of Forests. You may reveal a creature card from among them" (FromAmongThem).
+        abilities = FromAmongThem.Restore(abilities);
         // "10—19 | Exile the top two cards of your library. You may play them this turn.": all of it is that row's (DieRows).
         abilities = DieRows.Restore(abilities, fromReminders, line.SourceText.FormattedText,
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));
