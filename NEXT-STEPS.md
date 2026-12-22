@@ -112,7 +112,7 @@ checks earn their cost before they run on everything.
   gives 13 findings on the corrected ones. Cheap, but a small net.
 - `tools/validate/twins.py` (check 2, same wording): 399 of 3,806 shared wordings are lowered in more than one way, mostly harmless.
 - Override against grammar (check 2) finds the most. Read as families, the differences showed general faults, now fixed as lowering rules
-  (`WhatWasMade`, `TheyPut`, `WheneverThisTurn`, `WhatItAttacks`, `ReferenceKinds`, `ReductionLimits`, `QuotedSteps` and `AskedLater`). They made 149 overrides unnecessary and corrected cards that had none
+  (`WhatWasMade`, `TheyPut`, `WheneverThisTurn`, `WhatItAttacks`, `ReferenceKinds`, `ReductionLimits`, `QuotedSteps` and `AskedLater`). They made 209 overrides unnecessary (4,685 lines still have one) and corrected cards that had none
   and counted as playable. The overrides are the answer key: write a rule, lower the overridden lines without their overrides, and
   see whether each comes nearer. No line that matched its override may stop matching.
 - Before an override is retired, compare each reference's wording and antecedent too, not only its binding: the engine reads both, and Slab Hammer
