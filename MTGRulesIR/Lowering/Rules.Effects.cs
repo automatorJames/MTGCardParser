@@ -107,6 +107,9 @@ public sealed partial class Lowerer
                 return new ChoiceOf([.. named2.Select(x => (Effect)new PutCounters(objects, new CounterSpec(PatternOf(x), new Fixed(1), false, null, null)))]);
             if (Lower(g.Counters, ctx) is not CounterSpec counters)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlaceCounters));
+            // "Remove one or more +1/+1 counters from among creatures you control": as many as you like, and at least one.
+            if (g.Action == G.CounterAction.Remove && counters is { Count: Fixed { Value: 1 }, Bound: nameof(G.CountComparison.OrMore) })
+                counters = counters with { Count = new Special("OneOrMore"), Bound = null };
             return g.Action == G.CounterAction.Remove ? new RemoveCounters(objects, counters) : new PutCounters(objects, counters);
         });
 

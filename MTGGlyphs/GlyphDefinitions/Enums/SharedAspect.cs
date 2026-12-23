@@ -12,6 +12,9 @@ public enum SharedAspect
     [RegexPattern("a card type")]
     CardType,
 
+    [RegexPattern("a land type")]
+    LandType,
+
     [RegexPattern("a permanent type")]
     PermanentType
 }

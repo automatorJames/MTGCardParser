@@ -6,7 +6,7 @@
 [Dependent]
 public class CounterPlace : Glyph
 {
-    public override Nib[] Nibs => [Alt("on", "from"), Prop(Permanent), Prop(OrSuspendedCard)];
+    public override Nib[] Nibs => [Alt("on", "from among", "from"), Prop(Permanent), Prop(OrSuspendedCard)];
 
     public CounterRecipient Permanent { get; set; }
     [RegexPattern("(?:or|and each) suspended card(?: you own)?")]

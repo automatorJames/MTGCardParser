@@ -30,4 +30,7 @@ public class WithQualifier : GlyphOneOf
     public InCombatWithIt InCombatWithIt { get; set; }
     public WithCharacteristicComparedTo CharacteristicComparedTo { get; set; }
     public WithExtremeCharacteristic ExtremeCharacteristic { get; set; }
+    public ThatIsNot ThatIsNot { get; set; }
+    public ThatDoesNotHave ThatDoesNotHave { get; set; }
+    public ThatDoesNotShare ThatDoesNotShare { get; set; }
 }

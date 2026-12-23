@@ -6,7 +6,7 @@
 [Dependent]
 public class ChosenPlayer : Glyph
 {
-    public override Nib[] Nibs => ["the chosen", Prop(Player)];
+    public override Nib[] Nibs => [Pattern("the (?:last )?chosen"), Prop(Player)];
 
     public PlayerIdentity Player { get; set; }
 }

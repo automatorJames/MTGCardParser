@@ -120,7 +120,8 @@ public sealed partial class Lowerer
                 Parameter: g.AndOr is not null ? ctx.TextOf(g.AndOr) : g.Keyword == G.Keyword.Typecycling ? CycledType(ctx.TextOf(g)) : null));
 
         Rule<G.Protection>((g, ctx) =>
-            new KeywordInstance(g.Kind.ToString(), Parameter: string.Join(" ", new object[] { g.From, g.AndFrom }.Where(x => x is not null).Select(ctx.TextOf))));
+            // ("From the last chosen color" is from the chosen color: a later choice takes the earlier one's place.)
+            new KeywordInstance(g.Kind.ToString(), Parameter: string.Join(" ", new object[] { g.From, g.AndFrom }.Where(x => x is not null).Select(ctx.TextOf)).Replace("the last chosen ", "the chosen ")));
 
         Rule<G.CombatEncounter>((g, ctx) =>
             new CombatEncounterEvent(null, g.Encounter.ToString(), LowerAs<Selector>(g.Other, ctx)));
