@@ -123,6 +123,21 @@ def unnamed(n):
     return set().union(*(unnamed(v) for v in n)) if isinstance(n, list) else set()
 
 
+def vocabularies(n):
+    """Which vocabulary each word of the record is said to be of. The engine reads it: "TheCopy" of one means the copy just made, of another nothing."""
+    if isinstance(n, dict):
+        word = n.get('Quality', n.get('Value'))
+        own = {(word, n['Vocabulary'])} if isinstance(word, str) and n.get('Vocabulary') else set()
+        return own.union(*(vocabularies(v) for v in n.values()))
+    return set().union(*(vocabularies(v) for v in n)) if isinstance(n, list) else set()
+
+
+def otherwise(a, b):
+    """The words two records both have, each with a vocabulary, but not the same one."""
+    a, b = vocabularies(a), vocabularies(b)
+    return {w for w, _ in a} & {w for w, _ in b} & {w for w, _ in a ^ b} if a != b else set()
+
+
 def complete(a):
     return '"Opaque' not in json.dumps(a)
 
@@ -238,7 +253,10 @@ def exact():
     lacking = {k: words for k in same if (words := unnamed(M[k]) - unnamed(O[k]))}
     for k, words in lacking.items():
         print('kept, the rules leave a word without its vocabulary:', k[0], sorted(words))
-    remove(same - set(lacking))
+    other = {k: words for k in same - set(lacking) if (words := otherwise(O[k], M[k]))}
+    for k, words in other.items():
+        print('kept, a word is of another vocabulary (read it):', k[0], sorted(words))
+    remove(same - set(lacking) - set(other))
 
 
 def near(start=0, end=60, text=None):
