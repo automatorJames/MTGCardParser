@@ -8,6 +8,6 @@ public class YouPutThisWay : Glyph
 {
     public override Nib[] Nibs => ["you", Pattern("(?:put|return|returned)"), Prop(What), Prop(To), "this way"];
 
-    public OneOf<IndefinitePermanent, IndefiniteCard> What { get; set; }
+    public OneOf<IndefinitePermanent, NarrowedCard, IndefiniteCard> What { get; set; }
     public PutPlace To { get; set; }
 }

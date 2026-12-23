@@ -128,6 +128,8 @@ public sealed partial class Lowerer
         Rule<G.ThisWayResult>((g, ctx) => g.Result switch
         {
             G.ThisWayWord.NoLifeWasLost => new CompareCount(new AmountThisWay("LifeLost"), Comparison.Equal, new Fixed(0)),
+            G.ThisWayWord.YouLostLife => new CompareCount(new AmountThisWay("LifeLost"), Comparison.GreaterOrEqual, new Fixed(1)),
+            G.ThisWayWord.NoCountersWereRemoved => new CompareCount(new CountOf(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(ObjectKind.Counter)], Qualifiers: [Q("RemovedThisWay", nameof(AffectedThisWay))]))), Comparison.Equal, new Fixed(0)),
             G.ThisWayWord.YouDrew => new OutcomeCondition(you, "Did"),
             _ => new OutcomeCondition(you, "DidNot"),
         });

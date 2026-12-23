@@ -61,11 +61,46 @@ public sealed partial class Lowerer
         Rule<G.YouCannot>((g, ctx) => new OutcomeCondition(_you, "DidNot"));
 
         // What follows on what the sentence before did, or didn't do.
+        Rule<G.IfItDoesnt>((g, ctx) => new Otherwise(LowerAs<Effect>(g.Effect, ctx)));
+        Rule<G.WhenResolvesNthTime>((g, ctx) => new WhenDone(_you, LowerAs<Effect>(g.Effect, ctx), new AbilityResolvedNthTime(g.Ordinal.ToString())));
+        Rule<G.WhenDoneThisWay>((g, ctx) => new WhenDone(_you, LowerAs<Effect>(g.Effect, ctx), g.Done.GetResolvedValue() switch
+        {
+            // (Offered with a "you may", which says whether any was.)
+            G.YouGiveUpSome => null,
+            G.DoneWord.ExcessDamageDealt => new CompareCount(new AmountThisWay("ExcessDamage"), Comparison.GreaterOrEqual, new Fixed(1)),
+            G.DoneWord.Discarded => new WasAffectedThisWay(AnyCardAtAll(), nameof(G.ThisWayAction.Discarded)),
+            G.DoneWord.CardsMilled => new WasAffectedThisWay(AnyCardAtAll(), nameof(G.ThisWayAction.Milled)),
+            _ => new CompareCount(new CountOf(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Counter", "ObjectKind")], Qualifiers: [Q("RemovedThisWay", "AffectedThisWay")]))), Comparison.GreaterOrEqual, new Fixed(1)),
+        }));
 
+        Rule<G.ReturnUnderControl>((g, ctx) => new ChangeZone(LowerAs<Selector>(g.Returned, ctx), new ZoneRef("Battlefield"), UnderControlOf: LowerAs<Selector>(g.Control, ctx),
+            With: OrNull(EffectsOf([.. LowerAll(g.WithCounters, ctx)]))));
         // The turn is yours, and next: from its first step on.
         // "You may copy it. If you do, those spells gain wither": the spell and its copy.
+        Rule<G.SpokenSpellDoes>((g, ctx) =>
+        {
+            var previous = ctx.Subject;
+            ctx.Subject = g.Spell.GetResolvedValue() is G.ThatStackObject && ctx.TextOf(g)?.StartsWith("those", StringComparison.OrdinalIgnoreCase) == true
+                ? new Union([new Reference(null, "that spell"), new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(ObjectKind.Copy)]))])
+                : LowerAs<Selector>(g.Spell, ctx);
+            try
+            {
+                return LowerAs<Effect>(g.Predicate, ctx);
+            }
+            finally
+            {
+                ctx.Subject = previous;
+            }
+        });
 
         // Amounts.
+        Rule<G.OfHandled>((g, ctx) => new CharacteristicOf(LowerAs<Selector>(g.Object, ctx), g.Characteristic.ToString()));
+        Rule<G.CountersAmong>((g, ctx) => new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Counter)],
+            Qualifiers: g.Kind is { } counter ? [Q(PatternOf(counter), "CounterKind")] : null, With: [new Related(Relation.On, new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.On, controller: g.Controller)))]))));
+        Rule<G.CountersTaken>((g, ctx) => new AmountThisWay("CountersRemoved"));
+        Rule<G.TheyExiledThisWay>((g, ctx) => new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], Qualifiers: [Q("ExiledThisWay", "AffectedThisWay")])));
+        Rule<G.ChooseCardThisWay>((g, ctx) => new ChooseCards(Actor(ctx), new Fixed(1), FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("card")] }, new Reference(null, "them")));
+        Rule<G.ThosePlayers>((g, ctx) => new Reference(null, "those players"));
 
         // Events.
 

@@ -8,5 +8,5 @@ public class EachOf : Glyph
 {
     public override Nib[] Nibs => ["each of", Prop(Group)];
 
-    public OneOf<CountedTargets, CountedAnyTargets, Them, ThatCard, ThatCardPhrase, ThatCreatureOfType> Group { get; set; }
+    public OneOf<CountedTargets, CountedAnyTargets, Them, ThatCard, ThatCardPhrase, ThatCreatureOfType, ThosePlayers> Group { get; set; }
 }
