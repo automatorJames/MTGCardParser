@@ -5,7 +5,7 @@
 /// <examplecapture>draw two cards</examplecapture>
 public class DrawOrDiscardCards : Glyph, IAlternativePredicate, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => [Prop(CardVerb), Prop(UpTo), Prop(Quantity), Prop(Additional), Prop(Qualifier), Plural("card"), Prop(Chosen), Prop(AtRandom), Prop(ExceptFirst)];
+    public override Nib[] Nibs => [Prop(CardVerb), Prop(UpTo), Prop(Quantity), Prop(Additional), Prop(Qualifier), Plural("card"), Prop(PlusOne), Prop(Chosen), Prop(AtRandom), Prop(ExceptFirst)];
 
     public CardVerb CardVerb { get; set; }
     [Optional]
@@ -17,6 +17,9 @@ public class DrawOrDiscardCards : Glyph, IAlternativePredicate, IConjoinedPredic
     public bool? Additional { get; set; }
     [Optional]
     public OneOf<TargetQualifier, CompoundOf<QualifierWords>> Qualifier { get; set; }
+    [RegexPattern("plus one")]
+    public bool PlusOne { get; set; }
+
     [Optional]
     public OneOf<WithName, ChosenAspect?> Chosen { get; set; }
     [RegexPattern("at random")]

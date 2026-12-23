@@ -94,7 +94,7 @@ public sealed partial class Game
         foreach (var oneShot in State.DrawReplacementList.Where(x => x.Player == player))
             yield return new DrawReplacementOption(oneShot, oneShot.Instead, oneShot.Source, oneShot.Controller, oneShot, (oneShot.Source is { } named ? State.Object(named)?.Card.Name : null) ?? "a draw replacement");
         foreach (var (holder, replacement) in StandingDrawReplacements(player))
-            if (replacement.Instead is not MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } } && !IsWholeDraw(replacement))
+            if (!DrawsOneMore(replacement.Instead) && !IsWholeDraw(replacement))
                 yield return new DrawReplacementOption((holder.Id, replacement), replacement.Instead, holder.Id, holder.Controller, null, holder.Card.Name);
     }
 
@@ -285,6 +285,13 @@ public sealed partial class Game
         stated.Effect is Replacement replacement && !ReferenceEquals(ModifierWithX(replacement, 0), replacement) && DamageModifier(ModifierWithX(replacement, 0)) is not null;
 
     /// <summary>The effect a replacement does instead, with or without its "instead" wrapper (the lowering gives both shapes).</summary>
+    /// <summary>"You draw that many cards plus one instead": the whole draw, with one card more.</summary>
+    static bool DrawsOneMore(Effect instead) =>
+        InsteadEffect(instead) is MTGRulesIR.Model.Draw
+        {
+            Count: Special { Kind: "ThatManyPlusOne" } or Adjusted { Base: Special { Kind: "ThatMany" }, Factor: null, Adjustment: Fixed { Value: 1 }, Minus: false }
+        };
+
     static Effect InsteadEffect(Effect instead) => instead is Instead { Effect: var inner } ? inner : instead;
 
     /// <summary>Whether a replaced damage amount can be computed from the damage that would be dealt: doubled, tripled, halved, plus or minus a number or a count, or a fixed number.</summary>

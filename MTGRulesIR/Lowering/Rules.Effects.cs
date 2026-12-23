@@ -22,6 +22,8 @@ public sealed partial class Lowerer
         Rule<G.DrawOrDiscardCards>((g, ctx) =>
         {
             var count = LowerAs<Quantity>(g.Quantity, ctx);
+            if (g.PlusOne)
+                count = new Adjusted(count, Adjustment: new Fixed(1));
 
             if (g.CardVerb == G.CardVerb.Draw)
                 return new Draw(Actor(ctx), count, g.UpTo == true, g.Additional == true, ExceptFirstDraw: g.ExceptFirst is null ? null : true);

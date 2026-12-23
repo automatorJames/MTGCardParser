@@ -5741,7 +5741,7 @@ public sealed partial class Game
     {
         // "If you would draw one or more cards, you draw that many cards plus one instead": the whole draw, replaced once.
         if (count > 0 && !CantDraw(player)
-            && StandingDrawReplacements(player).FirstOrDefault(x => x.Effect.Instead is MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } } && !_drawReplacing.Contains((x.Holder.Id, x.Effect))) is { Holder: not null } plusOne)
+            && StandingDrawReplacements(player).FirstOrDefault(x => DrawsOneMore(x.Effect.Instead) && !_drawReplacing.Contains((x.Holder.Id, x.Effect))) is { Holder: not null } plusOne)
         {
             _drawReplacing.Add((plusOne.Holder.Id, plusOne.Effect));
             try

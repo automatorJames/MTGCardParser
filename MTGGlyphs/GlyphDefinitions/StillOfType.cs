@@ -6,7 +6,7 @@
 [Dependent]
 public class StillOfType : Glyph
 {
-    public override Nib[] Nibs => ["that's still", Pattern("an?"), Prop(Kept)];
+    public override Nib[] Nibs => [Alt("that's still", "that are still"), Opt(Pattern("an?")), Plural(Prop(Kept))];
 
     public CardType Kept { get; set; }
 }

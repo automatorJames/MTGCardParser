@@ -6,6 +6,7 @@
 [Dependent]
 public class GameState : GlyphOneOf
 {
+    public FirstPhaseOfTurn FirstPhaseOfTurn { get; set; }
     public ItsAspect ItsAspect { get; set; }
     public ObjectIsKind ObjectIsKind { get; set; }
     public ObjectHasKeyword ObjectHasKeyword { get; set; }
