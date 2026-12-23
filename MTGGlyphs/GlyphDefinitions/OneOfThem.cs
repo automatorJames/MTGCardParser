@@ -8,5 +8,5 @@ public class OneOfThem : Glyph
 {
     public override Nib[] Nibs => [Alt("either", "one"), "of", Prop(Group)];
 
-    public Them Group { get; set; }
+    public OneOf<Them, ThatCard, ThatCardPhrase> Group { get; set; }
 }

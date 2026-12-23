@@ -6,7 +6,7 @@
 [Dependent]
 public class KeywordAbilities : Glyph
 {
-    public override Nib[] Nibs => [Opt("an"), Prop(Keyword), Alt("abilities", "ability")];
+    public override Nib[] Nibs => [Opt(Pattern("an?")), Prop(Keyword), Alt("abilities", "ability")];
 
-    public Keyword Keyword { get; set; }
+    public OneOf<Keyword?, AbilityKindWord?> Keyword { get; set; }
 }

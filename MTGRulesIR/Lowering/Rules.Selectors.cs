@@ -94,7 +94,10 @@ public sealed partial class Lowerer
 
         Rule<G.OnTheBattlefield>((g, ctx) => null);
 
-        Rule<G.OtherThanThis>((g, ctx) => new Related(Relation.OtherThan, LowerAs<Selector>(g.Self, ctx)));
+        // "Other than werewolves and wolves": of none of those kinds.
+        Rule<G.OtherThanThis>((g, ctx) => g.Self.GetResolvedValue() is G.PluralKind or ManyOf<G.PluralKind> && LowerAll(g.Self, ctx) is { Count: > 0 } kinds && kinds.All(x => x is Term)
+            ? new QualifierChoice(kinds.Cast<Term>().Select(x => new Qualifier(x.Value, true, x.Vocabulary)).ToList(), Connective.And)
+            : new Related(Relation.OtherThan, LowerAs<Selector>(g.Self, ctx)));
 
         Rule<G.TargetsController>((g, ctx) =>
             new PlayerSelector(g.Role == G.PlayerRole.Owner ? PlayerKind.OwnerOf : PlayerKind.ControllerOf, LowerAs<Selector>(g.Target, ctx)));
@@ -182,6 +185,8 @@ public sealed partial class Lowerer
     }
 
     /// <summary>A filter for cards outside the battlefield: their zone and owner, and the kinds and bounds that narrow them.</summary>
+    static bool IsNoBasicLand(Glyphotype.GlyphPrimitives.OneOfBase narrowed) => narrowed?.GetResolvedValue() is G.OtherThanBasicLand;
+
     ObjectFilter CardFilter(G.CardOutsideBattlefield card, LoweringContext ctx, object qualifiers = null)
     {
         // "Exiles all cards from it": the zone an earlier phrase named.
@@ -192,7 +197,10 @@ public sealed partial class Lowerer
             G.PlayersZones zones => LowerAs<ObjectSelector>(zones, ctx)?.Filter.Zone ?? (object)card.Zone,
             _ => card.Zone,
         };
-        var filter = FilterOf(ctx, qualifiers: qualifiers, controller: card.Owner, zone: zone, narrowing: [card.Bound, card.Narrowed]);
+        var filter = FilterOf(ctx, qualifiers: qualifiers, controller: card.Owner, zone: zone, narrowing: [IsNoBasicLand(card.Bound) ? null : card.Bound, IsNoBasicLand(card.Narrowed) ? null : card.Narrowed]);
+        // "Other than a basic land card": every basic card is a land.
+        if (IsNoBasicLand(card.Bound) || IsNoBasicLand(card.Narrowed))
+            filter = filter with { Qualifiers = [.. filter.Qualifiers ?? [], Q(G.Supertype.Basic, true)] };
         // "From a single graveyard" (Night Soil as well as targeted exile): every card picked must share an owner.
         if (ctx.TextOf(card)?.Contains("a single graveyard", StringComparison.OrdinalIgnoreCase) == true)
             filter = filter with { With = [.. filter.With ?? [], new ShareAspect("Owner")] };

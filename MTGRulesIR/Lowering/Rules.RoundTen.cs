@@ -53,23 +53,25 @@ public sealed partial class Lowerer
             var grant = GrantedWith(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx);
             return DurationOf(Lower(g.Duration, ctx)) is { } duration ? new Lasting(grant, duration) : grant;
         });
-        Rule<G.HalvingActionRounded>((g, ctx) =>
+        Rule<G.HalvingActionRounded>((g, ctx) => Halved(g.Action, g.Factor, g.What, g.Rounded, ctx));
+        Rule<G.HalvingActionExact>((g, ctx) => Halved(g.Action, g.Factor, g.What, null, ctx));
+        Effect Halved(G.HalvingAction action, G.ScaleFactor factor, OneOf<G.PlayersZone, G.HalvedObjects> what, G.Rounding? rounded, LoweringContext ctx)
         {
-            var objects = g.What.GetResolvedValue() switch
+            var objects = what.GetResolvedValue() switch
             {
                 G.PlayersZone zone => new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], Zone: ZoneOf(zone, ctx))),
                 G.HalvedObjects halved => LowerAs<Selector>(halved.Objects, ctx),
-                _ => LowerAs<Selector>(g.What, ctx),
+                _ => LowerAs<Selector>(what, ctx),
             };
-            var count = new Scaled(new CountOf(objects), g.Factor.ToString(), g.Rounded.ToString());
+            var count = new Scaled(new CountOf(objects), factor.ToString(), rounded?.ToString());
             var actor = Actor(ctx);
-            return g.Action switch
+            return action switch
             {
                 G.HalvingAction.Mill => new Mill(actor, count),
                 G.HalvingAction.Discard => new Discard(actor, count, (objects as ObjectSelector)?.Filter),
                 _ => new Sacrifice(actor, objects is ObjectSelector selector ? selector with { Quantifier = Quantifier.Count, Count = count } : objects),
             };
-        });
+        }
         Rule<G.TieredModeEffect>((g, ctx) => new Mode(LowerAs<Effect>(g.Effect, ctx), new PayMana(g.Cost.Items.Select(SymbolText).ToList())));
         Rule<G.PawprintMode>((g, ctx) => new Mode(LowerAs<Effect>(g.Effect, ctx), new PawprintCost(g.Cost switch { G.Pawprints.Three => 3, G.Pawprints.Two => 2, _ => 1 })));
         Rule<G.SpendManaAsThough>((g, ctx) =>
@@ -343,6 +345,11 @@ public sealed partial class Lowerer
             G.LifeChangedThisTurn life => new Satisfying(new Happened(new PlayerEvent(who, life.Change == G.LifeChange.Gained ? nameof(G.PlayerEventKind.GainsLife) : nameof(G.PlayerEventKind.LosesLife)), life.Turn.ToString())),
             G.PastActionThisTurn past => new Satisfying(new Happened(new PlayerAction(who, past.Action.ToString(), past.What is null ? null : LowerAs<Selector>(past.What, ctx), past.FromHand), past.Turn.ToString())),
             G.VotedLikeYou voted => new Satisfying(new VotedLikeYou(who, voted.Agreement == G.VoteAgreement.Agreed)),
+            // "Each player who discarded a card this way", "who didn't discard a creature card this way", "who discarded their hand this way".
+            G.DidThisWay did => new Satisfying(new Happened(
+                new PlayerAction(who, did.Deed.ToString(), did.What.GetResolvedValue() is G.TheirHand ? null : LowerAs<Selector>(did.What, ctx) switch { ObjectSelector what => what with { Binding = null }, var what => what }),
+                nameof(EventSpan.ThisWay)) is var happened && did.Negated ? new Not(happened) : happened),
+            G.ControlsMostOfKind most when TermsOf(most.Kind, ctx) is [{ Value: var kind }] => new Satisfying(new TiedForExtreme(ctx.TextOf(most).Contains("fewest") ? "Fewest" : "Most", kind + "s")),
             G.SearchedThisWay => new Satisfying(new Happened(new PlayerAction(who, nameof(G.PastPlayerAction.SearchedLibrary)), nameof(EventSpan.ThisWay))),
             // "Each opponent who has more cards in hand than you", "who has one or fewer cards in hand".
             G.HoldsHandSize hand when Lower(hand.Size, ctx) is Quantity size => new Satisfying(new HandSize(who, size, Verb: hand.Verb.ToString())),

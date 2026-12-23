@@ -9,7 +9,7 @@ public enum Choice
     [RegexPattern("a player")]
     Player,
 
-    [RegexPattern("one of your opponents")]
+    [RegexPattern("one of your opponents", "another player")]
     OneOfYourOpponents,
 
     [RegexPattern("a color")]
@@ -29,6 +29,9 @@ public enum Choice
 
     [RegexPattern("a land type")]
     LandType,
+
+    [RegexPattern("a nonbasic land type")]
+    NonbasicLandType,
 
     [RegexPattern("a creature type")]
     CreatureType,

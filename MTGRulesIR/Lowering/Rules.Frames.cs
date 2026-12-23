@@ -39,6 +39,10 @@ public sealed partial class Lowerer
             }
             case LetVariable { Effect: { } scoped } let:
                 return ByPlayer(subject, scoped) is var defined && ReferenceEquals(defined, scoped) ? effect : let with { Effect = defined };
+            // "Target player adds {b}", "that player adds two mana of any one color": theirs, not the ability's controller's.
+            // (The controller of a permanent tapped for mana, who gets what a trigger on that adds, is the engine's to know.)
+            case AddMana when subject is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachPlayer or PlayerKind.EachOpponent } or Reference:
+                return new PlayerDoes(subject, effect);
             // "Each player gets a poison counter": the players are what the effect is done to, not who does it.
             case ChangeZone or Exile or Untap or Tap or TapOrUntap or ShuffleInto or PutCounters or RemoveCounters or Destroy or Attach or KeywordAction
                 when !effect.GetType().GetProperties().Any(property => property.GetValue(effect) is Selector named && (ReferenceEquals(named, subject) || named.Equals(subject))):
@@ -77,7 +81,9 @@ public sealed partial class Lowerer
         });
 
         Rule<G.ActivatedAbility>((g, ctx) =>
-            new ActivatedAbility(LowerAllAs<Cost>(g.Costs.Items, ctx), LowerAs<Effect>(g.Effect, ctx)));
+            new ActivatedAbility(LowerAllAs<Cost>(g.Costs.Items, ctx).SelectMany(OneByOne).ToList(), LowerAs<Effect>(g.Effect, ctx)));
+        // "Remove x time counters from this artifact and exile it": two costs, where the counters may say what x is.
+        static IEnumerable<Cost> OneByOne(Cost cost) => cost is ActionCost { Action: Sequence { Steps: [RemoveCounters counters, Exile exile] } } ? [new ActionCost(counters), new ActionCost(exile)] : [cost];
 
         Rule<G.LoyaltyAbility>((g, ctx) =>
             new LoyaltyAbility(Signed(g.Cost.Sign ?? G.PlusMinus.Plus, LowerAs<Quantity>(g.Cost.Amount, ctx)), LowerAs<Effect>(g.Effect, ctx)));

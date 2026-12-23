@@ -6,7 +6,7 @@
 [Dependent]
 public class TurnFaceUpUse : Glyph
 {
-    public override Nib[] Nibs => [Opt("to"), "turn", Prop(What), "face up"];
+    public override Nib[] Nibs => [Opt("to"), Opt("pay a mana cost to"), "turn", Prop(What), "face up"];
 
     public OneOf<IndefinitePermanent, Permanents> What { get; set; }
 }

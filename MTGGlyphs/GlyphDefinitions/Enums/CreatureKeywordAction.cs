@@ -27,6 +27,12 @@ public enum CreatureKeywordAction
     [RegexPattern("proliferates")]
     Proliferate,
 
+    [RegexPattern("incubates")]
+    Incubate,
+
+    [RegexPattern("blights")]
+    Blight,
+
     [RegexPattern("discovers")]
     Discover,
 

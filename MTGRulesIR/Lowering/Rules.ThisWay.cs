@@ -33,12 +33,19 @@ public sealed partial class Lowerer
     }
 
     /// <summary>"All permanents except for artifacts and lands": those that are neither.</summary>
+    /// <summary>Not among what the effect just described handled; "not chosen this way" is asked of the choice itself.</summary>
+    static Qualifier NotDoneThisWay(string action) =>
+        action == "Chosen" ? new Qualifier("Chosen", true, "Provenance") : new Qualifier(action + "ThisWay", true, "AffectedThisWay");
+
     Selector Sparing(Selector all, G.ExceptForKinds except, LoweringContext ctx) =>
         except?.Spared.GetResolvedValue() switch
         {
             null => all,
             This or G.ThisCreature or G.ShortNameObject => all is ObjectSelector objects ? objects with { Other = true } : Narrow(all, Q(Distinction.Other), ctx),
             // "Except for creatures you control with flying".
+            // "Except creatures chosen this way", "except the chosen creature".
+            G.AffectedThisWay chosen => Narrow(all, NotDoneThisWay(chosen.Action.ToString()), ctx),
+            G.ThatCard spared => Narrow(all, new Related(Relation.OtherThan, LowerAs<Selector>(spared, ctx)), ctx),
             G.Permanents spared => Narrow(all, new Related(Relation.OtherThan, LowerAs<Selector>(spared, ctx)), ctx),
             _ => LowerAll(except.Spared, ctx).Aggregate(all, (rest, kind) => Narrow(rest, kind is Term term ? new Qualifier(term.Value, true, term.Vocabulary) : Opaque(typeof(Predicate), ctx.TextOf(except), nameof(G.ExceptForKinds)), ctx)),
         };

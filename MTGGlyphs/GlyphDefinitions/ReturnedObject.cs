@@ -9,6 +9,8 @@ public class ReturnedObject : GlyphOneOf
     public TargetCardInZone TargetCardInZone { get; set; }
     public TargetCardsOfKindsInZone TargetCardsOfKinds { get; set; }
     public TargetCardAndNamesakes TargetCardAndNamesakes { get; set; }
+    public CardOfEitherKind CardOfEitherKind { get; set; }
+    public OneOfThem OneOfThem { get; set; }
     public CardAtRandom CardAtRandom { get; set; }
     public PermanentFromZone PermanentFromZone { get; set; }
     public AllCardsFromZone AllCardsFromZone { get; set; }

@@ -14,8 +14,7 @@ public class CountedTargets : Glyph
     [Optional]
     public CountSuffix? Suffix { get; set; }
     [Optional]
-    [JoinedBy(Joiner.Space)]
-    public CompoundOf<TargetQualifier> Qualifiers { get; set; }
+    public OneOf<CompoundOf<TargetQualifier>, QualifierWords> Qualifiers { get; set; }
     [Referent]
     [Plural]
     public OneOf<PluralKindsAndOr, ManyOf<PluralTargetKind>, PluralTargetKind> Kind { get; set; }

@@ -6,6 +6,7 @@
 [Dependent]
 public class Subject : GlyphOneOf
 {
+    public ThatPlayerOrController ThatPlayerOrController { get; set; }
     public ActivatedAbilitiesOf ActivatedAbilities { get; set; }
     public ActivatedAbilitiesOfGroup GroupActivatedAbilities { get; set; }
     public TargetsController TargetsController { get; set; }

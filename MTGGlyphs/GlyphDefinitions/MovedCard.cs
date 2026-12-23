@@ -15,12 +15,21 @@ public class MovedCard : GlyphOneOf
     public PermanentFromZone PermanentFromZone { get; set; }
     public CardOfEachKindFromAmong CardOfEachKindFromAmong { get; set; }
     public CardsFromAmong CardsFromAmong { get; set; }
+    public RandomCardFromAmong RandomCardFromAmong { get; set; }
     public CountOfThem CountOfThem { get; set; }
+    public JustOne JustOne { get; set; }
+    public CardsHandledThisWay CardsHandled { get; set; }
+    public TheCardOfKind TheCardOfKind { get; set; }
     public CardsRevealedThisWay Revealed { get; set; }
     public TopCardsOfLibrary TopCards { get; set; }
     public TopCardOfLibrary TopCard { get; set; }
     public AllPermanents AllPermanents { get; set; }
     public PermanentPhrase PermanentPhrase { get; set; }
+    public BottomCardOfLibrary BottomCard { get; set; }
+    public CardOfEitherKind CardOfEitherKind { get; set; }
+    public AllOfThem AllOfThem { get; set; }
+    public ThingsTogether Together { get; set; }
+    public CardsOfHand CardsOfHand { get; set; }
     public HandledObject Handled { get; set; }
     public ThatCard ThatCard { get; set; }
     public Them Them { get; set; }

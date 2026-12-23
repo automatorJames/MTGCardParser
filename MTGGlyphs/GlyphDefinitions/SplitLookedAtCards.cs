@@ -8,7 +8,7 @@ public class SplitLookedAtCards : Glyph
 {
     public override Nib[] Nibs => [Prop(Cards), Prop(Chosen), Alt("and the rest of the revealed cards", "and the rest", "and the other", "and all other cards revealed this way"), Prop(Rest)];
 
-    public OneOf<ChosenLookedAtCards, ThatCardPhrase> Cards { get; set; }
+    public OneOf<ChosenLookedAtCards, ThatCardPhrase, TheCardOfKind, CardsHandledThisWay> Cards { get; set; }
     public OneOf<LibraryPlacement, IntoZone, ToTheBattlefieldUnderControl> Chosen { get; set; }
-    public OneOf<LibraryPlacement, IntoZone> Rest { get; set; }
+    public OneOf<LibraryPlacement, IntoZone, ToTheBattlefieldUnderControl> Rest { get; set; }
 }

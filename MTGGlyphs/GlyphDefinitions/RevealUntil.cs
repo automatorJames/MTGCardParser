@@ -8,6 +8,6 @@ public class RevealUntil : Glyph, IConjoinedPredicate, IPredicate
     public override Nib[] Nibs => [Prop(Verb), "cards from the top of", Prop(Library), "until", Prop(StopCondition)];
 
     public RevealOrExile Verb { get; set; }
-    public PlayersZone Library { get; set; }
+    public OneOf<PlayersZone, It> Library { get; set; }
     public OneOf<PlayerFindsCard, CardIsFound> StopCondition { get; set; }
 }

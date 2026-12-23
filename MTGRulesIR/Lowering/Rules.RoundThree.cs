@@ -85,6 +85,9 @@ public sealed partial class Lowerer
             // "Choose an opponent at random": with two players, the one opponent; anything else chosen at random isn't read.
             if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose an opponent at random") != true)
                 return new OpaqueEffect(ctx.TextOf(g), nameof(G.Choose));
+            // "Choose a creature card from among them".
+            if (g.Choices.GetResolvedValue() is G.ChoosableThing thing && thing.GetResolvedValue() is G.CardsFromAmong some && LowerAs<Selector>(some, ctx) is ObjectSelector { UpTo: false, Filter: { } wanted } those)
+                return new ChooseCards(Actor(ctx), those.Count ?? new Fixed(1), wanted with { With = OrNull(wanted.With.Where(x => x is not Related { Relation: Relation.Among }).ToList()) }, LowerAs<Selector>(some.Among, ctx));
             List<string> kinds = [];
             List<Selector> from = [];
             // "An artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control": one of each, all from those.
@@ -130,14 +133,17 @@ public sealed partial class Lowerer
                 G.ManaCost energy => new PayMana(energy.Items.Select(SymbolText).ToList()),
                 G.EnergyAmount energy => EnergyCostOf(energy, ctx),
                 var other => CostOf(Lower(other, ctx) is Quantity amount ? new PayLife(amount) : Lower(other, ctx), other, ctx),
-            }, ctx.Subject));
+            }, ctx.Subject, PerEach: g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx)));
         // "It explores, then it explores again": the "again" is the same action once more, already its own step.
         Rule<G.PerformsKeywordAction>((g, ctx) =>
-            new KeywordAction([new KeywordInstance(g.Action.ToString(), g.Amount is { } amount ? QuantityOf(amount) : null)]));
+            new KeywordAction([new KeywordInstance(g.Action.ToString(), g.Amount is { } amount ? QuantityOf(amount) : null,
+                // "Amasses goblins 2": what kind the army becomes.
+                Parameter: g.Action == G.CreatureKeywordAction.Amass && ctx.TextOf(g)?.Split(' ') is [_, var army, ..] ? char.ToUpperInvariant(army[0]) + army[1..] : null)]));
         Rule<G.GainControl>((g, ctx) => new GainControl(Actor(ctx), LowerAs<Selector>(g.Permanent, ctx), DurationOf(Lower(g.Duration, ctx))));
         Rule<G.ManaSpendingRestriction>((g, ctx) =>
             LowerAll(g.Uses, ctx).Select(x => x as Playable).ToList() is var uses && uses.All(x => x is not null)
-                ? new ManaRestriction(g.Rule.ToString(), uses)
+                // "A creature spell of the chosen type or a legendary creature spell": either is a use of its own.
+                ? new ManaRestriction(g.Rule.ToString(), uses.SelectMany(use => use.What is Union { Conjunction: Connective.Or } either ? either.Members.Select(what => use with { What = what }) : [use]).ToList())
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ManaSpendingRestriction)));
         Rule<G.CopySpell>((g, ctx) => ForEachOther(g.Times?.GetResolvedValue() as G.ForEachOtherTarget, ctx) is var eachOther ?
             new CopySpell(
@@ -179,7 +185,7 @@ public sealed partial class Lowerer
                 DurationOf(Lower(g.While, ctx))));
         Rule<G.CantBeRegenerated>((g, ctx) => new CantBeRegenerated(ctx.Subject ?? new Self(), g.Duration is null ? null : new ThisTurn(g.Duration.Period.ToString())));
         Rule<G.RevealCards>((g, ctx) => new Reveal(Actor(ctx), LowerAs<Selector>(g.Cards, ctx)));
-        Rule<G.RevealUntil>((g, ctx) => new RevealUntil(Actor(ctx), g.Verb.ToString(), ZoneOf(g.Library, ctx), LowerAs<Event>(g.StopCondition, ctx)));
+        Rule<G.RevealUntil>((g, ctx) => new RevealUntil(Actor(ctx), g.Verb.ToString(), g.Library.GetResolvedValue() is It ? new ZoneRef("Library", Actor(ctx)) : ZoneOf(g.Library, ctx), LowerAs<Event>(g.StopCondition, ctx)));
         Rule<G.LookAndRearrange>((g, ctx) => Seq(new LookAt(Actor(ctx), LowerAs<Selector>(g.What, ctx)), LowerAs<Effect>(g.Rearrangement, ctx)));
         Rule<G.PlayFromZone>((g, ctx) =>
         {

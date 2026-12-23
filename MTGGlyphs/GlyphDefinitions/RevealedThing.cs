@@ -9,6 +9,7 @@ public class RevealedThing : GlyphOneOf
     public PlayersHand Hand { get; set; }
     public TopCardsOfLibrary Top { get; set; }
     public TopCardOfLibrary TopCard { get; set; }
+    public TheTopCards TheTopCards { get; set; }
     public CardsFromTopOfLibrary FromTop { get; set; }
     public RevealedFromHand FromHand { get; set; }
     public CardsFromOutsideGame FromOutside { get; set; }

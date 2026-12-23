@@ -31,7 +31,7 @@ public static class NamedEarlier
         abilities = abilities.Select(Drawn).ToList();
         abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
-            Sequence sequence => Placed(sequence),
+            Sequence sequence => OnceCopied(Placed(sequence)),
             _ => node,
         })).ToList();
         abilities = TheChosen(abilities);
@@ -60,6 +60,15 @@ public static class NamedEarlier
         if (_exceptIf.IsMatch(text))
             abilities = abilities.Select(ExceptIf).ToList();
         return abilities;
+    }
+
+    /// <summary>"Each land you control of that type becomes a copy of target creature you control and gains haste" (March from Velis Vel): those that did, which aren't lands of the type any more.</summary>
+    static IrNode OnceCopied(IrNode node)
+    {
+        if (node is not Sequence { Steps: var steps } sequence || steps.OfType<BecomeCopy>().Select(x => x.Objects).OfType<ObjectSelector>().FirstOrDefault(x => x is { Binding: not null, Quantifier: Quantifier.Each or Quantifier.All }) is not { } copied)
+            return node;
+        var at = steps.ToList().FindIndex(x => x is BecomeCopy);
+        return sequence with { Steps = steps.Select((x, i) => i > at && x is Pump { Objects: ObjectSelector { Binding: { } binding } } pump && binding == copied.Binding ? pump with { Objects = new Reference(binding, "them") } : x).ToList() };
     }
 
     static List<Ability> Piles(List<Ability> abilities)

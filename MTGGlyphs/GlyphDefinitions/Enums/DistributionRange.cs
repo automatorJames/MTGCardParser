@@ -14,5 +14,11 @@ public enum DistributionRange
 
     // "Distribute two +1/+1 counters among up to two target creatures": none at all is a choice too.
     [RegexPattern("up to two")]
-    UpToTwo
+    UpToTwo,
+
+    [RegexPattern("up to three")]
+    UpToThree,
+
+    [RegexPattern("up to four")]
+    UpToFour
 }

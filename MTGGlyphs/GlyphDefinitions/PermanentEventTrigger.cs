@@ -6,6 +6,7 @@
 /// </summary>
 /// <exampledoc>Ankh of Mishra</exampledoc>
 /// <examplecapture>whenever a land enters the battlefield, {this} deals 2 damage to that land's controller</examplecapture>
+[TokenizationOrder(1)]
 public class PermanentEventTrigger : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Subject), Prop(Event), Prop(Under), Prop(Period), ",", Prop(Effect)];

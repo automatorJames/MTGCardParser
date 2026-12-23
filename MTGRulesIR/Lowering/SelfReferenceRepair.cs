@@ -605,12 +605,18 @@ public static class SelfReferenceRepair
         static Effect Theirs(Effect effect) => effect switch
         {
             AddMana or ForEachOf { Effect: AddMana } => new PlayerDoes(new PlayerSelector(PlayerKind.ThatPlayer), effect),
+            PlayerDoes { Player: Reference, Effect: AddMana adding } => new PlayerDoes(new PlayerSelector(PlayerKind.ThatPlayer), adding),
+            ForEachOf { Effect: PlayerDoes { Player: Reference, Effect: AddMana adding } } times => new PlayerDoes(new PlayerSelector(PlayerKind.ThatPlayer), times with { Effect = adding }),
             Conditional { Then: { } then } conditional when Theirs(then) is var wrapped && !ReferenceEquals(wrapped, then) => conditional with { Then = wrapped },
             _ => effect,
         };
         return abilities.Select(ability => ability is TriggeredAbility { Trigger: var trigger } triggered
             && !(trigger is ObjectEvent { Events: var events } && events.Contains("IsTappedForMana"))
-            ? triggered with { Effect = Theirs(triggered.Effect) } : ability).ToList();
+            ? triggered with { Effect = Theirs(triggered.Effect) }
+            : (Ability)Rewrite(ability, node => node is TriggeredAbility { Trigger: ObjectEvent { Events: var tapped } } within && tapped.Contains("IsTappedForMana")
+                ? Rewrite(within, OfItsOwn)
+                : node is Delayed { When: ObjectEvent { Events: var then } } later && then.Contains("IsTappedForMana") ? Rewrite(later, OfItsOwn) : node)).ToList();
+        static IrNode OfItsOwn(IrNode node) => node is PlayerDoes { Player: Reference, Effect: AddMana adding } ? adding : node;
     }
 
     /// <summary>

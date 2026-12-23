@@ -18,6 +18,8 @@ public enum CounterType
 
     Energy,
 
+    Exalted,
+
     Finality,
 
     Lore,
@@ -520,6 +522,8 @@ public enum CounterType
     Fire,
 
     Refine,
+
+    Film,
 
     Invasion,
 

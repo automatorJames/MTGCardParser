@@ -8,5 +8,5 @@ public class ThatConvokedIt : Glyph
 {
     public override Nib[] Nibs => ["that convoked", Prop(Spell)];
 
-    public It Spell { get; set; }
+    public OneOf<It, ThisSpell> Spell { get; set; }
 }

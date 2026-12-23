@@ -153,7 +153,7 @@ public sealed partial class Lowerer
                 : new OpaquePredicate(ctx.TextOf(g), nameof(G.AbilitiesOf));
         });
         // "Equip abilities", "an equip ability": abilities of that keyword.
-        Rule<G.KeywordAbilities>((g, ctx) => Q(g.Keyword));
+        Rule<G.KeywordAbilities>((g, ctx) => g.Keyword.GetResolvedValue() is G.AbilityKindWord word ? new Qualifier(word.ToString(), Vocabulary: nameof(G.AbilityWord)) : Q((G.Keyword)g.Keyword.GetResolvedValue()));
         Rule<G.SameCharacteristicAs>((g, ctx) => new SharesCharacteristic(g.Characteristic.ToString(), LowerAs<Selector>(g.Other, ctx)));
         Rule<G.WithCharacteristicComparedTo>((g, ctx) =>
             new CharacteristicCompared(

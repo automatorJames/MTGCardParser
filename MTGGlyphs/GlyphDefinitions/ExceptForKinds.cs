@@ -6,8 +6,8 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class ExceptForKinds : Glyph
 {
-    public override Nib[] Nibs => ["except for", Prop(Spared)];
+    public override Nib[] Nibs => [Alt("except for", "except"), Prop(Spared)];
 
     [InPassing]
-    public OneOf<This, ThisCreature, ShortNameObject, ManyOf<PluralKind>, PluralKind, Permanents> Spared { get; set; }
+    public OneOf<This, ThisCreature, ShortNameObject, ManyOf<PluralKind>, PluralKind, Permanents, AffectedThisWay, ThatCard> Spared { get; set; }
 }

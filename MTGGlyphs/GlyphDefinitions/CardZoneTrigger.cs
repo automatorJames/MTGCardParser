@@ -3,6 +3,7 @@
 /// <summary>A trigger on cards (not permanents) changing zones: "whenever one or more cards leave your graveyard, …", "whenever a creature card leaves your graveyard, …", "whenever one or more land cards are put into your graveyard from anywhere, …", "when this card is put into your graveyard from your library, …", "when {this} is put into your graveyard from your library, …".</summary>
 /// <exampledoc>Willow Geist</exampledoc>
 /// <examplecapture>whenever one or more cards leave your graveyard, put a +1/+1 counter on this creature</examplecapture>
+[TokenizationOrder(-1)]
 public class CardZoneTrigger : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Cards), Prop(Event), Prop(During), Prop(FirstTime), Prop(While), ",", Prop(Effect)];

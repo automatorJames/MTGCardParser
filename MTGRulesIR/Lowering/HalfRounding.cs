@@ -19,6 +19,6 @@ public static class HalfRounding
         if (rounding is null)
             return abilities;
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
-            node is Scaled { Factor: "Half", Rounding: null } half ? half with { Rounding = rounding } : node)).ToList();
+            node is Scaled { Factor: "Half" or "AThird", Rounding: null } half ? half with { Rounding = rounding } : node)).ToList();
     }
 }

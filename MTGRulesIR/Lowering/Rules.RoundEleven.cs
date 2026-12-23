@@ -49,7 +49,7 @@ public sealed partial class Lowerer
                 ? Narrow(LowerAs<Selector>(g.Attachment, ctx), Relation.AttachedTo, holder)
                 : LowerAs<Selector>(g.Attachment, ctx), null));
         Rule<G.RepeatedAction>((g, ctx) =>
-            new ForEachOf(LowerAs<Effect>(g.Action, ctx), g.Times switch
+            LastRepeated(LowerAs<Effect>(g.Action, ctx), g.Times switch
             {
                 G.CopyRepetition.Twice => new Fixed(2),
                 G.CopyRepetition.ThreeTimes => new Fixed(3),
@@ -58,6 +58,12 @@ public sealed partial class Lowerer
                 G.CopyRepetition.ThatManyTimes => new Special("ThatMany"),
                 _ => new Fixed(1),
             }));
+        // "Choose an instant or sorcery card exiled this way and copy it three times": chosen once.
+        static Effect LastRepeated(Effect done, Quantity times) => done switch
+        {
+            Sequence several when several.Steps[^1] is CopySpell { Times: null } copy => several with { Steps = [.. several.Steps.SkipLast(1), copy with { Times = times }] },
+            _ => new ForEachOf(done, times),
+        };
         Rule<G.PlaceSeveralCounters>((g, ctx) =>
         {
             List<Effect> steps = [];

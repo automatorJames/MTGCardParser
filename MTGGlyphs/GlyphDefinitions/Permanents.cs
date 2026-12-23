@@ -24,7 +24,7 @@ public class Permanents : Glyph
     [Optional]
     public OtherThanThis OtherThan { get; set; }
     [Optional]
-    public OneOf<WithQualifier, ChosenAspect?> Narrowed { get; set; }
+    public OneOf<WithQualifier, ChosenAspect?, ThatsColored> Narrowed { get; set; }
     [Optional]
-    public OneOf<ThatsInCombat, SharesCreatureType, EnteredThisTurn, ThatsOneOfKinds, AttachedToReference, ThatDidThisTurn, ThatAreAttached, CreatedWithThis, ThatConvokedIt, BandedWith, EnteredUnderYouThisTurn> InCombat { get; set; }
+    public OneOf<ThatsInCombat, SharesCreatureType, EnteredThisTurn, ThatsOneOfKinds, AttachedToReference, ThatDidThisTurn, ThatAreAttached, CreatedWithThis, ThatConvokedIt, BandedWith, EnteredUnderYouThisTurn, NotThisWay> InCombat { get; set; }
 }

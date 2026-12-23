@@ -9,9 +9,12 @@ public sealed partial class Lowerer
         Rule<G.SplitLookedAtCards>((g, ctx) =>
             Seq(
                 // "Put one onto the battlefield tapped and the other into your hand": the state is said with the place.
-                new ChangeZone(LowerAs<Selector>(g.Cards, ctx), ZoneOf(g.Chosen, ctx) ?? new ZoneRef("?"),
-                    Tapped: g.Chosen.GetResolvedValue() is G.ToTheBattlefieldUnderControl && (ctx.TextOf(g.Chosen) ?? "").Contains("tapped", StringComparison.OrdinalIgnoreCase)),
-                new ChangeZone(new ObjectSelector(Quantifier.Rest, new ObjectFilter(Kinds: [Kind("card")])), ZoneOf(g.Rest, ctx) ?? new ZoneRef("?"))));
+                g.Chosen.GetResolvedValue() is G.ToTheBattlefieldUnderControl onto
+                    ? ToBattlefield(LowerAs<Selector>(g.Cards, ctx), onto, ctx)
+                    : new ChangeZone(LowerAs<Selector>(g.Cards, ctx), ZoneOf(g.Chosen, ctx) ?? new ZoneRef("?")),
+                g.Rest.GetResolvedValue() is G.ToTheBattlefieldUnderControl rest
+                    ? ToBattlefield(new ObjectSelector(Quantifier.Rest, new ObjectFilter(Kinds: [Kind("card")])), rest, ctx)
+                    : new ChangeZone(new ObjectSelector(Quantifier.Rest, new ObjectFilter(Kinds: [Kind("card")])), ZoneOf(g.Rest, ctx) ?? new ZoneRef("?"))));
         Rule<G.CardsFromAmong>((g, ctx) =>
         {
             var count = g.Count.GetResolvedValue();
@@ -138,7 +141,10 @@ public sealed partial class Lowerer
         Rule<G.NamedThis>((g, ctx) => Q(Distinction.NamedThis, g.Not));
         Rule<G.AnyCard>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With]) with { Kinds = [Kind("card")] }, Other: ctx.TextOf(g)?.StartsWith("another") == true));
-        Rule<G.CastSpellsUse>((g, ctx) => new Playable("Cast", g.Narrowed is null ? LowerAs<Selector>(g.Spells, ctx) : Narrow(LowerAs<Selector>(g.Spells, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed)));
+        Rule<G.CastSpellsUse>((g, ctx) => new Playable("Cast", g.Narrowed is null ? LowerAs<Selector>(g.Spells, ctx)
+            // "An assassin spell or a spell that has freerunning": said of the last of them.
+            : LowerAs<Selector>(g.Spells, ctx) is Union { Members: { Count: > 1 } members } either ? either with { Members = [.. members.SkipLast(1), Narrow(members[^1], Lower(g.Narrowed, ctx), ctx, g.Narrowed)] }
+            : Narrow(LowerAs<Selector>(g.Spells, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed)));
         Rule<G.HaveDo>((g, ctx) =>
         {
             var previous = ctx.Subject;

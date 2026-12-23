@@ -49,7 +49,7 @@ public enum Quantity
     [RegexPattern("12", "twelve")]
     Twelve,
 
-    [RegexPattern("all")]
+    [RegexPattern("all", "all the")]
     All,
 
     [RegexPattern("an additional", "one additional")]

@@ -13,5 +13,7 @@ public class PlayerRelative : GlyphOneOf
     public PastActionThisTurn PastAction { get; set; }
     public SearchedThisWay Searched { get; set; }
     public VotedLikeYou Voted { get; set; }
+    public DidThisWay DidThisWay { get; set; }
+    public ControlsMostOfKind ControlsMost { get; set; }
     public PlayerResponse? Response { get; set; }
 }

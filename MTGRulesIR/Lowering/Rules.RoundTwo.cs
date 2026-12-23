@@ -48,6 +48,14 @@ public sealed partial class Lowerer
     {
         // "The owner of target nonland permanent shuffles it into their library, then draws two cards": the one who
         // did the first goes on, which the verb's form says ("then draw two cards" would be you).
+        // "Each player loses 1 life, then discards a card, then sacrifices a land": the one who did the first still.
+        while (leading is G.ThenSequence earlier)
+            leading = earlier.First?.Item;
+        // "Return all non-aura enchantment cards from your graveyard to the battlefield, then do the same for aura cards."
+        if (g.Next.Item is G.DoTheSameFor again)
+            return (first is Sequence { Steps: { } done } ? done[^1] : first) is ChangeZone { Objects: ObjectSelector { Filter: { } moved } cards } move
+                ? Seq(first, move with { Objects = cards with { Filter = moved with { Qualifiers = [.. FilterOf(ctx, qualifiers: again.Cards).Qualifiers, .. moved.Qualifiers?.Where(x => x.Quality.EndsWith("ThisWay")) ?? []] } } })
+                : Seq(first, new OpaqueEffect(ctx.TextOf(g.Next), nameof(G.DoTheSameFor)));
         if (leading is G.SubjectDoes clause && ReferenceEquals(ctx.LastClause.Clause, clause) && ctx.LastClause.Subject is PlayerSelector { Kind: not PlayerKind.You } doer
             && _goesOn.IsMatch(ctx.TextOf(g.Next) ?? ""))
         {
@@ -67,6 +75,16 @@ public sealed partial class Lowerer
             }
             ctx.Subject = doer;
             try { return Seq(first, ByPlayer(doer, LowerAs<Effect>(g.Next, ctx))); }
+            finally { ctx.Subject = previous; }
+        }
+        // "That player puts the cards in their hand on the bottom of their library, then draws that many cards."
+        if (leading is G.SubjectDoes spoken && ReferenceEquals(ctx.LastClause.Clause, spoken) && ctx.LastClause.Subject is Reference { Text: "that player" or "the player" or "that opponent" } named
+            && _goesOn.IsMatch(ctx.TextOf(g.Next) ?? ""))
+        {
+            var previous = ctx.Subject;
+            Selector doing = named.Text == "the player" ? new PlayerSelector(PlayerKind.ThatPlayer) : named;
+            ctx.Subject = doing;
+            try { return Seq(first, ByPlayer(doing, LowerAs<Effect>(g.Next, ctx))); }
             finally { ctx.Subject = previous; }
         }
         return Seq(first, LowerAs<Effect>(g.Next, ctx));
@@ -183,7 +201,11 @@ public sealed partial class Lowerer
         // Moving cards.
         Rule<G.ReturnToBattlefield>((g, ctx) =>
         {
-            var move = ToBattlefield(LowerAs<Selector>(g.Returned, ctx), g.Destination, ctx);
+            // "Return this card and up to one other target creature card from your graveyard": it's in the graveyard as well.
+            var returned = LowerAs<Selector>(g.Returned, ctx) is Union { Members: [Self self, ObjectSelector { Filter.Zone: { Zone: "Graveyard" } there } other] } both
+                ? both with { Members = [new ObjectSelector(Quantifier.Any, new ObjectFilter(With: [new Related(Relation.Is, self)], Zone: there), Count: new Fixed(1)), other] }
+                : LowerAs<Selector>(g.Returned, ctx);
+            var move = ToBattlefield(returned, g.Destination, ctx);
             return g.AndThen is null ? move : Seq(move, LowerAs<Effect>(g.AndThen, ctx));
         });
         Rule<G.SearchLibrary>((g, ctx) => SearchOf(g, ctx));
@@ -216,14 +238,17 @@ public sealed partial class Lowerer
         Rule<G.TopCardOfGraveyard>((g, ctx) =>
             new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: g.CardType is { } type ? [Kind(type)] : [Kind("card")], Qualifiers: [Q(Position.Top)], Zone: new ZoneRef("Graveyard", PlayerOf(g.Whose))), Count: new Fixed(1)));
         Rule<G.Attach>((g, ctx) => new Attach(LowerAs<Selector>(g.Attachment, ctx), LowerAs<Selector>(g.AttachedTo, ctx)));
-        Rule<G.Transform>((g, ctx) => new Transform(LowerAs<Selector>(g.Permanent, ctx)));
+        Rule<G.Transform>((g, ctx) => new Transform(LowerAs<Selector>(g.Permanent, ctx) is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: "All" } } all
+            ? all with { Quantifier = Quantifier.All, Count = null } : LowerAs<Selector>(g.Permanent, ctx)));
 
         // Looking, revealing, choosing.
         Rule<G.Reveal>((g, ctx) => new Reveal(g.Who is null ? Actor(ctx) : LowerAs<Selector>(g.Who, ctx), LowerAs<Selector>(g.What, ctx)));
         Rule<G.LookAt>((g, ctx) => new LookAt(Actor(ctx), LowerAs<Selector>(g.What, ctx)));
         Rule<G.ChooseCardFrom>((g, ctx) =>
         {
-            var filter = FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With, g.TrailingWith]) with { Kinds = [Kind("card")] };
+            var filter = FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [IsNoBasicLand(g.With) ? null : g.With, g.TrailingWith]) with { Kinds = [Kind("card")] };
+            if (IsNoBasicLand(g.With))
+                filter = filter with { Qualifiers = [.. filter.Qualifiers ?? [], Q(G.Supertype.Basic, true)] };
             // "Chooses a card from it": the zone an earlier phrase named ("reveals their hand").
             if (g.Source.GetResolvedValue() is It it && ZoneOfReference(it, ctx) is { } zone)
                 return new ChooseCards(Actor(ctx), QuantityOf(g.Count), filter, new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], Zone: zone)), ctx.TextOf(g)?.Contains("up to") == true);
@@ -457,7 +482,7 @@ public sealed partial class Lowerer
             };
         });
         Rule<G.TargetSpell>((g, ctx) =>
-            new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Bound]) with { Kinds = [Kind("spell")] }, Count: g.UpTo is null ? null : LowerAs<Quantity>(g.UpTo, ctx), UpTo: g.UpTo is not null));
+            new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Bound]) with { Kinds = [Kind("spell")] }, Count: g.UpTo is null ? null : LowerAs<Quantity>(g.UpTo, ctx), UpTo: g.UpTo?.GetResolvedValue() is G.UpToCount));
         Rule<G.TargetAbility>((g, ctx) =>
             new ObjectSelector(Quantifier.Target, FilterOf(ctx, controller: g.Controller, narrowing: [g.Source is null ? null : new In(Relation.AbilityOf, g.Source)]) with { Kinds = [Kind(g.Kind)] }));
         Rule<G.ThatStackObject>((g, ctx) => new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(g.Kind)])));

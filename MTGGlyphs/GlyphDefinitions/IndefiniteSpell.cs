@@ -12,5 +12,5 @@ public class IndefiniteSpell : Glyph
     [Optional]
     public CompoundOf<QualifierWords> Qualifiers { get; set; }
     [Optional]
-    public WithQualifier With { get; set; }
+    public OneOf<WithQualifier, ChosenAspect?, SymbolInManaCost> With { get; set; }
 }

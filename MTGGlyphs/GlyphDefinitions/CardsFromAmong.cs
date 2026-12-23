@@ -12,6 +12,6 @@ public class CardsFromAmong : Glyph
     [Optional]
     public OneOf<ManyOf<TargetQualifier>, CompoundOf<TargetQualifier>, QualifierWords> Qualifiers { get; set; }
     [Optional]
-    public OneOf<ManaValueLimit, WithQualifier, ChosenAspect?> Bound { get; set; }
+    public OneOf<ManaValueLimit, WithQualifier, ChosenAspect?, SymbolInManaCost, ThatsColored> Bound { get; set; }
     public AmongThem Among { get; set; }
 }

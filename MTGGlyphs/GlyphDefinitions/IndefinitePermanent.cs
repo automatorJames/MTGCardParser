@@ -24,7 +24,7 @@ public class IndefinitePermanent : Glyph
     [Optional]
     public OfPlayersChoice ChosenBy { get; set; }
     [Optional]
-    public OneOf<WithQualifier, ChosenAspect?, SharesCreatureType, EnteredThisTurn, ThatDidThisTurn, ThatCrewedIt> With { get; set; }
+    public OneOf<WithQualifier, ChosenAspect?, SharesCreatureType, EnteredThisTurn, ThatDidThisTurn, ThatCrewedIt, AttachedToReference> With { get; set; }
     [Optional]
     public ThatsColored Colored { get; set; }
 }

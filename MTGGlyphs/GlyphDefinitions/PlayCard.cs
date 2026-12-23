@@ -17,5 +17,5 @@ public class PlayCard : Glyph, IPredicate
     [Optional]
     public OneOf<ByPayingInstead, ByPayingOther> ByPaying { get; set; }
     [Optional]
-    public OneOf<ThisPeriod, ForAsLongAs, UntilPhase> Period { get; set; }
+    public OneOf<ThisPeriod, ForAsLongAs, UntilPhase, UntilThisLeaves, UntilAnotherExiled> Period { get; set; }
 }

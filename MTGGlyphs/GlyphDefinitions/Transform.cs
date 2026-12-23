@@ -7,5 +7,5 @@ public class Transform : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Alt("transform", "convert"), Prop(Permanent)];
 
-    public PermanentPhrase Permanent { get; set; }
+    public OneOf<PermanentPhrase, CountedPermanents> Permanent { get; set; }
 }

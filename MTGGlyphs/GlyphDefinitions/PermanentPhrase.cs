@@ -22,5 +22,6 @@ public class PermanentPhrase : GlyphOneOf
     public ShortNameObject ShortName { get; set; }
     public ExtremePermanent ExtremePermanent { get; set; }
     public CombatantInEvent Combatant { get; set; }
+    public ObjectsAffectedThisWay ObjectsAffectedThisWay { get; set; }
     public TheOther TheOther { get; set; }
 }
