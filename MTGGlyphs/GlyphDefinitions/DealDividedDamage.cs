@@ -6,9 +6,13 @@
 [Dependent]
 public class DealDividedDamage : Glyph, IPredicate
 {
-    public override Nib[] Nibs => [Pattern("deals?"), Prop(Amount), "damage divided", Prop(Division), "among", Prop(Recipients)];
+    public override Nib[] Nibs => [Pattern("deals?"), Prop(Amount), "damage", Prop(Measure), "divided", Prop(Division), "among", Prop(Recipients)];
 
+    [Optional]
     public OneOf<ArithmeticAmount, Quantity?> Amount { get; set; }
+    /// <summary>"Damage equal to its power divided as you choose".</summary>
+    [Optional]
+    public EqualTo Measure { get; set; }
     public DamageDivision Division { get; set; }
     public OneOf<AnyNumberOfRecipients, ChosenNumberOfTargets, CountedAnyTargets, CountedTargets> Recipients { get; set; }
 }

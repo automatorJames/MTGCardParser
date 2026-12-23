@@ -75,6 +75,11 @@ public sealed partial class Lowerer
         Rule<G.TargetedPlayerName>((g, ctx) => new PlayerSelector(ctx.TextOf(g) == "target opponent" ? PlayerKind.TargetOpponent : PlayerKind.TargetPlayer, Binding: ctx.Bind(g)));
         Rule<G.CardsNewInGraveyard>((g, ctx) => new ObjectSelector(Quantifier.All,
             new ObjectFilter(Kinds: [Kind("card")], With: [LowerAs<Predicate>(g.Arrived, ctx)], Zone: new ZoneRef(nameof(Zone.Graveyard), you))));
+        Rule<G.CardsPutIntoGraveyard>((g, ctx) =>
+            Lower(g.Graveyard, ctx) is ZoneRef { Owner: { } whose }
+                ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")],
+                    With: [new ActedOn(whose, "PutIntoAGraveyardFrom" + g.Origin)]))
+                : Opaque(typeof(Selector), ctx.TextOf(g), nameof(G.CardsPutIntoGraveyard)));
         Rule<G.PlayersToldApart>((g, ctx) =>
         {
             var who = new Reference(null, "who");

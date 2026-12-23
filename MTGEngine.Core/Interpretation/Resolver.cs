@@ -631,7 +631,7 @@ public static class Resolver
             // "Exile one or more other artifacts you control with total mana value x: …": what the cost exiled, before the effect has done anything.
             // "As an additional cost to cast this spell, tap any number of untapped creatures you control. … equal to three times the
             // number of creatures tapped this way": likewise any other verb the cost did, before the effect has done anything.
-            var paid = (filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") || ctx.Affected is null && ctx.Last is null)
+            var paid = (filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") || ctx.Affected is null && ctx.Last is null && !filter.Qualifiers.Any(q => q.Quality == "ShuffledIntoLibraryThisWay"))
                 && ctx.Bindings?.TryGetValue("#cost", out var cost) == true && cost.Count > 0 ? cost : null;
             // What the last step of the verb did, where a step of another verb came between ("exiles …, then sacrifices …, then
             // puts all cards they exiled this way onto the battlefield").

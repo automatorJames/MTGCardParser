@@ -86,7 +86,7 @@ public sealed partial class Lowerer
                 selector = selector with { Filter = selector.Filter with { Qualifiers = [Q(Provenance.Chosen)] } };
             // "The exiled card" is one this exiled, whether earlier in the ability or by another of its abilities.
             if (ctx.TextOf(g)?.Contains("exiled", StringComparison.OrdinalIgnoreCase) == true)
-                selector = selector with { Filter = selector.Filter with { Kinds = selector.Filter.Kinds ?? [Kind("card")], With = [new Related(Relation.ExiledWith, new Self())] } };
+                selector = selector with { Filter = selector.Filter with { Kinds = [Kind("card")], Qualifiers = g.CardType is { } exiled ? [Q(exiled)] : null, With = [new Related(Relation.ExiledWith, new Self())] } };
             return selector;
         });
 

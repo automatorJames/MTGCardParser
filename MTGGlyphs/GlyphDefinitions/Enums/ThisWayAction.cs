@@ -18,7 +18,14 @@ public enum ThisWayAction
     Milled,
     Discovered,
 
+    [RegexPattern("returned to its owner's hand", "returned")]
     Returned,
+
+    [RegexPattern("shuffled into your library")]
+    ShuffledIntoLibrary,
+
+    [RegexPattern("that phased out")]
+    PhasedOut,
 
     Countered,
 

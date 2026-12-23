@@ -64,7 +64,7 @@ public sealed partial class Lowerer
                 g.Period?.ToString()));
         Rule<G.ConvokePayment>((g, ctx) => new Convoke(LowerAs<Selector>(g.Spell, ctx)));
         Rule<G.DealDividedDamage>((g, ctx) =>
-            new DealDamage(ctx.Subject ?? new Self(), [new DamagePortion(LowerAs<Quantity>(g.Amount, ctx), LowerAs<Selector>(g.Recipients, ctx))], Divided: g.Division.ToString()));
+            new DealDamage(ctx.Subject ?? new Self(), [new DamagePortion(g.Measure is null ? LowerAs<Quantity>(g.Amount, ctx) : LowerAs<Quantity>(g.Measure, ctx), LowerAs<Selector>(g.Recipients, ctx))], Divided: g.Division.ToString()));
         Rule<G.NextTimeWouldDeal>((g, ctx) =>
         {
             var source = LowerAs<Selector>(g.Source, ctx);

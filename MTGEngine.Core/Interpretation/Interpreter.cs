@@ -2694,8 +2694,12 @@ public static class Interpreter
                     game.MoveToZone(id, Zone.Library);
                 foreach (var owner in objects.Select(id => state.Object(id)?.Owner).Where(x => x is not null).Distinct())
                     game.Shuffle(owner.Value);
-                // "… then draw that many cards": as many as were shuffled in.
-                return ctx with { LastAmount = objects.Count };
+                // "… then draw that many cards": as many as were shuffled in; "the number of cards shuffled into your library this way".
+                return ctx with
+                {
+                    LastAmount = objects.Count,
+                    Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [ThisWayKey("ShuffledIntoLibraryThisWay")] = objects.Select(TargetRef.Of).ToImmutableList() },
+                };
             }
 
             // "Exchange your graveyard and library": what was in each goes to the other, all at once.

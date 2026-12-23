@@ -193,6 +193,19 @@ public sealed partial class Lowerer
                 ? new MayPlayFrom(Actor(ctx), plays, from, g.Free, g.Using is null ? null : LowerAs<Cost>(g.Using, ctx), DurationOf(Lower(g.Duration, ctx)))
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayFromZone));
         });
+        Rule<G.PowerAndItsToughnessEqual>((g, ctx) =>
+        {
+            // "Create a black zombie creature token. Its power is equal to that card's power and …": the token's (TokenAbilities).
+            var token = g.Object.GetResolvedValue() is Glyphotype.BackReferences.Its && ctx.TextBefore(g) is { } before && System.Text.RegularExpressions.Regex.IsMatch(before, @"\btoken\b[^.]*\.\s*$");
+            var set = token ? new Reference(null, TokenAbilities.TheToken) : LowerAs<Selector>(g.Object, ctx);
+            var (power, toughness) = (LowerAs<Quantity>(g.Power, ctx), LowerAs<Quantity>(g.Toughness, ctx));
+            // "The total power of the exiled cards and … their total toughness": of those same cards.
+            if (power is TotalOf { Of: var summed } && toughness is TotalOf { Of: Reference } theirs)
+                toughness = theirs with { Of = summed };
+            return Seq(
+                new SetStats(set, nameof(G.PowerAndOrToughness.Power), power),
+                new SetStats(set, nameof(G.PowerAndOrToughness.Toughness), toughness));
+        });
         Rule<G.PowerToughnessEqual>((g, ctx) => new SetStats(LowerAs<Selector>(g.Object, ctx), g.PowerAndOrToughness.ToString(), LowerAs<Quantity>(g.Amount, ctx)));
         Rule<G.SearchFor>((g, ctx) =>
             LowerAs<Selector>(g.Owner, ctx) is var owner
@@ -287,6 +300,9 @@ public sealed partial class Lowerer
         Rule<G.PlayerOrPermanent>((g, ctx) => new Union([Player(g.Player), LowerAs<Selector>(g.Permanent, ctx)], Connective.Or));
         Rule<G.PermanentOrPlayer>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind("permanent"), Kind("player")])));
         Rule<G.YouAndEach>((g, ctx) => new Union([new PlayerSelector(PlayerKind.You), LowerAs<Selector>(g.Each, ctx)]));
+        // "Cerebral Eruption deals damage … to that player and each creature that player controls", "to you and any target".
+        Rule<G.PlayerAndEach>((g, ctx) => new Union([LowerAs<Selector>(g.Player, ctx), LowerAs<Selector>(g.Each, ctx)]));
+        Rule<G.YouAndTarget>((g, ctx) => new Union([new PlayerSelector(PlayerKind.You), LowerAs<Selector>(g.Target, ctx)]));
         Rule<G.TargetAndEach>((g, ctx) => new Union([LowerAs<Selector>(g.Target, ctx), LowerAs<Selector>(g.Each, ctx)]));
         // "Target spell or nonland permanent an opponent controls": the qualifiers and the controller narrow both kinds.
         Rule<G.TargetSpellOrPermanent>((g, ctx) => new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With]) with { Kinds = [Kind("spell"), Kind(g.Kind)] }));

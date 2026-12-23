@@ -6,7 +6,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class DamageAlreadyDealt : Glyph
 {
-    public override Nib[] Nibs => [Pattern("the (?:total )?(?:amount of )?"), Prop(Kind), Pattern("damage (?:already )?dealt to"), Prop(Recipient), "this turn"];
+    public override Nib[] Nibs => [Pattern("the(?: total)?(?: amount of)?"), Prop(Kind), Pattern("damage (?:already )?dealt to"), Prop(Recipient), "this turn"];
 
     [Optional]
     public DamageKind? Kind { get; set; }

@@ -94,7 +94,18 @@ public sealed partial class Lowerer
             : new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
         // "The result": what the die just rolled came up.
         Rule<G.RollResult>((g, ctx) => new Special(g.Other == true ? "OtherDieRoll" : "LastDieRoll"));
-        Rule<G.WhereXIs>((g, ctx) => new LetVariable(LowerAs<Effect>(g.Effect, ctx), "X", LowerAs<Quantity>(g.Definition, ctx)));
+        Rule<G.WhereXIs>((g, ctx) =>
+        {
+            if (g.Definition.Item is not G.AmountsOfXAndY both)
+                return new LetVariable(LowerAs<Effect>(g.Effect, ctx), "X", LowerAs<Quantity>(g.Definition, ctx));
+            // "Gets +x/+y, where x is … and y is …": each said where it stands, as only an x is a variable of an effect.
+            var effect = LowerAs<Effect>(g.Effect, ctx);
+            var (x, y) = (LowerAs<Quantity>(both.X, ctx), LowerAs<Quantity>(both.Y, ctx));
+            // "Where x is the exiled creature card's power and y is its toughness": the card's.
+            if (x is CharacteristicOf first && y is CharacteristicOf second && ctx.TextOf(both.Y)?.TrimStart().StartsWith("its ", StringComparison.OrdinalIgnoreCase) == true)
+                y = second with { Of = first.Of };
+            return SelfReferenceRepair.Rewrite(effect, node => node is Variable { Name: "X" } ? x : node is Variable { Name: "Y" } ? y : node);
+        });
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
         Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
         Rule<G.UnlessPaid>((g, ctx) => new UnlessPaid(LowerAs<Effect>(g.Effect, ctx), PaymentOf(Lower(g.Payment, ctx), ctx, g.Payment)));

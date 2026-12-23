@@ -8,5 +8,5 @@ public class DamageDealtThisTurn : Glyph
 {
     public override Nib[] Nibs => ["the", Opt("amount of"), "damage dealt to", Prop(Recipient), "this turn"];
 
-    public OneOf<WhichPlayer?, It, SpecificTarget> Recipient { get; set; }
+    public OneOf<WhichPlayer?, PlayerReference, It, ThisCreature, SpecificTarget> Recipient { get; set; }
 }

@@ -6,11 +6,14 @@
 [Dependent]
 public class GainsBuffs : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => [Prop(Buffs), Prop(Duration), Prop(PerEach)];
+    public override Nib[] Nibs => [Prop(Buffs), Prop(Duration), Prop(PerEach), Prop(Further)];
 
     public OneOf<ManyOf<GainedOrLostBuff>, GainedOrLostBuff, ManyOf<BuffOrTypeClause>> Buffs { get; set; }
     [Optional]
     public EffectDuration Duration { get; set; }
     [Optional]
     public ForEach PerEach { get; set; }
+    /// <summary>"Gets +1/+0 for each gate you control and has vigilance and menace": once, and not for each.</summary>
+    [Optional]
+    public AndFurtherBuffs Further { get; set; }
 }

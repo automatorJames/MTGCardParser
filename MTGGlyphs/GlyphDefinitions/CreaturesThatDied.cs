@@ -6,7 +6,7 @@
 [Dependent]
 public class CreaturesThatDied : Glyph
 {
-    public override Nib[] Nibs => [Prop(Qualifiers), Prop(Kind), Prop(Died), Prop(Under), Prop(When)];
+    public override Nib[] Nibs => [Prop(Qualifiers), Plural(Prop(Kind)), Prop(Died), Prop(Under), Prop(When)];
 
     [Optional]
     [JoinedBy(Joiner.Space)]

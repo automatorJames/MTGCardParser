@@ -215,9 +215,12 @@ public static class Quantities
                     "PutIntoAGraveyardFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && x.To == Zone.Graveyard
                         && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } buried
                         && Filters.Matches(ctx.State, rest with { Kinds = acted.Filter.Kinds }, (ctx.State.LastKnownOf(x.Object) ?? buried) with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)),
-                    // "The number of cards that were put into target player's graveyard from their library this turn" (Cruel Calculations).
-                    "PutIntoAGraveyardFromLibrary" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Library && x.To == Zone.Graveyard
-                        && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } milled && players.Contains(milled.Owner)),
+                    // "The number of cards that were put into target player's graveyard from their library this turn" (Cruel Calculations),
+                    // "from your hand or library", "from anywhere": cards, and so no tokens.
+                    "PutIntoAGraveyardFromLibrary" or "PutIntoAGraveyardFromHandOrLibrary" or "PutIntoAGraveyardFromAnywhere" => events.OfType<ZoneMoved>().Count(x =>
+                        x.To == Zone.Graveyard
+                        && (x.From == Zone.Library || x.From == Zone.Hand && actedOn.Action == "PutIntoAGraveyardFromHandOrLibrary" || actedOn.Action == "PutIntoAGraveyardFromAnywhere")
+                        && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { IsToken: false } put && players.Contains(put.Owner)),
                     _ => null,
                 };
             }

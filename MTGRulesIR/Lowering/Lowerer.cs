@@ -376,7 +376,7 @@ public sealed partial class Lowerer
             GrantAbility => true,
             Animate { Duration: null } => true,
             BecomesAspect { Duration: null } => true,
-            SetStats => true,
+            SetStats { Objects: not Reference { Text: TokenAbilities.TheToken } } => true,
             MayPlayFrom { Duration: null } => true,
             ManaRestriction => true,
             AssignsDamageByToughness { Duration: null } => true,

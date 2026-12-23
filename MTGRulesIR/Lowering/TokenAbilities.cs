@@ -13,8 +13,51 @@ public static class TokenAbilities
 {
     static readonly Regex _quoted = new(@"tokens?\b[^""]*?\b(it has|they have|those creatures have|those tokens have)\s*""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    /// <summary>The token just made, as a sentence about its size names it (<see cref="WithItsSize"/>).</summary>
+    public const string TheToken = "the token's";
+
+    /// <summary>"Create a black zombie creature token. Its power is equal to that card's power and its toughness is equal to that card's toughness": the size the token is made with.</summary>
+    static List<Ability> WithItsSize(List<Ability> abilities)
+    {
+        static (Quantity Power, Quantity Toughness)? Size(Effect effect) =>
+            effect is Sequence { Steps: [SetStats { Objects: Reference { Text: TheToken }, Which: "Power", Amount: var power }, SetStats { Objects: Reference { Text: TheToken }, Which: "Toughness", Amount: var toughness }] } ? (power, toughness) : null;
+        static Effect Sized(Effect made, (Quantity Power, Quantity Toughness) size) => made switch
+        {
+            CreateTokens { Token: TokenSpec { Power: null, Toughness: null } spec } create => create with { Token = spec with { Power = size.Power, Toughness = size.Toughness } },
+            Conditional { Then: { } then } conditional when Sized(then, size) is { } inThen => conditional with { Then = inThen },
+            Sequence { Steps: { Count: > 0 } steps } sequence when Sized(steps[^1], size) is { } inLast => sequence with { Steps = [.. steps.Take(steps.Count - 1), inLast] },
+            _ => null,
+        };
+        var result = new List<Ability>();
+        foreach (var ability in abilities)
+            if (ability is SpellAbility { Effect: var said } && Size(said) is { } size && result.Count > 0 && result[^1] is SpellAbility { Effect: var made } spell && Sized(made, size) is { } sized)
+                result[^1] = spell with { Effect = sized };
+            else
+                result.Add(ability);
+        return result.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+        {
+            if (node is not Sequence { Steps: { Count: >= 2 } } sequence)
+                return node;
+            var steps = new List<Effect>();
+            // (The two of them may stand among the steps, or as a step of their own.)
+            for (var i = 0; i < sequence.Steps.Count; i++)
+            {
+                var pair = Size(sequence.Steps[i]) is not null ? 1 : i + 1 < sequence.Steps.Count && Size(new Sequence([sequence.Steps[i], sequence.Steps[i + 1]])) is not null ? 2 : 0;
+                if (pair > 0 && steps.Count > 0 && Sized(steps[^1], Size(pair == 1 ? sequence.Steps[i] : new Sequence([sequence.Steps[i], sequence.Steps[i + 1]])).Value) is { } sized)
+                {
+                    steps[^1] = sized;
+                    i += pair - 1;
+                }
+                else
+                    steps.Add(sequence.Steps[i]);
+            }
+            return steps.Count == sequence.Steps.Count ? node : steps.Count == 1 ? steps[0] : new Sequence(steps);
+        })).ToList();
+    }
+
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {
+        abilities = WithItsSize(abilities);
         if (string.IsNullOrEmpty(text) || !_quoted.IsMatch(text))
             return abilities;
         // The line's own spell abilities, one after another: "create …" then "they have …".

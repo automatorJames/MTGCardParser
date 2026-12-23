@@ -67,6 +67,12 @@ public sealed partial class Lowerer
         });
         Rule<G.CreaturesThatDied>((g, ctx) =>
         {
+            // "Artifacts that were put into graveyards from the battlefield this turn": whosever they are.
+            if (g is { Died: G.DiedWording.PutIntoAGraveyard, Under: null, When: G.DeathScope.ThisTurn })
+            {
+                var gone = FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers);
+                return new ObjectSelector(Quantifier.All, gone with { With = [.. gone.With ?? [], new ActedOn(null, "PutIntoAGraveyardFromTheBattlefield")] });
+            }
             var filter = FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers) with
             {
                 Zone = new ZoneRef(nameof(Zone.Graveyard), g.Died == G.DiedWording.PutIntoYourGraveyard ? new PlayerSelector(PlayerKind.You) : new PlayerSelector(PlayerKind.EachPlayer)),

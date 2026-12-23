@@ -7,6 +7,8 @@
 public class Recipient : GlyphOneOf
 {
     public TargetAndEach TargetAndEach { get; set; }
+    public PlayerAndEach PlayerAndEach { get; set; }
+    public YouAndTarget YouAndTarget { get; set; }
     public YouAndEach YouAndEach { get; set; }
     public PlayerOrPermanent PlayerOrPermanent { get; set; }
     public PermanentOrPlayer PermanentOrPlayer { get; set; }

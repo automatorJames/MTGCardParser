@@ -7,5 +7,8 @@ public enum DiedWording
     Died,
 
     [RegexPattern("put into your graveyard from the battlefield")]
-    PutIntoYourGraveyard
+    PutIntoYourGraveyard,
+
+    [RegexPattern("(?:that were )?put into (?:a graveyard|graveyards) from the battlefield")]
+    PutIntoAGraveyard
 }

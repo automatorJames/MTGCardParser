@@ -49,7 +49,8 @@ public sealed partial class Lowerer
         {
             G.WhichPlayer which => new DamageOrLifeTotal("Damage", "Dealt", Player(which), "ThisTurn"),
             G.SpecificTarget target when Lower(target, ctx) is PlayerSelector player => new DamageOrLifeTotal("Damage", "Dealt", player, "ThisTurn"),
-            _ => Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.DamageDealtThisTurn)),
+            G.PlayerReference player => new DamageOrLifeTotal("Damage", "Dealt", LowerAs<Selector>(player, ctx), "ThisTurn"),
+            _ => new DamageOrLifeTotal("Damage", "Dealt", When: "ThisTurn", To: LowerAs<Selector>(g.Recipient, ctx)),
         });
         // "A spell with {x} in its mana cost".
         // "At the beginning of the chosen player's upkeep".

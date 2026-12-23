@@ -61,6 +61,9 @@ public sealed partial class Lowerer
             foreach (var node in LowerAll(g.Buffs, ctx))
                 pumps.Add(node is BuffGroup group ? PumpOf(group, duration, perEach, ctx) : EffectOf(node));
 
+            foreach (var node in g.Further is null ? [] : LowerAll(g.Further.Buffs, ctx))
+                pumps.Add(node is BuffGroup group ? PumpOf(group, duration, null, ctx) : EffectOf(node));
+
             return Seq([.. pumps]);
         });
 

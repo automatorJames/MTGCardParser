@@ -24,5 +24,7 @@ public class FurtherCounted : GlyphOneOf
 
     public CardsNewInGraveyard CardsNewInGraveyard { get; set; }
 
+    public CardsPutIntoGraveyard CardsPutIntoGraveyard { get; set; }
+
     public CountedEvents? Events { get; set; }
 }
