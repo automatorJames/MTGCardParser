@@ -104,7 +104,7 @@ public sealed partial class Lowerer
         });
         Rule<G.PredicatePair>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.ImperativePair>((g, ctx) => Lower(g.Actions, ctx));
-        Rule<G.BothSubjectsDo>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
+        Rule<G.BothSubjectsDo>((g, ctx) => Joined(ctx.TextOf(g.First), LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.AndThen>((g, ctx) => LowerAs<Effect>(g.Effect, ctx));
         // "To solve — you control three or more artifacts": what follows is a condition, not an ability.
         Rule<G.FlavorWordAbility>((g, ctx) => ctx.TextOf(g)?.Split('—')[0].Trim() is "to solve"
@@ -391,6 +391,7 @@ public sealed partial class Lowerer
             g.CardType is { } cardType ? new Term(cardType.ToString(), nameof(G.CardType))
             : g.Supertype is { } supertype ? new Term(supertype.ToString(), nameof(G.Supertype))
             : g.ManaColor is { } color ? new Term(color.ToString(), nameof(G.ManaColor))
+            : g.Colorfulness is { } colorfulness ? new Term(colorfulness.ToString(), nameof(G.Colorfulness))
             : g.TapState is { } tapState ? new Term(tapState.ToString(), nameof(G.TapState))
             : g.CombatState is { } combatState ? new Term(combatState.ToString(), nameof(G.CombatState))
             : g.Status is { } status ? new Term(status.ToString(), nameof(G.PermanentDesignation))

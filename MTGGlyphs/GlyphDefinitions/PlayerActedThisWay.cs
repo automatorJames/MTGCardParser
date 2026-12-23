@@ -10,5 +10,5 @@ public class PlayerActedThisWay : Glyph
 
     public OneOf<WhichPlayer?, PlayerReference> Player { get; set; }
     public PlayerThisWayAction Action { get; set; }
-    public OneOf<IndefinitePermanent, IndefiniteCard, IndefiniteSpell, CountedCards> Object { get; set; }
+    public OneOf<IndefinitePermanent, NarrowedCard, IndefiniteCard, IndefiniteSpell, CountedCards> Object { get; set; }
 }

@@ -9,6 +9,8 @@ public enum PastPermanentEvent
     [RegexPattern("didn't enter the battlefield", "didn't enter")]
     DidntEnter,
 
+    [RegexPattern("fought")]
+    Fought,
     [RegexPattern("died")]
     Died,
 

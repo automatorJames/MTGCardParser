@@ -6,7 +6,12 @@
 [Dependent]
 public class InsteadThenEffect : Glyph
 {
-    public override Nib[] Nibs => ["instead", Prop(Effect)];
+    public override Nib[] Nibs => ["instead", Prop(Only), Prop(Effect)];
+
+    /// <summary>"Instead only you draw a card": what is done is said of fewer.</summary>
+    [Optional]
+    [RegexPattern("only")]
+    public bool? Only { get; set; }
 
     public DynamicGlyph Effect { get; set; }
 }

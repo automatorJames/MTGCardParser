@@ -998,6 +998,14 @@ public static class Resolver
             && ctx.State.Object(chooser)?.Chosen("ChosenObject") is { Length: > 0 } noted)
             return noted.Split(',').Select(x => int.TryParse(x, out var raw) ? ctx.State.Object(new ObjectId(raw)) : null)
                 .Where(x => x is not null && (reference.Text == "the last chosen card" || x.Zone == Zone.Battlefield)).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        // "Return up to one other target creature you control to its owner's hand. If it was a soldier, …" (Zephyr Sentinel), "exile target card
+        // from a graveyard. If it was a land card, …" (Klothys, God of Destiny): what the step before did something to, not what the trigger is about.
+        if (reference is { Binding: null, Text: "it was" })
+        {
+            if (ctx.Last is [{ IsObject: true } done])
+                return [done];
+            reference = reference with { Text = "it" };
+        }
         // "Defending player exiles two permanents they control": in what a player does, that player.
         // ("Target player chooses three cards from their hand and puts them on top of their library": "them" after a choice of
         // cards is those cards.)

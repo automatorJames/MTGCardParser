@@ -10,6 +10,8 @@ public class CastObject : GlyphOneOf
     public CardsExiledWithThis CardsExiledWithThis { get; set; }
     public OneOfThoseCards OneOfThoseCards { get; set; }
     public ThatCardPhrase ThatCardPhrase { get; set; }
+    public TheyExiledThisWay TheyExiledThisWay { get; set; }
+    public HandledObject HandledObject { get; set; }
     public It It { get; set; }
     public Them Them { get; set; }
     public TheCopy TheCopy { get; set; }

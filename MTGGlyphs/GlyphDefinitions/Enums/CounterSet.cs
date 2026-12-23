@@ -9,6 +9,8 @@ public enum CounterSet
     [RegexPattern("that many")]
     ThatMany,
 
+    [RegexPattern("another")]
+    Another,
     [RegexPattern("those")]
     Those
 }

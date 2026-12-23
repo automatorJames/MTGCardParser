@@ -13,5 +13,5 @@ public class WithCharacteristicBoundByCount : Glyph
     [Optional]
     [RegexPattern("or equal to")]
     public bool? OrEqual { get; set; }
-    public OneOf<ControlledKindCount, CountersOnObjectCount, CardsInZoneCount, ManaSpentAmount, DamageReference?, DevotionTo, Quantity?, RollResult, GreatestAmongKind, StatedAmount> Count { get; set; }
+    public OneOf<ControlledKindCount, CountersOnObjectCount, CardsInZoneCount, ManaSpentAmount, DamageReference?, DevotionTo, Quantity?, RollResult, GreatestAmongKind, StatedAmount, AmountDone> Count { get; set; }
 }

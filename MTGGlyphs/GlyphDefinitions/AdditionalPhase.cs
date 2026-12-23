@@ -12,7 +12,7 @@ public class AdditionalPhase : Glyph, IConjoinedPredicate, IPredicate
     public AdditionalCount Count { get; set; }
     public Phase Phase { get; set; }
     [Optional]
-    [RegexPattern("after this phase")]
+    [RegexPattern("after this (?:phase|step),?")]
     public bool? After { get; set; }
     [RegexPattern("followed by an additional main phase")]
     public bool FollowedByMainPhase { get; set; }

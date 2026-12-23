@@ -1,4 +1,4 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
+namespace MTGGlyphs.GlyphDefinitions;
 
 /// <summary>
 /// A trigger on something happening to a particular permanent ({this}, "this creature" in reminder text, the enchanted permanent, one named earlier, a legend's short name), to any permanent of a kind, to one or more of a kind at once, or to the card itself or another like it: "when {this} dies, …", "whenever enchanted land becomes tapped, …", "whenever a land
@@ -6,6 +6,7 @@
 /// </summary>
 /// <exampledoc>Ankh of Mishra</exampledoc>
 /// <examplecapture>whenever a land enters the battlefield, {this} deals 2 damage to that land's controller</examplecapture>
+// (Before two actions joined by an "and": "when this creature dies, return it … and you skip your next draw step" is one trigger.)
 [TokenizationOrder(1)]
 public class PermanentEventTrigger : Glyph
 {

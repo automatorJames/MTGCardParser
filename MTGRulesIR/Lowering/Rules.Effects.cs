@@ -129,7 +129,9 @@ public sealed partial class Lowerer
                 _ => null,
             };
 
-            return new CounterSpec(kind, LowerAs<Quantity>(g.Quantity, ctx), g.Additional, g.Bound?.ToString(), g.Prefix?.ToString());
+            // "Put another +1/+1 counter on it": one more.
+            var count = g.Quantity.GetResolvedValue() is G.CounterSet.Another ? new Fixed(1) : LowerAs<Quantity>(g.Quantity, ctx);
+            return new CounterSpec(kind, count, g.Additional, g.Bound?.ToString(), g.Prefix?.ToString());
         });
 
         Rule<G.CreateToken>((g, ctx) =>

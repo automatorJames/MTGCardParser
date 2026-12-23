@@ -70,6 +70,7 @@ public sealed partial class Lowerer
         RegisterStates();
         RegisterWhatHappened();
         RegisterEventsSaid();
+        RegisterWhenAndIf();
         RegisterChosen();
         RegisterCounted();
         RegisterCardsMoved();
@@ -302,6 +303,7 @@ public sealed partial class Lowerer
             Self when typeof(T) == typeof(Quantity) && ctx.TextOf(source)?.TrimEnd().EndsWith("'s loyalty", StringComparison.Ordinal) == true =>
                 (T)(IrNode)new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Counter)], Qualifiers: [new Qualifier("loyalty", Vocabulary: "CounterKind")], With: [new Related(Relation.On, new Self())]))),
             // "With mana value less than or equal to that damage": the damage just dealt.
+            Term { Vocabulary: nameof(G.DamageReference), Value: nameof(G.DamageReference.ExcessDamage) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new AmountThisWay("ExcessDamage"),
             Term { Vocabulary: nameof(G.DamageReference), Value: nameof(G.DamageReference.ThatDamage) or nameof(G.DamageReference.DamageDealt) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new AmountThisWay("DamageDealt"),
             // "Copy that spell an additional time": once more, beside the copy another sentence makes.
             Term { Vocabulary: nameof(G.CopyRepetition), Value: nameof(G.CopyRepetition.AnAdditionalTime) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new Fixed(1),

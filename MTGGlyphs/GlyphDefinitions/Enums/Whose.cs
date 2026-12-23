@@ -52,7 +52,7 @@ public enum Whose
     [RegexPattern("each player's")]
     EachPlayers,
 
-    [RegexPattern("that player's next")]
+    [RegexPattern("(?:that|the) player's next")]
     ThatPlayersNext,
 
     [RegexPattern("that player's")]

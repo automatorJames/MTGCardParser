@@ -31,12 +31,19 @@ public sealed class EngineRoundFortyFiveTests
         game.CheckStateAndTriggers();
         Assert.DoesNotContain(game.Log, x => x is Triggered triggered && triggered.Item.Source == ancient);
 
+        // (Nothing else in hand, and a bear to draw: the bear is what's discarded.)
+        foreach (var held in game.State.Player(new PlayerId(0)).Hand.ToList())
+            game.MoveToZone(held, Zone.Library);
+        var drawn = Put(game, Cards.Vanilla("Bear", "{1}{G}", 2, 2), 0, Zone.Hand);
+        game.MoveToZone(drawn, Zone.Library, new PlayerId(0), position: 0);
+
         // "{2}{u}{b}: draw a card, then discard a card. when you discard a card this way, target player mills cards equal to its mana value."
         var ability = game.LegalActions(new PlayerId(0)).OfType<ActivateAbility>().First(x => x.Source == ancient);
         game.Take(ability, new PlayerId(0));
         game.ResolveStack();
 
-        Assert.Contains(game.Log.OfType<Discarded>(), x => x.Player == new PlayerId(0));
-        Assert.Contains(game.Log, x => x is Triggered triggered && triggered.Item.Source == ancient);
+        Assert.Contains(game.Log.OfType<Discarded>(), x => x.Player == new PlayerId(0) && x.Card == drawn);
+        // (What's done "when you do" is part of resolving the ability, with no trigger of its own in the log.)
+        Assert.Equal(2, game.Log.OfType<Milled>().Count());
     }
 }

@@ -10,5 +10,5 @@ public class AtOrUntilPlayerPhase : Glyph
 
     public TemporalDisposition TemporalDisposition { get; set; }
     public PhasePart PhasePart { get; set; }
-    public OneOf<PhaseOnPlayersTurn, PlayersPhase, PhaseOfPlayer> Step { get; set; }
+    public OneOf<PhaseOfNextTurn, NextPhaseThisTurn, PhaseOnPlayersTurn, PlayersPhase, PhaseOfPlayer> Step { get; set; }
 }

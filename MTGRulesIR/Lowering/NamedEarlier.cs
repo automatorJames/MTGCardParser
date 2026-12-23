@@ -37,6 +37,15 @@ public static class NamedEarlier
         abilities = TheChosen(abilities);
         abilities = Counted(abilities);
         abilities = TheToken(abilities);
+        // "If it has one or more +1/+1 counters on it, you may remove all of them": the +1/+1 counters, and no others there are.
+        if (text.Contains("remove all of them", StringComparison.OrdinalIgnoreCase)
+            && abilities.SelectMany(NodeWalker.Nodes).OfType<HasCountersCondition>().Select(x => x.Counters?.Kind).Distinct().ToList() is [{ } counted])
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is RemoveCounters { Counters: { Kind: null, Count: Special { Kind: "All" } } counters } remove
+                ? remove with { Counters = counters with { Kind = counted } } : node)).ToList();
+        // "If the copy is a permanent spell, it gains haste" (Spider-Verse): "it" is the copy, not the spell cast.
+        abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+            node is Conditional { If: IsKind { Object: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: nameof(ObjectKind.Copy) }] } copy }, Then: { } then } so
+                ? so with { Then = (Effect)SelfReferenceRepair.Rewrite(then, inner => inner is Reference { Binding: null, Text: "it" } ? copy : inner) } : node)).ToList();
         if (_putsRevealed.IsMatch(text) || _mayPutRevealed.IsMatch(text))
             abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is ChangeZone { UnderControlOf: null, To.Zone: nameof(Zone.Battlefield) } put
                 ? put with { UnderControlOf = new PlayerSelector(PlayerKind.OwnerOf) } : node)).ToList();
@@ -133,6 +142,10 @@ public static class NamedEarlier
     static List<Ability> Counted(List<Ability> abilities)
     {
         var said = abilities.SelectMany(NodeWalker.Nodes).ToList();
+        // "Any number of target players each mill two cards. … each of those players mills ten cards instead" (Court of Cunning).
+        if (said.Any(x => x is Reference { Binding: null, Text: "those players" })
+            && said.OfType<ObjectSelector>().Where(x => x is { Binding: not null, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] }).DistinctBy(x => x.Binding).ToList() is [var players])
+            return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Reference { Binding: null, Text: "those players" } they ? they with { Binding = players.Binding } : node)).ToList();
         if (!said.Any(x => x is Reference { Binding: null, Text: "those creatures" }))
             return abilities;
         var named = said.OfType<ObjectSelector>().Where(x => x.Binding is not null).DistinctBy(x => x.Binding).ToList();

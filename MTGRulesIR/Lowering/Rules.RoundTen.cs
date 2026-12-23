@@ -42,7 +42,10 @@ public sealed partial class Lowerer
                 g.Doubled is not null ? LowerAs<Selector>(g.Doubled.Objects, ctx) : g.Creature is not null ? LowerAs<Selector>(g.Creature, ctx) : ctx.Subject ?? new Self(),
                 g.AndToughness ? nameof(G.PowerAndOrToughness.PowerAndToughness) : nameof(G.PowerAndOrToughness.Power),
                 DurationOf(Lower(g.Duration, ctx))));
-        Rule<G.TurnFace>((g, ctx) => new TurnFace(LowerAs<Selector>(g.Permanent, ctx), g.Face.ToString()));
+        // "Turn a permanent you control face up": one that is face down.
+        Rule<G.TurnFace>((g, ctx) => new TurnFace(LowerAs<Selector>(g.Permanent, ctx) is ObjectSelector { Quantifier: Quantifier.Any, Filter: { } any } one && g.Face == G.FaceDirection.FaceUp && any.Qualifiers?.Any(x => x.Quality == "FaceDown") != true
+            ? one with { Filter = any with { Qualifiers = [.. any.Qualifiers ?? [], Q("FaceDown", "CardState")] } }
+            : LowerAs<Selector>(g.Permanent, ctx), g.Face.ToString()));
         Rule<G.SeparateIntoPiles>((g, ctx) =>
         {
             var text = ctx.TextOf(g.Piles) ?? "";
