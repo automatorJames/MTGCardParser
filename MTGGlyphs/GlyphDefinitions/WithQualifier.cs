@@ -25,6 +25,7 @@ public class WithQualifier : GlyphOneOf
     public WithCountersOnIt CountersOnIt { get; set; }
     public WithoutSummoningSickness WithoutSummoningSickness { get; set; }
     public WithNoAbilities NoAbilities { get; set; }
+    public ThatHasAnAdventure Adventure { get; set; }
     public WithManaAbility ManaAbility { get; set; }
     public CombatRelation CombatRelation { get; set; }
     public InCombatWithIt InCombatWithIt { get; set; }

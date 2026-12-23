@@ -41,6 +41,7 @@ public class Subject : GlyphOneOf
     public EachControlledPermanent EachControlled { get; set; }
     public PairedCreatures PairedCreatures { get; set; }
     public EachOf EachOf { get; set; }
+    public ThosePlayers ThosePlayers { get; set; }
     public EachCardInZone EachCardInZone { get; set; }
     public EachDamagedObject EachDamaged { get; set; }
     public EachObject EachObject { get; set; }

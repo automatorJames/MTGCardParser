@@ -12,5 +12,8 @@ public enum AsPermanentEvent
     EntersOrIsTurnedFaceUp,
 
     [RegexPattern("is turned face up")]
-    IsTurnedFaceUp
+    IsTurnedFaceUp,
+
+    [RegexPattern("becomes attached to a creature")]
+    BecomesAttached
 }

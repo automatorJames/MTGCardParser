@@ -8,6 +8,6 @@ public class ConditionalEffect : Glyph
 {
     public override Nib[] Nibs => ["if", Prop(Condition), ",", Prop(Effect)];
 
-    public OneOf<Outcome, CardIsKind, GameState, ControlsPermanent, WasKicked, ManaWasSpent, KeywordCostWasPaid, CastingChoiceMade, EitherIf, PlayerActedThisWay, ActedOnThisWay, DynamicGlyph> Condition { get; set; }
+    public OneOf<Outcome, CardIsKind, GameState, ControlsPermanent, WasKicked, ManaWasSpent, KeywordCostWasPaid, CastingChoiceMade, EitherIf, PlayerActedThisWay, OneOf<ActedOnThisWay, PlayerTapsForMana, WouldEnterUncast>, DynamicGlyph> Condition { get; set; }
     public DynamicGlyph Effect { get; set; }
 }

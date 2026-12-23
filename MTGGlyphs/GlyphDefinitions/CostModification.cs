@@ -7,7 +7,7 @@ public class CostModification : Glyph
 {
     public override Nib[] Nibs => [Prop(Spells), Pattern("costs?"), Prop(Amount), Prop(Change), Prop(Action), Prop(PerEach), Prop(Until), Prop(Condition)];
 
-    public OneOf<ThisSpell, OrdinalSpellCast, ThisAbility, This, It, They, SpellKindsCast, SpellsCast, ActivatedAbilitiesOfGroup, CostedGroup, AbilitiesOfKind, KeywordCosts> Spells { get; set; }
+    public OneOf<ThisSpell, OrdinalSpellCast, ThisAbility, This, It, They, SpellKindsCast, SpellsCast, OneOf<ActivatedAbilitiesOfGroup, OtherSpellsCast>, CostedGroup, AbilitiesOfKind, KeywordCosts> Spells { get; set; }
     public ManaCost Amount { get; set; }
     public CostChange Change { get; set; }
     [Optional]

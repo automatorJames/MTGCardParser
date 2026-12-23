@@ -465,7 +465,7 @@ public sealed class CorpusLowering
         }
         // A line that opens with Commander-only text (CommanderOnlyText) is nothing to its end: the later sentences of a background's
         // quoted ability, a trigger on your commander or a lieutenant ability, which would otherwise be read as the card's own.
-        if (line.SourceText.FormattedText is { } commanderLine && (_commanderOnlyLine.IsMatch(commanderLine) || _nothingWithoutCommander.IsMatch(commanderLine)))
+        if (line.SourceText.FormattedText is { } commanderLine && (_commanderOnlyLine.IsMatch(commanderLine) || _nothingWithoutCommander.IsMatch(commanderLine) || BeforeTheGame.Says(commanderLine)))
         {
             abilities = [];
             fromReminders = [];

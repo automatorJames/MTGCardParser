@@ -16,10 +16,17 @@ public enum WhichPlayer
     [RegexPattern("each of that player's opponents")]
     EachOfThatPlayersOpponents,
 
+    // "It deals that much damage to each other opponent" than the one it dealt damage to: in a two-player game there is none.
+    [RegexPattern("each other opponent")]
+    EachOtherOpponent,
+
+    [RegexPattern("the active player")]
+    ActivePlayer,
+
     [RegexPattern("each other player")]
     EachOtherPlayer,
 
-    [RegexPattern("each player")]
+    [RegexPattern("each player", "starting with you, each player(?! may pay any amount of mana)")]
     EachPlayer,
 
     [RegexPattern("an opponent of your choice")]

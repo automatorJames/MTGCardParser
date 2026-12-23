@@ -6,7 +6,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class NextPhaseThisTurn : Glyph
 {
-    public override Nib[] Nibs => ["the next", Prop(Phase), "this turn"];
+    public override Nib[] Nibs => [Alt("the next", "your next"), Prop(Phase), "this turn"];
 
     public Phase Phase { get; set; }
 }

@@ -600,7 +600,9 @@ public static class SelfReferenceRepair
     /// </summary>
     public static List<Ability> ThatPlayerAdds(List<Ability> abilities, string text)
     {
-        if (text is null || !text.Contains("that player adds", StringComparison.OrdinalIgnoreCase))
+        // ("At the beginning of each postcombat main phase, the active player adds {c}{c}": whose phase it is.)
+        var active = text is not null && text.Contains("the active player adds", StringComparison.OrdinalIgnoreCase);
+        if (text is null || !active && !text.Contains("that player adds", StringComparison.OrdinalIgnoreCase))
             return abilities;
         static Effect Theirs(Effect effect) => effect switch
         {
@@ -612,6 +614,7 @@ public static class SelfReferenceRepair
         };
         return abilities.Select(ability => ability is TriggeredAbility { Trigger: var trigger } triggered
             && !(trigger is ObjectEvent { Events: var events } && events.Contains("IsTappedForMana"))
+            && (!active || trigger is PhaseEvent)
             ? triggered with { Effect = Theirs(triggered.Effect) }
             : (Ability)Rewrite(ability, node => node is TriggeredAbility { Trigger: ObjectEvent { Events: var tapped } } within && tapped.Contains("IsTappedForMana")
                 ? Rewrite(within, OfItsOwn)

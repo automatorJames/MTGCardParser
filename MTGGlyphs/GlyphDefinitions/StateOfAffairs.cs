@@ -25,4 +25,5 @@ public class StateOfAffairs : GlyphOneOf
     public CardsOfDifferent CardsOfDifferent { get; set; }
     public AllRevealedAre AllRevealedAre { get; set; }
     public YouCannot YouCannot { get; set; }
+    public InCommandZoneOrBattlefield InCommandZoneOrBattlefield { get; set; }
 }

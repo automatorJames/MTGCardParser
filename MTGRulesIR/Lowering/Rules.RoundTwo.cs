@@ -159,9 +159,13 @@ public sealed partial class Lowerer
                 More: plus as PayCost);
         });
         Rule<G.ReflexiveTrigger>((g, ctx) => new WhenDone(Player(g.Player), LowerAs<Effect>(g.Effect, ctx)));
-        Rule<G.AsThisEnters>((g, ctx) => new AsEventHappens(LowerAs<Event>(g.Moment, ctx), LowerAs<Effect>(g.Effect, ctx)));
+        Rule<G.AsThisEnters>((g, ctx) => LowerAs<Event>(g.Moment, ctx) is var moment && moment is ObjectEvent { Events: [nameof(ObjectEventKind.BecomesAttached)] }
+            // "As this equipment becomes attached to a creature, choose a color": done when it does.
+            ? new TriggeredAbility(moment, LowerAs<Effect>(g.Effect, ctx))
+            : new AsEventHappens(moment, LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.CastingThisSpell>((g, ctx) => new ObjectEvent(new Self(), ["Cast"]));
-        Rule<G.PermanentAsEvent>((g, ctx) => new ObjectEvent(LowerAs<Selector>(g.Permanent, ctx), [g.Event.ToString()]));
+        Rule<G.PermanentAsEvent>((g, ctx) => new ObjectEvent(LowerAs<Selector>(g.Permanent, ctx), [g.Event.ToString()],
+            Other: g.Event == G.AsPermanentEvent.BecomesAttached ? new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(G.CardType.Creature)])) : null));
         Rule<G.EntersOrTransformsInto>((g, ctx) => new Term(nameof(ObjectEventKind.EntersOrTransforms), nameof(ObjectEventKind)));
         Rule<G.PlayerEvent>((g, ctx) =>
             new PlayerEvent(
