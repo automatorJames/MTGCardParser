@@ -1919,4 +1919,40 @@ public sealed class ValidatorFindingsTests
     }
 
     static string Zones(Game game, params ObjectId[] ids) => string.Join(",", ids.Select(x => In(game, x)));
+
+    /// <summary>"At the beginning of your upkeep, discard a card if you don't control an Ogre": no intervening "if", so it's asked as the ability resolves, and only then.</summary>
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 0)]
+    public void A_closing_if_is_asked_on_resolution_only(bool before, bool after, int discarded)
+    {
+        var game = Start();
+        Mark(game, "Gutwrencher Oni", P0);
+        var ogre = before ? Put(game, Creature("Ogre", 1, 1, "Ogre"), P0) : default;
+        Put(game, Bear, P0, Zone.Hand);
+        var hand = Hand(game);
+        game.Emit(new StepBegan(Step.Upkeep, P0));
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        if (before) game.MoveToZone(ogre, Zone.Graveyard, P0);
+        if (after) Put(game, Creature("Ogre", 1, 1, "Ogre"), P0);
+        Settle(game);
+        Assert.Equal(discarded, hand - Hand(game));
+    }
+
+    /// <summary>"Target creature an opponent controls gets -4/-4 until end of turn if you gained life this turn": life gained in answer to it counts.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Life_gained_since_the_trigger_counts(bool gained)
+    {
+        var game = Start();
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        Put(game, Named("Poisoner's Apprentice"), P0);
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        if (gained) game.Emit(new LifeChanged(P0, 1, "test"));
+        Settle(game);
+        Assert.Equal(gained ? 5 : 9, Power(game, foe));
+    }
 }

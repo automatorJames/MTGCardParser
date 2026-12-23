@@ -156,13 +156,13 @@ public sealed partial class Game
 
     /// <summary>
     /// A triggered ability's intervening "if": its whole effect a condition's ("if you gained life this turn, create …"), or a first
-    /// step's whose result the rest hangs on ("if a creature died this turn, you may pay {1}. If you do, …").
+    /// step's whose result the rest hangs on ("if a creature died this turn, you may pay {1}. If you do, …"). Not one that closes the sentence (ClosingIf).
     /// </summary>
     static Condition InterveningIf(Effect effect) =>
         effect switch
         {
-            Conditional { Else: null, If: var condition, Then: var then } when !AsksAboutTarget(condition, then) => condition,
-            Sequence { Steps: [Conditional { Else: null, If: var condition, Then: var then }, ..] steps } when !AsksAboutTarget(condition, then) && steps.Skip(1).All(HangsOnTheStepBefore) => condition,
+            Conditional { Else: null, Closing: not true, If: var condition, Then: var then } when !AsksAboutTarget(condition, then) => condition,
+            Sequence { Steps: [Conditional { Else: null, Closing: not true, If: var condition, Then: var then }, ..] steps } when !AsksAboutTarget(condition, then) && steps.Skip(1).All(HangsOnTheStepBefore) => condition,
             _ => null,
         };
 
@@ -1170,7 +1170,7 @@ public sealed partial class Game
     /// <summary>Whether a permanent stays tapped in the untap step or, with <paramref name="never"/>, whatever would untap it.</summary>
     bool DoesntUntap(GameObject obj, bool never = false) =>
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
-        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
+        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never == true) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
             // "Each land with an activated ability that isn't a mana ability doesn't untap": what the permanent is now, every
             // continuous effect applied (a land that lost the ability to "all lands lose all abilities except mana abilities" untaps).

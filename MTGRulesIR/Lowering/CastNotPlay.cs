@@ -18,6 +18,6 @@ public static class CastNotPlay
     {
         if (string.IsNullOrEmpty(text) || _aside.Replace(text, "") is var said && (_plays.IsMatch(said) || !_casts.IsMatch(said)))
             return abilities;
-        return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PlayCard { CastOnly: false, Card: not (null or Self) } play ? play with { CastOnly = true } : node)).ToList();
+        return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PlayCard { CastOnly: null, Card: not (null or Self) } play ? play with { CastOnly = true } : node)).ToList();
     }
 }

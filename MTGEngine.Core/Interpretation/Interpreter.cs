@@ -5368,7 +5368,7 @@ public static class Interpreter
                         // "During its controller's next two untap steps".
                         + ((doesnt.Steps ?? 1) - 1) * state.PlayersInGame.Count();
                     lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx);
-                    game.Emit(new TemporaryEffectAdded(doesnt.Never ? lasting with { Restrictions = [Game.BecomeUntapped] } : lasting));
+                    game.Emit(new TemporaryEffectAdded(doesnt.Never == true ? lasting with { Restrictions = [Game.BecomeUntapped] } : lasting));
                 }
                 return ctx;
             }
@@ -5854,7 +5854,7 @@ public static class Interpreter
         if (play.Card is ObjectSelector { Filter: { } totaled })
             cards = Filters.WithinTotal(state, totaled, cards.Select(TargetRef.Of), q => Quantities.Evaluate(q, ctx)).Select(x => x.Object.Value).ToImmutableList();
         // "Until end of turn, you may cast that card" (Ragavan) with a land exiled: a land is never cast, and "cast" doesn't let it be played.
-        if (play.CastOnly)
+        if (play.CastOnly == true)
             cards = cards.Where(id => state.Object(id) is not { Card: { IsLand: true, Back: null or { IsLand: true } } }).ToImmutableList();
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))

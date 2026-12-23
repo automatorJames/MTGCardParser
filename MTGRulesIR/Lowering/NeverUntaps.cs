@@ -11,5 +11,5 @@ public static class NeverUntaps
 {
     public static List<Ability> Restore(List<Ability> abilities, string text) =>
         text?.Contains("can't become untapped", StringComparison.OrdinalIgnoreCase) != true ? abilities
-            : abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is DoesntUntap { Never: false } held ? held with { Never = true } : node)).ToList();
+            : abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is DoesntUntap { Never: null } held ? held with { Never = true } : node)).ToList();
 }

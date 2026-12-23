@@ -134,7 +134,7 @@ public sealed class CorpusLowering
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
     static List<Ability> AsWritten(LineOverride written, string text) =>
         // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-        CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text), text), text), text);
+        ClosingIf.Restore(CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text), text), text), text), text);
 
     /// <summary>
     /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
@@ -419,6 +419,8 @@ public sealed class CorpusLowering
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
         abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
+        // "Draw a card if you control a Demon": asked as the ability resolves only (ClosingIf).
+        abilities = ClosingIf.Restore(abilities, line.SourceText.FormattedText);
         // "Sorin deals 13 damage" on Sorin the Mirthless: this planeswalker (OwnFirstName).
         abilities = OwnFirstName.Restore(abilities, document.Name);
         // "You may cast that card": not a land (CastNotPlay).
