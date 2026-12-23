@@ -5,11 +5,13 @@
 /// <examplecapture>whenever you tap a swamp for mana, add an additional {b}</examplecapture>
 public class TapForManaTrigger : Glyph
 {
-    public override Nib[] Nibs => ["whenever", Prop(Player), Alt("tap", "taps"), Prop(Permanent), "for mana,", Prop(Effect)];
+    public override Nib[] Nibs => ["whenever", Prop(Player), Alt("tap", "taps"), Prop(Permanent), "for mana", Prop(While), ",", Prop(Effect)];
 
     [Referent]
     public WhichPlayer Player { get; set; }
     [Referent]
     public OneOf<IndefinitePermanent, PermanentPhrase> Permanent { get; set; }
+    [Optional]
+    public WhileCondition While { get; set; }
     public DynamicGlyph Effect { get; set; }
 }

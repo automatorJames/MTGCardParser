@@ -11,5 +11,5 @@ public class DamageDealtToPlayer : Glyph
     [Optional]
     public DamageKind? Kind { get; set; }
 
-    public WhichPlayer Player { get; set; }
+    public OneOf<PlayerOrPermanent, WhichPlayer?> Player { get; set; }
 }

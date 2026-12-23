@@ -69,6 +69,7 @@ public sealed partial class Lowerer
         RegisterThisWay();
         RegisterStates();
         RegisterWhatHappened();
+        RegisterEventsSaid();
         RegisterChosen();
         RegisterCounted();
         RegisterCardsMoved();

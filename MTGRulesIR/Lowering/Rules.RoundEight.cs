@@ -100,7 +100,8 @@ public sealed partial class Lowerer
         Rule<G.TapForManaTrigger>((g, ctx) =>
             new TriggeredAbility(
                 new ObjectEvent(LowerAs<Selector>(g.Permanent, ctx), [nameof(G.PermanentEvent.IsTappedForMana)], Actor: Player(g.Player)),
-                LowerAs<Effect>(g.Effect, ctx)));
+                LowerAs<Effect>(g.Effect, ctx),
+                g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)));
         Rule<G.InterveningIfTrigger>((g, ctx) =>
             new TriggeredAbility(LowerAs<Event>(g.Event, ctx), LowerAs<Effect>(g.Effect, ctx), LowerAs<Condition>(g.Condition, ctx)));
         Rule<G.CountersPutTrigger>((g, ctx) =>

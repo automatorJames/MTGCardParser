@@ -9,7 +9,7 @@ public class ThisAndOthers : Glyph
     // ("Whenever enkira and at least two zombies attack": the others, though "other" isn't said.)
     public override Nib[] Nibs => [Prop(Self), "and at least", Prop(Count), Opt("other"), Prop(Others)];
 
-    public OneOf<ThisCreature, This, ShortName> Self { get; set; }
+    public OneOf<ThisCreature, This, EnchantedPermanent, ShortName> Self { get; set; }
     public Quantity Count { get; set; }
     public Permanents Others { get; set; }
 }

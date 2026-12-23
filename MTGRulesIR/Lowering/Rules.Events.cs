@@ -17,6 +17,13 @@ public sealed partial class Lowerer
                         ? new SpellCastEvent(player, Narrow(LowerAs<Selector>(casts.Spell, ctx), Lower(casts.Narrowed, ctx), ctx, casts.Narrowed), casts.Verb == G.CastVerb.CastOrCopy)
                         : (Event)Opaque(typeof(Event), ctx.TextOf(g), nameof(G.EitherTrigger))]),
                     LowerAs<Effect>(g.Effect, ctx));
+            // "Whenever you cast … or activate an ability that targets only {this}": the same player.
+            if (g.Second.GetResolvedValue() is G.ActivatesToo activates)
+                return new TriggeredAbility(
+                    new EitherEvent([first, first is SpellCastEvent { Caster: { } activator }
+                        ? new PlayerAction(activator, nameof(UseVerb.Activate), LowerAs<Selector>(activates.Ability, ctx))
+                        : (Event)Opaque(typeof(Event), ctx.TextOf(g), nameof(G.EitherTrigger))]),
+                    LowerAs<Effect>(g.Effect, ctx));
             Event second = g.Second.GetResolvedValue() is G.BecomesTargetOf or G.PermanentEvent
                 ? first is ObjectEvent { Subject: { } subject }
                     ? ObjectEventOf(g.Second, subject, null, null, null, ctx)
@@ -69,12 +76,10 @@ public sealed partial class Lowerer
             return new PlayerAction(Player(g.Player), nameof(G.PastPlayerAction.AttackedWith), Attacking(attackers, g.AndYou ? new Union([new PlayerSelector(PlayerKind.You), YourPlaneswalkers], Connective.Or) : YourPlaneswalkers));
         });
         Rule<G.DamageDealtToPlayer>((g, ctx) =>
-            new PlayerEvent(Player(g.Player), g.Kind switch
-            {
-                G.DamageKind.Combat => nameof(G.PlayerEventKind.IsDealtCombatDamage),
-                G.DamageKind.Noncombat => nameof(G.PlayerEventKind.IsDealtNoncombatDamage),
-                _ => nameof(G.PlayerEventKind.IsDealtDamage),
-            }));
+            g.Player.GetResolvedValue() is G.WhichPlayer player
+                ? new PlayerEvent(Player(player), DealtTo(g.Kind))
+                // "Combat damage is dealt to you or a planeswalker you control".
+                : new ObjectEvent(LowerAs<Selector>(g.Player, ctx), [DealtTo(g.Kind)]));
         Rule<G.ExactlyThatMany>((g, ctx) => Group(g.Permanents, Quantifier.Count, ctx, count: QuantityOf(g.Count)));
     }
 

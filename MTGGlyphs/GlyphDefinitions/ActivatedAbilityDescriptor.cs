@@ -9,7 +9,7 @@ public class ActivatedAbilityDescriptor : Glyph
     public override Nib[] Nibs => [Pattern("an?"), Prop(Kind), "ability", Prop(Source), Prop(NonMana), Prop(Targets)];
 
     [Optional]
-    public OneOf<AbilityKindWord?, ManyOf<Keyword?>> Kind { get; set; }
+    public OneOf<AbilityKindWord?, ManyOf<Keyword?>, Keyword?> Kind { get; set; }
     [Optional]
     public AbilitySource Source { get; set; }
     [RegexPattern("that isn't a mana ability")]

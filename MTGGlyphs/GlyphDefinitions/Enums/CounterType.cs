@@ -523,5 +523,7 @@ public enum CounterType
 
     Invasion,
 
-    Ingredient
+    Ingredient,
+
+    Traffic
 }

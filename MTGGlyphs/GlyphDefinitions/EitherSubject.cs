@@ -10,5 +10,5 @@ public class EitherSubject : Glyph
 
     public OneOf<ThisCreature, This, EnchantedPermanent, IndefinitePermanent> First { get; set; }
 
-    public IndefinitePermanent Second { get; set; }
+    public OneOf<SpellOf, IndefinitePermanent> Second { get; set; }
 }

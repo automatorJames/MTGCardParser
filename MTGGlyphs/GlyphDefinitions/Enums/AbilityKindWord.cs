@@ -4,5 +4,7 @@
 public enum AbilityKindWord
 {
     Loyalty,
-    Mana
+    Mana,
+    [RegexPattern("power-up")]
+    PowerUp
 }

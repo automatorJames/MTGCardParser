@@ -169,14 +169,19 @@ public sealed partial class Lowerer
                 : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.YouCreateTokensTrigger)));
         // "Whenever a player mills a nonland card": a card put into a graveyard from a library.
         Rule<G.PlayerMillsTrigger>((g, ctx) =>
-            new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), [nameof(G.CardZoneEvent.PutIntoAGraveyardFromALibrary)]), LowerAs<Effect>(g.Effect, ctx)));
+            new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), [g.Player switch
+            {
+                G.WhichPlayer.You => nameof(G.CardZoneEvent.PutIntoYourGraveyardFromYourLibrary),
+                G.WhichPlayer.AnyOpponent or G.WhichPlayer.EachOpponent => nameof(G.CardZoneEvent.PutIntoAnOpponentsGraveyardFromTheirLibrary),
+                _ => nameof(G.CardZoneEvent.PutIntoAGraveyardFromALibrary),
+            }]), LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.CardZoneTrigger>((g, ctx) =>
         {
             List<IrNode> rest = [];
             var events = Terms(g.Event, ctx, rest);
             return rest.Count > 0 || events.Count == 0
                 ? Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CardZoneTrigger))
-                : new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), events, Only: g.FirstTime == true ? "FirstTimeEachTurn" : g.During?.Turn.ToString(), While: g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)), LowerAs<Effect>(g.Effect, ctx));
+                : new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), CardEvents(g.Event), Only: g.FirstTime == true ? "FirstTimeEachTurn" : g.During?.Turn.ToString(), While: g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)), LowerAs<Effect>(g.Effect, ctx));
         });
         Rule<G.ChooseOfThose>((g, ctx) =>
         {

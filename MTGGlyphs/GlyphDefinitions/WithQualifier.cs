@@ -40,4 +40,7 @@ public class WithQualifier : GlyphOneOf
     public SharesCreatureType Shares { get; set; }
     public ShareAnAspect ShareAnAspect { get; set; }
     public SameCharacteristicAs SameCharacteristicAs { get; set; }
+    public CharacteristicsEqualTo CharacteristicsEqualTo { get; set; }
+    public EqualToPermanents EqualToPermanents { get; set; }
+    public AgainstPlayerCounters AgainstPlayerCounters { get; set; }
 }

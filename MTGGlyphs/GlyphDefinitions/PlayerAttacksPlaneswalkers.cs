@@ -10,6 +10,6 @@ public class PlayerAttacksPlaneswalkers : Glyph
 
     public WhichPlayer Player { get; set; }
 
-    [RegexPattern("you and/or", "you or")]
+    [RegexPattern("you (?:and/)?or")]
     public bool AndYou { get; set; }
 }

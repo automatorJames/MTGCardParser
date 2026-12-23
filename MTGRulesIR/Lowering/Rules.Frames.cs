@@ -156,7 +156,35 @@ public sealed partial class Lowerer
         // "Whenever you attack while creatures you control have total power 8 or greater": the condition is checked as it
         // triggers, and read as an intervening "if".
         Rule<G.TriggeredAbility>((g, ctx) =>
-            new TriggeredAbility(LowerAs<Event>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx), g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)));
+        {
+            // "When you cast this spell from your hand, …": only where it was cast from there.
+            var place = g.Condition.GetResolvedValue() is G.CastingThisSpell { From: { } from } ? from : (G.CastPlace?)null;
+            Condition cast = place switch
+            {
+                null => null,
+                G.CastPlace.YourHand => new WasCast(new Self(), null, new ZoneRef("Hand", _you)),
+                G.CastPlace.Exile => new WasCast(new Self(), null, new ZoneRef("Exile")),
+                _ => new Not(new WasCast(new Self(), null, new ZoneRef("Exile"))),
+            };
+            // "Whenever you sacrifice a permanent during your turn", "the last time counter is removed from this card while it's exiled".
+            var said = g.Condition.GetResolvedValue() as G.EventSaid;
+            Condition where = said?.DoneDuringTurn is { } deed ? DuringTurnOf(deed.During)
+                : said?.ThisMilestone?.Event == G.MilestoneOfThis.LastTimeCounterRemovedWhileExiled ? new IsInZone(new Self(), new ZoneRef("Exile")) : null;
+            // "When this land has eight traffic counters on it, …": as soon as that is so.
+            var trigger = g.Condition.GetResolvedValue() is G.EventSaid && said.HasCounters is not null && Lower(g.Condition, ctx) is Condition state ? new ConditionEvent(state) : said?.DoneDuringTurn is { } done ? LowerAs<Event>(done.Deed, ctx) : LowerAs<Event>(g.Condition, ctx);
+            // "Whenever you gain life during your turn": the player's event has room for it.
+            if (trigger is PlayerEvent { Timing: null } own && where is ItsPhase { Negated: false } && said?.DoneDuringTurn is not null)
+                (trigger, where) = (own with { Timing = nameof(G.PlayerEventTiming.DuringYourTurn) }, null);
+            List<Condition> conditions = [.. new[] { cast, where, DuringTurnOf(g.During), g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx) }.Where(x => x is not null)];
+            var effect = LowerAs<Effect>(g.Effect, ctx);
+            // "Whenever you attack enchanted player, that player loses 2 life".
+            if (said?.AttacksEnchanted is not null)
+                effect = (Effect)SelfReferenceRepair.Rewrite(effect, node => node is Reference { Binding: null, Text: "that player" } ? new PlayerSelector(PlayerKind.EnchantedPlayer) : node);
+            // "Whenever you attack with a creature an opponent owns, … that player loses 2 life": its owner, and not who attacks with it.
+            if (said?.AttacksWithOwnedBy is not null && trigger is ObjectEvent { Subject: ObjectSelector attacker })
+                effect = (Effect)SelfReferenceRepair.Rewrite(effect, node => node is Reference { Binding: null, Text: "that player" } ? new PlayerSelector(PlayerKind.OwnerOf, Of: new Reference(attacker.Binding, "it")) : node);
+            return new TriggeredAbility(trigger, effect, conditions.Count switch { 0 => null, 1 => conditions[0], _ => new And(conditions) });
+        });
 
         // "if X would happen, Y" is a replacement effect; any other condition is a conditional one.
         Rule<G.ConditionalEffect>((g, ctx) =>

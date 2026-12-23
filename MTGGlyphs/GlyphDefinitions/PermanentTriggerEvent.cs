@@ -9,7 +9,7 @@ public class PermanentTriggerEvent : Glyph
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Subject), Prop(Event), Prop(Under), Prop(While)];
 
     public OneOf<ThisOrAnother, ThisAndOthers, PermanentPhrase, DamagedPermanent, IndefinitePermanent, OneOrMorePermanents, ShortName> Subject { get; set; }
-    public OneOf<BecomesTargetOf, CombatEncounter, PermanentEvent?, PutIntoGraveyardEvent, ManyOf<PermanentEvent?>> Event { get; set; }
+    public OneOf<BecomesTargetOf, CombatEncounter, PermanentEvent?, TransformsIntoThis, PutIntoGraveyardEvent, ManyOf<PermanentEvent?>> Event { get; set; }
     [Optional]
     public UnderControlOf Under { get; set; }
 

@@ -24,6 +24,12 @@ public enum PlayerEventKind
     [RegexPattern("solves? a case")]
     SolvesACase,
 
+    [RegexPattern("draws? (your|their) first card during each of (your|their) draw steps")]
+    DrawsFirstCardInDrawStep,
+    [RegexPattern("rolls? a die's highest natural result")]
+    RollsTheHighestNaturalResult,
+    [RegexPattern("gains? control of a permanent from you")]
+    GainsControlOfAPermanentFromYou,
     [RegexPattern("draws? (your|their) second card each turn")]
     DrawsSecondCardEachTurn,
 
@@ -71,11 +77,11 @@ public enum PlayerEventKind
     CommitsACrime,
 
     // "Whenever enchanted player is attacked": one or more creatures attack that player.
-    [RegexPattern("is attacked")]
+    [RegexPattern("is attacked", "are attacked")]
     IsAttacked,
 
     // "Whenever a player attacks one of your opponents": one or more creatures attack an opponent of yours.
-    [RegexPattern("attacks? one of your opponents")]
+    [RegexPattern("attacks? one (?:or more )?of your opponents")]
     AttacksOneOfYourOpponents,
 
     // "Whenever you attack a player": one or more of the creatures attack a player (not only planeswalkers or battles).
@@ -95,13 +101,13 @@ public enum PlayerEventKind
     [RegexPattern("loses? a coin flip")]
     LosesACoinFlip,
 
-    [RegexPattern("clash(?:es)? and wins?")]
+    [RegexPattern("clash(?:es)? and wins?|wins? a clash")]
     ClashesAndWins,
 
     [RegexPattern("rolls? one or more dice")]
     RollsOneOrMoreDice,
 
-    [RegexPattern(@"gets? one or more \{e\} \(energy counters\)")]
+    [RegexPattern(@"gets? one or more \{e\}(?: \(energy counters\))?")]
     GetsEnergy,
 
     [RegexPattern("activates? an exhaust ability")]

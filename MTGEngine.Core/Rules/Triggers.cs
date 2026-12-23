@@ -1463,8 +1463,9 @@ public static class Triggers
                     Subject(trigger, linked.Card, source, after, before),
                 // Battalion and "this creature and at least one other Warrior attack" use the whole declaration once.
                 "Attacks" when evt is AttackersDeclared together
-                    && trigger.Subject is Union { Conjunction: Connective.And, Members: [Self, ObjectSelector { Quantifier: Quantifier.Count, Other: true, Count: Bound bound } group] } =>
-                    AttackTogether(together, source, after, group, bound),
+                    && trigger.Subject is Union { Conjunction: Connective.And, Members: [Self or ObjectSelector { Quantifier: Quantifier.Attached }, ObjectSelector { Quantifier: Quantifier.Count, Other: true, Count: Bound bound } group] } pair =>
+                    // "Whenever equipped creature and at least one other creature attack": the creature this is attached to.
+                    (pair.Members[0] is Self ? source.Id : source.AttachedTo) is { } leader ? AttackTogether(together, source, leader, after, group, bound) : null,
                 "Attacks" or "AttacksOrBlocks" or "AttacksAlone" when evt is AttackersDeclared attackers =>
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // "Whenever a creature you control attacks a player, if no other creatures are attacking that player": others may
@@ -1841,15 +1842,15 @@ public static class Triggers
     /// A trigger about the things one event names (the attackers of a declaration, the blockers): for each of them it
     /// fits; "whenever one or more creatures you control attack" once, with how many did as its amount.
     /// </summary>
-    static Matched AttackTogether(AttackersDeclared declared, GameObject source, GameState state, ObjectSelector group, Bound bound)
+    static Matched AttackTogether(AttackersDeclared declared, GameObject source, ObjectId leader, GameState state, ObjectSelector group, Bound bound)
     {
-        if (!declared.Attackers.Contains(source.Id))
+        if (!declared.Attackers.Contains(leader))
             return null;
         var ctx = EffectContext.Snapshot(state, source.Controller, source.Id);
-        var others = declared.Attackers.Count(id => id != source.Id && state.Object(id) is { } attacker
+        var others = declared.Attackers.Count(id => id != leader && state.Object(id) is { } attacker
             && Filters.Matches(state, group.Filter, attacker, source.Controller, source.Id, ctx: ctx));
         return Quantities.Evaluate(bound.Value, ctx) is { } threshold && Filters.Compare(others, bound.Comparison, threshold)
-            ? new Matched(true, TargetRef.Of(source.Id))
+            ? new Matched(true, TargetRef.Of(leader))
             : null;
     }
 

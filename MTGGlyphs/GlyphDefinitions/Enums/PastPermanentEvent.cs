@@ -29,7 +29,7 @@ public enum PastPermanentEvent
     HasntBeenExerted,
     [RegexPattern("was dealt excess damage")]
     WasDealtExcessDamage,
-    [RegexPattern("was dealt damage", "were dealt damage")]
+    [RegexPattern("was dealt damage", "were dealt damage", "has been dealt damage", "have been dealt damage")]
     WasDealtDamage,
 
     [RegexPattern("wasn't dealt damage", "weren't dealt damage")]

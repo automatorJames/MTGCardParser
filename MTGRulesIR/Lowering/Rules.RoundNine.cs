@@ -235,6 +235,9 @@ public sealed partial class Lowerer
                 case G.AbilityKindWord word:
                     qualifiers.Add(Q(word));
                     break;
+                case G.Keyword keyword:
+                    qualifiers.Add(Q(keyword));
+                    break;
                 case ManyOf<G.Keyword?> keywords:
                     qualifiers.AddRange(keywords.Items.OfType<G.Keyword>().Select(x => Q(x)));
                     break;
@@ -248,6 +251,8 @@ public sealed partial class Lowerer
             return abilities;
         }
 
+        Rule<G.ActivatedAbilityDescriptor>((g, ctx) => Activated(g, ctx));
+
         List<Predicate> With(G.ActivatedAbilityDescriptor descriptor, LoweringContext ctx)
         {
             List<Predicate> with = [];
@@ -259,7 +264,12 @@ public sealed partial class Lowerer
         }
 
         Rule<G.AbilityActivationTrigger>((g, ctx) =>
-            new TriggeredAbility(new PlayerAction(Player(g.Activator), nameof(UseVerb.Activate), Activated(g.Ability, ctx)), LowerAs<Effect>(g.Effect, ctx)));
+            new TriggeredAbility(
+                // "Whenever you activate an exhaust ability": an event of the player's own.
+                g.Ability is { Source: null, NonMana: false, Targets: null } && g.Ability.Kind?.GetResolvedValue() is G.Keyword.Exhaust or G.Keyword.Boast
+                    ? new PlayerEvent(Player(g.Activator), $"Activates{g.Ability.Kind.GetResolvedValue()}Ability")
+                    : new PlayerAction(Player(g.Activator), nameof(UseVerb.Activate), Activated(g.Ability, ctx)),
+                LowerAs<Effect>(g.Effect, ctx)));
         // "When you next activate an exhaust ability that isn't a mana ability this turn, copy it."
         Rule<G.NextActivationTrigger>((g, ctx) =>
             new TriggeredAbility(new PlayerAction(new PlayerSelector(PlayerKind.You), nameof(UseVerb.Activate), Activated(g.Ability, ctx), NextThisTurn: true), LowerAs<Effect>(g.Effect, ctx)));

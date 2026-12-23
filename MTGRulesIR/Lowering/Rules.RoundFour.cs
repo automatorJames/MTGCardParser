@@ -125,7 +125,7 @@ public sealed partial class Lowerer
             return g.Narrowed is null ? nth : Narrow(nth, Lower(g.Narrowed, ctx), ctx, g.Narrowed);
         });
         Rule<G.CopiedSpell>((copied, ctx) =>
-            copied == G.CopiedSpell.ThisSpell ? new Self() : new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [copied == G.CopiedSpell.ThatSpellOrAbility ? Kind(G.StackAbilityKind.SpellOrAbility) : Kind(copied)])));
+            copied == G.CopiedSpell.ThisSpell ? new Self() : new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(copied)])));
 
         // Quick wins from the report after round four.
         Rule<G.PermanentFromZone>((g, ctx) =>

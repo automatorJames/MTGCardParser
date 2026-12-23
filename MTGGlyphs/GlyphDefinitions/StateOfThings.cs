@@ -92,5 +92,6 @@ public class StateOfThings : GlyphOneOf
 
     public ThisWayResult ThisWayResult { get; set; }
 
+    public HasMostLife HasMostLife { get; set; }
     public TwoKindsThere TwoKindsThere { get; set; }
 }

@@ -10,7 +10,7 @@ public class EitherTrigger : Glyph
 
     public OneOf<PermanentDoes, PlayerCasts, PlayerPlaysLand, PlayerEvent> First { get; set; }
 
-    public OneOf<PermanentDoes, PlayerCasts, PlayerEvent, BecomesTargetOf, CastsSpellToo, PermanentEvent?> Second { get; set; }
+    public OneOf<PermanentDoes, PlayerCasts, PlayerEvent, BecomesTargetOf, CastsSpellToo, ActivatesToo, PermanentEvent?> Second { get; set; }
 
     public DynamicGlyph Effect { get; set; }
 }

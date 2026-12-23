@@ -42,7 +42,7 @@ public sealed partial class Lowerer
 
         Rule<G.PhaseOnPlayersTurn>((g, ctx) => new PhaseRef(g.Phase.ToString(), Whose: LowerAs<Selector>(g.Whose, ctx)));
         Rule<G.PhaseOfPlayer>((g, ctx) => new PhaseRef(g.Phase.ToString(), Whose: LowerAs<Selector>(g.Player, ctx)));
-        Rule<G.AtEndOfCombat>((g, ctx) => new PhaseRef("EndOfCombatStep", "End"));
+        Rule<G.AtEndOfCombat>((g, ctx) => g.OnYourTurn ? new PhaseRef("CombatPhase", "End", _you) : new PhaseRef("EndOfCombatStep", "End"));
 
         Rule<G.CardCountCondition>((g, ctx) =>
         {

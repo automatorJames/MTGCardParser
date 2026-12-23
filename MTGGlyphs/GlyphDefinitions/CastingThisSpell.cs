@@ -6,5 +6,8 @@
 [Dependent]
 public class CastingThisSpell : Glyph
 {
-    public override Nib[] Nibs => ["you cast this spell"];
+    public override Nib[] Nibs => ["you cast this spell", Prop(From)];
+
+    [Optional]
+    public CastPlace? From { get; set; }
 }

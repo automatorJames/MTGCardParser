@@ -144,7 +144,7 @@ public sealed partial class Lowerer
         Rule<G.TargetsOfKind>((g, ctx) =>
             new ObjectSelector(Quantifier.Target, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With])));
         Rule<G.OneOrMoreCards>((g, ctx) =>
-            new ObjectSelector(Quantifier.Count, FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("card")] }, Count: new Special("OneOrMore")));
+            new ObjectSelector(Quantifier.Count, FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("card")] }, Count: new Special("OneOrMore"), Other: g.Other));
         Rule<G.DamageDealtBy>((g, ctx) => new Related(Relation.DealtDamageBy, LowerAs<Selector>(g.Source, ctx)));
 
         // Mana.

@@ -16,5 +16,9 @@ public enum TargetingSource
     InstantOrSorcerySpell,
 
     [RegexPattern("an ability")]
-    Ability
+    Ability,
+    [RegexPattern("an activated ability")]
+    ActivatedAbility,
+    [RegexPattern("a backup ability")]
+    BackupAbility
 }

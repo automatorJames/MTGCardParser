@@ -39,6 +39,10 @@ public enum CardZoneEvent
     [RegexPattern("(is|are) put into a library from anywhere")]
     PutIntoALibrary,
 
-    [RegexPattern("(is|are) put into exile")]
+    [RegexPattern("(is|are) put into your graveyard from your hand or library")]
+    PutIntoYourGraveyardFromHandOrLibrary,
+    [RegexPattern("(is|are) put into exile from your library and/or your graveyard")]
+    ExiledFromYourLibraryOrGraveyard,
+    [RegexPattern("(is|are) put into exile(?: from anywhere)?")]
     PutIntoExile
 }

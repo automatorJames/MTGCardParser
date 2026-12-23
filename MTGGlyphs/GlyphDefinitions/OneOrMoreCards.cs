@@ -6,8 +6,10 @@
 [Dependent]
 public class OneOrMoreCards : Glyph
 {
-    public override Nib[] Nibs => ["one or more", Prop(Qualifiers), "cards"];
+    public override Nib[] Nibs => ["one or more", Prop(Other), Prop(Qualifiers), "cards"];
 
+    [RegexPattern("other")]
+    public bool Other { get; set; }
     [Optional]
     public OneOf<CompoundOf<TargetQualifier>, QualifierWords> Qualifiers { get; set; }
 }

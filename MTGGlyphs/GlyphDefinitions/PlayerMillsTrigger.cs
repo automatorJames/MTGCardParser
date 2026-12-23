@@ -5,8 +5,9 @@
 /// <examplecapture>whenever a player mills a nonland card, you gain 1 life</examplecapture>
 public class PlayerMillsTrigger : Glyph
 {
-    public override Nib[] Nibs => [Alt("when", "whenever"), "a player mills", Prop(Cards), ",", Prop(Effect)];
+    public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Player), Pattern("mills?"), Prop(Cards), ",", Prop(Effect)];
 
+    public WhichPlayer Player { get; set; }
     public OneOf<OneOrMoreCards, AnyCard> Cards { get; set; }
     public DynamicGlyph Effect { get; set; }
 }
