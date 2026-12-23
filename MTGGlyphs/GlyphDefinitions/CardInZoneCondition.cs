@@ -6,10 +6,12 @@
 [Dependent]
 public class CardInZoneCondition : Glyph
 {
-    public override Nib[] Nibs => [Prop(ThereIs), Pattern("an?"), Prop(Cards), Opt("is"), "in", Prop(Zone)];
+    public override Nib[] Nibs => [Prop(ThereIs), Pattern("an?"), Prop(Cards), Prop(With), Opt("is"), "in", Prop(Zone)];
 
     [RegexPattern("(there is|there's)")]
     public bool ThereIs { get; set; }
     public QualifiedCards Cards { get; set; }
+    [Optional]
+    public WithKeywords With { get; set; }
     public PlayersZone Zone { get; set; }
 }

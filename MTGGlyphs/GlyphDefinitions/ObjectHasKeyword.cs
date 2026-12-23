@@ -8,7 +8,7 @@ public class ObjectHasKeyword : Glyph
 {
     public override Nib[] Nibs => [Prop(Subject), Prop(Possession), Prop(Keywords)];
 
-    public PermanentPhrase Subject { get; set; }
+    public OneOf<PermanentPhrase, IndefinitePermanent, IndefiniteCardInZone, CardsUsedToCraft, AnExiledCard> Subject { get; set; }
     public Possession Possession { get; set; }
     public OneOf<ManyOf<Keyword?>, Keyword?> Keywords { get; set; }
 }

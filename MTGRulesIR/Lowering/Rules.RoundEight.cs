@@ -193,6 +193,10 @@ public sealed partial class Lowerer
         Rule<G.CastingChoiceMade>((g, ctx) => new ChoiceMade(g.Choice.ToString()));
         Rule<G.WhoseTurnCondition>((g, ctx) => new ItsPhase(new PhaseRef(g.Phase.ToString(), Whose: PlayerOf(g.Whose)), g.Copula == G.TurnCopula.IsNot));
         Rule<G.ObjectHasKeyword>((g, ctx) =>
-            new HasKeywordsCondition(LowerAs<Selector>(g.Subject, ctx), Terms(g.Keywords, ctx), (ctx.TextOf(g) ?? "").Contains("n't")));
+            // "If a creature you control has flying", "if a creature card in your graveyard has flying": whether there is one that has it.
+            g.Subject.GetResolvedValue() is not G.PermanentPhrase && LowerAs<Selector>(g.Subject, ctx) is ObjectSelector { Filter: { } among } any && ctx.TextOf(g)?.Contains(" has ") == true
+                ? any with { Filter = among with { With = [.. among.With ?? [], new HasKeywords(Terms(g.Keywords, ctx))] } } is var having && among.Controller is { Player: PlayerSelector { Kind: PlayerKind.You } you, Negated: false, Relation: "Control" }
+                    ? new Controls(you, having with { Filter = having.Filter with { Controller = null } }) : new ThereAre(having)
+                : new HasKeywordsCondition(LowerAs<Selector>(g.Subject, ctx), Terms(g.Keywords, ctx), (ctx.TextOf(g) ?? "").Contains("n't")));
     }
 }

@@ -118,7 +118,7 @@ public sealed partial class Lowerer
 
         // Conditions.
         Rule<G.CardInZoneCondition>((g, ctx) =>
-            new ThereAre(new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Cards.Qualifiers, zone: g.Zone) with { Kinds = [Kind("card")] })));
+            new ThereAre(new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Cards.Qualifiers, narrowing: [g.With], zone: g.Zone) with { Kinds = [Kind("card")] })));
         Rule<G.SharesTraitCondition>((g, ctx) =>
             new IsKind(LowerAs<Selector>(g.Object, ctx), [Kind("card"), Kind("spell"), Kind("permanent")],
                 Qualified: new ObjectFilter(With: [new SharesCharacteristic(g.Trait.ToString(), LowerAs<Selector>(g.Other, ctx))])));

@@ -428,6 +428,8 @@ public sealed class CorpusLowering
         abilities = AsItResolves.Restore(DoTheSame.Restore(abilities));
         // "For each player, choose friend or foe. Each friend …. Each foe …" (FriendsAndFoes).
         abilities = FriendsAndFoes.Restore(abilities);
+        // "… if a creature you control has flying. The same is true for first strike, …" (SameForKeywords).
+        abilities = SameForKeywords.Restore(abilities);
         // "The new target must be a player" (NewTargets).
         if (fromReminders.Count == 0)
             abilities = NewTargets.Restore(abilities);
