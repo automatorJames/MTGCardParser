@@ -522,10 +522,10 @@ public sealed class CorpusLowering
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, together, [], []), origins);
             // And then once with each of two things joined with "or" or "and" (Halves).
             var unread = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList();
+            List<Ability> Whole(string part) => LowerReworded(document, types, line, part) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it && Remember(it.Origins)
+                ? [.. rules.Abilities.Where((_, at) => rules.Reminders?.Contains(at) != true)] : null;
             foreach (var said in new[] { asThis, line.SourceText.FormattedText }.Where(x => x is not null).Distinct())
-                if (Halves.Read(said, unread, document.Name, part =>
-                        LowerReworded(document, types, line, part) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it && Remember(it.Origins)
-                            ? [.. rules.Abilities.Where((_, at) => rules.Reminders?.Contains(at) != true)] : null) is { } halves)
+                if ((Halves.Read(said, unread, document.Name, Whole) ?? ConditionApart.Read(said, part => Whole(part) ?? Halves.Read(part, [part], document.Name, Whole))) is { } halves)
                     return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, halves, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
 
             bool Remember(LineOrigins these)

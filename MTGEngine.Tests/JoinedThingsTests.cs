@@ -281,6 +281,113 @@ public sealed class JoinedThingsTests
         Assert.Equal((tramples ? 4 : 3, tramples), (Power(game, wrestlers), Keywords(game, wrestlers).Contains("Trample")));
     }
 
+    /// <summary>"At the beginning of your end step, put a +1/+1 counter on this creature if a permanent was put into a graveyard from the battlefield this turn": asked as it resolves.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Asked_as_it_resolves(bool died, int counters)
+    {
+        var game = Start();
+        var reaper = Put(game, Face("Invasion of Azgol // Ashen Reaper"));
+        var bear = Put(game, Creature("Bear"));
+        if (died)
+            game.MoveToZone(bear, Zone.Graveyard);
+        game.Emit(new StepBegan(Step.End, P0));
+        Settle(game);
+        Assert.Equal(counters, game.State.Object(reaper).CountersOf("+1/+1"));
+    }
+
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+
+    static void Clash(Game game, int attacker, bool firstStrike = false)
+    {
+        game.Emit(new StepBegan(Step.CombatDamage, new(attacker)));
+        typeof(Game).GetMethod("DealCombatDamage", Hidden).Invoke(game, [firstStrike]);
+        Settle(game);
+    }
+
+    /// <summary>"Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter": one, for two of them.</summary>
+    [Fact]
+    public void One_for_two_attackers()
+    {
+        var game = Start();
+        Put(game, "Norn's Decree");
+        var attackers = new[] { Put(game, Creature("Bear"), 1), Put(game, Creature("Ox"), 1) };
+        game.Emit(new TurnBegan(2, P1));
+        Attack(game, 1, attackers);
+        Clash(game, 1);
+        Assert.Equal((16, 1, 0), (Life(game, P0), game.State.Player(P1).Poison, game.State.Player(P0).Poison));
+    }
+
+    /// <summary>"Exile all cards from all opponents' hands and graveyards": and none of yours.</summary>
+    [Fact]
+    public void All_cards_from_two_places()
+    {
+        var game = Start();
+        foreach (var owner in new[] { 0, 1 })
+        {
+            Put(game, Creature("Bear"), owner, Zone.Hand);
+            Put(game, Creature("Ox"), owner, Zone.Graveyard);
+        }
+        var ashiok = Put(game, "Ashiok, Nightmare Weaver");
+        game.Emit(new CountersChanged(ashiok, "loyalty", 12));
+        Interpreter.Execute(Cards.Named("Ashiok, Nightmare Weaver").Abilities.OfType<MTGRulesIR.Model.LoyaltyAbility>().Last().Effect, Now(game, ashiok));
+        Assert.Equal((0, 0), (game.State.Player(P1).Hand.Count, game.State.Player(P1).Graveyard.Count));
+        Assert.Equal((1, 1), (game.State.Player(P0).Hand.Count, game.State.Player(P0).Graveyard.Count));
+    }
+
+    /// <summary>"It can't be blocked this turn except by vehicles or by creatures with haste": a vehicle needs no haste.</summary>
+    [Theory]
+    [InlineData("Vehicle", true)]
+    [InlineData("Bear", false)]
+    public void The_last_words_are_of_the_last_thing(string type, bool blocks)
+    {
+        var game = Start();
+        var runner = Put(game, Creature("Ox"));
+        var blocker = Put(game, Creature(type), 1);
+        _mine.Wanted.Add(TargetRef.Of(runner));
+        Cast(game, "Fast // Furious");
+        var (attacks, stops) = (game.State.Object(runner), game.State.Object(blocker));
+        Assert.Contains("Haste", Keywords(game, runner));
+        Assert.Equal(blocks, (bool)typeof(Game).GetMethod("RulesAllowBlock", Hidden).Invoke(game, [Characteristics.Of(game.State, stops), stops, Characteristics.Of(game.State, attacks), attacks]));
+    }
+
+    /// <summary>"Look at the top four cards of your library, then put up to two of them back on top of your library in any order and the rest into your graveyard": the two put back stay there.</summary>
+    [Fact]
+    public void Looked_at_once()
+    {
+        var game = Start();
+        var four = new[] { "Bear", "Ox", "Elk", "Dog" }.Select(x => Put(game, Creature(x), 0, Zone.Library)).ToList();
+        var top = game.State.Player(P0).Library.Take(4).ToList();
+        Assert.True(four.ToHashSet().SetEquals(top));
+        var bargained = MTGRulesIR.Lowering.NodeWalker.Nodes(Cards.Named("Rowan's Grim Search").Abilities.OfType<MTGRulesIR.Model.SpellAbility>().First()).OfType<MTGRulesIR.Model.Conditional>().First();
+        Interpreter.Execute(bargained.Then, Now(game, null));
+        Assert.Equal(2, game.State.Player(P0).Graveyard.Count(four.Contains));
+        Assert.Equal(2, game.State.Player(P0).Library.Take(2).Count(four.Contains));
+    }
+
+    /// <summary>"If a source would deal damage to that player or a permanent that player controls, it deals double that damage instead": the source itself does, and not to you.</summary>
+    [Theory]
+    [InlineData(1, 6)]
+    [InlineData(0, 3)]
+    public void It_deals_double_that_damage(int player, int lost)
+    {
+        var game = Start();
+        var lightning = Put(game, "Lightning, Army of One");
+        var elk = Put(game, Creature("Elk", size: 9), player);
+        Attack(game, 0, lightning);
+        Clash(game, 0, firstStrike: true);
+        var before = Life(game, new(player));
+        foreach (var target in new[] { TargetRef.Of(new PlayerId(player)), TargetRef.Of(elk) })
+        {
+            _mine.Wanted.Clear();
+            _mine.Wanted.Add(target);
+            Cast(game, "Lightning Bolt");
+            Assert.Equal("Lightning Bolt", game.State.Object(game.Log.OfType<DamageDealt>().Last().Source.Value).Card.Name);
+        }
+        Assert.Equal((lost, lost), (before - Life(game, new(player)), game.State.Object(elk).Damage));
+    }
+
     /// <summary>"Equipped creature is a human or an angel".</summary>
     [Theory]
     [InlineData("Human", true)]

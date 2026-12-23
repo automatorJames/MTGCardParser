@@ -84,8 +84,9 @@ public static class OtherWords
         // "Target land without a blaze counter on it".
         said = Say(@"\b(?:without|that doesn't have) an? (\S+) counter on (it|them)\b", "with no $1 counters on $2");
         said = Say(@"\bthe player whose turn it is\b(?![^()]*\))", "the active player");
-        // "(for example, you may change …)" only explains, and isn't always in parentheses the grammar leaves out.
-        said = Say(@" ?\(for example, [^()]*\)", "");
+        // What stands in parentheses only explains, whatever the grammar knows of it - but for the mana ability of a basic land type's card, which is all its line says.
+        if (Regex.Replace(said, @"\s*\([^()]*\)", "") is { } bare && bare.Any(char.IsLetter))
+            said = bare;
         return said;
     }
 }

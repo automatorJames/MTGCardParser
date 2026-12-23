@@ -58,4 +58,26 @@ public sealed class JoinedThingsTests(GrammarFixture fixture)
     public void The_chosen_ability() =>
         Assert.Equal(fixture.LowerAbility("creatures you control gain your choice of first strike, vigilance, or lifelink until end of turn.", "Sorcery").ToString(),
             fixture.LowerAbility("choose first strike, vigilance, or lifelink. creatures you control gain that ability until end of turn.", "Sorcery").ToString());
+
+    /// <summary>A condition straight after the trigger is all of what follows' and the trigger's too (603.4); one said last is asked only as the ability resolves.</summary>
+    [Fact]
+    public void A_condition_after_the_trigger()
+    {
+        var swashbuckler = Assert.IsType<TriggeredAbility>(fixture.LowerAbility("whenever you attack, if a pirate and a vehicle attacked this combat, draw three cards, then discard two cards.", "Creature"));
+        Assert.Equal(2, Assert.IsType<And>(swashbuckler.If).Conditions.Count);
+        Assert.Equal(2, Assert.IsType<Sequence>(swashbuckler.Effect).Steps.Count);
+        var reaper = Assert.IsType<TriggeredAbility>(fixture.LowerAbility("at the beginning of your end step, put a +1/+1 counter on this creature if a permanent was put into a graveyard from the battlefield this turn.", "Creature"));
+        Assert.Null(reaper.If);
+        Assert.True(Assert.IsType<Conditional>(reaper.Effect).Closing);
+    }
+
+    /// <summary>What stands in parentheses explains, whatever the grammar knows of it.</summary>
+    [Fact]
+    public void What_only_explains() =>
+        Assert.Equal(fixture.LowerAbility("flash", "Creature").ToString(), fixture.LowerAbility("flash (you may cast this card any time you could cast an instant.)", "Creature").ToString());
+
+    /// <summary>What both begin with is done once: "look at the top four cards …, then put up to two of them back … and the rest into your graveyard".</summary>
+    [Fact]
+    public void What_both_begin_with() =>
+        Only<LookAt>(fixture.LowerAbility("if this spell was bargained, look at the top four cards of your library, then put up to two of them back on top of your library in any order and the rest into your graveyard.", "Sorcery"));
 }

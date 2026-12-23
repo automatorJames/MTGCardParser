@@ -15,13 +15,16 @@ public static class Halves
 {
     static readonly Regex _joint = new(@",? (?<how>or|and|and/or) (?:(?:when(?:ever)?|if) )?", RegexOptions.IgnoreCase);
     static readonly Regex _negative = new(@"\b(?:no|not|never|neither)\b|n't\b", RegexOptions.IgnoreCase);
-    // Words a thing said ends before: "target enchanted creature | or enchantment creature | you control gets".
+    // How many words of each thing are tried, and how many readings of each are compared.
     const int Far = 24;
     const int Kept = 8;
     // "One or more", "less than or equal to", "power and toughness", "you both own and control": one thing said, not two.
     static readonly Regex _oneThing = new(@"(?:\bone or more|\bor (?:less|more|greater|fewer|equal|both|not)\b|\bown and control|\bcontrol and own|\bpower (?:and|or|and/or) (?:base )?toughness|\bpower and/or toughness|\btwo or three|\bone or two|\bfirst or second)", RegexOptions.IgnoreCase);
     // A thing said doesn't end with these: "a human or an | angel".
     static readonly Regex _unended = new(@"(?:^|[\s])(?:an?|the|of|to|from|with|by|in|on|onto|into|target|another|other|each|all|any|that|this|those|its?|your|their|you|is|are|has|have|gets?|gains?|named|or|and|and/or|if|up|than|for|at|be|as|under|non[\w-]*)$", RegexOptions.IgnoreCase);
+    // "By vehicles or by creatures with haste", "a land card or a creature card with mana value 3 or less": where the second begins anew, what is said of it isn't said of the first.
+    static readonly Regex _begins = new(@"^(?:by|to|from|an?|another|target|each|all)\b", RegexOptions.IgnoreCase);
+    static readonly Regex _onlyLast = new(@"^ (?:with|without|that|named|whose|who)\b", RegexOptions.IgnoreCase);
     // What follows both, where the two are things done: "… this turn", not "… that died this turn".
     static readonly Regex _closes = new(@"^(?:$|[.,:;]| (?:until|this turn|if|where|unless|equal|for each|at the|instead|in addition|that way|onto|to your hand|activate)\b)", RegexOptions.IgnoreCase);
     static readonly Regex _listGoesOn = new(@"^(?: (?:or|and/or) |,(?: [^\s,.]+){1,4},? (?:or|and|and/or) |,(?: [^\s,.]+){1,4},)", RegexOptions.IgnoreCase);
@@ -43,7 +46,7 @@ public static class Halves
                 continue;
             var (before, after) = (said[..joint.Index], said[(joint.Index + joint.Length)..]);
             var how = joint.Groups["how"].Value.ToLowerInvariant() switch { "or" => Connective.Or, "and" => Connective.And, _ => Connective.AndOr };
-            var firsts = Ends(after).Where(end => !_unended.IsMatch(after[..end]) && !_listGoesOn.IsMatch(after[end..])).Select(end => (Second: after[..end], Left: after[end..], Read: new Lazy<List<Ability>>(() => read(before + after[end..])))).ToList();
+            var firsts = Ends(after).Where(end => !(_begins.IsMatch(after[..end]) && _onlyLast.IsMatch(after[end..])) && !_unended.IsMatch(after[..end]) && !_listGoesOn.IsMatch(after[end..])).Select(end => (Second: after[..end], Left: after[end..], Read: new Lazy<List<Ability>>(() => read(before + after[end..])))).ToList();
             if (firsts.Where(x => x.Read.Value is not null).Take(Kept).ToList() is not { Count: > 0 } withFirst)
                 continue;
             var seconds = Starts(before).Where(start => joint.Value[0] != ',' || _clause.IsMatch(before[..start])).Select(start => (First: before[start..], Start: start, Read: new Lazy<List<Ability>>(() => read(before[..start] + after)))).ToList();
@@ -70,6 +73,8 @@ public static class Halves
     /// </summary>
     static bool Unsaid(string second, string first, string before) =>
         _subject.IsMatch(first) && !_subject.IsMatch(second) && !Regex.IsMatch(second, @"^(?:an?|the|you|it|they|that|this|\{this\}|another|one|each|any|if|all|two|three|no)\b", RegexOptions.IgnoreCase);
+
+    internal static bool Same(IrNode x, IrNode y) => Joining.Same(x, y);
 
     /// <summary>How unlike the two are as said: the two things joined mostly have as many words, and begin or end alike.</summary>
     static int Unlike(string first, string second)
@@ -294,9 +299,16 @@ public static class Halves
             (PayMana a, PayMana b) when Or => new CostChoice([a, b]),
             (Effect a, Effect b) when Done(a) && Done(b) && _closes.IsMatch(rest) && !Leans(a, b) && (!Or || negative || Chosen(a) && Chosen(b) && a is not Conditional) && SaysWhence(a, b) && !Regrouped(a, b) => Or && !negative && a is not MayPlayFrom
                 ? new ChoiceOf([.. a is ChoiceOf { Options: { } options, Chooser: null } ? options : [a], .. Its(b) is ChoiceOf { Options: { } others, Chooser: null } ? others : [Its(b)]])
-                : new Sequence([.. a is Sequence { Steps: { } steps } ? steps : [a], .. Its(b) is Sequence { Steps: { } then } ? then : [Its(b)]]),
+                : new Sequence(After([.. a is Sequence { Steps: { } steps } ? steps : [a]], [.. b is Sequence { Steps: { } then } ? then : [b]])),
             _ => null,
         };
+
+        /// <summary>One after the other, with what both begin with done once: "look at the top four cards, then put up to two of them back and the rest into your graveyard".</summary>
+        List<Effect> After(List<Effect> first, List<Effect> second)
+        {
+            var shared = first.Zip(second).TakeWhile(x => Same(x.First, x.Second)).Count();
+            return [.. first, .. second.Skip(shared == first.Count || shared == second.Count ? 0 : shared).Select(Its)];
+        }
 
         /// <summary>Whether the second speaks of something only the first names: read without it, "it" is something else.</summary>
         bool Leans(Effect a, Effect b) => Regex.IsMatch(second, @"\b(?:it|its|them|their|that|those)\b", RegexOptions.IgnoreCase) && NodeWalker.Nodes(a).Any(x => x is ObjectSelector { Quantifier: not (Quantifier.All or Quantifier.Those or Quantifier.Attached) })
@@ -354,9 +366,9 @@ public static class Halves
 
         static List<IrNode> Said(ObjectFilter filter) => [.. filter.Qualifiers ?? [], .. filter.With ?? []];
 
-        /// <summary>Whether the first is any at all where the second says whose, where or which: what is said last may be said of both.</summary>
-        static bool Widened(ObjectSelector a, ObjectSelector b) =>
-            a.Quantifier is not (Quantifier.Attached or Quantifier.Those) && a.Filter is null or { Controller: null, Zone: null, With: null or { Count: 0 } } && b.Filter is { } filter
+        /// <summary>Whether the first is any at all where the second says whose, where or which: what is said last may be said of both, but where the second begins anew.</summary>
+        bool Widened(ObjectSelector a, ObjectSelector b) =>
+            !_begins.IsMatch(second) && a.Quantifier is not (Quantifier.Attached or Quantifier.Those) && a.Filter is null or { Controller: null, Zone: null, With: null or { Count: 0 } } && b.Filter is { } filter
             && (filter.Controller is not null || filter.Zone is not null || filter.With?.Count > 0) && a.Quantifier == b.Quantifier && a.Other == b.Other
             && !(a.Filter?.Kinds ?? []).SequenceEqual(filter.Kinds ?? []);
 
@@ -421,7 +433,7 @@ public static class Halves
         }
 
         /// <summary>The same but for the names its objects go by.</summary>
-        static bool Same(object x, object y) => (x, y) switch
+        internal static bool Same(object x, object y) => (x, y) switch
         {
             (null, null) => true,
             (null, ICollection { Count: 0 }) or (ICollection { Count: 0 }, null) => true,
