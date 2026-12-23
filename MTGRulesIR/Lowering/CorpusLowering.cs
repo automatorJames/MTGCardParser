@@ -513,6 +513,23 @@ public sealed class CorpusLowering
         if (!reworded && !byHand && ThoseCharacteristics.Whole((document as MTGGlyphs.Data.Card)?.Text, line.SourceText.FormattedText) is { } whole
             && LowerReworded(document, types, line, whole) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } entire)
             return entire;
+        var own = document.Name?.Split(" // ")[0].Split(',')[0];
+        // A copy that differs in more ways than were read (CopyDiffers), and a permission that gives what is played an ability each time,
+        // not once as the line is read (PermissionApart).
+        var gives = PermissionApart.Gives(line.SourceText.FormattedText);
+        if (!reworded && !byHand && (gives || opaque.Count + open.Count == 0 && CopyDiffers.Misses(line.SourceText.FormattedText, ownAbilities)))
+        {
+            LineOrigins from = null;
+            List<Ability> Said(string part)
+            {
+                if (LowerReworded(document, types, line, part) is not { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it)
+                    return null;
+                from = it.Origins;
+                return [.. rules.Abilities];
+            }
+            if ((gives ? PermissionApart.Read(line.SourceText.FormattedText, Said) : CopyDiffers.Read(line.SourceText.FormattedText, own, part => Said(part) ?? Quoted.Read(part, Said))) is { } apart)
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, apart, [], [], line.SourceText.FormattedText.Contains('(') ? [] : null), from);
+        }
         // The card called by its short name, where the line isn't read with it (OwnName).
         // And then in the order the grammar reads (OtherWords).
         if (!reworded && !byHand && opaque.Count + open.Count > 0)
@@ -560,6 +577,13 @@ public sealed class CorpusLowering
             // And then once for each of the things it is said of (Coordinated).
             if (Coordinated.Read(plain, unread, part => InWords(part) ?? Quoted.Read(part, InWords)) is { } eachOf)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, TokensOfCards.Costed(eachOf, line.SourceText.FormattedText), [], []), origins);
+            // And then a copy apart from what it differs in (CopyDiffers).
+            List<Ability> Copies(string part) => InWords(part) ?? Quoted.Read(part, x => InWords(x) ?? CopyDiffers.Read(x, own, Copies));
+            if (CopyDiffers.Read(plain, own, Copies) is { } copied)
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, copied, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
+            // And then a permission to play cards apart from what is paid and how often (PermissionApart).
+            if (PermissionApart.Read(plain, InWords) is { } permitted)
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, permitted, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
             // And then once with each of two things joined with "or" or "and" (Halves).
             List<Ability> Whole(string part) => LowerReworded(document, types, line, part) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it && Remember(it.Origins)
                 ? [.. rules.Abilities.Where((_, at) => rules.Reminders?.Contains(at) != true)] : null;

@@ -1,3 +1,1 @@
 // Batch 293: Enthralling Hold and Dream Leash.
-{"Card": "Enthralling Hold", "Text": "you can't choose an untapped creature as this spell's target as you cast it.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "CastTargetRestriction", "Filter": {"Qualifiers": [{"Quality": "Tapped", "Negated": false, "Vocabulary": "TapState"}]}}}], "Note": "Only a tapped target may be chosen as it is cast."}
-{"Card": "Dream Leash", "Text": "you can't choose an untapped permanent as this spell's target as you cast it.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "CastTargetRestriction", "Filter": {"Qualifiers": [{"Quality": "Tapped", "Negated": false, "Vocabulary": "TapState"}]}}}], "Note": "Only a tapped target may be chosen as it is cast."}

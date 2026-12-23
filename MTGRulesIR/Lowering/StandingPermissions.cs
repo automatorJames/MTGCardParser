@@ -59,7 +59,7 @@ public static class StandingPermissions
     }
 
     /// <summary>"You may play cards exiled with this", "you may cast creature spells from your graveyard" as a permission; null for anything done once.</summary>
-    static MayPlayFrom Permission(Effect may)
+    internal static MayPlayFrom Permission(Effect may)
     {
         switch (may)
         {

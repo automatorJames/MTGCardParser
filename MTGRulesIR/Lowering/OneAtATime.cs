@@ -33,6 +33,11 @@ public static class OneAtATime
         (Of(@"\bactivate those abilities(?=\.)"), "activate abilities of this creature"),
         (Of(@"\bif turning a face-down permanent face up causes\b"), "if a permanent being turned face up causes"),
         (Of(@"^(splice onto arcane)—an opponent gains"), "$1—each opponent gains"),
+        (Of(@"\bdamage that a source of your choice would deal to ([^.]+?) this turn is dealt to\b"), "damage that would be dealt to $1 this turn by a source of your choice is dealt to"),
+        (Of(@"\bwhenever an ability of (equipped|enchanted) creature is activated, if it isn't a mana ability,"), "whenever a player activates an ability of $1 creature that isn't a mana ability,"),
+        (Of(@"\bcards in your graveyard (?=that are )"), "cards you own in your graveyard "),
+        (Of(@"(?<=\bcards that are [^.]*, |\bgraveyard that are [^.]*, )and/or (?=have an adventure)"), "or "),
+        (Of(@"^if \{this\} is in your opening hand, you may begin the game with (?:him|her|them|it) on the battlefield"), "if this card is in your opening hand, you may begin the game with it on the battlefield"),
         // Of two players, one is the opponent; no one else sees the choice.
         (Of(@"\bsecretly choose an opponent\b"), "choose an opponent"),
         // What is said of permanents and of cards elsewhere.

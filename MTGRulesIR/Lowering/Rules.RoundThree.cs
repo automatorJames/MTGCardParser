@@ -180,9 +180,8 @@ public sealed partial class Lowerer
         Rule<G.IsGoaded>((g, ctx) => g.RestOfGame == true
             // "The tokens are goaded for the rest of the game": goaded now, for good.
             ? (IrNode)new KeywordAction([new KeywordInstance("Goad", Parameter: "RestOfGame")], Objects: ctx.Subject ?? new Self())
-            // ("Creatures your opponents control with power less than baeloth's power are goaded": not read as a static yet; a
-            // creature goaded that way would have to count as goaded for "whenever a goaded attacking creature dies".)
-            : ctx.TextOf(g)?.StartsWith("are") == true ? Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.IsGoaded))
+            // "Creatures your opponents control with power less than baeloth's power are goaded": for as long as it says so.
+            : ctx.TextOf(g)?.StartsWith("are") == true ? new MustCombat(ctx.Subject ?? new Self(), ["Attack"], Goaded: true)
             : new MustCombat(ctx.Subject ?? new Self(), ["Attack"], null));
         Rule<G.CanAttackAsThough>((g, ctx) =>
             new CanAsThough(
