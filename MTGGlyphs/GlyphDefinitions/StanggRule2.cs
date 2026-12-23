@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Stangg, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Stangg</exampledoc>
-[Fallback]
-public class StanggRule2 : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["sacrifice", Nib.This, "when that token leaves the battlefield"];
-}

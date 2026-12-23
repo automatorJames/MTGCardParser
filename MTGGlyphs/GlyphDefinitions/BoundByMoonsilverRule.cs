@@ -6,4 +6,15 @@
 public class BoundByMoonsilverRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["enchanted creature can't attack, block, or transform"];
+
+    // "or transform" is not expressed (the engine has no transform yet)
+    public Ir.IrNode Means => new Ir.AbilityGroup(
+        [
+            new Ir.StaticAbility(
+                new Ir.CombatRestriction(
+                    new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted])),
+                    ["Attack", "Block"])),
+            new Ir.StaticAbility(
+                new Ir.CantTransform(
+                    new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted]))))]);
 }

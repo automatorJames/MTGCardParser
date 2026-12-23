@@ -6,4 +6,6 @@
 public class HivisOfTheScaleRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you may choose not to untap hivis during your untap step"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.MayNotUntap(ThisCard, new("UntapStep", Whose: You)));
 }

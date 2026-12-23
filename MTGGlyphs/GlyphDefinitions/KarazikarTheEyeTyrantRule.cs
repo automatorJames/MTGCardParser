@@ -7,4 +7,7 @@
 public class KarazikarTheEyeTyrantRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life"];
+
+    // No other opponent to attack in a two-player game.
+    public Ir.IrNode Means => Nothing;
 }

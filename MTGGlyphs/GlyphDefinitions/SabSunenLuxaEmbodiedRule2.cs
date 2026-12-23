@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Sab-Sunen, Luxa Embodied, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Sab-Sunen, Luxa Embodied</exampledoc>
-[Fallback]
-public class SabSunenLuxaEmbodiedRule2 : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["then if it has an odd number of counters on it, draw two cards"];
-}

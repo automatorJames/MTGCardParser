@@ -6,4 +6,13 @@
 public class GoblinArtisansRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you lose the flip, counter target artifact spell you control that isn't the target of an ability from another creature named", Nib.This];
+
+    // The exclusion of spells already targeted by another Goblin Artisans is not represented.
+    public Ir.IrNode Means => new Ir.Conditional(
+        new Ir.OutcomeCondition(You, "LostFlip"),
+        new Ir.CounterSpell(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.Target,
+                new([Ir.ObjectKind.Spell], [CardType.Artifact], YouControl),
+                Binding: "#1")));
 }

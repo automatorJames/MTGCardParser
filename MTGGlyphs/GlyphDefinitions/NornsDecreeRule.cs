@@ -7,4 +7,18 @@
 public class NornsDecreeRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card"];
+
+    // One opponent in a two-player game.
+    public Ir.IrNode Means => new Ir.AbilityGroup(
+        [
+            new Ir.TriggeredAbility(
+                new Ir.PlayerEvent(You, "Attacks"),
+                new Ir.Draw(You, 1),
+                new Ir.HasCountersCondition(
+                    Player(Ir.PlayerKind.AnyOpponent),
+                    new("poison", new Ir.Bound(1, Ir.Comparison.GreaterOrEqual)))),
+            new Ir.TriggeredAbility(
+                new Ir.PlayerEvent(Player(Ir.PlayerKind.AnyOpponent), "Attacks"),
+                new Ir.Draw(new Ir.Reference(null, "that player"), 1),
+                new Ir.HasCountersCondition(You, new("poison", new Ir.Bound(1, Ir.Comparison.GreaterOrEqual))))]);
 }

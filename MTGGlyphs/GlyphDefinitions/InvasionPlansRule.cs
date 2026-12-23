@@ -6,4 +6,7 @@
 public class InvasionPlansRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the attacking player chooses how each creature blocks each combat"];
+
+    // The attacking player declares the blocks.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.ChooseBlocks(Player(Ir.PlayerKind.AttackingPlayer)));
 }

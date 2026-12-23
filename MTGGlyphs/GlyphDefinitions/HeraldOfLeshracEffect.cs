@@ -6,4 +6,9 @@
 public class HeraldOfLeshracEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each player gains control of each land they own that you control"];
+
+    // Each land the Herald's controller controls goes to its owner (each player gains control of those they own).
+    public Ir.IrNode Means => new Ir.GainControl(
+        new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, new Ir.Reference(null, "its")),
+        new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Land], Controller: YouControl), Binding: "#1"));
 }

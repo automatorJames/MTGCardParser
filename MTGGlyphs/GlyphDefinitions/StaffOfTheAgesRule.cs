@@ -6,4 +6,8 @@
 public class StaffOfTheAgesRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["creatures with landwalk abilities can be blocked as though they didn't have those abilities"];
+
+    // Every landwalk at once, in the form of Crevasse's one.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CanAsThough(new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature])), "BeBlocked", "Landwalk", false));
 }

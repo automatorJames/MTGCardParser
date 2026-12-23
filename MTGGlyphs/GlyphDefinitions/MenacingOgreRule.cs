@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Menacing Ogre, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Menacing Ogre</exampledoc>
-[Fallback]
-public class MenacingOgreRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["then those numbers are revealed"];
-}

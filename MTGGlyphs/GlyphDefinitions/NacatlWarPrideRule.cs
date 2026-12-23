@@ -6,4 +6,7 @@
 public class NacatlWarPrideRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this creature must be blocked by exactly one creature if able"];
+
+    // 'exactly one creature' not enforced.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.MustBeBlocked(ThisCard));
 }

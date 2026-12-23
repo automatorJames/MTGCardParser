@@ -6,4 +6,10 @@
 public class WheelAndDealRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["any number of target opponents each discard their hands, then draw seven cards"];
+
+    // 'any number of target opponents' as a target opponent.
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        Steps(
+            new Ir.Discard(new Ir.PlayerSelector(Ir.PlayerKind.TargetOpponent, Binding: "#1"), new Ir.Special("All")),
+            new Ir.Draw(Player(Ir.PlayerKind.ThatPlayer), 7)));
 }

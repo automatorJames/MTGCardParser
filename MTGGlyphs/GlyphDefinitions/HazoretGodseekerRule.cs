@@ -6,4 +6,7 @@
 public class HazoretGodseekerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["hazoret can't attack or block unless you have max speed"];
+
+    // The restriction holds while its controller's speed is under 4 (HasMaxSpeed).
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CombatRestriction(ThisCard, ["Attack", "Block"], If: new Ir.Not(new Ir.HasMaxSpeed())));
 }

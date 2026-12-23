@@ -7,4 +7,14 @@
 public class CallToArmsRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["white creatures get +1/+1 as long as the chosen color is the most common color among nontoken permanents the chosen player controls but isn't tied for most common"];
+
+    // Crusade while the chosen color leads the chosen player's permanents outright.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.Pump(new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], [ManaColor.White])), 1, 1),
+        new Ir.MostCommonColor(
+            "Chosen",
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new([CardType.Permanent], [Not(TokenWord.Token)], new(Player(Ir.PlayerKind.Chosen)))),
+            true));
 }

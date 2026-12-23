@@ -6,4 +6,9 @@
 public class OldHobAlleycatBluesEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["target attacking creature token gains indestructible until end of turn"];
+
+    public Ir.IrNode Means => new Ir.Pump(
+        new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Token], [CombatState.Attacking, CardType.Creature])),
+        Keywords: [new("Indestructible")],
+        Duration: new Ir.UntilPhase(new("EndOfTurn")));
 }

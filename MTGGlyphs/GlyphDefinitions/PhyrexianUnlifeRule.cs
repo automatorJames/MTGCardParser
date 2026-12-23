@@ -6,4 +6,9 @@
 public class PhyrexianUnlifeRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as long as you have 0 or less life, all damage is dealt to you as though its source had infect"];
+
+    // Read where damage is dealt: damage to you is poison counters while your life is 0 or less.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.DamageDealtAsThough("Infect", You),
+        new Ir.CompareCount(new Ir.LifeTotal(You), Ir.Comparison.LessOrEqual, 0));
 }

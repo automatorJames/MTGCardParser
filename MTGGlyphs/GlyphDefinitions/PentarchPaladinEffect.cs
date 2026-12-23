@@ -6,4 +6,7 @@
 public class PentarchPaladinEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy target permanent of the chosen color"];
+
+    public Ir.IrNode Means => new Ir.Destroy(
+        new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Permanent], With: [new Ir.OfChosen("OfTheChosenColor")])));
 }

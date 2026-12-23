@@ -6,4 +6,18 @@
 public class TezzeretBetrayerOfFleshRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the first activated ability of an artifact you activate each turn costs {2} less to activate"];
+
+    // Activated abilities of artifacts that you activate cost {2} less, the first of them each turn.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CostModification(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new(
+                    [Ir.ObjectKind.Ability],
+                    [Ir.AbilityCategory.Activated, SpellOrdinal.First, SpellTurnScope.EachTurn],
+                    new(You, "Activate"),
+                    [new Ir.Related(Ir.Relation.AbilityOf, new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Artifact])))])),
+            new(["{2}"]),
+            "Less",
+            "Activate"));
 }

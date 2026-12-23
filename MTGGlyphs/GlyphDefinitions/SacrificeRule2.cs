@@ -7,4 +7,15 @@ public class SacrificeRule2 : Glyph, ICardSpecific
 {
     public override Joiner Joiner => Joiner.None;
     public override Nib[] Nibs => ["add an amount of {b} equal to the ", Nib.This, "d creature's mana value"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.AddMana(
+            [
+                new Ir.ManaAmount(
+                    ["{b}"],
+                    new Ir.CharacteristicOf(
+                        new Ir.ObjectSelector(
+                            Ir.Quantifier.Those,
+                            new([CardType.Creature], [Ir.AffectedThisWay.SacrificedThisWay])),
+                        "ManaValue"))]));
 }

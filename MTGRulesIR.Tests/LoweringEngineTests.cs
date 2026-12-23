@@ -53,18 +53,18 @@ public sealed class LoweringEngineTests(GrammarFixture fixture)
     [Fact]
     public void OpaqueNodesNameTheirGlyph()
     {
-        var document = Lower("each creature that's attacking one of your opponents has trample");
+        var document = Lower("players can't cast spells or play lands with a name originally printed in the arabian nights expansion");
 
         var line = Assert.Single(document.Lines);
         Assert.False(line.IsFullyLowered);
         var opaque = Assert.Single(line.Roots);
         Assert.Equal(LoweredNodeStatus.Opaque, opaque.Status);
-        Assert.Equal("OviyaAutomechArtisanRule", opaque.Note);
-        Assert.Equal(["OviyaAutomechArtisanRule"], line.OpaqueKinds);
+        Assert.Equal("CityInABottleRule2", opaque.Note);
+        Assert.Equal(["CityInABottleRule2"], line.OpaqueKinds);
 
-        var summary = _engine.Summarize(new ProcessedDocument(new Card { Name = "Sample", Text = "each creature that's attacking one of your opponents has trample", Types = "Creature" }, fixture.Grammar));
-        Assert.Equal(["OviyaAutomechArtisanRule"], summary.Lines[0].OpaqueKinds);
-        Assert.Equal(["each creature that's attacking one of your opponents has trample"], summary.Lines[0].OpaqueTexts);
+        var summary = _engine.Summarize(new ProcessedDocument(new Card { Name = "Sample", Text = "players can't cast spells or play lands with a name originally printed in the arabian nights expansion", Types = "Creature" }, fixture.Grammar));
+        Assert.Equal(["CityInABottleRule2"], summary.Lines[0].OpaqueKinds);
+        Assert.Equal(["players can't cast spells or play lands with a name originally printed in the arabian nights expansion"], summary.Lines[0].OpaqueTexts);
     }
 
     [Fact]

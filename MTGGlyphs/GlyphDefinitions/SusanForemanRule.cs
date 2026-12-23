@@ -7,4 +7,7 @@
 public class SusanForemanRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk"];
+
+    // There is no planar deck to planeswalk with (Planechase); the line lowers to nothing.
+    public Ir.IrNode Means => Nothing;
 }

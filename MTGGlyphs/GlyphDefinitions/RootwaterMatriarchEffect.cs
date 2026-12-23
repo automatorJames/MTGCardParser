@@ -6,4 +6,9 @@
 public class RootwaterMatriarchEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["gain control of target creature for as long as that creature is enchanted"];
+
+    public Ir.IrNode Means => new Ir.GainControl(
+        You,
+        new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), Binding: "#1"),
+        new Ir.While(new Ir.ObjectIs(new Ir.Reference("#1", "that creature"), [PermanentDesignation.Enchanted], Tense: "Is")));
 }

@@ -6,4 +6,10 @@
 public class WallOfCorpsesEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy target creature this creature is blocking"];
+
+    public Ir.IrNode Means => new Ir.Destroy(
+        new Ir.ObjectSelector(
+            Ir.Quantifier.Target,
+            new([CardType.Creature], With: [new Ir.InCombatWith(ThisCard, "BlockedBy")]),
+            Binding: "#1"));
 }

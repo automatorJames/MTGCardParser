@@ -6,4 +6,17 @@
 public class BirgiGodOfStorytellingRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["creatures you control can boast twice during each of your turns rather than once"];
+
+    // Creatures you control can boast twice during each of your turns rather than once.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.ActivateTwice(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new(
+                    [Ir.ObjectKind.Ability],
+                    [Keyword.Boast],
+                    With: [
+                        new Ir.Related(
+                            Ir.Relation.AbilityOf,
+                            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], Controller: YouControl)))]))));
 }

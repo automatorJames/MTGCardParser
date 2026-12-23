@@ -6,4 +6,7 @@
 public class MirrorGolemRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this creature has protection from each of the exiled card's card types"];
+
+    // Protection from each card type of the card exiled with it.
+    public Ir.IrNode Means => new Ir.KeywordLine([new("Protection", Parameter: "the card types of the exiled card")]);
 }

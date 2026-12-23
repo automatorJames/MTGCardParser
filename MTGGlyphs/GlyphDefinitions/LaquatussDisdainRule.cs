@@ -6,4 +6,8 @@
 public class LaquatussDisdainRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["counter target spell cast from a graveyard"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.CounterSpell(
+            new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Spell], With: [new Ir.CastFrom(new("Graveyard"))]))));
 }

@@ -6,4 +6,7 @@
 public class GlitteringLynxRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["{2}: until end of turn, this creature loses \"prevent all damage that would be dealt to this creature"];
+
+    // Any player may pay {2} to remove Glittering Lynx's damage prevention ability until end of turn.
+    public Ir.IrNode Means => new Ir.ActivatedAbility([new Ir.PayMana(["{2}"])], new Ir.Lasting(new Ir.LoseAllAbilities(ThisCard), new Ir.ThisTurn()));
 }

@@ -6,4 +6,7 @@
 public class JeganthaTheWellspringRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this mana can't be spent to pay generic mana costs"];
+
+    // The generic-cost restriction is not represented.
+    public Ir.IrNode Means => Nothing;
 }

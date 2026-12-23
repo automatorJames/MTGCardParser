@@ -6,4 +6,7 @@
 public class DoublingCubeEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["double the amount of each type of unspent mana you have"];
+
+    // A mana ability: as much again of each type of mana in its controller's pool.
+    public Ir.IrNode Means => new Ir.DoubleMana(You);
 }

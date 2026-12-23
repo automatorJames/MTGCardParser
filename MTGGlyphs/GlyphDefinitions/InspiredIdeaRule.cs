@@ -6,4 +6,6 @@
 public class InspiredIdeaRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["[your maximum hand size is reduced by three for the rest of the game"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(new Ir.MaximumHandSize(You, Change: -3, RestOfGame: true));
 }

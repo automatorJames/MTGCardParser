@@ -7,4 +7,7 @@
 public class CanalCourierRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever this creature and another creature attack different players, this creature can't be blocked this combat"];
+
+    // Two creatures can't attack different players with one opponent (a planeswalker is not a player).
+    public Ir.IrNode Means => Nothing;
 }

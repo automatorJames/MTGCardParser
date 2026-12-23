@@ -6,4 +6,7 @@
 public class MedomaiTheAgelessRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["medomai can't attack during extra turns"];
+
+    // Attacking barred while the turn is an extra one.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CombatRestriction(ThisCard, ["Attack"], If: new Ir.ItsAnExtraTurn()));
 }

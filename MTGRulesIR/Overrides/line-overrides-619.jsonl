@@ -1,2 +1,0 @@
-// Batch 619: Emblazoned Golem: x in different colors.
-{"Card": "Emblazoned Golem", "Text": "spend only colored mana on x. no more than one mana of each color may be spent this way.", "Abilities": [{"$kind": "XManaOnly", "Color": "Colored", "OneOfEachColor": true}], "Note": "X is paid with one mana each of X different colors."}

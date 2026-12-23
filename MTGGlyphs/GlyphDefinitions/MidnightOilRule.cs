@@ -6,4 +6,15 @@
 public class MidnightOilRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["your maximum hand size is equal to the number of hour counters on this enchantment"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.MaximumHandSize(
+            You,
+            new Ir.CountOf(
+                new Ir.ObjectSelector(
+                    Ir.Quantifier.All,
+                    new(
+                        [Ir.ObjectKind.Counter],
+                        [new("hour", Vocabulary: "CounterKind")],
+                        With: [new Ir.Related(Ir.Relation.On, ThisCard)])))));
 }

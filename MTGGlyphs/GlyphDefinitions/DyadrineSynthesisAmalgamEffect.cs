@@ -6,4 +6,10 @@
 public class DyadrineSynthesisAmalgamEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you may remove a +1/+1 counter from each of two creatures you control"];
+
+    public Ir.IrNode Means => new Ir.Optional(
+        new Ir.RemoveCounters(
+            new Ir.ObjectSelector(Ir.Quantifier.Count, new([CardType.Creature], Controller: YouControl), 2),
+            new("+1/+1", 1)),
+        You);
 }

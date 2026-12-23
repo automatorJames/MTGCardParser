@@ -1,2 +1,0 @@
-// Batch 791: replacements of scrying (scry one more, or draw instead).
-{"Card": "Kenessos, Priest of Thassa", "Text": "if you would scry a number of cards, scry that many cards plus one instead.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "KeywordActionBonus", "Action": "Scry", "Extra": {"$kind": "Fixed", "Value": 1}}}], "Note": "Each scry looks at one card more."}

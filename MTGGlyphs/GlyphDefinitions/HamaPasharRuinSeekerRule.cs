@@ -6,4 +6,7 @@
 public class HamaPasharRuinSeekerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["room abilities of dungeons you own trigger an additional time"];
+
+    // Room abilities of dungeons you own trigger an additional time.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.AdditionalTriggers(null, "DungeonRoom", null));
 }

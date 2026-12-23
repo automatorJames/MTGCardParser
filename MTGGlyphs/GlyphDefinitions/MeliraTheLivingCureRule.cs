@@ -6,4 +6,9 @@
 public class MeliraTheLivingCureRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you would get one or more poison counters, instead you get one poison counter and you can't get additional poison counters this turn"];
+
+    public Ir.IrNode Means => new Ir.ReplacementAbility(
+        new Ir.Replacement(
+            new Ir.WouldHappen(You, new Ir.PutCounters(You, new("poison", 1, Bound: "OrMore"))),
+            Steps(new Ir.PutCounters(You, new("poison", 1)), new Ir.PlayerCant(You, "GetPoisonCounters", new Ir.ThisTurn()))));
 }

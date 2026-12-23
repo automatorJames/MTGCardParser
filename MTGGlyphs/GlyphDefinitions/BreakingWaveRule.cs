@@ -6,4 +6,7 @@
 public class BreakingWaveRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["simultaneously untap all tapped creatures and tap all untapped creatures"];
+
+    // 'simultaneously' as two steps selecting by prior state.
+    public Ir.IrNode Means => new Ir.SpellAbility(new Ir.ToggleTapped(new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature]))));
 }

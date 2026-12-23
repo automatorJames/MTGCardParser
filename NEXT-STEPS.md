@@ -4,9 +4,9 @@ The overall plan, drafted 2026-12-22 for the user's review. Every card in scope 
 "executable" isn't "right": units 71–73 alone corrected about 45 cards that already counted as done. This file sets
 the order of what follows. Each phase keeps its own manual; this one only says what comes next, why, and when it's done.
 
-**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is under way (2,189 overridden lines left).
+**Status:** the order is agreed (2026-12-22). Phases 0 to 2 are done (2026-12-23): no override is left in JSON. Of the 4,848 lines that had one, about 2,660 are read by the grammar and its rules, and 2,189 are held by their cards' own classes. Phase 3 is next, the cards of the deck library first.
 
-## What we have, measured on 2026-12-22
+## What we had, measured on 2026-12-22
 
 There are 814 override files with 4,828 distinct overridden lines on 4,483 cards: 7.9% of the corpus's 61,000 or so lines. Every
 overridden line was run again through the grammar and lowering without its override:

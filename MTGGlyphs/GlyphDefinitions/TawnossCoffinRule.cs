@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Tawnos's Coffin, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Tawnos's Coffin</exampledoc>
-[Fallback]
-public class TawnossCoffinRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["note the number and kind of counters that were on that creature"];
-}

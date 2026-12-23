@@ -6,4 +6,7 @@
 public class KeenEaredSentryRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each opponent can't venture into the dungeon more than once each turn"];
+
+    // Each opponent can't venture into the dungeon more than once each turn.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.PlayerCant(Player(Ir.PlayerKind.EachOpponent), "VentureMoreThanOne"));
 }

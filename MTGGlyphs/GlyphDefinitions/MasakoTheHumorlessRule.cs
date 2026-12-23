@@ -6,4 +6,12 @@
 public class MasakoTheHumorlessRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["tapped creatures you control can block as though they were untapped"];
+
+    // Read where blockers are gathered: a tapped creature with the allowance may block.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CanAsThough(
+            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], Controller: YouControl)),
+            "Block",
+            "Untapped",
+            true));
 }

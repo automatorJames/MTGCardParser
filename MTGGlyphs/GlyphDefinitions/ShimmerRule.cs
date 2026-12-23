@@ -6,4 +6,9 @@
 public class ShimmerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each land of the chosen type has phasing"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.Pump(
+            new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Land], With: [new Ir.OfChosen("OfTheChosenType")])),
+            Keywords: [new("Phasing")]));
 }

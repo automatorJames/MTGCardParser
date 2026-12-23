@@ -6,4 +6,9 @@
 public class DomineerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you control enchanted artifact creature"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.GainControl(
+            You,
+            new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [CardType.Artifact, AttachedBy.Enchanted]))));
 }

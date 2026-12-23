@@ -6,4 +6,7 @@
 public class MartyrdomRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["only you may activate this ability"];
+
+    // 'only you may activate' not enforced.
+    public Ir.IrNode Means => Nothing;
 }

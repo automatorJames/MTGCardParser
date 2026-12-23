@@ -6,4 +6,6 @@
 public class CloakOfConfusionEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you may have it assign no combat damage this turn"];
+
+    public Ir.IrNode Means => new Ir.Optional(new Ir.AssignsNoCombatDamage(new Ir.Reference("#1", "it"), new Ir.ThisTurn()), You);
 }

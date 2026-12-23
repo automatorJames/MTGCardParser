@@ -6,4 +6,7 @@
 public class ReverseTheSandsRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["redistribute any number of players' life totals"];
+
+    // Redistribute any number of players' life totals.
+    public Ir.IrNode Means => new Ir.SpellAbility(new Ir.ExchangeLifeTotals(Player(Ir.PlayerKind.EachPlayer)));
 }

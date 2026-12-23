@@ -6,4 +6,13 @@
 public class WeaverOfLiesEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["turn any number of target creatures with morph abilities other than this creature face down"];
+
+    public Ir.IrNode Means => new Ir.TurnFace(
+        new Ir.ObjectSelector(
+            Ir.Quantifier.Target,
+            new([CardType.Creature], With: [new Ir.HasKeywords(["Morph"])]),
+            new Ir.Special("AnyNumber"),
+            Other: true,
+            Binding: "#1"),
+        "FaceDown");
 }

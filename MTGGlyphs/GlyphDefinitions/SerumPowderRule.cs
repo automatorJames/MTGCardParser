@@ -7,4 +7,7 @@
 public class SerumPowderRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards"];
+
+    // Offered before each keep decision while it's in the opening hand.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.ExileHandWhenYouCouldMulligan());
 }

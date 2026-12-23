@@ -6,4 +6,8 @@
 public class MysterioMasterOfIllusionRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["exile those tokens when mysterio leaves the battlefield"];
+
+    public Ir.IrNode Means => new Ir.Delayed(
+        new Ir.ObjectEvent(ThisCard, ["LeavesTheBattlefield"]),
+        new Ir.Exile(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token]))));
 }

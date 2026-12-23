@@ -6,4 +6,10 @@
 public class ZilorthaStrengthIncarnateRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["lethal damage dealt to creatures you control is determined by their power rather than their toughness"];
+
+    // Lethal damage dealt to creatures you control is determined by their power rather than their toughness.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CombatRestriction(
+            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], Controller: YouControl)),
+            ["LethalDamageByPower"]));
 }

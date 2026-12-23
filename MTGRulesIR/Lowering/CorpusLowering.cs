@@ -178,12 +178,16 @@ public sealed class CorpusLowering
                 case ClauseBreak:
                     continue;
 
+                // "(Then exile this card. You may cast the creature later from exile.)", "(for example, …)": text in a reminder's parentheses
+                // that nothing matched only says again what the line and the rules say, and mustn't stand between two sentences that go together.
+                case UnmatchedString unmatched when ctx.InParentheses(unmatched) || unmatched.CaptureValue?.TrimStart().StartsWith('(') == true:
+                    continue;
+
                 case UnmatchedString unmatched:
                     var unlowered = new OpaqueAbility(unmatched.CaptureValue, "Unmatched");
                     ctx.Record(unlowered, unmatched);
                     abilities.Add(unlowered);
-                    // "(Then exile this card. You may cast the creature later from exile.)": text nothing matched is reminder text too when it stands in parentheses.
-                    reminders.Add(ctx.InParentheses(unmatched) || unmatched.CaptureValue?.TrimStart().StartsWith('(') == true);
+                    reminders.Add(false);
                     continue;
 
                 case Glyph glyph:
@@ -321,7 +325,7 @@ public sealed class CorpusLowering
         // "It gets +3/+1 instead as long as …": the first of the two only while that isn't so (InsteadWhile).
         abilities = InsteadWhile.Restore(abilities);
         // "The emerge cost is equal to its mana cost": the granted keyword's (KeywordCosts).
-        abilities = KeywordCosts.Restore(abilities);
+        abilities = KeywordCosts.Restore(abilities, reminders);
         // "X can't be greater than the amount of life you gained this turn": the payment's (BoundedPayment).
         abilities = BoundedPayment.Restore(abilities);
         // "… equal to the difference": between what the condition compares (Differences).
@@ -559,7 +563,8 @@ public sealed class CorpusLowering
                     if (LowerReworded(document, types, line, words) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it)
                     {
                         origins = it.Origins;
-                        return [.. rules.Abilities];
+                        // (What its reminder text says is no ability of the line: Henzie "Toolbox" Torre's blitz.)
+                        return [.. rules.Abilities.Where((_, at) => rules.Reminders?.Contains(at) != true)];
                     }
                 return null;
             }

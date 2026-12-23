@@ -6,4 +6,6 @@
 public class MirrorGalleryRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the \"legend rule\" doesn't apply"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.LegendRuleOff());
 }

@@ -6,4 +6,10 @@
 public class TomikOrzhovLawmageRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["planeswalkers you control have \"no more than one creature can attack this planeswalker each combat"];
+
+    // Planeswalkers you control have "no more than one creature can attack this planeswalker each combat.".
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.GrantAbility(
+            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Planeswalker], Controller: YouControl)),
+            new Ir.StaticAbility(new Ir.CombatantLimit(1, "Attack", ThisCard))));
 }

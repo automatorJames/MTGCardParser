@@ -6,4 +6,17 @@
 public class UmbraMysticRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["auras attached to permanents you control have umbra armor"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.Pump(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new(
+                    [CreatureType.Aura],
+                    With: [
+                        new Ir.Related(
+                            Ir.Relation.AttachedTo,
+                            new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Permanent], Controller: YouControl)))]),
+                Binding: "#1"),
+            Keywords: [new("UmbraArmor")]));
 }

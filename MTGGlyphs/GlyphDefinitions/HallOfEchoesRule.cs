@@ -6,4 +6,7 @@
 public class HallOfEchoesRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the \"legend rule\" doesn't apply to permanents you control this turn"];
+
+    // Suspending the legend rule is not represented.
+    public Ir.IrNode Means => Nothing;
 }

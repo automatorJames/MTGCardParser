@@ -6,4 +6,10 @@
 public class KasminaEnigmaSageRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each other planeswalker you control has the loyalty abilities of kasmina"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.GainAbilitiesOf(
+            new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Planeswalker], Controller: YouControl), Other: true),
+            ThisCard,
+            "Loyalty"));
 }

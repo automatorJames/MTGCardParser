@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Mirror-Shield Hoplite, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Mirror-Shield Hoplite</exampledoc>
-[Fallback]
-public class MirrorShieldHopliteRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["whenever a creature you control becomes the target of a backup ability, copy that ability"];
-}

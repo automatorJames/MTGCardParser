@@ -6,4 +6,11 @@
 public class ForgottenAncientEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you may move any number of +1/+1 counters from this creature onto other creatures"];
+
+    public Ir.IrNode Means => new Ir.Optional(
+        new Ir.MoveCounters(
+            new("+1/+1", new Ir.Special("AnyNumber")),
+            ThisCard,
+            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature]), Other: true)),
+        You);
 }

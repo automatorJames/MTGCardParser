@@ -6,4 +6,7 @@
 public class EdgarKingOfFigaroRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["two-headed coin — the first time you flip one or more coins each turn, those coins come up heads and you win those flips"];
+
+    // The first time you flip one or more coins each turn, those coins come up heads and you win those flips.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CombatRestriction(You, ["WinFirstCoinFlipEachTurn"]));
 }

@@ -7,4 +7,7 @@
 public class NellyBorcaImpulsiveAccuserRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever one or more creatures an opponent controls deal combat damage to one or more of your opponents, you and the controller of those creatures each draw a card"];
+
+    // A creature an opponent controls can't deal combat damage to one of your opponents in a two-player game.
+    public Ir.IrNode Means => Nothing;
 }

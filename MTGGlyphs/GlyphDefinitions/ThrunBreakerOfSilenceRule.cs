@@ -6,4 +6,12 @@
 public class ThrunBreakerOfSilenceRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["thrun can't be the target of nongreen spells your opponents control or abilities from nongreen sources your opponents control"];
+
+    // 'abilities from nongreen sources' folded into the nongreen qualifier.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CantBeTargeted(
+            ThisCard,
+            ["Spell", "Ability"],
+            new(Player(Ir.PlayerKind.YourOpponents)),
+            ByQualifiers: [Not(ManaColor.Green)]));
 }

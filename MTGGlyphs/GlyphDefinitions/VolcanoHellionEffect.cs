@@ -6,4 +6,12 @@
 public class VolcanoHellionEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["it deals an amount of damage of your choice to you and target creature"];
+
+    // 'an amount of your choice' as AnyNumber.
+    public Ir.IrNode Means => new Ir.DealDamage(
+        ThisCard,
+        [
+            new(
+                new Ir.Special("AnyNumber"),
+                new Ir.Union([You, new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), Binding: "#1")]))]);
 }

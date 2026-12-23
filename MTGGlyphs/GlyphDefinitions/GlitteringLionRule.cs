@@ -6,4 +6,7 @@
 public class GlitteringLionRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["{3}: until end of turn, this creature loses \"prevent all damage that would be dealt to this creature"];
+
+    // Any player may pay {3} to remove Glittering Lion's damage prevention ability until end of turn.
+    public Ir.IrNode Means => new Ir.ActivatedAbility([new Ir.PayMana(["{3}"])], new Ir.Lasting(new Ir.LoseAllAbilities(ThisCard), new Ir.ThisTurn()));
 }

@@ -6,4 +6,7 @@
 public class AncientAdamantoiseRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["damage isn't removed from this creature during cleanup steps"];
+
+    // Marked damage isn't removed from this creature during cleanup steps.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CombatRestriction(ThisCard, ["HaveDamageRemovedDuringCleanup"]));
 }

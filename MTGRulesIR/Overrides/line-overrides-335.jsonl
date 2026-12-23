@@ -1,2 +1,0 @@
-// Batch 335: Loot, the Anomaly.
-{"Card": "Loot, the Anomaly", "Text": "if loot's power is negative, he assigns combat damage as though his power were positive.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "AssignsDamageAsThoughPowerPositive", "Objects": {"$kind": "Self"}}}], "Note": "With negative power, assigns combat damage as though it were positive."}

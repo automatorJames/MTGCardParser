@@ -6,4 +6,14 @@
 public class InvasionOfRavnicaEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["exile target nonland permanent an opponent controls that isn't exactly two colors"];
+
+    // Front face ETB using ColorCount.ExactlyTwo (negated).
+    public Ir.IrNode Means => new Ir.Exile(
+        new Ir.ObjectSelector(
+            Ir.Quantifier.Target,
+            new(
+                [CardType.Permanent],
+                [Not(CardType.Land), new("ExactlyTwo", true, "ColorCount")],
+                new(Player(Ir.PlayerKind.EachOpponent))),
+            Binding: "#1"));
 }

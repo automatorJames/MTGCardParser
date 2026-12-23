@@ -6,4 +6,7 @@
 public class RakdosTheShowstopperRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy each creature whose coin comes up tails"];
+
+    // ForEachOf over objects of a FlipCoin: a coin for each, Last the objects whose coin came up tails; destroyed together.
+    public Ir.IrNode Means => new Ir.Destroy(new Ir.ObjectSelector(Ir.Quantifier.Those, new([CardType.Creature])));
 }

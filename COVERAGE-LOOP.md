@@ -18,7 +18,7 @@ described below.
 - **State on 2026-12-22** with 31,938 cards and 61,266 lines. The interpreter can execute 31,879 cards (99.8%)
   and 61,195 lines. Lowering marks 31,880 cards and 61,195 lines engine-closed. Use the interpreter for progress.
   Of 59 blocked cards, **59 are excluded** and **0 are to do**, with 0 blocked lines.
-- One hundred and seven serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
+- One hundred and eight serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
   own tests found about 20 playable cards wrong, all put right in it: a die row's later sentences (`Lowering/DieRows.cs`), and
   statics given by another static, which the engine had ignored. The unit 70 checkpoint was clean; the next is unit 80. Compare against `*-coverage70.txt`
   in lower-r15. The ability check has 16 amount differences and one skip; Decimator Web and Glowing One are only the
@@ -117,7 +117,8 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    `OneOf<>` alternative, `[Optional]`, `Alt(...)`), add a glyph, or add a `Rule<G.X>` in
    `MTGRulesIR/Lowering/Rules.*.cs` (new-corpus rules usually go in `Rules.NewCorpus.cs`). Sweep the corpus for the
    same shape in other wordings.
-2. **Hand-written line override.** For a one-off line: `MTGRulesIR/Overrides/line-overrides-N.jsonl`, with a `//`
+2. **Hand-written IR.** Its home is the card's own glyph class (`ICardSpecific`: `Reads` with words the grammar reads, else `Means` with the IR); none is left in JSON since 2026-12-23. In a burst of work a JSON override is still
+   fine, and `tools/overrides-to-classes` moves it into a class afterwards. For a one-off line: `MTGRulesIR/Overrides/line-overrides-N.jsonl`, with a `//`
    comment line, then one `{"Card","Text","Abilities","Note"}` object per line. `Text` is the line's exact lowered
    text. Copy IR shapes from working cards, including the `"Vocabulary"` fields. **The next free file number is 1091**;
    bump it in PLAYTEST-LOOP.md's step list and here. The loaders validate `$kind` discriminators and enum values. A field name the record doesn't have was dropped without a word until unit 22; `LineOverrideTests.EveryFieldAnOverrideNamesIsOneItsRecordHas` now fails on one. The

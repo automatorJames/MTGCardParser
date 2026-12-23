@@ -7,4 +7,9 @@
 public class GandalfTheGreyRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["• put gandalf on top of its owner's library"];
+
+    public Ir.IrNode Means => new Ir.Mode(
+        new Ir.ChangeZone(
+            ThisCard,
+            new("Library", new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, new Ir.Reference(null, "its")), "Top")));
 }

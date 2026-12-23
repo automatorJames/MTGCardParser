@@ -6,4 +6,7 @@
 public class ErtaisFamiliarEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["until your next upkeep, this creature can't phase out"];
+
+    // Activated ability granting CantPhaseOut until your next upkeep.
+    public Ir.IrNode Means => new Ir.CantPhase(ThisCard, "Out", new Ir.UntilPhase(new("Upkeep", Whose: You, Next: true)));
 }

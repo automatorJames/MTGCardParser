@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Spry and Mighty, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Spry and Mighty</exampledoc>
-[Fallback]
-public class SpryAndMightyRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["choose exactly two creatures you control"];
-}

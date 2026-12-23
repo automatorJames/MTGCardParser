@@ -6,4 +6,13 @@
 public class ErayoSoratamiAscendantRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever the fourth spell of a turn is cast, flip erayo"];
+
+    // The fourth spell among every player's this turn.
+    public Ir.IrNode Means => new Ir.TriggeredAbility(
+        new Ir.SpellCastEvent(
+            Player(Ir.PlayerKind.AnyPlayer),
+            new Ir.ObjectSelector(
+                Ir.Quantifier.Any,
+                new([Ir.ObjectKind.Spell], [SpellOrdinal.Fourth, new("ThisTurnByAnyone", Vocabulary: "SpellTurnScope")]))),
+        new Ir.KeywordAction([new("Flip")], Objects: ThisCard));
 }

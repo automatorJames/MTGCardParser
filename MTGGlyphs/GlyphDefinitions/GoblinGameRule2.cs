@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Goblin Game, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Goblin Game</exampledoc>
-[Fallback]
-public class GoblinGameRule2 : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["each player loses life equal to the number of items they revealed"];
-}

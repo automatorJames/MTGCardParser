@@ -1,2 +1,0 @@
-// Batch 342: Retriever Phoenix.
-{"Card": "Retriever Phoenix", "Text": "as long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "ReturnInsteadOfLearning", "Objects": {"$kind": "Self"}}}], "Note": "From the graveyard, it may return to the battlefield instead of you learning."}

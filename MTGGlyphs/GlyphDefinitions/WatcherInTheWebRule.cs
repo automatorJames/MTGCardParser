@@ -6,4 +6,6 @@
 public class WatcherInTheWebRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this creature can block an additional seven creatures each combat"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CanBlock(ThisCard, Count: "AnAdditionalSeven", Period: "EachCombat"));
 }

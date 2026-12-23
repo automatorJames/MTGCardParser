@@ -6,4 +6,10 @@
 public class WitchbaneOrbEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy all curses attached to you"];
+
+    public Ir.IrNode Means => new Ir.Destroy(
+        new Ir.ObjectSelector(
+            Ir.Quantifier.All,
+            new([CreatureType.Curse], With: [new Ir.Related(Ir.Relation.AttachedTo, You)]),
+            Binding: "#1"));
 }

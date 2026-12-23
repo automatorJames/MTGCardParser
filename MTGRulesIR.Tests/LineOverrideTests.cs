@@ -63,7 +63,9 @@ public sealed class LineOverrideTests(GrammarFixture fixture)
     public void EveryFieldAnOverrideNamesIsOneItsRecordHas()
     {
         List<string> unknown = [];
-        foreach (var path in Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Overrides"), "*.jsonl"))
+        // (There may be no override files at all: a card's own class says it in most cases.)
+        var directory = Path.Combine(AppContext.BaseDirectory, "Overrides");
+        foreach (var path in Directory.Exists(directory) ? Directory.EnumerateFiles(directory, "*.jsonl") : [])
             foreach (var line in File.ReadLines(path).Where(x => !string.IsNullOrWhiteSpace(x) && !x.TrimStart().StartsWith("//")))
             {
                 using var json = System.Text.Json.JsonDocument.Parse(line);

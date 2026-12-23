@@ -6,4 +6,11 @@
 public class KaerveksHexRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => [Nib.This, "deals 1 damage to each nonblack creature and an additional 1 damage to each green creature"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.DealDamage(
+            ThisCard,
+            [
+                new(1, new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Creature], [Not(ManaColor.Black)]))),
+                new(1, new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Creature], [ManaColor.Green])))]));
 }

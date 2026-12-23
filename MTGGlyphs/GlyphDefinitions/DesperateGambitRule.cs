@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Desperate Gambit, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Desperate Gambit</exampledoc>
-[Fallback]
-public class DesperateGambitRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["choose a source you control and flip a coin"];
-}

@@ -6,4 +6,15 @@
 public class MonstrousEmergenceRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => [Nib.This, "deals damage equal to the power of the creature you chose or the card you revealed to target creature"];
+
+    // The power of the one beheld.
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.DealDamage(
+            ThisCard,
+            [
+                new(
+                    new Ir.CharacteristicOf(
+                        new Ir.Reference("#beheld", "the creature you chose or the card you revealed"),
+                        "Power"),
+                    new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature])))]));
 }

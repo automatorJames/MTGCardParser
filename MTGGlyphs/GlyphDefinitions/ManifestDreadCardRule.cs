@@ -6,4 +6,6 @@
 public class ManifestDreadCardRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => [Nib.This];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(new Ir.KeywordAction([new("ManifestDread")]));
 }

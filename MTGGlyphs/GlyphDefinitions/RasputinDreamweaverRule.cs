@@ -6,4 +6,7 @@
 public class RasputinDreamweaverRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["rasputin can't have more than seven dream counters on it"];
+
+    // At most seven dream counters.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CounterCap("dream", ThisCard, 7));
 }

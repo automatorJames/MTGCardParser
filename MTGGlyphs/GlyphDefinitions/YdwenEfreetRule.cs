@@ -6,4 +6,7 @@
 public class YdwenEfreetRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["creatures it was blocking that had become blocked by only this creature this combat become unblocked"];
+
+    // The creatures it was blocking become unblocked as it leaves combat.
+    public Ir.IrNode Means => Nothing;
 }

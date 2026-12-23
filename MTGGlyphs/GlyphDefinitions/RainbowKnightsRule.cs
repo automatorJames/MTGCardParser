@@ -7,4 +7,8 @@
 public class RainbowKnightsRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["{1}: first strike until end of turn"];
+
+    public Ir.IrNode Means => new Ir.ActivatedAbility(
+        [new Ir.PayMana(["{1}"])],
+        new Ir.Pump(ThisCard, Keywords: [new("FirstStrike")], Duration: new Ir.UntilPhase(new("EndOfTurn"))));
 }

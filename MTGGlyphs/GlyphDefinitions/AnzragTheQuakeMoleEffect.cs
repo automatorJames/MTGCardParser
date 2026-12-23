@@ -6,4 +6,6 @@
 public class AnzragTheQuakeMoleEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["anzrag must be blocked each combat this turn if able"];
+
+    public Ir.IrNode Means => new Ir.MustBeBlocked(ThisCard, new Ir.ThisTurn());
 }

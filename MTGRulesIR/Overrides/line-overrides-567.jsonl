@@ -1,2 +1,0 @@
-// Batch 567: Serum Powder.
-{"Card": "Serum Powder", "Text": "any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards. (you can do this in addition to taking mulligans.)", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "ExileHandWhenYouCouldMulligan"}}], "Note": "Offered before each keep decision while it's in the opening hand."}

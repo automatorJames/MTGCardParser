@@ -7,4 +7,7 @@
 public class EverWatchingThresholdRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever an opponent attacks, if they attacked you and/or a planeswalker you control, draw a card"];
+
+    // One opponent in a two-player game. They can attack only you and your permanents.
+    public Ir.IrNode Means => new Ir.TriggeredAbility(new Ir.PlayerEvent(Player(Ir.PlayerKind.AnyOpponent), "Attacks"), new Ir.Draw(You, 1));
 }

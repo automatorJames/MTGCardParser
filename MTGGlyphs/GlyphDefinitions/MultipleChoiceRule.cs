@@ -6,4 +6,7 @@
 public class MultipleChoiceRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if x is 4 or more, do all of the above"];
+
+    // Folded into the first line.
+    public Ir.IrNode Means => Nothing;
 }

@@ -6,4 +6,6 @@
 public class PitOfOfferingsEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["add one mana of any of the exiled cards' colors"];
+
+    public Ir.IrNode Means => new Ir.AddMana([new Ir.ManaChoice(1, "ExiledCardsColors")]);
 }

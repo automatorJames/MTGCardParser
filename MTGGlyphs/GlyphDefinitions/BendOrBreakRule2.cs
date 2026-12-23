@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Bend or Break, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Bend or Break</exampledoc>
-[Fallback]
-public class BendOrBreakRule2 : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["destroy all lands in the chosen piles"];
-}

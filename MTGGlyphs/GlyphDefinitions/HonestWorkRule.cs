@@ -6,4 +6,17 @@
 public class HonestWorkRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["enchanted creature loses all abilities and is a citizen with base power and toughness 1/1 and \"{t}: add {c}\" named humble merchant"];
+
+    // The name change is not represented.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        Steps(
+            new Ir.LoseAllAbilities(
+                new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted]))),
+            new Ir.Animate(
+                new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted])),
+                Subtypes: ["Citizen"],
+                BaseStats: new(1, 1)),
+            new Ir.GrantAbility(
+                new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted])),
+                new Ir.ActivatedAbility([new Ir.TapSelf()], new Ir.AddMana([new Ir.ManaAmount(["{c}"])])))));
 }

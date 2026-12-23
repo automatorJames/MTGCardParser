@@ -6,4 +6,22 @@
 public class HulkGammaGoliathRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["power-up abilities of other creatures you control cost {3} less to activate"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CostModification(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new(
+                    [Ir.ObjectKind.Ability],
+                    [AbilityWord.PowerUp],
+                    With: [
+                        new Ir.Related(
+                            Ir.Relation.AbilityOf,
+                            new Ir.ObjectSelector(
+                                Ir.Quantifier.All,
+                                new([CardType.Creature], Controller: YouControl),
+                                Other: true))])),
+            new(["{3}"]),
+            "Less",
+            "Activate"));
 }

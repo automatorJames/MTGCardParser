@@ -6,4 +6,15 @@
 public class CoilsOfTheMedusaEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy all non-wall creatures blocking enchanted creature"];
+
+    public Ir.IrNode Means => new Ir.Destroy(
+        new Ir.ObjectSelector(
+            Ir.Quantifier.All,
+            new(
+                [CardType.Creature],
+                [Not(CreatureType.Wall)],
+                With: [
+                    new Ir.InCombatWith(
+                        new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted])),
+                        "Blocking")])));
 }

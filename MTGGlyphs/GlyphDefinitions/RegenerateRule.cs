@@ -6,4 +6,6 @@
 public class RegenerateRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => [Nib.This, "target creature"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(new Ir.Regenerate(new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]))));
 }

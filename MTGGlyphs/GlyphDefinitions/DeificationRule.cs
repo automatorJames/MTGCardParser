@@ -6,4 +6,7 @@
 public class DeificationRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as this enchantment enters, choose a planeswalker type"];
+
+    public Ir.IrNode Means => new Ir.ReplacementAbility(
+        new Ir.AsEventHappens(new Ir.ObjectEvent(ThisCard, ["Enters"]), new Ir.ChooseEffect(You, ["PlaneswalkerType"])));
 }

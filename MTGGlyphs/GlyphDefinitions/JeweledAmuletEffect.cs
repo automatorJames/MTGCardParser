@@ -6,4 +6,7 @@
 public class JeweledAmuletEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["add one mana of this artifact's last noted type"];
+
+    // A mana of the noted color.
+    public Ir.IrNode Means => new Ir.AddMana([new Ir.ManaChoice(1, "TheChosenColor")]);
 }

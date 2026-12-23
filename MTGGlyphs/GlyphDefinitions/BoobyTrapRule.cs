@@ -6,4 +6,7 @@
 public class BoobyTrapRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the chosen player reveals each card they draw"];
+
+    // Each card the chosen player draws is revealed.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.RevealFirstDraw(Player(Ir.PlayerKind.Chosen), EachDraw: true));
 }

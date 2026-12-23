@@ -1,2 +1,0 @@
-// Batch 423: Haktos the Unscarred.
-{"Card": "Haktos the Unscarred", "Text": "as haktos enters, choose 2, 3, or 4 at random.", "Abilities": [{"$kind": "ReplacementAbility", "Effect": {"$kind": "AsEventHappens", "When": {"$kind": "ObjectEvent", "Subject": {"$kind": "Self"}, "Events": ["Enters"]}, "Effect": {"$kind": "ChooseEffect", "Chooser": {"$kind": "PlayerSelector", "Kind": "You"}, "Kinds": ["RandomNumber"], "Range": [2, 4]}}}], "Note": "A number from 2 to 4 at random as it enters."}

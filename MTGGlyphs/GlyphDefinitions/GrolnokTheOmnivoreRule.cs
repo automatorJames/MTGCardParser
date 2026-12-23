@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Grolnok, the Omnivore, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Grolnok, the Omnivore</exampledoc>
-[Fallback]
-public class GrolnokTheOmnivoreRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["you may play lands and cast spells from among cards you own in exile with croak counters on them"];
-}

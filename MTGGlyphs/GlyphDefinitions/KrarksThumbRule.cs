@@ -6,4 +6,8 @@
 public class KrarksThumbRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you would flip a coin, instead flip two coins and ignore one"];
+
+    // A standing replacement of the flip: two coins for one, the flipper keeping the one they like (FlipCoin.Ignored), read where coins are flipped.
+    public Ir.IrNode Means => new Ir.ReplacementAbility(
+        new Ir.Replacement(new Ir.WouldHappen(You, new Ir.FlipCoin(You)), new Ir.Instead(new Ir.FlipCoin(You, 1))));
 }

@@ -6,4 +6,6 @@
 public class TheSerpentSocietyRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["ward—get five poison counters"];
+
+    public Ir.IrNode Means => new Ir.KeywordLine([new("Ward", Cost: new Ir.ActionCost(new Ir.PutCounters(You, new("poison", 5))))]);
 }

@@ -6,4 +6,8 @@
 public class SigardasSplendorRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as this enchantment enters, note your life total"];
+
+    // Its life total noted as it enters.
+    public Ir.IrNode Means => new Ir.ReplacementAbility(
+        new Ir.AsEventHappens(new Ir.ObjectEvent(ThisCard, ["Enters"]), new Ir.NoteNumber(new Ir.LifeTotal(You))));
 }

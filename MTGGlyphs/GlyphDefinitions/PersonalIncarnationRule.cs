@@ -6,4 +6,7 @@
 public class PersonalIncarnationRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["only this creature's owner may activate this ability"];
+
+    // 'only this creature's owner may activate' not enforced.
+    public Ir.IrNode Means => Nothing;
 }

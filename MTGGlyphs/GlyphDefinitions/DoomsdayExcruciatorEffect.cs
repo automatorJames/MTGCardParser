@@ -6,4 +6,20 @@
 public class DoomsdayExcruciatorEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if it was cast, each player exiles all but the bottom six cards of their library face down"];
+
+    // Exiles top (library.Count - 6) cards of each player's library face down if cast.
+    public Ir.IrNode Means => new Ir.Conditional(
+        new Ir.WasCastWith(ThisCard, "Cast"),
+        new Ir.PlayerDoes(
+            Player(Ir.PlayerKind.EachPlayer),
+            new Ir.Exile(
+                new Ir.ObjectSelector(
+                    Ir.Quantifier.Count,
+                    new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
+                    new Ir.Arithmetic(
+                        new Ir.CountOf(
+                            new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], Zone: new("Library", You)))),
+                        "Minus",
+                        6)),
+                Manner: "FaceDown")));
 }

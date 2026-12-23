@@ -6,4 +6,13 @@
 public class FloweringLumberknotRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this creature can't attack or block unless it's paired with a creature with soulbond"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.CombatRestriction(
+            ThisCard,
+            ["Attack", "Block"],
+            If: new Ir.Not(
+                new Ir.IsPaired(
+                    ThisCard,
+                    new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature], With: [new Ir.HasKeywords(["Soulbond"])]))))));
 }

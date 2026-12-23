@@ -6,4 +6,7 @@
 public class CurseOfLeechesRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as this permanent transforms into curse of leeches, attach it to a player"];
+
+    // Turning to this face, it's attached to a player its controller chooses.
+    public Ir.IrNode Means => new Ir.EffectLine(new Ir.AttachToPlayerAsTransforms());
 }

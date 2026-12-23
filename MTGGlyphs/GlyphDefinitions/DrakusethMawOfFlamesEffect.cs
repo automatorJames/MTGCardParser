@@ -6,4 +6,10 @@
 public class DrakusethMawOfFlamesEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["drakuseth deals 4 damage to any target and 3 damage to each of up to two other targets"];
+
+    public Ir.IrNode Means => new Ir.DealDamage(
+        ThisCard,
+        [
+            new(4, new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Any]), Binding: "#1")),
+            new(3, new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Any]), 2, true, true, "#2"))]);
 }

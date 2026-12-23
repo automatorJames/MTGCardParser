@@ -6,4 +6,10 @@
 public class MathemagicsRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["target player draws 2ˣ cards"];
+
+    // Two to the power of X.
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.Draw(
+            new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#1"),
+            new Ir.Arithmetic(2, "Power", new Ir.Variable("X"))));
 }

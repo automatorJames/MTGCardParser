@@ -6,4 +6,10 @@
 public class SanctumLurkerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty"];
+
+    // Your planeswalkers stay with 0 loyalty.
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.StateRuleExemption(
+            new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Planeswalker], Controller: YouControl)),
+            "ZeroLoyalty"));
 }

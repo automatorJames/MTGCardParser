@@ -6,4 +6,7 @@
 public class AshiokDreamRenderRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["spells and abilities your opponents control can't cause their controller to search their library"];
+
+    // A standing rule about each opponent: a spell or ability they control can't have them search their own library.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.PlayerCant(Player(Ir.PlayerKind.YourOpponents), "SearchOwnLibraryByOwnEffects"));
 }

@@ -120,11 +120,11 @@ public sealed class LoweringTests(GrammarFixture fixture)
     [Fact]
     public void CardSpecificLiteralStaysOpaque()
     {
-        var rules = fixture.Lower("each creature that's attacking one of your opponents has trample");
+        var rules = fixture.Lower("players can't cast spells or play lands with a name originally printed in the arabian nights expansion");
 
         Assert.False(rules.FullyLowered);
         var opaque = Assert.IsType<OpaqueAbility>(Assert.Single(rules.Lines[0].Abilities));
-        Assert.Equal("OviyaAutomechArtisanRule", opaque.Glyph);
+        Assert.Equal("CityInABottleRule2", opaque.Glyph);
     }
 
     [Fact]

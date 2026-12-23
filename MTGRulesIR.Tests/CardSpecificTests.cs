@@ -32,7 +32,7 @@ public class CardSpecificTests(GrammarFixture fixture)
 
     [Fact]
     public void Other_words_are_ones_the_grammar_reads() =>
-        Assert.Empty(_entries.Where(x => x.Glyph.Reads is not null).Select(x => (Name(x.Glyph), Lines: fixture.Lower(x.Glyph.Reads).Lines))
+        Assert.Empty(_entries.AsParallel().Where(x => x.Glyph.Reads is not null).Select(x => (Name(x.Glyph), Lines: fixture.Lower(x.Glyph.Reads).Lines))
             .Where(x => x.Lines.Count != 1 || x.Lines[0].Abilities.Count == 0 || Lacking(x.Lines[0].Abilities).Count > 0)
             .Select(x => $"{x.Item1}: {string.Join(", ", x.Lines.SelectMany(line => Lacking(line.Abilities)))}"));
 
@@ -46,7 +46,7 @@ public class CardSpecificTests(GrammarFixture fixture)
         var written = _entries.Select(x => x.Glyph.GetType()).ToHashSet();
         var without = new GlyphGrammar(typeof(ICardSpecific).Assembly.GetTypes().Where(x => !written.Contains(x)));
 
-        Assert.Empty(_entries.Where(x =>
+        Assert.Empty(_entries.AsParallel().Where(x =>
         {
             var plain = fixture.Lowering.Lower(new ProcessedDocument(new Card { Name = "Sample", Text = x.Clause, Types = "Creature" }, without));
             return Lacking(plain.Lines.SelectMany(line => line.Abilities)).Count == 0 && Said(plain) == Said(fixture.Lower(x.Clause));

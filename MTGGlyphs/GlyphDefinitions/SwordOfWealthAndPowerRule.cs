@@ -6,4 +6,14 @@
 public class SwordOfWealthAndPowerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["equipped creature gets +2/+2 and has protection from instants and from sorceries"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        Steps(
+            new Ir.Pump(
+                new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Equipped]), Binding: "#1"),
+                2,
+                2),
+            new Ir.Pump(
+                new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Equipped]), Binding: "#1"),
+                Keywords: [new("Protection", Parameter: "instants"), new("Protection", Parameter: "sorceries")])));
 }

@@ -6,4 +6,8 @@
 public class WarHistorianRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this creature has indestructible as long as it attacked a battle this turn"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.Pump(ThisCard, Keywords: [new("Indestructible")]),
+        new Ir.Happened(new Ir.ObjectEvent(ThisCard, ["AttackedABattle"]), "ThisTurn"));
 }

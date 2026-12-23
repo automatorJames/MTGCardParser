@@ -6,4 +6,7 @@
 public class TitaniasSongRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if this enchantment leaves the battlefield, this effect continues until end of turn"];
+
+    // Noncreature artifacts become vanilla creatures; the effect outlasts the enchantment until end of turn.
+    public Ir.IrNode Means => new Ir.EffectLine(new Ir.LingersUntilEndOfTurn());
 }

@@ -6,4 +6,11 @@
 public class AshesOfTheFallenRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each creature card in your graveyard has the chosen creature type in addition to its other types"];
+
+    public Ir.IrNode Means => new Ir.StaticAbility(
+        new Ir.BecomesAspect(
+            new Ir.ObjectSelector(Ir.Quantifier.Each, new([Ir.ObjectKind.Card], [CardType.Creature], Zone: new("Graveyard", You))),
+            [TypeDesignation.ChosenType],
+            true,
+            Verb: "Has"));
 }

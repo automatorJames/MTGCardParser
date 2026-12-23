@@ -47,4 +47,12 @@ public sealed class SaidOtherwiseTests(GrammarFixture fixture)
         var later = Assert.Single(Read("gain control of target creature. sacrifice it at the beginning of the next end step if it has mana value 3 or less.").OfType<Delayed>());
         Assert.IsType<Conditional>(later.Effect);
     }
+
+    /// <summary>Only the first is the line's own: the rest is what blitz is, though the cost's sentence is folded into the first.</summary>
+    [Fact]
+    public void A_reminder_after_a_granted_cost_is_no_ability()
+    {
+        var line = Assert.Single(fixture.Lower("each creature spell you cast has blitz. the blitz cost is equal to its mana cost. (you may choose to cast that spell for its blitz cost. if you do, it gains haste and \"when this creature dies, draw a card.\" sacrifice it at the beginning of the next end step.)").Lines);
+        Assert.Equal(Enumerable.Range(1, line.Abilities.Count - 1), line.Reminders);
+    }
 }

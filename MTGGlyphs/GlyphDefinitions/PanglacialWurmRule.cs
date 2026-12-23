@@ -6,4 +6,7 @@
 public class PanglacialWurmRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["while you're searching your library, you may cast this card from your library"];
+
+    // While you're searching your library, you may cast this card from your library.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.CastWhileSearchingLibrary());
 }

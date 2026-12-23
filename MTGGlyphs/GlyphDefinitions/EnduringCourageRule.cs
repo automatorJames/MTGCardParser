@@ -1,9 +1,0 @@
-﻿namespace MTGGlyphs.GlyphDefinitions;
-
-/// <summary>Card-specific rules text of Enduring Courage, held as one literal for the game engine until the grammar models it.</summary>
-/// <exampledoc>Enduring Courage</exampledoc>
-[Fallback]
-public class EnduringCourageRule : Glyph, ICardSpecific
-{
-    public override Nib[] Nibs => ["it's an enchantment"];
-}

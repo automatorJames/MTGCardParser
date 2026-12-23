@@ -6,4 +6,7 @@
 public class EverlastingTormentRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["all damage is dealt as though its source had wither"];
+
+    // Read where damage is dealt: every source's damage to a creature is -1/-1 counters.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.DamageDealtAsThough("Wither"));
 }

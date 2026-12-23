@@ -6,4 +6,11 @@
 public class ShadowOfTheGraveRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["return to your hand all cards in your graveyard that you cycled or discarded this turn"];
+
+    public Ir.IrNode Means => new Ir.SpellAbility(
+        new Ir.ChangeZone(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new([Ir.ObjectKind.Card], With: [new Ir.ActedOn(You, "CycledOrDiscarded")], Zone: new("Graveyard", You))),
+            new("Hand", You)));
 }

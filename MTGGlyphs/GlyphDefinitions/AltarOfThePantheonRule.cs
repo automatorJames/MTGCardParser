@@ -6,4 +6,7 @@
 public class AltarOfThePantheonRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["your devotion to each color and each combination of colors is increased by one"];
+
+    // One more to any devotion you count.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.DevotionIncrease(You, 1));
 }

@@ -1,2 +1,0 @@
-// Batch 296: Altar of the Pantheon.
-{"Card": "Altar of the Pantheon", "Text": "your devotion to each color and each combination of colors is increased by one.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "DevotionIncrease", "Player": {"$kind": "PlayerSelector", "Kind": "You"}, "Amount": {"$kind": "Fixed", "Value": 1}}}], "Note": "One more to any devotion you count."}

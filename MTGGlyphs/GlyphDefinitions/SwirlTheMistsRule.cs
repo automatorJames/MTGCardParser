@@ -6,4 +6,7 @@
 public class SwirlTheMistsRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["all instances of color words in the text of spells and permanents are changed to the chosen color word"];
+
+    // All instances of color words in the text of spells and permanents are changed to the chosen color word.
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.ColorWordsBecomeChosen());
 }

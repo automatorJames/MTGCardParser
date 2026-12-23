@@ -6,4 +6,11 @@
 public class UrgentNecropsyRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as an additional cost to cast this spell, collect evidence x, where x is the total mana value of the permanents this spell targets"];
+
+    // Collect evidence equal to the targets' total mana value, once they're chosen.
+    public Ir.IrNode Means => new Ir.AdditionalCost(
+        ThisCard,
+        new Ir.ActionCost(
+            new Ir.KeywordAction(
+                [new("CollectEvidence", new Ir.TotalOf(new Ir.Reference(null, "the permanents this spell targets"), "ManaValue"))])));
 }
