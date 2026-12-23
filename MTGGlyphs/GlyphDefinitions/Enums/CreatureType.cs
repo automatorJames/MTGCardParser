@@ -477,6 +477,8 @@ public enum CreatureType
 
     Tower,
 
+    Town,
+
     Trap,
 
     Treefolk,
@@ -672,6 +674,7 @@ public enum CreatureType
     Reflection,
 
     Robot,
+    Romulan,
 
     Scientist,
 

@@ -19,4 +19,5 @@ public class Quality : GlyphOneOf
     public TokenWord? Token { get; set; }
     public CardGroup? CardGroup { get; set; }
     public SpellStatus? SpellStatus { get; set; }
+    public CardState? CardState { get; set; }
 }

@@ -7,6 +7,6 @@ public class TurnFace : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Alt("turn", "turns"), Prop(Permanent), Prop(Face)];
 
-    public OneOf<PermanentPhrase, AllPermanents> Permanent { get; set; }
+    public OneOf<PermanentPhrase, AllPermanents, CountedTargets, IndefinitePermanent> Permanent { get; set; }
     public FaceDirection Face { get; set; }
 }

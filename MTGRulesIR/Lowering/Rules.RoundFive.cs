@@ -98,7 +98,8 @@ public sealed partial class Lowerer
             : new WasAffectedThisWay(LowerAs<Selector>(g.Object, ctx), g.Action.ToString()));
         Rule<G.EachControlledPermanent>((g, ctx) =>
             new ObjectSelector(Quantifier.Each, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Narrowed, g.Relation])));
-        Rule<G.ThatDidThisTurn>((g, ctx) =>
+        // (Fighting is recorded as something done, and not as an event of its own.)
+        Rule<G.ThatDidThisTurn>((g, ctx) => g.Event == G.PastPermanentEvent.Fought ? new ActedOn(null, nameof(G.PastPermanentEvent.Fought)) :
             new Satisfying(new Happened(
                 new ObjectEvent(null, [g.Event.ToString()],
                     UnderControlOf: g.Detail?.GetResolvedValue() is G.UnderYourControl || g.YouControlled == true ? new PlayerSelector(PlayerKind.You) : null,

@@ -1,0 +1,84 @@
+namespace MTGRulesIR.Lowering;
+
+/// <summary>More of what a condition asks (StateOfAffairs), what a trigger waits for, and when in the turn something is done.</summary>
+public sealed partial class Lowerer
+{
+    void RegisterWhenAndIf()
+    {
+        Condition Unread(Glyph glyph, LoweringContext ctx) => (Condition)Opaque(typeof(Condition), ctx.TextOf(glyph), glyph.GetType().Name);
+        ObjectSelector ThoseCards(params Term[] kinds) => new(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card"), .. kinds]));
+        Condition KindOfCard(Selector card, object described, LoweringContext ctx) =>
+            LowerAs<Selector>(described, ctx) is ObjectSelector { Filter: { } filter } ? new IsKind(card, [Kind("card")], Qualified: filter) : (Condition)Opaque(typeof(Condition), ctx.TextOf(described), nameof(G.StateOfAffairs));
+
+        // Conditions.
+        Rule<G.ItIsSuchCard>((g, ctx) => new IsKind(LowerAs<Selector>(g.Card, ctx), [Kind("card")],
+            Qualified: new ObjectFilter(Qualifiers: [.. LowerAll(g.First, ctx).Concat(LowerAll(g.Second, ctx)).OfType<Qualifier>()])));
+        Rule<G.ItIsEitherCard>((g, ctx) => LowerAs<Selector>(g.Card, ctx) is var card ? new Or([KindOfCard(card, g.First, ctx), KindOfCard(card, g.Second, ctx)]) : null);
+        Rule<G.CopyIsPermanentSpell>((g, ctx) =>
+            new IsKind(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(ObjectKind.Copy)])), [Kind(ObjectKind.Copy)], Qualified: new ObjectFilter(Qualifiers: [Q(ObjectKind.Permanent)])));
+        Rule<G.SpellTargetsThat>((g, ctx) =>
+        {
+            Condition targets = new Targets(new Reference(null, "that spell"), LowerAs<Selector>(g.Target, ctx));
+            return g.Not == true ? new Not(targets) : targets;
+        });
+        // With two players there is never more than one to attack.
+        Rule<G.AttackingManyOpponents>((g, ctx) => new CompareCount(new CountOf(new PlayerSelector(PlayerKind.EachOpponent)), Comparison.GreaterOrEqual, new Fixed(2)));
+        Rule<G.IsBlockingThis>((g, ctx) => new CountCondition(
+            new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(G.CardType.Creature)], With: [new InCombatWith(LowerAs<Selector>(g.Blocked, ctx), nameof(CombatRelation.Blocking))])),
+            Comparison.GreaterOrEqual, LeastOf(g.Count, ctx)));
+        Rule<G.CardsAreAbove>((g, ctx) => new CountCondition(
+            new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("card")], Zone = new ZoneRef("Graveyard", _you), With = [new Related(Relation.Above, LowerAs<Selector>(g.Card, ctx))] }),
+            Comparison.GreaterOrEqual, QuantityOf(g.Count.Count)));
+        Rule<G.WasDealtDamageBy>((g, ctx) => new Happened(new ObjectEvent(LowerAs<Selector>(g.Source, ctx),
+            [g.Kind == G.DamageKind.Combat ? "DealsCombatDamageToAnOpponent" : g.Kind is null ? "DealsDamageToAnOpponent" : OpenSlots.Placeholder]), g.Turn.ToString()));
+        Rule<G.SourcesDealtDamage>((g, ctx) => new CompareCount(
+            new DamageOrLifeTotal("Damage", "Dealt", When: g.Turn.ToString(), By: new ObjectSelector(Quantifier.Any,
+                FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind(ObjectKind.Source)], Controller = new Controlled(_you) }), Kind: g.Kind?.ToString()),
+            Comparison.GreaterOrEqual, QuantityOf(g.Amount)));
+        // It is one of its kind itself, so any of them.
+        Rule<G.ThisOrAnotherEntered>((g, ctx) => LowerAs<Selector>(g.Which, ctx) is Union { Members: [Self, ObjectSelector another] }
+            ? new Happened(new ObjectEvent(another with { Other = false }, [nameof(G.PastPermanentEvent.Entered)], UnderControlOf: _you), g.Turn.ToString())
+            : Unread(g, ctx));
+        Rule<G.OwnsCardInExile>((g, ctx) => LowerAs<Selector>(g.Card, ctx) is ObjectSelector { Filter: { } card }
+            ? new ThereAre(new ObjectSelector(Quantifier.Any, card with { Controller = new Controlled(_you, "Own"), Zone = new ZoneRef("Exile") }))
+            : Unread(g, ctx));
+        Rule<G.HandSizeEither>((g, ctx) => new Or([.. new[] { g.One, g.Other }.Select(size => new HandSize(_you, new Bound(QuantityOf(size), Comparison.Equal), Verb: "Has"))]));
+        Rule<G.HeldSinceYourTurnBegan>((g, ctx) => new CountCondition(
+            new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Permanent)], Qualifiers: [Q("ControlledSinceYourLastTurnBegan", "History")], With: [new Related(Relation.Is, LowerAs<Selector>(g.Held, ctx))])),
+            Comparison.GreaterOrEqual, new Fixed(1)));
+        Rule<G.CardsRemainExiled>((g, ctx) => new ThereAre(new ObjectSelector(Quantifier.All,
+            new ObjectFilter(Kinds: [Kind("card")], With: [new Related(Relation.Among, new Reference(null, "those cards"))], Zone: new ZoneRef("Exile")))));
+        Rule<G.NoMoreCounters>((g, ctx) => new HasCountersCondition(LowerAs<Selector>(g.Holder, ctx), new CounterSpec(PatternOf(g.Kind), new Fixed(1)), Negated: true));
+        Rule<G.ThoseHaveTotal>((g, ctx) => new CompareCount(new TotalOf(new Reference(null, "those creatures"), g.Characteristic.ToString()), Comparison.GreaterOrEqual, QuantityOf(g.Quantity)));
+        Rule<G.CardsOfDifferent>((g, ctx) => new CompareCount(
+            new DistinctCount(g.Characteristic + "s", g.Where.GetResolvedValue() is G.ExiledWithIt with
+                ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], With: [new Related(Relation.ExiledWith, LowerAs<Selector>(with.With, ctx))]))
+                : new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], Qualifiers: [Q(G.ThisWayAction.Revealed)]))),
+            Comparison.GreaterOrEqual, LeastOf(g.Count, ctx)));
+        Rule<G.AllRevealedAre>((g, ctx) => LowerAll(g.Kind, ctx).OfType<Qualifier>().ToList() is { Count: > 0 } kinds && kinds.All(x => !x.Negated)
+            ? new ObjectIs(ThoseCards(), [.. kinds.Select(x => new Term(x.Quality, x.Vocabulary))], Tense: "Is")
+            : Unread(g, ctx));
+        Rule<G.YouCannot>((g, ctx) => new OutcomeCondition(_you, "DidNot"));
+
+        // What follows on what the sentence before did, or didn't do.
+
+        // The turn is yours, and next: from its first step on.
+        // "You may copy it. If you do, those spells gain wither": the spell and its copy.
+
+        // Amounts.
+
+        // Events.
+
+        // When.
+    }
+
+    static ObjectSelector AnyCardAtAll() => new(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));
+
+    /// <summary>"At least six", "five or more": the number.</summary>
+    Quantity LeastOf(OneOfBase count, LoweringContext ctx) => count.GetResolvedValue() switch
+    {
+        G.AtLeastCount least => QuantityOf(least.Count),
+        G.AtLeastQuantity least => QuantityOf(least.Count),
+        _ => (Quantity)Opaque(typeof(Quantity), ctx.TextOf(count), nameof(G.StateOfAffairs)),
+    };
+}

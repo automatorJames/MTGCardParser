@@ -11,6 +11,7 @@ public class CardAspect : GlyphOneOf
     [RegexPattern("nonbasic")]
     public bool Nonbasic { get; set; }
     public ManaColor? ManaColor { get; set; }
+    public Colorfulness? Colorfulness { get; set; }
     public TapState? TapState { get; set; }
     public CombatState? CombatState { get; set; }
     public PermanentDesignation? Status { get; set; }

@@ -366,6 +366,7 @@ public sealed partial class Lowerer
             g.CardType is { } cardType ? new Term(cardType.ToString(), nameof(G.CardType))
             : g.Supertype is { } supertype ? new Term(supertype.ToString(), nameof(G.Supertype))
             : g.ManaColor is { } color ? new Term(color.ToString(), nameof(G.ManaColor))
+            : g.Colorfulness is { } colorfulness ? new Term(colorfulness.ToString(), nameof(G.Colorfulness))
             : g.TapState is { } tapState ? new Term(tapState.ToString(), nameof(G.TapState))
             : g.CombatState is { } combatState ? new Term(combatState.ToString(), nameof(G.CombatState))
             : g.Status is { } status ? new Term(status.ToString(), nameof(G.PermanentDesignation))
