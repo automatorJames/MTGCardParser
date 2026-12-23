@@ -419,6 +419,8 @@ public sealed class CorpusLowering
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
         abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
+        // "Sorin deals 13 damage" on Sorin the Mirthless: this planeswalker (OwnFirstName).
+        abilities = OwnFirstName.Restore(abilities, document.Name);
         // "You may cast that card": not a land (CastNotPlay).
         abilities = CastNotPlay.Restore(abilities, line.SourceText.FormattedText);
         // "Can't become untapped": not by an effect either (NeverUntaps).

@@ -1724,4 +1724,53 @@ public sealed class ValidatorFindingsTests
         game.Emit(new PriorityGiven(P0));
         Assert.Equal((!land, false), (game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card), game.LegalActions(P0).OfType<PlayLand>().Any(x => x.Card == card)));
     }
+
+    static void Loyal(Game game, ObjectId walker, int loyalty, string text)
+    {
+        game.Emit(new CountersChanged(walker, "loyalty", loyalty - game.State.Object(walker).CountersOf("loyalty")));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == walker && x.Text.Contains(text)), P0);
+        Settle(game);
+    }
+
+    /// <summary>"[−7]: Sorin deals 13 damage to any target" with seven counters: Sorin is gone, and deals it still.</summary>
+    [Theory]
+    [InlineData("Ajani Vengeant", 2, "3 damage", 3)]
+    [InlineData("Ajani Vengeant", 4, "3 damage", 3)]
+    [InlineData("Sorin the Mirthless", 7, "13 damage", 13)]
+    [InlineData("Sorin the Mirthless", 9, "13 damage", 13)]
+    [InlineData("Ajani Unrelenting", 3, "4 damage", 4)]
+    [InlineData("Ajani Unrelenting", 5, "4 damage", 4)]
+    public void A_planeswalker_gone_for_its_cost_deals_its_damage(string name, int loyalty, string text, int damage)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 1, 30), P1);
+        Loyal(game, Mark(game, name, P0), loyalty, text);
+        Assert.Equal(damage, game.State.Object(foe).Damage);
+    }
+
+    /// <summary>"Ajani deals 3 damage to any target": this one, whoever else is an Ajani.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Another_Ajani_deals_nothing(bool another)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 1, 30), P1);
+        if (another) { var b = Mark(game, "Ajani, Sleeper Agent", P1); game.Emit(new CountersChanged(b, "loyalty", 4)); }
+        Loyal(game, Mark(game, "Ajani Vengeant", P0), 5, "3 damage");
+        Assert.Equal(3, game.State.Object(foe).Damage);
+    }
+
+    /// <summary>"Until end of turn, Gideon becomes a 4/4 human soldier creature": this one.</summary>
+    [Fact]
+    public void Another_Gideon_stays_as_it_is()
+    {
+        var game = Start();
+        var theirs = Mark(game, "Gideon, Ally of Zendikar", P1);
+        game.Emit(new CountersChanged(theirs, "loyalty", 4));
+        var mine = Mark(game, "Gideon of the Trials", P0);
+        Loyal(game, mine, 4, "4/4");
+        Assert.Equal((true, false), (Is(game, mine, "Creature"), Is(game, theirs, "Creature")));
+    }
 }
