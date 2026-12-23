@@ -6,7 +6,7 @@ public enum CopiedSpell
     [RegexPattern("this spell")]
     ThisSpell,
 
-    [RegexPattern("that spell")]
+    [RegexPattern("(that|the) spell")]
     ThatSpell,
 
     [RegexPattern("that spell or ability")]

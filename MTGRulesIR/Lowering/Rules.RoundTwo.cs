@@ -491,12 +491,17 @@ public sealed partial class Lowerer
         Rule<G.TargetSpell>((g, ctx) =>
             new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Bound]) with { Kinds = [Kind("spell")] }, Count: g.UpTo is null ? null : LowerAs<Quantity>(g.UpTo, ctx), UpTo: g.UpTo?.GetResolvedValue() is G.UpToCount));
         Rule<G.TargetAbility>((g, ctx) =>
-            new ObjectSelector(Quantifier.Target, FilterOf(ctx, controller: g.Controller, narrowing: [g.Source is null ? null : new In(Relation.AbilityOf, g.Source)]) with { Kinds = [Kind(g.Kind)] }));
+            new ObjectSelector(Quantifier.Target, FilterOf(ctx, controller: g.Controller, narrowing: [g.Source is null ? null : new In(Relation.AbilityOf, g.Source), g.Targeting]) with { Kinds = [Kind(g.Kind)] }));
         Rule<G.ThatStackObject>((g, ctx) => new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(g.Kind)])));
         Rule<G.ExtremePermanent>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind(g.Kind)], Qualifiers: g.OrTied == true ? [Q(Distinction.OrTied)] : null, With: [PredicateOf(Lower(g.Extreme, ctx), ctx, g.Extreme)]), Count: new Fixed(1)));
         Rule<G.ManaValueLimit>((g, ctx) => new CharacteristicBound(["ManaValue"], QuantityOf(g.Amount), ctx.TextOf(g)?.EndsWith("more") == true ? Comparison.GreaterOrEqual : Comparison.LessOrEqual));
-        Rule<G.SpellTargets>((g, ctx) => new Targeting(LowerAs<Selector>(g.Targeted, ctx), g.Count?.ToString()));
+        // "Only a single golem" is any golem, on a card with that name too.
+        Rule<G.SpellTargets>((g, ctx) => new Targeting(
+            g.Count == G.SpellTargetCount.OnlyASingle && g.Targeted.GetResolvedValue() is G.PermanentPhrase { ShortName: not null } && ctx.TextOf(g.Targeted)?.Trim() is { Length: > 0 } kind
+                ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(char.ToUpperInvariant(kind[0]) + kind[1..])]))
+                : LowerAs<Selector>(g.Targeted, ctx),
+            g.Count?.ToString()));
 
         // Amounts.
         Rule<G.LifeEqualTo>((g, ctx) => LowerAs<Quantity>(g.Amount, ctx));

@@ -71,7 +71,7 @@ public sealed partial class Lowerer
         Rule<G.Choose>((g, ctx) =>
         {
             // "Choose a card at random in your graveyard".
-            if (g.Choices.GetResolvedValue() is G.CardAtRandom && LowerAs<Selector>(g.Choices, ctx) is ObjectSelector { Filter: { } lot } one)
+            if ((g.Choices.GetResolvedValue() is OneOfBase inner ? inner.GetResolvedValue() : g.Choices.GetResolvedValue()) is G.CardAtRandom && LowerAs<Selector>(g.Choices, ctx) is ObjectSelector { Filter: { } lot } one)
                 return new ChooseEffect(Actor(ctx), ["RandomObject"], [one with { Filter = lot with { Qualifiers = null } }]);
             // "Choose a player at random": either player, chosen by no one.
             if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose a player at random") == true)
@@ -157,7 +157,10 @@ public sealed partial class Lowerer
                 },
                 g.NewTargets,
                 g.Except is null ? null : Lower(g.Except, ctx),
-                ForEachTarget: eachOther) : null);
+                ForEachTarget: eachOther,
+                // "That player copies that spell for each other creature they control": the copies are the caster's.
+                Controller: eachOther is not null && ctx.Subject is not null and not PlayerSelector { Kind: PlayerKind.You }
+                    ? new PlayerSelector(PlayerKind.ControllerOf, LowerAs<Selector>(g.Spell, ctx)) : null) : null);
         Rule<G.DiscardHand>((g, ctx) => new Discard(Actor(ctx), new Special("All")));
         Rule<G.DiscardThisCard>((g, ctx) => new Discard(Actor(ctx), new Fixed(1), new ObjectFilter(With: [new Related(Relation.Is, new Self())])));
         Rule<G.GetEnergy>((g, ctx) => new GetEnergy(Actor(ctx), Multiply(LowerAs<Quantity>(g.Amount, ctx), g.Multiplier is null ? null : LowerAs<Quantity>(g.Multiplier, ctx))));

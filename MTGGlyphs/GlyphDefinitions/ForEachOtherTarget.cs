@@ -6,7 +6,7 @@
 [Dependent]
 public class ForEachOtherTarget : Glyph
 {
-    public override Nib[] Nibs => ["for each other", Prop(Kinds), Prop(Controller), Alt("that the spell could target", "the spell could target", "that spell could target")];
+    public override Nib[] Nibs => ["for each other", Prop(Kinds), Prop(Controller), Alt("that the spell could target", "the spell could target", "that spell could target", "that ability could target", "the spell or ability could target")];
 
     public OneOf<ManyOf<TargetKind>, TargetKind> Kinds { get; set; }
     [Optional]

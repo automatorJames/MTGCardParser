@@ -6,7 +6,10 @@
 [Dependent]
 public class TargetAbility : Glyph
 {
-    public override Nib[] Nibs => ["target", Prop(Kind), Prop(Controller), Prop(Source)];
+    public override Nib[] Nibs => ["target", Prop(Kind), Prop(Controller), Prop(Source), Prop(Targeting)];
+
+    [Optional]
+    public SpellTargets Targeting { get; set; }
 
     public StackAbilityKind Kind { get; set; }
     [Optional]

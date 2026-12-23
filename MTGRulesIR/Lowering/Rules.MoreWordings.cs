@@ -6,6 +6,9 @@ public sealed partial class Lowerer
     void RegisterMoreWordings()
     {
         Rule<G.OtherSpellsCast>((g, ctx) => OtherThanThis((ObjectSelector)Lower(g.Spells, ctx)));
+        Rule<G.AnyPermanentOrPlayer>((g, ctx) => new Union([new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("Permanent")])), new PlayerSelector(PlayerKind.AnyPlayer)], Connective.Or));
+        Rule<G.NewTargetMustBe>((g, ctx) => NewTargetIs(LowerAs<Selector>(g.Target, ctx)));
+        Rule<G.CopyAimedAt>((g, ctx) => new ChangeTargets(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("TheCopy", "RetargetedObject")])), LowerAs<Selector>(g.Target, ctx)));
         // Coins and dice.
         Rule<G.FlipCoins>((g, ctx) => new FlipCoin(Actor(ctx), Count: QuantityOf(g.Count)));
         Rule<G.RollSidedDice>((g, ctx) => new RollDice(Actor(ctx), QuantityOf(g.Count), (int)g.Sides));
@@ -78,6 +81,9 @@ public sealed partial class Lowerer
     /// <summary>"Other dragon spells you cast" (The Ur-Dragon): this one itself isn't meant.</summary>
     static ObjectSelector OtherThanThis(ObjectSelector objects) =>
         objects with { Filter = objects.Filter with { With = [.. objects.Filter.With ?? [], new Related(Relation.OtherThan, new Self())] } };
+
+    /// <summary>"The new target must be a player", said of the target just changed (<see cref="NewTargets"/>).</summary>
+    static ChangeTargets NewTargetIs(Selector target) => new(new Reference(null, NewTargets.Mark), target);
 
     /// <summary>"Each mode must target a different player."</summary>
     static bool? ModesApart(LoweringContext ctx) => ctx.Line.SourceText?.FormattedText?.Contains("each mode must target a different player") == true ? true : null;

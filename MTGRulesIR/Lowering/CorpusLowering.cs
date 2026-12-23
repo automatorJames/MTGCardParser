@@ -426,6 +426,9 @@ public sealed class CorpusLowering
         abilities = UnderTheSameIf.Restore(abilities, merge: fromReminders.Count == 0);
         // "Each opponent attacking that player does the same" (DoTheSame). "… as it resolves. If you do, …" (AsItResolves).
         abilities = AsItResolves.Restore(DoTheSame.Restore(abilities));
+        // "The new target must be a player" (NewTargets).
+        if (fromReminders.Count == 0)
+            abilities = NewTargets.Restore(abilities);
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
         // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
         abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);

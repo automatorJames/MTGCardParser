@@ -10,5 +10,5 @@ public class SpellTargets : Glyph
 
     [Optional]
     public SpellTargetCount? Count { get; set; }
-    public OneOf<CreatureOrPlayer, PlayerOrPermanent, PermanentPhrase, Permanents, IndefinitePermanent, WhichPlayer?> Targeted { get; set; }
+    public OneOf<CreatureOrPlayer, PlayerOrPermanent, PermanentPhrase, Permanents, IndefinitePermanent, AnyPermanentOrPlayer, WhichPlayer?> Targeted { get; set; }
 }

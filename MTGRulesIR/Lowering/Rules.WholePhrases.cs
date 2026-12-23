@@ -134,13 +134,18 @@ public sealed partial class Lowerer
     }
 
     /// <summary>"For each other creature you control that the spell could target": the ones a copy each is made for.</summary>
-    ObjectSelector ForEachOther(G.ForEachOtherTarget others, LoweringContext ctx)
+    Selector ForEachOther(G.ForEachOtherTarget others, LoweringContext ctx)
     {
         if (others is null)
             return null;
         List<IrNode> other = [];
         var kinds = TermsOf(others.Kinds, ctx, other);
-        return new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: kinds, Controller: others.Controller is null ? null : Lower(others.Controller, ctx) as Controlled));
+        // "For each other permanent or player the spell could target."
+        if (others.Controller is null && kinds is [{ Value: "Permanent" }, { Value: "Player" }])
+            return new Union([new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("Permanent")])), new PlayerSelector(PlayerKind.EachPlayer)], Connective.And);
+        return new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: kinds, Controller: others.Controller is null ? null
+            // "They control": whoever copies.
+            : Lower(others.Controller, ctx) is Controlled { Player: Reference { Text: "they" } } theirs ? theirs with { Player = new PlayerSelector(PlayerKind.You) } : Lower(others.Controller, ctx) as Controlled));
     }
 
     static List<G.TextReplacement> Replacements(OneOfBase replacements) => replacements.GetResolvedValue() switch
