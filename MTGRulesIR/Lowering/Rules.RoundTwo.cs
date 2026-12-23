@@ -109,6 +109,8 @@ public sealed partial class Lowerer
         // "To solve — you control three or more artifacts": what follows is a condition, not an ability.
         Rule<G.FlavorWordAbility>((g, ctx) => ctx.TextOf(g)?.Split('—')[0].Trim() is "to solve"
             ? LowerAs<Condition>(g.Ability, ctx) is { } solves and not IOpaque ? ToSolve(solves) : new FlavorAbility("to solve", new OpaqueAbility(ctx.TextOf(g.Ability), "ToSolve"))
+            // "∞ — …" isn't a name: what a harnessed permanent does.
+            : ctx.TextOf(g)?.StartsWith('∞') == true ? WhileHarnessed(AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), ctx.TextOf(g))
             : new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
         // "The result": what the die just rolled came up.
         Rule<G.RollResult>((g, ctx) => new Special(g.Other == true ? "OtherDieRoll" : "LastDieRoll"));

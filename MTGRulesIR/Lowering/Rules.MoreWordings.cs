@@ -34,6 +34,18 @@ public sealed partial class Lowerer
         Rule<G.OpponentsDoTheSame>((g, ctx) => new OpaqueEffect(ctx.TextOf(g), DoTheSame.Mark));
     }
 
+    /// <summary>"∞ — at the beginning of your upkeep, …": only once it's harnessed.</summary>
+    static Ability WhileHarnessed(Ability ability, string text)
+    {
+        var harnessed = new ObjectIs(new Self(), [new Term("Harnessed", "PermanentDesignation")], Tense: "Is");
+        return ability switch
+        {
+            TriggeredAbility { If: null } triggered => triggered with { If = harnessed },
+            StaticAbility { While: null } fixedly => fixedly with { While = harnessed },
+            _ => new OpaqueAbility(text, "WhileHarnessed"),
+        };
+    }
+
     /// <summary>"Each mode must target a different player."</summary>
     static bool? ModesApart(LoweringContext ctx) => ctx.Line.SourceText?.FormattedText?.Contains("each mode must target a different player") == true ? true : null;
 }

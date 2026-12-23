@@ -8,6 +8,6 @@ public class CraftWith : Glyph
 {
     public override Nib[] Nibs => ["craft with", Prop(Materials), Prop(Cost)];
 
-    public OneOf<ManyOf<IndefinitePermanent>, CountedPermanents, PermanentKind> Materials { get; set; }
+    public OneOf<ManyOf<IndefinitePermanent>, CountedPermanents, PermanentKind, CountedMaterials> Materials { get; set; }
     public ManaCost Cost { get; set; }
 }

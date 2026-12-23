@@ -73,6 +73,10 @@ public enum ReminderRule
     [RegexPattern("exile the tokens at end of combat")]
     MyriadTokensExiled,
 
+    // Craft's, whatever it is crafted with.
+    [RegexPattern(@"(?:\{[^}]+\})+, exile this artifact, exile [^:]+: return this card transformed under its owner's control")]
+    CraftRule,
+
     // More than meets the eye's reminder.
     [RegexPattern(@"you may cast this card converted for (?:\{[^}]+\})+")]
     CastConvertedForCost
