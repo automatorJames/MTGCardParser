@@ -29,6 +29,24 @@ public class AmountTests(GrammarFixture fixture)
         Assert.IsType<CreateTokens>(Assert.IsType<TriggeredAbility>(fixture.LowerAbility(
             "when this creature enters, create a 1/1 colorless insect artifact creature token with flying and haste named hornet.")).Effect);
 
+    [Theory]
+    [InlineData("create the tiger god, a legendary 4/4 green cat god creature token with flying and \"when this token dies, draw a card.\"")]
+    [InlineData("create two 1/1 green insect creature tokens with flying and \"when this token dies, draw a card.\"")]
+    public void A_tokens_quoted_ability_is_its_own(string text)
+    {
+        var token = Assert.IsType<TokenSpec>(Assert.IsType<CreateTokens>(Assert.IsType<SpellAbility>(fixture.LowerAbility(text, "Sorcery")).Effect).Token);
+        Assert.Equal("Flying", Assert.Single(token.Keywords).Keyword);
+        Assert.IsType<TriggeredAbility>(Assert.Single(token.Abilities));
+    }
+
+    [Theory]
+    [InlineData("when this creature enters and when you sacrifice it, draw a card.")]
+    [InlineData("when you cast this spell and whenever this creature attacks, draw a card.")]
+    [InlineData("whenever another creature you control dies and whenever you gain life, draw a card.")]
+    [InlineData("when this enchantment enters and at the beginning of your upkeep, draw a card.")]
+    public void One_ability_with_two_triggers(string text) =>
+        Assert.Equal(2, Assert.IsType<EitherEvent>(Assert.IsType<TriggeredAbility>(fixture.LowerAbility(text)).Trigger).Events.Count);
+
     /// <summary>A literal that holds one card's clause is tried after every general glyph, the ones that ask to be tried late included.</summary>
     [Fact]
     public void Card_specific_literals_come_last()

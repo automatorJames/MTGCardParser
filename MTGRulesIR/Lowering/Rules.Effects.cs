@@ -162,7 +162,7 @@ public sealed partial class Lowerer
                     OrNull(colors),
                     stats?.Power,
                     stats?.Toughness,
-                    name is null ? null : ctx.TextOf(name)?.Replace("named ", ""),
+                    name is null ? null : ctx.TextOf(name)?.Replace("named ", "").Trim(),
                     OrNull(keywords),
                     OrNull(abilities),
                     // "Two 1/1 white soldier creature tokens that are tapped and attacking": said after the token too.

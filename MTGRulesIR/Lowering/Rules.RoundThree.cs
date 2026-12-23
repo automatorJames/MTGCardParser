@@ -290,6 +290,7 @@ public sealed partial class Lowerer
                 ? new Term(g.Kinds.ToString(), nameof(G.TargetingObjects))
                 : new QualifiedKind(new Term(g.Kinds.ToString(), nameof(G.TargetingObjects)), [.. qualifiers, .. g.From is null ? [] : new[] { Q(ctx.TextOf(g.From), "From") }]);
         });
+        // (A grant, for what finds the quoted ability later in the lowering; at its end the abilities are the token's own: TokensOwn.)
         Rule<G.TokenWithQuotedAbility>((g, ctx) =>
             Lower(g.Token, ctx) is TokenSpecWithCount { Token: TokenSpec spec } token
                 ? token with { Token = spec with { Abilities = [.. spec.Abilities ?? [], AsAbility(Lower(g.Quoted, ctx), ctx, g.Quoted)] } }

@@ -6,7 +6,7 @@
 [Dependent]
 public class NamedLegendaryToken : Glyph
 {
-    public override Nib[] Nibs => [Pattern("[a-z][a-z' -]*"), ", a legendary", Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), "token", Prop(With)];
+    public override Nib[] Nibs => [Pattern(@"[a-z][a-z' -]*(?:, (?!a legendary)[a-z' -]+)?"), ", a legendary", Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), "token", Prop(With)];
 
     [Optional]
     public PowerToughness Stats { get; set; }

@@ -6,7 +6,7 @@
   settle.py near [FROM TO] [text]       overridden lines the rules read completely but differently, smallest difference first
   settle.py swap                        plays the engine tests with the rules' reading in place of all of those; prints whose tests pass
   settle.py play                        plays each of those lines both ways and without it, no test needed; prints which play alike
-  settle.py take "Card" ["Card" ...]    retires those cards' overrides that the rules read completely (read them and play them first)
+  settle.py take "Card" ["Card|start of the line" ...]    retires those overrides that the rules read completely (read them and play them first)
 
 After exact and take, the engine tests' cards are written from the corpus lowered with the overrides that are left.
 """
@@ -61,12 +61,13 @@ def again():
 
 
 def made():
-    """The rules' own reading of every overridden line."""
+    """The rules' own reading of every overridden line, without what its reminder text became, which the engine skips."""
     out = {}
     for l in open(NOW + '/lines.jsonl', encoding='utf-8'):
         d = json.loads(l)
         for x in d['Lines']:
-            out[(d['Name'].lower(), x['Text'].lower())] = x['Abilities']
+            reminders = x.get('Reminders') or []
+            out[(d['Name'].lower(), x['Text'].lower())] = [a for i, a in enumerate(x['Abilities']) if i not in reminders]
     return out
 
 
@@ -77,6 +78,8 @@ def loose(n):
     if not isinstance(n, dict):
         return n
     n = {k: v for k, v in n.items() if v not in (None, False, {}, []) and k not in ('Antecedent', 'Vocabulary')}
+    if isinstance(n.get('Name'), str):  # names are compared without regard to case
+        n['Name'] = n['Name'].strip().lower()
     k = n.get('$kind')
     if k == 'TriggeredAbility' and n.get('If') and isinstance(n.get('Effect'), dict) and n['Effect'].get('$kind') == 'Conditional' and json.dumps(n['Effect'].get('If'), sort_keys=True) == json.dumps(n['If'], sort_keys=True) and not n['Effect'].get('Else'):
         n['Effect'] = n['Effect'].get('Then')
@@ -329,11 +332,16 @@ def play():
 
 
 def take(*cards):
-    wanted = {c.lower() for c in cards}
-    D = differing()
-    gone = {k for k in D if k[0] in wanted}
-    for c in wanted - {k[0] for k in gone}:
-        print('nothing to take for', c)
+    D, gone = differing(), set()
+    for card in cards:
+        name, _, start = card.lower().partition('|')
+        mine = {k for k in D if k[0] == name and k[1].startswith(start)}
+        if not mine:
+            print('nothing to take for', card)
+        elif len(mine) > 1 and not start:  # one line's reading was judged, and the card's others may be wrong
+            print(f'{card} has {len(mine)} lines, name one as "Card|start of the line":', *(k[1][:70] for k in mine), sep='\n    ')
+        else:
+            gone |= mine
     remove(gone)
 
 

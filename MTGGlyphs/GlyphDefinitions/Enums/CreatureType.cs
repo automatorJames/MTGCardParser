@@ -825,4 +825,5 @@ public enum CreatureType
 
     Andorian,
 
+    Book
 }

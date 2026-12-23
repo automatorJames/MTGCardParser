@@ -8,6 +8,6 @@ public class TokenWithQuotedAbility : Glyph
 {
     public override Nib[] Nibs => [Prop(Token), Prop(Quoted)];
 
-    public TokenDescription Token { get; set; }
-    public OneOf<WithQuotedAbilityAndEquip, WithQuotedAbility, WithKeywordsAndQuotedAbility> Quoted { get; set; }
+    public OneOf<TokenDescription, NamedLegendaryToken> Token { get; set; }
+    public OneOf<WithTwoQuotedAbilities, WithQuotedAbilityAndEquip, WithQuotedAbility, WithKeywordsAndQuotedAbility> Quoted { get; set; }
 }

@@ -433,6 +433,7 @@ public sealed class CorpusLowering
         // "10—19 | Exile the top two cards of your library. You may play them this turn.": all of it is that row's (DieRows).
         abilities = DieRows.Restore(abilities, fromReminders, line.SourceText.FormattedText,
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));
+        abilities = abilities.Select(TokensOwn.Restore).ToList();
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
         {
             abilities = AsWritten(written, line.SourceText.FormattedText);

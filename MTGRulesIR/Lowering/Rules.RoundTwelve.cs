@@ -93,7 +93,7 @@ public sealed partial class Lowerer
             var colors = Terms(g.Colors, ctx, other);
             var abilities = TokenAbilitiesOf(other, keywords);
             return new TokenSpecWithCount(
-                new TokenSpec(OrNull(types), OrNull(subtypes), OrNull(colors), stats?.Power, stats?.Toughness, comma > 0 ? text[..comma] : null, OrNull(keywords), OrNull(abilities), Legendary: true),
+                new TokenSpec(OrNull(types), OrNull(subtypes), OrNull(colors), stats?.Power, stats?.Toughness, comma > 0 ? text[..comma].Trim() : null, OrNull(keywords), OrNull(abilities), Legendary: true),
                 new Fixed(1));
         });
         Rule<G.CountOfThoseTokens>((g, ctx) => new TokenSpecWithCount(new ThoseTokens(), LowerAs<Quantity>(g.Count, ctx)));

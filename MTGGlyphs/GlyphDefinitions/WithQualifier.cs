@@ -12,6 +12,8 @@ public class WithQualifier : GlyphOneOf
     public WithSameName SameName { get; set; }
     public WithChosenName ChosenName { get; set; }
     public NamedThis NamedThis { get; set; }
+    public NamedPermanent NamedPermanent { get; set; }
+    public WithManaValueParity ManaValueParity { get; set; }
     public WithBasicLandType BasicLandType { get; set; }
     public WithSameController SameController { get; set; }
     public HavingBaseStats BaseStats { get; set; }

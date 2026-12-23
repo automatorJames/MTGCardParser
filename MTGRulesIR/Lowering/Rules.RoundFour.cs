@@ -109,7 +109,7 @@ public sealed partial class Lowerer
             return Seq([new Pump(null, Keywords: OrNull(keywords)), .. EffectsOf(other), new GrantAbility(null, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability))]);
         });
         Rule<G.WithQuotedAbilityAndEquip>((g, ctx) =>
-            Seq(new GrantAbility(null, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)), new Pump(null, Keywords: [new KeywordInstance("Equip", Cost: new PayMana(g.Cost.Items.Select(SymbolText).ToList()))])));
+            Seq(new GrantAbility(null, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)), new GrantAbility(null, new KeywordLine([new KeywordInstance("Equip", Cost: new PayMana(g.Cost.Items.Select(SymbolText).ToList()))]))));
         Rule<G.PlayersCounters>((g, ctx) =>
             new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("counter")], Qualifiers: [Q(PatternOf(g.Kind), "CounterKind")], Controller: new Controlled(LowerAs<Selector>(g.Player, ctx), "Has"))));
         Rule<G.CountersOn>((g, ctx) =>
