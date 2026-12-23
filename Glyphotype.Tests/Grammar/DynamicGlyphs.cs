@@ -57,3 +57,26 @@ public class WeSweepTheFloor : Glyph, IChore
 public class DoTheDishes : Glyph, IChore
 {
 }
+
+/// <summary>A last resort (<see cref="TokenizationOrderAttribute.LastResort"/>): tried after the dependent glyphs too, and joining only what could stand by itself.</summary>
+[TokenizationOrder(TokenizationOrderAttribute.LastResort)]
+public class BothHappen : Glyph
+{
+    public override Nib[] Nibs => [Prop(First), "and", Prop(Second)];
+
+    public DynamicGlyph First { get; set; }
+    public DynamicGlyph Second { get; set; }
+}
+
+/// <summary>A dependent glyph with an "and" of its own, which <see cref="BothHappen"/> must leave alone.</summary>
+[Dependent]
+public class WePackAndLeave : Glyph
+{
+    public override Nib[] Nibs => ["we water the plants and we water the plants again"];
+}
+
+/// <summary>What <see cref="BothHappen"/> can't join to anything: a dependent glyph is no sentence.</summary>
+[Dependent]
+public class WeRest : Glyph
+{
+}

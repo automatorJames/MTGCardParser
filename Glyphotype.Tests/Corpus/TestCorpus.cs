@@ -194,7 +194,11 @@ public static class TestCorpus
         .. Section("[TokenizationOrder]",
             Doc("the baker opens the shop.", "BakerOpensTheShop ."),
             Doc("the doctor opens the clinic.", "OpensBuilding{Person=Doctor, Building=Clinic} ."),
-            Doc("the baker opens the school.", "OpensBuilding{Person=Baker, Building=School} .")),
+            Doc("the baker opens the school.", "OpensBuilding{Person=Baker, Building=School} ."),
+            Doc("the dog dozes and we water the plants.", "BothHappen{First=Dynamic(PetDozes{Animal=Dog}), Second=Dynamic(WeWaterThePlants)} ."),
+            Doc("if it rains, we rest.", "IfWeather{Weather=Rains, Outcome=Dynamic(WeRest)} ."),
+            Doc("the dog dozes and we rest.", "«the dog dozes and we rest» ."),
+            Doc("if it rains, we water the plants and we water the plants again.", "IfWeather{Weather=Rains, Outcome=Dynamic(WePackAndLeave)} .")),
 
         .. Section("{this} and multi-line documents",
             Named("Rex", "Rex barks at the baker.", "ThisBarksAt{Person=Baker} ."),

@@ -34,7 +34,7 @@ public class DynamicGlyphNode : GlyphNode
         // Tokenizer.ResolveDynamic for how: the glyph that resolves all of captureValue, else the first glyph at its
         // start, else nothing (text that opens with unmatched text resolves to nothing).
         var tokenizer = captureTrace.CaptureContext.Tokenizer ?? GlyphGrammar.Default.Tokenizer;
-        var dynamicMatchToken = tokenizer.ResolveDynamic(captureValue, filterType);
+        var dynamicMatchToken = tokenizer.ResolveDynamic(captureValue, filterType, standsAlone: TokenizationOrderAttribute.IsLastResort(Navigation.Prop?.DeclaringType));
 
         if (dynamicMatchToken is null)
             return false;

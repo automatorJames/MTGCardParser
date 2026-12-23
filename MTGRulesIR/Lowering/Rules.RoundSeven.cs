@@ -34,6 +34,30 @@ public sealed partial class Lowerer
             return g.May ? new Optional(search, you) : search;
         });
         Rule<G.BothSubjectsDoComma>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
+        Rule<G.OtherwiseDone>((g, ctx) => new Otherwise(LowerAs<Effect>(g.Effect, ctx)));
+        Rule<G.AlsoDone>((g, ctx) => BothDone(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
+        Rule<G.AlsoDoneToo>((g, ctx) => (LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)) switch
+        {
+            // "… becomes a hero with base power and toughness 3/4 and gains flying and vigilance": one more keyword gained, not a thing done.
+            (Sequence { Steps: [.., Pump { Keywords.Count: > 0 } gains] } before, KeywordAction { Actions: [{ Cost: null }] keywords, Objects: null }) when g.Second.Item is not G.KeywordActionInstruction =>
+                new Sequence([.. before.Steps.SkipLast(1), gains with { Keywords = [.. gains.Keywords, .. keywords] }]),
+            // "You may draw a card and proliferate": both or neither.
+            (Optional may, KeywordAction { Objects: null } also) => may with { Effect = Seq(may.Effect, also) },
+            var (first, second) => BothDone(first, second),
+        });
+        static Effect BothDone(Effect one, Effect other) => (one, other) switch
+        {
+            // "Spend this mana only to cast a legendary spell, and that spell can't be countered": what comes with the mana.
+            (ManaRestriction { Uses: [{ Verb: "Cast", What: { } spell }] } only, CantBeTargeted { By: ["Countered"] } safe) => Seq(only, new ManaSpentRider(spell, safe)),
+            // "If a goblin is sacrificed this way, that player creates two tokens, and those tokens gain haste": all of it if so.
+            (Conditional { Else: null } so, var also) => so with { Then = Seq(so.Then, also) },
+            // "Clues you control are equipment … and have "equipped creature gets +2/+0" and equip {2}": a keyword with a cost is an ability they have.
+            (GrantAbility or Sequence { Steps: [.., GrantAbility] }, KeywordAction { Actions: [{ Cost: not null }], Objects: null } keyword) =>
+                Seq(one, new GrantAbility((one as GrantAbility ?? (GrantAbility)((Sequence)one).Steps[^1]).Objects, new KeywordLine(keyword.Actions))),
+            (Otherwise not, var also) => not with { Effect = Seq(not.Effect, also) },
+            (WhenDone done, var also) => done with { Effect = Seq(done.Effect, also) },
+            var (first, second) => Seq(first, second),
+        };
         Rule<G.ExileGraveyard>((g, ctx) =>
         {
             var whose = g.Whose.GetResolvedValue();

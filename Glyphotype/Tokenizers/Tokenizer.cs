@@ -193,7 +193,7 @@ public class Tokenizer
     /// <summary>What resolving a dynamic slot's text came to (see <see cref="ResolveDynamic"/>): the type that resolved all of it, else the type of the first glyph at its start, else neither - and what finding out tried.</summary>
     sealed record DynamicResolution(Type WholeType, Type FirstType, TokenizationTrace Trace);
 
-    readonly ConcurrentDictionary<(string Text, Type ScopeToType), DynamicResolution> _dynamicResolutions = new();
+    readonly ConcurrentDictionary<(string Text, Type ScopeToType, bool StandsAlone), DynamicResolution> _dynamicResolutions = new();
 
     /// <summary>
     /// The glyph a <see cref="DynamicGlyph"/>'s captured text resolves to: the one glyph that matches all of
@@ -210,10 +210,11 @@ public class Tokenizer
     /// whether its slots were resolved afresh or from memory.
     /// </para>
     /// </summary>
-    public Glyph ResolveDynamic(string text, Type scopeToType = null)
+    /// <param name="standsAlone">Only a glyph that needs no other around it, matching all of the text (see <see cref="TokenizationOrderAttribute.LastResort"/>).</param>
+    public Glyph ResolveDynamic(string text, Type scopeToType = null, bool standsAlone = false)
     {
         scopeToType ??= typeof(Glyph);
-        var key = (text, scopeToType);
+        var key = (text, scopeToType, standsAlone);
 
         if (_dynamicResolutions.TryGetValue(key, out var known))
         {
@@ -234,9 +235,9 @@ public class Tokenizer
 
         var trace = TokenizationTrace.Capture(() =>
         {
-            if (Tokenize(text, scopeToType: scopeToType, includeDependentTypes: true) is [Glyph only] && only.CaptureValue.Length == text.Length)
+            if (Tokenize(text, scopeToType: scopeToType, includeDependentTypes: !standsAlone) is [Glyph only] && only.CaptureValue.Length == text.Length)
                 wholeGlyph = only;
-            else
+            else if (!standsAlone)
                 firstGlyph = MatchFirstGlyph(text, scopeToType, includeDependentTypes: true);
         });
 
@@ -271,10 +272,14 @@ public class Tokenizer
         return null;
     }
 
+    /// <summary>The top-level types, the dependent ones, and then the top-level ones that are a last resort (<see cref="TokenizationOrderAttribute.LastResort"/>).</summary>
+    internal static IEnumerable<Type> InOrder(IReadOnlyList<Type> topLevel, IReadOnlyList<Type> dependent) =>
+        topLevel.Where(x => !TokenizationOrderAttribute.IsLastResort(x)).Concat(dependent).Concat(topLevel.Where(TokenizationOrderAttribute.IsLastResort));
+
     CandidateSet GetCandidateSet(Type scopeToType, bool includeDependentTypes) =>
         _candidateSets.GetOrAdd((scopeToType ?? typeof(Glyph), includeDependentTypes), key =>
         {
-            var types = includeDependentTypes ? _orderedTopLevelTypes.Concat(_dependentTypes) : _orderedTopLevelTypes;
+            var types = includeDependentTypes ? InOrder(_orderedTopLevelTypes, _dependentTypes) : _orderedTopLevelTypes;
 
             if (key.ScopeToType != typeof(Glyph))
                 types = types.Where(x => x.IsAssignableTo(key.ScopeToType));

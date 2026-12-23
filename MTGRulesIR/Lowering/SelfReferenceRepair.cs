@@ -49,6 +49,15 @@ public static class SelfReferenceRepair
                 else
                     abilities[i] = new OpaqueAbility($"spend only {only.Color.ToLowerInvariant()} mana on x", "SpendOnlyManaOnX");
             }
+        // "{T}: add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered":
+        // what the mana brings with it stays with it, and what it may be spent on stands beside it.
+        for (var i = abilities.Count - 1; i >= 0; i--)
+            if (abilities[i] is ActivatedAbility { Effect: Sequence { Steps: [AddMana added, Sequence { Steps: [ManaRestriction restricted, ManaSpentRider rider] }] } } makes)
+            {
+                abilities = abilities.ToList();
+                abilities[i] = makes with { Effect = new Sequence([added, rider]) };
+                abilities.Insert(i + 1, new StaticAbility(restricted));
+            }
         var spells = abilities.Select((ability, i) => (ability, i)).Where(x => x.ability is SpellAbility).ToList();
         var result = abilities.ToList();
         if (spells.Count >= 2 && Repaired(spells.Select(x => ((SpellAbility)x.ability).Effect).ToList()) is { } repaired)
@@ -84,6 +93,10 @@ public static class SelfReferenceRepair
                 hosted with { Then = (Effect)Rewrite(hostNamed, x => x is Reference { Binding: null, Text: "that creature" or "that permanent" }
                     ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Permanent), nameof(ObjectKind))], With: [new Related(Relation.HostOf, worn)]))
                     : x) },
+            // "{this} deals 3 damage to any target. If it's a creature, it can't be regenerated this turn": the target, which the rest names.
+            SpellAbility { Effect: Conditional { If: IsKind { Object: Self } spellIs, Then: { } about } ofTarget } said
+                when NodeWalker.Nodes(about).OfType<Reference>().FirstOrDefault(x => x is { Binding: not null, Text: "it" }) is { } meant =>
+                said with { Effect = ofTarget with { If = spellIs with { Object = meant } } },
             // "Put a +1/+1 counter on target creature you control if it's legendary", "… on equipped creature if it's
             // white": an "it's" nothing before it named is the object the effect names.
             Conditional { If: { } condition, Then: { } then } conditional when UnboundSubject(condition) && SubjectOf(then) is { } subject =>
