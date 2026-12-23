@@ -193,15 +193,19 @@ public sealed partial class Lowerer
             var destination = g.Destination.GetResolvedValue();
             var zone = ZoneOf(destination, ctx) ?? new ZoneRef("?");
             var tapped = g.Tapped == true;
+            // "Put this card from your graveyard on top of your library": the card itself, wherever the ability is used from.
+            var moved = g.Moved.GetResolvedValue() is G.PermanentFromZone fromZone && LowerAs<Selector>(fromZone.Card, ctx) is { } itself and not ObjectSelector
+                ? itself
+                : LowerAs<Selector>(g.Moved, ctx);
 
             if (destination is G.ToTheBattlefieldUnderControl battlefield)
-                return ToBattlefield(LowerAs<Selector>(g.Moved, ctx), battlefield, ctx) with { Tapped = tapped || (battlefield.State is G.EntryState.Tapped or G.EntryState.TappedAndAttacking || battlefield.StateAfterControl is G.EntryState.Tapped or G.EntryState.TappedAndAttacking) };
+                return ToBattlefield(moved, battlefield, ctx) with { Tapped = tapped || (battlefield.State is G.EntryState.Tapped or G.EntryState.TappedAndAttacking || battlefield.StateAfterControl is G.EntryState.Tapped or G.EntryState.TappedAndAttacking) };
 
             List<Effect> with = [];
             if (destination is not G.IntoZone and not null)
                 with.AddRange(EffectsOf(LowerAll(destination, ctx).Where(x => x is not ZoneRef)));
 
-            return new ChangeZone(LowerAs<Selector>(g.Moved, ctx), zone, tapped, With: OrNull(with));
+            return new ChangeZone(moved, zone, tapped, With: OrNull(with));
         });
 
         Rule<G.AddMana>((g, ctx) =>

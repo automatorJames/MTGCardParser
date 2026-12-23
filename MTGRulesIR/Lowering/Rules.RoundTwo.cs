@@ -32,6 +32,9 @@ public sealed partial class Lowerer
 
     List<Selector> Wanted(object wanted, LoweringContext ctx)
     {
+        // "An aura card and/or an equipment card": either, or one of each.
+        if (wanted is OneOfBase { } either && either.GetResolvedValue() is G.EitherWanted both)
+            return [((ObjectSelector)LowerAs<Selector>(both.First, ctx)) with { UpTo = true }, ((ObjectSelector)LowerAs<Selector>(both.Second, ctx)) with { UpTo = true }];
         var each = LowerAllAs<Selector>(wanted, ctx);
         if (each.Count < 2 || !each.All(x => x is ObjectSelector) || !_wantedOr.IsMatch(ctx.TextOf(wanted) ?? ""))
             return each;
@@ -186,6 +189,8 @@ public sealed partial class Lowerer
             var found = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], Qualifiers: [Q(Provenance.Found)]));
             return g.Destination.GetResolvedValue() is G.ToTheBattlefieldUnderControl battlefield
                 ? ToBattlefield(found, battlefield, ctx)
+                : g.Destination.GetResolvedValue() is G.FoundCardsZone.HandOrGraveyard
+                    ? new ChoiceOf([new ChangeZone(found, new ZoneRef("Hand")), new ChangeZone(found, new ZoneRef("Graveyard"))])
                 : new ChangeZone(found, new ZoneRef(g.Destination.GetResolvedValue()?.ToString() ?? "?"));
         });
         Rule<G.ThenShuffle>((g, ctx) => new Shuffle());

@@ -578,7 +578,15 @@ public static class Resolver
         (ctx.Rest ?? (ctx.Bindings?.TryGetValue("#rest", out var rest) == true ? rest : null)
             // "You may reveal … from among them …. Put the rest on the bottom" with the reveal declined: the cards looked at, still in the library.
             ?? (ctx.Bindings?.TryGetValue("#looked", out var looked) == true ? looked.Where(x => x.IsObject && ctx.State.Object(x.Object.Value)?.Zone == Zone.Library).ToImmutableList() : null)
-            ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+            ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).Where(id => !TakenBefore(id, ctx)).ToImmutableList();
+
+    /// <summary>
+    /// Whether a card looked at or revealed from a library has left it since: "you may put one of them into your hand. Then put any number
+    /// of land cards from among them onto the battlefield and the rest into your graveyard" (Choco) takes twice, and what the last choice
+    /// left can still hold the card the first one took. (Cards exiled from among them can be what "the other" is said of, Dubious Challenge.)
+    /// </summary>
+    static bool TakenBefore(ObjectId id, EffectContext ctx) =>
+        ctx.Bindings?.TryGetValue("#looked", out var looked) == true && looked.Contains(TargetRef.Of(id)) && ctx.State.Object(id) is { Zone: Zone.Hand or Zone.Battlefield };
 
     /// <summary>
     /// "Then put all cards revealed this way that weren't put onto the battlefield on the bottom of your library", "then that

@@ -14,7 +14,23 @@ public static class ThisWay
 
     public static List<Ability> Restore(List<Ability> abilities)
     {
-        abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? ExiledBefore(sequence, ability) : node)).ToList();
+        abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
+        {
+            Sequence sequence => ExiledBefore(sequence, ability),
+            // "If you cast a spell this way, you may spend mana as though it were mana of any type to cast it": a permission there from
+            // the start, and not something asked once as the ability resolves, when nothing has been cast yet.
+            Conditional { If: Happened { Span: "ThisWay", Event: PlayerAction { Action: "Cast" } }, Then: Optional { Effect: SpendManaAsThough } spend, Else: null } => spend,
+            // "By paying an amount of {e} equal to its mana value": a cost of the spell, which is what "its" is there, however the card was named.
+            PlayCard { Extra: PayEnergy { Amount: CharacteristicOf { Characteristic: "ManaValue", Of: not Self } value } } played when value.Of.Equals(played.Card) || value.Of is ObjectSelector { Quantifier: Quantifier.Those } =>
+                played with { Extra = new PayEnergy(value with { Of = new Self() }) },
+            _ => node,
+        })).ToList();
+        // "You may play lands and cast spells from among cards exiled with this creature. If you cast a spell this way, you may spend mana as
+        // though it were mana of any color to cast it": on a permanent, "it" is any of those cards (Intellect Devourer).
+        for (var i = 1; i < abilities.Count; i++)
+            if (Unlabeled(abilities[i - 1]) is EffectLine { Effect: Optional { Effect: MayPlayFrom { Among: { } among } } }
+                && abilities[i] is EffectLine { Effect: Optional { Effect: SpendManaAsThough { For: [{ What: ObjectSelector { Quantifier: Quantifier.Those } or Reference } played] } spend } allowed })
+                abilities[i] = new EffectLine(allowed with { Effect = spend with { For = [played with { What = among }] } });
         for (var i = 1; i < abilities.Count; i++)
         {
             Ability joined = abilities[i] switch
@@ -53,6 +69,13 @@ public static class ThisWay
         steps[at] = asked with { Effect = (PlayCard)asked.Effect with { Card = new Reference(name, "the exiled cards") } };
         return new Sequence(steps);
     }
+
+    static Ability Unlabeled(Ability ability) => ability switch
+    {
+        FlavorAbility flavor => Unlabeled(flavor.Ability),
+        LabeledAbility labeled => Unlabeled(labeled.Ability),
+        _ => ability,
+    };
 
     static Ability Permission(Ability before, Func<PlayCard, List<Effect>, List<Effect>> with)
     {

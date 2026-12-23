@@ -98,8 +98,10 @@ public sealed partial class Lowerer
                 return new ChooseEffect(Actor(ctx), ["Number"], OrNull(from), except, [int.Parse(range.Groups[1].Value), int.Parse(range.Groups[2].Value)]);
             return new ChooseEffect(Actor(ctx), OrNull(kinds), OrNull(from), except);
         });
-        Rule<G.PlayCard>((g, ctx) =>
-            new PlayCard(Actor(ctx), LowerAs<Selector>(g.Card, ctx), g.From?.ToString(), g.Free is not null, g.ByPaying is null ? null : LowerAs<Cost>(g.ByPaying, ctx), DurationOf(Lower(g.Period, ctx))));
+        // (Energy is paid beside the mana, which is none.)
+        Rule<G.PlayCard>((g, ctx) => g.ByPaying?.GetResolvedValue() is G.ByPayingOther { Payment: G.InsteadOfMana.EnergyEqualToManaValue }
+            ? new PlayCard(Actor(ctx), LowerAs<Selector>(g.Card, ctx), g.From?.ToString(), false, new PayMana(["{0}"]), DurationOf(Lower(g.Period, ctx)), Extra: new PayEnergy(new CharacteristicOf(new Self(), "ManaValue")))
+            : new PlayCard(Actor(ctx), LowerAs<Selector>(g.Card, ctx), g.From?.ToString(), g.Free is not null, g.ByPaying is null ? null : LowerAs<Cost>(g.ByPaying, ctx), DurationOf(Lower(g.Period, ctx))));
         Rule<G.IsOfType>((g, ctx) =>
         {
             List<IrNode> nodes = LowerAll(g.Kind, ctx);
@@ -182,7 +184,7 @@ public sealed partial class Lowerer
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayFromZone));
             // "From among those cards": the cards themselves, wherever they are (exiled, usually).
             if (g.Source.GetResolvedValue() is G.AmongThem among)
-                return new MayPlayFrom(Actor(ctx), plays, null, g.Free, g.Using is null ? null : LowerAs<Cost>(g.Using, ctx), DurationOf(Lower(g.Duration, ctx)), Among: LowerAs<Selector>(among.Cards, ctx));
+                return new MayPlayFrom(Actor(ctx), plays, among.Cards.GetResolvedValue() is G.OwnedCardsInZones && LowerAs<Selector>(among.Cards, ctx) is ObjectSelector { Filter.Zone: { } held } ? new ZoneRef(held.Zone) : null, g.Free, g.Using is null ? null : LowerAs<Cost>(g.Using, ctx), DurationOf(Lower(g.Duration, ctx)), Among: LowerAs<Selector>(among.Cards, ctx));
             return ZoneOf(g.Source, ctx) is { } from
                 ? new MayPlayFrom(Actor(ctx), plays, from, g.Free, g.Using is null ? null : LowerAs<Cost>(g.Using, ctx), DurationOf(Lower(g.Duration, ctx)))
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayFromZone));

@@ -639,7 +639,10 @@ public sealed partial class Game
                 var onTop = zone == Zone.Graveyard && elsewhere.From.Position == "Top" ? State.Player(player).Graveyard.LastOrDefault() : (ObjectId?)null;
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
                     // "A permanent spell of each permanent type": one spell cast as each type a turn (Muldrotha).
-                    if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)) && (elsewhere.OnePerPermanentType != true || TypesLeft(State, source.Id, player, card, permanents: true).Count > 0))
+                    // ("From among cards you own in exile with croak counters on them": only those of the cards there, Grolnok.)
+                    if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id))
+                        && (elsewhere.Among is not ObjectSelector { Filter: { } named } || Filters.Matches(State, named, card, player, source.Id))
+                        && (elsewhere.OnePerPermanentType != true || TypesLeft(State, source.Id, player, card, permanents: true).Count > 0))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere), PerPermanentTypeOf = elsewhere.OnePerPermanentType == true ? source.Id : null }, card);
             }
             else if (effect is MayPlayFrom { From: null } among && (source.Controller == player || EachTheirOwn(among)) && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))

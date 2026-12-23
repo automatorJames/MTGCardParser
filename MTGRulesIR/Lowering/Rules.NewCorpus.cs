@@ -84,6 +84,19 @@ public sealed partial class Lowerer
                 G.CastFrom.Exile => new ZoneRef(nameof(Zone.Exile)),
                 _ => null,
             };
+            // "You may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost": another cost for
+            // what can be cast anyway.
+            if (g.Using?.GetResolvedValue() is G.ByPayingOther { Payment: G.InsteadOfMana.LifeEqualToManaValue } && g.Spell.From?.GetResolvedValue() is null or G.CastFrom.Hand
+                && Lower(g.Spell, ctx) is ObjectSelector { Filter: var any })
+            {
+                var kinds = any.Qualifiers?.Where(x => x.Vocabulary != nameof(G.CastFrom)).ToList();
+                var cast = new CastBy(you, "Cast", From: g.Spell.From is null ? null : nameof(Zone.Hand));
+                return new AbilityGroup([
+                    new AlternativeCost(new PayLife(new CharacteristicOf(new Self(), "ManaValue")), "Mana",
+                        Spells: new ObjectSelector(Quantifier.All, any with { Qualifiers = kinds is { Count: > 0 } ? kinds : null, With = [.. any.With ?? [], cast, new CastDuring(new PhaseRef("Turn", Whose: you))] })),
+                    new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))], ForCasting: true),
+                ]);
+            }
             if (from is null || Lower(g.Spell, ctx) is not ObjectSelector { Filter: var filter } spell)
                 return Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.OncePerTurnCast));
             // Where it's cast from is the permission's zone, not a quality of the spell.
@@ -91,7 +104,7 @@ public sealed partial class Lowerer
             var what = spell with { Quantifier = Quantifier.Any, Count = null, UpTo = false, Filter = filter with { Qualifiers = qualifiers is { Count: > 0 } ? qualifiers : null } };
             var cost = g.Using?.GetResolvedValue() switch
             {
-                G.ByPayingInstead instead => LowerAs<Cost>(instead, ctx),
+                G.ByPayingInstead or G.ByPayingOther => LowerAs<Cost>(g.Using, ctx),
                 G.AdditionalCastPayment additional => LowerAs<Cost>(additional.Payment, ctx),
                 _ => null,
             };

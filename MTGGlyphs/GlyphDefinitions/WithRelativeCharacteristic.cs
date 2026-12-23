@@ -6,7 +6,11 @@
 [Dependent]
 public class WithRelativeCharacteristic : Glyph
 {
-    public override Nib[] Nibs => ["with", Prop(Comparison), Prop(Characteristic)];
+    public override Nib[] Nibs => ["with", Prop(OrEqual), Prop(Comparison), Prop(Characteristic)];
+
+    [Optional]
+    [RegexPattern("equal or")]
+    public bool? OrEqual { get; set; }
 
     public Comparison Comparison { get; set; }
     public Characteristic Characteristic { get; set; }

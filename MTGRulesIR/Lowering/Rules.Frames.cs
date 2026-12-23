@@ -12,7 +12,9 @@ public sealed partial class Lowerer
     {
         // "Whenever a player puts …", "any opponent may have you put that card into your hand": "a player" is who an event
         // is about or who is asked, not someone told to do it.
-        if (effect is null || subject is not (PlayerSelector { Kind: not (PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.AnyOpponent) } or Reference { Text: "that player" or "that opponent" }))
+        if (effect is null || subject is not (PlayerSelector { Kind: not (PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.AnyOpponent) } or Reference { Text: "that player" or "that opponent" }
+            // "Each opponent who has three or more poison counters exiles the top card of their library": those of them.
+            or ObjectSelector { Quantifier: Quantifier.Each, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] }))
             return effect;
         switch (effect)
         {

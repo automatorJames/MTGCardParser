@@ -14,5 +14,5 @@ public class OncePerTurnCast : Glyph
     public bool? Free { get; set; }
 
     [Optional]
-    public OneOf<ByPayingInstead, AdditionalCastPayment> Using { get; set; }
+    public OneOf<ByPayingInstead, ByPayingOther, AdditionalCastPayment> Using { get; set; }
 }

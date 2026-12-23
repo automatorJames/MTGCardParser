@@ -153,7 +153,16 @@ public sealed partial class Lowerer
         Rule<G.ThatTarget>((g, ctx) =>
             new Targeting(g.Target.GetResolvedValue() is G.WhichPlayer player ? Player(player) : LowerAs<Selector>(g.Target, ctx)));
         Rule<G.WithRelativeCharacteristic>((g, ctx) =>
-            new RelativeCharacteristic(g.Characteristic.ToString(), g.Comparison == G.Comparison.Less ? Comparison.Less : Comparison.Greater));
+        {
+            var comparison = g.OrEqual == true
+                ? g.Comparison == G.Comparison.Less ? Comparison.LessOrEqual : Comparison.GreaterOrEqual
+                : g.Comparison == G.Comparison.Less ? Comparison.Less : Comparison.Greater;
+            // "Counter target spell. You may cast a spell with equal or lesser mana value …": in an instant or a sorcery there is no
+            // trigger to compare with, and it is what the step before acted on.
+            return g.OrEqual == true && IsSpell(ctx.Types)
+                ? new CharacteristicCompared(g.Characteristic.ToString(), comparison, new Reference(null, "ThatSpell"), g.Characteristic.ToString())
+                : (IrNode)new RelativeCharacteristic(g.Characteristic.ToString(), comparison);
+        });
         Rule<G.OtherCardsRevealedThisWay>((g, ctx) =>
             new ObjectSelector(Quantifier.All, new ObjectFilter(
                 Kinds: [Kind("card")],

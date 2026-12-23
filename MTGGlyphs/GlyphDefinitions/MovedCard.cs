@@ -10,6 +10,8 @@ public class MovedCard : GlyphOneOf
     public IndefiniteCardInZone IndefiniteCardInZone { get; set; }
     public CountedCardsInZone CountedCardsInZone { get; set; }
     public CardsFromOutsideGame CardsFromOutsideGame { get; set; }
+    public CardOfEachKindInZone CardOfEachKindInZone { get; set; }
+    public PermanentFromZone PermanentFromZone { get; set; }
     public CardOfEachKindFromAmong CardOfEachKindFromAmong { get; set; }
     public CardsFromAmong CardsFromAmong { get; set; }
     public CountOfThem CountOfThem { get; set; }

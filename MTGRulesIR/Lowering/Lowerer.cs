@@ -70,6 +70,7 @@ public sealed partial class Lowerer
         RegisterStates();
         RegisterChosen();
         RegisterCounted();
+        RegisterCardsMoved();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -266,6 +267,9 @@ public sealed partial class Lowerer
             // An event is what happens, whoever does it ("whenever a player puts …").
             // "Whenever you get one or more {e}": the player event it is when its reminder is read ("… {e} (energy counters)").
             GetEnergy { Player: PlayerSelector getter, Amount: Special { Kind: "OneOrMore" } } when typeof(T) == typeof(Event) => (T)(IrNode)new PlayerEvent(getter, "GetsEnergy"),
+            // "Whenever an opponent sacrifices a nontoken permanent or discards a permanent card": either event.
+            ChoiceOf { Options: { Count: > 1 } either } when typeof(T) == typeof(Event) =>
+                (T)(IrNode)new EitherEvent(either.Select(x => (Event)new EffectEvent(x is PlayerDoes one ? one.Effect : x)).ToList()),
             Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect is PlayerDoes does ? does.Effect : effect),
             Holds holds when typeof(T) == typeof(Condition) => (T)(IrNode)holds.Condition,
             // "You control enchanted creature" is what an aura does, and what "as long as you control enchanted creature" asks.

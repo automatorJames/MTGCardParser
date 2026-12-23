@@ -10,7 +10,7 @@ public class SearchLibrary : Glyph
     [Optional]
     public LibrarySearcher Searcher { get; set; }
     public SearchedZones Zones { get; set; }
-    public OneOf<ManyOf<WantedCards>, WantedCards> Wanted { get; set; }
+    public OneOf<EitherWanted, ManyOf<WantedCards>, WantedCards> Wanted { get; set; }
     /// <summary>"For a number of basic land cards equal to the other result": the count, after the cards.</summary>
     [Optional]
     public EqualTo WantedCount { get; set; }
