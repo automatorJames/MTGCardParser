@@ -581,6 +581,9 @@ public sealed class CorpusLowering
             List<Ability> Copies(string part) => InWords(part) ?? Quoted.Read(part, x => InWords(x) ?? CopyDiffers.Read(x, own, Copies));
             if (CopyDiffers.Read(plain, own, Copies) is { } copied)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, copied, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
+            // And then what is created in the place of tokens (TokensInstead).
+            if (TokensInstead.Read(plain, InWords) is { } replaced)
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, replaced, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
             // And then a permission to play cards apart from what is paid and how often (PermissionApart).
             if (PermissionApart.Read(plain, InWords) is { } permitted)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, permitted, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);

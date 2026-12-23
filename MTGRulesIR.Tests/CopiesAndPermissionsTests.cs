@@ -62,4 +62,14 @@ public sealed class CopiesAndPermissionsTests(GrammarFixture fixture)
     [InlineData("an opponent owns", PlayerKind.AnyOpponent)]
     public void Whose_card_is_in_exile(string who, PlayerKind owner) =>
         Assert.Equal(owner, Assert.IsType<PlayerSelector>(Assert.IsType<ObjectSelector>(Assert.Single(Nodes($"this creature has flying as long as {who} a card in exile.").OfType<ThereAre>()).Objects).Filter.Controller.Player).Kind);
+
+    [Theory]
+    [InlineData("the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of enchanted permanent.", true)]
+    [InlineData("if you would create one or more tokens, you may create that many treasure tokens instead.", false)]
+    public void Tokens_in_the_place_of_tokens(string text, bool first)
+    {
+        var replaced = Assert.Single(Nodes(text).OfType<Replacement>());
+        Assert.Equal(first, Assert.IsType<WouldHappen>(replaced.Would).While is Not);
+        Assert.IsType<CreateTokens>(Assert.IsType<Optional>(Assert.IsType<Instead>(replaced.Instead).Effect).Effect);
+    }
 }
