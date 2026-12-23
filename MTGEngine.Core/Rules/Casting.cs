@@ -84,7 +84,7 @@ public sealed partial class Game
     /// <summary>The permanents being sacrificed for the spell's own reduction, which make none of its mana: a Treasure is spent once, for one or the other.</summary>
     ImmutableHashSet<ObjectId> _heldForCost;
 
-    ManaPayment.Purpose SpellPurpose(GameObject spell) => new(Spell: spell, Held: _heldForCost);
+    ManaPayment.Purpose SpellPurpose(GameObject spell, AlternativeCost cast = null) => new(Spell: spell, Held: _heldForCost, From: cast?.ManaFrom as ObjectSelector);
 
     const string ExiledForCostBinding = "#exiledForCost";
 
@@ -352,9 +352,11 @@ public sealed partial class Game
         }
 
         // "You may exile two green cards from your hand rather than pay this spell's mana cost."
+        AlternativeCost thisWay = null;
         if (alternative >= 0 && Alternatives(card).Concat(GrantedAlternatives(obj, player)).FirstOrDefault(a => a.Index == alternative).Alternative is { } chosen)
         {
             options.Add("Alternative");
+            thisWay = chosen;
             foreach (var part in new[] { chosen.Cost, chosen.Additional }.Where(c => c is not null))
                 if (!PlanAdditional(part, player, id, 0, ref mana, actions, options))
                     return;
@@ -608,7 +610,7 @@ public sealed partial class Game
         var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
-        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj)) || LifeShort(actions, player, id, x, bySelector))
+        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay)) || LifeShort(actions, player, id, x, bySelector))
             && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var trim and >= 0)
         {
             var end = targetCounts.Take(trim + 1).Sum();
@@ -640,7 +642,7 @@ public sealed partial class Game
         var manaFrom = total.IsFree ? [] : FloatingManaFrom(player);
         var floating = State.Player(player).Pool.Total;
         // "Spend this mana only to cast face-down spells": the spell as it is being cast.
-        if (!Pay(player, total, HasConvoke(obj, card, player), SpellPurpose(options.Contains("FaceDown") ? obj with { FaceDown = true } : obj)))
+        if (!Pay(player, total, HasConvoke(obj, card, player), SpellPurpose(options.Contains("FaceDown") ? obj with { FaceDown = true } : obj, thisWay)))
             return;
         var spent = _lastSpent;
         var spentFrom = _lastSpentFrom;
@@ -902,7 +904,7 @@ public sealed partial class Game
         if (alternative.If is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
             return false;
         var mana = new[] { alternative.Cost, alternative.Additional }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative))
             && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }

@@ -22,7 +22,9 @@ public static class QuotedSteps
             return abilities;
         return abilities.Select(ability =>
         {
-            var joined = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? Joined(sequence) : node);
+            var joined = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? Joined(sequence)
+                // "An emblem with "whenever you cast …, copy it twice"" (Jaya, Fiery Negotiator): one emblem, two copies.
+                : node is ForEachOf { Effect: CreateEmblem { Ability: TriggeredAbility each } emblem } times ? emblem with { Ability = each with { Effect = times with { Effect = each.Effect } } } : node);
             // What is left of a line that only gives an ability is what such a line always is.
             return joined is EffectLine { Effect: GrantAbility { } grant } && !ReferenceEquals(joined, ability) ? new StaticAbility(grant) : joined;
         }).ToList();

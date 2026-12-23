@@ -6327,4 +6327,96 @@ public sealed class UntestedShapesTests
         game.Emit(new StepBegan(Step.Upkeep, P0)); Settle(game);
         Assert.Equal((P1, P1, P0), (game.State.Object(it).Controller, game.State.Object(lent).Controller, game.State.Object(theirs).Controller));
     }
+
+    /// <summary>"…, where X is …" at the end speaks for every X of the sentence.</summary>
+    [Fact]
+    public void Together_as_One_draws_and_burns_for_each_color_too()
+    {
+        var game = Start(new Do("P1"));
+        var life = (game.State.Player(P0).Life, game.State.Player(P1).Life);
+        Cast(game, "Together as One");
+        var drawn = Hand(game) + game.State.Player(P1).Hand.Count;
+        var gained = game.State.Player(P0).Life - life.Item1;
+        Assert.True(gained > 0);
+        Assert.Equal((gained, gained), (drawn, life.Item2 - game.State.Player(P1).Life));
+    }
+
+    [Fact]
+    public void Altar_of_the_Wretched_draws_and_mills_the_power()
+    {
+        var game = Start(new Do("Big"));
+        Put(game, Creature("Big", 3, 3), P0);
+        var before = (Hand(game), game.State.Player(P0).Graveyard.Count);
+        Enter(game, "Altar of the Wretched // Wretched Bonemass");
+        Assert.Equal((before.Item1 + 3, before.Item2 + 4), (Hand(game), game.State.Player(P0).Graveyard.Count));
+    }
+
+    /// <summary>"If it has madness" asks what the card has.</summary>
+    [Theory]
+    [InlineData("Fiery Temper", false)]
+    [InlineData("Lightning Bolt", true)]
+    public void Anje_Falkenrath_untaps_for_madness(string discarded, bool tapped)
+    {
+        var game = Start(new Do(discarded, yes: false));
+        var anje = Put(game, "Anje Falkenrath");
+        foreach (var held in game.State.Player(P0).Hand) game.MoveToZone(held, Zone.Library, P0);
+        Put(game, discarded, P0, Zone.Hand);
+        Use(game, anje);
+        Assert.Equal(tapped, game.State.Object(anje).Tapped);
+    }
+
+    [Fact]
+    public void Jaya_makes_one_emblem_that_copies_twice()
+    {
+        var game = Start(new Do("P1"));
+        var jaya = Put(game, "Jaya, Fiery Negotiator");
+        game.Emit(new CountersChanged(jaya, "loyalty", 8));
+        Use(game, jaya, "emblem");
+        Assert.Single(game.State.Emblems);
+        var life = game.State.Player(P1).Life;
+        Cast(game, "Lightning Bolt");
+        Assert.Equal(life - 9, game.State.Player(P1).Life);
+    }
+
+    /// <summary>"You may search …, put it …, then shuffle": who doesn't search doesn't shuffle.</summary>
+    [Fact]
+    public void Silver_Deputy_leaves_the_library_be_when_it_does_not_search()
+    {
+        var game = Start(new Do(yes: false));
+        var before = game.State.Player(P0).Library;
+        Enter(game, "Silver Deputy");
+        Assert.Equal(before, game.State.Player(P0).Library);
+    }
+
+    /// <summary>"Whenever one or more creatures attack": the opponent's too, and those that attack you get nothing.</summary>
+    [Fact]
+    public void Roar_of_Resistance_spares_your_own_defence()
+    {
+        var game = Start();
+        Put(game, "Roar of Resistance");
+        var mine = Put(game, Creature("Mine"), P0);
+        Mana(game);
+        Attack(game, mine);
+        Assert.Equal("4/2", PT(game, mine));
+        var theirs = Put(game, Creature("Theirs"), P1);
+        Attack(game, theirs);
+        Assert.Equal("2/2", PT(game, theirs));
+    }
+
+    /// <summary>"Spend only mana produced by Treasures to cast it this way": two lands won't do for {R}{G}, two Treasures will.</summary>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public void Security_Rhox_takes_only_Treasure_mana_for_its_lower_cost(bool treasures, int ways)
+    {
+        var game = Start();
+        if (treasures)
+        { Put(game, Bear, P0, Zone.Hand); Cast(game, "Unexpected Windfall"); }
+        else { Put(game, "Mountain"); Put(game, "Forest"); }
+        Assert.Equal(treasures ? 2 : 0, Tokens(game).Count);
+        game.Emit(new PoolEmptied(P0));
+        var rhox = Put(game, "Security Rhox", P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal(ways, game.LegalActions(P0).OfType<CastSpell>().Count(x => x.Card == rhox));
+    }
 }

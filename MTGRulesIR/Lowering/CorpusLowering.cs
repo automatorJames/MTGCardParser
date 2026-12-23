@@ -455,6 +455,8 @@ public sealed class CorpusLowering
             abilities = NewTargets.Restore(abilities);
         // Whom an attack is on, where a counter goes, how a permanent enters: words given to the wrong part of the sentence (SaidInTheSameBreath).
         abilities = SaidInTheSameBreath.Restore(abilities, line.SourceText.FormattedText);
+        // "You may search …, then shuffle", "…, where X is …": said of the whole sentence (SaidOfTheWhole).
+        abilities = SaidOfTheWhole.Restore(abilities);
         // "If X is 2 or less, it enters tapped", "otherwise, it enters with three …", "exile the tokens at …" (AlsoAsItEnters).
         abilities = AlsoAsItEnters.Restore(abilities, merge: fromReminders.Count == 0);
         // "Put a creature card … onto the battlefield. That creature gains haste", "sacrifice another creature" (WhichOneIsMeant).

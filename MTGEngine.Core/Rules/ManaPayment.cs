@@ -12,7 +12,7 @@ public static class ManaPayment
     /// What a payment is for: a spell, an ability of a permanent, or a special action (<see cref="Foretell"/>,
     /// <see cref="TurnFaceUp"/> with the permanent as <c>Activating</c>, <see cref="UnlockDoor"/>).
     /// </summary>
-    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null, bool TapsItself = false, ImmutableHashSet<ObjectId> Held = null);
+    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null, bool TapsItself = false, ImmutableHashSet<ObjectId> Held = null, ObjectSelector From = null);
 
     /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
     public const string CumulativeUpkeep = "CumulativeUpkeep";
@@ -124,7 +124,9 @@ public static class ManaPayment
     public static ObjectSelector OnlyFrom(Purpose purpose) =>
         // "The player can activate mana abilities only if they're from lands that player controls" (Game.CommandPlay).
         purpose?.Spell?.Chosen(Game.OnlyLandMana) == "true" ? _lands :
-        purpose?.Spell?.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector;
+        // "Spend only mana produced by Treasures to cast it this way" (Security Rhox).
+        purpose?.From ??
+        (purpose?.Spell?.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector);
 
     /// <summary>Whether <paramref name="producer"/>, as it was when it made some mana, is one of the sources <paramref name="from"/> names.</summary>
     public static bool ProducedBy(GameState state, ObjectSelector from, GameObject producer, PlayerId player, Purpose purpose) =>
