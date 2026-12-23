@@ -35,7 +35,7 @@ public sealed class JoinedThingsTests(GrammarFixture fixture)
     /// <summary>Each amount keeps its own condition.</summary>
     [Fact]
     public void Two_amounts_with_a_condition_each() =>
-        Assert.Equal(2, Only<Sequence>(fixture.LowerAbility("this spell costs {1} less to cast if you control an artifact and {1} less to cast if you control an enchantment.", "Sorcery")).Steps.OfType<CostModification>().Count());
+        Assert.Equal(2, fixture.Lower("this spell costs {1} less to cast if you control an artifact and {1} less to cast if you control an enchantment.", "Sorcery").Lines.SelectMany(x => x.Abilities).SelectMany(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x)).OfType<CostModification>().Count());
 
     [Theory]
     [InlineData("{this} deals 2 damage to each attacking creature or {this} deals 2 damage to each blocking creature.")]

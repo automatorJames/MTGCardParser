@@ -888,6 +888,9 @@ public static class KeywordAbilities
         // "Affinity for historic permanents": each artifact, legendary and Saga.
         if (words is ["historic", "permanents"])
             return new ObjectFilter(Kinds: [new Term("Permanent", "CardType")], Qualifiers: [new Qualifier("Historic", Vocabulary: "CardGroup")], Controller: new Controlled(You));
+        // "Affinity for artifact creatures."
+        if (words is ["artifact", "creatures"])
+            return new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Artifact", Vocabulary: "CardType")], Controller: new Controlled(You));
         var supertype = words.Length == 2 ? CardDefinition.Normalize(words[0]) : null;
         if (supertype is not (null or "Snow" or "Legendary" or "Basic"))
             return null;

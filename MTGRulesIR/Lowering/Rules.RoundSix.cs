@@ -48,6 +48,12 @@ public sealed partial class Lowerer
 
         // Keywords and keyword actions.
         Rule<G.AffinityFor>((g, ctx) => new KeywordInstance(nameof(G.Keyword.Affinity), Parameter: g.Kind.ToString()));
+        Rule<G.AffinityForGroup>((g, ctx) => new KeywordInstance(nameof(G.Keyword.Affinity), Parameter: g.Group switch
+        {
+            G.AffinityGroup.ArtifactCreatures => "artifact creatures",
+            G.AffinityGroup.SnowLands => "snow lands",
+            _ => "historic permanents",
+        }));
         Rule<G.KeywordActionInstruction>((g, ctx) => Lower(g.Action, ctx));
         Rule<G.KeywordActionOn>((g, ctx) => new KeywordAction([new KeywordInstance(g.Action.ToString())], Objects: LowerAs<Selector>(g.Object, ctx)));
 

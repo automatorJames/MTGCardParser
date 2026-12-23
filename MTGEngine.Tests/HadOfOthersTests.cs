@@ -559,4 +559,89 @@ public sealed class HadOfOthersTests
         Settle(game);
         Assert.Equal((1, Zone.Hand), (cards.Count(x => Where(game, x) == Zone.Battlefield), Where(game, cards[3])));
     }
+
+    /// <summary>"Create a black lotus token. (It's a {0} artifact with …)", "create a spellgorger weird token. (it's a {2}{r} 2/2 weird creature with …)": what is in parentheses is what is made.</summary>
+    [Fact]
+    public void Tokens_called_by_a_cards_name()
+    {
+        var game = Start();
+        var arzakon = Put(game, Cards.Named("Arzakon"), 0);
+        game.Emit(new CountersChanged(arzakon, "loyalty", 4));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == arzakon && x.Text.Contains('3') && !x.Text.Contains("damage")), P0);
+        Settle(game);
+        var lotus = Assert.Single(game.State.Battlefield, x => x.IsToken);
+        Assert.Equal((0, true), (lotus.ManaValue, Of(game, lotus.Id).Colors.IsEmpty));
+
+        game = Start();
+        var saga = Put(game, Cards.Named("Ral and the Implicit Maze"), 0);
+        Settle(game);
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            game.Emit(new CountersChanged(saga, "lore", 1));
+            Settle(game);
+        }
+        var weird = Assert.Single(game.State.Battlefield, x => x.IsToken);
+        Assert.Equal((3, (2, 2)), (weird.ManaValue, Size(game, weird.Id)));
+        Cast(game, "Divination");
+        Assert.Equal((3, 3), Size(game, weird.Id));
+        Put(game, Creature("Bear", "{1}"), 0);
+        Assert.Equal((3, 3), Size(game, weird.Id));
+    }
+
+    /// <summary>"{this} is every creature type (even if this card isn't on the battlefield)."</summary>
+    [Theory]
+    [InlineData(Zone.Battlefield)]
+    [InlineData(Zone.Graveyard)]
+    [InlineData(Zone.Hand)]
+    public void Every_type_wherever_it_is(Zone zone)
+    {
+        var game = Start();
+        Assert.True(Of(game, Put(game, Cards.Named("Mistform Ultimus"), 0, zone)).IsOfNamedType("Goblin"));
+    }
+
+    /// <summary>"Affinity for artifact creatures": not for the other artifacts, nor the other creatures, nor the opponent's.</summary>
+    [Fact]
+    public void Affinity_for_artifact_creatures()
+    {
+        var game = Start();
+        var urza = Put(game, Cards.Named("Urza, Chief Artificer"), 0, Zone.Hand);
+        Put(game, Cards.Named("Bonesplitter"), 0);
+        Put(game, Creature("Bear", "{1}"), 0);
+        foreach (var owner in new[] { 0, 1 })
+            Put(game, Creature("Golem", "{1}", "Golem") with { Types = ["Artifact", "Creature"] }, owner);
+        // {3}{W}{U}{B}, one less.
+        Assert.Equal((false, true), (CanCast(1), CanCast(2)));
+
+        bool CanCast(int generic)
+        {
+            game.Emit(new PoolEmptied(P0));
+            foreach (var color in new[] { Color.White, Color.Blue, Color.Black })
+                game.Emit(new ManaAdded(P0, color, 1));
+            game.Emit(new ManaAdded(P0, Color.Red, generic));
+            game.Emit(new PriorityGiven(P0));
+            return game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == urza);
+        }
+    }
+
+    /// <summary>"If ifrit has three or more lore counters on it, exile it, then return it to the battlefield (front face up)."</summary>
+    [Fact]
+    public void Returns_with_its_front_up()
+    {
+        var game = Start();
+        var clive = Put(game, Cards.Named("Clive, Ifrit's Dominant // Ifrit, Warden of Inferno"), 0);
+        _mine.Willing = false;
+        Settle(game);
+        game.Emit(new Transformed(clive));
+        Assert.StartsWith("Ifrit", game.State.Object(clive).Card.Name);
+        foreach (var lore in Enumerable.Range(game.State.Object(clive).CountersOf("lore") + 1, 2))
+        {
+            game.Emit(new CountersChanged(clive, "lore", 1));
+            Settle(game);
+        }
+        game.Emit(new CountersChanged(clive, "lore", Math.Max(0, 3 - game.State.Object(clive).CountersOf("lore"))));
+        Settle(game);
+        var back = Assert.Single(game.State.Battlefield, x => x.Owner == P0 && x.Card.Name.StartsWith("Clive"));
+        Assert.Equal((0, P0), (back.CountersOf("lore"), back.Controller));
+    }
 }

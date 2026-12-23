@@ -42,10 +42,20 @@ public static class Coordinated
         Dictionary<string, List<Ability>> before = [];
         List<Ability> Once(string part) => before.TryGetValue(part, out var known) ? known : before[part] = read(part);
         foreach (Match join in _join.Matches(said))
-            if (join.Index >= sentence.From && join.Index < sentence.To && !Within(said, join.Index) && Read(said, join, Once) is { } whole)
+            if (join.Index >= sentence.From && join.Index + join.Length <= sentence.To && !Otherwise(said[sentence.From..join.Index], said[(join.Index + join.Length)..sentence.To]) && !Within(said, join.Index) && Read(said, join, Once) is { } whole)
                 return whole;
         return null;
     }
+
+    /// <summary>
+    /// What isn't joined as things are. "Other than that creature or this equipment" (Saw) is neither, not other than one of the two; in "a spell
+    /// named peer through depths and a spell named reach through mists" (Sift Through Sands) the first name ends where the "and" is; and "+1/+1 for
+    /// each creature you control and +1/+1 for each aura you control" (Eidolon of Countless Battles) counts what is both twice. Halves reads them.
+    /// </summary>
+    static bool Otherwise(string before, string after) =>
+        Regex.IsMatch(before, @"\bother than [^,]*$", RegexOptions.IgnoreCase)
+        || Regex.IsMatch(before, @"\bnamed [^,]*$", RegexOptions.IgnoreCase) && Regex.IsMatch(after, @"^an? \w+ named\b", RegexOptions.IgnoreCase)
+        || Regex.IsMatch(before, @"\bfor each\b", RegexOptions.IgnoreCase) && Regex.IsMatch(after, @"^[+\-−]\d+/[+\-−]\d+ for each\b", RegexOptions.IgnoreCase);
 
     static IEnumerable<(int From, int To)> Sentences(string said)
     {

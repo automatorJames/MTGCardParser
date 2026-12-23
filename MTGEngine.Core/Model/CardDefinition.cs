@@ -1176,6 +1176,8 @@ public sealed record CardDefinition(
             // "As long as you control another elf, you may play an additional land on each of your turns": the same, under its condition.
             StaticAbility { Effect: Optional { Effect: ExtraLandPlays extra } } conditional when Characteristics.IsContinuous(extra) => conditional with { Effect = extra },
             // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
+            // "This is every creature type (even if this card isn't on the battlefield)" (Mistform Ultimus): changeling, everywhere.
+            StaticAbility { Effect: Pump { Objects: Self, Power: null, Toughness: null, Duration: null, Remove: false, Keywords: [{ Keyword: "Changeling" }] every }, While: null } => new KeywordLine(every),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
             // "You may spend mana as though it were mana of any color": the "may" is the permission itself (Game.SpendsAsAny).
