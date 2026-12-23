@@ -164,8 +164,8 @@ public sealed record Related(Relation Relation, Selector To) : Predicate;
 /// <summary>Objects of a characteristic chosen or named earlier: "of the chosen type", "of that color".</summary>
 public sealed record OfChosen(string Characteristic, bool Negated = false) : Predicate;
 
-/// <summary>"With {x} in its mana cost": a symbol the mana cost has.</summary>
-public sealed record ManaCostHas(string Symbol) : Predicate;
+/// <summary>"With {x} in its mana cost": a symbol the mana cost has, or ("without") lacks.</summary>
+public sealed record ManaCostHas(string Symbol, bool Negated = false) : Predicate;
 
 /// <summary>Sharing a color or a type with the others counted: "two cards that share a color".</summary>
 public sealed record ShareAspect(string Aspect) : Predicate;

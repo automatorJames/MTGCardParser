@@ -285,4 +285,40 @@ public sealed class WhatIsDoneTests
         Cast(game, "Haunting Echoes");
         Assert.Equal((Zone.Graveyard, Zone.Exile, Zone.Exile, Zone.Library), (In(game, land), In(game, dead), In(game, same), In(game, other)));
     }
+
+    static bool Pays(Game game, ObjectId source, ManaPayment.Purpose purpose) =>
+        ManaPayment.Allows(game.State.Object(source).Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<ManaRestriction>().Single(), purpose, game.State, P0, source);
+
+    /// <summary>"Spend this mana only to cast a spell that's one or more colors without {x} in its mana cost" (Titans' Nest).</summary>
+    [Theory]
+    [InlineData("{1}{g}", true)]
+    [InlineData("{2}", false)]
+    [InlineData("{x}{g}", false)]
+    public void Colored_and_without_x(string cost, bool pays)
+    {
+        var game = Start();
+        var nest = Put(game, Cards.Named("Titans' Nest"), 0);
+        var spell = Put(game, Creature("Spell", cost), 0, Zone.Hand);
+        Assert.Equal(pays, Pays(game, nest, new ManaPayment.Purpose(game.State.Object(spell))));
+    }
+
+    /// <summary>"… pay a mana cost to turn a manifested creature face up, or pay a morph cost" (Qarsi Deceiver).</summary>
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public void Turned_up_when_manifested_or_for_morph(bool manifested, bool morph, bool pays)
+    {
+        var game = Start();
+        var deceiver = Put(game, Cards.Named("Qarsi Deceiver"), 0);
+        var hidden = Creature("Hidden", "{G}");
+        if (morph)
+            hidden = hidden with { Abilities = [new KeywordLine([new KeywordInstance("Morph", Cost: new PayMana(["{2}"]))])] };
+        var down = Put(game, hidden, 0);
+        game.Emit(new TurnedFace(down, FaceDown: true));
+        if (manifested)
+            game.Emit(new ChoiceRecorded(down, "Manifested", "true"));
+        Assert.Equal(pays, Pays(game, deceiver, new ManaPayment.Purpose(Activating: game.State.Object(down), Special: ManaPayment.TurnFaceUp)));
+        Assert.False(Pays(game, deceiver, new ManaPayment.Purpose(game.State.Object(down) with { FaceDown = false })));
+    }
 }

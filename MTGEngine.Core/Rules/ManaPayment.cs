@@ -17,11 +17,11 @@ public static class ManaPayment
     /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
     public const string CumulativeUpkeep = "CumulativeUpkeep";
 
-    public const string Foretell = "Foretell", TurnFaceUp = "TurnFaceUp", UnlockDoor = "UnlockDoor", CostWithX = "PayCostWithX", CostWithColorless = "PayCostWithColorless";
+    public const string Morph = "Morph", Foretell = "Foretell", TurnFaceUp = "TurnFaceUp", UnlockDoor = "UnlockDoor", CostWithX = "PayCostWithX", CostWithColorless = "PayCostWithColorless";
 
     /// <summary>Whether a use a restriction names is one payments tell apart: casting, activating, and the special actions above.</summary>
     public static bool ReadsUse(Playable use) =>
-        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor or CostWithX or CostWithColorless || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep;
+        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor or CostWithX or CostWithColorless || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep or Morph;
 
     /// <summary>
     /// Whether the engine keeps to a mana restriction: "spend this mana only on …" with at least one use it tells apart
@@ -52,6 +52,9 @@ public static class ManaPayment
         {
             "Cast" => purpose?.Spell is { } spell && Spell(use.What, spell),
             // "Activate an ability of an elemental": the ability's source fits.
+            // "Pay a morph cost (a megamorph cost is a morph cost)": what turns up a card that has one; a manifested one may turn up for either.
+            "PayKeywordCost" when KeywordPaid(use) == Morph => purpose is { Special: TurnFaceUp, Activating: { } turned }
+                && turned.Card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Any(x => CardDefinition.Normalize(x.Keyword) is Morph or "Megamorph"),
             "PayKeywordCost" => purpose?.Special is { } special && special == KeywordPaid(use),
             // "To turn creatures face up": the permanent turned up fits.
             TurnFaceUp => purpose is { Special: TurnFaceUp, Activating: { } turning }

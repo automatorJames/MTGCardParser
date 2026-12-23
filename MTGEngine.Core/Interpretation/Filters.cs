@@ -339,7 +339,7 @@ public static class Filters
             _ => spell.WasCastWith("From" + from),
         };
 
-    public static readonly ImmutableHashSet<string> Designations = ["Haunted", "RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Goaded", "Solved", "Warped", "Plotted"];
+    public static readonly ImmutableHashSet<string> Designations = ["Haunted", "RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "Manifested", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Goaded", "Solved", "Warped", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -356,6 +356,7 @@ public static class Filters
             "Fortified" => Attached(x => x.Card.IsFortification),
             "Enchanted" => Attached(x => x.Card.IsAura),
             "FaceDown" => obj.FaceDown,
+            "Manifested" => obj.Chosen("Manifested") is not null,
             "FaceUp" => !obj.FaceDown,
             // "If this spell was bargained": the cast recorded the sacrifice.
             "Bargained" => obj.WasCastWith("Bargained"),
@@ -736,11 +737,11 @@ public static class Filters
         switch (predicate)
         {
             // "A spell with {x} in its mana cost".
-            case ManaCostHas { Symbol: "{x}" }:
-                return obj.Card.ManaCost is { X: > 0 };
+            case ManaCostHas { Symbol: "{x}" } has:
+                return obj.Card.ManaCost is { X: > 0 } != has.Negated;
             // "A spell with {h} in its mana cost": a phyrexian mana symbol.
-            case ManaCostHas { Symbol: "{h}" }:
-                return obj.Card.ManaCost is { Phyrexian.Count: > 0 };
+            case ManaCostHas { Symbol: "{h}" } has:
+                return obj.Card.ManaCost is { Phyrexian.Count: > 0 } != has.Negated;
             // "A creature spell that has an adventure": a feature of the card, not a keyword.
             case HasKeywords { Keywords: ["Adventure"] } adventure:
                 return (obj.Card.Layout == CardLayout.Adventure) != adventure.Negated;

@@ -141,10 +141,11 @@ public sealed partial class Lowerer
         Rule<G.NamedThis>((g, ctx) => Q(Distinction.NamedThis, g.Not));
         Rule<G.AnyCard>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With]) with { Kinds = [Kind("card")] }, Other: ctx.TextOf(g)?.StartsWith("another") == true));
-        Rule<G.CastSpellsUse>((g, ctx) => new Playable("Cast", g.Narrowed is null ? LowerAs<Selector>(g.Spells, ctx)
+        Rule<G.CastSpellsUse>((g, ctx) => g.Symbol is { } symbol ? CastUse(g, ctx) is { What: ObjectSelector } use ? use with { What = Narrow((Selector)use.What, Lower(symbol, ctx), ctx, symbol) } : Opaque(typeof(Playable), ctx.TextOf(g), nameof(G.CastSpellsUse)) : CastUse(g, ctx));
+        Playable CastUse(G.CastSpellsUse g, LoweringContext ctx) => new("Cast", g.Narrowed is null ? LowerAs<Selector>(g.Spells, ctx)
             // "An assassin spell or a spell that has freerunning": said of the last of them.
             : LowerAs<Selector>(g.Spells, ctx) is Union { Members: { Count: > 1 } members } either ? either with { Members = [.. members.SkipLast(1), Narrow(members[^1], Lower(g.Narrowed, ctx), ctx, g.Narrowed)] }
-            : Narrow(LowerAs<Selector>(g.Spells, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed)));
+            : Narrow(LowerAs<Selector>(g.Spells, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed));
         Rule<G.HaveDo>((g, ctx) =>
         {
             var previous = ctx.Subject;
