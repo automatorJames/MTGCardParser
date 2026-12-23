@@ -286,6 +286,12 @@ public sealed class MatchPlan
         /// <summary>The length of the flattened regex (see <see cref="BuiltRegex.MinifiedRegex"/>), with escaped spaces plain.</summary>
         public int UnescapedLength { get; private set; }
 
+        /// <summary><see cref="UnescapedLength"/> as it really is, where the largest grammars' patterns are too long for an int and wrap around.</summary>
+        public long TrueLength { get; private set; }
+
+        /// <summary><see cref="GroupCount"/> as it really is, likewise.</summary>
+        public long TrueGroupCount { get; private set; }
+
         /// <summary>The length of the flattened regex as its bricks spell it.</summary>
         public int RawLength { get; private set; }
 
@@ -324,6 +330,8 @@ public sealed class MatchPlan
             // orders types for the tokenizer, so it's counted as the inlined pattern would be.
             var renamed = group.FullyQualifiedName.Length - called.RootNode.FullyQualifiedName.Length;
             UnescapedLength += pattern.MinifiedRegexLength + pattern.NamedGroupCount * renamed;
+            TrueLength = checked(TrueLength + pattern.TrueLength + pattern.TrueGroupCount * renamed);
+            TrueGroupCount = checked(TrueGroupCount + pattern.TrueGroupCount);
             RawLength += pattern.RawLength + pattern.NamedGroupCount * renamed;
             GroupCount += pattern.NamedGroupCount;
             TraceText?.Append(pattern.MinifiedRegex.Replace("(?<" + called.RootNode.FullyQualifiedName + "_", "(?<" + group.FullyQualifiedName + "_", StringComparison.Ordinal));
@@ -350,10 +358,14 @@ public sealed class MatchPlan
         {
             base.Append(brick);
             UnescapedLength += BuiltRegex.UnescapedLength(brick.Regex);
+            TrueLength += BuiltRegex.UnescapedLength(brick.Regex);
             RawLength += brick.Regex.Length;
 
             if (brick is RegexBrickGroupOpen)
+            {
                 GroupCount++;
+                TrueGroupCount++;
+            }
 
             TraceText?.Append(brick.Regex.Replace(BuiltRegex.EscapedSpace, " "));
             var frame = _frames.Peek();

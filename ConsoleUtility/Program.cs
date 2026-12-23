@@ -64,6 +64,11 @@ internal class Program
                 LowerStay.Run(_cardDataGetter, args[1], args[2]);
                 break;
 
+            // glyphorder out-dir [every] [policy ...]: every place more than one glyph fits, scored, against the one today's order takes; with policies, the corpus also read and lowered by each.
+            case "glyphorder":
+                GlyphOrder.Run(_cardDataGetter, args[1], int.TryParse(args.ElementAtOrDefault(2), out var orderEvery) ? orderEvery : 1, args.Skip(3).ToArray());
+                break;
+
             // lowertext "text" [types]: one line of card text lowered to the rules IR, as indented JSON.
             case "lowertext":
                 Lower.RunText(args[1], args.ElementAtOrDefault(2));

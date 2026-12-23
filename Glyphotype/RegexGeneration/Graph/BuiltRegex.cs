@@ -94,6 +94,12 @@ public class BuiltRegex
     /// <summary>The length of <see cref="MinifiedRegex"/>, known without building it - what orders types for the tokenizer, and measures a pattern.</summary>
     public int MinifiedRegexLength { get; }
 
+    /// <summary><see cref="MinifiedRegexLength"/> without its limit: that one wraps around, to a negative number even, past two billion characters. Only measured, so far: the tokenizer's order still goes by the other.</summary>
+    internal long TrueLength { get; }
+
+    /// <summary><see cref="NamedGroupCount"/>, likewise.</summary>
+    internal long TrueGroupCount { get; }
+
     /// <summary>The length of the pattern as its bricks spell it (escaped spaces and all) - what decides whether a group of this type is called rather than inlined (see <see cref="Matching.MatchPlan.CallThreshold"/>).</summary>
     internal int RawLength { get; }
 
@@ -158,6 +164,8 @@ public class BuiltRegex
         collector.Complete();
         Plan = collector.Plan;
         MinifiedRegexLength = collector.UnescapedLength;
+        TrueLength = collector.TrueLength;
+        TrueGroupCount = collector.TrueGroupCount;
         RawLength = collector.RawLength;
         LastContentRegex = collector.LastContent;
         NamedGroupCount = collector.GroupCount;

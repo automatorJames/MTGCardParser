@@ -120,6 +120,10 @@ public sealed class GlyphGrammar
             .OrderBy(x => x.Name)
             .ToList();
 
+    /// <summary>From here on, tokenizes by comparing the types that fit a place rather than taking the first (null: the first again). For measuring what that would read and cost.</summary>
+    internal void ChooseBy(FitChooser chooser) =>
+        Tokenizer = new(TopLevelTypes.ToList(), DependentTypes.ToList(), chooser);
+
     void Build()
     {
         // 1) Discover every Glyph type: the given types plus everything only reachable by walking property nibs

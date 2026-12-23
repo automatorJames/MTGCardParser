@@ -6,6 +6,7 @@ public class Tokenizer
 {
     private readonly List<Type> _orderedTopLevelTypes;
     private readonly List<Type> _dependentTypes;
+    readonly FitChooser _chooser;
 
     /// <summary>The types one <see cref="Tokenize"/> call tries, as their graphs in the order tried.</summary>
     sealed record CandidateSet(RegexGraph[] Graphs);
@@ -19,7 +20,14 @@ public class Tokenizer
     readonly ConcurrentDictionary<(Type ScopeToType, bool IncludeDependentTypes), CandidateSet> _candidateSets = new();
 
     public Tokenizer(List<Type> orderedTopLevelTypes, List<Type> dependentTypes)
+        : this(orderedTopLevelTypes, dependentTypes, null)
     {
+    }
+
+    /// <param name="chooser">Picks among all the types that fit a place, where null takes the first that does.</param>
+    internal Tokenizer(List<Type> orderedTopLevelTypes, List<Type> dependentTypes, FitChooser chooser)
+    {
+        _chooser = chooser;
         _orderedTopLevelTypes = orderedTopLevelTypes;
         _dependentTypes = dependentTypes;
     }
@@ -80,7 +88,12 @@ public class Tokenizer
             if (!requireWholeClauses || atClauseStart)
                 TokenizationTrace.NoteAttempt(sourceText, currentIndex, endIndex, clauseEndIndex, requireWholeClauses, scopeToType, includeDependentTypes);
 
-            foreach (var rootNode in candidates.Graphs)
+            var graphs = candidates.Graphs;
+
+            if (_chooser is not null)
+                graphs = requireWholeClauses && !atClauseStart ? [] : ChosenGraph(graphs, sourceText, currentIndex, endIndex, clauseEndIndex, requireWholeClauses);
+
+            foreach (var rootNode in graphs)
             {
                 // Can't match here at all, so skip it without paying for a regex call (see StartCharSet).
                 if (!rootNode.StartChars.CanStartWith(sourceText[currentIndex]))
@@ -260,7 +273,10 @@ public class Tokenizer
 
         TokenizationTrace.NoteAttempt(sourceText, 0, endIndex, FindClauseEnd(sourceText, 0, endIndex), requireWholeClauses: false, scopeToType, includeDependentTypes);
 
-        foreach (var rootNode in candidates.Graphs)
+        var graphs = _chooser is null ? candidates.Graphs
+            : ChosenGraph(candidates.Graphs, sourceText, 0, endIndex, FindClauseEnd(sourceText, 0, endIndex), requireWholeClauses: false);
+
+        foreach (var rootNode in graphs)
         {
             if (!rootNode.StartChars.CanStartWith(sourceText[0]))
                 continue;
@@ -271,6 +287,44 @@ public class Tokenizer
 
         return null;
     }
+
+    /// <summary>The one graph the chooser takes of those that fit at <paramref name="index"/>, or none. It is matched again by the caller.</summary>
+    RegexGraph[] ChosenGraph(RegexGraph[] graphs, string sourceText, int index, int endIndex, int clauseEndIndex, bool requireWholeClauses)
+    {
+        var fits = FitsAt(graphs, sourceText, index, endIndex, clauseEndIndex, requireWholeClauses, _chooser);
+        return fits.Count == 0 ? [] : [fits.Count == 1 ? fits[0].Graph : _chooser.Choose(fits).Graph];
+    }
+
+    /// <summary>
+    /// Every one of <paramref name="graphs"/> that fits at <paramref name="index"/>, in the order given, each with the match the
+    /// tokenizer would take from it (its shortest number of clauses). With <paramref name="tiers"/>, the first tier with any fit is the last looked at.
+    /// </summary>
+    internal List<Fit> FitsAt(IReadOnlyList<RegexGraph> graphs, string sourceText, int index, int endIndex, int clauseEndIndex, bool requireWholeClauses, FitChooser tiers = null)
+    {
+        var fits = new List<Fit>();
+
+        foreach (var graph in graphs)
+        {
+            if (!graph.StartChars.CanStartWith(sourceText[index]))
+                continue;
+
+            if (tiers is not null && fits.Count > 0 && tiers.TierOf(graph.RootGlyphType) != tiers.TierOf(fits[0].Graph.RootGlyphType))
+                break;
+
+            foreach (var candidateEnd in GetCandidateEnds(sourceText, index, endIndex, clauseEndIndex, requireWholeClauses, graph.SpansClauses))
+                if (graph.TryMatch(sourceText, index, candidateEnd, out var glyph, requireWholeClauses, tokenizer: this))
+                {
+                    fits.Add(new(graph, glyph));
+                    break;
+                }
+        }
+
+        return fits;
+    }
+
+    /// <summary><see cref="FitsAt"/> for a slot's whole text, among the types <see cref="ResolveDynamic"/> would try, or a line's place (no <paramref name="scopeToType"/>, <paramref name="includeDependentTypes"/> false).</summary>
+    internal List<Fit> FitsAt(string sourceText, int index, Type scopeToType, bool includeDependentTypes) =>
+        FitsAt(GetCandidateSet(scopeToType, includeDependentTypes).Graphs, sourceText, index, sourceText.Length, FindClauseEnd(sourceText, index, sourceText.Length), requireWholeClauses: true);
 
     /// <summary>The top-level types, the dependent ones, and then the top-level ones that are a last resort (<see cref="TokenizationOrderAttribute.LastResort"/>).</summary>
     internal static IEnumerable<Type> InOrder(IReadOnlyList<Type> topLevel, IReadOnlyList<Type> dependent) =>
