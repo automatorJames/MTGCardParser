@@ -536,7 +536,7 @@ public sealed class CorpusLowering
             if ((Quoted.Read(plain, InWords)
                 ?? OneAtATime.In(plain).Select(part => InWords(part) ?? Quoted.Read(part, InWords)).FirstOrDefault(x => x is not null)
                 ?? Coordinated.Read(plain, ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList(), part => InWords(part) ?? Quoted.Read(part, InWords))) is { } together)
-                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, together, [], []), origins);
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, TokensOfCards.Costed(together, line.SourceText.FormattedText), [], []), origins);
         }
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).
         var marked = fromReminders.Count > 0 || line.SourceText.FormattedText?.Contains('(') == true ? fromReminders : null;

@@ -46,6 +46,8 @@ public static class OneAtATime
         (Of(@"\bthe next (\w+) card you play this turn can be played as though\b"), "the next $1 spell you cast this turn can be cast as though"),
         (Of(@"^(the first [\w ]+ you cast each turn) (costs [^.]+? less to cast) and can be cast as though it had flash\."), "$1 $2. you may cast $1 as though it had flash."),
         (Of(@"^(spend only \w+) and/or (\w+ mana on x)\."), "$1 and $2."),
+        // What else must be done to pay is no saying of the card's.
+        (Of(@"\bcost an additional ""(sacrifice an? \w+)"" to\b"), "cost an additional $1 to"),
         // One more change to its size is a change of its own.
         (Of(@"\b(gets?) an additional (?=[+-])"), "$1 "),
         (Of(@"\b([^.,;:""]+ spells?(?: you cast)?(?: each turn)?) can be cast as though (it|they) had flash\b"), "you may cast $1 as though $2 had flash"),
@@ -56,7 +58,8 @@ public static class OneAtATime
     /// <summary>What to read in place of <paramref name="text"/>, the likeliest first.</summary>
     public static IEnumerable<string> In(string text)
     {
-        var known = text;
+        // "Create a black lotus token. (it's a {0} artifact with …)"
+        var known = TokensOfCards.Described(text) ?? text;
         foreach (var (said, other) in _phrases)
             known = said.Replace(known, other);
         if (known != text)

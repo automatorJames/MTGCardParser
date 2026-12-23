@@ -559,4 +559,33 @@ public sealed class HadOfOthersTests
         Settle(game);
         Assert.Equal((1, Zone.Hand), (cards.Count(x => Where(game, x) == Zone.Battlefield), Where(game, cards[3])));
     }
+
+    /// <summary>"Create a black lotus token. (It's a {0} artifact with …)", "create a spellgorger weird token. (it's a {2}{r} 2/2 weird creature with …)": what is in parentheses is what is made.</summary>
+    [Fact]
+    public void Tokens_called_by_a_cards_name()
+    {
+        var game = Start();
+        var arzakon = Put(game, Cards.Named("Arzakon"), 0);
+        game.Emit(new CountersChanged(arzakon, "loyalty", 4));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == arzakon && x.Text.Contains('3') && !x.Text.Contains("damage")), P0);
+        Settle(game);
+        var lotus = Assert.Single(game.State.Battlefield, x => x.IsToken);
+        Assert.Equal((0, true), (lotus.ManaValue, Of(game, lotus.Id).Colors.IsEmpty));
+
+        game = Start();
+        var saga = Put(game, Cards.Named("Ral and the Implicit Maze"), 0);
+        Settle(game);
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            game.Emit(new CountersChanged(saga, "lore", 1));
+            Settle(game);
+        }
+        var weird = Assert.Single(game.State.Battlefield, x => x.IsToken);
+        Assert.Equal((3, (2, 2)), (weird.ManaValue, Size(game, weird.Id)));
+        Cast(game, "Divination");
+        Assert.Equal((3, 3), Size(game, weird.Id));
+        Put(game, Creature("Bear", "{1}"), 0);
+        Assert.Equal((3, 3), Size(game, weird.Id));
+    }
 }

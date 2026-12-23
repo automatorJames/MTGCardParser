@@ -203,6 +203,23 @@ public sealed partial class Lowerer
                 g.Period is null ? null : DurationOf(Lower(g.Period, ctx)),
                 g.ExtraCost?.GetResolvedValue() is G.PayMoreToCast more ? new PayMana(more.Cost.Items.Select(SymbolText).ToList()) : null,
                 ExtraCost: g.ExtraCost?.GetResolvedValue() is G.PaidAsWellToCast also ? CostOf(Lower(also.Cost, ctx), also.Cost, ctx) : null));
+        // "During target player's next turn, creatures that player controls attack you if able."
+        Rule<G.AttackDuringNextTurn>((g, ctx) =>
+            new Lasting(
+                new MustCombat(
+                    new ObjectSelector(Quantifier.All, new ObjectFilter([Kind(G.CardType.Creature)], Controller: new Controlled(new PlayerSelector(g.Whose == G.TargetPlayersTurn.Opponent ? PlayerKind.TargetOpponent : PlayerKind.TargetPlayer)))),
+                    [g.It is not null ? "AttackThis" : g.You ? "AttackYou" : "Attack"],
+                    "EachCombat"),
+                new DuringPhase(new PhaseRef("Turn", Whose: new PlayerSelector(PlayerKind.ThatPlayer), Next: true))));
+        // "Spells your opponents cast that target this creature cost an additional 3 life to cast."
+        Rule<G.AbilitiesOfThisLand>((g, ctx) => new ObjectSelector(Quantifier.All, new ObjectFilter([Kind(ObjectKind.Ability)], [Q(AbilityCategory.Mana)], With: [new Related(Relation.AbilityOf, new Self())])));
+        Rule<G.AdditionalCostToDo>((g, ctx) =>
+        {
+            var of = LowerAs<Selector>(g.Of, ctx);
+            var cost = g.Cost.GetResolvedValue() is G.LifeQuantity life ? new PayLife(QuantityOf(life.Quantity)) : CostOf(Lower(g.Cost, ctx), g.Cost, ctx);
+            return cost is PayLife && g.Action == G.CostedAction.Cast ? new AdditionalCost(of, cost)
+                : new StaticAbility(new CostModification(of, null, "More", g.Action.ToString(), g.PerBlackSymbol ? new Special("BlackManaSymbols") : null, ExtraCost: cost));
+        });
         // "Spend only mana produced by basic lands to cast this spell."
         Rule<G.SpendOnlyManaProducedBy>((g, ctx) => new StaticAbility(new SpendOnlyManaFrom(LowerAs<Selector>(g.Sources, ctx))));
         Rule<G.ThenThatPlayerShuffles>((g, ctx) => new Shuffle(new PlayerSelector(PlayerKind.ThatPlayer)));
