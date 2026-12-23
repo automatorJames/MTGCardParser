@@ -16,7 +16,7 @@ public class IsCreatureWithBaseStats : Glyph, IConjoinedPredicate, IPredicate
     [Optional]
     [JoinedBy(Joiner.Space)]
     public CompoundOf<CardType> Types { get; set; }
-    public WithBaseStats Base { get; set; }
+    public OneOf<WithBaseStats, WithStatsEqualTo> Base { get; set; }
     [RegexPattern("in addition to (its|their) other types")]
     public bool InAddition { get; set; }
 }

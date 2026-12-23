@@ -5,8 +5,8 @@
 /// <examplecapture>target player's life total becomes 10</examplecapture>
 public class LifeTotalBecomes : Glyph, IPredicate
 {
-    public override Nib[] Nibs => [Prop(Player), "life total becomes", Prop(NewTotal)];
+    public override Nib[] Nibs => [Prop(Player), Alt("life total becomes", "life total become"), Prop(NewTotal)];
 
     public Owner Player { get; set; }
-    public OneOf<Quantity?, EqualTo, Amount, LifeTotalValue?> NewTotal { get; set; }
+    public OneOf<Quantity?, EqualTo, Amount, LifeTotalValue?, ScaledAmount> NewTotal { get; set; }
 }

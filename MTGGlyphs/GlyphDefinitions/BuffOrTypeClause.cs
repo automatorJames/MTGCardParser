@@ -9,5 +9,7 @@ public class BuffOrTypeClause : GlyphOneOf
     public GainedOrLostBuff GainedOrLostBuff { get; set; }
     public IsOfType IsOfType { get; set; }
     public IsColor IsColor { get; set; }
+
+    public IsntOfKind IsntOfKind { get; set; }
     public IsEveryCreatureType IsEveryCreatureType { get; set; }
 }

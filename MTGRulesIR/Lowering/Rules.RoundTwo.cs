@@ -299,13 +299,11 @@ public sealed partial class Lowerer
             if (baseNode is not null && baseStats is null || other.Count > 0)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.BecomesCreature));
 
-            var keywords = g.With is null ? null : Lower(g.With, ctx) switch
-            {
-                HasKeywords has => has.Keywords.Select(x => new KeywordInstance(x)).ToList(),
-                var node => node is null ? null : [new KeywordInstance(ctx.TextOf(g.With))],
-            };
+            var keywords = OrNull(AbilitiesWith(g.With?.GetResolvedValue(), ctx, other));
+            if (other.Count > 0)
+                return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.BecomesCreature));
 
-            return new Animate(
+            return NoLongerToo(new Animate(
                 ctx.Subject ?? new Self(),
                 stats?.Power,
                 stats?.Toughness,
@@ -315,9 +313,9 @@ public sealed partial class Lowerer
                 baseStats,
                 keywords,
                 g.AllCreatureTypes,
-                g.Still?.Kept.ToString(),
+                (g.Still?.GetResolvedValue() as G.StillOfType)?.Kept.ToString(),
                 g.InAddition,
-                DurationOf(Lower(g.Duration, ctx)));
+                DurationOf(Lower(g.Duration, ctx))), g.Still?.GetResolvedValue(), ctx);
         });
         Rule<G.StillALand>((g, ctx) => new StillOfKind(Terms(g.Kind, ctx)));
         Rule<G.DoesntUntap>((g, ctx) =>

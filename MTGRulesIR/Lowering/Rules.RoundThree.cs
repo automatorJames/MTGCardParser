@@ -120,8 +120,9 @@ public sealed partial class Lowerer
                 nodes.Insert(0, new Term("Legendary", nameof(G.Supertype)));
             return BecomesOf(nodes, g.InAddition, DurationOf(Lower(g.Duration, ctx)), g.Verb.ToString(), ctx, g);
         });
-        Rule<G.BecomesCharacteristic>((g, ctx) =>
-            BecomesOf([Lower(g.Value, ctx)], g.InAddition, DurationOf(Lower(g.Duration, ctx)), g.Verb.ToString(), ctx, g));
+        Rule<G.BecomesCharacteristic>((g, ctx) => g.Value.GetResolvedValue() is G.LostDesignation.Unprepared
+            ? new BecomesAspect(ctx.Subject ?? new Self(), [new Term(nameof(G.PermanentDesignation.Prepared), nameof(G.PermanentDesignation))], Negated: true, Duration: DurationOf(Lower(g.Duration, ctx)), Verb: g.Verb.ToString())
+            : BecomesOf([Lower(g.Value, ctx)], g.InAddition, DurationOf(Lower(g.Duration, ctx)), g.Verb.ToString(), ctx, g));
         Rule<G.PayLifeOrEnergy>((g, ctx) =>
             new PayCost(g.Amount.GetResolvedValue() switch
             {

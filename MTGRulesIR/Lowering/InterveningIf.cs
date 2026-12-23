@@ -19,7 +19,21 @@ public static class InterveningIf
     {
         if (string.IsNullOrEmpty(text) || !_intervening.IsMatch(text.Trim()))
             return abilities;
-        return abilities.Select(Lift).ToList();
+        return abilities.Select(Lift).Select(AsItDied).ToList();
+    }
+
+    /// <summary>"When this creature dies, if it's not a spirit, …": of what it was as it died, and not of the card in the graveyard.</summary>
+    static Ability AsItDied(Ability ability)
+    {
+        if (ability is not TriggeredAbility { Trigger: ObjectEvent { Subject: Self, Events: ["Dies"] }, If: IsKind { Object: Self, Qualified: null, Kinds: [{ Vocabulary: "CreatureType" }] } kind } triggered)
+            return ability;
+        var was = new ObjectIs(kind.Object, kind.Kinds, kind.Negated, "Was");
+        return triggered with { If = was, Effect = triggered.Effect switch
+        {
+            Conditional only when kind.Equals(only.If) => only with { If = was },
+            Sequence { Steps: [Conditional first, ..] } steps when kind.Equals(first.If) => steps with { Steps = [first with { If = was }, .. steps.Steps.Skip(1)] },
+            var other => other,
+        } };
     }
 
     static Ability Lift(Ability ability) => ability switch

@@ -442,14 +442,17 @@ public sealed class EngineRoundTwoHundredFiftyTwoTests
 
         var traits = Traits(game, jace);
         Assert.True(traits.IsCreature);
-        Assert.Contains("Planeswalker", traits.Types);
+        // (By its ruling it is no longer a planeswalker.)
+        Assert.DoesNotContain("Planeswalker", traits.Types);
         Assert.Equal((3, 3), (traits.Power, traits.Toughness));
         Assert.False(Activatable(game, jace));
 
-        // Damage to it is marked and takes loyalty: 2 damage leaves a 1/1 with 2 damage, which dies.
+        // Damage to it is marked and takes no loyalty, as it is no planeswalker: 2 leave it, and 1 more kills it.
         game.DealDamage(null, TargetRef.Of(jace), 2, combat: false);
-        Assert.Equal(1, game.State.Object(jace).CountersOf("loyalty"));
-        Assert.Equal((1, 1), (Traits(game, jace).Power, Traits(game, jace).Toughness));
+        Assert.Equal(3, game.State.Object(jace).CountersOf("loyalty"));
+        game.CheckStateAndTriggers();
+        Assert.Equal(Zone.Battlefield, Where(game, jace));
+        game.DealDamage(null, TargetRef.Of(jace), 1, combat: false);
         game.CheckStateAndTriggers();
         Assert.Equal(Zone.Graveyard, Where(game, jace));
         Assert.Equal(Zone.Battlefield, Where(game, rupture));

@@ -48,6 +48,12 @@ public static class OtherWords
         neutral = Regex.Replace(neutral, @"\bher\b", "it", RegexOptions.IgnoreCase);
         if (tried.Add(neutral))
             yield return neutral;
+        // "As long as …, it's a 0/0 creature and it has flying": "it is a 0/0 creature and has flying", two things said of it.
+        var spelled = Regex.Replace(neutral, @"\bit's (?=an? )", "it is ", RegexOptions.IgnoreCase);
+        spelled = Regex.Replace(spelled, @"\bthey're (?=[\w/]+ )", "they are ", RegexOptions.IgnoreCase);
+        spelled = Regex.Replace(spelled, @"(\bit is an? [^.""]+?) and it (?=has |can't |gets )", "$1 and ", RegexOptions.IgnoreCase);
+        if (tried.Add(spelled))
+            yield return spelled;
         // "E if C" → "if C, E", unless C speaks of what E names.
         var first = Regex.Replace(said, Start + @"(?!if |as long as |when|activate|cast this|at the|you may cast)([^.""():]+?) if ((?![^.""()]*\b(?:it|its|it's|that|those|them|they|he|she|his|her|able)\b)[^.""():]+)(?=[.])", "if $2, $1", RegexOptions.IgnoreCase);
         if (tried.Add(first))

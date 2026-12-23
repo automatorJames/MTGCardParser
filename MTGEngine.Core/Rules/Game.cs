@@ -5938,7 +5938,8 @@ public sealed partial class Game
                 && stackSpell.Targets.Count == 1 && stackSpell.Targets[0] == target;
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch), singleCreatureSpell));
             // "If damage dealt to it would result in all loyalty counters on it being removed, instead all but one of those counters are removed."
-            if (CopiableCard(victim).IsPlaneswalker)
+            // (By what it is now: one that is a creature and no planeswalker for a while loses none, Kaito, Bane of Nightmares.)
+            if (victimTraits.Types.Contains("Planeswalker"))
                 Emit(new CountersChanged(victim.Id, "loyalty", victimTraits.Has("KeepsOneLoyalty") && victim.CountersOf("loyalty") is var held and > 0 && amount >= held ? -(held - 1) : -amount));
             // Damage dealt to a battle removes that many defense counters from it (310.6).
             if (victim.CountersOf("defense") > 0 && Characteristics.Of(State, victim).Types.Contains("Battle"))

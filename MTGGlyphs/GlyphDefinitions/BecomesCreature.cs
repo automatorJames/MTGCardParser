@@ -17,12 +17,12 @@ public class BecomesCreature : Glyph, IPredicate
     public CompoundOf<CreatureType> Subtypes { get; set; }
     public OneOf<AnimatedTypes, WithBaseStats> Types { get; set; }
     [Optional]
-    public WithKeywords With { get; set; }
+    public OneOf<WithKeywords, WithAbilities, AndAbilities> With { get; set; }
     [RegexPattern("(with|and) all creature types")]
     public bool AllCreatureTypes { get; set; }
     [Optional]
-    public StillOfType Still { get; set; }
-    [RegexPattern("in addition to (its|their) other types")]
+    public OneOf<StillOfType, NoLongerOfKind> Still { get; set; }
+    [RegexPattern("in addition to (its|their) other (colors and types|types)")]
     public bool InAddition { get; set; }
     [Optional]
     public EffectDuration Duration { get; set; }

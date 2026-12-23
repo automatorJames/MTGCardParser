@@ -23,7 +23,7 @@ public class TokenDescription : Glyph
     [Optional]
     public TokenName Name { get; set; }
     [Optional]
-    public OneOf<WithKeywords, WithKeywordAbility> With { get; set; }
+    public OneOf<WithKeywords, WithKeywordAbility, WithAbilities> With { get; set; }
     [Optional]
     public TokenName NameAfterKeywords { get; set; }
     [Optional]

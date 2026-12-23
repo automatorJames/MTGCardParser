@@ -315,7 +315,7 @@ public sealed record Characteristics(
             if (change is null)
                 return;
             if (change.Types is { Count: > 0 })
-                types = change.InAddition ? types.Union(change.Types) : change.Types.ToImmutableHashSet();
+                types = change.InAddition || change.Retains ? types.Union(change.Types) : change.Types.ToImmutableHashSet();
             // "Loses all creature types" / "becomes a Human" (Wishful Merfolk): clear old creature types before adding new ones.
             if (change.RemovesCreatureTypes)
             {
@@ -327,7 +327,7 @@ public sealed record Characteristics(
                 subtypes = subtypes.Where(x => !IsLandType(x)).ToImmutableHashSet();
             if (change.Subtypes is { Count: > 0 })
             {
-                if (change.InAddition)
+                if (change.InAddition || change.Retains)
                     subtypes = subtypes.Union(change.Subtypes);
                 else if (change.Subtypes.All(IsLandType) && types.Contains("Land"))
                 {
@@ -452,7 +452,8 @@ public sealed record Characteristics(
             };
             if (stats is not null)
             {
-                var snap = EffectContext.Snapshot(state, source.Controller, source.Id);
+                // ("The number of loyalty counters on it": on the object given the stats, Spark Rupture.)
+                var snap = EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = obj.Id == source.Id ? null : TargetRef.Of(obj.Id) };
                 // "Each noncreature artifact … becomes an artifact creature with power and toughness each equal to its mana value":
                 // "its" in a static's stats is each object it speaks of, its mana value read from the card (no layer changes it).
                 // ("Each noncreature artifact is …, equal to its mana value": "its" bound to the static's own objects, March of the Machines.)
@@ -609,7 +610,16 @@ public sealed record Characteristics(
                     break;
                 case Animate animate:
                     foreach (var keyword in animate.Keywords ?? [])
+                    {
                         keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                        // "Is a vehicle artifact with crew 5", "a 7/7 giant creature with ward {3}": what the keyword does comes with it.
+                        if (keyword is { Keyword: "Crew", Amount: not null } or { Keyword: "Ward" or "Equip", Cost: not null })
+                            abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([keyword])], false).Skip(1));
+                        else if (obj.Zone == Zone.Battlefield)
+                            abilities.AddRange(Game.GrantedAbilities(keyword));
+                    }
+                    if (animate.Keywords is { Count: > 0 })
+                        lost = false;
                     // "Is every creature type": what changeling says.
                     if (animate.AllCreatureTypes)
                         keywords.Add("Changeling");
@@ -1146,7 +1156,7 @@ public sealed record Characteristics(
         {
             null => true,
             PlayerSelector { Kind: PlayerKind.You } => state.ActivePlayer == source.Controller,
-            PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => state.ActivePlayer != source.Controller,
+            PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachOtherPlayer } => state.ActivePlayer != source.Controller,
             _ => true,
         };
         return whose && phase.Phase switch
@@ -1655,7 +1665,7 @@ public sealed record Characteristics(
 
 /// <summary>A change to an object's card types, subtypes and colors: added to what it has, or instead of it.</summary>
 public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
-    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false, bool RemovesLandTypes = false)
+    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false, bool RemovesLandTypes = false, bool Retains = false)
 {
     /// <summary>The aspect "the second chosen type", of two land types chosen.</summary>
     public const string SecondChosenType = "SecondChosenType";
@@ -1774,6 +1784,10 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
         // "Is a colorless forest land", "becomes a colorless 2/2 creature": colorless sets its colors to none.
         if (colors is not { Count: > 0 } && animate.Colors?.Any(x => string.Equals(x, "Colorless", StringComparison.OrdinalIgnoreCase)) == true)
             colors = [];
-        return new TypeChange(types, animate.Subtypes?.ToImmutableList(), colors is { Count: > 0 } || colors is [] && !keep ? colors : null, keep);
+        // "Becomes an artifact creature", "is a 5/5 golem artifact creature": it keeps the card types and subtypes it had (205.1b), but for its
+        // creature types where it is given others; its colors are only those said.
+        var artifactCreature = !keep && types.Contains("Artifact") && types.Contains("Creature");
+        return new TypeChange(types, animate.Subtypes?.ToImmutableList(), colors is { Count: > 0 } || colors is [] && !keep ? colors : null, keep,
+            RemovesCreatureTypes: artifactCreature && animate.Subtypes is { Count: > 0 }, Retains: artifactCreature);
     }
 }

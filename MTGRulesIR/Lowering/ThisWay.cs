@@ -16,7 +16,7 @@ public static class ThisWay
     {
         abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
-            Sequence sequence => ExiledBefore(sequence, ability),
+            Sequence sequence => WhileFaceDown(ExiledBefore(sequence, ability), ability),
             StaticAbility { Effect: Sequence said } standing => standing with { Effect = OfThoseNamed(said) },
             // "If you cast a spell this way, you may spend mana as though it were mana of any type to cast it": a permission there from
             // the start, and not something asked once as the ability resolves, when nothing has been cast yet.
@@ -84,6 +84,28 @@ public static class ThisWay
             ? (Effect)SelfReferenceRepair.Rewrite(step, node => node is Related { Relation: Relation.AbilityOf, To: Reference { Binding: { } of } } whose && named.TryGetValue(of, out var those)
                 ? whose with { To = those with { Binding = null } } : node)
             : step).ToList() };
+    }
+
+    /// <summary>
+    /// "Turn target creature face down. It's a 2/2 cyberman artifact creature", "put them onto the battlefield face down. They're 2/2 …": what
+    /// they are face down, and not once they're turned face up.
+    /// </summary>
+    static Sequence WhileFaceDown(Sequence said, Ability ability)
+    {
+        var turned = said.Steps.ToList().FindIndex(x => x is TurnFace { Direction: "FaceDown" } || x is ChangeZone { To.Zone: "Battlefield", States: { } states } && states.Contains("FaceDown"));
+        if (turned < 0 || turned + 1 >= said.Steps.Count || said.Steps[turned + 1] is not Animate { Duration: null, Objects: Reference them } shown)
+            return said;
+        var steps = said.Steps.ToList();
+        // "Put all creature cards milled this way onto the battlefield face down. They're …": those cards, by a name of their own.
+        if (them.Binding is null && steps[turned] is ChangeZone { Objects: ObjectSelector { Binding: null } moved } move)
+        {
+            var used = NodeWalker.Nodes(ability).Select(x => x switch { ObjectSelector selector => selector.Binding, PlayerSelector player => player.Binding, _ => null }).ToHashSet();
+            var name = Enumerable.Range(1, 99).Select(x => $"#{x}").First(x => !used.Contains(x));
+            steps[turned] = move with { Objects = moved with { Binding = name } };
+            them = them with { Binding = name };
+        }
+        steps[turned + 1] = shown with { Objects = them, Duration = new While(new ObjectIs(them with { Text = "it" }, [new Term("FaceDown", nameof(G.PermanentDesignation))], Tense: "Is")) };
+        return said with { Steps = steps };
     }
 
     static Ability Unlabeled(Ability ability) => ability switch

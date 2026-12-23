@@ -11,6 +11,8 @@ public class Subject : GlyphOneOf
     public TargetsController TargetsController { get; set; }
     public RoleOfTarget RoleOfTarget { get; set; }
     public TargetSpellOrPermanent TargetSpellOrPermanent { get; set; }
+    public TargetSpell TargetSpell { get; set; }
+
     public TargetCardInZone TargetCardInZone { get; set; }
     public ObjectAndOthers ObjectAndOthers { get; set; }
     public PermanentPair PermanentPair { get; set; }
