@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Ronin, Shadow Stalker, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Ronin, Shadow Stalker</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class RoninShadowStalkerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["{t}, sacrifice an equipment attached to ronin: target creature gets -4/-4 until end of turn"];

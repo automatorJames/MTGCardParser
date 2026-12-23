@@ -9,5 +9,5 @@ public class TotalOf : Glyph
     public override Nib[] Nibs => ["the total", Prop(Characteristic), "of", Opt("other"), Prop(Group)];
 
     public Characteristic Characteristic { get; set; }
-    public OneOf<Permanents, HandledObject, ThatCardPhrase, ThatCard, CardsInZone> Group { get; set; }
+    public OneOf<Permanents, HandledObject, ThatCardPhrase, ThatCard, CardsInZone, OwnedCardsInZones, AllAffectedThisWay> Group { get; set; }
 }

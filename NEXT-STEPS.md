@@ -53,10 +53,9 @@ So most of the tail looks readable. How much is worth reading is a question of y
 - Unmarked top-level glyphs are tried longest regex first. A new alternative lengthens every glyph that contains it, which can
   reorder glyphs that have nothing to do with it. The seven extensions together changed five other cards and broke three
   (Hornet Cannon, Rekindling Phoenix, Kaito, Dancing Shadow); the parts tried on their own didn't break the two cards retested.
-- The 2,262 top-level literals share `[TokenizationOrder(-1)]` with 17 general frames (`TriggeredAbility`, `ConditionalEffect`, `WhereXIs` …), and
-  ties go by name, so a literal can beat the frame that would have read the line. Removing the literals freed 12 more lines
-  and lost 7 that depend on one.
-- Groups with negative orders aren't sorted among themselves.
+- Done since: the 2,262 top-level literals have a tier of their own, `[TokenizationOrder(-9)]`, after the 17 general frames at -1
+  (`TriggeredAbility`, `ConditionalEffect`, `WhereXIs` …) that they used to beat by name, and the negative tiers are sorted: -1 first, then -2.
+  `CreateToken` is marked to go before "X and Y", which is what had broken Hornet Cannon, Rekindling Phoenix and Kaito.
 
 ## The order, and why
 

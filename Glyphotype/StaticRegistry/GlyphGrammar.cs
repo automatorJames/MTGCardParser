@@ -211,6 +211,8 @@ public sealed class GlyphGrammar
             .SelectMany(x => x.Value)
             .Concat(orderedTypes
                 .Where(x => x.Key < 0)
+                // Nearest to zero first: -1 is tried after everything unmarked, -2 after that, and so on.
+                .OrderByDescending(x => x.Key)
                 .SelectMany(x => x.Value))
             .Distinct()
             .ToList();

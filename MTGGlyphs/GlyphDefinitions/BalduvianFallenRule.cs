@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Balduvian Fallen, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Balduvian Fallen</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class BalduvianFallenRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever this creature's cumulative upkeep is paid, it gets +1/+0 until end of turn for each {b} or {r} spent this way"];

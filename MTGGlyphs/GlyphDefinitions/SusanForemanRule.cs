@@ -3,7 +3,7 @@
 /// <summary>Card-specific rules text of Susan Foreman, held as one literal for the game engine until the grammar models it (its IR is a line override).</summary>
 /// <exampledoc>Susan Foreman</exampledoc>
 /// <examplecapture>if you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk</examplecapture>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class SusanForemanRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk"];

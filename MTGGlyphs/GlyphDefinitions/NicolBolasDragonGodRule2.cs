@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Nicol Bolas, Dragon-God, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Nicol Bolas, Dragon-God</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class NicolBolasDragonGodRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each opponent exiles a card from their hand or a permanent they control"];

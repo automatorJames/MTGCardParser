@@ -303,6 +303,8 @@ public sealed class CorpusLowering
         abilities = CopyExceptions.Restore(abilities, line.SourceText.FormattedText);
         // "Equipped creature has …, is …, and can't …" (SharedHost).
         abilities = SharedHost.Restore(abilities, line.SourceText.FormattedText);
+        // "It gets +3/+1 instead as long as …": the first of the two only while that isn't so (InsteadWhile).
+        abilities = InsteadWhile.Restore(abilities);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the
         // sentences after it, which would come first in the ability otherwise ("draw a card, then discard a card. That player loses …").
         abilities = SelfReferenceRepair.GrantedTail(QuotedSteps.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);

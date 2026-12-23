@@ -8,6 +8,6 @@ public class NumberOfTimes : Glyph
 {
     public override Nib[] Nibs => ["the number of times", Prop(Object), Prop(Event)];
 
-    public OneOf<ThisObject, It, ThatStackObject> Object { get; set; }
+    public OneOf<ThisObject, It, ThatStackObject, PersonalPronoun, ShortNameObject> Object { get; set; }
     public ObjectHistoryEvent Event { get; set; }
 }

@@ -14,6 +14,8 @@ public class Amount : GlyphOneOf
     public AmountThisWay ThisWay { get; set; }
     public ExcessDamageAmount ExcessDamage { get; set; }
     public DevotionTo Devotion { get; set; }
+
+    public YourSpeed Speed { get; set; }
     public GreatestAmong Greatest { get; set; }
     public LargestSharedTypeCount LargestSharedType { get; set; }
     public TotalOf Total { get; set; }

@@ -93,7 +93,7 @@ for (doc, text), out in zip(docs, open(jsonl, encoding="utf-8")):
             f"/// <summary>Card-specific rules text of {esc(doc)}, held as one literal for the game engine until the grammar models it (its IR is a line override).</summary>\n"
             f"/// <exampledoc>{esc(doc)}</exampledoc>\n"
             f"/// <examplecapture>{capture}</examplecapture>\n"
-            "[TokenizationOrder(-1)]\n"
+            "[TokenizationOrder(-9)]\n"
             f"public class {name} : Glyph, ICardSpecific\n"
             "{\n"
             f"    public override Nib[] Nibs => [{body}];\n"

@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Desperate Gambit, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Desperate Gambit</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class DesperateGambitRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["choose a source you control and flip a coin"];

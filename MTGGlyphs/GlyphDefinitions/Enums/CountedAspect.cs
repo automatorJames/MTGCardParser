@@ -24,5 +24,10 @@ public enum CountedAspect
 
     // "the number of different powers among creatures you control".
     [RegexPattern("different powers")]
-    Powers
+    Powers,
+    [RegexPattern("planeswalker types?")]
+    PlaneswalkerTypes,
+    // "the number of different kinds of counters among permanents you control".
+    [RegexPattern("different kinds of counters")]
+    CounterKinds
 }

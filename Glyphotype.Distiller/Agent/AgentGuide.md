@@ -218,7 +218,7 @@ floor"). `public override Joiner Joiner => Joiner.None;` joins nibs with nothing
 | Attribute | Effect |
 |---|---|
 | `[Dependent]` | only matched inside another glyph, never on its own |
-| `[TokenizationOrder(n)]` | changes which glyph is tried first: n ≥ 0 goes before glyphs without one (lowest first), n < 0 goes after all of them |
+| `[TokenizationOrder(n)]` | changes which glyph is tried first: n ≥ 0 goes before glyphs without one (lowest first), n < 0 goes after all of them (-1 first, then -2) |
 
 Without an order, glyphs with longer patterns are tried first, and the first glyph to match a clause wins it.
 

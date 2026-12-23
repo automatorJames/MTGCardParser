@@ -6,7 +6,7 @@
 [Dependent]
 public class ControlsAPermanent : Glyph
 {
-    public override Nib[] Nibs => ["controls", Prop(Permanent)];
+    public override Nib[] Nibs => [Pattern("controls?"), Prop(Permanent)];
 
     public IndefinitePermanent Permanent { get; set; }
 }

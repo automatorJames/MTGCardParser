@@ -169,7 +169,6 @@ public sealed partial class Lowerer
         });
 
         // Quantities.
-        Rule<G.AmountThisWay>((g, ctx) => new AmountThisWay(g.Kind.ToString()));
         Rule<G.BasicLandTypesAmong>((g, ctx) => new DistinctCount(nameof(G.CountedAspect.BasicLandTypes), LowerAs<Selector>(g.Lands, ctx)));
         Rule<G.ScaledAmountExact>((g, ctx) => new Scaled(LowerAs<Quantity>(g.Base, ctx), g.Factor.ToString()));
 

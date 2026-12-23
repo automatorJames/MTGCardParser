@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Menacing Ogre, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Menacing Ogre</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class MenacingOgreRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["then those numbers are revealed"];

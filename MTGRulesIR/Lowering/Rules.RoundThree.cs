@@ -7,7 +7,7 @@ public sealed partial class Lowerer
     {
         // Glue and frames.
         Rule<G.ActionAndSubjectDoes>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
-        Rule<G.EffectForEach>((g, ctx) => WithSubject(ctx, g.Subject, () => new ForEachOf(LowerAs<Effect>(g.Effect, ctx), LowerAs<Quantity>(g.PerEach, ctx))));
+        Rule<G.EffectForEach>((g, ctx) => WithSubject(ctx, g.Subject, () => TimesOf(LowerAs<Effect>(g.Effect, ctx), LowerAs<Quantity>(g.PerEach, ctx))));
         Rule<G.ForEachLeading>((g, ctx) => new ForEachOf(LowerAs<Effect>(g.Effect, ctx), LowerAs<Quantity>(g.Multiplier, ctx)));
         Rule<G.Otherwise>((g, ctx) => WithSubject(ctx, g.Subject, () => new Otherwise(LowerAs<Effect>(g.Predicate, ctx))));
         Rule<G.PredicateInstead>((g, ctx) => new Instead(LowerAs<Effect>(g.Predicate, ctx)));

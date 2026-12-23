@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Primitive Justice, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Primitive Justice</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class PrimitiveJusticeRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["for each additional {1}{r} you paid, destroy another target artifact"];

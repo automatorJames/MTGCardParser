@@ -521,5 +521,7 @@ public enum CounterType
 
     Refine,
 
-    Invasion
+    Invasion,
+
+    Ingredient
 }

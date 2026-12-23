@@ -45,7 +45,7 @@ def split_frame(text):
     return None
 def whole(c):
     name=name_for(c,"Rule")
-    return name,f"{doc(c['card'],c['text'],'Rule')}\n[TokenizationOrder(-1)]\npublic class {name} : Glyph, ICardSpecific\n{{\n    public override Nib[] Nibs => {nibs_for([c['text']])};\n}}\n"
+    return name,f"{doc(c['card'],c['text'],'Rule')}\n[TokenizationOrder(-9)]\npublic class {name} : Glyph, ICardSpecific\n{{\n    public override Nib[] Nibs => {nibs_for([c['text']])};\n}}\n"
 def effect(c,rest):
     name=name_for(c,"Effect")
     return name,f"{doc(c['card'],rest,'Effect')}\n[Dependent]\npublic class {name} : Glyph, ICardSpecific\n{{\n    public override Nib[] Nibs => {nibs_for([rest])};\n}}\n"

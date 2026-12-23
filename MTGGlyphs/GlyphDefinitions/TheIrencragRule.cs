@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of The Irencrag, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>The Irencrag</exampledoc>
-[TokenizationOrder(-1)]
+[TokenizationOrder(-9)]
 public class TheIrencragRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you do, it gains equip {3} and \"equipped creature gets +3/+3\" and loses all other abilities"];
