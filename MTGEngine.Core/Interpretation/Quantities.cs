@@ -1386,7 +1386,8 @@ public static class Conditions
                 return Resolver.Targets(putWith.Object, ctx).Any(x => x.IsObject && ctx.Source is { } putter && state.Object(x.Object.Value)?.Chosen(GameObject.PutWithThis) == putter.Value.ToString()) != putWith.Negated;
             case ObjectIs aspect:
             {
-                var objects = Resolver.Objects(aspect.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                // (A token that was attacking, Zurgo Stormrender, is gone: as it last was.)
+                var objects = Resolver.Objects(aspect.Object, ctx).Select(x => state.Object(x) ?? (aspect.Tense == "Was" ? state.LastKnownOf(x) : null)).Where(x => x is not null).ToList();
                 // "When this creature dies, if it isn't a token, …" of a token that died: it is gone as only a token goes, so a token it was.
                 if (objects.Count == 0 && aspect is { Object: Self or Reference { Text: "it was" }, Aspects: [{ Value: "Token" }] })
                     return !aspect.Negated;
@@ -1622,6 +1623,22 @@ public static class Conditions
             }
             // "If you didn't put a card into your hand this way, draw a card" (Inscribed Tablet): whether a card went to its owner's
             // hand from the library since this ability or spell began resolving, not whether an optional step was taken.
+            // "Draw a card if you control …. If you don't draw a card this way, …" (Trade Route Envoy), "if you didn't put the revealed card onto the
+            // battlefield this way" (Break Out): likewise.
+            case Did { Effect: MTGRulesIR.Model.Draw } when ctx.Game is { } drew:
+            {
+                for (var i = drew.Log.Count - 1; i >= 0 && drew.Log[i] is not ResolutionBegan; i--)
+                    if (drew.Log[i] is Drew { Player: var drawer } && drawer == ctx.Controller)
+                        return true;
+                return false;
+            }
+            case Did { Effect: ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector { Quantifier: Quantifier.Those } } } when ctx.Game is { } putDown:
+            {
+                for (var i = putDown.Log.Count - 1; i >= 0 && putDown.Log[i] is not ResolutionBegan; i--)
+                    if (putDown.Log[i] is ZoneMoved { To: Zone.Battlefield })
+                        return true;
+                return false;
+            }
             case Did { Effect: ChangeZone { To.Zone: nameof(Zone.Hand) } } when ctx.Game is { } movedInto:
             {
                 var log = movedInto.Log;

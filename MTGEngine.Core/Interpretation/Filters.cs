@@ -941,7 +941,10 @@ public static class Filters
             // "A creature dealt damage by this creature this turn".
             case Related { Relation: Relation.DealtDamageBy } dealtBy:
             {
-                var dealers = dealtBy.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(dealtBy.To, ctx) : [];
+                var dealers = dealtBy.To is Self ? (source is { } own ? [own] : [])
+                    // "A creature dealt damage by equipped creature this turn" (Scythe of the Wretched), asked where only the Equipment is known.
+                    : dealtBy.To is ObjectSelector { Quantifier: Quantifier.Attached } && source is { } worn ? (state.Object(worn)?.AttachedTo is { } bearer ? [bearer] : [])
+                    : ctx is not null ? Resolver.Objects(dealtBy.To, ctx) : [];
                 return state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id && x.Source is { } dealer && dealers.Contains(dealer));
             }
             // (How the target is asked for, not what it is: Game.ChooseTargets.)

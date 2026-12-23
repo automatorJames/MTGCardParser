@@ -429,6 +429,8 @@ public sealed class CorpusLowering
         abilities = NeverUntaps.Restore(abilities, line.SourceText.FormattedText);
         // "Search for up to X …, where X is the number of lands you control, put them …": the cards found (OnlyMentioned).
         abilities = OnlyMentioned.Restore(abilities, line.SourceText.FormattedText);
+        // "Each player chooses six lands they control. Destroy all other permanents": than those chosen (OthersThanTheChosen).
+        abilities = OthersThanTheChosen.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
@@ -449,6 +451,10 @@ public sealed class CorpusLowering
             abilities = NewTargets.Restore(abilities);
         // Whom an attack is on, where a counter goes, how a permanent enters: words given to the wrong part of the sentence (SaidInTheSameBreath).
         abilities = SaidInTheSameBreath.Restore(abilities, line.SourceText.FormattedText);
+        // "If X is 2 or less, it enters tapped", "otherwise, it enters with three …", "exile the tokens at …" (AlsoAsItEnters).
+        abilities = AlsoAsItEnters.Restore(abilities, merge: fromReminders.Count == 0);
+        // "Put a creature card … onto the battlefield. That creature gains haste", "sacrifice another creature" (WhichOneIsMeant).
+        abilities = WhichOneIsMeant.Restore(abilities, line.SourceText.FormattedText);
         // "During your turn, you may play cards from your graveyard": a permission that stands (StandingPermissions).
         abilities = StandingPermissions.Restore(abilities, split: fromReminders.Count == 0);
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell

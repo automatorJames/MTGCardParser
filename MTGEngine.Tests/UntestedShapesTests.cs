@@ -303,7 +303,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(2, 0, 20, Skip = "fault: part of an optional price is taken")]
+    [InlineData(2, 0, 20)]
     [InlineData(4, 3, 17)]
     public void Nazar_needs_all_three_counters(int counters, int hand, int life)
     {
@@ -528,7 +528,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((theirs, 0), (Tokens(game).Count, On(game, "Test Bear", P1)));
     }
 
-    [Fact(Skip = "fault: cards milled this way")]
+    [Fact]
     public void Song_of_Blood_counts_the_creature_cards_milled()
     {
         var game = Start();
@@ -553,7 +553,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(3, Hand(game));
     }
 
-    [Fact(Skip = "fault: spells cast before it")]
+    [Fact]
     public void Thousand_Year_Storm_copies_for_the_spells_before()
     {
         var game = Start(new Do("P1"));
@@ -740,7 +740,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData("Angelic Renewal", Skip = "fault: that card is the one sacrificed")]
+    [InlineData("Angelic Renewal")]
     [InlineData("Sigil of the New Dawn")]
     [InlineData("Nim Deathmantle")]
     [InlineData("Dermoplasm")]
@@ -816,7 +816,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(true, Skip = "fault: if you don't draw this way")]
+    [InlineData(true)]
     [InlineData(false)]
     public void Trade_Route_Envoy_draws_or_grows(bool counter)
     {
@@ -851,7 +851,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((0, faerie ? Zone.Hand : Zone.Exile), (Hand(game, P1), In(game, mine)));
     }
 
-    [Fact(Skip = "fault: that many minus one is everyone's")]
+    [Fact]
     public void Dark_Deal_and_Reforge_the_Soul_count_each_hand()
     {
         var game = Start();
@@ -862,7 +862,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((7, 7), (Hand(game), Hand(game, P1)));
     }
 
-    [Fact(Skip = "fault: all others than the chosen")]
+    [Fact]
     public void Urzas_Sylex_leaves_six_lands_each()
     {
         var game = Start();
@@ -903,7 +903,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(life, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: only the last player's choice is exiled")]
+    [Fact]
     public void Foreboding_Steamboat_holds_two_of_each()
     {
         var game = Start();
@@ -927,7 +927,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(true, Skip = "fault: a token that was attacking")]
+    [InlineData(true)]
     [InlineData(false)]
     public void Zurgo_asks_whether_it_was_attacking(bool attacking)
     {
@@ -950,7 +950,7 @@ public sealed class UntestedShapesTests
         Assert.Empty(Tokens(game));
     }
 
-    [Fact(Skip = "fault: a copy of each token")]
+    [Fact]
     public void Redoubled_Stormsinger_copies_and_sacrifices_the_copies()
     {
         var game = Start();
@@ -1019,7 +1019,7 @@ public sealed class UntestedShapesTests
 
     [Theory]
     [InlineData(3, Zone.Hand)]
-    [InlineData(7, Zone.Battlefield, Skip = "fault: instead return that card")]
+    [InlineData(7, Zone.Battlefield)]
     public void Aerith_raises_with_seven_gained(int gained, Zone zone)
     {
         var game = Start();
@@ -1048,7 +1048,7 @@ public sealed class UntestedShapesTests
         Assert.Equal("Exile,Graveyard", Zones(game, foe, mine));
     }
 
-    [Fact(Skip = "fault: that player mills")]
+    [Fact]
     public void Szadek_mills_instead()
     {
         var game = Start();
@@ -1103,7 +1103,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(3, Tokens(game).Count);
     }
 
-    [Fact(Skip = "fault: damage a spell would deal")]
+    [Fact]
     public void Aegis_of_Honor_turns_one_spell()
     {
         var game = Start(null, new Do("P0"));
@@ -1131,11 +1131,11 @@ public sealed class UntestedShapesTests
 
     [Theory]
     [InlineData("Shepherd of the Clouds", false)]
-    [InlineData("Shepherd of the Clouds", true, Skip = "fault: instead return that card")]
+    [InlineData("Shepherd of the Clouds", true)]
     [InlineData("Doctor Jane Foster", false)]
-    [InlineData("Doctor Jane Foster", true, Skip = "fault: instead return that card")]
+    [InlineData("Doctor Jane Foster", true)]
     [InlineData("Stitch Together", false)]
-    [InlineData("Stitch Together", true, Skip = "fault: instead return that card")]
+    [InlineData("Stitch Together", true)]
     public void To_the_battlefield_instead_of_the_hand(string name, bool met)
     {
         var game = Start();
@@ -1150,10 +1150,10 @@ public sealed class UntestedShapesTests
     [Theory]
     [InlineData("Divine Reckoning", 1)]
     [InlineData("Consuming Tide", 1)]
-    [InlineData("Destined Confrontation", 2, Skip = "fault: all others than the chosen")]
+    [InlineData("Destined Confrontation", 2)]
     [InlineData("Razia's Purification", 3)]
     [InlineData("Covetous Elegy", 2)]
-    [InlineData("Fall of the First Civilization", 3, Skip = "fault: all others than the chosen")]
+    [InlineData("Fall of the First Civilization", 3)]
     public void Each_player_keeps_some(string name, int kept)
     {
         var game = Start();
@@ -1322,7 +1322,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((2, died ? 2 : 0), (Hand(game, P1), game.P1().Graveyard.Count(x => game.State.Object(x).Card.Name == "Good")));
     }
 
-    [Fact(Skip = "fault: another creature died")]
+    [Fact]
     public void Chain_Assassination_wants_another_death()
     {
         foreach (var other in new[] { true, false })
@@ -1355,7 +1355,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((3, 1), (Hand(game), game.P0().Graveyard.Count(x => game.State.Object(x).Card.Name == "Forest")));
     }
 
-    [Fact(Skip = "fault: if you didn't put it onto the battlefield")]
+    [Fact]
     public void Break_Out_puts_the_small_one_down()
     {
         foreach (var cost in new[] { "{2}", "{3}" })
@@ -1474,7 +1474,7 @@ public sealed class UntestedShapesTests
     [InlineData("Fiery Impulse", 2, 3)]
     [InlineData("Breath of Darigaaz", 1, 4)]
     [InlineData("Helicarrier Strike", 2, 4)]
-    [InlineData("Raka Sanctuary", 1, 3, Skip = "fault: the greater damage has no target")]
+    [InlineData("Raka Sanctuary", 1, 3)]
     public void It_deals_more_instead(string name, int less, int more)
     {
         foreach (var met in new[] { true, false })
@@ -1531,7 +1531,7 @@ public sealed class UntestedShapesTests
         }
     }
 
-    [Fact(Skip = "fault: a static ability that says instead")]
+    [Fact]
     public void Relic_Axe_is_better_on_a_Warrior()
     {
         var game = Start();
@@ -1589,7 +1589,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(("Hand,Hand", 1, 1), (Zones(game, foe, aura), Hand(game), Hand(game, P1)));
     }
 
-    [Fact(Skip = "fault: only the last choice is kept")]
+    [Fact]
     public void Mist_of_Stagnation_untaps_as_many_as_the_graveyard()
     {
         var game = Start(second: new Do("Plains"));
@@ -1708,7 +1708,7 @@ public sealed class UntestedShapesTests
         if (x == 6) Assert.Equal(pt, PT(game, it));
     }
 
-    [Fact(Skip = "fault: only the last choice is kept")]
+    [Fact]
     public void Dawnbreak_Reclaimer_returns_one_of_each()
     {
         var game = Start(new Do("Foe"), new Do("Mine"));
@@ -1823,7 +1823,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(2, game.P0().Exile.Count);
     }
 
-    [Fact(Skip = "fault: instead return that card")]
+    [Fact]
     public void Zukos_Conviction_kicked_puts_it_down_tapped()
     {
         foreach (var kicked in new[] { false, true })
@@ -1897,7 +1897,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(true, Skip = "fault: instead return that card")]
+    [InlineData(true)]
     [InlineData(false)]
     public void Embermouth_Sentinel_puts_the_land_down_with_a_Dragon(bool dragon)
     {
@@ -1907,7 +1907,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((dragon ? 1 : 0, dragon ? 39 : 40), (On(game, "Forest"), Library(game)));
     }
 
-    [Fact(Skip = "fault: only the last token made is exiled")]
+    [Fact]
     public void Living_Laser_exiles_every_copy()
     {
         var game = Start();
@@ -1921,8 +1921,8 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(true, Skip = "fault: with different powers")]
-    [InlineData(false, Skip = "fault: with different powers")]
+    [InlineData(true)]
+    [InlineData(false)]
     public void Sigardian_Zealot_takes_different_powers(bool twins)
     {
         var game = Start();
@@ -2021,7 +2021,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((2, 3), (Tokens(game).Count, game.P0().Graveyard.Count));
     }
 
-    [Fact(Skip = "fault: the cards found stay in the library")]
+    [Fact]
     public void Clarion_Ultimatum_searches_for_each_name()
     {
         var game = Start();
@@ -2280,7 +2280,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(("Exile,Hand", 1), (Zones(game, good, bad), Counters(game, good, "silver")));
     }
 
-    [Fact(Skip = "fault: only the last creature made is kept")]
+    [Fact]
     public void Valgavoths_Onslaught_counts_X_twice()
     {
         var game = Start(new Do(number: 2));
@@ -2374,7 +2374,7 @@ public sealed class UntestedShapesTests
         Assert.Empty(Tokens(game));
     }
 
-    [Fact(Skip = "fault: the countered spell's controller's zones")]
+    [Fact]
     public void Test_of_Talents_has_the_player_draw_for_those_from_hand()
     {
         var game = Start(second: new Do("P0"));
@@ -2385,7 +2385,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(1, 1, 17, Skip = "fault: part of an optional price is taken")]
+    [InlineData(1, 1, 17)]
     [InlineData(2, 0, 14)]
     public void Verazol_needs_both_counters(int counters, int left, int life)
     {
@@ -2398,7 +2398,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((left, life == 17 ? 16 : 12), (Counters(game, it), Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: the sacrificed card")]
+    [Fact]
     public void Rescue_from_the_Underworld_returns_both_at_your_next_upkeep()
     {
         var game = Start(new Do("Dead|Fodder"));
@@ -2458,7 +2458,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((Zone.Exile, tokens), (In(game, it), Tokens(game).Count));
     }
 
-    [Fact(Skip = "fault: the card chosen from a hand is only discarded")]
+    [Fact]
     public void Shimian_Specter_takes_every_copy()
     {
         var game = Start();
@@ -2548,7 +2548,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((Zone.Exile, "1/1 True,6/5 False"), (In(game, dead), string.Join(",", Tokens(game).Select(x => $"{PT(game, x.Id)} {Has(game, x.Id, "Flying")}").Order())));
     }
 
-    [Fact(Skip = "fault: dealt damage by the equipped or enchanted creature")]
+    [Fact]
     public void Unscythe_exiles_what_its_bearer_damaged()
     {
         var game = Start();
@@ -2814,19 +2814,19 @@ public sealed class UntestedShapesTests
 
     /// <summary>"You may (do it to so many). If you do": with fewer there is nothing done, and nothing had for it (118.3, 118.12).</summary>
     [Theory]
-    [InlineData("Thrilling Discovery", 1, 1, Skip = "fault: part of an optional price is taken")]
+    [InlineData("Thrilling Discovery", 1, 1)]
     [InlineData("Thrilling Discovery", 2, 3)]
     [InlineData("Aegis Sculptor", 1, 0)]
     [InlineData("Aegis Sculptor", 2, 1)]
-    [InlineData("Raff, Weatherlight Stalwart", 0, 0, Skip = "fault: part of an optional price is taken")]
+    [InlineData("Raff, Weatherlight Stalwart", 0, 0)]
     [InlineData("Raff, Weatherlight Stalwart", 1, 1)]
-    [InlineData("Rent Is Due", 1, 0, Skip = "fault: part of an optional price is taken")]
+    [InlineData("Rent Is Due", 1, 0)]
     [InlineData("Rent Is Due", 2, 1)]
     [InlineData("Giant Opportunity", 1, 0)]
     [InlineData("Giant Opportunity", 2, 1)]
     [InlineData("Leviathan", 1, 0)]
     [InlineData("Leviathan", 2, 1)]
-    [InlineData("Mercurial Spelldancer", 1, 0, Skip = "fault: part of an optional price is taken")]
+    [InlineData("Mercurial Spelldancer", 1, 0)]
     [InlineData("Mercurial Spelldancer", 2, 1)]
     public void Part_of_an_optional_price_is_no_price(string name, int have, int gets)
     {
@@ -2884,14 +2884,14 @@ public sealed class UntestedShapesTests
 
     /// <summary>"Search its controller's graveyard, hand, and library for all cards with the same name": the controller of what was countered or exiled.</summary>
     [Theory]
-    [InlineData("Counterbore", Skip = "fault: the countered spell's controller's zones")]
-    [InlineData("Quash", Skip = "fault: the countered spell's controller's zones")]
+    [InlineData("Counterbore")]
+    [InlineData("Quash")]
     [InlineData("Eradicate")]
     [InlineData("Deicide")]
     [InlineData("Extirpate")]
     [InlineData("Lobotomy")]
     [InlineData("Reap Intellect")]
-    [InlineData("Shimian Specter", Skip = "fault: the card chosen from a hand is only discarded")]
+    [InlineData("Shimian Specter")]
     [InlineData("Kotose, the Silent Spider")]
     public void Every_card_of_the_name_goes(string name)
     {
@@ -2910,7 +2910,7 @@ public sealed class UntestedShapesTests
 
     [Theory]
     [InlineData("Blackmail", 3)]
-    [InlineData("Noggin Whack", 2, Skip = "fault: the card chosen among those shown")]
+    [InlineData("Noggin Whack", 2)]
     [InlineData("Klaw, Sonic Subjugator", 3)]
     [InlineData("Thieving Sprite", 3)]
     [InlineData("Bala Ged Thief", 3)]
@@ -2924,9 +2924,9 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData("Scythe of the Wretched", Skip = "fault: dealt damage by the equipped or enchanted creature")]
-    [InlineData("Unscythe, Killer of Kings", Skip = "fault: dealt damage by the equipped or enchanted creature")]
-    [InlineData("Vampiric Embrace", Skip = "fault: dealt damage by the equipped or enchanted creature")]
+    [InlineData("Scythe of the Wretched")]
+    [InlineData("Unscythe, Killer of Kings")]
+    [InlineData("Vampiric Embrace")]
     public void What_the_bearer_damaged_dies(string name)
     {
         var game = Start();
@@ -3013,7 +3013,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((damage, life), (game.State.Object(foe).Damage, Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: that many more tokens")]
+    [Fact]
     public void Chatterfang_adds_as_many_Squirrels()
     {
         var game = Start();
@@ -3062,7 +3062,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(true, 20, 0, Skip = "fault: unless they sacrifice or discard")]
+    [InlineData(true, 20, 0)]
     [InlineData(false, 17, 1)]
     public void Torment_of_Venom_offers_a_way_out(bool yes, int life, int rocks)
     {
@@ -3215,7 +3215,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((Zone.Graveyard, 1), (In(game, foe), game.P1().Graveyard.Count));
     }
 
-    [Fact(Skip = "fault: that card among the revealed")]
+    [Fact]
     public void Amplifire_is_twice_the_creature_revealed()
     {
         var game = Start();
@@ -3266,10 +3266,10 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData("Caparocti Sunborn", 1, Skip = "fault: part of an optional price is taken")]
-    [InlineData("Tidal Terror", 1, Skip = "fault: part of an optional price is taken")]
-    [InlineData("Aziza, Mage Tower Captain", 2, Skip = "fault: part of an optional price is taken")]
-    [InlineData("Old One Eye", 1, Skip = "fault: part of an optional price is taken")]
+    [InlineData("Caparocti Sunborn", 1)]
+    [InlineData("Tidal Terror", 1)]
+    [InlineData("Aziza, Mage Tower Captain", 2)]
+    [InlineData("Old One Eye", 1)]
     public void Too_few_to_tap_or_discard_do_nothing(string name, int have)
     {
         var game = Start(new Do("P1"));
@@ -3286,7 +3286,7 @@ public sealed class UntestedShapesTests
 
     [Theory]
     [InlineData(1, "Deny the Witch", 1)]
-    [InlineData(1, "Ertai Resurrected", 0, Skip = "fault: the countered spell's controller")]
+    [InlineData(1, "Ertai Resurrected", 0)]
     public void The_countered_spells_controller(int mine, string name, int expected)
     {
         var game = Start(new Do(says: "counter"), new Do("P0"));
@@ -3318,7 +3318,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((Zone.Graveyard, 18, 20), (In(game, foe), Life(game, P1), Life(game)));
     }
 
-    [Fact(Skip = "fault: dealt damage by the equipped or enchanted creature")]
+    [Fact]
     public void Kumanos_Blessing_exiles_what_the_bearer_damaged()
     {
         var game = Start(new Do("Test Bear"));
@@ -3341,7 +3341,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((Zone.Graveyard, 1), (In(game, card), Hand(game)));
     }
 
-    [Fact(Skip = "fault: unless they sacrifice another")]
+    [Fact]
     public void Unnatural_Hunger_wants_another_creature()
     {
         var game = Start();
@@ -3530,7 +3530,7 @@ public sealed class UntestedShapesTests
         Assert.Equal("4/4", PT(game, beast));
     }
 
-    [Fact(Skip = "fault: that player")]
+    [Fact]
     public void Cheering_Crowd_pays_the_player_whose_turn_it_is()
     {
         var game = Start();
@@ -3648,7 +3648,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((1, 0), (Counters(game, it), game.State.Object(two).Damage));
     }
 
-    [Fact(Skip = "fault: damage prevented this way")]
+    [Fact]
     public void Phyrexian_Vindicator_sends_the_damage_on()
     {
         var game = Start(new Do("P1"));
@@ -4308,7 +4308,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((0, 1, 0, unused), (Tokens(game).Count, Tokens(game, P1).Count, On(game, "Rock", P1), theirs));
     }
 
-    [Fact(Skip = "fault: a free cast while it remains exiled is asked once")]
+    [Fact]
     public void Planeswalkers_Mischief_leaves_the_casting_for_later()
     {
         var game = Start(new Do(yes: false));
@@ -4494,7 +4494,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(11, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: two choices from one hand")]
+    [Fact]
     public void Distended_Mindbender_takes_one_of_each()
     {
         var game = Start();
@@ -4562,7 +4562,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((17, Zone.Library), (Life(game, P1), In(game, big)));
     }
 
-    [Fact(Skip = "fault: three counters instead of one")]
+    [Fact]
     public void Thunderous_Velocipede_gives_one_or_three()
     {
         var game = Start();
@@ -4597,7 +4597,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((1, 1, 0), (game.State.Object(a).Damage, game.State.Object(b).Damage, game.State.Object(c).Damage));
     }
 
-    [Fact(Skip = "fault: the type given")]
+    [Fact]
     public void Drana_has_the_defender_choose()
     {
         var game = Start(new Do("One"), new Do("Two"));
@@ -4722,7 +4722,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((Zone.Exile, 1, 20), (In(game, bolt), On(game, "Three"), Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: the countered card is not exiled")]
+    [Fact]
     public void Transcendent_Dragon_casts_what_it_countered()
     {
         var game = Start(new Do("P1"), new Do("P0"));
@@ -4796,7 +4796,7 @@ public sealed class UntestedShapesTests
     /// <summary>"Return it. It's a Zombie in addition to its other types".</summary>
     [Theory]
     [InlineData("Valkyrie's Call", "Angel")]
-    [InlineData("Terror of Towashi", "Phyrexian", Skip = "fault: the type added is lost")]
+    [InlineData("Terror of Towashi", "Phyrexian")]
     [InlineData("Portal to Phyrexia", "Phyrexian")]
     [InlineData("Lim-Dûl the Necromancer", "Zombie")]
     [InlineData("Necromantic Selection", "Zombie")]
@@ -4804,7 +4804,7 @@ public sealed class UntestedShapesTests
     [InlineData("Xu-Ifit, Osteoharmonist", "Skeleton")]
     [InlineData("Breach the Multiverse", "Phyrexian")]
     [InlineData("Grave Betrayal", "Zombie")]
-    [InlineData("Dread Slaver", "Zombie", Skip = "fault: the creature isn't returned")]
+    [InlineData("Dread Slaver", "Zombie")]
     public void What_comes_back_has_one_more_type(string name, string type)
     {
         var game = Start(new Do("It"));
@@ -4826,8 +4826,8 @@ public sealed class UntestedShapesTests
 
     /// <summary>"You may cast it for as long as it remains exiled": not only as it's exiled.</summary>
     [Theory]
-    [InlineData("Spelljack", Skip = "fault: a free cast while it remains exiled is asked once")]
-    [InlineData("Kheru Spellsnatcher", Skip = "fault: a free cast while it remains exiled is asked once")]
+    [InlineData("Spelljack")]
+    [InlineData("Kheru Spellsnatcher")]
     public void The_countered_card_may_be_cast_later(string name)
     {
         var game = Start(new Do(yes: false), new Do("P0"));
@@ -4897,7 +4897,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((4, 6), (Counters(game, mine), Counters(game, mine, "charge")));
     }
 
-    [Fact(Skip = "fault: it gains haste")]
+    [Fact]
     public void Moira_and_Teshar_return_a_permanent_for_the_turn()
     {
         var game = Start(new Do("Dead"));
@@ -4978,14 +4978,14 @@ public sealed class UntestedShapesTests
         Assert.Equal(4, Tokens(game).Count);
     }
 
-    [Fact(Skip = "fault: a total isn't a limit")]
+    [Fact]
     public void Ao_puts_down_permanents_within_four()
     {
         var game = Start(new Do("A|B|C", says: "look at the top"));
         var it = Put(game, "Ao, the Dawn Sky");
         var a = Top(game, Creature("A", cost: "{2}")); var b = Top(game, Creature("B", cost: "{2}")); var c = Top(game, Creature("C", cost: "{1}")); var bolt = Top(game, "Lightning Bolt");
         Dies(game, it);
-        Assert.Equal(("Battlefield,Battlefield,Library,Library"), Zones(game, a, b, c, bolt));
+        Assert.Equal("Library,Battlefield,Battlefield,Library", Zones(game, a, b, c, bolt)); // C and B, taken from the top: A would make five
     }
 
     [Fact]
@@ -5150,7 +5150,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((0, 1), (Hand(game), Hand(game, P1)));
     }
 
-    [Fact(Skip = "fault: that creature is the source")]
+    [Fact]
     public void Trygon_Prime_makes_that_creature_unblockable()
     {
         var game = Start(new Do("Mine"));
@@ -5243,11 +5243,11 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData("Michelangelo's Technique", 1, Skip = "fault: a total isn't a limit")]
+    [InlineData("Michelangelo's Technique", 1)]
     [InlineData("Primeval Spawn", 3)]
     [InlineData("March from the Tomb", 2)]
     [InlineData("Patch Up", 1)]
-    [InlineData("Protean Hulk", 2, Skip = "fault: a total isn't a limit")]
+    [InlineData("Protean Hulk", 2)]
     public void The_total_mana_value_is_a_limit(string name, int down)
     {
         var game = Start();
@@ -5434,7 +5434,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((1, 1, "Hand,Hand"), (Hand(game), Hand(game, P1), Zones(game, mine, theirs)));
     }
 
-    [Fact(Skip = "fault: the chosen card's toughness")]
+    [Fact]
     public void Talaras_Bane_gains_the_toughness()
     {
         var game = Start();
@@ -5443,7 +5443,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((26, Zone.Graveyard, 1), (Life(game), In(game, card), Hand(game, P1)));
     }
 
-    [Fact(Skip = "fault: that permanent among the revealed")]
+    [Fact]
     public void Jhoira_takes_a_historic_permanent()
     {
         var game = Start();
@@ -5542,8 +5542,8 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(false, 3, Skip = "fault: the cards found go to the hand")]
-    [InlineData(true, 15, Skip = "fault: the cards found go to the hand")]
+    [InlineData(false, 3)]
+    [InlineData(true, 15)]
     public void Sadistic_Sacrament_kicked(bool kicked, int taken)
     {
         var game = Start(new Do("P1", yes: kicked));
@@ -5662,7 +5662,7 @@ public sealed class UntestedShapesTests
         Assert.DoesNotContain(game.State.Battlefield, x => x.Id == token.Id);
     }
 
-    [Fact(Skip = "fault: damage a spell would deal")]
+    [Fact]
     public void Plated_Pegasus_shields_from_spells_only()
     {
         var game = Start(new Do("P1"));
@@ -5686,7 +5686,7 @@ public sealed class UntestedShapesTests
         }
     }
 
-    [Fact(Skip = "fault: all others than the chosen")]
+    [Fact]
     public void Slaughter_the_Strong_keeps_a_total_of_four()
     {
         var game = Start();
@@ -5784,7 +5784,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((20, 34), (Life(game), Library(game)));
     }
 
-    [Fact(Skip = "fault: with different powers")]
+    [Fact]
     public void Sigardas_Vanguard_different_powers()
     {
         var game = Start();
@@ -5823,7 +5823,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData("Wooden Stake", Skip = "fault: that creature is the bearer")]
+    [InlineData("Wooden Stake")]
     [InlineData("Phyrexian Reaper")]
     [InlineData("Grasping Giant")]
     [InlineData("Quagmire Lamprey")]
@@ -5937,7 +5937,7 @@ public sealed class UntestedShapesTests
         Assert.Equal("Battlefield,Battlefield", Zones(game, a, b));
     }
 
-    [Fact(Skip = "fault: only the last token made is exiled")]
+    [Fact]
     public void Valduk_exiles_only_his_tokens()
     {
         var game = Start();
@@ -5977,7 +5977,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(17, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: that creature is the source")]
+    [Fact]
     public void Salt_Road_Skirmish_and_Swift_Warkite_are_for_the_turn()
     {
         var game = Start(new Do("Foe|Mine"));
@@ -6146,7 +6146,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(drawn, Hand(game));
     }
 
-    [Fact(Skip = "fault: twice that many as it enters")]
+    [Fact]
     public void Devouring_Hellion_enters_with_twice_as_many()
     {
         var game = Start();
@@ -6167,7 +6167,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(name[0] == 'C' ? (1, 0) : (3, 2), (Hand(game), Tokens(game).Count));
     }
 
-    [Fact(Skip = "fault: the name of the creature exiled")]
+    [Fact]
     public void Legions_End_reaches_hand_and_graveyard()
     {
         var game = Start();
@@ -6214,7 +6214,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(lost ? 1 : 0, Counters(game, bear));
     }
 
-    [Fact(Skip = "fault: damage a spell would deal")]
+    [Fact]
     public void Harsh_Judgment_sends_the_spells_damage_back()
     {
         var game = Start(new Do(says: "red"), new Do("P0"));

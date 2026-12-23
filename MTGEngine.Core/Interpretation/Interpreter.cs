@@ -108,6 +108,15 @@ public static class Interpreter
     /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
     /// was done if it did anything.
     /// </summary>
+    static bool OfTheSacrifice(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } && said.Any(q => q.Quality == "SacrificedThisWay");
+
+    static bool PutThereThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality == "PutIntoAGraveyardThisWay");
+
+    /// <summary>The number put into a graveyard "this way" as it is now, in what happens later; what puts them there itself later counts its own then (Glimpse the Impossible).</summary>
+    static Effect AsManyAsWerePut(Effect later, EffectContext ctx) =>
+        MTGRulesIR.Lowering.NodeWalker.Nodes(later) is var nodes && nodes.Any(PutThereThisWay) && !nodes.Any(x => x is ChangeZone or Mill or MTGRulesIR.Model.Destroy or MTGRulesIR.Model.Sacrifice)
+            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => PutThereThisWay(node) ? new Fixed(Quantities.Evaluate((Quantity)node, ctx) ?? 0) : node) : later;
+
     /// <summary>The binding under which a step's result is kept for a later "… this way" of its verb.</summary>
     internal static string ThisWayKey(string quality) => "#this-way:" + quality;
 
@@ -476,6 +485,9 @@ public static class Interpreter
             // "During any turn you attacked with a rogue, you may cast that card" (Robber of the Rich): a lasting permission to cast,
             // not a choice made now (the trigger asked "You may: …" twice and granted it either way).
             // (Nor "and you may spend mana as though it were mana of any color to cast that spell": the same permission's terms.)
+            // (Nor "you may play it without paying its mana cost for as long as it remains exiled", Spelljack.)
+            case Optional { Effect: PlayCard { Duration: While { Condition: Did { Effect: Remains } }, Free: true } remaining }:
+                return Execute(remaining, ctx);
             case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough } lasting:
                 return Execute(lasting.Effect, ctx);
 
@@ -791,6 +803,7 @@ public static class Interpreter
                     When = (Event)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(scoped.When, x => x is Related { Relation: Relation.Among, To: Reference { Binding: { } cards } } among && ctx.Binds.TryGetValue(cards, out var these)
                         ? among with { To = new PinnedObjects(these.Where(y => y.IsObject).Select(y => y.Object.Value).ToImmutableList()) } : x),
                 };
+                scoped = scoped with { Effect = AsManyAsWerePut(scoped.Effect, ctx) };
                 // "Until the end of defending player's next turn, … whenever they cast a spell": who is defending now, not whoever would be then.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(scoped.When).Any(x => x is PlayerSelector { Kind: PlayerKind.DefendingPlayer })
                     && Resolver.Players(new PlayerSelector(PlayerKind.DefendingPlayer), ctx).FirstOrDefault(ctx.Controller) is var defending)
@@ -1147,8 +1160,14 @@ public static class Interpreter
             {
                 var count = Quantities.Evaluate(draw.Count, ctx) ?? 1;
                 var before = game.Log.Count;
-                foreach (var player in Resolver.Players(draw.Player, ctx))
+                var drawing = Resolver.Players(draw.Player, ctx);
+                // "Each player discards all the cards in their hand, then draws that many cards minus one" (Dark Deal): as many as each discarded.
+                var ofTheirOwn = drawing.Count > 1 && draw.Count is not Special && ctx.Bindings?.GetValueOrDefault(ThisWayKey("DiscardedThisWay")) is not null
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(draw.Count).Any(x => x is Special { Kind: "ThatMany" });
+                foreach (var player in drawing)
                 {
+                    if (ofTheirOwn)
+                        count = Math.Max(0, Quantities.Evaluate(draw.Count, ctx with { LastAmount = ctx.Bindings[ThisWayKey("DiscardedThisWay")].Count(x => x.IsObject && state.Object(x.Object.Value)?.Owner == player) }) ?? 0);
                     var take = draw.UpTo && count > 0 ? Math.Clamp(game.Decide(new ChooseNumber(player, "Draw how many cards?", 0, count)).Number, 0, count) : count;
                     if (take > 0)
                         game.Draw(player, take);
@@ -2606,7 +2625,7 @@ public static class Interpreter
                     // "Return this card from your graveyard to the battlefield" with it there already (Prized Amalgam's second
                     // delayed trigger, the first having returned it): it isn't the card that was in the graveyard, and nothing
                     // moves from the battlefield to the battlefield.
-                    if (zone == Zone.Battlefield && obj.Zone == Zone.Battlefield && change.Objects is Self)
+                    if (zone == Zone.Battlefield && obj.Zone == Zone.Battlefield)
                         continue;
                     // (A sorcery that enters transformed enters as its back face: "put this card from your graveyard onto the battlefield
                     // transformed", Startled Awake.)
@@ -2778,7 +2797,8 @@ public static class Interpreter
                 // of the chosen cards are visible in a graveyard.
                 if (players.Count > 1)
                     players = state.TurnOrderFrom(state.ActivePlayer).Where(players.Contains).ToImmutableList();
-                var all = discard.Count is Special { Kind: "All" };
+                // ("You choose two of them. That player discards those cards", Noggin Whack: every one of those.)
+                var all = discard.Count is Special { Kind: "All" } || discard is { Count: null, UpTo: false, AtRandom: false, Filter.With: [Related { Relation: Relation.Is, To: ObjectSelector { Quantifier: Quantifier.Those } }] };
                 // "Discard up to two cards", "discards any number of cards": as many as the player likes.
                 var upTo = discard.UpTo || discard.Count is Special { Kind: "AnyNumber" };
                 var count = all || discard.Count is Special { Kind: "AnyNumber" } ? int.MaxValue : Quantities.Evaluate(discard.Count, ctx) ?? 1;
@@ -3408,8 +3428,8 @@ public static class Interpreter
                 var revealedBinds = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { [RevealedThisWay] = revealed.ToImmutableList() };
                 // What it was looking for, by its own name too: "… puts the rest on the bottom …. Each player may cast the nonland card they
                 // exiled" is said when something else was last (Guff Rewrites History).
-                // (Only a binding that says it is for the one found: others mean every card exiled, "puts the exiled cards on the bottom", Possibility Storm.)
-                if (wanted.Binding is { } foundBinding && foundBinding.StartsWith("#found", StringComparison.Ordinal))
+                // (A binding that says it is for all of them means every card exiled, "puts the exiled cards on the bottom", Possibility Storm.)
+                if (wanted.Binding is { } foundBinding && !foundBinding.StartsWith("#all", StringComparison.Ordinal))
                 {
                     revealedBinds[foundBinding] = found.ToImmutableList();
                     if (ctx.Bindings is not null)
@@ -4305,10 +4325,21 @@ public static class Interpreter
                 when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).Any(n => n is Reference { Binding: null, Text: "it" or "its" or "that creature" or "that permanent" or "that card" or "that artifact" } or ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [] } }):
             {
                 var firstMade = state.NextObjectId;
+                // "For each of those permanents, you may search your library for a card with the same name …. Put those cards onto the battlefield" (Clarion Ultimatum): all of them.
+                ImmutableList<TargetRef> foundForEach = forEach.Effect is SearchLibrary { Placement: null } or Optional { Effect: SearchLibrary { Placement: null } } ? [] : null;
                 foreach (var item in Resolver.Objects(those, ctx).Select(TargetRef.Of).ToList())
+                {
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], Affected = [item], TriggerSubject = item }) with { TriggerSubject = ctx.TriggerSubject };
+                    foundForEach = foundForEach?.AddRange((ctx.Affected ?? []).Where(x => !x.Equals(item) && !foundForEach.Contains(x)));
+                }
+                if (foundForEach is not null)
+                    return ctx with { Affected = foundForEach, Last = foundForEach };
                 return EveryTokenMade(game, forEach, firstMade, ctx);
             }
+
+            // "That player chooses a permanent for each card in their graveyard, then untaps those permanents" (Mist of Stagnation): that many, chosen together.
+            case ForEachOf { Effect: ChooseEffect { Kinds: null, From: [ObjectSelector { Quantifier: Quantifier.Any } one] } choice, Count: CountOf { Of: ObjectSelector { Filter.Zone: not null } } howManyOf }:
+                return Execute(choice with { From = [one with { Quantifier = Quantifier.Count, Count = howManyOf }] }, ctx);
 
             // "Each player draws a card for each creature card in their graveyard": each player as many times as their own count says.
             case ForEachOf forEach when MentionsThatPlayer(forEach.Count) && forEach.Effect.GetType().GetProperty("Player") is { CanWrite: true } playerProperty
@@ -4351,9 +4382,19 @@ public static class Interpreter
             case ForEachOf forEach:
             {
                 var times = Quantities.Evaluate(forEach.Count, ctx) ?? 0;
+                var firstMade = state.NextObjectId;
+                // "Manifest dread X times, then put X +1/+1 counters on each of those creatures" (Valgavoth's Onslaught): on every one of them.
+                ImmutableList<TargetRef> acted = [];
                 for (var i = 0; i < times; i++)
+                {
                     ctx = Execute(forEach.Effect, ctx);
-                return ctx;
+                    if (forEach.Effect is KeywordAction && ctx.Affected is { } now)
+                        acted = acted.AddRange(now.Where(x => !acted.Contains(x)));
+                }
+                if (acted.Count > 0)
+                    ctx = ctx with { Affected = acted, Last = acted };
+                // "For each Aura and Equipment attached to {this}, create a … token. Exile those tokens at …" (Valduk): all of them.
+                return EveryTokenMade(game, forEach, firstMade, ctx);
             }
 
             // "Unlock a locked door of up to one target Room you control", "lock or unlock a door of target Room you control":
@@ -5120,6 +5161,11 @@ public static class Interpreter
                 // lost this way": the amount as it is now.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is AmountThisWay { Kind: "ManaLost" }))
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is AmountThisWay { Kind: "ManaLost" } ? new Fixed(ctx.LastAmount) : node);
+                // "Return that card and the sacrificed card to the battlefield … at the beginning of your next upkeep" (Rescue from the Underworld): the one sacrificed for this spell.
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfTheSacrifice))
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) ? new PinnedObjects(Resolver.Objects((Selector)node, ctx)) : node);
+                // "Whenever a creature attacks this turn, it gets +1/+0 for each creature card put into your graveyard this way" (Song of Blood): as many as there were.
+                later = AsManyAsWerePut(later, ctx);
                 // "Target player draws a card at the beginning of the next turn's upkeep": the player targeted now is the
                 // one the trigger is about then ("that player"); with no target, nothing is set up.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetPlayer or PlayerKind.TargetOpponent) is { } targeted)
@@ -5257,7 +5303,8 @@ public static class Interpreter
                             // ... the targeted card among them, as it has its own name.
                             || alt.Filter?.With is { } with && with.OfType<SharesCharacteristic>().FirstOrDefault(p => p is { Characteristic: "Name", Negated: false }) is { } same
                                 && Resolver.Objects(same.With, ctx).Contains(x.Id)
-                                && Filters.Matches(state, alt.Filter with { Zone = null, With = with.Where(p => p != same).ToList() }, x, searcher, ctx.Source, ctx: ctx));
+                                && (alt.Filter with { Zone = null, With = with.Where(p => p != same).ToList() }) is var others
+                                && (Filters.Matches(state, others, x, searcher, ctx.Source, ctx: ctx) || Characteristics.AsWhereItIs(() => Filters.Matches(state, others, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))));
                         var library = Filters.DistinctBy(searched.Where(FitsAny), selector.Filter, state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                         var take = Math.Min(count, library.Count);
                         if (take == 0)
@@ -5282,6 +5329,8 @@ public static class Interpreter
                             game.AllowAnyMana(taken, taker.Controller);
                             continue;
                         }
+                        // "Any number of creature cards with total mana value 6 or less" (Protean Hulk).
+                        chosen = Filters.WithinTotal(state, selector.Filter, chosen, q => Quantities.Evaluate(q, ctx)).ToList();
                         found.AddRange(chosen);
                         if (selector.Binding is { } foundName)
                             (foundAs.TryGetValue(foundName, out var named) ? named : foundAs[foundName] = []).AddRange(chosen);
@@ -6772,6 +6821,14 @@ public static class Interpreter
         (effect is not Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 0 } many, UpTo: false } sacrificed } sacrifice
             || Resolver.Players(sacrifice.Player ?? new PlayerSelector(PlayerKind.You), ctx) is var givers
                 && Resolver.Objects(sacrificed with { Quantifier = Quantifier.All, Count = null }, ctx).Count(id => ctx.Game.State.Object(id) is { Zone: Zone.Battlefield } it && givers.Contains(it.Controller)) >= many.Value)
+        // "You may remove two +1/+1 counters from {this}. If you do, …" (Verazol) with one there, "tap two untapped creatures you control"
+        // (Raff) with one, "discard two cards" (Thrilling Discovery) with one in hand: the same.
+        && (effect is not RemoveCounters { Objects: Self, Counters: { Kind: { } counter, Count: Fixed { Value: > 1 } counters } }
+            || ctx.Source is { } holding && ctx.Game.State.Object(holding) is { } holder && holder.Counters.GetValueOrDefault(counter) >= counters.Value)
+        && (effect is not Tap { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } tapped, UpTo: false } tapping }
+            || Resolver.Objects(tapping with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= tapped.Value)
+        && (effect is not Discard { Player: null or PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: > 1 } discarded, Filter: null, UpTo: false }
+            || ctx.State.Player(ctx.Controller).Hand.Count >= discarded.Value)
         && (effect is not Exile { Objects: var objects }
         || (objects is Union { Conjunction: Connective.And } parts ? parts.Members : [objects]).All(part =>
             part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 0 } wanted, UpTo: false } counted
@@ -7117,6 +7174,9 @@ public static class Interpreter
                     all = all.AddRange(made.Affected ?? []);
                     left = left.AddRange(made.Rest ?? []);
                 }
+                // "Each player chooses two … creatures they control. Exile them" (Foreboding Steamboat): what every player chose, not the last one.
+                if (objects.Binding is { } eachBinding)
+                    ctx.Binds[eachBinding] = all;
                 return ctx with { Affected = all, Last = all, Chosen = all, Rest = left };
             }
             // "Starting with you, each player chooses up to one permanent with mana value 3 or greater from among permanents
@@ -7175,13 +7235,18 @@ public static class Interpreter
                 ? affected.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() : null;
             var pool = among is not null
                 ? shown ?? (Resolver.Objects(among.To, mine) is { Count: > 0 } named ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList())
-                : Resolver.Objects(objects with { Quantifier = Quantifier.All }, mine);
+                // (Which of those with the same power is the chooser's to say.)
+                : Resolver.Objects(objects with { Quantifier = Quantifier.All, Filter = objects.Filter?.With?.Any(x => x is Distinct) == true ? objects.Filter with { With = objects.Filter.With.Where(x => x is not Distinct).ToList() } : objects.Filter }, mine);
             var rest = objects.Filter with { With = objects.Filter.With?.Where(x => x != among).ToList() };
             var candidates = pool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, mine)).Select(TargetRef.Of).ToImmutableList();
-            var count = Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, mine) ?? 1 : 1, candidates.Count);
-            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, game.ChoosingFor is { } purpose ? $"Choose {count} {purpose}" : "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
-            if (picked.Count < count && !objects.UpTo)
+            // "Choose any number of creatures with different powers", "any number of creatures they control with total power 4 or less".
+            var anyNumber = objects.Quantifier == Quantifier.Count && objects.Count is Special { Kind: "AnyNumber" };
+            var count = anyNumber ? candidates.Count : Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, mine) ?? 1 : 1, candidates.Count);
+            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, game.ChoosingFor is { } purpose ? $"Choose {count} {purpose}" : "Choose", candidates, objects.UpTo || anyNumber ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+            if (picked.Count < count && !objects.UpTo && !anyNumber)
                 picked = picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
+            if (anyNumber)
+                picked = Filters.WithinTotal(state, objects.Filter, Filters.DistinctBy(picked, objects.Filter, state, x => state.Object(x.Object.Value)), q => Quantities.Evaluate(q, mine));
             // "Choose a card from it, then choose a card from their graveyard. Exile the chosen cards": a choice of something
             // else adds to what was chosen; a choice among what was chosen ("that player chooses one of them") replaces it.
             var chosen = ctx.Chosen is { Count: > 0 } before && !picked.All(before.Contains) ? before.AddRange(picked.Except(before)) : picked;

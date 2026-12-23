@@ -493,7 +493,9 @@ public sealed partial class Game
         if (shield.Then is not { } then)
             return;
         var about = shield.KeepDamage && dealer is { } src ? TargetRef.Of(src) : target;
-        var ctx = new EffectContext(this, shield.Controller, shield.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [about], LastAmount: prevented);
+        var ctx = new EffectContext(this, shield.Controller, shield.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [about], LastAmount: prevented,
+            // "Put that many +1/+1 counters on {this} and that player mills that many cards" (Szadek): the player, whatever else was done to since.
+            TriggerSubject: about.IsPlayer ? about : null);
         var named = shield.Held?.ToDictionary(x => x.Key, x => x.Value) ?? [];
         if (dealer is { } dealt && AboutTheDealer(shield))
             named[DealerBinding] = [TargetRef.Of(dealt)];
@@ -502,6 +504,13 @@ public sealed partial class Game
         // The amount as it is now, for what is only done later ("at the beginning of the next end step, … for each 1 damage prevented this way").
         then = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(then, node =>
             node is AmountThisWay { Kind: "DamagePrevented" } or DamageOrLifeTotal { Unit: "Damage", Change: "Prevented", When: "ThisWay" } ? new Fixed(prevented) : node);
+        // "When damage is prevented this way, this creature deals that much damage to any other target" (Phyrexian Vindicator): a trigger of its own, which chooses its target.
+        if ((then as DealDamage ?? (then is Sequence { Steps: [DealDamage alone] } ? alone : null)) is { } only
+            && MTGRulesIR.Lowering.NodeWalker.Nodes(only).Any(x => x is ObjectSelector { Quantifier: Quantifier.Target }))
+        {
+            LastOptionalTaken = true;
+            then = new WhenDone(null, (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(only, node => node is Special { Kind: "ThatMuch" or "ThatMany" } ? new Fixed(prevented) : node));
+        }
         Interpreter.Execute(then, ctx);
     }
 

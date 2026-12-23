@@ -607,7 +607,8 @@ public sealed partial class Game
                 {
                     var next = State.NextObjectId;
                     foreach (var extra in added.Skip(1))
-                        Interpreter.Execute(extra, StandingContext(holder, 1, TargetRef.Of(controller)) with { Controller = controller });
+                        // ("Those tokens plus that many 1/1 green Squirrel creature tokens", Chatterfang: as many as there were.)
+                        Interpreter.Execute(extra, StandingContext(holder, eachToken ? 1 : matching.Count(x => x.Made.Controller == controller), TargetRef.Of(controller)) with { Controller = controller });
                     for (var id = next; id < State.NextObjectId; id++)
                         if (State.Object(new ObjectId(id)) is { IsToken: true } token)
                             made.Add((token.Id, token.Card));

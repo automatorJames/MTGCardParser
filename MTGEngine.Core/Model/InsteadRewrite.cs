@@ -62,7 +62,8 @@ public static class InsteadRewrite
                 i--;
             }
         for (var i = 1; i < list.Count; i++)
-            if (list[i] is SpellAbility { Effect: var effect } && IsInstead(effect) && list[i - 1] is SpellAbility previous)
+            // ("Threshold — Return that card from your graveyard to the battlefield instead if …", Stitch Together: the ability word says nothing more.)
+            if ((list[i] is LabeledAbility { Ability: SpellAbility named } ? named : list[i]) is SpellAbility { Effect: var effect } && IsInstead(effect) && list[i - 1] is SpellAbility previous)
             {
                 list[i - 1] = new SpellAbility(Merge(previous.Effect, (Conditional)effect));
                 list.RemoveAt(i);
@@ -167,6 +168,14 @@ public static class InsteadRewrite
         // "When you do, this creature deals damage equal to the sacrificed creature's power to any target. If the sacrificed creature was a
         // Giant, this creature deals twice that much damage instead" (Surtland Flinger): asked in the "when you do", which has the target.
         previous is WhenDone reflexive ? reflexive with { Effect = Merge(reflexive.Effect, conditional) } :
+        // "Search your library for a Vehicle card, reveal it, and put it into your hand. If this spell was cast from a graveyard, put that card
+        // onto the battlefield instead" (From Father to Son): instead of where it was put, the search standing.
+        previous is Sequence { Steps: [_, .., ChangeZone { Objects: var moved } last] } several && InsteadOf(conditional.Then) is ChangeZone { Objects: var movedInstead } && ThatCard(movedInstead) && moved is ObjectSelector { Quantifier: Quantifier.Those }
+            ? new Sequence([.. several.Steps.Take(several.Steps.Count - 1), Merge(last, conditional)]) :
+        // "You may search your library for a basic land card, reveal it, then shuffle and put that card on top. If you control a Dragon, put
+        // that card onto the battlefield tapped instead" (Embermouth Sentinel).
+        previous is Optional { Effect: SearchLibrary { Placement: ChangeZone placement } search } offered && InsteadOf(conditional.Then) is ChangeZone { Objects: var foundInstead } placedInstead && ThatCard(foundInstead)
+            ? new Conditional(conditional.If, offered with { Effect = search with { Placement = Fill(placedInstead, placement) } }, previous) :
         new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
     /// <summary>
@@ -174,9 +183,16 @@ public static class InsteadRewrite
     /// the replacement names, by reference, the objects the replaced effect selected.
     /// </summary>
     static bool SameObjects(object replacement, object previous) =>
+        // "Return target creature card … to your hand. If …, return that card to the battlefield instead" (Shepherd of the Clouds, which
+        // returned itself, and entered again, without end).
+        ThatCard(replacement) && previous is Selector ||
         replacement is Reference reference && previous is ObjectSelector selector
         && (reference.Binding is { } bound ? bound == selector.Binding
             : reference.Text is { } text && (text.StartsWith("those ", StringComparison.Ordinal) || text.StartsWith("that ", StringComparison.Ordinal) || text is "it" or "they" or "them"));
+
+    /// <summary>"That card", with no more said of it than where it is.</summary>
+    static bool ThatCard(object selector) =>
+        selector is ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [{ Value: "Card" }], Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } };
 
     /// <summary>"Deals twice that much damage instead": the amount the replaced damage would have dealt, which never was dealt.</summary>
     static Quantity ThatMuch(Quantity amount, Quantity replaced) => amount switch
@@ -192,6 +208,10 @@ public static class InsteadRewrite
         // "Instead it deals 10 damage to that permanent or player and the damage can't be prevented": the one step of the replaced kind takes what it leaves unsaid.
         if (replacement is Sequence parts && previous is not Sequence && parts.Steps.Count(x => x.GetType() == previous.GetType()) == 1)
             return new Sequence(parts.Steps.Select(x => x.GetType() == previous.GetType() ? Fill(x, previous) : x).ToList());
+        // "If you control a white or blue permanent, this deals 1 damage to target creature. If you control a white permanent and a blue
+        // permanent, this deals 3 damage instead" (Raka Sanctuary): the step replaced stands under a condition of its own.
+        if (previous is Conditional { Then: { } under, Else: null } && replacement.GetType() == under.GetType())
+            return Fill(replacement, under);
         if (replacement.GetType() != previous.GetType())
             return replacement;
 

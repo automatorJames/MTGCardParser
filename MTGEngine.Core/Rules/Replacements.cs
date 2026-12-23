@@ -533,7 +533,8 @@ public sealed partial class Game
         var recipientIsSubject = to is Self && would.Subject is Self || to is PlayerSelector && Equals(to, would.Subject) || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named
             // "The next time damage would be dealt to this creature and/or you this turn."
             || to is Union recipients && would.Subject is Union subjects && recipients.Members.SequenceEqual(subjects.Members);
-        var from = dealt.Source ?? (recipientIsSubject ? null : would.Subject);
+        // "If an instant or sorcery spell of the chosen color would deal damage to you, it deals that damage to its controller instead" (Harsh Judgment): that spell.
+        var from = dealt.Source is Reference { Binding: { } dealer } && would.Subject is ObjectSelector { Binding: var saidOf } && saidOf == dealer ? would.Subject : dealt.Source ?? (recipientIsSubject ? null : would.Subject);
         return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional, null, keepDamage);
 
         // What can stand in for the damage: counters, milling, exile, sacrifice, destruction, or a sequence of those.

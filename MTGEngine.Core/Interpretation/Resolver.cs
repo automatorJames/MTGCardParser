@@ -459,6 +459,8 @@ public static class Resolver
                     var picked = atRandom ? matching.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList() : Choose(matching, count, pooled.UpTo, ctx);
                     matching = picked;
                 }
+                // "Put any number of nonland permanent cards with total mana value 4 or less from among them onto the battlefield" (Ao, the Dawn Sky).
+                matching = Filters.WithinTotal(state, pooled.Filter, matching.Select(TargetRef.Of), q => Quantities.Evaluate(q, ctx)).Select(x => x.Object.Value).ToImmutableList();
                 // "Put all creature cards revealed this way into your hand and the rest into your graveyard": what wasn't taken from the pool.
                 ctx.Binds["#rest"] = pool.Except(matching).Select(TargetRef.Of).ToImmutableList();
                 if (pooled.Binding is { } poolBinding)
@@ -469,6 +471,10 @@ public static class Resolver
             {
                 // "Return the chosen cards": what a "choose …" picked, whatever was acted on since (even none).
                 var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is not null ? ctx.Chosen : null;
+                // "Whenever you discard a card, you may sacrifice this creature. If you do, return the discarded card" (Pitchstone Wall): what the trigger is about.
+                if (those.Filter?.Qualifiers?.Any(x => x is { Quality: "Discarded", Negated: false }) == true && ctx.Bindings?.GetValueOrDefault(EffectContext.EventObjects) is { Count: > 0 } discarded
+                    && ctx.Bindings.ContainsKey(Interpreter.ThisWayKey("DiscardedThisWay")) != true)
+                    theChosen = discarded;
                 var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
