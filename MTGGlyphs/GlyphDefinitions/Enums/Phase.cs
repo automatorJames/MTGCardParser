@@ -27,6 +27,8 @@ public enum Phase
     [RegexPattern("combat phase", "combat")]
     CombatPhase,
 
+    [RegexPattern("beginning phase")]
+    BeginningPhase,
     CombatStep,
 
     DeclareAttackersStep,

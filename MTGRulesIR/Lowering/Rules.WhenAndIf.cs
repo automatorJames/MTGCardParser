@@ -5,6 +5,7 @@ public sealed partial class Lowerer
 {
     void RegisterWhenAndIf()
     {
+        const string turn = nameof(G.TurnSpan.ThisTurn);
         Condition Unread(Glyph glyph, LoweringContext ctx) => (Condition)Opaque(typeof(Condition), ctx.TextOf(glyph), glyph.GetType().Name);
         ObjectSelector ThoseCards(params Term[] kinds) => new(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card"), .. kinds]));
         Condition KindOfCard(Selector card, object described, LoweringContext ctx) =>
@@ -72,10 +73,15 @@ public sealed partial class Lowerer
             G.DoneWord.CardsMilled => new WasAffectedThisWay(AnyCardAtAll(), nameof(G.ThisWayAction.Milled)),
             _ => new CompareCount(new CountOf(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Counter", "ObjectKind")], Qualifiers: [Q("RemovedThisWay", "AffectedThisWay")]))), Comparison.GreaterOrEqual, new Fixed(1)),
         }));
+        Rule<G.InTurnOrder>((g, ctx) => LowerAs<Effect>(g.Effect, ctx));
+        Rule<G.ManaSpentOnEither>((g, ctx) => new ManaSpentRider(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind("SpellOrAbility")])), LowerAs<Effect>(g.Effect, ctx), Trigger: true));
 
         Rule<G.ReturnUnderControl>((g, ctx) => new ChangeZone(LowerAs<Selector>(g.Returned, ctx), new ZoneRef("Battlefield"), UnderControlOf: LowerAs<Selector>(g.Control, ctx),
             With: OrNull(EffectsOf([.. LowerAll(g.WithCounters, ctx)]))));
+        Rule<G.LandsCantBePlayed>((g, ctx) => new CantPlay(new PlayerSelector(PlayerKind.EachPlayer), nameof(G.PlayVerb.Play),
+            new ObjectSelector(Quantifier.All, FilterOf(ctx, narrowing: [g.With]) with { Kinds = [Kind(G.CardType.Land)] })));
         // The turn is yours, and next: from its first step on.
+        Rule<G.DuringThatTurn>((g, ctx) => new Delayed(new PhaseEvent(new PhaseRef("Upkeep", "Beginning", _you, Next: true)), Lasting(LowerAs<Effect>(g.Effect, ctx), new ThisTurn())));
         // "You may copy it. If you do, those spells gain wither": the spell and its copy.
         Rule<G.SpokenSpellDoes>((g, ctx) =>
         {
@@ -103,8 +109,18 @@ public sealed partial class Lowerer
         Rule<G.ThosePlayers>((g, ctx) => new Reference(null, "those players"));
 
         // Events.
+        Rule<G.YouNextAttack>((g, ctx) => new PlayerEvent(_you, nameof(G.PlayerEventKind.Attacks), g.Next == true ? SetUpLater.Next : SetUpLater.Each));
+        Rule<G.ControlIsLost>((g, ctx) => new ObjectEvent(LowerAs<Selector>(g.Lost, ctx), ["ControlLost"], Only: g.ThisTurn == true ? turn : null));
+        Rule<G.UntapsOrIsLost>((g, ctx) => new ObjectEvent(new Self(), [nameof(G.PermanentEvent.BecomesUntapped), "ControlLost"]));
+        Rule<G.ThoseDoThis>((g, ctx) => new ObjectEvent(new Reference(null, "those creatures"), [g.Event.ToString()], Only: g.Turn?.ToString()));
+        Rule<G.PlaysCardThisWay>((g, ctx) => new ObjectEvent(new Reference(null, "that card"), ["Played"]));
 
         // When.
+        Rule<G.PhaseOfNextTurn>((g, ctx) => new PhaseRef(g.Phase.ToString(), Whose: LowerAs<Selector>(g.Whose, ctx), Next: g.Whose.ToString().Contains("Next")));
+        Rule<G.NextPhaseThisTurn>((g, ctx) => new PhaseRef(g.Phase.ToString(), Next: true));
+        Rule<G.UntilPhaseOnTurn>((g, ctx) => PhaseRefOf(g.When, ctx) is { } phase
+            ? new UntilPhase(phase with { Phase = phase.Phase == "EndOfCombatStep" ? "EndOfCombat" : phase.Phase, Next = g.When.Whose.GetResolvedValue()?.ToString()?.Contains("Next") == true })
+            : new UntilPhase(new PhaseRef(ctx.TextOf(g.When))));
     }
 
     static ObjectSelector AnyCardAtAll() => new(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));

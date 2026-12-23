@@ -37,4 +37,9 @@ public class EventSaid : GlyphOneOf
     public IsChampionedWithThis IsChampionedWithThis { get; set; }
     public AbilityMakesChosenMana AbilityMakesChosenMana { get; set; }
     public HasCounters HasCounters { get; set; }
+    public YouNextAttack YouNextAttack { get; set; }
+    public ControlIsLost ControlIsLost { get; set; }
+    public UntapsOrIsLost UntapsOrIsLost { get; set; }
+    public ThoseDoThis ThoseDoThis { get; set; }
+    public PlaysCardThisWay PlaysCardThisWay { get; set; }
 }
