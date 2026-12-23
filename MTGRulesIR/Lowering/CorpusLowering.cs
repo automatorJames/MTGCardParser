@@ -424,6 +424,8 @@ public sealed class CorpusLowering
         abilities = SetUpLater.Restore(abilities, merge: fromReminders.Count == 0);
         // "If you do, create a token. It gains haste. Exile it …": said under the same "if" (UnderTheSameIf).
         abilities = UnderTheSameIf.Restore(abilities, merge: fromReminders.Count == 0);
+        // "During your turn, you may play cards from your graveyard": a permission that stands (StandingPermissions).
+        abilities = StandingPermissions.Restore(abilities, split: fromReminders.Count == 0);
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
         // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
         abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);
