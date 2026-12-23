@@ -51,6 +51,13 @@ public static class ItIsTheOther
             CombatRestriction => Subject("can't"),
             Sacrifice => Object("sacrifice"),
             Exile => Object("exile"),
+            IsKind => Subject("is an?") || Regex.IsMatch(text, @"\bit's an?\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, $@"{card} is an?\b", RegexOptions.IgnoreCase),
+            // ("Put it onto the battlefield", "return it to your hand"; "copy them".)
+            ChangeZone => Object("put") && !Regex.IsMatch(text, $@"\breturn {card}", RegexOptions.IgnoreCase) || Object("return") && !Regex.IsMatch(text, $@"\bput {card}", RegexOptions.IgnoreCase),
+            CopySpell => Object("copy") || Regex.IsMatch(text, @"\bcopy them\b", RegexOptions.IgnoreCase),
+            PlayCard => Object("cast") || Object("play"),
+            CharacteristicOf { Characteristic: "ManaValue" } => Regex.IsMatch(text, @"\bits mana value\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, $@"{card}'s mana value\b", RegexOptions.IgnoreCase),
+            PlayerSelector { Kind: PlayerKind.ControllerOf } => Regex.IsMatch(text, @"\bits controller\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, $@"{card}'s controller\b", RegexOptions.IgnoreCase),
             _ => false,
         };
     }
@@ -87,6 +94,9 @@ public static class ItIsTheOther
                 if (!ReferenceEquals(told, step))
                     (steps ??= [.. sequence.Steps])[i] = told;
             }
+            // "If it's a creature card, this creature gets +X/+Y" (Bioplasm): what is asked about is the other all the same.
+            else if (other is not null && itself && saysIt is not null && step is Conditional { If: IsKind { Object: Self } of } asked && saysIt(of))
+                (steps ??= [.. sequence.Steps])[i] = asked with { If = of with { Object = other } };
             if (Other(step) is { } brought)
                 (other, picked) = (brought, NodeWalker.Nodes(step).Any(x => x is ChooseEffect));
             else if (itself)
@@ -106,7 +116,7 @@ public static class ItIsTheOther
                 case Reveal { What: ObjectSelector } or LookAt { What: ObjectSelector } or SearchLibrary or RevealUntil:
                     return new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));
                 // "Choose target human or artifact an opponent controls. … that permanent" (Opportunistic Dragon).
-                case ChooseEffect { From: [ObjectSelector { Quantifier: Quantifier.Target, Filter.Zone: null } aimed] }:
+                case ChooseEffect { From: [ObjectSelector { Quantifier: Quantifier.Target } aimed] }:
                     return Named(aimed);
                 case ChooseCards:
                     return new ObjectSelector(Quantifier.Those, new ObjectFilter());
@@ -135,6 +145,7 @@ public static class ItIsTheOther
         node switch
         {
             Reference { Binding: null, Text: "that permanent" or "those lands" } said => said with { Binding = chosen.Binding },
+            TokenCopy { Of: Reference { Binding: null, Text: "it" } } copy => copy with { Of = chosen },
             Animate { Objects: Reference { Binding: { } tied }, Duration: While { Condition: HasCountersCondition { Holder: Self } has } } animate when tied == chosen.Binding =>
                 animate with { Duration = new While(has with { Holder = chosen }) },
             _ => node,
@@ -146,6 +157,7 @@ public static class ItIsTheOther
             ChangeZone { Objects: Self } move => move with { Objects = other },
             Exile { Objects: Self } exile => exile with { Objects = other },
             CopySpell { Spell: Self } copy => copy with { Spell = other },
+            PlayCard { Card: Self } play => play with { Card = other },
             PutCounters { Objects: Self } put => put with { Objects = other },
             Sacrifice { Objects: Self } sacrifice => sacrifice with { Objects = other },
             LoseAllAbilities { Objects: Self } lose => lose with { Objects = other },

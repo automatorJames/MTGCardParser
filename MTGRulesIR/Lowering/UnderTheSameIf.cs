@@ -82,6 +82,10 @@ public static class UnderTheSameIf
         (Exile or RevealUntil, _) when Permits(next) => true,
         (Exile, CopySpell copy) => Named(copy.Spell),
         (RevealUntil, ChangeZone found) => Named(found.Objects),
+        // "If you do, reveal the top card of your library. If it's a Goblin permanent card, put it onto the battlefield. Otherwise, …"
+        // (Skirk Drill Sergeant): with nothing revealed there is nothing to ask about.
+        (Reveal or LookAt { AnyTime: false }, Conditional { If: IsKind { Object: ObjectSelector { Quantifier: Quantifier.Those } } }) => true,
+        (Conditional { If: IsKind { Object: ObjectSelector { Quantifier: Quantifier.Those } }, Else: null }, Otherwise) => true,
         (CopySpell or Delayed { Effect: CopySpell }, Optional { Effect: ChangeTargets again }) => Named(again.Spell),
         (CopySpell, _) when Permits(next) => true,
         (Destroy, CantBeRegenerated lasting) => Named(lasting.Objects),
