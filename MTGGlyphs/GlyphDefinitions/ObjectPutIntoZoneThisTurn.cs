@@ -8,7 +8,7 @@ public class ObjectPutIntoZoneThisTurn : Glyph
 {
     public override Nib[] Nibs => [Prop(Object), "was put into", Opt("a"), Prop(Zone), Prop(Origin), Prop(Turn)];
 
-    public OneOf<IndefinitePermanent, IndefiniteCard> Object { get; set; }
+    public OneOf<OnceControlled, IndefinitePermanent, IndefiniteCard> Object { get; set; }
     public OneOf<PlayersZone, NonBattlefieldZone?> Zone { get; set; }
     public ArrivalOrigin Origin { get; set; }
     public TurnSpan Turn { get; set; }

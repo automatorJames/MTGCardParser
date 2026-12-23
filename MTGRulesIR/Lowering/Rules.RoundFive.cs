@@ -93,7 +93,9 @@ public sealed partial class Lowerer
                 : QuantityOf(g.Portion.Amount)));
 
         // Selectors and predicates.
-        Rule<G.ActedOnThisWay>((g, ctx) => new WasAffectedThisWay(LowerAs<Selector>(g.Object, ctx), g.Action.ToString()));
+        Rule<G.ActedOnThisWay>((g, ctx) => LowerAs<Selector>(g.Object, ctx) is Union either
+            ? new Or([.. either.Members.Select(x => new WasAffectedThisWay(x, g.Action.ToString()))])
+            : new WasAffectedThisWay(LowerAs<Selector>(g.Object, ctx), g.Action.ToString()));
         Rule<G.EachControlledPermanent>((g, ctx) =>
             new ObjectSelector(Quantifier.Each, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Narrowed, g.Relation])));
         Rule<G.ThatDidThisTurn>((g, ctx) =>

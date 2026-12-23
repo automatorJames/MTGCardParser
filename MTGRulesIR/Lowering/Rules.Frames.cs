@@ -172,6 +172,11 @@ public sealed partial class Lowerer
                 // "If this creature would die, put it on top of its owner's library instead": a zone replacement, its "instead" implied.
                 ObjectEvent dying when dying.Events.All(x => x == "Dies" || x.StartsWith("IsPutIntoAGraveyard", StringComparison.Ordinal)) =>
                     new Replacement(dying, LowerAs<Effect>(g.Effect, ctx) is Instead instead ? instead.Effect : LowerAs<Effect>(g.Effect, ctx)),
+                // "If an opponent controls more creatures than you, this spell costs {6} less to cast": the condition of the change.
+                Condition costs when Lower(g.Effect, ctx) is CostModification { Condition: null, Spells: Self } change => change with { Condition = costs },
+                // "If excess damage was dealt to a permanent this way, create that many …": as much as the excess.
+                CompareCount { Count: AmountThisWay { Kind: "ExcessDamage" } excess } dealt => new Conditional(dealt,
+                    SelfReferenceRepair.Rewrite(LowerAs<Effect>(g.Effect, ctx), node => node is Special { Kind: "ThatMany" or "ThatMuch" } ? excess : node) as Effect),
                 _ => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx)),
             });
 

@@ -8,7 +8,7 @@ public class LifeComparedTo : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Prop(Verb), Prop(Comparison), "life than", Prop(Compared), Prop(Do)];
 
-    public OneOf<WhichPlayer?, ThatPlayer> Player { get; set; }
+    public OneOf<WhichPlayer?, PlayerReference> Player { get; set; }
     public HaveVerb Verb { get; set; }
     public Comparison Comparison { get; set; }
     public OneOf<WhichPlayer?, ThatPlayer> Compared { get; set; }

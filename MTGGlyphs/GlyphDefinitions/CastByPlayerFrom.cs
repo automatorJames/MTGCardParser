@@ -6,12 +6,17 @@
 [Dependent]
 public class CastByPlayerFrom : Glyph
 {
-    public override Nib[] Nibs => [Prop(Player), Prop(Negated), "cast it", Prop(From)];
+    public override Nib[] Nibs => [Prop(Player), Prop(Negated), Prop(Spell), Prop(From), Prop(During)];
 
     public WhichPlayer Player { get; set; }
+
+    public SpellAsCast Spell { get; set; }
     [Optional]
     [RegexPattern("didn't")]
     public bool Negated { get; set; }
     [Optional]
     public FromZone From { get; set; }
+
+    [Optional]
+    public DuringStep During { get; set; }
 }

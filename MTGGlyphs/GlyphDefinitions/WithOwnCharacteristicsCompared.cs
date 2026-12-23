@@ -6,7 +6,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class WithOwnCharacteristicsCompared : Glyph
 {
-    public override Nib[] Nibs => ["with", Prop(Characteristic), Prop(How), Pattern("(?:its|their)"), Prop(Base), Prop(Other)];
+    public override Nib[] Nibs => [Alt("with", "that each have"), Prop(Characteristic), Prop(How), Pattern("(?:its|their)"), Prop(Base), Prop(Other)];
 
     public Characteristic Characteristic { get; set; }
     public OwnComparison How { get; set; }

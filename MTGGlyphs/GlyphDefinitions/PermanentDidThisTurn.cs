@@ -8,7 +8,7 @@ public class PermanentDidThisTurn : Glyph
 {
     public override Nib[] Nibs => [Prop(Who), Prop(Event), Prop(UnderYourControl), Prop(UnderAnOpponentsControl), Prop(Turn)];
 
-    public Subject Who { get; set; }
+    public OneOf<OnceControlled, Subject> Who { get; set; }
     public PastPermanentEvent Event { get; set; }
     [RegexPattern("under your control")]
     public bool UnderYourControl { get; set; }

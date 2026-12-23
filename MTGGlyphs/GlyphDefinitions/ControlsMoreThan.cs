@@ -8,7 +8,7 @@ public class ControlsMoreThan : Glyph
 {
     public override Nib[] Nibs => [Prop(Controller), Pattern("controls?"), Prop(Bound), Prop(Permanents), "than", Prop(Compared), Prop(Do)];
 
-    public OneOf<WhichPlayer?, ThatPlayer, TheyPlayer> Controller { get; set; }
+    public OneOf<WhichPlayer?, ThatPlayer, TheyPlayer, TargetedPlayer> Controller { get; set; }
     public CountBound Bound { get; set; }
     public Permanents Permanents { get; set; }
     public OneOf<WhichPlayer?, ThatPlayer> Compared { get; set; }

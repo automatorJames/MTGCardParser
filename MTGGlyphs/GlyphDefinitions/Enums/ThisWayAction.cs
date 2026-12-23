@@ -18,7 +18,7 @@ public enum ThisWayAction
     Milled,
     Discovered,
 
-    [RegexPattern("returned to its owner's hand", "returned")]
+    [RegexPattern("returned to (?:its owner's|your) hand", "returned")]
     Returned,
 
     [RegexPattern("shuffled into your library")]

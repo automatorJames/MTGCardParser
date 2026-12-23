@@ -24,7 +24,7 @@ static class Differences
     {
         CompareCount { Count: { } one, Threshold: { } other } => new Arithmetic(Named(one), "Difference", Named(other)),
         HasCountersCondition { Negated: false, Other: null, Holder: PlayerSelector or Reference, Counters: { Count: { } wanted } counters } has =>
-            new Arithmetic(wanted, "Difference", new CountOf(new ObjectSelector(Quantifier.All,
+            new Arithmetic(wanted is Bound { Value: { } least } ? least : wanted, "Difference", new CountOf(new ObjectSelector(Quantifier.All,
                 new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Counter), nameof(ObjectKind))], Qualifiers: [new Qualifier(counters.Kind, Vocabulary: "CounterKind")], With: [new Related(Relation.On, Named(has.Holder))])))),
         CompareControl { Objects: ObjectSelector { Filter: { } filter } all, ComparedTo: { } other } than => new Arithmetic(Controlled(all, filter, than.Player), "Difference", Controlled(all, filter, other)),
         _ => null,

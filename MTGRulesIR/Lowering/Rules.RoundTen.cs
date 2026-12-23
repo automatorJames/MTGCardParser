@@ -302,7 +302,9 @@ public sealed partial class Lowerer
         Rule<G.PlayerPoisonCount>((g, ctx) =>
             new HasCountersCondition(
                 g.Player.GetResolvedValue() is G.WhichPlayer which ? Player(which) : LowerAs<Selector>(g.Player, ctx),
-                new CounterSpec("poison", new Bound(QuantityOf(g.Count.Count), Comparison.GreaterOrEqual))));
+                new CounterSpec("poison", g.Count.GetResolvedValue() is G.FewerThanCount fewer
+                    ? new Bound(QuantityOf(fewer.Count), Comparison.Less)
+                    : new Bound(QuantityOf(((G.AtLeastCount)g.Count.GetResolvedValue()).Count), Comparison.GreaterOrEqual))));
 
         // Events.
         Rule<G.SourceDealsDamageTo>((g, ctx) =>

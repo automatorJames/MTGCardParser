@@ -239,7 +239,8 @@ public sealed partial class Lowerer
                 new PlayerAction(LowerAs<Selector>(g.Player, ctx), g.Action.ToString(), g.What is null ? null : LowerAs<Selector>(g.What, ctx), g.FromHand),
                 g.Turn.ToString()));
         Rule<G.PermanentDidThisTurn>((g, ctx) =>
-            new Happened(
+            g.Event == G.PastPermanentEvent.HasntBeenExerted ? new Not(new Happened(new ObjectEvent(LowerAs<Selector>(g.Who, ctx), ["Exerted"]), g.Turn.ToString())) :
+            (Condition)new Happened(
                 new ObjectEvent(LowerAs<Selector>(g.Who, ctx), [g.Event.ToString()], g.UnderYourControl ? new PlayerSelector(PlayerKind.You) : g.UnderAnOpponentsControl ? new PlayerSelector(PlayerKind.AnyOpponent) : null),
                 g.Turn.ToString()));
         Rule<G.CardTypesCountCondition>((g, ctx) =>

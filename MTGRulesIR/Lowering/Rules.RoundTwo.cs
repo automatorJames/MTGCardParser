@@ -359,7 +359,7 @@ public sealed partial class Lowerer
                 ? new ObjectIs(LowerAs<Selector>(g.Subject, ctx), aspects, g.Assertion is G.Assertion.Isnt or G.Assertion.Wasnt, g.Assertion is G.Assertion.Was or G.Assertion.Wasnt ? "Was" : "Is")
                 : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.PermanentIs)));
         Rule<G.ItsAspect>((g, ctx) =>
-            AspectsOf([Lower(g.Aspect, ctx)]) is { } aspects
+            AspectsOf(LowerAll(g.Aspect, ctx)) is { } aspects
                 ? new ObjectIs(LowerAs<Selector>(g.Subject, ctx), aspects, g.Negated, "Is")
                 : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.ItsAspect)));
         Rule<G.CardAspect>((g, ctx) =>

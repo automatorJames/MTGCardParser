@@ -42,6 +42,9 @@ public static class InterveningIf
         // Under a flavor word as under an ability word ("cold breath — when …, if …").
         FlavorAbility flavor => flavor with { Ability = Lift(flavor.Ability) },
         TriggeredAbility { If: null, Effect: Conditional { Else: null } only } triggered => triggered with { If = only.If },
+        // "…, if it entered from your graveyard, exile it. If you do, …": what was done under the condition is what the "if you do" asks about.
+        TriggeredAbility { If: null, Effect: Sequence { Steps: [Conditional { Else: null, Then: Sacrifice or Exile or ChangeZone } first, Conditional { If: OutcomeCondition { Result: "Did" } }, ..] } done } triggered =>
+            triggered with { If = first.If, Effect = first with { Then = new Sequence([first.Then, .. done.Steps.Skip(1)]) } },
         TriggeredAbility { If: null, Effect: Sequence { Steps: [Conditional { Else: null } first, ..] } } triggered => triggered with { If = first.If },
         _ => ability,
     };

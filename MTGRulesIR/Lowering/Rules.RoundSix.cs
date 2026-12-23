@@ -174,7 +174,7 @@ public sealed partial class Lowerer
                 g.Color?.ToString() ?? g.Mana switch { G.SpentManaPhrase.ManaOfOneColor => "SameColor", G.SpentManaPhrase.ColorsOfMana => "ColorsOfMana", _ => null },
                 g.Exactly,
                 g.Source is null ? null : LowerAs<Selector>(g.Source.Source, ctx)));
-        Rule<G.CastByPlayerFrom>((g, ctx) => new WasCast(new Reference(null, "it"), Player(g.Player), g.From is null ? null : ZoneOf(g.From, ctx), g.Negated));
+        Rule<G.CastByPlayerFrom>((g, ctx) => new WasCast(new Reference(null, g.Spell.ToString().ToLowerInvariant()), Player(g.Player), g.From is null ? null : ZoneOf(g.From, ctx), g.Negated, g.During is null ? null : PhaseRefOf(g.During, ctx)));
         Rule<G.LifeThreshold>((g, ctx) =>
             new CompareCount(new LifeTotal(LowerAs<Selector>(g.Player, ctx)), g.Bound == G.LifeBound.Less ? Comparison.LessOrEqual : Comparison.GreaterOrEqual, new Fixed(g.Life)));
         Rule<G.YouControlEnchanted>((g, ctx) => new Controls(new PlayerSelector(PlayerKind.You), LowerAs<Selector>(g.Enchanted, ctx)));

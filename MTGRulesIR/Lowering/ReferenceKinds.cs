@@ -58,6 +58,14 @@ public static class ReferenceKinds
             // "… and mana of any type can be spent to cast them": nor is that player cast.
             ability = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Playable { Verb: "Cast", What: Reference { Binding: { } to, Text: "it" or "them" } } cast && said.OfType<PlayerSelector>().Any(x => x.Binding == to)
                 ? cast with { What = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))])) } : node);
+            // "As long as there are four or more card types among cards exiled with this creature, it gets +4/+4": this creature.
+            if (ability is StaticAbility { While: { } lasting, Effect: { } held } standing && NodeWalker.Nodes(lasting).OfType<Self>().Any()
+                && !NodeWalker.Nodes(lasting).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Attached))
+                ability = standing with { Effect = (Effect)SelfReferenceRepair.Rewrite(held, node => node is Reference { Binding: null, Text: "it" } it && (it.Antecedent is null || it.Antecedent.StartsWith("cards", StringComparison.OrdinalIgnoreCase)) ? new Self() : node) };
+            // "A permanent of their choice that shares a card type with it": what was named before, and not that permanent itself.
+            ability = (Ability)SelfReferenceRepair.Rewrite(ability, node => node is ObjectSelector { Binding: { } own, Filter: { With: { } narrowed } filter } chosen
+                && narrowed.Any(x => x is SharesCharacteristic { With: Reference { Binding: { } shared } } && shared == own)
+                    ? chosen with { Filter = filter with { With = narrowed.Select(x => x is SharesCharacteristic { With: Reference { Binding: { } shared } it } sharing && shared == own ? sharing with { With = it with { Binding = null, Antecedent = null } } : x).ToList() } } : node);
             return (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Attach { Attachment: ObjectSelector { Binding: { } attached }, To: Reference { Binding: { } host, Text: "it" } } attach && host == attached
                 ? attach with { To = made ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Token", nameof(ObjectKind))]))
                     : objects.TakeWhile(x => x.Binding != attached).LastOrDefault(x => Kinds(x)?.Contains("Creature") == true) is { } creature ? new Reference(creature.Binding, "it") : about }

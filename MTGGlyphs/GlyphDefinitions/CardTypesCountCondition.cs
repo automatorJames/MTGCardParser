@@ -10,5 +10,5 @@ public class CardTypesCountCondition : Glyph
 
     public OneOf<AtLeastCount, Quantity?> Count { get; set; }
     public CountedAspect Kinds { get; set; }
-    public OneOf<CardsInPlayersZone, Permanents> Among { get; set; }
+    public OneOf<CardsInPlayersZone, CardsExiledWithThis, Permanents> Among { get; set; }
 }

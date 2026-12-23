@@ -38,7 +38,7 @@ public static class History
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
-        "DidntAttackOrEnter", "Milled", "WasTurnedFaceUp", "EntersFromAGraveyard", "DealtDamageToAnotherCreature",
+        "DidntAttackOrEnter", "Milled", "WasTurnedFaceUp", "EntersFromAGraveyard", "EntersFromExile", "DealtDamageToAnotherCreature",
     ];
 
     /// <summary>
@@ -48,7 +48,7 @@ public static class History
     public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "SinceYourLastTurnEnded", "Previously", "ThisGame"];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
-    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Discarded", "Exiled", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary", "EntersFromAGraveyard"];
+    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Discarded", "Exiled", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary", "EntersFromAGraveyard", "EntersFromExile"];
 
     /// <summary>Whether <see cref="Evaluate"/> can answer this condition.</summary>
     public static readonly ImmutableHashSet<string> ThisWayActions = ["Discard", "Discarded", "Sacrifice", "Sacrificed", "Cast", "Exile", "Exiled", "Mill", "Milled", "Reveal", "Revealed", "SearchedLibrary"];
@@ -66,7 +66,7 @@ public static class History
             // "That attacked or blocked this turn": either of two things asked of the same object.
             EitherEvent either => either.Events.Count > 0 && either.Events.All(x => Supported(happened with { Event = x })),
             // "As long as you've put one or more +1/+1 counters on a creature this turn."
-            EffectEvent { Effect: PutCounters { Objects: ObjectSelector, Counters: not null } } => true,
+            EffectEvent { Effect: PutCounters { Objects: ObjectSelector or Self, Counters: not null } } => true,
             _ => false,
         };
 
@@ -99,6 +99,9 @@ public static class History
             var each = either.Events.Select(x => Evaluate(happened with { Event = x }, ctx)).ToList();
             return each.Any(x => x == true) ? true : each.All(x => x == false) ? false : null;
         }
+        // "As long as you've put one or more +1/+1 counters on this creature this turn".
+        if (happened.Event is EffectEvent { Effect: PutCounters { Objects: Self, Counters: var own } })
+            return events.OfType<CountersChanged>().Any(x => x.Delta > 0 && x.Object == ctx.Source && (own.Kind is not { } wanted || wanted == x.Kind) && (x.By is null || x.By == you));
         if (happened.Event is EffectEvent { Effect: PutCounters { Objects: ObjectSelector onto, Counters: var put } })
             return events.OfType<CountersChanged>().Any(x => x.Delta > 0 && (put.Kind is not { } kind || kind == x.Kind) && (x.By is null || x.By == you)
                 && (state.Object(x.Object) ?? state.LastKnownOf(x.Object)) is { } given && Filters.Matches(state, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, given with { Zone = Zone.Battlefield }, you, ctx.Source));
@@ -125,7 +128,7 @@ public static class History
         }
 
         // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
-        if (happened is { Span: "ThisWay", Event: ObjectEvent way } && !way.Events.Any(x => x is "EnteredFromYourGraveyard" or "EntersFromYourGraveyard" or "EntersFromYourLibrary" or "EntersFromAGraveyard"))
+        if (happened is { Span: "ThisWay", Event: ObjectEvent way } && !way.Events.Any(x => x is "EnteredFromYourGraveyard" or "EntersFromYourGraveyard" or "EntersFromYourLibrary" or "EntersFromAGraveyard" or "EntersFromExile"))
         {
             var affected = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToList();
             var subjects = way.Subject is null ? (ctx.Subject is { IsObject: true } tested ? [tested.Object.Value] : affected) : Subjects(way.Subject, ctx).ToList();
@@ -366,6 +369,7 @@ public static class History
                     "EnteredFromYourGraveyard" or "EntersFromYourGraveyard" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Graveyard, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
                     // "If that creature entered from a graveyard" (Breathless Knight): any player's graveyard.
                     "EntersFromAGraveyard" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Graveyard, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield)),
+                    "EntersFromExile" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Exile, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield)),
                     // "If it entered from your library."
                     "EntersFromYourLibrary" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Library, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
                     "DealsCombatDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),

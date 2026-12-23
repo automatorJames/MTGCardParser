@@ -11,5 +11,5 @@ public class ItsAspect : Glyph
     public ItIs Subject { get; set; }
     [RegexPattern("not")]
     public bool Negated { get; set; }
-    public CardAspect Aspect { get; set; }
+    public OneOf<ManyOf<CardAspect>, CardAspect> Aspect { get; set; }
 }

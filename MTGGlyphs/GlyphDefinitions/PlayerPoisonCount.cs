@@ -8,6 +8,6 @@ public class PlayerPoisonCount : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Pattern("(has|have)"), Prop(Count), "poison counters"];
 
-    public OneOf<WhichPlayer?, PlayerReference> Player { get; set; }
-    public AtLeastCount Count { get; set; }
+    public OneOf<WhichPlayer?, PlayerReference, TargetedPlayer> Player { get; set; }
+    public OneOf<AtLeastCount, FewerThanCount> Count { get; set; }
 }

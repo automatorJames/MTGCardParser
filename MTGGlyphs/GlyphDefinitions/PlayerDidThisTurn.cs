@@ -8,7 +8,7 @@ public class PlayerDidThisTurn : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Prop(Action), Prop(What), Prop(FromHand), Prop(Turn)];
 
-    public OneOf<WhichPlayer?, PlayerReference, PerfectSubject?> Player { get; set; }
+    public OneOf<WhichPlayer?, PlayerReference, PerfectSubject?, TheyPlayer> Player { get; set; }
     public PastPlayerAction Action { get; set; }
     [Optional]
     public OneOf<BothSpells, IndefiniteSpell, IndefinitePermanent, PermanentsThreshold, WantedCards> What { get; set; }

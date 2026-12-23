@@ -161,7 +161,10 @@ public static class Quantities
                 // "The number of poison counters on that player": a player's counters.
                 if (on is PlayerSelector having)
                     return Resolver.Players(having, ctx).Distinct().Sum(p => ctx.State.Player(p).CountersOf(kind));
-                var holders =on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
+                // The same of a player named before ("they get a number of poison counters equal to the difference").
+                if (on is Reference { Text: "that player" } && Resolver.Players(on, ctx) is { Count: > 0 } named)
+                    return named.Distinct().Sum(p => ctx.State.Player(p).CountersOf(kind));
+                var holders = on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
                 // (Of a token that died, which has ceased to exist: as it last was.)
                 if (holders.Count == 0 && on is Self && ctx.Source is { } ceased && ctx.State.LastKnownOf(ceased) is not null)
                     holders = [ceased];
@@ -1264,7 +1267,9 @@ public static class Conditions
                 var count = objects.Count(x => players.Contains(x.Controller));
                 var holds = controls.Objects is ObjectSelector { Count: Bound bound } && Quantities.Evaluate(bound.Value, ctx) is { } threshold
                     ? Filters.Compare(count, bound.Comparison, threshold)
-                    : controls.Objects is ObjectSelector { Count: Fixed { Value: 0 } } ? count == 0 : count > 0;
+                    : controls.Objects is ObjectSelector { Count: Fixed { Value: 0 } } ? count == 0
+                    // "If you control each creature on the battlefield with the greatest power": all that are tied for it.
+                    : controls.Objects is ObjectSelector { Quantifier: Quantifier.Each } ? count > 0 && count == objects.Count : count > 0;
                 // "Enters tapped unless you control a plains", "can't attack unless defending player controls an island": the condition is that they don't.
                 return holds != (controls.Negated ^ controls.Connective == "Unless");
             }

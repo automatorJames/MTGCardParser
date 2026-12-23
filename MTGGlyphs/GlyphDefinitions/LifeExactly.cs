@@ -8,7 +8,7 @@ public class LifeExactly : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Prop(Verb), "exactly", Prop(Life), "life"];
 
-    public WhichPlayer Player { get; set; }
+    public OneOf<WhichPlayer?, TargetedPlayer> Player { get; set; }
     public HaveVerb Verb { get; set; }
     public Quantity Life { get; set; }
 }

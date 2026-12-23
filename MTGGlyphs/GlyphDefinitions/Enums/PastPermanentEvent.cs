@@ -25,6 +25,10 @@ public enum PastPermanentEvent
     [RegexPattern("attacked")]
     Attacked,
 
+    [RegexPattern("hasn't been exerted")]
+    HasntBeenExerted,
+    [RegexPattern("was dealt excess damage")]
+    WasDealtExcessDamage,
     [RegexPattern("was dealt damage", "were dealt damage")]
     WasDealtDamage,
 
