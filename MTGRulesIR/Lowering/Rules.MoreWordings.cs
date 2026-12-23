@@ -8,5 +8,16 @@ public sealed partial class Lowerer
         // Coins and dice.
         Rule<G.FlipCoins>((g, ctx) => new FlipCoin(Actor(ctx), Count: QuantityOf(g.Count)));
         Rule<G.RollSidedDice>((g, ctx) => new RollDice(Actor(ctx), QuantityOf(g.Count), (int)g.Sides));
+
+        // Piles. Nobody knows the order of cards exiled face down, so there is nothing to shuffle.
+        Rule<G.ShuffleThePile>((g, ctx) => new Sequence([]));
+        Rule<G.LookAndSeparate>((g, ctx) => 
+        {
+            var separate = LowerAs<Effect>(g.Separate, ctx);
+            // "Them" are the cards looked at, and whoever looks separates them (an opponent, unless it's you).
+            if (separate is SeparateIntoPiles piles)
+                separate = piles with { Objects = new Reference(null, "them"), By = Actor(ctx) is PlayerSelector { Kind: PlayerKind.You } you ? you : null };
+            return new Sequence([LowerAs<Effect>(g.Look, ctx), separate]);
+        });
     }
 }

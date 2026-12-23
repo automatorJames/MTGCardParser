@@ -33,4 +33,5 @@ public class OneOfTheThings : GlyphOneOf
     public HandledObject HandledObject { get; set; }
 
     public IndefinitePermanent IndefinitePermanent { get; set; }
+    public It It { get; set; }
 }

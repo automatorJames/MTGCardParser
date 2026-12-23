@@ -6,5 +6,9 @@
 [Dependent]
 public class ExileFoundCards : Glyph
 {
-    public override Nib[] Nibs => ["exile", Alt("it", "them", "that card", "those cards")];
+    public override Nib[] Nibs => ["exile", Alt("it", "them", "that card", "those cards"), Prop(InPile)];
+
+    [Optional]
+    [RegexPattern("in a face-down pile")]
+    public bool? InPile { get; set; }
 }

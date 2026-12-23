@@ -133,7 +133,7 @@ public sealed partial class Lowerer
         Rule<G.DurationFirstPair>((g, ctx) =>
             new Lasting(Seq(LowerAs<Effect>(g.Clauses.First, ctx), LowerAs<Effect>(g.Clauses.Second, ctx)), DurationOf(Lower(g.Duration, ctx))));
         Rule<G.ExileFoundCards>((g, ctx) =>
-            new Exile(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], Qualifiers: [Q(Provenance.Found)]))));
+            new Exile(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], Qualifiers: [Q(Provenance.Found)])), Manner: g.InPile == true ? nameof(G.RemovalManner.FaceDown) : null));
         Rule<G.GrantedKeywordCost>((g, ctx) => new KeywordCostIsManaCost(g.Keyword.ToString(), LowerAs<Selector>(g.Card, ctx), g.Reduced?.Mana.Items.Select(SymbolText).ToList()));
         Rule<G.SpellsCantBeCountered>((g, ctx) =>
         {
