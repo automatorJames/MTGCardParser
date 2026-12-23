@@ -543,6 +543,19 @@ public sealed class CorpusLowering
                 ?? OneAtATime.In(plain).Select(part => InWords(part) ?? Quoted.Read(part, InWords)).FirstOrDefault(x => x is not null)
                 ?? Coordinated.Read(plain, ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList(), part => InWords(part) ?? Quoted.Read(part, InWords))) is { } together)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, together, [], []), origins);
+            // And then once with each of two things joined with "or" or "and" (Halves).
+            var unread = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList();
+            List<Ability> Whole(string part) => LowerReworded(document, types, line, part) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it && Remember(it.Origins)
+                ? [.. rules.Abilities.Where((_, at) => rules.Reminders?.Contains(at) != true)] : null;
+            foreach (var said in new[] { asThis, line.SourceText.FormattedText }.Where(x => x is not null).Distinct())
+                if ((Halves.Read(said, unread, document.Name, Whole) ?? ConditionApart.Read(said, part => Whole(part) ?? Halves.Read(part, [part], document.Name, Whole))) is { } halves)
+                    return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, halves, [], [], line.SourceText.FormattedText?.Contains('(') == true ? [] : null), origins);
+
+            bool Remember(LineOrigins these)
+            {
+                origins = these;
+                return true;
+            }
         }
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).
         var marked = fromReminders.Count > 0 || line.SourceText.FormattedText?.Contains('(') == true ? fromReminders : null;

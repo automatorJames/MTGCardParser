@@ -260,7 +260,7 @@ public static class Resolver
         // "Each opponent exiles a card from their hand or a permanent they control" (Nicol Bolas, Dragon-God): one of either,
         // each opponent picking from their own.
         if (selector is Union { Conjunction: Connective.Or } oneOf && ctx.Game is not null
-            && oneOf.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false }))
+            && oneOf.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } or ObjectSelector { Quantifier: Quantifier.Any, Count: null or Fixed { Value: 1 }, UpTo: false }))
         {
             var pool = oneOf.Members.Cast<ObjectSelector>().SelectMany(x => Objects(x with { Quantifier = Quantifier.All, Count = null, Binding = null }, ctx)).Distinct().ToImmutableList();
             return pool.GroupBy(id => ctx.State.Object(id)?.Controller ?? ctx.Controller)
