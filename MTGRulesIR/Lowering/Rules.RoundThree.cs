@@ -259,7 +259,7 @@ public sealed partial class Lowerer
         Rule<G.ThisObject>((g, ctx) => new Self());
         Rule<G.PlayersHand>((g, ctx) => new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], Zone: new ZoneRef("Hand", LowerAs<Selector>(g.Owner, ctx)))));
         Rule<G.NextDamage>((g, ctx) => QuantityOf(g.Quantity));
-        Rule<G.SpellCaster>((g, ctx) => new CastBy(Player(g.Player), g.Relation.ToString(), g.From?.ToString(), g.ThisTurn == true, g.During is null ? null : PhaseRefOf(g.During, ctx)));
+        Rule<G.SpellCaster>((g, ctx) => new CastBy(LowerAs<Selector>(g.Player, ctx), g.Relation.ToString(), g.From?.ToString(), g.ThisTurn == true, g.During is null ? null : PhaseRefOf(g.During, ctx)));
         Rule<G.WithCharacteristicValue>((g, ctx) => new CharacteristicBound([g.Characteristic.ToString()], LowerAs<Quantity>(g.Value, ctx), Comparison.Equal));
         Rule<G.WithCountersOnIt>((g, ctx) => Lower(g.Counters, ctx) is CounterSpec spec ? new WithCounters(spec) : new WithCounters(null, Lower(g.Counters, ctx)));
         Rule<G.ThatMuchLife>((g, ctx) =>

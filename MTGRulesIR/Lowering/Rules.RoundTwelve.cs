@@ -216,6 +216,10 @@ public sealed partial class Lowerer
                 case G.AbilitiesOwner owner:
                     with.Add(new Related(Relation.AbilityOf, LowerAs<Selector>(owner.Permanents, ctx)));
                     break;
+                case G.ActivatedAbilitiesByOwner both:
+                    controller = new Controlled(new PlayerSelector(both.Who == G.YouActivate.YouActivate ? PlayerKind.You : PlayerKind.YourOpponents), nameof(UseVerb.Activate));
+                    with.Add(new Related(Relation.AbilityOf, LowerAs<Selector>(both.Of.Permanents, ctx)));
+                    break;
             }
             if (g.Targeting is not null && Lower(g.Targeting, ctx) is Predicate targeting)
                 with.Add(targeting);

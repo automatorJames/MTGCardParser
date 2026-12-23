@@ -103,9 +103,31 @@ public sealed partial class Lowerer
         Rule<G.CastableSpells>((g, ctx) =>
         {
             var count = g.Quantity?.GetResolvedValue();
+            // "From that player's graveyard", "from among cards in exile with page counters on them": cards there, of which a land is no spell.
+            var filter = FilterOf(ctx, qualifiers: g.Qualifier, narrowing: [g.With, g.From?.GetResolvedValue() is G.CastableFrom ? null : g.From, g.Narrowed]) with { Kinds = [Kind("spell")] };
+            if (g.From?.GetResolvedValue() is G.CastableFrom elsewhere)
+            {
+                var (zone, among) = elsewhere.GetResolvedValue() switch
+                {
+                    G.FromZone from => (ZoneOf(from.Zone, ctx), null),
+                    G.FromAmongExiledWith exiled when Lower(exiled.Cards, ctx) is ObjectSelector { Filter: { } held } => (held.Zone, held),
+                    G.FromAmongCardsInZone there when Lower(there.Cards, ctx) is ObjectSelector { Filter: { } held } => (held.Zone, held),
+                    _ => ((ZoneRef)null, (ObjectFilter)null),
+                };
+                if (zone is null && among is null)
+                    return Opaque(typeof(Selector), ctx.TextOf(g), nameof(G.CastableSpells));
+                filter = filter with
+                {
+                    Kinds = [Kind(ObjectKind.Card)],
+                    Qualifiers = [.. filter.Qualifiers ?? [], .. among?.Qualifiers ?? [], new Qualifier(nameof(G.CardType.Land), true, nameof(G.CardType))],
+                    With = OrNull([.. filter.With ?? [], .. among?.With ?? []]),
+                    Zone = zone,
+                    Controller = filter.Controller ?? among?.Controller,
+                };
+            }
             return new ObjectSelector(
                 count is null ? Quantifier.Any : Quantifier.Count,
-                FilterOf(ctx, qualifiers: g.Qualifier, narrowing: [g.With, g.From]) with { Kinds = [Kind("spell")] },
+                filter,
                 Count: count switch { G.UpToCount upTo => LowerAs<Quantity>(upTo.Count, ctx), G.Quantity quantity => QuantityOf(quantity), _ => null },
                 UpTo: count is G.UpToCount);
         });

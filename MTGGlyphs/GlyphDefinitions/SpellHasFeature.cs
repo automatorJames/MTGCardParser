@@ -6,7 +6,7 @@
 [Dependent]
 public class SpellHasFeature : Glyph
 {
-    public override Nib[] Nibs => ["that has", Prop(Feature)];
+    public override Nib[] Nibs => [Alt("that has", "that have"), Prop(Feature)];
 
     public OneOf<Keyword?, CardFeature?> Feature { get; set; }
 }

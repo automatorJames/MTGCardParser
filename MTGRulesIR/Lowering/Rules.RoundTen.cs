@@ -207,12 +207,14 @@ public sealed partial class Lowerer
         Rule<G.WithChosenName>((g, ctx) => new OfChosen(nameof(ChosenCharacteristic.Name)));
         Rule<G.OrdinalSpellCast>((g, ctx) =>
         {
-            var filter = FilterOf(ctx, qualifiers: (g.Spell.GetResolvedValue() as G.QualifiedSpellNoun)?.Qualifiers);
+            var filter = FilterOf(ctx, qualifiers: (g.Spell.GetResolvedValue() as G.QualifiedSpellNoun)?.Qualifiers, narrowing: [g.With, g.Symbol]);
             return new ObjectSelector(Quantifier.Any, filter with
             {
                 Kinds = [Kind("spell")],
-                Qualifiers = [Q(g.Ordinal), Q(g.Scope), .. filter.Qualifiers ?? []],
-                With = [.. filter.With ?? [], new CastBy(new PlayerSelector(PlayerKind.You), nameof(G.SpellRelation.Cast), ThisTurn: g.Scope == G.SpellTurnScope.ThisTurn)],
+                Qualifiers = [Q(g.Ordinal), Q(g.Scope == G.SpellTurnScope.EachOfYourTurns ? G.SpellTurnScope.EachTurn : g.Scope), .. filter.Qualifiers ?? []],
+                With = [.. filter.With ?? [], new CastBy(new PlayerSelector(PlayerKind.You), nameof(G.SpellRelation.Cast), ThisTurn: g.Scope == G.SpellTurnScope.ThisTurn),
+                    // "During each of your turns": the first each turn, and only in yours.
+                    .. g.Scope == G.SpellTurnScope.EachOfYourTurns ? [new CastDuring(new PhaseRef("Turn", Whose: new PlayerSelector(PlayerKind.You)))] : Array.Empty<Predicate>()],
             });
         });
         Rule<G.ColorsAndOr>((g, _) => new QualifierChoice([Q(g.First), Q(g.Second)], Connective.AndOr));

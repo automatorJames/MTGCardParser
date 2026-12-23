@@ -108,6 +108,7 @@ public sealed partial class Lowerer
                 ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.ManaSpent)]))
                 : LowerAs<Selector>(g.Among, ctx)));
         Rule<G.GreatestAmong>((g, ctx) => new Extreme(g.Characteristic.ToString(), LowerAs<Selector>(g.Group, ctx), Other: ctx.TextOf(g)?.Contains("among other") == true));
+        Rule<G.GreatestAmongKind>((g, ctx) => new Extreme(g.Characteristic.ToString(), new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller))));
         Rule<G.ThatDamage>((g, ctx) => AdjustedOf(new Special("ThatMuch"), g.Factor, g.Adjustment, ctx));
         Rule<G.CharacteristicBoundCondition>((g, ctx) =>
         {

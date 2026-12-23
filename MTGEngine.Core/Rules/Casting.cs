@@ -1320,6 +1320,8 @@ public sealed partial class Game
     public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets, bool manaCostUnpaid = false)
     {
         var asSpell = AsCast(spell, player);
+        // "The first creature spell you cast during each of your turns costs {1} less to cast": it is being cast now, in this turn.
+        asSpell = asSpell with { CastWith = asSpell.CastWith.Add(State.ActivePlayer == player ? "DuringYourTurn" : "DuringOpponentsTurn") };
         var reduction = 0;
         var withoutManaCost = false;
         var state = State;

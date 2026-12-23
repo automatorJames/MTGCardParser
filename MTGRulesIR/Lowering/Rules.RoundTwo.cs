@@ -264,7 +264,7 @@ public sealed partial class Lowerer
             var spells = LowerAs<Selector>(g.Spells, ctx);
             if (notMana && spells is ObjectSelector { Filter: { } abilities } named)
                 spells = named with { Filter = abilities with { Qualifiers = [.. abilities.Qualifiers ?? [], new Qualifier("Mana", Negated: true, Vocabulary: "AbilityCategory")] } };
-            return new CostModification(
+            var change = new CostModification(
                 spells,
                 new PayMana(g.Amount.Items.Select(SymbolText).ToList()),
                 g.Change.ToString(),
@@ -274,9 +274,12 @@ public sealed partial class Lowerer
                     : null),
                 g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx),
                 g.Condition is null || notMana && spells is ObjectSelector ? null : LowerAs<Condition>(g.Condition, ctx));
+            // "… cost {2} more to cast until your next turn".
+            return g.Until is null ? change : new Lasting(change, LowerAs<Duration>(g.Until, ctx));
         });
+        Rule<G.AttachedsAbilities>((g, ctx) => AbilitiesOf(LowerAs<Selector>(g.Holder, ctx), activated: true));
         Rule<G.SpellsCast>((g, ctx) =>
-            new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With, g.Caster, g.WithAfterCaster, g.Chosen, g.From, g.Targeting, g.Sharing]) with { Kinds = [Kind("spell")] }));
+            new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With, g.Caster, g.NotOwned is null ? null : (object)new OwnedByController(Negated: true), g.WithAfterCaster, g.Chosen, g.From, g.Targeting, g.Sharing]) with { Kinds = [Kind("spell")] }));
         Rule<G.BecomesCreature>((g, ctx) =>
         {
             var stats = Lower(g.Stats, ctx) as StatsMod;
