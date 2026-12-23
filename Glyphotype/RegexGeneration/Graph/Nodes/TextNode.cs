@@ -30,6 +30,9 @@ public class TextNode : RegexNode
     /// <summary>Whether this nib is an <see cref="OptionalPluralNib"/> - a suffix of the word before it (e.g. the "s" of "dogs"), so never separated from that word (see <see cref="JoinerRules.Between"/>).</summary>
     public bool IsPluralSuffix { get; }
 
+    /// <summary><see cref="Nib.IsAttached"/>.</summary>
+    public bool IsAttached { get; }
+
     public TextNode(RegexNode parentNode, Nib nib)
         : base(parentNode, nib.Text)
     {
@@ -40,6 +43,7 @@ public class TextNode : RegexNode
         // "\." - "." alone would be regex for "any character" - since literal nib text is escaped (see Nib).
         IsClauseBreak = nib is not PatternNib && nib.Text == ".";
         IsPluralSuffix = nib is OptionalPluralNib;
+        IsAttached = nib.IsAttached;
         _isOptional = nib.IsOptional;
 
         if (parentNode is not DynamicGlyphNode && nib is PatternNib or OptionalNib { Inner: PatternNib })

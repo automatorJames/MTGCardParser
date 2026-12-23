@@ -292,25 +292,26 @@ public class Tokenizer
         return null;
     }
 
-    /// <summary>The glyph that states all of <paramref name="line"/> but the period that closes it (see <see cref="WholeLineAttribute"/>), or null.</summary>
+    /// <summary>The glyph that states all of <paramref name="line"/> (see <see cref="WholeLineAttribute"/>), with the period that closes it and any bracket or quote after that or without them, or null.</summary>
     Glyph MatchWholeLine(string line)
     {
-        var end = line.Length;
-        var lastPeriod = line.LastIndexOf(ClauseBreak.Period);
-
-        if (lastPeriod >= 0 && TrimTrailingSpaces(line, lastPeriod, line.Length) == lastPeriod + ClauseBreak.LengthAt(line, lastPeriod, line.Length))
-            end = lastPeriod;
-
-        end = TrimTrailingSpaces(line, 0, end);
+        var end = TrimTrailingSpaces(line, 0, line.Length);
 
         if (end == 0)
             return null;
 
         TokenizationTrace.NoteAttempt(line, 0, line.Length, FindClauseEnd(line, 0, line.Length), requireWholeClauses: true, null, includeDependentTypes: false);
 
+        var lastPeriod = line.LastIndexOf(ClauseBreak.Period);
+        int[] ends = lastPeriod > 0 && ClauseBreak.EndsClause(line, lastPeriod) && lastPeriod + ClauseBreak.LengthAt(line, lastPeriod, line.Length) == end
+            ? [end, TrimTrailingSpaces(line, 0, lastPeriod)]
+            : [end];
+
         foreach (var graph in _wholeLines)
-            if (graph.StartChars.CanStartWith(line[0]) && graph.TryMatch(line, 0, end, out var glyph, mustConsumeWholeScope: true, tokenizer: this))
-                return glyph;
+            if (graph.StartChars.CanStartWith(line[0]))
+                foreach (var candidateEnd in ends)
+                    if (graph.TryMatch(line, 0, candidateEnd, out var glyph, mustConsumeWholeScope: true, tokenizer: this))
+                        return glyph;
 
         return null;
     }
@@ -431,7 +432,7 @@ public class Tokenizer
         if (fromIndex >= endIndex)
             return endIndex;
 
-        int periodIndex = sourceText.IndexOf(ClauseBreak.Period, fromIndex);
+        int periodIndex = ClauseBreak.IndexIn(sourceText, fromIndex);
 
         return periodIndex == -1 || periodIndex >= endIndex ? endIndex : periodIndex;
     }

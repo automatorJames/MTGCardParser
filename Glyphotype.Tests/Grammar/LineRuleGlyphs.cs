@@ -64,6 +64,19 @@ public class ZooDay : Glyph
     public override Nib[] Nibs => ["the doctor opens the clinic. the baker opens the shop"];
 }
 
+/// <summary>A line that closes with a bracket after its period.</summary>
+[WholeLine]
+public class ZooNote : Glyph
+{
+    public override Nib[] Nibs => ["we rest. (the doctor opens the clinic.)"];
+}
+
+/// <summary>An ellipsis, which ends no clause: neither in what is matched nor in the glyph.</summary>
+public class DogWaits : Glyph
+{
+    public override Nib[] Nibs => ["the dog waits ... and waits"];
+}
+
 /// <summary>A line of one sentence, which is something else inside a longer line or in an open slot.</summary>
 [WholeLine]
 public class ZooSong : Glyph

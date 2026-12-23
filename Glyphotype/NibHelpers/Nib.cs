@@ -16,6 +16,9 @@ public record Nib
 
     public bool IsOptional { get; init; }
 
+    /// <summary>Whether this is the rest of a literal that was split at a period, with no space after that period (the <c>)</c> of <c>"(it runs.)"</c>): it follows the period directly, whatever the <see cref="Joiner"/>.</summary>
+    internal bool IsAttached { get; init; }
+
     /// <summary>A literal-text nib.</summary>
     public Nib(string text)
         : this(text, EscapeLiteral(text))

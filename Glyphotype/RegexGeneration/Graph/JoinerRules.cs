@@ -27,6 +27,7 @@ public enum JoinerPlacement
 /// <param name="AfterIsPluralSuffix">Whether <c>after</c> is an optional plural suffix (see <see cref="OptionalPluralNib"/>).</param>
 /// <param name="AfterIsClauseBreak">Whether <c>after</c> is a bare-period nib (see <see cref="TextNode.IsClauseBreak"/>).</param>
 /// <param name="AlreadySeparated">Whether the regex emitted so far already ends in a space (see <see cref="RegexCollector.AlreadySeparated"/>).</param>
+/// <param name="AfterIsAttached">Whether <c>after</c> follows a period inside a literal with no space between (see <see cref="Nib.IsAttached"/>).</param>
 public readonly record struct JoinSite(
     Joiner GroupJoiner,
     bool GroupIsOneOf = false,
@@ -35,7 +36,8 @@ public readonly record struct JoinSite(
     string AfterText = null,
     bool AfterIsPluralSuffix = false,
     bool AfterIsClauseBreak = false,
-    bool AlreadySeparated = false)
+    bool AlreadySeparated = false,
+    bool AfterIsAttached = false)
 {
     /// <summary>The site between <paramref name="after"/> and its preceding sibling in <paramref name="group"/>, with what's been emitted so far read off <paramref name="collector"/> (none, when null).</summary>
     public static JoinSite Of(NamedGroupNode group, RegexNode after, RegexCollector collector = null)
@@ -51,6 +53,7 @@ public readonly record struct JoinSite(
             AfterText: afterText?.Text,
             AfterIsPluralSuffix: afterText?.IsPluralSuffix ?? false,
             AfterIsClauseBreak: afterText?.IsClauseBreak ?? false,
+            AfterIsAttached: afterText?.IsAttached ?? false,
             AlreadySeparated: collector?.AlreadySeparated ?? false);
     }
 }
@@ -101,6 +104,7 @@ public static class JoinerRules
         site.AfterText is string text
         && (site.AfterIsClauseBreak
             || site.AfterIsPluralSuffix
+            || site.AfterIsAttached
             || _tightPunctuation.Contains(FirstMatchedChar(text))
             || text.StartsWith(BuiltRegex.EscapedSpace)
             || text[0] == ' ');
