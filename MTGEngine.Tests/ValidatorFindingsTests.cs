@@ -2077,4 +2077,90 @@ public sealed class ValidatorFindingsTests
         FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
         Assert.Equal((6, 1), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
     }
+
+    /// <summary>"If you control another Lizard, gain control of that creature …, untap it": that creature, not the Lizard.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reptilian_Recruiter_untaps_the_creature_taken(bool lizard)
+    {
+        var game = Start(new Fed("Foe"));
+        var liz = lizard ? Put(game, Creature("Liz", 3, 3, "Lizard"), P0) : default;
+        if (lizard) game.Emit(new Tapped(liz));
+        var foe = Put(game, Creature("Foe", lizard ? 4 : 2, 4), P1);
+        game.Emit(new Tapped(foe));
+        Enter(game, "Reptilian Recruiter");
+        Assert.Equal((P0, false, true, lizard), (game.State.Object(foe).Controller, game.State.Object(foe).Tapped, Has(game, foe, "Haste"), lizard && game.State.Object(liz).Tapped));
+    }
+
+    /// <summary>Both conditions true: the creature aimed at still.</summary>
+    [Fact]
+    public void Reptilian_Recruiter_leaves_the_Lizard_alone()
+    {
+        var game = Start(new Fed("Foe"));
+        var liz = Put(game, Creature("Liz", 3, 3, "Lizard"), P0);
+        game.Emit(new Tapped(liz));
+        var foe = Put(game, Creature("Foe", 1, 4), P1);
+        game.Emit(new Tapped(foe));
+        Enter(game, "Reptilian Recruiter");
+        Assert.Equal((P0, false, true, true, false), (game.State.Object(foe).Controller, game.State.Object(foe).Tapped, Has(game, foe, "Haste"), game.State.Object(liz).Tapped, Has(game, liz, "Haste")));
+    }
+
+    /// <summary>"It deals X plus 2 damage instead": the spell, and not the modified creature.</summary>
+    [Fact]
+    public void Flame_Discharge_itself_deals_the_damage()
+    {
+        var game = Start(new Fed("Foe"));
+        var mine = Put(game, Creature("Mine", 2, 9), P0);
+        game.Emit(new CountersChanged(mine, "+1/+1", 1));
+        var foe = Put(game, Creature("Foe", 3, 30), P1);
+        var spell = Put(game, Named("Flame Discharge"), P0, Zone.Hand);
+        Mana(game, (Color.Red, 4));
+        Cast(game, spell);
+        var hit = Assert.Single(game.Log.OfType<DamageDealt>());
+        Assert.Equal((spell, TargetRef.Of(foe), 5), (hit.Source.Value, hit.Target, hit.Amount));
+    }
+
+    /// <summary>"Search your library for up to X …, where X is the number of lands you control, put them onto the battlefield tapped": the cards found.</summary>
+    [Theory]
+    [InlineData("Boundless Realms")]
+    [InlineData("Prismatic Undercurrents")]
+    public void The_cards_found_and_not_what_x_counted(string name)
+    {
+        var game = Start();
+        var lands = Enumerable.Range(0, 2).Select(_ => Put(game, Cards.Basic("Forest"), P0)).ToList();
+        var others = new[] { Put(game, Bear, P0) };
+        var library = game.P0().Library.Count;
+        FreeCast(game, Put(game, Named(name), P0, Zone.Hand));
+        var found = name[0] == 'B' ? 2 : 1;
+        Assert.All(lands.Concat(others), x => Assert.Equal((Zone.Battlefield, false), (In(game, x), game.State.Object(x).Tapped)));
+        Assert.Equal((library - found, name[0] == 'B' ? 0 : 1, name[0] == 'B' ? 4 : 2), (game.P0().Library.Count, Hand(game), On(game, P0, x => x.Card.IsLand)));
+    }
+
+    /// <summary>"For each permanent put into a graveyard this way, its controller creates …".</summary>
+    [Theory]
+    [InlineData("Terastodon")]
+    [InlineData("Soul of Emancipation")]
+    public void Its_controller_is_of_what_was_destroyed(string name)
+    {
+        var game = Start(new Fed("Rock"));
+        Put(game, Rock("Rock", 1, "Artifact"), P1);
+        Enter(game, name);
+        Assert.Equal((0, 1), (Tokens(game, 0).Count, Tokens(game, 1).Count));
+    }
+
+    /// <summary>"{this} deals damage equal to that spell's power to its controller": to the controller of the spell countered.</summary>
+    [Fact]
+    public void Essence_Backlash_burns_the_countered_spells_controller()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P1, Zone.Hand);
+        game.Emit(new TurnBegan(game.State.Turn + 1, P1));
+        game.Emit(new StepBegan(Step.Main1, P1));
+        game.Emit(new ManaAdded(P1, Color.Green, 6));
+        game.Emit(new PriorityGiven(P1));
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == bear), P1);
+        FreeCast(game, Put(game, Named("Essence Backlash"), P0, Zone.Hand));
+        Assert.Equal((Zone.Graveyard, 20, 18), (In(game, bear), Life(game, P0), Life(game, P1)));
+    }
 }

@@ -427,6 +427,8 @@ public sealed class CorpusLowering
         abilities = CastNotPlay.Restore(abilities, line.SourceText.FormattedText);
         // "Can't become untapped": not by an effect either (NeverUntaps).
         abilities = NeverUntaps.Restore(abilities, line.SourceText.FormattedText);
+        // "Search for up to X …, where X is the number of lands you control, put them …": the cards found (OnlyMentioned).
+        abilities = OnlyMentioned.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
