@@ -4,7 +4,7 @@ The overall plan, drafted 2026-12-22 for the user's review. Every card in scope 
 "executable" isn't "right": units 71–73 alone corrected about 45 cards that already counted as done. This file sets
 the order of what follows. Each phase keeps its own manual; this one only says what comes next, why, and when it's done.
 
-**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is under way (2,966 overridden lines left).
+**Status:** the order is agreed (2026-12-22). Phase 0 is done. Phase 1 is under way (2,965 overridden lines left).
 
 ## What we have, measured on 2026-12-22
 

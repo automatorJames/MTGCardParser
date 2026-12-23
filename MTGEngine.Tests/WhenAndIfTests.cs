@@ -10,11 +10,12 @@ public sealed class WhenAndIfTests
     sealed class Eager : IDecisionMaker
     {
         public List<TargetRef> Wanted { get; } = [];
+        public bool Agrees { get; set; } = true;
         public DecisionResponse Decide(GameState state, Decision decision) => decision switch
         {
             ChooseTargets targets => DecisionResponse.Of(targets.Candidates.OrderBy(x => !Wanted.Contains(x)).Take(targets.Max)),
             ChooseNumber => new DecisionResponse(Number: 3),
-            YesNo => new DecisionResponse(Yes: true),
+            YesNo => new DecisionResponse(Yes: Agrees),
             ChooseAction => DecisionResponse.Pass,
             _ => new DecisionResponse(),
         };
@@ -361,5 +362,44 @@ public sealed class WhenAndIfTests
         game.MoveToZone(angel, Zone.Graveyard);
         Settle(game);
         Assert.Contains(game.Log, x => x is PlayerLost { Player: var lost } && lost == P0);
+    }
+
+    /// <summary>"You may pay {r}. If you do, create a token that's a copy of that creature. That token gains haste. Exile it at the beginning of the next end step": none of it unpaid.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_paid_for_gains_haste(bool pays)
+    {
+        var game = Start();
+        _mine.Agrees = pays;
+        Put(game, Cards.Named("Flameshadow Conjuring"), 0);
+        Ready(game, P0, Color.Red);
+        var bear = Put(game, Creature("Bear", "{G}"), 0);
+        Settle(game);
+        var token = game.State.Objects.Values.SingleOrDefault(x => x.Zone == Zone.Battlefield && x.Card.Name == "Bear" && x.Id != bear);
+        Assert.Equal(pays, token is not null);
+        Assert.False(Characteristics.Of(game.State, game.State.Object(bear)).HasKeyword("Haste"));
+        if (token is not null)
+            Assert.True(Characteristics.Of(game.State, token).HasKeyword("Haste"));
+        game.Emit(new StepBegan(Step.End, P0));
+        Settle(game);
+        Assert.Equal(bear, Assert.Single(game.State.Objects.Values, x => x.Zone == Zone.Battlefield && x.Card.Name == "Bear").Id);
+    }
+
+    /// <summary>"You may discard a card. When you do, put a +1/+1 counter on target attacking creature. It gains trample until end of turn": the one chosen, and only then.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_chosen_when_you_did_gains_trample(bool discards)
+    {
+        var game = Start();
+        _mine.Agrees = discards;
+        Put(game, Cards.Named("Inti, Seneschal of the Sun"), 0);
+        var bear = Put(game, Creature("Bear", "{G}"), 0);
+        Put(game, Creature("Ox", "{G}"), 0, Zone.Hand);
+        _mine.Wanted.Add(TargetRef.Of(bear));
+        Attack(game, P0, bear, P1);
+        var traits = Characteristics.Of(game.State, game.State.Object(bear));
+        Assert.Equal((discards ? 3 : 2, discards), (traits.Power, traits.HasKeyword("Trample")));
     }
 }
