@@ -42,7 +42,7 @@ public static class SaidOfTheWhole
         var steps = sequence.Steps.ToList();
         var last = steps.Count - 1;
         // ("… then you may put a permanent card with mana value X or less …, where X is …": Venom, Lethal Protector.)
-        var chosen = steps[last] as Optional;
+        var chosen = steps.LastOrDefault() as Optional;
         if (last < 1 || (chosen?.Effect ?? steps[last]) is not LetVariable { Effect: { } own } let)
             return sequence;
         var first = steps.FindIndex(x => NodeWalker.Nodes(x).Any(y => y is Variable known && known.Name == let.Name));

@@ -186,6 +186,7 @@ public static class InsteadRewrite
         // "Return target creature card … to your hand. If …, return that card to the battlefield instead" (Shepherd of the Clouds, which
         // returned itself, and entered again, without end).
         ThatCard(replacement) && previous is Selector ||
+        replacement is ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: [{ Value: "Spell" }], Qualifiers: null, With: null, Controller: null } } && previous is ObjectSelector { Quantifier: Quantifier.Target } ||
         replacement is Reference reference && previous is ObjectSelector selector
         && (reference.Binding is { } bound ? bound == selector.Binding
             : reference.Text is { } text && (text.StartsWith("those ", StringComparison.Ordinal) || text.StartsWith("that ", StringComparison.Ordinal) || text is "it" or "they" or "them"));
@@ -215,6 +216,10 @@ public static class InsteadRewrite
         if (replacement.GetType() != previous.GetType())
             return replacement;
 
+        // "Counter that spell unless its controller pays {4} instead" (We Say Thee Nay!): the spell the replaced price was asked for.
+        if (replacement is UnlessPaid { Effect: { } spared } unless && previous is UnlessPaid { Effect: { } sparedBefore })
+            return unless with { Effect = Fill(spared, sparedBefore) };
+
         // "Instead it deals 4 damage to that creature": a recipient left out, or named only as the one the replaced damage had.
         if (replacement is DealDamage damage && previous is DealDamage before)
             return damage with
@@ -222,7 +227,7 @@ public static class InsteadRewrite
                 // "Target creature you control deals damage … If this spell was kicked, the creature you control deals twice that much
                 // damage instead": the replaced damage's source, named by reference, is still the target it declared.
                 Source = damage.Source is null || damage.Source is Reference { Binding: { } named } && before.Source is ObjectSelector { Binding: var declared } && named == declared ? before.Source : damage.Source,
-                Portions = damage.Portions.Select((portion, i) => portion.To is null or Reference { Binding: null, Text: "that permanent or player" or "that creature" or "that permanent" or "that player" } && before.Portions.Count > 0
+                Portions = damage.Portions.Select((portion, i) => portion.To is null or Reference { Binding: null, Text: "that permanent or player" or "that creature" or "that permanent" or "that player" or "that player or that planeswalker" or "those permanents or those players" } && before.Portions.Count > 0
                     ? portion with { To = before.Portions[Math.Min(i, before.Portions.Count - 1)].To, Amount = ThatMuch(portion.Amount, before.Portions[Math.Min(i, before.Portions.Count - 1)].Amount) }
                     : portion with { Amount = before.Portions.Count > 0 ? ThatMuch(portion.Amount, before.Portions[Math.Min(i, before.Portions.Count - 1)].Amount) : portion.Amount }).ToList(),
             };

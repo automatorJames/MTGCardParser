@@ -1,0 +1,83 @@
+using System.Text.RegularExpressions;
+using MTGRulesIR.Model;
+
+namespace MTGRulesIR.Lowering;
+
+/// <summary>
+/// The player a word is about, where it had gone to you or to whoever the ability began with.
+/// "One or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter" (Norn's Decree), "the number
+/// of tapped creatures that opponent controls" (Mjölnir, Storm Hammer): the opponent. "Target player draws three cards, …, and gets three
+/// poison counters" (Caress of Phyrexia): a player has those, never a card. "Each of that player's opponents may draw a card" (Heartwood
+/// Storyteller): each one asked draws their own. "Enchanted player mills X cards, where X is the number of cards put into their graveyard"
+/// (Fraying Sanity), "Curses attached to them" (Curse of Thirst): the enchanted player's. "That attacking player may tap or untap target
+/// permanent of their choice" (Curse of Inertia): the attacker's choice. "Unless defending player sacrifices a creature" (Ogre Marauder): theirs.
+/// "You and another target player each draw a card" (Splinter, Aging Champion), "target player …, then … another target player"
+/// (Biomantic Mastery): not the same one twice.
+/// </summary>
+public static class ThePlayerMeant
+{
+    static readonly Regex _another = new(@"\banother target player\b", RegexOptions.IgnoreCase);
+
+    public static List<Ability> Restore(List<Ability> abilities, string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return abilities;
+        var defending = text.Contains("unless defending player ", StringComparison.OrdinalIgnoreCase);
+        abilities = abilities.Select(ability =>
+        {
+            var enchanted = Enchanted(ability);
+            return (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
+            {
+                PutCounters { Objects: Reference { Binding: null, Text: "that opponent" } } put => put with { Objects = new PlayerSelector(PlayerKind.EachOpponent) },
+                CountOf { Of: ObjectSelector { Filter: { Controller: { Player: Reference { Binding: null, Text: "that opponent" } } whose } filter } counted } count =>
+                    count with { Of = counted with { Filter = filter with { Controller = whose with { Player = new PlayerSelector(PlayerKind.EachOpponent) } } } },
+                Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachOpponent, Of: not null } each, Effect: Draw { Player: PlayerSelector drawn } draw } may when drawn == each =>
+                    may with { Effect = draw with { Player = new PlayerSelector(PlayerKind.ThatPlayer) } },
+                LetVariable { Effect: Mill { Player: PlayerSelector { Kind: PlayerKind.EnchantedPlayer } milled }, Definition: { } count } let =>
+                    let with { Definition = (Quantity)SelfReferenceRepair.Rewrite(count, x => x is ActedOn { By: PlayerSelector { Kind: PlayerKind.ThatPlayer } } acted ? acted with { By = milled } : x) },
+                Related { Relation: Relation.AttachedTo, To: Reference { Text: "them" } } attached when enchanted is not null => attached with { To = enchanted },
+                PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.AttackingPlayer } attacker, Effect: { } done } does =>
+                    does with { Effect = (Effect)SelfReferenceRepair.Rewrite(done, x => x is ChosenBy { Player: PlayerSelector { Kind: PlayerKind.ThatPlayer } } ? new ChosenBy(attacker) : x) },
+                UnlessPaid { Payment: { Player: null, Cost: ActionCost { Action: Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You } } given } cost } payment } unless when defending =>
+                    unless with { Payment = payment with { Cost = cost with { Action = given with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) } } } },
+                Sequence { Steps: { } steps } sequence when Poisoned(steps) is { } mended => sequence with { Steps = mended },
+                _ => node,
+            });
+        }).ToList();
+        return _another.IsMatch(text) ? abilities.Select(TheOther).ToList() : abilities;
+    }
+
+    static PlayerSelector Enchanted(Ability ability) =>
+        (ability as TriggeredAbility)?.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EnchantedPlayer } whose } ? whose with { Binding = null } : null;
+
+    static List<Effect> Poisoned(IReadOnlyList<Effect> steps)
+    {
+        List<Effect> mended = null;
+        for (var i = 1; i < steps.Count; i++)
+            if (steps[i] is PutCounters { Objects: Self, Counters.Kind: "poison" or "rad" or "experience" } put && Whose((mended ?? steps)[i - 1]) is { } player)
+                (mended ??= [.. steps])[i] = put with { Objects = player };
+        return mended;
+    }
+
+    static Selector Whose(Effect step) => (step switch { Draw x => x.Player, LoseLife x => x.Player, Discard x => x.Player, Mill x => x.Player, _ => null }) switch
+    {
+        PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent, Binding: { } bound } => new Reference(bound, "that player"),
+        PlayerSelector { Kind: PlayerKind.You } => null,
+        { } player => player,
+        _ => null,
+    };
+
+    /// <summary>The second "target player": an opponent beside you, and beside another target whoever that one is not.</summary>
+    static Ability TheOther(Ability ability)
+    {
+        var targets = NodeWalker.Nodes(ability).OfType<PlayerSelector>().Where(x => x is { Kind: PlayerKind.TargetPlayer, Binding: not null }).Select(x => x.Binding).Distinct().ToList();
+        return targets switch
+        {
+            [_, var second] => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PlayerSelector { Kind: PlayerKind.TargetPlayer, Binding: { } bound } && bound == second
+                ? new PlayerSelector(PlayerKind.EachOpponent, new Reference(targets[0], "that player")) : node),
+            [_] => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Union { Members: [PlayerSelector { Kind: PlayerKind.You } you, PlayerSelector { Kind: PlayerKind.TargetPlayer } other] } both
+                ? both with { Members = [you, other with { Kind = PlayerKind.TargetOpponent }] } : node),
+            _ => ability,
+        };
+    }
+}

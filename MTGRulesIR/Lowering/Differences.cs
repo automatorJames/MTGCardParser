@@ -15,6 +15,11 @@ static class Differences
     {
         Conditional { Then: { } then } asked when Between(asked.If) is { } apart => asked with { Then = Put(then, apart) },
         TriggeredAbility { Effect: { } effect } asked when Between(asked.If) is { } apart => asked with { Effect = Put(effect, apart) },
+        // "For each creature you control with power greater than that creature's base power, put a number of +1/+1 counters on that creature
+        // equal to the difference" (Sovereign Okinec Ahau): its own two.
+        ForEachOf { Count: CountOf { Of: ObjectSelector { Binding: { } each, Filter.With: [CharacteristicCompared { Other: Reference } than] } } } one =>
+            one with { Effect = (Effect)SelfReferenceRepair.Rewrite(one.Effect, x => Said(x) ? new Arithmetic(new CharacteristicOf(new Reference(each, "that creature"), than.Characteristic), "Minus", new CharacteristicOf(new Reference(each, "that creature"), than.OtherCharacteristic))
+                : x is Reference { Binding: null, Text: "that creature" } that ? that with { Binding = each } : x) },
         _ => node,
     };
 

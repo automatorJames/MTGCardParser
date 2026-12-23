@@ -553,7 +553,7 @@ public sealed class CoverageUnitSixtyNineTests
     [InlineData(1)]
     public void Datasmith_gives_the_card_and_the_robot_to_different_players(int option)
     {
-        var game = Start(new Eager(option: option));
+        var game = Start(new Eager(face: option == 1));
         var smith = Put(game, Printed("Cybernetica Datasmith"), P0);
         Mana(game, (Color.Blue, 1));
         var before = Hand(game);
