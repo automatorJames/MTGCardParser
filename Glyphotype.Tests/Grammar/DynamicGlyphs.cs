@@ -11,7 +11,7 @@ public class IfWeather : Glyph
     public DynamicGlyph Outcome { get; set; }
 }
 
-/// <summary>Matches the start of what <see cref="CatDozesInTheSun"/> does, with a longer regex, so the Tokenizer tries it first.</summary>
+/// <summary>Matches the start of what <see cref="CatDozesInTheSun"/> does, which yields to it, so the Tokenizer tries this first.</summary>
 public class PetDozes : Glyph
 {
     public override Nib[] Nibs => ["the", Prop(Animal), Alt("dozes", "snoozes", "slumbers", "drowses", "naps")];
@@ -20,6 +20,7 @@ public class PetDozes : Glyph
 }
 
 /// <summary>What a dynamic resolves "the cat dozes in the sun" to: the glyph that covers all of it, not <see cref="PetDozes"/>, which covers only its start.</summary>
+[YieldsTo(typeof(PetDozes))]
 public class CatDozesInTheSun : Glyph
 {
     public override Nib[] Nibs => ["the cat dozes in the sun"];
@@ -58,8 +59,8 @@ public class DoTheDishes : Glyph, IChore
 {
 }
 
-/// <summary>A last resort (<see cref="TokenizationOrderAttribute.LastResort"/>): tried after the dependent glyphs too, and joining only what could stand by itself.</summary>
-[TokenizationOrder(TokenizationOrderAttribute.LastResort)]
+/// <summary>A last resort (<see cref="LastResortAttribute"/>): tried after the dependent glyphs too, and joining only what could stand by itself.</summary>
+[LastResort]
 public class BothHappen : Glyph
 {
     public override Nib[] Nibs => [Prop(First), "and", Prop(Second)];

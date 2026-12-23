@@ -3,7 +3,7 @@
 /// <summary>Card-specific rules text of Fire Nation Turret, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Fire Nation Turret</exampledoc>
 /// <examplecapture>remove fifty charge counters from this artifact: it deals 50 damage to any target</examplecapture>
-[TokenizationOrder(-9)]
+[Fallback]
 public class FireNationTurretRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["remove fifty charge counters from this artifact: it deals 50 damage to any target"];

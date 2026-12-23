@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Tawnos's Coffin, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Tawnos's Coffin</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class TawnossCoffinRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you do, return the other exiled cards to the battlefield under their owner's control attached to that permanent"];

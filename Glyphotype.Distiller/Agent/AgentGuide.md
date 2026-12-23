@@ -218,9 +218,13 @@ floor"). `public override Joiner Joiner => Joiner.None;` joins nibs with nothing
 | Attribute | Effect |
 |---|---|
 | `[Dependent]` | only matched inside another glyph, never on its own |
-| `[TokenizationOrder(n)]` | changes which glyph is tried first: n ≥ 0 goes before glyphs without one (lowest first), n < 0 goes after all of them (-1 first, then -2) |
+| `[YieldsTo(typeof(X), …)]` | where both fit a text, X reads it. X is a glyph, a marker (every glyph that carries it), or `Glyph` itself (every other glyph, for a very general one) |
+| `[WholeLine]` | states a whole line, and is tried before everything else; never matches one clause of a longer line or fills a slot |
+| `[Fallback]` | tried after the ordinary glyphs, so it gives way as soon as one of them fits |
+| `[LastResort]` | tried after everything, `[Dependent]` glyphs included; what fills its open slots must be able to stand by itself |
 
-Without an order, glyphs with longer patterns are tried first, and the first glyph to match a clause wins it.
+The first glyph to match a clause wins it. Among glyphs with no mark about each other they are tried by name, which
+must never matter: when two fit the same text and mean different things by it, give one of them `[YieldsTo]`.
 
 **The whole-clause rule.** A top-level glyph must match an entire clause: everything between line starts and
 periods. Otherwise it doesn't match at all, so "the dog naps" won't match inside "the dog naps on monday". For

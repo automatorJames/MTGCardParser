@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Sorrow's Path, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Sorrow's Path</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class SorrowsPathRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each one then blocks all creatures the other was blocking"];

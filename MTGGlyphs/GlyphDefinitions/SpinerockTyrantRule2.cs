@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Spinerock Tyrant, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Spinerock Tyrant</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class SpinerockTyrantRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if you do, those spells gain wither"];

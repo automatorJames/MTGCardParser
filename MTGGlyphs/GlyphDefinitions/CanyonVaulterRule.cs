@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Canyon Vaulter, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Canyon Vaulter</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class CanyonVaulterRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever this creature saddles a mount or crews a vehicle during your main phase, that mount or vehicle gains flying until end of turn"];

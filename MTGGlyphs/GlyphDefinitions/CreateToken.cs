@@ -4,7 +4,6 @@
 /// <exampledoc>Elvish Farmer</exampledoc>
 /// <examplecapture>create a 1/1 green saproling creature token</examplecapture>
 // (Before "X and Y": the "and" in "a token with flying and haste" is the token's own.)
-[TokenizationOrder(1)]
 public class CreateToken : Glyph, IAlternativePredicate, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Pattern("creates?"), Prop(Token), Prop(PerEach), Prop(EqualTo)];

@@ -4,6 +4,7 @@
 /// <exampledoc>Raise Dead</exampledoc>
 /// <examplecapture>target creature card from your graveyard</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(LibrarySearcher))]
 public class ReturnedObject : GlyphOneOf
 {
     public TargetCardInZone TargetCardInZone { get; set; }

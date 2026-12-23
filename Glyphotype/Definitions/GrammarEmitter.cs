@@ -243,8 +243,18 @@ public static class GrammarEmitter
             if (glyph.IsDependent)
                 yield return Attribute<DependentAttribute>();
 
-            if (glyph.TokenizationOrder is int order)
-                yield return Attribute<TokenizationOrderAttribute>(order);
+            if (glyph.Place is { } place)
+                yield return place switch
+                {
+                    TokenizationPlace.WholeLine => Attribute<WholeLineAttribute>(),
+                    TokenizationPlace.Fallback => Attribute<FallbackAttribute>(),
+                    TokenizationPlace.LastResort => Attribute<LastResortAttribute>(),
+                    _ => throw new InvalidOperationException($"{glyph.Name}: no attribute gives a glyph the place {place}"),
+                };
+
+            // By name: the glyph it yields to may not be emitted yet, and its type isn't needed.
+            if (glyph.YieldsTo.Count > 0)
+                yield return new(typeof(YieldsToAttribute).GetConstructor([typeof(string[])]), [glyph.YieldsTo.ToArray()]);
 
             if (glyph.Patterns.Count > 0)
                 yield return Attribute<RegexPatternAttribute>((object)glyph.Patterns.ToArray());

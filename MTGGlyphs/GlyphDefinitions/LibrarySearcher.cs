@@ -4,6 +4,7 @@
 /// <exampledoc>Ghost Quarter</exampledoc>
 /// <examplecapture>its controller may</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AllPermanents), typeof(BlockedObject))]
 public class LibrarySearcher : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Prop(May)];

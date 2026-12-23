@@ -4,6 +4,7 @@
 /// <exampledoc>Mist Dragon</exampledoc>
 /// <examplecapture>phases out</examplecapture>
 [Dependent]
+[YieldsTo(typeof(CounterRecipient))]
 public class PhasesOutOrIn : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Pattern("phases?"), Prop(Direction), Prop(Duration)];

@@ -28,7 +28,8 @@ public class Greeting : Glyph
     public TimeOfDay TimeOfDay { get; set; }
 }
 
-/// <summary>General: any person opening any building. Its longer regex would normally be tried before <see cref="BakerOpensTheShop"/>.</summary>
+/// <summary>General: any person opening any building. By name it would be tried after <see cref="BakerOpensTheShop"/>, and before <see cref="ThePorterOpensTheSchool"/>, but for its mark (<see cref="YieldsToAttribute"/>).</summary>
+[YieldsTo(typeof(BakerOpensTheShop), typeof(ThePorterOpensTheSchool))]
 public class OpensBuilding : Glyph
 {
     public override Nib[] Nibs => ["the", Prop(Person), "opens the", Prop(Building)];
@@ -37,11 +38,37 @@ public class OpensBuilding : Glyph
     public Building Building { get; set; }
 }
 
-/// <summary><see cref="TokenizationOrderAttribute"/>: tried ahead of <see cref="OpensBuilding"/>, which would otherwise claim this sentence.</summary>
-[TokenizationOrder(0)]
+/// <summary>Tried ahead of <see cref="OpensBuilding"/>, which fits this sentence as well.</summary>
 public class BakerOpensTheShop : Glyph
 {
     public override Nib[] Nibs => ["the baker opens the shop"];
+}
+
+/// <summary>Likewise, though its name comes after.</summary>
+public class ThePorterOpensTheSchool : Glyph
+{
+    public override Nib[] Nibs => ["the doctor opens the school"];
+}
+
+/// <summary><see cref="FallbackAttribute"/>: gives way to <see cref="OpensBuilding"/>, whatever their names.</summary>
+[Fallback]
+public class ABakerOpensAnything : Glyph
+{
+    public override Nib[] Nibs => ["the baker opens the", Alt("school", "umbrella")];
+}
+
+/// <summary><see cref="WholeLineAttribute"/>: a line of two sentences, each of which another glyph fits, and tried first all the same.</summary>
+[WholeLine]
+public class ZooDay : Glyph
+{
+    public override Nib[] Nibs => ["the doctor opens the clinic. the baker opens the shop"];
+}
+
+/// <summary>A line of one sentence, which is something else inside a longer line or in an open slot.</summary>
+[WholeLine]
+public class ZooSong : Glyph
+{
+    public override Nib[] Nibs => ["we water the plants"];
 }
 
 /// <summary>The <c>{this}</c> placeholder, which stands for the document's own name.</summary>

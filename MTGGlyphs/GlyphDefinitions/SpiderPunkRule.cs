@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Spider-Punk, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Spider-Punk</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class SpiderPunkRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["spells and abilities can't be countered"];

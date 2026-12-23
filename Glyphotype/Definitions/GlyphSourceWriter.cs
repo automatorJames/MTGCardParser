@@ -111,8 +111,11 @@ public static class GlyphSourceWriter
         if (glyph.IsDependent)
             yield return "[Dependent]";
 
-        if (glyph.TokenizationOrder is int order)
-            yield return $"[TokenizationOrder({order})]";
+        if (glyph.Place is { } place)
+            yield return $"[{place}]";
+
+        if (glyph.YieldsTo.Count > 0)
+            yield return $"[YieldsTo({string.Join(", ", glyph.YieldsTo.Select(x => $"typeof({x})"))})]";
 
         if (glyph.Patterns.Count > 0)
             yield return RegexPatternAttribute(glyph.Patterns);

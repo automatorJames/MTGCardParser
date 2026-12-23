@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Raiding Schemes, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Raiding Schemes</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class RaidingSchemesRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each noncreature spell you cast has conspire"];

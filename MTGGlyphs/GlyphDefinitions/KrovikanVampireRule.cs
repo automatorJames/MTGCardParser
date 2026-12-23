@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Krovikan Vampire, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Krovikan Vampire</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class KrovikanVampireRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["sacrifice it when you lose control of this creature"];

@@ -4,6 +4,7 @@
 /// <exampledoc>Corpse Lunge</exampledoc>
 /// <examplecapture>a creature card from your graveyard</examplecapture>
 [Dependent]
+[YieldsTo(typeof(CardAtRandom))]
 public class IndefiniteCardInZone : Glyph
 {
     public override Nib[] Nibs => [Pattern("another|an?"), Prop(Qualifiers), Prop(Card)];

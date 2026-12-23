@@ -4,6 +4,7 @@
 /// <exampledoc>Scoria Cat</exampledoc>
 /// <examplecapture>you control no untapped lands</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ControlsPermanent))]
 public class PlayerControlsNone : Glyph
 {
     public override Nib[] Nibs => [Prop(Controller), Pattern("controls?"), "no", Prop(Permanents)];

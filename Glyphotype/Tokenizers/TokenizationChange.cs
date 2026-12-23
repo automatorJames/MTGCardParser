@@ -94,5 +94,5 @@ public sealed class TokenizationChange
 
     /// <summary>Every type a grammar's tokenizer may try, in the order it tries them.</summary>
     static List<Type> GetCandidateTypes(GlyphGrammar grammar) =>
-        Tokenizer.InOrder(grammar.TopLevelTypes, grammar.DependentTypes).ToList();
+        Tokenizer.InOrder(grammar.Order).ToList();
 }

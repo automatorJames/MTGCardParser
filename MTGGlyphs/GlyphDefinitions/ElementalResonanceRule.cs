@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Elemental Resonance, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Elemental Resonance</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class ElementalResonanceRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if a mana symbol has multiple colors, choose one"];

@@ -4,6 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Argentum Masticore</exampledoc>
 /// <examplecapture>the mana value of the discarded card</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount))]
 public class OfHandled : Glyph
 {
     public override Nib[] Nibs => ["the", Prop(Characteristic), "of", Prop(Object)];

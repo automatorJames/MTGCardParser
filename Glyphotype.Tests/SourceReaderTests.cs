@@ -37,7 +37,7 @@ public class SourceReaderTests(CorpusFixture corpus)
             }
 
             [Dependent]
-            [TokenizationOrder(3)]
+            [YieldsTo(typeof(IChore), typeof(Glyph))]
             public class PetNaps : Glyph, IChore
             {
                 public override Joiner Joiner => Joiner.Space;

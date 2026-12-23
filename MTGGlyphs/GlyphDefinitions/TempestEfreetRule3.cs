@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Tempest Efreet, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Tempest Efreet</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class TempestEfreetRule3 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this change in ownership is permanent"];

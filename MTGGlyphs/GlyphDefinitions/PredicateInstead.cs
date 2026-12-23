@@ -4,6 +4,7 @@
 /// <exampledoc>Galvanic Blast</exampledoc>
 /// <examplecapture>deals 4 damage instead</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ChooseModesInstead), typeof(DealDamage), typeof(GrantsQuotedAbility), typeof(MayDo))]
 public class PredicateInstead : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(Predicate), "instead"];

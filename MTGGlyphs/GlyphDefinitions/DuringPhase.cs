@@ -4,6 +4,7 @@
 /// <exampledoc>Colossus of Sardia</exampledoc>
 /// <examplecapture>during your upkeep</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ActivationTiming))]
 public class DuringPhase : Glyph
 {
     public override Nib[] Nibs => ["during", Prop(Step), Prop(OnYourTurn), Prop(Before)];

@@ -10,6 +10,7 @@
 /// </summary>
 /// <exampledoc>Loyal Drake</exampledoc>
 /// <examplecapture>lieutenant — at the beginning of combat on your turn, if you control your commander, draw a card</examplecapture>
+[YieldsTo(typeof(PermanentEventTrigger))]
 public class CommanderOnlyText : Glyph
 {
     public override Nib[] Nibs => [Pattern(@"(?:lieutenant [—-] .+|commander creatures you own (?:have|get) .+|(?:when|whenever) (?:your commander|you cast your commander|you attack with your commander)\b.+|your commander costs .+|rulebreaker [—-] .+|.+ for each time you've cast your commander from the command zone this game|when you cast this spell while you control your commander, copy this spell)")];

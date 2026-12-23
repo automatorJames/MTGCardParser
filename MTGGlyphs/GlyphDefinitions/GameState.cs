@@ -4,6 +4,7 @@
 /// <exampledoc>Kor Scythemaster</exampledoc>
 /// <examplecapture>it's attacking</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ControlsPermanent))]
 public class GameState : GlyphOneOf
 {
     public FirstPhaseOfTurn FirstPhaseOfTurn { get; set; }

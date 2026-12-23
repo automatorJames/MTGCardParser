@@ -4,6 +4,7 @@
 /// <exampledoc>Lightning Axe</exampledoc>
 /// <examplecapture>discard a card or pay {5}</examplecapture>
 [Dependent]
+[YieldsTo(typeof(CostEither))]
 public class CostOrPayMana : Glyph
 {
     public override Nib[] Nibs => [Prop(Cost), "or pay", Prop(Mana)];

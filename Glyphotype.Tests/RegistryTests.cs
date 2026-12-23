@@ -61,16 +61,12 @@ public class RegistryTests(CorpusFixture corpus)
     }
 
     [Fact]
-    public void TokenizationOrder_is_what_decides_between_overlapping_glyphs()
+    public void YieldsTo_is_what_decides_between_overlapping_glyphs()
     {
-        // The corpus shows BakerOpensTheShop winning "the baker opens the shop". That only proves
-        // [TokenizationOrder] if OpensBuilding - tried first by default, having the longer regex - would
-        // otherwise have matched the same sentence.
-        var opensBuilding = GlyphTypeCache.GetRegexGraph(typeof(OpensBuilding));
-        var bakerOpensTheShop = GlyphTypeCache.GetRegexGraph(typeof(BakerOpensTheShop));
-
-        Assert.True(opensBuilding.TryMatch("the baker opens the shop", out _));
-        Assert.True(opensBuilding.BuiltRegex.MinifiedRegexLength > bakerOpensTheShop.BuiltRegex.MinifiedRegexLength);
+        // The corpus shows ThePorterOpensTheSchool winning "the doctor opens the school". That only proves
+        // [YieldsTo] if OpensBuilding - tried first by default, by its name - would otherwise have matched the same sentence.
+        Assert.True(GlyphTypeCache.GetRegexGraph(typeof(OpensBuilding)).TryMatch("the doctor opens the school", out _));
+        Assert.True(StringComparer.Ordinal.Compare(nameof(OpensBuilding), nameof(ThePorterOpensTheSchool)) < 0);
     }
 
     [Fact]

@@ -41,7 +41,7 @@ def doc(card,text,kind):
 
 def whole(name,card,segs):
     text=" . ".join(segs)
-    return f"{doc(card,text,'Rule')}\n[TokenizationOrder(-9)]\npublic class {name} : Glyph, ICardSpecific\n{{\n    public override Nib[] Nibs => {nibs_for(segs)};\n}}\n"
+    return f"{doc(card,text,'Rule')}\n[Fallback]\npublic class {name} : Glyph, ICardSpecific\n{{\n    public override Nib[] Nibs => {nibs_for(segs)};\n}}\n"
 
 def effect(name,card,text):
     return f"{doc(card,text,'Effect')}\n[Dependent]\npublic class {name} : Glyph, ICardSpecific\n{{\n    public override Nib[] Nibs => {nibs_for([text])};\n}}\n"

@@ -4,6 +4,7 @@
 /// <exampledoc>Future Sight</exampledoc>
 /// <examplecapture>play lands</examplecapture>
 [Dependent]
+[YieldsTo(typeof(BlockedObject))]
 public class PlayPermission : Glyph
 {
     public override Nib[] Nibs => [Prop(Verb), Prop(What)];

@@ -56,8 +56,11 @@ public sealed record GlyphDefinition
     /// <summary><see cref="DependentAttribute"/>: only ever matched nested in another glyph (or through a dynamic), never top-level.</summary>
     public bool IsDependent { get; init; }
 
-    /// <summary><see cref="TokenizationOrderAttribute"/>.</summary>
-    public int? TokenizationOrder { get; init; }
+    /// <summary>The place its <see cref="TokenizationPlaceAttribute"/> gives it. Null for an ordinary or dependent glyph, which has none.</summary>
+    public TokenizationPlace? Place { get; init; }
+
+    /// <summary>Its <see cref="YieldsToAttribute"/>s: the names of glyphs and markers, or of <see cref="GlyphPrimitives.Glyph"/> itself for every other glyph.</summary>
+    public IReadOnlyList<string> YieldsTo { get; init; } = [];
 
     /// <summary>Class-level <see cref="RegexPatternAttribute"/>: the glyph's patterns when it has neither nibs nor properties.</summary>
     public IReadOnlyList<string> Patterns { get; init; } = [];

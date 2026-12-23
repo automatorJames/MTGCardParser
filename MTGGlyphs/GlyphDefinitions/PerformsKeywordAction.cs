@@ -4,6 +4,7 @@
 /// <exampledoc>Dire Fleet Interloper</exampledoc>
 /// <examplecapture>explores</examplecapture>
 [Dependent]
+[YieldsTo(typeof(CounterRecipient))]
 public class PerformsKeywordAction : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(Action), Prop(Amount), Prop(Again)];

@@ -4,6 +4,7 @@
 /// <exampledoc>Birthing Pod</exampledoc>
 /// <examplecapture>1 plus the sacrificed creature's mana value</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ArithmeticAmount))]
 public class SacrificedCharacteristicPlus : Glyph
 {
     public override Nib[] Nibs => [Prop(Addend), "plus", Prop(Object), "'s", Prop(Characteristic)];

@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Fly, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Fly</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class FlyRule : Glyph, ICardSpecific
 {
     public override Joiner Joiner => Joiner.None;

@@ -4,6 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Cosmic Cube</exampledoc>
 /// <examplecapture>the greatest power among attacking creatures you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount))]
 public class GreatestAmongKind : Glyph
 {
     public override Nib[] Nibs => ["the greatest", Prop(Characteristic), "among", Prop(Qualifiers), Prop(Kind), Prop(Controller)];

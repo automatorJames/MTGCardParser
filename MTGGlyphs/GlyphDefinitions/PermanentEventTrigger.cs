@@ -7,7 +7,6 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Ankh of Mishra</exampledoc>
 /// <examplecapture>whenever a land enters the battlefield, {this} deals 2 damage to that land's controller</examplecapture>
 // (Before two actions joined by an "and": "when this creature dies, return it … and you skip your next draw step" is one trigger.)
-[TokenizationOrder(1)]
 public class PermanentEventTrigger : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Subject), Prop(Event), Prop(Under), Prop(Period), ",", Prop(Effect)];

@@ -56,14 +56,18 @@ public class ProcessedDocument
     /// <paramref name="change"/> is how <paramref name="grammar"/> differs from that one: only the lines that could
     /// tokenize differently are tokenized again, the rest kept as they are - and this document itself is kept, if none could.
     /// </summary>
-    public ProcessedDocument Retokenize(GlyphGrammar grammar, TokenizationChange change)
+    public ProcessedDocument Retokenize(GlyphGrammar grammar, TokenizationChange change) =>
+        Retokenize(grammar, change.MayDiffer);
+
+    /// <summary>This document with the lines that <paramref name="mayDiffer"/> tokenized again by <paramref name="grammar"/>, or itself if none are.</summary>
+    internal ProcessedDocument Retokenize(GlyphGrammar grammar, Func<ProcessedLine, bool> mayDiffer)
     {
         var byIndex = Lines.ToDictionary(x => x.SourceText.LineIndex);
         var anyRetokenized = false;
 
         ProcessedLine Reuse(int lineIndex, string text)
         {
-            if (byIndex.TryGetValue(lineIndex, out var line) && line.SourceText.FormattedText == text && !change.MayDiffer(line))
+            if (byIndex.TryGetValue(lineIndex, out var line) && line.SourceText.FormattedText == text && !mayDiffer(line))
                 return line;
 
             anyRetokenized = true;

@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Silver Wyvern, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Silver Wyvern</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class SilverWyvernRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the new target must be a creature"];

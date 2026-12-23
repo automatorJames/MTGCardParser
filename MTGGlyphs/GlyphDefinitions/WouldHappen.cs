@@ -4,6 +4,7 @@
 /// <exampledoc>Alhammarret's Archive</exampledoc>
 /// <examplecapture>you would draw a card</examplecapture>
 [Dependent]
+[YieldsTo(typeof(WouldDrawWhen))]
 public class WouldHappen : Glyph
 {
     public override Nib[] Nibs => [Prop(Subject), "would", Prop(Predicate)];

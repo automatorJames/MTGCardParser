@@ -38,6 +38,7 @@ public static class GrammarDefinitionEdits
                 AliasOf = RenameReference(glyph.AliasOf),
                 ReferenceKind = RenameReference(glyph.ReferenceKind),
                 Markers = glyph.Markers.Select(Rename).ToList(),
+                YieldsTo = glyph.YieldsTo.Select(Rename).Order(StringComparer.Ordinal).ToList(),
                 Properties = glyph.Properties.Select(x => x with { Type = RenameReference(x.Type), TypeFilter = x.TypeFilter is null ? null : Rename(x.TypeFilter) }).ToList(),
             }).ToList(),
             Vocabularies = grammar.Vocabularies.Select(x => x with { Name = Rename(x.Name) }).ToList(),
@@ -78,6 +79,7 @@ public static class GrammarDefinitionEdits
             .Where(x => x.Kind is TypeReferenceKind.Glyph or TypeReferenceKind.Vocabulary)
             .Select(x => x.Name)
             .Concat(glyph.Markers)
+            .Concat(glyph.YieldsTo.Where(x => x != nameof(Glyph)))
             .Concat(glyph.Properties.Select(x => x.TypeFilter).Where(x => x is not null))
             .Distinct();
 

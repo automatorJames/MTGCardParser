@@ -4,7 +4,6 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Norin the Wary</exampledoc>
 /// <examplecapture>a player casts a spell</examplecapture>
 [Dependent]
-[TokenizationOrder(-1)]
 public class PlayerCasts : Glyph
 {
     public override Nib[] Nibs => [Prop(Caster), Prop(Verb), Prop(Spell), Prop(Narrowed)];

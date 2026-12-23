@@ -4,6 +4,7 @@
 /// <exampledoc>Predatory Advantage</exampledoc>
 /// <examplecapture>that player didn't cast a creature spell this turn</examplecapture>
 [Dependent]
+[YieldsTo(typeof(GameState))]
 public class PlayerDidThisTurn : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Prop(Action), Prop(What), Prop(FromHand), Prop(Turn)];

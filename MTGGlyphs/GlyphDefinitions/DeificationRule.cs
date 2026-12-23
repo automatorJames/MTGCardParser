@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Deification, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Deification</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class DeificationRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as this enchantment enters, choose a planeswalker type"];

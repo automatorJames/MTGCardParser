@@ -4,6 +4,7 @@
 /// <exampledoc>Black Vise</exampledoc>
 /// <examplecapture>{this} enters</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AttachmentEvent))]
 public class PermanentAsEvent : Glyph
 {
     public override Nib[] Nibs => [Prop(Permanent), Prop(Event)];

@@ -4,6 +4,7 @@
 /// <exampledoc>Ghoulflesh</exampledoc>
 /// <examplecapture>is a black zombie in addition to its other colors and types</examplecapture>
 [Dependent]
+[YieldsTo(typeof(BecomesCharacteristic))]
 public class IsOfType : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Prop(Verb), Prop(Legendary), Prop(Kind), Prop(InAddition), Prop(Duration)];

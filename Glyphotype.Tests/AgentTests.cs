@@ -468,9 +468,9 @@ public sealed class AgentTests(CorpusFixture corpus) : IDisposable
     {
         var (agent, _) = CreateAgent();
 
-        var report = await agent.EvaluateAsync("[TokenizationOrder(0)]" + Environment.NewLine + "/// <summary>An animal snoring somewhere.</summary>" + Environment.NewLine + _animalSnores);
+        var report = await agent.EvaluateAsync("[Fallback]" + Environment.NewLine + "/// <summary>An animal snoring somewhere.</summary>" + Environment.NewLine + _animalSnores);
         Assert.Contains("Documentation dropped: the `///` doc comment on AnimalSnores comes after its attributes", report);
 
-        Assert.DoesNotContain("Documentation dropped", await agent.EvaluateAsync("/// <summary>An animal snoring somewhere.</summary>" + Environment.NewLine + "[TokenizationOrder(0)]" + Environment.NewLine + _animalSnores));
+        Assert.DoesNotContain("Documentation dropped", await agent.EvaluateAsync("/// <summary>An animal snoring somewhere.</summary>" + Environment.NewLine + "[Fallback]" + Environment.NewLine + _animalSnores));
     }
 }

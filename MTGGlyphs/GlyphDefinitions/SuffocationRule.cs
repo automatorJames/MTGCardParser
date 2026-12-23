@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Suffocation, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Suffocation</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class SuffocationRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["cast this spell only if you were dealt damage this turn by a red instant or sorcery spell"];

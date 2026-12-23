@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Stormscale Scion, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Stormscale Scion</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class StormscaleScionRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["copies become tokens"];

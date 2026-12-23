@@ -4,6 +4,7 @@
 /// <exampledoc>Gaze of the Gorgon</exampledoc>
 /// <examplecapture>it</examplecapture>
 [Dependent]
+[YieldsTo(typeof(BlockedObject))]
 public class CombatPartner : Glyph
 {
     public override Nib[] Nibs => [Prop(Partner)];

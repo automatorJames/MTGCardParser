@@ -4,6 +4,7 @@
 /// <exampledoc>Bitterbloom Bearer</exampledoc>
 /// <examplecapture>lose 1 life and create a 1/1 blue and black faerie creature token with flying</examplecapture>
 [Dependent]
+[YieldsTo(typeof(CalamityGallopingInfernoEffect), typeof(MayDo))]
 public class PredicateAndCreate : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(First), "and", Prop(Second)];

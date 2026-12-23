@@ -4,6 +4,7 @@
 /// <exampledoc>Electric Eel</exampledoc>
 /// <examplecapture>gets +2/+0 until end of turn and deals 1 damage to you</examplecapture>
 [Dependent]
+[YieldsTo(typeof(GainsBuffs), typeof(GrantsQuotedAbility), typeof(HaveDo), typeof(MayDo))]
 public class PredicatePair : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(First), "and", Prop(Second)];

@@ -8,6 +8,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// </summary>
 /// <exampledoc>Vhal, Candlekeep Researcher</exampledoc>
 /// <examplecapture>choose a background (you can have a background as a second commander</examplecapture>
+[YieldsTo(typeof(Choose))]
 public class CommanderPairing : Glyph
 {
     public override Nib[] Nibs => [Alt("partner—friends forever", "partner—character select", "partner—survivors", "partner—father & son",

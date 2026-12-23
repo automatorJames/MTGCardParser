@@ -8,6 +8,7 @@
 /// <exampledoc>Magnetic Mountain</exampledoc>
 /// <examplecapture>tapped blue creatures they control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AnimatedTypes))]
 public class Permanents : Glyph
 {
     public override Nib[] Nibs => [Prop(Qualifiers), Prop(Kind), Prop(PreNarrowed), Prop(Controller), Prop(OtherThan), Prop(Narrowed), Prop(InCombat)];

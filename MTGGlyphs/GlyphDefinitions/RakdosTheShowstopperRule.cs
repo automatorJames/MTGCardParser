@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Rakdos, the Showstopper, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Rakdos, the Showstopper</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class RakdosTheShowstopperRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["destroy each creature whose coin comes up tails"];
