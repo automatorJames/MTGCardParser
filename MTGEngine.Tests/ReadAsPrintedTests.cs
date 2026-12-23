@@ -401,6 +401,18 @@ public sealed class ReadAsPrintedTests
         Assert.Equal((yes ? Zone.Battlefield : from, yes ? danitha : null), (In(game, husk), game.State.Object(husk).AttachedTo));
     }
 
+    [Fact]
+    public void Endless_Whispers_gives_the_dead_to_the_opponent()
+    {
+        var game = Start();
+        Put(game, "Endless Whispers");
+        var bear = Put(game, Bear, P0);
+        Dies(game, bear);
+        Assert.Equal(Zone.Graveyard, In(game, bear));
+        Begin(game, Step.End);
+        Assert.Equal((0, 1), (On(game, "Test Bear"), On(game, "Test Bear", P1)));
+    }
+
     /// <summary>"Devour land 3": lands, and never creatures.</summary>
     [Fact]
     public void Famished_Worldsire_eats_lands()
