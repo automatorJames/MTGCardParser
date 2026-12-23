@@ -2163,4 +2163,75 @@ public sealed class ValidatorFindingsTests
         FreeCast(game, Put(game, Named("Essence Backlash"), P0, Zone.Hand));
         Assert.Equal((Zone.Graveyard, 20, 18), (In(game, bear), Life(game, P0), Life(game, P1)));
     }
+
+    /// <summary>"For each player, destroy up to one target creature that player controls. If a creature you controlled was destroyed this way, put two +1/+1 counters on this vehicle".</summary>
+    [Theory]
+    [InlineData(true, true, 2)]
+    [InlineData(true, false, 2)]
+    [InlineData(false, true, 0)]
+    public void Demonic_Junker_asks_whether_yours_was_destroyed(bool mine, bool theirs, int counters)
+    {
+        var game = Start(new Most(), new Most());
+        var own = mine ? Put(game, Creature("Mine", 2, 2), P0) : default;
+        var foe = theirs ? Put(game, Creature("Foe", 2, 2), P1) : default;
+        var junker = Enter(game, "Demonic Junker");
+        if (mine) Assert.Equal(Zone.Graveyard, In(game, own));
+        if (theirs) Assert.Equal(Zone.Graveyard, In(game, foe));
+        Assert.Equal(counters, Counters(game, junker));
+    }
+
+    /// <summary>"For each player, {this} deals damage to that player and each creature that player controls equal to the number of creatures they control".</summary>
+    [Fact]
+    public void Incite_Rebellion_counts_each_players_own()
+    {
+        var game = Start();
+        var mine = Put(game, Creature("Mine", 1, 9), P0);
+        var foes = Enumerable.Range(0, 3).Select(i => Put(game, Creature("Foe" + i, 1, 9), P1)).ToList();
+        FreeCast(game, Put(game, Named("Incite Rebellion"), P0, Zone.Hand));
+        Assert.Equal((19, 17, 1), (Life(game, P0), Life(game, P1), game.State.Object(mine).Damage));
+        Assert.All(foes, x => Assert.Equal(3, game.State.Object(x).Damage));
+    }
+
+    /// <summary>"Put that card onto the battlefield under your control unless that player pays 3 life": the opponent who sacrificed it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_opponent_pays_for_the_Battle_Mace(bool pays)
+    {
+        var game = Start(new Eager(), new Eager(pays));
+        var mace = Put(game, Named("Nazgûl Battle-Mace"), P0);
+        var bearer = Put(game, Creature("Bearer", 2, 2), P0);
+        game.Emit(new Attached(mace, bearer));
+        var rock = Put(game, Rock("Rock", 1, "Artifact"), P1);
+        Attack(game, bearer);
+        Assert.Equal((20, pays ? 17 : 20), (Life(game, P0), Life(game, P1)));
+        Assert.Equal(pays ? Zone.Graveyard : Zone.Battlefield, In(game, rock));
+    }
+
+    /// <summary>"For each -1/-1 counter you put on a creature this way, remove a -1/-1 counter from that creature at the beginning of the next end step".</summary>
+    [Fact]
+    public void Shambling_Swarms_counters_go_again()
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        var other = Put(game, Creature("Other", 9, 9), P1);
+        game.Emit(new CountersChanged(other, "-1/-1", 2));
+        game.Destroy(Put(game, Named("Shambling Swarm"), P0));
+        Settle(game);
+        Assert.Equal((3, 2), (Counters(game, foe, "-1/-1"), Counters(game, other, "-1/-1")));
+        Begin(game, Step.End);
+        Assert.Equal((0, 2), (Counters(game, foe, "-1/-1"), Counters(game, other, "-1/-1")));
+    }
+
+    /// <summary>"Return target historic permanent card … It enters with two additional +1/+1 counters on it if it's a creature".</summary>
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 0)]
+    public void What_Must_Be_Done_returns_a_creature_with_counters(bool creature, int counters)
+    {
+        var game = Start(new Votes("Release Juno"));
+        var dead = Put(game, Rock("Dead", 2, creature ? ["Artifact", "Creature"] : ["Artifact"]), P0, Zone.Graveyard);
+        FreeCast(game, Put(game, Named("What Must Be Done"), P0, Zone.Hand));
+        Assert.Equal((Zone.Battlefield, counters), (In(game, dead), Counters(game, dead)));
+    }
 }

@@ -13,6 +13,17 @@ public static class HowTheTokenEnters
 
     public static List<Ability> Restore(List<Ability> abilities, bool merge)
     {
+        // "• Release Juno — Return target historic permanent card from your graveyard to the battlefield. It enters with two additional +1/+1
+        // counters on it if it's a creature" (What Must Be Done): of the card that mode returns, and in that mode.
+        for (var i = abilities.Count - 1; merge && i > 0; i--)
+            if (abilities[i] is ReplacementAbility { Effect: EntersBattlefield { Objects: Reference { Binding: null, Text: "it" }, With: not null, If: IsKind { Object: Reference { Binding: null } } kind } enters }
+                && abilities[i - 1] is Mode { Effect: ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target } target, To.Zone: "Battlefield" } back } mode)
+            {
+                var it = new Reference(target.Binding ?? "#1", "it");
+                abilities = abilities.ToList();
+                abilities[i - 1] = mode with { Effect = new Sequence([back with { Objects = target with { Binding = it.Binding } }, new Conditional(kind with { Object = it }, enters with { Objects = it, If = null })]) };
+                abilities.RemoveAt(i);
+            }
         for (var i = abilities.Count - 1; merge && i > 0; i--)
         {
             if (abilities[i] is not ReplacementAbility { Effect: EntersBattlefield { Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: [{ Value: "Token" }], Qualifiers: null, Controller: null, With: null } }, With: null, If: null, States: [("Tapped" or "TappedAndAttacking") and var state] } }
