@@ -66,6 +66,8 @@ public sealed partial class Lowerer
         RegisterConditions();
         RegisterEvents();
         RegisterShortSentences();
+        RegisterThisWay();
+        RegisterStates();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -264,6 +266,9 @@ public sealed partial class Lowerer
             GetEnergy { Player: PlayerSelector getter, Amount: Special { Kind: "OneOrMore" } } when typeof(T) == typeof(Event) => (T)(IrNode)new PlayerEvent(getter, "GetsEnergy"),
             Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect is PlayerDoes does ? does.Effect : effect),
             Holds holds when typeof(T) == typeof(Condition) => (T)(IrNode)holds.Condition,
+            // "You control enchanted creature" is what an aura does, and what "as long as you control enchanted creature" asks.
+            GainControl { Player: PlayerSelector { Kind: PlayerKind.You } you, Objects: ObjectSelector { Quantifier: Quantifier.Attached } held, Duration: null } when typeof(T) == typeof(Condition) =>
+                (T)(IrNode)new Controls(you, held),
             Effect effect when typeof(T) == typeof(Condition) => (T)(IrNode)new Did(effect),
             // "It's an artifact creature", "it's a land": said as a state, what it is made.
             IsKind { Kinds.Count: > 0, Qualified: null } made when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(made.Object, made.Kinds, Negated: made.Negated, Verb: "Is"),

@@ -13,6 +13,8 @@ public class Subject : GlyphOneOf
     public TargetSpellOrPermanent TargetSpellOrPermanent { get; set; }
     public TargetCardInZone TargetCardInZone { get; set; }
     public ObjectAndOthers ObjectAndOthers { get; set; }
+    public PermanentPair PermanentPair { get; set; }
+
     public SpecificTarget SpecificTarget { get; set; }
     public CountedTargets CountedTargets { get; set; }
     public OrdinalSpellCast OrdinalSpellCast { get; set; }

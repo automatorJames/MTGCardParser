@@ -11,5 +11,5 @@ public class WhileConditionAfter : Glyph
     public Subject Subject { get; set; }
     [TypeFilter(typeof(IPredicate))]
     public DynamicGlyph Predicate { get; set; }
-    public OneOf<BothStates, GameState> Condition { get; set; }
+    public OneOf<BothStates, GameState, YouControlEnchanted> Condition { get; set; }
 }

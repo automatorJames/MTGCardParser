@@ -8,5 +8,5 @@ public class TimesKicked : Glyph
 {
     public override Nib[] Nibs => ["time", Prop(Spell), "was kicked"];
 
-    public It Spell { get; set; }
+    public OneOf<It, PersonalPronoun, This, ThisSpell, ShortName> Spell { get; set; }
 }

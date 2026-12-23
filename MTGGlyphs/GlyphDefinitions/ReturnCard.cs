@@ -5,8 +5,12 @@
 /// <examplecapture>return target creature card from your graveyard to your hand</examplecapture>
 public class ReturnCard : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => [Pattern("returns?"), Prop(Returned), "to", Prop(Destination)];
+    public override Nib[] Nibs => [Pattern("returns?"), Prop(Returned), "to", Prop(Destination), Prop(Except)];
 
     public ReturnedObject Returned { get; set; }
     public PlayersZone Destination { get; set; }
+
+    /// <summary>"Return all creatures to their owners' hands except for krakens and serpents."</summary>
+    [Optional]
+    public ExceptForKinds Except { get; set; }
 }

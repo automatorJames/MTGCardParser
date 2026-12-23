@@ -9,5 +9,5 @@ public class KeywordActionOn : Glyph, IConjoinedPredicate, IPredicate
     public override Nib[] Nibs => [Prop(Action), Prop(Object)];
 
     public Keyword Action { get; set; }
-    public OneOf<AllPermanents, EachControlledPermanent, PermanentPhrase, CountedTargets, CardActedOn, IndefinitePermanent> Object { get; set; }
+    public OneOf<AllPermanents, EachControlledPermanent, PermanentPhrase, CountedTargets, CardActedOn, IndefiniteCardInZone, IndefinitePermanent> Object { get; set; }
 }

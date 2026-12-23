@@ -7,5 +7,8 @@
 public class CardActedOn : GlyphOneOf
 {
     public TopCardOfLibrary Top { get; set; }
+    public TopCardsOfLibrary TopCards { get; set; }
+
     public SomeCards Cards { get; set; }
+
 }

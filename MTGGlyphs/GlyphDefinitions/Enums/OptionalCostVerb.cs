@@ -4,5 +4,8 @@
 public enum OptionalCostVerb
 {
     Kicked,
-    Bargained
+    Bargained,
+
+    [RegexPattern("foretold")]
+    Foretell
 }

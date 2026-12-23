@@ -8,7 +8,7 @@ public class CharacteristicBoundCondition : Glyph
 {
     public override Nib[] Nibs => [Prop(Object), Prop(Characteristic), Prop(Tense), Prop(Bound)];
 
-    public OneOf<Its, ObjectPossessive> Object { get; set; }
+    public OneOf<Its, ObjectPossessive, PersonalPossessive> Object { get; set; }
     public Characteristic Characteristic { get; set; }
     public StateTense Tense { get; set; }
     public OneOf<NumericBound, BoundByAmount> Bound { get; set; }

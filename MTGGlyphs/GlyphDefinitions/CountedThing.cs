@@ -21,6 +21,8 @@ public class CountedThing : GlyphOneOf
     public ColorOfManaSpent ColorOfManaSpent { get; set; }
     public ManaSpent ManaSpent { get; set; }
     public ColorsOfObject ColorsOfObject { get; set; }
+    public DoneThisWay DoneThisWay { get; set; }
+
     public AffectedThisWay AffectedThisWay { get; set; }
     public CardsLookedAtWhileScrying CardsLookedAtWhileScrying { get; set; }
     public BasicLandTypesAmong BasicLandTypesAmong { get; set; }

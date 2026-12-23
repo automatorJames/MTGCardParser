@@ -7,6 +7,8 @@
 public class ProtectionQuality : GlyphOneOf
 {
     public ChosenQuality? Chosen { get; set; }
+    public ProtectedFrom? Described { get; set; }
+
     public PluralKind Kinds { get; set; }
     public Quality Quality { get; set; }
     public Permanents Group { get; set; }

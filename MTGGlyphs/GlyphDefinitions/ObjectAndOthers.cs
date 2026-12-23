@@ -8,6 +8,6 @@ public class ObjectAndOthers : Glyph
 {
     public override Nib[] Nibs => [Prop(Object), "and", Prop(Others)];
 
-    public OneOf<SpecificTarget, EnchantedPermanent> Object { get; set; }
+    public OneOf<SpecificTarget, EnchantedPermanent, ThisCreature, This> Object { get; set; }
     public OneOf<PermanentGroup, EachPermanents, OtherPermanents> Others { get; set; }
 }

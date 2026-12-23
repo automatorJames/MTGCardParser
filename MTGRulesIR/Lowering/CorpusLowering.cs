@@ -307,6 +307,8 @@ public sealed class CorpusLowering
         abilities = InsteadWhile.Restore(abilities);
         // "The emerge cost is equal to its mana cost": the granted keyword's (KeywordCosts).
         abilities = KeywordCosts.Restore(abilities);
+        // "X can't be greater than the amount of life you gained this turn": the payment's (BoundedPayment).
+        abilities = BoundedPayment.Restore(abilities);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the
         // sentences after it, which would come first in the ability otherwise ("draw a card, then discard a card. That player loses …").
         abilities = SelfReferenceRepair.GrantedTail(QuotedSteps.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);
