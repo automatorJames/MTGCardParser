@@ -5664,6 +5664,13 @@ public sealed partial class Game
                     // Ezuri put in together by Genesis Wave, one at a time).
                     if (!self && source.Id != obj.Id && EnteringTogether().Contains(source.Id))
                         return;
+                    // "As this creature enters, you may reveal a dragon card from your hand. If you do or if you control a dragon, this
+                    // creature enters with a +1/+1 counter on it" (Dragon's Disciple): asked once the card was revealed or not.
+                    if (self && enters is { If: Or { Conditions: var either } asked, With.Count: > 0, States: null or { Count: 0 } } && either.Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" }))
+                    {
+                        onEntry.Add(new Conditional(asked, new Sequence(enters.With)));
+                        return;
+                    }
                     // "This creature enters with two -1/-1 counters on it if you cast it from your hand": "it" is what's entering.
                     if (enters.If is { } condition && Conditions.Evaluate(condition, AsItEnters() with { TriggerSubject = TargetRef.Of(obj.Id) }) == false)
                         return;
@@ -6448,6 +6455,9 @@ public sealed partial class Game
             var tapped = EntryReplacements(preview, controller, onEntry);
             Emit(new ObjectCreated(preview with { Zone = Zone.Battlefield, Tapped = tapped, EnteredThisTurn = true }));
             Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped));
+            // A token that's a copy of a planeswalker enters with its loyalty, as the card does (306.5b).
+            if (original.IsPlaneswalker && original.Loyalty is { } loyalty)
+                Emit(new CountersChanged(id, "loyalty", loyalty));
             Entered(id, controller, onEntry);
             CreateExtraTokens(id, controller, wouldBe, () => CreateCopyToken(original, controller, wouldBe, castWith));
             TokenCreated(id, wouldBe);

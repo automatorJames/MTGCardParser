@@ -119,6 +119,18 @@ public sealed partial class Game
                         card = WithKeywords(card, [new KeywordInstance("Changeling")]);
                     return;
                 }
+                // "Except its starting loyalty is 1" (Jace, Mirror Mage).
+                case SetStats { Which: "Loyalty", Amount: Fixed { Value: var loyalty } } starting when It(starting.Objects):
+                    card = card with { Loyalty = loyalty };
+                    return;
+                // "Except its power and toughness are equal to this creature's power and toughness" (Hulking Metamorph): what became the
+                // copy, as it was cast.
+                case SetStats { Which: "PowerAndToughness", Amount: CharacteristicOf { Of: Self } } own when copier is not null && It(own.Objects):
+                {
+                    var size = copier.WasCastWith("Prototyped") ? Characteristics.Prototyped(CopiableCard(copier)) : CopiableCard(copier);
+                    card = WithStats(card, new StatsMod(new Fixed(size.Power ?? 0), new Fixed(size.Toughness ?? 0)));
+                    return;
+                }
                 // "Except the token has no mana cost" (Vizier of Many Faces).
                 case BecomesAspect { Duration: null, Aspects: [{ Value: "NoManaCost", Vocabulary: "CardAspect" }] } aspect when It(aspect.Objects):
                     card = card with { ManaCost = ManaCost.Free, NoManaCost = true };

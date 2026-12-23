@@ -4720,7 +4720,16 @@ public static class Interpreter
                             else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, Unless($"{Plain(Describe(action), capital: true)}{(times > 1 ? $" {times} times" : "")}", unless, ctx))).Yes)
                             {
                                 for (var time = 0; time < times; time++)
-                                    Execute(action, ctx with { Controller = who });
+                                {
+                                    var after = Execute(action, ctx with { Controller = who });
+                                    // "When you discard a card this way, … the mana value of the discarded card" (Argentum Masticore): the card paid.
+                                    if (action is Discard)
+                                        ctx = ctx with
+                                        {
+                                            Affected = after.Affected, Last = after.Last,
+                                            Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { [ThisWayKey("DiscardedThisWay")] = after.Affected ?? after.Last ?? [] },
+                                        };
+                                }
                                 paid = true;
                             }
                             break;

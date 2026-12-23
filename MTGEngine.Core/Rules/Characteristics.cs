@@ -214,7 +214,7 @@ public sealed record Characteristics(
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _prototyped = new();
 
     /// <summary>A card's prototype: "prototype {1}{w} — 2/2" as its mana cost, the colors of that cost, and that power and toughness.</summary>
-    static CardDefinition Prototyped(CardDefinition card)
+    internal static CardDefinition Prototyped(CardDefinition card)
     {
         if (card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => x.Keyword == "Prototype") is not { Cost: PayMana cost } prototype)
             return card;

@@ -6491,4 +6491,51 @@ public sealed class UntestedShapesTests
         Cast(game, "Patriarch's Bidding");
         Assert.Equal((1, 1, 1, 1, 0), (On(game, "Elf"), On(game, "Test Bear"), On(game, "Elf", P1), On(game, "Test Bear", P1), On(game, "Ogre") + On(game, "Ogre", P1)));
     }
+
+    /// <summary>The counter is for a Dragon shown or controlled, and for nothing else.</summary>
+    [Theory]
+    [InlineData("none", 0)]
+    [InlineData("hand", 1)]
+    [InlineData("kept", 0)]
+    [InlineData("play", 1)]
+    public void Dragons_Disciple_wants_a_Dragon(string dragon, int counters)
+    {
+        var game = Start(new Do(yes: dragon != "kept"));
+        if (dragon != "none")
+            Put(game, Creature("Drake", type: "Dragon"), P0, dragon == "play" ? Zone.Battlefield : Zone.Hand);
+        var id = Cast(game, "Dragon's Disciple");
+        Assert.Equal(counters, Counters(game, id));
+    }
+
+    /// <summary>"When you discard a card this way, destroy target nonland permanent …" with that card's mana value or less.</summary>
+    [Theory]
+    [InlineData(true, "Battlefield,Graveyard,Battlefield")]
+    [InlineData(false, "Graveyard,Battlefield,Battlefield")]
+    public void Argentum_Masticore_destroys_by_the_discarded_card(bool pays, string where)
+    {
+        var game = Start(new Do("Small|Large", yes: pays));
+        var it = Put(game, "Argentum Masticore");
+        var small = Put(game, Creature("Small", cost: "{2}"), P1); var large = Put(game, Creature("Large", cost: "{5}"), P1);
+        Put(game, Creature("Fodder", cost: "{1}{G}"), P0, Zone.Hand);
+        Begin(game, Step.Upkeep, P0); Settle(game);
+        Assert.Equal(where, Zones(game, it, small, large));
+    }
+
+    /// <summary>Its own power and toughness, not those of what it copies: 7/7, and 3/3 as a prototype.</summary>
+    [Fact]
+    public void Hulking_Metamorph_keeps_its_own_size()
+    {
+        var game = Start(new Do("Test Bear"));
+        Put(game, Bear, P0);
+        var id = Enter(game, "Hulking Metamorph");
+        Assert.Equal(("Test Bear", "7/7"), (game.State.Object(id).Card.Name, PT(game, id)));
+    }
+
+    [Fact]
+    public void Jaces_double_starts_with_one_loyalty()
+    {
+        var game = Start(new Do());
+        var jace = Cast(game, "Jace, Mirror Mage");
+        Assert.Equal((4, 1), (Counters(game, jace, "loyalty"), Counters(game, Assert.Single(Tokens(game)).Id, "loyalty")));
+    }
 }
