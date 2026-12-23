@@ -6,6 +6,24 @@ public enum CountedEvents
     [RegexPattern(@"flips? you won")]
     Won,
 
+    [RegexPattern(@"flips? you win")]
+    Win,
+
+    [RegexPattern(@"flips? you (?:lose|lost)")]
+    Lost,
+
+    [RegexPattern(@"coins? that comes? up heads")]
+    Heads,
+
+    [RegexPattern("player being attacked", @"players? you attacked this combat")]
+    PlayersAttacked,
+
+    [RegexPattern(@"even results?")]
+    EvenResult,
+
+    [RegexPattern(@"odd results?")]
+    OddResult,
+
     [RegexPattern(@"\{e\} paid this way")]
     EnergyPaid,
 

@@ -653,6 +653,8 @@ public static class Quantities
             // was done since.
             case Special { Kind: "FlipsWon" }:
                 return ctx.Game?.FlipsWon;
+            case Special { Kind: "FlipsLost" }:
+                return ctx.Game?.FlipsLost;
             case Special { Kind: "HighestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
             // "The highest life total among your opponents", "the number of cards in the hand of the opponent with the most cards in hand."

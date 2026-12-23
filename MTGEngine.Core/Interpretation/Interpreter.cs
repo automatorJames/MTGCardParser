@@ -3856,6 +3856,7 @@ public static class Interpreter
                 }
                 game.WonLastFlip = tails.Count == 0;
                 game.FlipsWon = flippers.Count - tails.Count;
+                game.FlipsLost = tails.Count;
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
             }
 
@@ -3985,7 +3986,7 @@ public static class Interpreter
                 // "The first time you flip one or more coins each turn, those coins come up heads and you win those flips."
                 var autoWin = game.FirstCoinFlipWins(flipper) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == flipper && c.Prompt == "flip");
                 // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
-                var (wins, chanced) = (0, false);
+                var (wins, losses, chanced) = (0, 0, false);
                 for (var n = 0; n < flips; n++)
                 {
                     if (asChosen && n > 0 && !game.Decide(new YesNo(flipper, $"You have won {wins} flip{(wins == 1 ? "" : "s")}. Flip again?")).Yes)
@@ -3999,10 +4000,12 @@ public static class Interpreter
                         game.TakesAChance(flipper, "coins");
                     chanced = true;
                     wins += won ? 1 : 0;
+                    losses += won ? 0 : 1;
                     if (flip.UntilLost && !won)
                         break;
                 }
                 game.FlipsWon = wins;
+                game.FlipsLost = losses;
                 return flip.UntilLost || flip.Count is not null ? ctx with { LastAmount = wins } : ctx;
             }
 
@@ -4317,6 +4320,7 @@ public static class Interpreter
                     game.TakesAChance(flipper, "coins");
                 game.WonLastFlip = tails.Count == 0;
                 game.FlipsWon = objects.Count - tails.Count;
+                game.FlipsLost = tails.Count;
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
             }
 

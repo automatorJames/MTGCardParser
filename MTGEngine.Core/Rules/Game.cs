@@ -133,6 +133,9 @@ public sealed partial class Game
     /// <summary>How many flips the last coin-flipping effect won (or how many of its coins came up heads), for "if you win two or more flips".</summary>
     public int FlipsWon { get; set; }
 
+    /// <summary>How many of them it lost: "for each flip you lose".</summary>
+    public int FlipsLost { get; set; }
+
     /// <summary>The last die roll's result, for a die's table of results.</summary>
     public int LastDieRoll { get; set; }
     /// <summary>Each die of the last roll by itself, those ignored left out: "for each even result", "if you rolled 6 exactly seven times".</summary>

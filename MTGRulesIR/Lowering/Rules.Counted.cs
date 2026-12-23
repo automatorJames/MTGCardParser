@@ -102,6 +102,13 @@ public sealed partial class Lowerer
         {
             // What the step before did, as many times.
             G.CountedEvents.Won or G.CountedEvents.EnergyPaid or G.CountedEvents.CountersPut or G.CountedEvents.RevealedByThem or G.CountedEvents.PutOnLibrary or G.CountedEvents.Devoured => new Special("ThatMany"),
+            // Of all the coins flipped or dice rolled, however much was done since.
+            // (Said of attacks you make: "whenever you attack, create a food token for each player being attacked".)
+            G.CountedEvents.PlayersAttacked => new Special("PlayersYouAttackedThisCombat"),
+            G.CountedEvents.Win or G.CountedEvents.Heads => new Special("FlipsWon"),
+            G.CountedEvents.Lost => new Special("FlipsLost"),
+            G.CountedEvents.EvenResult => new Special("EvenDieRolls"),
+            G.CountedEvents.OddResult => new Special("OddDieRolls"),
             G.CountedEvents.Regenerated => new Special("TimesRegeneratedThisTurn"),
             G.CountedEvents.Attacked => new TimesAttacked(),
             G.CountedEvents.Descended => new CountOf(CardsActedOn("card", "Descended")),
