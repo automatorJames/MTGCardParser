@@ -4,6 +4,13 @@ namespace MTGRulesIR.Lowering;
 public sealed partial class Lowerer
 {
     /// <summary>
+    /// Whether "if … would deal damage" or "if damage would be dealt …" is said of this turn: "would deal damage to a permanent or player this
+    /// turn", "would deal damage this turn to an opponent". (Not "to a creature that entered this turn", which says which creature.)
+    /// </summary>
+    static bool DamageThisTurn(string condition) =>
+        condition is not null && System.Text.RegularExpressions.Regex.IsMatch(condition.Trim(), @"would deal (\w+ )?damage this turn\b|(would deal|would be dealt)\b(?!.*\bthat (was|were|is|are|has|have|entered|dealt|attacked|blocked)\b).* this turn$");
+
+    /// <summary>
     /// <paramref name="effect"/> as done by the clause's subject where that is a player other than you and the effect
     /// has no place for who does it ("target opponent puts a card from their hand on top of their library" is a
     /// <see cref="ChangeZone"/>, which names no player): the steps that lack one, each wrapped in a <see cref="PlayerDoes"/>.
@@ -156,7 +163,7 @@ public sealed partial class Lowerer
             Lower(g.Condition, ctx) switch
             {
                 // "If a source you control would deal damage this turn, …" (a spell's): for the turn.
-                WouldHappen { What: DealDamage { Portions: [{ Amount: null, To: null }] } } would when ctx.TextOf(g.Condition)?.TrimEnd().EndsWith(" would deal damage this turn", StringComparison.Ordinal) == true =>
+                WouldHappen { What: DealDamage { Portions: [{ Amount: null or Bound }] } } would when DamageThisTurn(ctx.TextOf(g.Condition)) =>
                     new Replacement(would, LowerAs<Effect>(g.Effect, ctx), new ThisTurn()),
                 WouldHappen would => new Replacement(would, LowerAs<Effect>(g.Effect, ctx)),
                 // "If a land is tapped for mana, it produces {b} instead of any other type and amount": the two halves of one change.

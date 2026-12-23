@@ -129,7 +129,7 @@ public sealed partial class Lowerer
                     : new NamedEvent(nameof(EventKind.ClassBecomesLevel), int.TryParse(new string((ctx.TextOf(g.Event.Level) ?? "").Where(char.IsDigit).ToArray()), out var level) ? new Fixed(level) : null),
                 LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.DamageWouldBeDealt>((g, ctx) =>
-            new WouldHappen(null, new DealDamage(null, [new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx))], Kind: g.Combat ? nameof(G.DamageKind.Combat) : null), g.While is null ? null : LowerAs<Condition>(g.While, ctx)));
+            new WouldHappen(null, new DealDamage(null, [new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx))], Kind: g.Kind?.ToString()), g.While is null ? null : LowerAs<Condition>(g.While, ctx)));
         // "Whenever two or more creatures you control attack a player": you attack with them; "whenever two or more creatures
         // attack": anyone does.
         Rule<G.CreaturesAttackTogether>((g, ctx) =>

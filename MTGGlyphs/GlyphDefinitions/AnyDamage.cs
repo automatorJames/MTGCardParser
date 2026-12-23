@@ -6,8 +6,11 @@
 [Dependent]
 public class AnyDamage : Glyph
 {
-    public override Nib[] Nibs => [Prop(Kind), "damage"];
+    public override Nib[] Nibs => [Prop(Kind), "damage", Prop(ThisTurn)];
 
     [Optional]
     public DamageKind? Kind { get; set; }
+    /// <summary>"Would deal damage this turn to an opponent".</summary>
+    [RegexPattern("this turn")]
+    public bool ThisTurn { get; set; }
 }

@@ -75,6 +75,18 @@ public sealed partial class Lowerer
                 new ThisTurn(ctx.TextOf(g)?.Contains("this combat") == true ? "Combat" : "Turn"),
                 NextTime: true);
         });
+        // "The next time damage would be dealt to target creature this turn, destroy that creature instead."
+        Rule<G.NextTimeDamageWouldBeDealt>((g, ctx) => new Replacement(
+            new WouldHappen(null, new DealDamage(null, [new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx))], Kind: g.Kind?.ToString())),
+            LowerAs<Effect>(g.Replacement, ctx), new ThisTurn(), NextTime: true));
+        // "Double all damage equipped creature would deal": if it would deal damage, it deals double that damage instead.
+        Rule<G.DoubleDamageDealtBy>((g, ctx) =>
+        {
+            var dealer = LowerAs<Selector>(g.Dealer, ctx) is ObjectSelector { Quantifier: Quantifier.All } all ? all with { Quantifier = Quantifier.Any } : LowerAs<Selector>(g.Dealer, ctx);
+            return new Replacement(
+                new WouldHappen(dealer, new DealDamage(dealer, [new DamagePortion(null, null)], Kind: g.Kind?.ToString())),
+                new Instead(new DealDamage(new Reference(null, "it"), [new DamagePortion(new Adjusted(new Special("ThatMuch"), nameof(G.AmountFactor.Twice)), null)])));
+        });
         Rule<G.PreventThatDamage>((g, ctx) =>
             new PreventDamage(g.Portion is null ? new Special("ThatMuch")
                 : g.Portion.AllBut ? new Adjusted(new Special("ThatMuch"), Adjustment: QuantityOf(g.Portion.Amount), Minus: true)

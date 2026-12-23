@@ -156,6 +156,9 @@ public sealed partial class Game
         var until = Interpreter.UntilTurn(replacement.Duration, State, ctx.Controller);
         var expires = until is null or -1 ? (int?)null : until;
 
+        // "{x}, {t}: if a source you control would deal noncombat damage this turn, it deals that much damage plus x instead": the x paid.
+        replacement = ModifierWithX(replacement, ctx.X);
+
         // "The next time you would draw a card this turn, … instead": waits for the player's next draw (Game.ReplaceDraw).
         if (IsDrawReplacement(replacement) && replacement.Would is WouldHappen { Subject: var drawer })
         {
@@ -167,8 +170,8 @@ public sealed partial class Game
 
         if (DamageReplacement(replacement) is { } damage)
         {
-            var (to, toSelector) = Fix(damage.To, ctx, choose: false);
-            var (from, fromSelector) = Fix(damage.From, ctx, choose: true);
+            var (to, toSelector) = Fix(AnyThatFits(Named(damage.To, replacement)), ctx, choose: false);
+            var (from, fromSelector) = Fix(AnyThatFits(damage.From), ctx, choose: true);
             // Where redirected damage goes: a recipient fixed now ("to you", "to any target", "to this creature"), or the
             // source or its controller, read when the damage happens.
             ImmutableList<TargetRef> redirectTo = null;
@@ -196,17 +199,20 @@ public sealed partial class Game
                 from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, Held(damage.Then, ctx, out var held),
                 redirectTo, damage.AllBut, rule, damage.Optional, Half: damage.Half,
                 // "The next time target creature would deal combat damage to one or more players this combat": gone as the combat ends.
-                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" }, KeepDamage: damage.KeepDamage) { Held = held }));
+                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" }, KeepDamage: damage.KeepDamage,
+                NoncombatOnly: replacement.Would is WouldHappen { What: MTGRulesIR.Model.DealDamage { Kind: "Noncombat" } }) { Held = held }));
             return true;
         }
 
         // "Each time target permanent would deal damage this turn, it deals double that damage instead": a modifier that lasts a while.
-        if (DamageModifier(replacement) is { Threshold: null } modifier)
+        if (DamageModifier(replacement) is { } modifier)
         {
-            var (to, toSelector) = Fix(modifier.To, ctx, choose: false);
-            var (from, fromSelector) = Fix(modifier.From, ctx, choose: true);
+            var (to, toSelector) = Fix(AnyThatFits(Named(modifier.To, replacement)), ctx, choose: false);
+            var (from, fromSelector) = Fix(AnyThatFits(modifier.From), ctx, choose: true);
             Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, null, modifier.Kind == "Combat", to, toSelector,
-                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, Modifier: modifier.Amount)));
+                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime,
+                // "If a source you control would deal noncombat damage …", "if any source would deal 1 or more damage …".
+                Threshold: modifier.Threshold, NoncombatOnly: modifier.Kind == "Noncombat", Modifier: modifier.Amount)));
             return true;
         }
 
@@ -262,16 +268,26 @@ public sealed partial class Game
         var threshold = dealt.Portions?.FirstOrDefault()?.Amount;
         if (threshold is not (null or Bound { Value: Fixed or CharacteristicOf }))
             return null;
-        // "If a source you control would deal damage to an opponent this turn, it deals …": "it" is any source that fits, not one
-        // picked as the effect is set up (which found none, and changed nothing).
         var from = dealt.Source is Reference { Binding: { } it } && would.Subject is ObjectSelector { Binding: var named } subject && named == it
-            ? subject.Quantifier == Quantifier.Any ? subject with { Quantifier = Quantifier.All } : subject
+            ? subject
             : dealt.Source ?? would.Subject;
         return ModifiedAmount(amount) ? (from, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
     }
 
+    /// <summary>
+    /// "If a source you control would deal damage this turn, …", "the next time a creature of the chosen type would deal damage to you this turn, …":
+    /// whatever fits as damage would be dealt, not one picked as the effect is set up. Only "a source of your choice" is picked then.
+    /// </summary>
+    static Selector AnyThatFits(Selector from) =>
+        from is Union union ? union with { Members = union.Members.Select(AnyThatFits).ToList() }
+        : from is ObjectSelector { Quantifier: Quantifier.Any } any && any.Filter?.With?.Any(x => x is ChosenBy) != true ? any with { Quantifier = Quantifier.All } : from;
+
+    /// <summary>"If damage would be dealt to any creature": the recipient where it was named as what the sentence is about.</summary>
+    static Selector Named(Selector to, Replacement replacement) =>
+        to is Reference { Binding: { } said } && (replacement.Would as WouldHappen)?.Subject is ObjectSelector { Quantifier: Quantifier.Any, Binding: { } named } subject && said == named ? subject : to;
+
     /// <summary>"It deals that much damage plus x instead, where x is this creature's power": the modifier with its x worked out.</summary>
-    static Replacement ModifierWithX(Replacement replacement, int x)
+    public static Replacement ModifierWithX(Replacement replacement, int x)
     {
         var wrapped = replacement.Instead as Instead;
         if ((wrapped is null ? replacement.Instead : wrapped.Effect) is not DealDamage { Portions: [{ Amount: Adjusted { Adjustment: Variable } adjusted } portion] } deals)
@@ -394,7 +410,7 @@ public sealed partial class Game
         // Modifiers set up by effects for a while ("each time target permanent would deal damage this turn, it deals double that damage instead").
         foreach (var shield in State.ShieldList.Where(x => x.Modifier is not null).ToList())
             if (Applies(shield, source, target, combat))
-                steps.Add(new DamageModifierStep(shield.Modifier, null, EffectContext.Snapshot(State, shield.Controller, shield.Source), shield));
+                steps.Add(new DamageModifierStep(shield.Modifier, shield.Threshold, EffectContext.Snapshot(State, shield.Controller, shield.Source), shield));
         return steps;
     }
 
@@ -417,6 +433,8 @@ public sealed partial class Game
             case ObjectSelector objects when side is { IsPlayer: true } player:
             {
                 if (objects.Filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Player)) != true)
+                    return false;
+                if (objects.Filter.Qualifiers?.Any(x => x.Quality == "Opponent") == true && player.Player == holder.Controller)
                     return false;
                 var whose = objects.Filter.Controller;
                 return whose is null || Resolver.Players(State, whose.Player, holder.Controller, holder.Id).Contains(player.Player.Value) != whose.Negated;

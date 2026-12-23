@@ -6,11 +6,13 @@
 [Dependent]
 public class DamageWouldBeDealt : Glyph
 {
-    public override Nib[] Nibs => [Prop(Combat), "damage would be dealt to", Prop(Recipient), Prop(While)];
+    public override Nib[] Nibs => [Prop(Kind), "damage would be dealt to", Prop(Recipient), Prop(ThisTurn), Prop(While)];
 
-    [RegexPattern("combat")]
-    public bool Combat { get; set; }
+    [Optional]
+    public DamageKind? Kind { get; set; }
     public Recipient Recipient { get; set; }
+    [RegexPattern("this turn")]
+    public bool ThisTurn { get; set; }
     [Optional]
     public WhileCondition While { get; set; }
 }

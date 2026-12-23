@@ -6,7 +6,7 @@
 [Dependent]
 public class DamageSources : Glyph
 {
-    public override Nib[] Nibs => [Prop(Qualifiers), "sources", Prop(Aspect), Prop(Controller)];
+    public override Nib[] Nibs => [Prop(Qualifiers), "sources", Prop(Aspect), Prop(Controller), Prop(OfChosen)];
 
     [Optional]
     [JoinedBy(Joiner.Space)]
@@ -15,4 +15,7 @@ public class DamageSources : Glyph
     public ChosenAspect? Aspect { get; set; }
     [Optional]
     public ControlledBy Controller { get; set; }
+    /// <summary>"Sources you control of the chosen type": the aspect said after whose they are.</summary>
+    [Optional]
+    public ChosenAspect? OfChosen { get; set; }
 }

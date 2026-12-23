@@ -6,10 +6,13 @@
 [Dependent]
 public class DamageTo : Glyph
 {
-    public override Nib[] Nibs => [Prop(Amount), "to", Prop(Recipient), Prop(EqualTo)];
+    public override Nib[] Nibs => [Prop(Amount), "to", Prop(Recipient), Prop(EqualTo), Prop(ThisTurn)];
 
     public OneOf<DamageAmount, MeasuredDamage, AnyDamage, ThatDamage, DamageThreshold, HalfThatDamage> Amount { get; set; }
     public Recipient Recipient { get; set; }
     [Optional]
     public EqualTo EqualTo { get; set; }
+    /// <summary>"If a source you control would deal damage to a permanent or player this turn".</summary>
+    [RegexPattern("this turn")]
+    public bool ThisTurn { get; set; }
 }

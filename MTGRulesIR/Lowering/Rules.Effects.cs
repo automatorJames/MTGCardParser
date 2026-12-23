@@ -81,8 +81,10 @@ public sealed partial class Lowerer
         });
 
         Rule<G.DamageTo>((g, ctx) =>
+            // "Whenever a creature deals combat damage to that player this turn": the span of a trigger, which a portion of damage can't hold.
+            g.ThisTurn && !ctx.TextBefore(g).Contains("would deal") ? Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.DamageTo))
             // "Would deal combat damage to a player": no amount, but a kind.
-            g.Amount.GetResolvedValue() is G.AnyDamage any && g.EqualTo is null
+            : g.Amount.GetResolvedValue() is G.AnyDamage any && g.EqualTo is null
                 ? new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx), any.Kind?.ToString())
                 : new DamagePortion(g.EqualTo is null ? LowerAs<Quantity>(g.Amount, ctx) : LowerAs<Quantity>(g.EqualTo, ctx), LowerAs<Selector>(g.Recipient, ctx)));
 

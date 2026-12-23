@@ -249,8 +249,8 @@ public sealed partial class Game
                 return (null, players);
             // "To you and creatures you control this turn": the creatures as they are when damage would be dealt, one that came
             // after among them (611.2c: no characteristic is changed, so the set isn't fixed).
-            case Union { Members: { } both } union when both.All(x => x is PlayerSelector { Kind: PlayerKind.You }
-                or ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Other: false, Filter: { With: null or { Count: 0 }, Controller: null or { Player: PlayerSelector { Kind: PlayerKind.You } } } }):
+            case Union { Members: { } both } union when both.All(x => x is PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyOpponent }
+                or ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Other: false, Filter: { With: null or { Count: 0 }, Controller: null or { Player: PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyOpponent } } } }):
                 return (null, union);
             case ObjectSelector { Quantifier: Quantifier.Any } any when choose:
             {
@@ -632,7 +632,19 @@ public sealed partial class Game
         {
             case PlayerSelector players:
                 return target.IsPlayer && (players.Kind is PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer || Resolver.Players(State, players, shield.Controller, shield.Source).Contains(target.Player.Value));
+            // "To a permanent or player": the player among them, an opponent where it says so.
+            case ObjectSelector players when target.IsPlayer:
+                return players.Filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Player)) == true
+                    && !(players.Filter.Qualifiers?.Any(x => x.Quality == "Opponent") == true && target.Player == shield.Controller)
+                    && (players.Filter.Controller is not { } whose || Resolver.Players(State, whose.Player, shield.Controller, shield.Source).Contains(target.Player.Value) != whose.Negated);
             case ObjectSelector objects when target.IsObject && State.Object(target.Object.Value) is { } obj:
+                // (The players named beside them are no kind of object.)
+                if (objects.Filter?.Kinds is { Count: > 0 } kinds && kinds.Any(x => x.Value == nameof(ObjectKind.Player)))
+                {
+                    if (kinds.All(x => x.Value == nameof(ObjectKind.Player)))
+                        return false;
+                    objects = objects with { Filter = objects.Filter with { Kinds = kinds.Where(x => x.Value != nameof(ObjectKind.Player)).ToList() } };
+                }
                 return Filters.Matches(State, objects.Filter, obj, shield.Controller, shield.Source, objects.Other ? shield.Source : null, ctx: naming);
             case Union union:
                 return union.Members.Any(x => Means(x, target, shield, naming));

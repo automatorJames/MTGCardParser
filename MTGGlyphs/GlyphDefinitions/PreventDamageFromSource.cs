@@ -10,7 +10,7 @@ public class PreventDamageFromSource : Glyph, IPredicate
     public PreventionAmount Amount { get; set; }
     [Optional]
     public DamageKind? Kind { get; set; }
-    public OneOf<ChosenSource, PermanentPhrase, Permanents> Source { get; set; }
+    public OneOf<ChosenSource, PermanentPhrase, Permanents, DamageDealers> Source { get; set; }
     [Optional]
     public ProtectedRecipient Protected { get; set; }
     [RegexPattern("this turn")]

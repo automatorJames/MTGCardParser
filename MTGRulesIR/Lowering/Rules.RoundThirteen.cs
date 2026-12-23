@@ -45,7 +45,8 @@ public sealed partial class Lowerer
             new Union([new PlayerSelector(PlayerKind.You), g.Other.GetResolvedValue() is G.WhichPlayer which ? Player(which) : LowerAs<Selector>(g.Other, ctx)], Connective.And));
         Rule<G.PlayerAndPermanents>((g, ctx) => new Union([Player(g.Player), LowerAs<Selector>(g.Group, ctx)], Connective.And));
         Rule<G.DamageSources>((g, ctx) =>
-            new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Aspect]) with { Kinds = [Kind(ObjectKind.Source)] }));
+            new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Aspect, g.OfChosen]) with { Kinds = [Kind(ObjectKind.Source)] }));
+        Rule<G.SourcesOfColors>((g, ctx) => new ObjectSelector(Quantifier.All, FilterOf(ctx, narrowing: [g.Colors]) with { Kinds = [Kind(ObjectKind.Source)] }));
         // "Damage from a red source" (as in "if damage from a red source is prevented this way"): damage, by what dealt it.
         Rule<G.DamageFromSource>((g, ctx) =>
             new ObjectSelector(Quantifier.All, new ObjectFilter(

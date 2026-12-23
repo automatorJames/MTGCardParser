@@ -84,7 +84,7 @@ public sealed partial class Lowerer
         Rule<G.IndefiniteCard>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = g.OrToken ? [Kind("card"), Kind("token")] : [Kind("card")] }));
         Rule<G.ASource>((g, ctx) =>
-            new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Chosen, g.OtherThan]) with { Kinds = [Kind(g.Noun)] }, Other: ctx.TextOf(g)?.StartsWith("another") == true));
+            new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Chosen, g.With, g.OtherThan]) with { Kinds = [Kind(g.Noun)] }, Other: ctx.TextOf(g)?.StartsWith("another") == true));
         Rule<G.CountersOfKind>((g, ctx) =>
             new CounterSpec(g.Kind?.GetResolvedValue() switch { G.CounterType type => PatternOf(type), G.PowerToughnessMod mod => ctx.TextOf(mod), _ => null }, null));
         Rule<G.AnyCounters>((g, ctx) => new CounterSpec(null, null));
