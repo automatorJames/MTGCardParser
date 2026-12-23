@@ -174,8 +174,16 @@ public static class Interpreter
                 return Execute(step, ctx);
             // "If you have no cards in hand, you may sacrifice it. If you do, …": not done unless something within is.
             case Conditional or Sequence:
+            {
                 game.LastOptionalTaken = false;
-                return Execute(step, ctx);
+                var logged = game.Log.Count;
+                ctx = Execute(step, ctx);
+                // "If there are three or more collection counters on it, sacrifice it. If you do, draw a card" (Charitable Levy): no
+                // choice within to say so, it was done if anything was.
+                if (inner is Conditional { Then: { } then } && !MTGRulesIR.Lowering.NodeWalker.Nodes(then, x => x is not Ability).Any(x => x is Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or BidLife or SecretNumbers))
+                    game.LastOptionalTaken = game.Log.Skip(logged).Any(x => x is not (EffectSkipped or MTGEngine.Core.ChoiceMade or ChoiceRecorded));
+                return ctx;
+            }
         }
         var before = game.Log.Count;
         var exileWanted = inner is Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: { } exileCount, UpTo: false } }
@@ -559,6 +567,11 @@ public static class Interpreter
                 return ctx with { X = chosen, LastAmount = chosen };
             }
 
+            case Optional when game.AlreadyDoneThisTurn:
+                game.LastOptionalTaken = false;
+                game.LastOptionalTaker = null;
+                return ctx;
+
             case Optional optional:
             {
                 // "At the beginning of each player's upkeep, that player may …": with no chooser named, the player the trigger is about.
@@ -691,6 +704,8 @@ public static class Interpreter
                 // (A note that no counter was removed is nothing done: "you may remove a counter from it. If you do" with none there.)
                 game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
                 game.LastOptionalTaker = taker;
+                if (game.LastOptionalTaken)
+                    game.NoteDoneThisTurn();
                 return ctx;
             }
 
@@ -4245,9 +4260,11 @@ public static class Interpreter
                 return ctx;
             }
 
-            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
+            // (Not "for each card you've discarded this turn", Living Laser, Jiang Yanggu: those are counted, and "it" is what it was before.)
+            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when each.Filter?.With?.Any(x => x is ActedOn { Action: "Discarded" or "Cast" or "Drawn" or "CycledOrDiscarded" }) != true && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 var firstMade = state.NextObjectId;
+                ImmutableList<TargetRef> forAll = null;
                 // "For each opponent, …": each player; otherwise each object.
                 var items = each.Filter?.Kinds is [{ Value: nameof(ObjectKind.Player) }] ? Resolver.Players(each, ctx).Select(TargetRef.Of).ToList() : Resolver.Objects(each, ctx).Select(TargetRef.Of).ToList();
                 foreach (var item in items)
@@ -4255,8 +4272,15 @@ public static class Interpreter
                     var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
                     if (each.Binding is { } binding)
                         bindings[binding] = [item];
+                    var before = ctx.Affected;
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
+                    if (item.IsPlayer && !ReferenceEquals(ctx.Affected, before))
+                        forAll = (forAll ?? []).AddRange((ctx.Affected ?? []).Where(x => forAll?.Contains(x) != true));
                 }
+                // "For each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, …" (Krenko's
+                // Buzzcrusher): of every player's, not only the last one's.
+                if (forAll is not null)
+                    ctx = ctx with { Affected = forAll };
                 return EveryTokenMade(game, forEach, firstMade, ctx);
             }
 
@@ -5356,7 +5380,8 @@ public static class Interpreter
                     var untapsIn = (state.Object(id) is { } stays ? NextTurnOf(state, stays.Controller) : state.Turn + 1)
                         // "During its controller's next two untap steps".
                         + ((doesnt.Steps ?? 1) - 1) * state.PlayersInGame.Count();
-                    game.Emit(new TemporaryEffectAdded(lasting ?? Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx)));
+                    lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx);
+                    game.Emit(new TemporaryEffectAdded(doesnt.Never == true ? lasting with { Restrictions = [Game.BecomeUntapped] } : lasting));
                 }
                 return ctx;
             }
@@ -5841,6 +5866,9 @@ public static class Interpreter
         // "Any number of spells with total mana value 10 or less": of those picked, the ones that keep within it (each alone fits).
         if (play.Card is ObjectSelector { Filter: { } totaled })
             cards = Filters.WithinTotal(state, totaled, cards.Select(TargetRef.Of), q => Quantities.Evaluate(q, ctx)).Select(x => x.Object.Value).ToImmutableList();
+        // "Until end of turn, you may cast that card" (Ragavan) with a land exiled: a land is never cast, and "cast" doesn't let it be played.
+        if (play.CastOnly == true)
+            cards = cards.Where(id => state.Object(id) is not { Card: { IsLand: true, Back: null or { IsLand: true } } }).ToImmutableList();
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();

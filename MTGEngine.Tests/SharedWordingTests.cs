@@ -453,4 +453,20 @@ public sealed class SharedWordingTests
         Cast(game, "Memory Theft");
         Assert.Equal((Zone.Graveyard, hand - 1), (game.State.Object(shock).Zone, game.State.Player(P1).Hand.Count));
     }
+
+    /// <summary>"Each friend creates a token that's a copy of a creature they control. Each foe returns a creature they control to its owner's hand": one of each.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void A_friend_and_a_foe(int me, int them)
+    {
+        var game = Start();
+        var mine = Put(game, Creature("Mine", "{G}"), 0);
+        var their = Put(game, Creature("Theirs", "{G}"), 1);
+        _mine.Options.Enqueue(me);
+        _mine.Options.Enqueue(them);
+        Cast(game, "Zndrsplt's Judgment");
+        Assert.Equal((me == 0 ? Zone.Battlefield : Zone.Hand, them == 0 ? Zone.Battlefield : Zone.Hand), (game.State.Object(mine).Zone, game.State.Object(their).Zone));
+        Assert.Equal(me == 0 ? (P0, "Mine") : (P1, "Theirs"), game.State.Battlefield.Where(x => x.IsToken).Select(x => (x.Controller, x.Card.Name)).Single());
+    }
 }

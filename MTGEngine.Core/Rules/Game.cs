@@ -159,15 +159,22 @@ public sealed partial class Game
 
     /// <summary>
     /// A triggered ability's intervening "if": its whole effect a condition's ("if you gained life this turn, create …"), or a first
-    /// step's whose result the rest hangs on ("if a creature died this turn, you may pay {1}. If you do, …").
+    /// step's whose result the rest hangs on ("if a creature died this turn, you may pay {1}. If you do, …"). Not one that closes the sentence (ClosingIf).
     /// </summary>
     static Condition InterveningIf(Effect effect) =>
         effect switch
         {
-            Conditional { Else: null, If: var condition } => condition,
-            Sequence { Steps: [Conditional { Else: null, If: var condition }, ..] steps } when steps.Skip(1).All(HangsOnTheStepBefore) => condition,
+            Conditional { Else: null, Closing: not true, If: var condition, Then: var then } when !AsksAboutTarget(condition, then) => condition,
+            Sequence { Steps: [Conditional { Else: null, Closing: not true, If: var condition, Then: var then }, ..] steps } when !AsksAboutTarget(condition, then) && steps.Skip(1).All(HangsOnTheStepBefore) => condition,
             _ => null,
         };
+
+    /// <summary>"You may return target creature to its owner's hand if its power is less than this creature's power" (Sage-Eye Avengers): of the target, so there's nothing to ask before one is chosen.</summary>
+    static bool AsksAboutTarget(Condition condition, Effect then)
+    {
+        var targets = MTGRulesIR.Lowering.NodeWalker.Nodes(then).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Binding: not null }).Select(x => x.Binding).ToHashSet();
+        return targets.Count > 0 && MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Reference>().Any(x => x.Binding is { } named && targets.Contains(named));
+    }
 
     /// <summary>
     /// A step that does nothing unless the one before did: "if you do, …", or "you may play that card" (what it exiled, "those").
@@ -1160,9 +1167,13 @@ public sealed partial class Game
         return held;
     }
 
-    bool DoesntUntap(GameObject obj) =>
-        State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && x.ActiveIn(State))
-        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
+    /// <summary>What a permanent that "can't become untapped" can't do, as a restriction on it.</summary>
+    internal const string BecomeUntapped = "BecomeUntapped";
+
+    /// <summary>Whether a permanent stays tapped in the untap step or, with <paramref name="never"/>, whatever would untap it.</summary>
+    bool DoesntUntap(GameObject obj, bool never = false) =>
+        State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
+        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never == true) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
             // "Each land with an activated ability that isn't a mana ability doesn't untap": what the permanent is now, every
             // continuous effect applied (a land that lost the ability to "all lands lose all abilities except mana abilities" untaps).
@@ -4060,6 +4071,27 @@ public sealed partial class Game
     }
 
     /// <summary>The stack item being resolved, whose spell leaves the stack as part of resolving; -1 between resolutions.</summary>
+    /// <summary>Under which note a permanent keeps when an ability of it was last done, and by which triggering ("do this only once each turn").</summary>
+    static string DoneOnceNote(int ability) => $"DoneOnce:{ability}";
+
+    internal static bool DoneThisTurn(GameState state, GameObject source, int ability) =>
+        source.Chosen(DoneOnceNote(ability))?.StartsWith($"{state.Turn}:", StringComparison.Ordinal) == true;
+
+    /// <summary>The source and place of the ability now resolving, where that is one to be done only once each turn.</summary>
+    (GameObject Source, int Ability)? OnceBeingDone =>
+        State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Kind: StackKind.Triggered, DelayedId: null, AbilityIndex: >= 0 and var index, Source: { } from, SourceZoneChanges: var zoneChanges }
+        && State.Object(from) is { } source && source.ZoneChangeCount == zoneChanges
+        && Characteristics.AbilitiesOf(State, source).ElementAtOrDefault(index + 1) is ActivationLimits { Timings: [{ Kind: nameof(TimingKind.DoneOnceEachTurn) }] } ? (source, index) : null;
+
+    /// <summary>"Do this only once each turn": whether another triggering of the ability now resolving was taken up this turn.</summary>
+    internal bool AlreadyDoneThisTurn => OnceBeingDone is { } once && DoneThisTurn(State, once.Source, once.Ability) && once.Source.Chosen(DoneOnceNote(once.Ability)) != $"{State.Turn}:{_resolvingItem}";
+
+    internal void NoteDoneThisTurn()
+    {
+        if (OnceBeingDone is { } once && !DoneThisTurn(State, once.Source, once.Ability))
+            Emit(new ChoiceRecorded(once.Source.Id, DoneOnceNote(once.Ability), $"{State.Turn}:{_resolvingItem}"));
+    }
+
     int _resolvingItem = -1;
     internal int ResolvingItem => _resolvingItem;
 
@@ -6352,7 +6384,7 @@ public sealed partial class Game
     /// </summary>
     public void Untap(ObjectId id)
     {
-        if (State.Object(id) is not { Zone: Zone.Battlefield, Tapped: true } obj)
+        if (State.Object(id) is not { Zone: Zone.Battlefield, Tapped: true } obj || DoesntUntap(obj, never: true))
             return;
         if (obj.CountersOf(StunCounter) > 0)
             Emit(new CountersChanged(id, StunCounter, -1));

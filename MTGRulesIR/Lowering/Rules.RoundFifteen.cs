@@ -80,7 +80,7 @@ public sealed partial class Lowerer
             new Or(
             [
                 new ChoiceMade(nameof(ChoiceWord.RevealedCard)),
-                new Controls(new PlayerSelector(PlayerKind.You), new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Controlled))),
+                new Controls(new PlayerSelector(PlayerKind.You), new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Controlled)), Tense: nameof(ControlledWhen.AsCast)),
             ]));
     }
 

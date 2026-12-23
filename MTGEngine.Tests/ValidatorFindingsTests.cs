@@ -1450,4 +1450,937 @@ public sealed class ValidatorFindingsTests
         Assert.Equal((Zone.Hand, Zone.Battlefield), (game.State.Object(boomerang).Zone, game.State.Object(bear).Zone));
         Assert.Equal(boomerang, Assert.Single(game.Log.OfType<DamageDealt>()).Source);
     }
+
+    /// <summary>Says no the first time, then yes; keeps what it was asked.</summary>
+    sealed class NoThenYes : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        public readonly List<string> Asked = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is not YesNo asked) return _else.Decide(state, decision);
+            Asked.Add(asked.Prompt);
+            return new DecisionResponse(Yes: Asked.Count > 1);
+        }
+    }
+
+    /// <summary>"You may gain that much life. Do this only once each turn": declined at first, it is offered again until it has been done.</summary>
+    [Fact]
+    public void Declining_leaves_it_open_for_later_in_the_turn()
+    {
+        var maker = new NoThenYes();
+        var game = Start(maker);
+        Mark(game, "Earth Kingdom General", P0);
+        Settle(game);
+        maker.Asked.Clear();
+        var bear = Put(game, Bear, P0);
+        foreach (var _ in new int[3])
+        {
+            game.Emit(new CountersChanged(bear, "+1/+1", 1, P0));
+            Settle(game);
+        }
+        Assert.Equal((2, 21), (maker.Asked.Count, Life(game, P0)));
+    }
+
+    /// <summary>"You may discard a card. If you do, draw a card. Do this only once each turn".</summary>
+    [Fact]
+    public void Declining_a_discard_leaves_it_open_too()
+    {
+        var maker = new NoThenYes();
+        var game = Start(maker);
+        Mark(game, "Irreverent Gremlin", P0);
+        Settle(game);
+        maker.Asked.Clear();
+        foreach (var _ in new int[2]) Put(game, Bear, P0, Zone.Hand);
+        foreach (var _ in new int[3]) { Put(game, Bear, P0); Settle(game); }
+        Assert.Equal((2, 1), (maker.Asked.Count, game.Log.OfType<Drew>().Count()));
+    }
+
+    /// <summary>"If there are three or more collection counters on it, sacrifice it. If you do, draw a card, then you may put a plains card …".</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Sacrificed_under_a_condition_is_done(bool yes)
+    {
+        var game = Start(new Eager(yes));
+        Top(game, Cards.Basic("Plains"), P0);
+        Top(game, Bear, P0);
+        var levy = Mark(game, "Charitable Levy", P0);
+        game.Emit(new CountersChanged(levy, "collection", 2));
+        FreeCast(game, Put(game, Named("Overpowering Attack"), P0, Zone.Hand));
+        Assert.Equal((Zone.Graveyard, 1, yes ? 1 : 0), (In(game, levy), Hand(game), On(game, P0, x => x.Card.Name == "Plains")));
+    }
+
+    /// <summary>"If it has six or more quest counters on it, sacrifice it. If you do, put a dragon card from your hand onto the battlefield".</summary>
+    [Fact]
+    public void Sacrificed_under_a_condition_brings_the_dragon()
+    {
+        var game = Start();
+        var dragon = Put(game, Creature("Drake", 5, 5, "Dragon"), P0, Zone.Hand);
+        var quest = Mark(game, "Last Light of Durin's Day", P0);
+        game.Emit(new CountersChanged(quest, "quest", 5));
+        Put(game, Cards.Basic("Mountain"), P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, Zone.Battlefield), (In(game, quest), In(game, dragon)));
+    }
+
+    /// <summary>"If …, sacrifice this saga. If you do, create a dragon token".</summary>
+    [Fact]
+    public void A_saga_sacrificed_under_a_condition_makes_its_dragon()
+    {
+        var game = Start();
+        foreach (var i in new int[3]) Put(game, Rock("Gold", 0, "Artifact") with { Subtypes = ["Treasure"] }, P0);
+        var saga = Mark(game, "The Misty Mountains Cold", P0);
+        Settle(game);
+        if (Tokens(game, 0).Count == 0) { game.Emit(new CountersChanged(saga, "lore", 1)); Settle(game); }
+        Assert.Equal((Zone.Graveyard, 1), (In(game, saga), Tokens(game, 0).Count(x => Is(game, x.Id, "Dragon"))));
+    }
+
+    /// <summary>"If it's an artifact card, exile it. If you do, create a token that's a copy of it".</summary>
+    [Fact]
+    public void Exiled_under_a_condition_is_done()
+    {
+        var game = Start();
+        var leo = Mark(game, "Leonardo da Vinci", P0);
+        var rock = Top(game, Rock("Relic", 1, "Artifact"), P0);
+        Mana(game, (Color.Blue, 3));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Single(x => x.Source == leo && x.Text.Contains("discard")), P0);
+        Settle(game);
+        Assert.Equal((Zone.Exile, "Relic"), (In(game, rock), string.Join(",", Tokens(game, 0).Select(x => x.Card.Name))));
+    }
+
+    /// <summary>"You may return target creature to its owner's hand if its power is less than this creature's power".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_if_about_the_target_waits_for_it(bool small)
+    {
+        var game = Start();
+        var foe = Put(game, Creature("Foe", small ? 1 : 9, 9), P1);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        Attack(game, Mark(game, "Sage-Eye Avengers", P0));
+        Assert.Equal(small ? Zone.Hand : Zone.Battlefield, In(game, foe));
+    }
+
+    /// <summary>"You may tap target creature", "you may destroy target creature if it's tapped".</summary>
+    [Theory]
+    [InlineData("{W}")]
+    [InlineData("{B}")]
+    public void An_if_about_the_target_is_not_the_triggers(string cost)
+    {
+        var game = Start();
+        var liege = Mark(game, "Deathbringer Liege", P0);
+        var foe = Put(game, Creature("Foe", 2, 9), P1);
+        if (cost == "{B}") game.Emit(new Tapped(foe));
+        var dark = Put(game, Creature("Dark", 2, 2) with { ManaCost = ManaCost.Parse(cost), Colors = [cost == "{W}" ? Color.White : Color.Black] }, P0, Zone.Hand);
+        FreeCast(game, dark);
+        Assert.Equal((3, true, cost == "{W}", cost == "{W}" ? Zone.Battlefield : Zone.Graveyard), (Power(game, dark), game.Log.OfType<Triggered>().Any(), In(game, foe) == Zone.Battlefield && game.State.Object(foe).Tapped, In(game, foe)));
+    }
+
+    static ObjectId OnStack(Game game, string name, params (Color, int)[] mana)
+    {
+        var card = Put(game, Cards.Named(name), P0, Zone.Hand);
+        Mana(game, mana);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == card), P0);
+        return card;
+    }
+
+    /// <summary>Least of numbers, targets by name.</summary>
+    sealed class LeastAt(string name) : IDecisionMaker
+    {
+        readonly Fed _else = new(name);
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseNumber n ? new DecisionResponse(Number: n.Min) : _else.Decide(state, decision);
+    }
+
+    /// <summary>"Can't become untapped": not by an effect either.</summary>
+    [Theory]
+    [InlineData("Frozen in Ice")]
+    [InlineData("Blossombind")]
+    [InlineData("Spider-Woman, Secret Agent")]
+    public void What_cant_become_untapped_stays_tapped(string name)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 2, 2), P1);
+        FreeCast(game, Put(game, Named(name), P0, Zone.Hand));
+        Assert.True(game.State.Object(foe).Tapped);
+        FreeCast(game, Put(game, Named("Threaten"), P0, Zone.Hand));
+        Assert.Equal((P0, true), (game.State.Object(foe).Controller, game.State.Object(foe).Tapped));
+    }
+
+    /// <summary>"If you controlled a mount as you cast this spell": gone since still counts, come since doesn't.</summary>
+    [Theory]
+    [InlineData("Draconic Roar", "Dragon", true)]
+    [InlineData("Draconic Roar", "Dragon", false)]
+    [InlineData("Faerie Fencing", "Faerie", true)]
+    [InlineData("Faerie Fencing", "Faerie", false)]
+    [InlineData("Steer Clear", "Mount", true)]
+    [InlineData("Steer Clear", "Mount", false)]
+    public void What_was_controlled_as_the_spell_was_cast(string name, string type, bool had)
+    {
+        var game = Start(new LeastAt("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P1));
+        game.Emit(new AttackersDeclared(P1, [foe], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(foe, TargetRef.Of(P0))));
+        var kin = had ? Put(game, Creature("Kin", 1, 1, type), P0) : default;
+        var spell = OnStack(game, name, (Color.Red, 2), (Color.Black, 1), (Color.White, 1));
+        if (had) game.MoveToZone(kin, Zone.Graveyard, P0); else Put(game, Creature("Kin", 1, 1, type), P0);
+        Settle(game);
+        Assert.Equal(Zone.Graveyard, In(game, spell));
+        var got = name == "Draconic Roar" ? 20 - Life(game, P1) : name == "Steer Clear" ? game.State.Object(foe).Damage : 9 - Power(game, foe);
+        Assert.Equal(name == "Draconic Roar" ? (had ? 3 : 0) : name == "Steer Clear" ? (had ? 4 : 2) : (had ? 3 : 0), got);
+    }
+
+    /// <summary>"When this creature enters, if you … controlled a dragon as you cast this spell, draw a card".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_controlled_as_the_creature_was_cast(bool had)
+    {
+        var game = Start(new Eager(false));
+        var kin = had ? Put(game, Creature("Kin", 1, 1, "Dragon"), P0) : default;
+        OnStack(game, "Orator of Ojutai", (Color.White, 2));
+        if (had) game.MoveToZone(kin, Zone.Graveyard, P0); else Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(had ? 1 : 0, Hand(game));
+    }
+
+    /// <summary>"This creature enters with a +1/+1 counter on it if you … controlled a dragon as you cast this spell".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_counter_for_what_was_controlled_as_it_was_cast(bool had)
+    {
+        var game = Start(new Eager(false));
+        var kin = had ? Put(game, Creature("Kin", 1, 1, "Dragon"), P0) : default;
+        var card = OnStack(game, "Scaleguard Sentinels", (Color.Green, 2));
+        if (had) game.MoveToZone(kin, Zone.Graveyard, P0); else Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(had ? 1 : 0, Counters(game, card));
+    }
+
+    /// <summary>"If you … controlled a dragon as you cast this spell, you gain 4 life".</summary>
+    [Fact]
+    public void A_dragon_come_since_doesnt_count()
+    {
+        var game = Start(new Eager(false));
+        Put(game, Bear, P1);
+        OnStack(game, "Foul-Tongue Invocation", (Color.Black, 3));
+        Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(20, Life(game, P0));
+    }
+
+    /// <summary>"Counter target spell unless its controller pays {1}. If you … controlled a dragon as you cast this spell, counter that spell instead".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_dragon_come_since_doesnt_counter(bool dragon)
+    {
+        var game = Start(new Eager(false));
+        var bear = Put(game, Bear, P1, Zone.Hand);
+        game.Emit(new ManaAdded(P1, Color.Green, 6));
+        game.Emit(new TurnBegan(2, P1)); game.Emit(new StepBegan(Step.Main1, P1)); game.Emit(new PriorityGiven(P1));
+        game.Emit(new ManaAdded(P1, Color.Green, 6));
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == bear), P1);
+        OnStack(game, "Silumgar's Scorn", (Color.Blue, 2));
+        if (dragon) Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, bear));
+    }
+
+    /// <summary>"You may cast that card for as long as it remains exiled": a land exiled so is neither cast nor played.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_land_is_not_cast_from_exile(bool land)
+    {
+        var game = Start();
+        foreach (var x in game.P1().Library.ToList()) game.Emit(new ZoneMoved(x, Zone.Library, Zone.Exile, P1));
+        var card = Top(game, land ? Cards.Basic("Plains") : Bear, P1);
+        Enter(game, "Gonti, Lord of Luxury");
+        Assert.Equal(Zone.Exile, In(game, card));
+        Mana(game, (Color.Red, 5));
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal((!land, false), (game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card), game.LegalActions(P0).OfType<PlayLand>().Any(x => x.Card == card)));
+    }
+
+    /// <summary>"Exile the top card of that player's library. Until end of turn, you may cast that card" (Ragavan): likewise.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Ragavan_plays_no_lands(bool land)
+    {
+        var game = Start();
+        var card = Top(game, land ? Cards.Basic("Plains") : Bear, P1);
+        Hit(game, Mark(game, "Ragavan, Nimble Pilferer", P0), P1, 2);
+        Settle(game);
+        Assert.Equal(Zone.Exile, In(game, card));
+        Mana(game, (Color.Green, 5));
+        game.Emit(new StepBegan(Step.Main2, P0));
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal((!land, false), (game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card), game.LegalActions(P0).OfType<PlayLand>().Any(x => x.Card == card)));
+    }
+
+    static void Loyal(Game game, ObjectId walker, int loyalty, string text)
+    {
+        game.Emit(new CountersChanged(walker, "loyalty", loyalty - game.State.Object(walker).CountersOf("loyalty")));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == walker && x.Text.Contains(text)), P0);
+        Settle(game);
+    }
+
+    /// <summary>"[−7]: Sorin deals 13 damage to any target" with seven counters: Sorin is gone, and deals it still.</summary>
+    [Theory]
+    [InlineData("Ajani Vengeant", 2, "3 damage", 3)]
+    [InlineData("Ajani Vengeant", 4, "3 damage", 3)]
+    [InlineData("Sorin the Mirthless", 7, "13 damage", 13)]
+    [InlineData("Sorin the Mirthless", 9, "13 damage", 13)]
+    [InlineData("Ajani Unrelenting", 3, "4 damage", 4)]
+    [InlineData("Ajani Unrelenting", 5, "4 damage", 4)]
+    public void A_planeswalker_gone_for_its_cost_deals_its_damage(string name, int loyalty, string text, int damage)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 1, 30), P1);
+        Loyal(game, Mark(game, name, P0), loyalty, text);
+        Assert.Equal(damage, game.State.Object(foe).Damage);
+    }
+
+    /// <summary>"Ajani deals 3 damage to any target": this one, whoever else is an Ajani.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Another_Ajani_deals_nothing(bool another)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 1, 30), P1);
+        if (another) { var b = Mark(game, "Ajani, Sleeper Agent", P1); game.Emit(new CountersChanged(b, "loyalty", 4)); }
+        Loyal(game, Mark(game, "Ajani Vengeant", P0), 5, "3 damage");
+        Assert.Equal(3, game.State.Object(foe).Damage);
+    }
+
+    /// <summary>"Until end of turn, Gideon becomes a 4/4 human soldier creature": this one.</summary>
+    [Fact]
+    public void Another_Gideon_stays_as_it_is()
+    {
+        var game = Start();
+        var theirs = Mark(game, "Gideon, Ally of Zendikar", P1);
+        game.Emit(new CountersChanged(theirs, "loyalty", 4));
+        var mine = Mark(game, "Gideon of the Trials", P0);
+        Loyal(game, mine, 4, "4/4");
+        Assert.Equal((true, false), (Is(game, mine, "Creature"), Is(game, theirs, "Creature")));
+    }
+
+    /// <summary>"The number of cards put into their graveyard … this turn": the enchanted player's, whoever's end step it is.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fraying_Sanity_counts_the_enchanted_players_cards(bool theirs)
+    {
+        var game = Start();
+        var aura = Put(game, Named("Fraying Sanity"), P0);
+        game.Emit(new Attached(aura, null, P1));
+        foreach (var i in new int[2]) game.MoveToZone(Put(game, Bear, theirs ? P1 : P0), Zone.Graveyard);
+        var library = game.P1().Library.Count;
+        To(game, Step.End, P0);
+        Assert.Equal(theirs ? 2 : 0, library - game.P1().Library.Count);
+    }
+
+    sealed class Votes(string word) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseOne one && one.Options.FindIndex(x => x.Contains(word, StringComparison.OrdinalIgnoreCase)) is >= 0 and var at ? DecisionResponse.Choose(at) : _else.Decide(state, decision);
+    }
+
+    /// <summary>"Each opponent sacrifices a creature … for each death vote and discards a card for each taxes vote".</summary>
+    [Theory]
+    [InlineData("death")]
+    [InlineData("taxes")]
+    public void Each_opponent_sacrifices_and_discards(string word)
+    {
+        var game = Start(new Votes(word), new Votes(word));
+        foreach (var p in new[] { P0, P1 }) foreach (var i in new int[3]) { Put(game, Bear, p); Put(game, Bear, p, Zone.Hand); }
+        FreeCast(game, Put(game, Named("Capital Punishment"), P0, Zone.Hand));
+        Assert.Equal(word == "death" ? (3, 1, 3, 3) : (3, 3, 3, 1), (On(game, P0, x => x.Card.Name == "Test Bear"), On(game, P1, x => x.Card.Name == "Test Bear"), Hand(game), game.P1().Hand.Count));
+    }
+
+    /// <summary>"Then you put the creature card onto the battlefield under your control".</summary>
+    [Fact]
+    public void Telemin_Performance_puts_the_creature_onto_the_battlefield()
+    {
+        var game = Start();
+        var beast = Top(game, Bear, P1);
+        var land = Top(game, Cards.Basic("Plains"), P1);
+        FreeCast(game, Put(game, Named("Telemin Performance"), P0, Zone.Hand));
+        Assert.Equal(("Battlefield,Graveyard", P0), (Zones(game, beast, land), game.State.Object(beast).Controller));
+    }
+
+    /// <summary>Picks the first target it's offered the first time, the second the next.</summary>
+    sealed class Another : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        int _times;
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is not ChooseTargets targets)
+                return _else.Decide(state, decision);
+            var name = "T" + _times++;
+            return DecisionResponse.Of(targets.Candidates.Where(x => x.IsObject && state.Object(x.Object.Value)?.Card.Name == name).Take(1));
+        }
+    }
+
+    /// <summary>"When you next activate an exhaust ability …, copy it. You may choose new targets for the copy".</summary>
+    [Fact]
+    public void Pit_Automaton_asks_for_the_copys_targets_once_there_is_a_copy()
+    {
+        var game = Start(new Another());
+        var pit = Mark(game, "Pit Automaton", P0);
+        var tester = Put(game, new CardDefinition("Exhaust Tester", ManaCost.Parse("{2}"), [], ["Creature"], ["Construct"], 2, 2, null,
+            [new ActivatedAbility([new PayMana(["{1}"])], new Destroy(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])))), new ActivationLimits([new Timing("Exhaust")])], [], []), P0);
+        var foes = Enumerable.Range(0, 2).Select(i => Put(game, Creature("T" + i, 2, 2), P1)).ToList();
+        Mana(game, (Color.Red, 3));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Last(a => a.Source == pit), P0);
+        Settle(game);
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(a => a.Source == tester), P0);
+        Settle(game);
+        Assert.Equal("Graveyard,Graveyard", Zones(game, [.. foes]));
+    }
+
+    /// <summary>"For each land destroyed this way, its controller may search their library".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whose_land_was_destroyed_searches(bool theirs)
+    {
+        var game = Start(new Most(), new Most());
+        var odd = Put(game, Cards.Basic("Forest") with { Name = "Odd", Supertypes = [], Subtypes = [] }, theirs ? P1 : P0);
+        Enter(game, "Krenko's Buzzcrusher");
+        Assert.Equal((Zone.Graveyard, theirs ? 0 : 1, theirs ? 1 : 0), (In(game, odd), game.State.Battlefield.Count(x => x.Card.IsLand && x.Controller == P0 && x.Tapped), game.State.Battlefield.Count(x => x.Card.IsLand && x.Controller == P1 && x.Tapped)));
+    }
+
+    /// <summary>"Create a token that's a copy of it": of the card exiled, not of Nahiri.</summary>
+    [Fact]
+    public void Nahiri_copies_the_card_exiled()
+    {
+        var game = Start();
+        var nahiri = Mark(game, "Nahiri, the Unforgiving", P0);
+        var dead = Put(game, Creature("Dead", 3, 3), P0, Zone.Graveyard);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == nahiri && x.Text.Contains("copy")), P0);
+        Settle(game);
+        Assert.Equal(Zone.Exile, In(game, dead));
+        Assert.Equal(["Dead"], Tokens(game, 0).Select(x => x.Card.Name));
+    }
+
+    /// <summary>"If the sacrificed creature was a Hamster, draw X cards".</summary>
+    [Fact]
+    public void Minsc_and_Boo_draw_for_a_hamster()
+    {
+        var game = Start();
+        var minsc = Mark(game, "Minsc & Boo, Timeless Heroes", P0);
+        var boo = Put(game, Creature("Ham", 4, 4, "Hamster"), P0);
+        var hand = Hand(game);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == minsc && x.Text.Contains("sacrifice", StringComparison.OrdinalIgnoreCase)), P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, hand + 4, 4), (In(game, boo), Hand(game), game.Log.OfType<DamageDealt>().Sum(x => x.Amount)));
+    }
+
+    /// <summary>"A Vehicle or artifact creature spell": a Vehicle that is no creature too.</summary>
+    [Fact]
+    public void Sanwell_casts_a_vehicle()
+    {
+        var game = Start();
+        var sanwell = Mark(game, "Sanwell, Avenger Ace", P0);
+        var car = Top(game, Rock("Car", 2, "Artifact") with { Subtypes = ["Vehicle"] }, P0);
+        Mana(game, (Color.Green, 5));
+        game.Emit(new Tapped(sanwell));
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, car));
+    }
+
+    /// <summary>"Each opponent chooses a creature … among creatures they control".</summary>
+    [Fact]
+    public void Each_opponent_chooses_among_their_own()
+    {
+        var game = Start();
+        var mine = Put(game, Creature("Mine", 9, 9) with { ManaCost = ManaCost.Parse("{9}") }, P0);
+        var (big, small) = (Put(game, Creature("Big", 5, 5) with { ManaCost = ManaCost.Parse("{5}") }, P1), Put(game, Creature("Small", 1, 1), P1));
+        var saga = Mark(game, "Summon: Valefor", P0);
+        Settle(game);
+        if (In(game, big) == Zone.Battlefield) { game.Emit(new CountersChanged(saga, "lore", 1)); Settle(game); }
+        Assert.Equal("Battlefield,Hand,Battlefield", Zones(game, mine, big, small));
+    }
+
+    static string Zones(Game game, params ObjectId[] ids) => string.Join(",", ids.Select(x => In(game, x)));
+
+    /// <summary>"At the beginning of your upkeep, discard a card if you don't control an Ogre": no intervening "if", so it's asked as the ability resolves, and only then.</summary>
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 0)]
+    public void A_closing_if_is_asked_on_resolution_only(bool before, bool after, int discarded)
+    {
+        var game = Start();
+        Mark(game, "Gutwrencher Oni", P0);
+        var ogre = before ? Put(game, Creature("Ogre", 1, 1, "Ogre"), P0) : default;
+        Put(game, Bear, P0, Zone.Hand);
+        var hand = Hand(game);
+        game.Emit(new StepBegan(Step.Upkeep, P0));
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        if (before) game.MoveToZone(ogre, Zone.Graveyard, P0);
+        if (after) Put(game, Creature("Ogre", 1, 1, "Ogre"), P0);
+        Settle(game);
+        Assert.Equal(discarded, hand - Hand(game));
+    }
+
+    /// <summary>"Target creature an opponent controls gets -4/-4 until end of turn if you gained life this turn": life gained in answer to it counts.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Life_gained_since_the_trigger_counts(bool gained)
+    {
+        var game = Start();
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        Put(game, Named("Poisoner's Apprentice"), P0);
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        if (gained) game.Emit(new LifeChanged(P0, 1, "test"));
+        Settle(game);
+        Assert.Equal(gained ? 5 : 9, Power(game, foe));
+    }
+    /// <summary>What reading by rules took over from written records, played: each as its card says.</summary>
+    [Fact]
+    public void Slurrk_itself_dying_with_a_counter_grows_the_others()
+    {
+        var game = Start();
+        var slurrk = Mark(game, "Slurrk, All-Ingesting", P0);
+        game.Emit(new CountersChanged(slurrk, "+1/+1", 1));
+        var marked = Put(game, Bear, P0);
+        game.Emit(new CountersChanged(marked, "+1/+1", 1));
+        game.Destroy(slurrk);
+        Settle(game);
+        Assert.Equal(2, Counters(game, marked));
+    }
+
+    [Fact]
+    public void Tenuous_Truce_draws_for_both_on_the_enchanted_players_end_step()
+    {
+        var game = Start();
+        game.Emit(new Attached(Put(game, Named("Tenuous Truce"), P0), null, P1));
+        var (mine, theirs) = (Hand(game), game.P1().Hand.Count);
+        Begin(game, Step.End, P0);
+        Assert.Equal((mine, theirs), (Hand(game), game.P1().Hand.Count));
+        Begin(game, Step.End, P1);
+        Assert.Equal((mine + 1, theirs + 1), (Hand(game), game.P1().Hand.Count));
+    }
+
+    [Fact]
+    public void Vraska_the_Silencer_returns_the_dead_as_a_treasure()
+    {
+        var game = Start();
+        Mark(game, "Vraska, the Silencer", P0);
+        var foe = Put(game, Creature("Foe", 2, 2), P1);
+        Mana(game, (Color.Green, 1));
+        game.Destroy(foe);
+        Settle(game);
+        var now = game.State.Object(foe);
+        Assert.Equal((Zone.Battlefield, P0, true), (now.Zone, now.Controller, now.Tapped));
+        Assert.Equal((true, true, false), (Is(game, foe, "Treasure"), Is(game, foe, "Artifact"), Is(game, foe, "Creature")));
+    }
+
+    [Fact]
+    public void Coveted_Falcon_takes_back_what_is_yours()
+    {
+        var game = Start();
+        var falcon = Put(game, Named("Coveted Falcon"), P0);
+        var lost = Put(game, Creature("Lost", 2, 2), P0);
+        Put(game, Creature("Theirs", 2, 2), P1);
+        game.Emit(new ControlChanged(lost, P1));
+        Attack(game, falcon);
+        Assert.Equal(P0, game.State.Object(lost).Controller);
+    }
+
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    public void Dust_Animus_enters_with_counters_for_five_untapped_lands(int lands, bool marked)
+    {
+        var game = Start();
+        for (var i = 0; i < lands; i++) Put(game, Cards.Basic("Plains"), P0);
+        var animus = Enter(game, "Dust Animus");
+        Assert.Equal((marked ? 2 : 0, marked ? 1 : 0), (Counters(game, animus), game.State.Object(animus).CountersOf("lifelink")));
+    }
+
+    [Fact]
+    public void Polukranos_dying_leaves_one_with_reach_and_one_with_lifelink()
+    {
+        var game = Start();
+        var poly = Put(game, Cards.Named("Polukranos Reborn // Polukranos, Engine of Ruin").Back, P0);
+        game.Destroy(poly);
+        Settle(game);
+        Assert.Equal((2, 1, 1), (Tokens(game, 0).Count(), Tokens(game, 0).Count(x => Has(game, x.Id, "Reach")), Tokens(game, 0).Count(x => Has(game, x.Id, "Lifelink"))));
+    }
+
+    [Fact]
+    public void Thought_Distortion_exiles_from_hand_and_graveyard()
+    {
+        var game = Start();
+        EmptyHand(game, P1);
+        var held = Put(game, Rock("Held", 2, "Artifact"), P1, Zone.Hand);
+        var bear = Put(game, Bear, P1, Zone.Hand);
+        var dead = Put(game, Rock("Dead", 2, "Artifact"), P1, Zone.Graveyard);
+        var land = Put(game, Cards.Basic("Plains"), P1, Zone.Graveyard);
+        FreeCast(game, Put(game, Named("Thought Distortion"), P0, Zone.Hand));
+        Assert.Equal("Exile,Hand,Exile,Graveyard", Zones(game, held, bear, dead, land));
+    }
+
+    [Fact]
+    public void Rebuild_the_City_makes_three_animated_copies()
+    {
+        var game = Start();
+        Put(game, Cards.Basic("Forest"), P0);
+        FreeCast(game, Put(game, Named("Rebuild the City"), P0, Zone.Hand));
+        Assert.Equal(3, Tokens(game, 0).Count(x => Is(game, x.Id, "Land") && Is(game, x.Id, "Creature") && Power(game, x.Id) == 3 && Has(game, x.Id, "Menace") && Has(game, x.Id, "Vigilance")));
+    }
+
+    [Fact]
+    public void Thousand_Faced_Shadows_token_attacks_and_later_ones_do_not()
+    {
+        var game = Start(new Fed("Mate"));
+        var mate = Put(game, Creature("Mate", 3, 3), P0);
+        Attack(game, mate);
+        var shadow = Put(game, Named("Thousand-Faced Shadow"), P0, Zone.Hand);
+        game.Emit(new ZoneMoved(shadow, Zone.Hand, Zone.Battlefield, P0));
+        game.Emit(new Tapped(shadow));
+        Settle(game);
+        FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
+        Assert.All(Tokens(game, 0).Where(x => x.Card.Name != "Mate"), x => Assert.False(x.Tapped));
+        Assert.Equal(4, Tokens(game, 0).Count(x => x.Card.Name != "Mate"));
+    }
+
+    /// <summary>"Populate. The token enters tapped and attacking": that one, and no token made after it.</summary>
+    [Fact]
+    public void Ghireds_token_attacks_and_later_ones_do_not()
+    {
+        var game = Start();
+        var ghired = Enter(game, "Ghired, Conclave Exile");
+        Assert.False(Assert.Single(Tokens(game, 0)).Tapped);
+        Attack(game, ghired);
+        Assert.Equal([false, true], Tokens(game, 0).Select(x => x.Tapped).Order());
+        FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
+        Assert.Equal((6, 1), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
+    }
+
+    /// <summary>"If you control another Lizard, gain control of that creature …, untap it": that creature, not the Lizard.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reptilian_Recruiter_untaps_the_creature_taken(bool lizard)
+    {
+        var game = Start(new Fed("Foe"));
+        var liz = lizard ? Put(game, Creature("Liz", 3, 3, "Lizard"), P0) : default;
+        if (lizard) game.Emit(new Tapped(liz));
+        var foe = Put(game, Creature("Foe", lizard ? 4 : 2, 4), P1);
+        game.Emit(new Tapped(foe));
+        Enter(game, "Reptilian Recruiter");
+        Assert.Equal((P0, false, true, lizard), (game.State.Object(foe).Controller, game.State.Object(foe).Tapped, Has(game, foe, "Haste"), lizard && game.State.Object(liz).Tapped));
+    }
+
+    /// <summary>Both conditions true: the creature aimed at still.</summary>
+    [Fact]
+    public void Reptilian_Recruiter_leaves_the_Lizard_alone()
+    {
+        var game = Start(new Fed("Foe"));
+        var liz = Put(game, Creature("Liz", 3, 3, "Lizard"), P0);
+        game.Emit(new Tapped(liz));
+        var foe = Put(game, Creature("Foe", 1, 4), P1);
+        game.Emit(new Tapped(foe));
+        Enter(game, "Reptilian Recruiter");
+        Assert.Equal((P0, false, true, true, false), (game.State.Object(foe).Controller, game.State.Object(foe).Tapped, Has(game, foe, "Haste"), game.State.Object(liz).Tapped, Has(game, liz, "Haste")));
+    }
+
+    /// <summary>"It deals X plus 2 damage instead": the spell, and not the modified creature.</summary>
+    [Fact]
+    public void Flame_Discharge_itself_deals_the_damage()
+    {
+        var game = Start(new Fed("Foe"));
+        var mine = Put(game, Creature("Mine", 2, 9), P0);
+        game.Emit(new CountersChanged(mine, "+1/+1", 1));
+        var foe = Put(game, Creature("Foe", 3, 30), P1);
+        var spell = Put(game, Named("Flame Discharge"), P0, Zone.Hand);
+        Mana(game, (Color.Red, 4));
+        Cast(game, spell);
+        var hit = Assert.Single(game.Log.OfType<DamageDealt>());
+        Assert.Equal((spell, TargetRef.Of(foe), 5), (hit.Source.Value, hit.Target, hit.Amount));
+    }
+
+    /// <summary>"Search your library for up to X …, where X is the number of lands you control, put them onto the battlefield tapped": the cards found.</summary>
+    [Theory]
+    [InlineData("Boundless Realms")]
+    [InlineData("Prismatic Undercurrents")]
+    public void The_cards_found_and_not_what_x_counted(string name)
+    {
+        var game = Start();
+        var lands = Enumerable.Range(0, 2).Select(_ => Put(game, Cards.Basic("Forest"), P0)).ToList();
+        var others = new[] { Put(game, Bear, P0) };
+        var library = game.P0().Library.Count;
+        FreeCast(game, Put(game, Named(name), P0, Zone.Hand));
+        var found = name[0] == 'B' ? 2 : 1;
+        Assert.All(lands.Concat(others), x => Assert.Equal((Zone.Battlefield, false), (In(game, x), game.State.Object(x).Tapped)));
+        Assert.Equal((library - found, name[0] == 'B' ? 0 : 1, name[0] == 'B' ? 4 : 2), (game.P0().Library.Count, Hand(game), On(game, P0, x => x.Card.IsLand)));
+    }
+
+    /// <summary>"For each permanent put into a graveyard this way, its controller creates …".</summary>
+    [Theory]
+    [InlineData("Terastodon")]
+    [InlineData("Soul of Emancipation")]
+    public void Its_controller_is_of_what_was_destroyed(string name)
+    {
+        var game = Start(new Fed("Rock"));
+        Put(game, Rock("Rock", 1, "Artifact"), P1);
+        Enter(game, name);
+        Assert.Equal((0, 1), (Tokens(game, 0).Count, Tokens(game, 1).Count));
+    }
+
+    /// <summary>"{this} deals damage equal to that spell's power to its controller": to the controller of the spell countered.</summary>
+    [Fact]
+    public void Essence_Backlash_burns_the_countered_spells_controller()
+    {
+        var game = Start();
+        var bear = Put(game, Bear, P1, Zone.Hand);
+        game.Emit(new TurnBegan(game.State.Turn + 1, P1));
+        game.Emit(new StepBegan(Step.Main1, P1));
+        game.Emit(new ManaAdded(P1, Color.Green, 6));
+        game.Emit(new PriorityGiven(P1));
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == bear), P1);
+        FreeCast(game, Put(game, Named("Essence Backlash"), P0, Zone.Hand));
+        Assert.Equal((Zone.Graveyard, 20, 18), (In(game, bear), Life(game, P0), Life(game, P1)));
+    }
+
+    /// <summary>"For each player, destroy up to one target creature that player controls. If a creature you controlled was destroyed this way, put two +1/+1 counters on this vehicle".</summary>
+    [Theory]
+    [InlineData(true, true, 2)]
+    [InlineData(true, false, 2)]
+    [InlineData(false, true, 0)]
+    public void Demonic_Junker_asks_whether_yours_was_destroyed(bool mine, bool theirs, int counters)
+    {
+        var game = Start(new Most(), new Most());
+        var own = mine ? Put(game, Creature("Mine", 2, 2), P0) : default;
+        var foe = theirs ? Put(game, Creature("Foe", 2, 2), P1) : default;
+        var junker = Enter(game, "Demonic Junker");
+        if (mine) Assert.Equal(Zone.Graveyard, In(game, own));
+        if (theirs) Assert.Equal(Zone.Graveyard, In(game, foe));
+        Assert.Equal(counters, Counters(game, junker));
+    }
+
+    /// <summary>"For each player, {this} deals damage to that player and each creature that player controls equal to the number of creatures they control".</summary>
+    [Fact]
+    public void Incite_Rebellion_counts_each_players_own()
+    {
+        var game = Start();
+        var mine = Put(game, Creature("Mine", 1, 9), P0);
+        var foes = Enumerable.Range(0, 3).Select(i => Put(game, Creature("Foe" + i, 1, 9), P1)).ToList();
+        FreeCast(game, Put(game, Named("Incite Rebellion"), P0, Zone.Hand));
+        Assert.Equal((19, 17, 1), (Life(game, P0), Life(game, P1), game.State.Object(mine).Damage));
+        Assert.All(foes, x => Assert.Equal(3, game.State.Object(x).Damage));
+    }
+
+    /// <summary>"Put that card onto the battlefield under your control unless that player pays 3 life": the opponent who sacrificed it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_opponent_pays_for_the_Battle_Mace(bool pays)
+    {
+        var game = Start(new Eager(), new Eager(pays));
+        var mace = Put(game, Named("Nazgûl Battle-Mace"), P0);
+        var bearer = Put(game, Creature("Bearer", 2, 2), P0);
+        game.Emit(new Attached(mace, bearer));
+        var rock = Put(game, Rock("Rock", 1, "Artifact"), P1);
+        Attack(game, bearer);
+        Assert.Equal((20, pays ? 17 : 20), (Life(game, P0), Life(game, P1)));
+        Assert.Equal(pays ? Zone.Graveyard : Zone.Battlefield, In(game, rock));
+    }
+
+    /// <summary>"For each -1/-1 counter you put on a creature this way, remove a -1/-1 counter from that creature at the beginning of the next end step".</summary>
+    [Fact]
+    public void Shambling_Swarms_counters_go_again()
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        var other = Put(game, Creature("Other", 9, 9), P1);
+        game.Emit(new CountersChanged(other, "-1/-1", 2));
+        game.Destroy(Put(game, Named("Shambling Swarm"), P0));
+        Settle(game);
+        Assert.Equal((3, 2), (Counters(game, foe, "-1/-1"), Counters(game, other, "-1/-1")));
+        Begin(game, Step.End);
+        Assert.Equal((0, 2), (Counters(game, foe, "-1/-1"), Counters(game, other, "-1/-1")));
+    }
+
+    /// <summary>"Return target historic permanent card … It enters with two additional +1/+1 counters on it if it's a creature".</summary>
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 0)]
+    public void What_Must_Be_Done_returns_a_creature_with_counters(bool creature, int counters)
+    {
+        var game = Start(new Votes("Release Juno"));
+        var dead = Put(game, Rock("Dead", 2, creature ? ["Artifact", "Creature"] : ["Artifact"]), P0, Zone.Graveyard);
+        FreeCast(game, Put(game, Named("What Must Be Done"), P0, Zone.Hand));
+        Assert.Equal((Zone.Battlefield, counters), (In(game, dead), Counters(game, dead)));
+    }
+
+    /// <summary>"You may put that card onto the battlefield tapped if you control a land named Wastes. Otherwise, put that card into your hand".</summary>
+    [Theory]
+    [InlineData(true, true, 1, 0)]
+    [InlineData(true, false, 0, 1)]
+    [InlineData(false, true, 0, 1)]
+    public void Ruin_in_Their_Wake_puts_the_land_in_hand_otherwise(bool wastes, bool yes, int played, int held)
+    {
+        var game = Start(new Eager(yes));
+        if (wastes) Put(game, Named("Wastes"), P0);
+        EmptyHand(game, P0);
+        FreeCast(game, Put(game, Named("Ruin in Their Wake"), P0, Zone.Hand));
+        Assert.Equal((played, held), (On(game, P0, "Forest"), Hand(game)));
+        Assert.All(game.State.Battlefield.Where(x => x.Card.Name == "Forest"), x => Assert.True(x.Tapped));
+    }
+
+    /// <summary>"You may have {this} deal damage to that creature equal to the exiled card's mana value. If you don't, you may play that card until end of turn".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Spark_of_Creativity_burns_or_lends_the_card(bool burns)
+    {
+        var game = Start(new Fed("Foe", burns));
+        var foe = Put(game, Creature("Foe", 1, 9), P1);
+        var top = Top(game, Rock("Top", 3, "Artifact"), P0);
+        FreeCast(game, Put(game, Named("Spark of Creativity"), P0, Zone.Hand));
+        Mana(game, (Color.Red, 6));
+        Assert.Equal((Zone.Exile, burns ? 3 : 0, !burns), (In(game, top), game.State.Object(foe).Damage, CanCast(game, top)));
+    }
+
+    /// <summary>"Discard a card. If a red card is discarded this way, {this} deals 4 damage to any target".</summary>
+    [Theory]
+    [InlineData("Lightning Bolt", 4)]
+    [InlineData("Test Bear", 0)]
+    public void Chandra_Ablaze_burns_for_a_red_card(string held, int damage)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 1, 9), P1);
+        var chandra = Enter(game, "Chandra Ablaze");
+        EmptyHand(game, P0);
+        Put(game, held == "Test Bear" ? Bear : Named(held), P0, Zone.Hand);
+        Turn(game, chandra, "+1");
+        Assert.Equal((0, damage), (Hand(game), game.State.Object(foe).Damage));
+    }
+
+    /// <summary>"At the beginning of your end step, if {this} entered this turn, he phases out".</summary>
+    [Fact]
+    public void Kaito_phases_out_the_turn_he_enters()
+    {
+        var game = Start();
+        var kaito = Enter(game, "Kaito Shizuki");
+        Begin(game, Step.End);
+        Assert.DoesNotContain(game.BattlefieldOf(0), x => x.Id == kaito);
+        game = Start();
+        kaito = Put(game, Named("Kaito Shizuki"), P0);
+        Next(game, P0);
+        Begin(game, Step.End);
+        Assert.Contains(game.BattlefieldOf(0), x => x.Id == kaito);
+    }
+
+    /// <summary>"Then if there are no charge counters on this vehicle, create a Treasure token and a … Pilot creature token".</summary>
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 0)]
+    public void Reckoner_Bankbuster_pays_out_when_empty(int charges, int tokens)
+    {
+        var game = Start();
+        var car = Put(game, Named("Reckoner Bankbuster"), P0);
+        game.Emit(new CountersChanged(car, "charge", charges - 3));
+        var hand = Hand(game);
+        Use(game, car, (Color.Red, 2));
+        Assert.Equal((charges - 1, hand + 1, tokens), (Counters(game, car, "charge"), Hand(game), Tokens(game, 0).Count));
+    }
+
+    /// <summary>"For each card you've discarded this turn, create a token that's a copy of {this} … The tokens enter tapped and attacking": those, and no later one.</summary>
+    [Fact]
+    public void Living_Lasers_tokens_attack_and_later_ones_do_not()
+    {
+        var game = Start();
+        var laser = Put(game, Named("Living Laser"), P0);
+        EmptyHand(game, P0);
+        Put(game, Bear, P0, Zone.Hand); Put(game, Bear, P0, Zone.Hand);
+        foreach (var card in Hand(game, P0)) game.Discard(P0, card);
+        Attack(game, laser);
+        Assert.Equal((2, 2), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
+        FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
+        Assert.Equal((6, 2), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
+    }
+
+    /// <summary>"Whenever this creature attacks, for each opponent, you create a 2/2 green Boar creature token that's tapped and attacking that opponent".</summary>
+    [Fact]
+    public void Stampede_Surfer_brings_a_boar()
+    {
+        var game = Start();
+        Attack(game, Put(game, Named("Stampede Surfer"), P0));
+        Assert.True(Assert.Single(Tokens(game, 0)).Tapped);
+    }
+
+    /// <summary>"Destroy up to one target …. Then if you control an artifact and an enchantment, create …".</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Banishing_Slash_wants_both(bool both, int tokens)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Rock("Foe", 1, "Artifact"), P1);
+        Put(game, Rock("Mine", 1, "Artifact"), P0);
+        if (both) Put(game, Rock("Aura", 1, "Enchantment"), P0);
+        FreeCast(game, Put(game, Named("Banishing Slash"), P0, Zone.Hand));
+        Assert.Equal((Zone.Graveyard, tokens), (In(game, foe), Tokens(game, 0).Count));
+    }
+
+    /// <summary>"Discard a card, then draw a card. Then put a +1/+1 counter on that creature for each card you've discarded this turn".</summary>
+    [Fact]
+    public void Jiang_Yanggu_counts_every_card_discarded()
+    {
+        var game = Start();
+        Put(game, Named("Jiang Yanggu, Alone"), P0);
+        var bear = Put(game, Bear, P0);
+        EmptyHand(game, P0);
+        Put(game, Bear, P0, Zone.Hand); Put(game, Bear, P0, Zone.Hand);
+        game.Discard(P0, Hand(game, P0)[0]);
+        Attack(game, bear);
+        Assert.Equal(2, Counters(game, bear));
+    }
+
+    /// <summary>"Then put two +1/+1 counters on that token for each spell you've cast this turn other than the first".</summary>
+    [Fact]
+    public void Outlaw_Stitcher_counts_the_spells_cast()
+    {
+        var game = Start(new Fed("Foe"));
+        Put(game, Creature("Foe", 1, 30), P1);
+        Spell(game, "Lightning Bolt", (Color.Red, 1));
+        Spell(game, "Lightning Bolt", (Color.Red, 1));
+        Spell(game, "Outlaw Stitcher", (Color.Blue, 4));
+        Assert.Equal(4, Counters(game, Assert.Single(Tokens(game, 0)).Id));
+    }
+
+    /// <summary>"This creature has flying as long as an exiled card used to craft it has flying. The same is true for first strike, …": crafted in play.</summary>
+    [Fact]
+    public void Wretched_Bonemass_has_what_it_was_crafted_with()
+    {
+        var game = Start(new Most());
+        var altar = Put(game, Named("Altar of the Wretched // Wretched Bonemass"), P0);
+        Put(game, Named("Serra Angel"), P0, Zone.Graveyard);
+        Use(game, altar, (Color.Black, 6));
+        Assert.True(Is(game, altar, "Creature"));
+        Assert.Equal((true, true, false), (Has(game, altar, "Flying"), Has(game, altar, "Vigilance"), Has(game, altar, "Trample")));
+    }
 }

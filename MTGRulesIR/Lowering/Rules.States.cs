@@ -47,8 +47,8 @@ public sealed partial class Lowerer
         Rule<G.WasCastAtAll>((g, ctx) => new WasCast(LowerAs<Selector>(g.Spell, ctx), null, Negated: g.Polarity != G.PastPolarity.Was));
         Rule<G.WasAllColors>((g, ctx) =>
             new CompareCount(new CharacteristicOf(LowerAs<Selector>(g.Object, ctx), "Colors"), Comparison.GreaterOrEqual, new Fixed(5)));
-        // "If you controlled a mount as you cast this spell": what you control as it resolves stands for it.
-        Rule<G.ControlledAsCast>((g, ctx) => ControlsEach(LowerAll(g.Permanent, ctx).Select(x => x as Selector)));
+        // "If you controlled a mount as you cast this spell": what you controlled then, noted as it was cast.
+        Rule<G.ControlledAsCast>((g, ctx) => ControlsEach(LowerAll(g.Permanent, ctx).Select(x => x as Selector), nameof(ControlledWhen.AsCast)));
         Rule<G.ControlsBothNamed>((g, ctx) =>
             ControlsEach(ctx.TextOf(g).Split(" named ", 2)[1].Split(" and ", 2).Select(name =>
                 (Selector)new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Kind) with { With = [new Named(name.Trim())] }))));
@@ -57,9 +57,9 @@ public sealed partial class Lowerer
     static Comparison ParityOf(G.ManaValueParity parity) => parity == G.ManaValueParity.Odd ? Comparison.Odd : Comparison.Even;
 
     /// <summary>Your controlling each of these: one condition, or all of them.</summary>
-    static Condition ControlsEach(IEnumerable<Selector> permanents)
+    static Condition ControlsEach(IEnumerable<Selector> permanents, string tense = null)
     {
-        var each = permanents.Select(x => (Condition)new Controls(new PlayerSelector(PlayerKind.You), x)).ToList();
+        var each = permanents.Select(x => (Condition)new Controls(new PlayerSelector(PlayerKind.You), x, Tense: tense)).ToList();
         return each is [var only] ? only : new And(each);
     }
 }

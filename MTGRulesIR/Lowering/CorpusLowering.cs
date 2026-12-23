@@ -134,7 +134,7 @@ public sealed class CorpusLowering
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
     static List<Ability> AsWritten(LineOverride written, string text) =>
         // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-        InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text);
+        ClosingIf.Restore(CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text), text), text), text), text);
 
     /// <summary>
     /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
@@ -417,11 +417,25 @@ public sealed class CorpusLowering
         abilities = WhatItAttacks.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
+        // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
+        abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
+        // "Draw a card if you control a Demon": asked as the ability resolves only (ClosingIf).
+        abilities = ClosingIf.Restore(abilities, line.SourceText.FormattedText);
+        // "Sorin deals 13 damage" on Sorin the Mirthless: this planeswalker (OwnFirstName).
+        abilities = OwnFirstName.Restore(abilities, document.Name);
+        // "You may cast that card": not a land (CastNotPlay).
+        abilities = CastNotPlay.Restore(abilities, line.SourceText.FormattedText);
+        // "Can't become untapped": not by an effect either (NeverUntaps).
+        abilities = NeverUntaps.Restore(abilities, line.SourceText.FormattedText);
+        // "Search for up to X …, where X is the number of lands you control, put them …": the cards found (OnlyMentioned).
+        abilities = OnlyMentioned.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
         // "When you play a card this way, …", "whenever you attack this turn, …": set up by the ability before it (SetUpLater).
         abilities = SetUpLater.Restore(abilities, merge: fromReminders.Count == 0);
+        // "The token enters tapped and attacking": the one just made, not every token from then on (HowTheTokenEnters).
+        abilities = HowTheTokenEnters.Restore(abilities, merge: fromReminders.Count == 0);
         // "If you do, create a token. It gains haste. Exile it …": said under the same "if" (UnderTheSameIf).
         abilities = UnderTheSameIf.Restore(abilities, merge: fromReminders.Count == 0);
         // "Each opponent attacking that player does the same" (DoTheSame). "… as it resolves. If you do, …" (AsItResolves).
@@ -433,6 +447,10 @@ public sealed class CorpusLowering
         // "The new target must be a player" (NewTargets).
         if (fromReminders.Count == 0)
             abilities = NewTargets.Restore(abilities);
+        // Whom an attack is on, where a counter goes, how a permanent enters: words given to the wrong part of the sentence (SaidInTheSameBreath).
+        abilities = SaidInTheSameBreath.Restore(abilities, line.SourceText.FormattedText);
+        // "During your turn, you may play cards from your graveyard": a permission that stands (StandingPermissions).
+        abilities = StandingPermissions.Restore(abilities, split: fromReminders.Count == 0);
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
         // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
         abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);

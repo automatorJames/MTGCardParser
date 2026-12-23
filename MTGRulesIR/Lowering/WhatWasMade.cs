@@ -17,7 +17,7 @@ public static class WhatWasMade
     static readonly ObjectSelector _card = new(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))]));
 
     static readonly Regex _revealIt = new(@"\breveal it\b", RegexOptions.IgnoreCase);
-    static readonly Regex _onIt = new(@"\bcreate an? [^.""]*\btoken\b[^.""]*\. (then )?put [^.""]*\bcounters? on it\b", RegexOptions.IgnoreCase);
+    static readonly Regex _onIt = new(@"\bcreate an? [^.""]*\btoken\b[^.""]*(\. (then )?|,? (and|then) )put [^.""]*\bcounters? on it\b", RegexOptions.IgnoreCase);
 
     static readonly Regex _quoted = new(@"""[^""]*""");
 
@@ -25,6 +25,9 @@ public static class WhatWasMade
     static bool OnlyOnIt(string kind, string text) =>
         kind is not null && Regex.IsMatch(text, $@"(?<!\S){Regex.Escape(kind)} counters? on it\b", RegexOptions.IgnoreCase)
         && !Regex.IsMatch(text, $@"(?<!\S){Regex.Escape(kind)} counters? on (?:\{{this\}}|~|this \w+)", RegexOptions.IgnoreCase);
+
+    // "You may cast that card … if the spell's mana value is less than …" (Solstice Revelations): the card's, before it's cast.
+    static readonly Regex _castIf = new(@"\bcast (it|that card)\b[^.]* if (that|the) spell's mana value\b", RegexOptions.IgnoreCase);
 
     static readonly Regex _several = new(@"\b(those cards|them)\b", RegexOptions.IgnoreCase);
 
@@ -44,6 +47,10 @@ public static class WhatWasMade
         if (text is not null && _onIt.IsMatch(_quoted.Replace(text, ".")) && abilities.SelectMany(NodeWalker.Nodes).OfType<PutCounters>().Where(x => x.Objects is Self).ToList() is { Count: > 0 } placed)
             abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is PutCounters { Objects: Self } put && (placed.Count == 1 || OnlyOnIt(put.Counters?.Kind, text))
                 ? put with { Objects = new Reference(null, "it") } : node)).ToList();
+        if (text is not null && _castIf.IsMatch(text))
+            abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+                node is Conditional { If: CompareCount { Count: CharacteristicOf { Of: Reference { Binding: null, Text: "ThatSpell" } } measured } compared, Then: Optional { Effect: PlayCard } } asked
+                    ? asked with { If = compared with { Count = measured with { Of = new Reference(null, "it") } } } : node)).ToList();
         Selector latest = null;
         return abilities.Select(ability =>
         {

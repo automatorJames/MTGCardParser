@@ -700,7 +700,7 @@ public sealed partial class Game
     {
         switch (timing.Kind)
         {
-            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or OnlyWhileOnStack or OpponentsOnly or EnchantedControllerOnly or "TimesEachTurn" or "Exhaust" or "PowerUp" or "XCantBeZero" or "Convoke":
+            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or OnlyWhileOnStack or OpponentsOnly or EnchantedControllerOnly or "TimesEachTurn" or nameof(TimingKind.DoneOnceEachTurn) or "Exhaust" or "PowerUp" or "XCantBeZero" or "Convoke":
                 return true;
             case "If":
                 return Conditions.Evaluate(timing.If, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true;
@@ -749,7 +749,7 @@ public sealed partial class Game
         };
 
     public static readonly ImmutableHashSet<string> TimingKinds =
-        [nameof(TimingKind.SorcerySpeed), OnlyWhileOnStack, nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "Before", "After", "AnyPlayer", OpponentsOnly, EnchantedControllerOnly, "TimesEachTurn", "XCantBeZero", "Convoke"];
+        [nameof(TimingKind.SorcerySpeed), OnlyWhileOnStack, nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "Before", "After", "AnyPlayer", OpponentsOnly, EnchantedControllerOnly, "TimesEachTurn", nameof(TimingKind.DoneOnceEachTurn), "XCantBeZero", "Convoke"];
 
     /// <summary>
     /// The fewest creatures that can block <paramref name="attacker"/>, fewer being no block at all: two for menace, N for

@@ -69,7 +69,7 @@ public enum SpecialAmount { Those, ThatMuch, TimesKicked, TheDifference }
 public enum CounterPrefixWord { Nth }
 
 /// <summary>When an activated ability may be activated.</summary>
-public enum TimingKind { SorcerySpeed, InstantSpeed, OnceEachTurn, Once, During, Before, If, AnyPlayer, TimesEachTurn }
+public enum TimingKind { SorcerySpeed, InstantSpeed, OnceEachTurn, Once, During, Before, If, AnyPlayer, TimesEachTurn, DoneOnceEachTurn }
 
 /// <summary>Events of an object the lowering names beyond the grammar's permanent events: being cast, becoming a target.</summary>
 /// <summary>"PutThere" is a card arriving in the zone it is in now ("cards in your graveyard that were put there this turn").</summary>
@@ -80,6 +80,9 @@ public enum ThisWayAmountKind { ExcessDamage, ManaPaid }
 
 /// <summary>Things that happen to a player that the grammar names only in text: being dealt damage.</summary>
 public enum PlayerEventWord { IsDealtDamage }
+
+/// <summary>When something was controlled, beyond the grammar's tenses: "if you controlled a mount as you cast this spell".</summary>
+public enum ControlledWhen { AsCast }
 
 /// <summary>What something can't be the target of, or can't be done to it: countered, copied, targeted by spells or abilities.</summary>
 public enum TargetingBy { Countered, Copied, SpellsOrAbilities, Spells, Abilities }

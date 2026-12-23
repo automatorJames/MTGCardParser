@@ -168,7 +168,9 @@ public sealed partial class Lowerer
         Rule<G.AttacksTargetOpponent>((g, ctx) =>
             new MustCombat(ctx.Subject ?? new Self(), ["Attack"], "ThisTurn", new PlayerSelector(PlayerKind.TargetOpponent)));
         Rule<G.AttacksIfAble>((g, ctx) =>
-            new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString()));
+            new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString(),
+                // "Choose an opponent at random. {this} attacks that player this combat if able": the player, and not a planeswalker of theirs.
+                Defender: g.ThatPlayer == true ? new PlayerSelector(PlayerKind.ThatPlayer) : null));
         // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none).
         Rule<G.IsGoaded>((g, ctx) => g.RestOfGame == true
             // "The tokens are goaded for the rest of the game": goaded now, for good.
@@ -276,7 +278,7 @@ public sealed partial class Lowerer
                 _ => Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.HandSizeCondition)),
             });
         Rule<G.InZone>((g, ctx) => ZoneOf(g.Zone, ctx));
-        Rule<G.ExiledState>((g, ctx) => new ZoneRef("Exile", State: g.State.ToString(), WithCounters: g.Counters is null ? null : CountersOf(Lower(g.Counters, ctx)) ?? new CounterSpec(OpenSlots.Placeholder, null)));
+        Rule<G.ExiledState>((g, ctx) => new ZoneRef("Exile", State: g.State.ToString(), WithCounters: g.Counters is null ? null : (Lower(g.Counters, ctx) is var held && held is WithCounters { Other: null, Counters: { } on } ? on : CountersOf(held)) ?? new CounterSpec(OpenSlots.Placeholder, null)));
 
         // Selectors and qualifiers.
         Rule<G.ThisObject>((g, ctx) => new Self());
