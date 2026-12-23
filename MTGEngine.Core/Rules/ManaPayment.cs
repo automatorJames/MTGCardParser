@@ -17,11 +17,11 @@ public static class ManaPayment
     /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
     public const string CumulativeUpkeep = "CumulativeUpkeep";
 
-    public const string Foretell = "Foretell", TurnFaceUp = "TurnFaceUp", UnlockDoor = "UnlockDoor", CostWithX = "PayCostWithX";
+    public const string Foretell = "Foretell", TurnFaceUp = "TurnFaceUp", UnlockDoor = "UnlockDoor", CostWithX = "PayCostWithX", CostWithColorless = "PayCostWithColorless";
 
     /// <summary>Whether a use a restriction names is one payments tell apart: casting, activating, and the special actions above.</summary>
     public static bool ReadsUse(Playable use) =>
-        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor or CostWithX || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep;
+        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor or CostWithX or CostWithColorless || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep;
 
     /// <summary>
     /// Whether the engine keeps to a mana restriction: "spend this mana only on …" with at least one use it tells apart
@@ -61,6 +61,10 @@ public static class ManaPayment
             CostWithX => purpose is { Special: null } && (purpose.Spell is { } withX ? withX.Card.ManaCost.X > 0
                 : purpose.Activating is { } activating && Characteristics.AbilitiesOf(state, activating).OfType<ActivatedAbility>()
                     .Any(a => Equals(a.Effect, purpose.Ability) && a.Costs.OfType<PayMana>().Any(m => m.Symbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase))))),
+            // "On costs that contain {c}": the same, asked of the colorless symbol.
+            CostWithColorless => purpose is { Special: null } && (purpose.Spell is { } withColorless ? withColorless.Card.ManaCost.Colorless > 0
+                : purpose.Activating is { } source && Characteristics.AbilitiesOf(state, source).OfType<ActivatedAbility>()
+                    .Any(a => Equals(a.Effect, purpose.Ability) && a.Costs.OfType<PayMana>().Any(m => m.Symbols.Any(s => s.Equals("{c}", StringComparison.OrdinalIgnoreCase))))),
             "Activate" => purpose is { Special: null, Activating: { } activating }
                 // "Activate equip abilities": the ability attaches its equipment.
                 && (use.What is not ObjectSelector { Filter.Qualifiers: { } kinds } || kinds.Where(q => q.Vocabulary == "Keyword").All(q =>

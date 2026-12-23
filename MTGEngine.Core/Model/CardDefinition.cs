@@ -743,6 +743,12 @@ public sealed record CardDefinition(
                 yield return new KeywordLine([new KeywordInstance("Equip", Cost: new PayLife(count))]);
                 continue;
             }
+            // (The same where the cost itself says how often it's paid.)
+            if (ability is KeywordLine { Keywords: [{ Keyword: "Equip", Cost: ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: 1 } }, PerEach: { } times } } } equip] })
+            {
+                yield return new KeywordLine([equip with { Cost = new PayLife(times) }]);
+                continue;
+            }
             yield return ability;
         }
     }

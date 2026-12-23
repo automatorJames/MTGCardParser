@@ -5070,6 +5070,11 @@ public static class Interpreter
                 var acted = (ctx.Affected ?? ctx.Last)?.Where(x => x.IsObject).ToImmutableList();
                 if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
                     return ctx;
+                // "You may put a planeswalker card from your hand onto the battlefield. Sacrifice it at the beginning of the next
+                // end step" (Planebound Accomplice) with nothing put: there is no "it", least of all the one whose ability this is.
+                if (named.Count == 0 && acted is { Count: 0 } && ctx.Affected is not null && ctx.TriggerSubject is null && !game.LastOptionalTaken
+                    && delayed is { When: PhaseEvent, Effect: Sacrifice { Objects: Reference { Binding: null, Text: "it" } } })
+                    return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 // The return applies only to the same Undiscovered Paradise that made mana.
                 if (delayed is { When: PhaseEvent { At: { Phase: "UntapStep", Next: true } }, Effect: ChangeZone { Objects: Self } } && ctx.Source is { } untapSource)

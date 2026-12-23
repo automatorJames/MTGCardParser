@@ -1213,7 +1213,7 @@ public static class TargetSlots
                         // Each target gets at least one counter (601.2d): "four +1/+1 counters among any number of target creatures"
                         // takes four at most (Verdurous Gearhulk).
                         // "Among up to two target creatures": as few as none.
-                        yield return new TargetSlot(among, among.Binding, distribute.Range == "UpToTwo", Math.Min(distribute.Range switch { "OneOrTwo" or "UpToTwo" => 2, "OneTwoOrThree" => 3, _ => int.MaxValue },
+                        yield return new TargetSlot(among, among.Binding, distribute.Range?.StartsWith("UpTo", StringComparison.Ordinal) == true, Math.Min(distribute.Range switch { "OneOrTwo" or "UpToTwo" => 2, "OneTwoOrThree" or "UpToThree" => 3, "UpToFour" => 4, _ => int.MaxValue },
                             distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue));
                         break;
                     case PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player when Fresh(node, player.Binding):

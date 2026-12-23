@@ -762,7 +762,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var nodes = (targets.Source is { } source && state.Object(source) is { } spell ? spell.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
             : state.Stack.Count > 0 ? state.Stack[^1].Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes) : []).ToList();
         return nodes.OfType<ChangeZone>().Any(x => x.To?.Zone == "Hand")
-            && nodes.OfType<Draw>().Any(d => d.Count is CountOf { Of: ObjectSelector { Filter.Qualifiers: var qualifiers } } && qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay") == true);
+            && (nodes.OfType<Draw>().Any(d => PerReturned(d.Count)) || nodes.OfType<ForEachOf>().Any(x => x.Effect is Draw && PerReturned(x.Count)));
+        static bool PerReturned(Quantity count) => count is CountOf { Of: ObjectSelector { Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Vocabulary == "AffectedThisWay");
     }
 
     static (bool Leaving, ObjectId? Source) OwnPermanentsLeaving(GameState state, ChooseTargets targets)

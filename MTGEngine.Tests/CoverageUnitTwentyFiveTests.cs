@@ -345,7 +345,7 @@ public sealed class CoverageUnitTwentyFiveTests
         game.Emit(new Untapped(tower));
         game.Emit(new CountersChanged(tower, "time", counters));
         if (lord)
-            Put(game, Creature("Lord", 2, 2, "Time Lord"), P0);
+            Put(game, Creature("Lord", 2, 2, "TimeLord"), P0);
         var dead = Put(game, Bear, P0, Zone.Graveyard);
         Mana(game, (Color.Blue, 2));
         game.Emit(new PriorityGiven(P0));
