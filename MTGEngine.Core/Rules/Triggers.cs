@@ -1474,7 +1474,7 @@ public static class Triggers
                     attackers.Attackers.Where(id => AttacksAs("AttacksAPlayer", id, source, after)).ToList() is [var lone] ? AnySubject(trigger, [lone], source, after) : null,
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
                 // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
-                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" or "AttacksThePlayerWithTheMostLife" or "AttacksTheMonarch" when evt is AttackersDeclared attacking =>
+                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAnOpponentOrTheirPlaneswalker" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" or "AttacksThePlayerWithTheMostLife" or "AttacksTheMonarch" when evt is AttackersDeclared attacking =>
                     name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
                         : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
                 // (An arm that takes the event is the only one asked: "blocks or becomes blocked" looks at both sides in its own.)
@@ -1757,6 +1757,7 @@ public static class Triggers
             // "Whenever equipped creature attacks the monarch".
             "AttacksTheMonarch" => at.Player is { } crowned && after.Monarch == crowned,
             "AttacksYouOrAPlaneswalkerYouControl" => at.Player == source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller == source.Controller,
+            "AttacksAnOpponentOrTheirPlaneswalker" => at.IsPlayer && at.Player != source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller != source.Controller,
             "AttacksAPlaneswalker" => OfType("Planeswalker", at, after),
             "AttacksABattle" => OfType("Battle", at, after),
             _ => false,

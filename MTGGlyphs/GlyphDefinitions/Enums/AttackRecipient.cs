@@ -8,6 +8,9 @@ public enum AttackRecipient
 
     You,
 
+    [RegexPattern("one of your opponents")]
+    AnOpponent,
+
     [RegexPattern("a player")]
     APlayer,
 

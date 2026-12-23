@@ -186,7 +186,7 @@ public sealed partial class Lowerer
             Selector whom = g.Whom?.GetResolvedValue() switch
             {
                 null => null,
-                G.AttackRecipient recipient => recipient.ToString() == "You" ? new PlayerSelector(PlayerKind.You) : new Reference(null, PatternOf(recipient)),
+                G.AttackRecipient recipient => recipient.ToString() == "You" ? new PlayerSelector(PlayerKind.You) : recipient == G.AttackRecipient.AnOpponent ? new PlayerSelector(PlayerKind.AnyOpponent) : new Reference(null, PatternOf(recipient)),
                 var other => LowerAs<Selector>(other, ctx),
             };
             return (g.Status, whom) switch

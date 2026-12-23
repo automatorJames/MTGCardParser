@@ -77,6 +77,10 @@ public enum PermanentEvent
     [RegexPattern("attacks you", "attack you")]
     AttacksYou,
 
+    // "Whenever a creature attacks one of your opponents or a planeswalker they control".
+    [RegexPattern("attacks? one of your opponents or a planeswalker (?:they control|an opponent controls)")]
+    AttacksAnOpponentOrTheirPlaneswalker,
+
     // "Whenever a creature attacks one of your opponents".
     [RegexPattern("attacks one of your opponents", "attack one of your opponents", "attacks an opponent", "attack an opponent")]
     AttacksAnOpponent,
