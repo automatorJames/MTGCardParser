@@ -136,9 +136,9 @@ public sealed class CorpusLowering
     }
 
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
-    static List<Ability> AsWritten(LineOverride written, string text) =>
+    static List<Ability> AsWritten(IReadOnlyList<Ability> written, string text) =>
         // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-        ClosingIf.Restore(CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text), text), text), text), text);
+        ClosingIf.Restore(CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.ToList(), text), text), text), text), text), text), text);
 
     /// <summary>
     /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
@@ -146,7 +146,7 @@ public sealed class CorpusLowering
     /// </summary>
     public static LineRules Overridden(LineRules line, LineOverride written)
     {
-        var abilities = AsWritten(written, line.Text);
+        var abilities = AsWritten(written.Abilities, line.Text);
         return line with
         {
             Abilities = abilities, Opaque = abilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList(), Open = abilities.SelectMany(OpenSlots.In).ToList(),
@@ -493,9 +493,12 @@ public sealed class CorpusLowering
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));
         abilities = abilities.Select(TokensOwn.Restore).ToList();
         var byHand = _overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written);
-        if (byHand)
+        // A card's own class that holds the whole line says all of it, as an override does.
+        var handWritten = byHand ? written.Abilities : line.Glyphs.Where(x => x is not ClauseBreak).ToList() is [G.ICardSpecific { Means: Ability means }] ? means is AbilityGroup { Abilities: { } parts } ? parts : [means] : null;
+        if (handWritten is not null)
         {
-            abilities = AsWritten(written, line.SourceText.FormattedText);
+            byHand = true;
+            abilities = AsWritten(handWritten, line.SourceText.FormattedText);
             fromReminders = [];
         }
         // A line that opens with Commander-only text (CommanderOnlyText) is nothing to its end: the later sentences of a background's

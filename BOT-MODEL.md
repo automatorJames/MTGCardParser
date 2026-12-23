@@ -107,3 +107,14 @@ quantize.
 - Whether a GPU is available for training, and whether a Python training stack is acceptable.
 - The first format (suggested: the DSK decks).
 - How much worker-fleet time to give to self-play.
+
+## Notes of 23 December 2026: outside data and other projects
+
+Looked up on the web; what a source says is marked where it wasn't checked at the source itself.
+
+- **17Lands public datasets** (checked: the site and a sample of a file). CC BY 4.0, attribution to 17Lands. Drafts and sealed only, no constructed decks. The list is at `https://www.17lands.com/api/public_datasets`; a replay file has a row per game and half-turn summaries: the player's hand at each turn's end, opening hand and mulligans, lands and spells played, abilities, attackers, blockers and who blocked nothing, creatures killed, mana spent, life, permanents on both sides, rank, the deck and who won. Not there: the order of plays within a turn, targets, and the opponent's hand (its size only). One set's Premier Draft file is 179 MB packed, at a guess 300,000 games.
+- **Others who tried it** (from search summaries; both pages were gone). An imitation player for one set, its decisions recovered by replaying 17Lands games in another engine, won 36% against a random player and 8% against XMage's own. DraftZero trained on 12.1 million decisions from 161,000 games by top players; on Spellbench (checked), with search, it is above the plain heuristic there and just below XMage's search bot.
+- **Spellbench** (checked): bots rated against each other in Pauper and in Foundations draft decks, over an open protocol. A yardstick we could join.
+- **MageZero** (checked: its own description): one network per deck, AlphaZero style, on XMage. 1,000 games a generation; its tempo deck went from 16% with XMage's search bot as pilot to 66% against that bot's five decks. About 250 games an hour on 13 threads at 300 simulations a decision.
+- **Combos**: Commander Spellbook publishes every combo it knows as one file (36 MB packed, updated daily). The site says its code and data are open (MIT, from a search summary; read the licence before use).
+- **The opponent's hand**: guess kinds of card, not cards (the user's point): removal at this mana, a counterspell, a trick, a sweeper, nothing. A baseline on 17Lands data that guesses exact cards finds 38% of a hand in its first ten guesses, against 30% from the hand's size alone.

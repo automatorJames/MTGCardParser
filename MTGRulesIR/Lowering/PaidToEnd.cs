@@ -20,7 +20,7 @@ public static class PaidToEnd
                 abilities.RemoveAt(i);
                 continue;
             }
-            if (abilities[i] is ActivatedAbility { Effect: Sequence { Steps: { } whole } } ability && whole[^1] is PayToEnd)
+            if (abilities[i] is ActivatedAbility { Effect: Sequence { Steps: { Count: > 0 } whole } } ability && whole[^1] is PayToEnd)
             {
                 abilities = [.. abilities];
                 abilities[i] = ability with { Effect = new Sequence(whole.Where((step, s) => !Loses(step, whole.ElementAtOrDefault(s + 1)) && !(s > 0 && Loses(whole[s - 1], step))).ToList()) };
