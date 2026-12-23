@@ -189,6 +189,10 @@ public sealed class CorpusLowering
                         var reminder = ctx.InParentheses(glyph);
                         // "Whenever …, you may discard a card. If you do, draw a card." The sentences after an ability's
                         // first continue its effect, on the same side of any reminder parenthesis.
+                        // ("Whenever you attack with one or more zombies, draw that many cards, then discard that many cards. You
+                        // gain that much life": the first sentence put back together as one trigger before the next goes on from it.)
+                        if (ability is EffectLine && abilities.Count == 1 && reminders[0] == reminder)
+                            abilities[0] = TriggerSplitByThen(abilities[0], line.SourceText.FormattedText);
                         if (ability is EffectLine continued && abilities.Count > 0 && reminders[^1] == reminder && Continue(abilities[^1], continued.Effect) is { } merged)
                         {
                             ctx.Record(merged, glyph);

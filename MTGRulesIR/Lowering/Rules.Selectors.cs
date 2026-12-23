@@ -54,8 +54,8 @@ public sealed partial class Lowerer
             var rest = text[(upTo ? 6 : 0)..].TrimStart();
             if (ctx.TextOf(g.Count)?.Trim() is { Length: > 0 } counted && rest.StartsWith(counted, StringComparison.OrdinalIgnoreCase))
                 rest = rest[counted.Length..].TrimStart();
-            if (rest.StartsWith("of ", StringComparison.OrdinalIgnoreCase))
-                rest = rest[3..].TrimStart();
+            // (What was matched as the count may leave its "of", and may not be known by its text.)
+            rest = System.Text.RegularExpressions.Regex.Replace(rest, "^(?:any number |one or more )?(?:of )?", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             return Group(g.Permanents, Quantifier.Count, ctx, other: rest.StartsWith("other ", StringComparison.OrdinalIgnoreCase), count: LowerAs<Quantity>(g.Count, ctx), upTo: upTo);
         });
 

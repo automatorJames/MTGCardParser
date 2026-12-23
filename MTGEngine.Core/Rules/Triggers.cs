@@ -226,7 +226,9 @@ public static class Triggers
                     {
                         // (Of "whenever one or more creatures you control deal combat damage to a player", the creatures - the
                         // damage's subject is the player, and the creature that dealt it is what's bound.)
-                        Group = !together ? null
+                        // (Of "whenever you attack with one or more wraiths", the wraiths: the trigger is about the player.)
+                        Group = matched.Group is { } those ? those
+                            : !together ? null
                             : matched is { Subject.IsPlayer: true, Bound: { } dealer } ? [TargetRef.Of(dealer)]
                             : matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
                         Activated = matched.Activated,
@@ -456,7 +458,7 @@ public static class Triggers
     static int ExcessOf(DamageDealt dealt, GameState before) =>
         before.Object(dealt.Target.Object.Value) is { } hit ? Game.ExcessDamage(before, hit, dealt.Amount, dealt.Deathtouch) : 0;
 
-    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null);
+    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null, ImmutableList<TargetRef> Group = null);
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -1046,11 +1048,13 @@ public static class Triggers
             {
                 if (!PlayerIs(attacked.Player, declared.Player, source))
                     return null;
-                var count = declared.Attackers.Count(id => attacked.What is not ObjectSelector selector || after.Object(id) is { } attacker && Filters.Matches(after, selector.Filter, attacker, source.Controller, source.Id));
+                var those = declared.Attackers.Where(id => attacked.What is not ObjectSelector selector || after.Object(id) is { } attacker && Filters.Matches(after, selector.Filter, attacker, source.Controller, source.Id))
+                    .Select(TargetRef.Of).ToImmutableList();
+                var count = those.Count;
                 // ("With exactly two creatures": that many and no more.)
                 var wanted = attacked.What is ObjectSelector { Count: Bound bound } && bound.Value is Fixed least ? (bound.Comparison, least.Value)
                     : attacked.What is ObjectSelector { Count: Fixed { Value: var exactly } } ? (Comparison.Equal, exactly) : (Comparison.GreaterOrEqual, 1);
-                return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count);
+                return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count, Group: those);
             }
 
             // "When this creature's echo cost is paid": echo's upkeep trigger marks it paid (KeywordAbilities, "Echo").

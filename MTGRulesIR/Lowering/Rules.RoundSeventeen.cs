@@ -47,7 +47,7 @@ public sealed partial class Lowerer
         // "Instant and sorcery cards you own in exile and in your graveyard", "cards you own in exile".
         Rule<G.OwnedCardsInZones>((g, ctx) =>
         {
-            var owner = Player(g.Owner);
+            var owner = g.Owner.GetResolvedValue() switch { G.WhichPlayer which => Player(which), Glyphotype.BackReferences.They => new Reference(null, "they"), _ => LowerAs<Selector>(g.Owner, ctx) };
             var zones = g.Zones.GetResolvedValue() switch
             {
                 G.InZone one => [ZoneOf(one, ctx)],
@@ -56,7 +56,7 @@ public sealed partial class Lowerer
             };
             if (zones.Count == 0 || zones.Any(x => x is null))
                 return Opaque(typeof(Selector), ctx.TextOf(g), nameof(G.OwnedCardsInZones));
-            var filter = FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("card")] };
+            var filter = FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With, g.Narrowed]) with { Kinds = [Kind("card")] };
             var members = zones.Select(zone => (Selector)new ObjectSelector(Quantifier.All, filter with { Zone = zone with { Owner = owner } })).ToList();
             return members.Count == 1 ? members[0] : new Union(members);
         });

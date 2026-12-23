@@ -12,6 +12,6 @@ public class CardsHandledThisTurn : Glyph
     public OneOf<OtherKinds, QualifierWords> Kinds { get; set; }
     public SpellOrCard Noun { get; set; }
     [Optional]
-    public OneOf<PerfectSubject?, WhichPlayer?, PlayerHas> Player { get; set; }
+    public OneOf<PerfectSubject?, PlayersHave, WhichPlayer?, PlayerHas, TargetedPlayerName> Player { get; set; }
     public CardHistoryVerb Verb { get; set; }
 }

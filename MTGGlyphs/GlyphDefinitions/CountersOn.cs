@@ -10,5 +10,5 @@ public class CountersOn : Glyph
 
     [Optional]
     public CounterType? CounterType { get; set; }
-    public OneOf<PermanentPhrase, Permanents> Object { get; set; }
+    public OneOf<PermanentPhrase, Permanents, OtherPermanents, Them, TargetedObject> Object { get; set; }
 }

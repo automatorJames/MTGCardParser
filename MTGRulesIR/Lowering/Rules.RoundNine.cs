@@ -150,6 +150,8 @@ public sealed partial class Lowerer
                 G.PerfectSubject.They => new PlayerSelector(PlayerKind.ThatPlayer),
                 G.WhichPlayer which => Player(which),
                 G.PlayerHas has => LowerAs<Selector>(has.Player, ctx),
+                G.PlayersHave have => Player(have.Player),
+                G.TargetedPlayerName target => LowerAs<Selector>(target, ctx),
                 _ => new PlayerSelector(PlayerKind.You),
             };
             var other = g.Kinds?.GetResolvedValue() as G.OtherKinds;

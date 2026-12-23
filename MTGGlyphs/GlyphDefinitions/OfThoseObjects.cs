@@ -8,5 +8,5 @@ public class OfThoseObjects : Glyph
 {
     public override Nib[] Nibs => ["of", Prop(Objects)];
 
-    public OneOf<ThatCard, Them, ThatCardPhrase> Objects { get; set; }
+    public OneOf<ThatCard, Them, ThatCardPhrase, ThatToken> Objects { get; set; }
 }

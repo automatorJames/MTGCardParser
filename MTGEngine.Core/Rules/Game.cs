@@ -5037,7 +5037,12 @@ public sealed partial class Game
                 // "Whenever you discard a card, exile that card from your graveyard": the card, which the player's event was about.
                 // "Whenever you discard one or more cards, exile them from your graveyard" (Toluz, Clever Conductor): all of them.
                 else if (trigger.Group is { Count: > 0 } discardedTogether && trigger.Ability.Trigger is PlayerEvent { Event: "DiscardsOneOrMoreCards" } or EffectEvent or PlayerAction)
+                {
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, trigger.Group ?? []);
+                    // "Whenever you attack with one or more insects, put a +1/+1 counter on each of them": the insects.
+                    if (trigger.Ability.Trigger is PlayerAction { Action: "AttackedWith", What: ObjectSelector { Binding: { } attackedWith } })
+                        bindings = bindings.SetItem(attackedWith, trigger.Group);
+                }
                 else if (trigger.Bound is { } discardedCard && trigger.Ability.Trigger is PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, [TargetRef.Of(discardedCard)]);
                 else if (trigger.Bound is { } stateHolder && trigger.Ability.Trigger is ConditionEvent { Condition: HasCountersCondition { Holder: ObjectSelector { Binding: { } holderBinding } } })

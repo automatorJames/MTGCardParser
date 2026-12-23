@@ -4,5 +4,6 @@
 public enum ArithmeticOperator
 {
     Plus,
+    [RegexPattern("minus", "in excess of")]
     Minus
 }

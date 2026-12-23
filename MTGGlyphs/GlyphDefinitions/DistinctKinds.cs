@@ -6,8 +6,8 @@
 [Dependent]
 public class DistinctKinds : Glyph
 {
-    public override Nib[] Nibs => [Prop(Aspect), Alt("among", "of"), Prop(Among)];
+    public override Nib[] Nibs => [Prop(Aspect), Alt("among", "of", "on"), Prop(Among)];
 
     public CountedAspect Aspect { get; set; }
-    public OneOf<CardsInZone, Permanents, OtherPermanents, ManaSpentToCast, ThatCard, CardsUsedToCraft> Among { get; set; }
+    public OneOf<CardsInZone, Permanents, OtherPermanents, ManaSpentToCast, ThatCard, ThatCardPhrase, CardsUsedToCraft, CardsHandledThisTurn, AffectedThisWay, It, TargetedObject> Among { get; set; }
 }

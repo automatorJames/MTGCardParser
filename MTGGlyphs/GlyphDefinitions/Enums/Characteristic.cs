@@ -7,5 +7,10 @@ public enum Characteristic
     Toughness,
     ManaValue,
     LifeTotal,
-    Name
+    Name,
+
+    [RegexPattern("base power")]
+    BasePower,
+
+    Loyalty
 }

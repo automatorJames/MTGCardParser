@@ -30,6 +30,8 @@ public class Amount : GlyphOneOf
 
     public DifferenceBetween DifferenceBetween { get; set; }
 
+    public FurtherAmount Further { get; set; }
+
     [RegexPattern("the difference")]
     public bool Difference { get; set; }
 }

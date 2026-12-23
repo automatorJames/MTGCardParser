@@ -9,5 +9,5 @@ public class GreatestAmong : Glyph
     public override Nib[] Nibs => ["the greatest", Prop(Characteristic), "among", Opt("other"), Prop(Group)];
 
     public Characteristic Characteristic { get; set; }
-    public OneOf<Permanents, CardsInZone, AffectedThisWay, PermanentsAndCards> Group { get; set; }
+    public OneOf<Permanents, CardsInZone, AffectedThisWay, PermanentsAndCards, CardsHandledThisTurn, HandledObject, ThatCardPhrase, ThatCard> Group { get; set; }
 }

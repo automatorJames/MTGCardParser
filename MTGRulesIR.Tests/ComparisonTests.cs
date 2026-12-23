@@ -113,4 +113,47 @@ public sealed class ComparisonTests(GrammarFixture fixture)
     public void Once_in_each_of_your_turns_from_the_graveyard() =>
         Assert.Collection(Assert.Single(fixture.Lower("once during each of your turns, you may cast a creature spell from your graveyard.", "Enchantment").Lines).Abilities,
             x => Assert.IsType<MayPlayFrom>(Assert.IsType<StaticAbility>(x).Effect), x => Assert.IsType<ActivationLimits>(x));
+
+    /// <summary>The sacrificed or attacking creatures' power, as "their total power" names them.</summary>
+    [Fact]
+    public void Their_total_power_is_those_creatures()
+    {
+        var total = One<TotalOf>("whenever you attack with one or more creatures, draw x cards, where x is their total power.");
+        Assert.Equal("those creatures", Assert.IsType<Reference>(total.Of).Text);
+    }
+
+    [Theory]
+    [InlineData("sacrifice any number of other creatures.")]
+    [InlineData("exile any number of other creatures you control.")]
+    public void Any_number_of_other_creatures_are_others(string text) =>
+        Assert.Contains(NodeWalker.Nodes(fixture.LowerAbility(text, "Creature")).OfType<ObjectSelector>(), x => x.Other);
+
+    /// <summary>A sentence after "x, then y" goes on from the trigger, and isn't an effect of its own.</summary>
+    [Theory]
+    [InlineData("whenever you attack with one or more zombies, draw that many cards, then discard that many cards. you gain that much life.")]
+    [InlineData("whenever you attack with one or more creatures, exile the top x cards of your library, where x is their total power. you may play those cards this turn.")]
+    public void The_next_sentence_is_the_triggers(string text) =>
+        Assert.IsType<Sequence>(Assert.IsType<TriggeredAbility>(fixture.LowerAbility(text)).Effect);
+
+    [Fact]
+    public void Cards_they_own_are_that_players()
+    {
+        var counted = One<CountOf>("defending player loses 1 life for each card they own in exile.");
+        Assert.Equal("they", Assert.IsType<Reference>(Assert.IsType<ObjectSelector>(counted.Of).Filter.Zone.Owner).Text);
+    }
+
+    [Fact]
+    public void Opponents_told_apart_by_their_hands()
+    {
+        var counted = One<CountOf>("draw a card for each opponent who has more cards in hand than you.", "Sorcery");
+        Assert.Contains(NodeWalker.Nodes(counted), x => x is HandSize);
+    }
+
+    [Fact]
+    public void Doors_loyalty_and_different_powers()
+    {
+        Assert.NotNull(One<UnlockedDoors>("draw a card for each unlocked door among rooms you control.", "Sorcery"));
+        Assert.Equal("Powers", One<DistinctCount>("draw a card for each different power among creatures you control.", "Sorcery").Aspect);
+        Assert.Equal("Loyalty", One<CharacteristicOf>("draw cards equal to its loyalty.", "Sorcery").Characteristic);
+    }
 }

@@ -8,7 +8,7 @@ public class ArithmeticAmount : Glyph
 {
     public override Nib[] Nibs => [Prop(Left), Prop(Operator), Prop(Right)];
 
-    public OneOf<NumberOf, CharacteristicOf, Quantity?> Left { get; set; }
+    public OneOf<NumberOf, CharacteristicOf, CharacteristicOfObject, Quantity?> Left { get; set; }
     public ArithmeticOperator Operator { get; set; }
-    public OneOf<NumberOf, CharacteristicOf, Quantity?, LifeTotalValue?, ScaledAmountExact> Right { get; set; }
+    public OneOf<NumberOf, CharacteristicOf, CharacteristicOfObject, Quantity?, LifeTotalValue?, ScaledAmountExact> Right { get; set; }
 }

@@ -6,10 +6,16 @@
 [Dependent]
 public class OwnedCardsInZones : Glyph
 {
-    public override Nib[] Nibs => [Prop(Qualifiers), Plural("card"), Prop(Owner), Alt("own", "owns"), Prop(Zones)];
+    public override Nib[] Nibs => [Prop(Qualifiers), Plural("card"), Prop(With), Prop(Owner), Alt("own", "owns"), Prop(Zones), Prop(Narrowed)];
 
     [Optional]
     public CompoundOf<QualifierWords> Qualifiers { get; set; }
-    public WhichPlayer Owner { get; set; }
+    [Optional]
+    public WithQualifier With { get; set; }
+
+    public OneOf<WhichPlayer?, ThatPlayer, They> Owner { get; set; }
     public OneOf<ManyOf<InZone>, InZone> Zones { get; set; }
+
+    [Optional]
+    public WithQualifier Narrowed { get; set; }
 }

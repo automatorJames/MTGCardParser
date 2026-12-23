@@ -6,5 +6,5 @@
 [Dependent]
 public class ManaSpentToCast : Glyph
 {
-    public override Nib[] Nibs => ["mana spent to cast", Alt("this spell", "it")];
+    public override Nib[] Nibs => ["mana spent to cast", Alt("this spell", "this creature", "it")];
 }

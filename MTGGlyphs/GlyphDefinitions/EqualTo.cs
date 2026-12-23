@@ -8,5 +8,5 @@ public class EqualTo : Glyph
 {
     public override Nib[] Nibs => ["equal to", Prop(Measure)];
 
-    public OneOf<GreaterOfAmounts, ScaledAmount, ScaledAmountExact, Amount> Measure { get; set; }
+    public OneOf<GreaterOfAmounts, ArithmeticAmount, ScaledAmount, ScaledAmountExact, Amount> Measure { get; set; }
 }

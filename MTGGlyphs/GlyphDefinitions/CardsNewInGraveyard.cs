@@ -6,7 +6,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class CardsNewInGraveyard : Glyph
 {
-    public override Nib[] Nibs => ["cards in your graveyard", Prop(Arrived)];
+    public override Nib[] Nibs => [Pattern("cards? in your graveyard"), Prop(Arrived)];
 
     public OneOf<MilledRecently, PutThereRecently> Arrived { get; set; }
 }
