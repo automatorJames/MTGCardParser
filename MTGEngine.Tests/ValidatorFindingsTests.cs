@@ -1773,4 +1773,150 @@ public sealed class ValidatorFindingsTests
         Loyal(game, mine, 4, "4/4");
         Assert.Equal((true, false), (Is(game, mine, "Creature"), Is(game, theirs, "Creature")));
     }
+
+    /// <summary>"The number of cards put into their graveyard … this turn": the enchanted player's, whoever's end step it is.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fraying_Sanity_counts_the_enchanted_players_cards(bool theirs)
+    {
+        var game = Start();
+        var aura = Put(game, Named("Fraying Sanity"), P0);
+        game.Emit(new Attached(aura, null, P1));
+        foreach (var i in new int[2]) game.MoveToZone(Put(game, Bear, theirs ? P1 : P0), Zone.Graveyard);
+        var library = game.P1().Library.Count;
+        To(game, Step.End, P0);
+        Assert.Equal(theirs ? 2 : 0, library - game.P1().Library.Count);
+    }
+
+    sealed class Votes(string word) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseOne one && one.Options.FindIndex(x => x.Contains(word, StringComparison.OrdinalIgnoreCase)) is >= 0 and var at ? DecisionResponse.Choose(at) : _else.Decide(state, decision);
+    }
+
+    /// <summary>"Each opponent sacrifices a creature … for each death vote and discards a card for each taxes vote".</summary>
+    [Theory]
+    [InlineData("death")]
+    [InlineData("taxes")]
+    public void Each_opponent_sacrifices_and_discards(string word)
+    {
+        var game = Start(new Votes(word), new Votes(word));
+        foreach (var p in new[] { P0, P1 }) foreach (var i in new int[3]) { Put(game, Bear, p); Put(game, Bear, p, Zone.Hand); }
+        FreeCast(game, Put(game, Named("Capital Punishment"), P0, Zone.Hand));
+        Assert.Equal(word == "death" ? (3, 1, 3, 3) : (3, 3, 3, 1), (On(game, P0, x => x.Card.Name == "Test Bear"), On(game, P1, x => x.Card.Name == "Test Bear"), Hand(game), game.P1().Hand.Count));
+    }
+
+    /// <summary>"Then you put the creature card onto the battlefield under your control".</summary>
+    [Fact]
+    public void Telemin_Performance_puts_the_creature_onto_the_battlefield()
+    {
+        var game = Start();
+        var beast = Top(game, Bear, P1);
+        var land = Top(game, Cards.Basic("Plains"), P1);
+        FreeCast(game, Put(game, Named("Telemin Performance"), P0, Zone.Hand));
+        Assert.Equal(("Battlefield,Graveyard", P0), (Zones(game, beast, land), game.State.Object(beast).Controller));
+    }
+
+    /// <summary>Picks the first target it's offered the first time, the second the next.</summary>
+    sealed class Another : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        int _times;
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is not ChooseTargets targets)
+                return _else.Decide(state, decision);
+            var name = "T" + _times++;
+            return DecisionResponse.Of(targets.Candidates.Where(x => x.IsObject && state.Object(x.Object.Value)?.Card.Name == name).Take(1));
+        }
+    }
+
+    /// <summary>"When you next activate an exhaust ability …, copy it. You may choose new targets for the copy".</summary>
+    [Fact]
+    public void Pit_Automaton_asks_for_the_copys_targets_once_there_is_a_copy()
+    {
+        var game = Start(new Another());
+        var pit = Mark(game, "Pit Automaton", P0);
+        var tester = Put(game, new CardDefinition("Exhaust Tester", ManaCost.Parse("{2}"), [], ["Creature"], ["Construct"], 2, 2, null,
+            [new ActivatedAbility([new PayMana(["{1}"])], new Destroy(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])))), new ActivationLimits([new Timing("Exhaust")])], [], []), P0);
+        var foes = Enumerable.Range(0, 2).Select(i => Put(game, Creature("T" + i, 2, 2), P1)).ToList();
+        Mana(game, (Color.Red, 3));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Last(a => a.Source == pit), P0);
+        Settle(game);
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(a => a.Source == tester), P0);
+        Settle(game);
+        Assert.Equal("Graveyard,Graveyard", Zones(game, [.. foes]));
+    }
+
+    /// <summary>"For each land destroyed this way, its controller may search their library".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whose_land_was_destroyed_searches(bool theirs)
+    {
+        var game = Start(new Most(), new Most());
+        var odd = Put(game, Cards.Basic("Forest") with { Name = "Odd", Supertypes = [], Subtypes = [] }, theirs ? P1 : P0);
+        Enter(game, "Krenko's Buzzcrusher");
+        Assert.Equal((Zone.Graveyard, theirs ? 0 : 1, theirs ? 1 : 0), (In(game, odd), game.State.Battlefield.Count(x => x.Card.IsLand && x.Controller == P0 && x.Tapped), game.State.Battlefield.Count(x => x.Card.IsLand && x.Controller == P1 && x.Tapped)));
+    }
+
+    /// <summary>"Create a token that's a copy of it": of the card exiled, not of Nahiri.</summary>
+    [Fact]
+    public void Nahiri_copies_the_card_exiled()
+    {
+        var game = Start();
+        var nahiri = Mark(game, "Nahiri, the Unforgiving", P0);
+        var dead = Put(game, Creature("Dead", 3, 3), P0, Zone.Graveyard);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == nahiri && x.Text.Contains("copy")), P0);
+        Settle(game);
+        Assert.Equal(Zone.Exile, In(game, dead));
+        Assert.Equal(["Dead"], Tokens(game, 0).Select(x => x.Card.Name));
+    }
+
+    /// <summary>"If the sacrificed creature was a Hamster, draw X cards".</summary>
+    [Fact]
+    public void Minsc_and_Boo_draw_for_a_hamster()
+    {
+        var game = Start();
+        var minsc = Mark(game, "Minsc & Boo, Timeless Heroes", P0);
+        var boo = Put(game, Creature("Ham", 4, 4, "Hamster"), P0);
+        var hand = Hand(game);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == minsc && x.Text.Contains("sacrifice", StringComparison.OrdinalIgnoreCase)), P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, hand + 4, 4), (In(game, boo), Hand(game), game.Log.OfType<DamageDealt>().Sum(x => x.Amount)));
+    }
+
+    /// <summary>"A Vehicle or artifact creature spell": a Vehicle that is no creature too.</summary>
+    [Fact]
+    public void Sanwell_casts_a_vehicle()
+    {
+        var game = Start();
+        var sanwell = Mark(game, "Sanwell, Avenger Ace", P0);
+        var car = Top(game, Rock("Car", 2, "Artifact") with { Subtypes = ["Vehicle"] }, P0);
+        Mana(game, (Color.Green, 5));
+        game.Emit(new Tapped(sanwell));
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, car));
+    }
+
+    /// <summary>"Each opponent chooses a creature … among creatures they control".</summary>
+    [Fact]
+    public void Each_opponent_chooses_among_their_own()
+    {
+        var game = Start();
+        var mine = Put(game, Creature("Mine", 9, 9) with { ManaCost = ManaCost.Parse("{9}") }, P0);
+        var (big, small) = (Put(game, Creature("Big", 5, 5) with { ManaCost = ManaCost.Parse("{5}") }, P1), Put(game, Creature("Small", 1, 1), P1));
+        var saga = Mark(game, "Summon: Valefor", P0);
+        Settle(game);
+        if (In(game, big) == Zone.Battlefield) { game.Emit(new CountersChanged(saga, "lore", 1)); Settle(game); }
+        Assert.Equal("Battlefield,Hand,Battlefield", Zones(game, mine, big, small));
+    }
+
+    static string Zones(Game game, params ObjectId[] ids) => string.Join(",", ids.Select(x => In(game, x)));
 }
