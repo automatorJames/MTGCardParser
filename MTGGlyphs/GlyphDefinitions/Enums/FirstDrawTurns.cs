@@ -6,6 +6,6 @@ public enum FirstDrawTurns
     [RegexPattern("each turn")]
     EachTurn,
 
-    [RegexPattern("on each of your turns")]
+    [RegexPattern("on each of your turns", "during each of your turns")]
     EachOfYourTurns
 }

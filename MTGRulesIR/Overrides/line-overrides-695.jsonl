@@ -1,4 +1,1 @@
 // Batch 695: draft-only reveals of Conspiracy cards whose play doesn't read the draft.
-{"Card":"Spire Phantasm","Text":"reveal this card as you draft it. the next time a player drafts a card from this booster pack, guess that card's name. then that player reveals the drafted card.","Abilities":[],"Note":"Only matters during a draft."}
-{"Card":"Lore Seeker","Text":"reveal this card as you draft it. after you draft this card, you may add a booster pack to the draft. (your next pick is from that booster pack. pass it to the next player and it's drafted this draft round.)","Abilities":[],"Note":"Only matters during a draft."}
-{"Card":"Cogwork Spy","Text":"reveal this card as you draft it. you may look at the next card drafted from this booster pack.","Abilities":[],"Note":"Only matters during a draft."}

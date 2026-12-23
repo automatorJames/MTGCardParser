@@ -226,6 +226,15 @@ public static class Resolver
     /// </summary>
     public static ImmutableList<ObjectId> ForEffect(Selector selector, EffectContext ctx)
     {
+        // "Up to x land cards from your hand and/or graveyard" (Worldsoul's Rage): one number for the zones together, where the parts
+        // differ in the zone only.
+        if (selector is Union { Conjunction: Connective.AndOr, Members: [ObjectSelector { Quantifier: Quantifier.Count, Filter: { Zone: not null } } firstZone, ..] } zones && ctx.Game is not null
+            && zones.Members.All(x => x is ObjectSelector { Filter.Zone: not null } part && MTGRulesIR.Model.IrJson.Serialize(part with { Binding = null, Filter = part.Filter with { Zone = null } })
+                == MTGRulesIR.Model.IrJson.Serialize(firstZone with { Binding = null, Filter = firstZone.Filter with { Zone = null } })))
+        {
+            var pool = zones.Members.Cast<ObjectSelector>().SelectMany(x => Objects(x with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx)).Distinct().ToImmutableList();
+            return Choose(pool, Math.Min(pool.Count, Quantities.Evaluate(firstZone.Count, ctx) ?? 1), firstZone.UpTo, ctx);
+        }
         // "A creature card and/or a land card from among them", "a creature card and a land card from your graveyard"
         // (Sudden Reclamation): each part chosen as it would be alone.
         if (selector is Union each && (each.Conjunction == Connective.AndOr

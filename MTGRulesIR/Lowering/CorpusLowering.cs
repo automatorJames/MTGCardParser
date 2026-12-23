@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 namespace MTGRulesIR.Lowering;
 
 /// <summary>Lowers whole documents: each line's top-level glyphs to abilities, classified by the card's types where the glyph alone doesn't say what frame it is.</summary>
@@ -505,6 +506,10 @@ public sealed class CorpusLowering
         var ownAbilities = abilities.Where((_, at) => !fromReminders.Contains(at)).ToList();
         var opaque = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();
         var open = ownAbilities.SelectMany(OpenSlots.In).ToList();
+        // "Create a creature token with those characteristics. • 2/2 white fox with vigilance" (ThoseCharacteristics).
+        if (!reworded && !byHand && ThoseCharacteristics.Whole((document as MTGGlyphs.Data.Card)?.Text, line.SourceText.FormattedText) is { } whole
+            && LowerReworded(document, types, line, whole) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } entire)
+            return entire;
         // The card called by its short name, where the line isn't read with it (OwnName).
         // And then in the order the grammar reads (OtherWords).
         if (!reworded && !byHand && opaque.Count + open.Count > 0)
@@ -513,18 +518,30 @@ public sealed class CorpusLowering
             foreach (var inOtherWords in OtherWords.Of(asThis ?? line.SourceText.FormattedText).Prepend(asThis))
                 if (inOtherWords is not null && LowerReworded(document, types, line, inOtherWords) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } again)
                     return again;
+            // "{this} target creature", "enchanted creature has {this}ing": the card's name is the word for what it does.
+            if (Regex.IsMatch(line.SourceText.FormattedText ?? "", @"\{this\}(?:s |ing\b|d\b| target\b| a\b| cost\b)|\bgains? \{this\}|\bfor its \{this\}|\bhave \{this\}") && document.Name is { } word && !word.Contains(',')
+                && line.SourceText.FormattedText.Replace("{this}", word.Split(" // ")[0].ToLowerInvariant()) is var asWord)
+                foreach (var words in OtherWords.Of(asWord).Prepend(asWord))
+                    if (LowerReworded(document, types, line, words) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } spelledOut)
+                        return spelledOut;
             // And then with the ability it quotes read on its own (Quoted).
             LineOrigins origins = null;
-            if (Quoted.Read(asThis ?? line.SourceText.FormattedText, part =>
-                {
-                    foreach (var words in OtherWords.Of(part).Prepend(part))
-                        if (LowerReworded(document, types, line, words) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it)
-                        {
-                            origins = it.Origins;
-                            return [.. rules.Abilities];
-                        }
-                    return null;
-                }) is { } together)
+            List<Ability> InWords(string part)
+            {
+                foreach (var words in OtherWords.Of(part).Prepend(part))
+                    if (LowerReworded(document, types, line, words) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it)
+                    {
+                        origins = it.Origins;
+                        return [.. rules.Abilities];
+                    }
+                return null;
+            }
+            // And then once for each of the things it is said of (Coordinated).
+            // And then in the words of a sentence for each thing said (OneAtATime).
+            var plain = asThis ?? line.SourceText.FormattedText;
+            if ((Quoted.Read(plain, InWords)
+                ?? OneAtATime.In(plain).Select(part => InWords(part) ?? Quoted.Read(part, InWords)).FirstOrDefault(x => x is not null)
+                ?? Coordinated.Read(plain, ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList(), part => InWords(part) ?? Quoted.Read(part, InWords))) is { } together)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, together, [], []), origins);
         }
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).

@@ -766,6 +766,13 @@ public sealed record CardDefinition(
                 list[i] = said with { Effect = aspect with { Objects = elsewhere } };
                 continue;
             }
+            // "Creatures you control are every creature type. The same is true for creature spells you control …" (Maskwood Nexus).
+            if (list[i] is StaticAbility { Effect: SameIsTrueFor { Keywords: null or { Count: 0 }, Objects: { } alsoThese }, While: null }
+                && list[i - 1] is StaticAbility { Effect: Animate { AllCreatureTypes: true, Duration: null } every } everyType && Characteristics.ReachesElsewhere(alsoThese))
+            {
+                list[i] = everyType with { Effect = every with { Objects = alsoThese } };
+                continue;
+            }
             if (list[i] is not StaticAbility { Effect: SameIsTrueFor { Keywords: { Count: > 0 } keywords, Objects: null }, While: null })
                 continue;
             switch (list[i - 1])

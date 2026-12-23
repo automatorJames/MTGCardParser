@@ -117,7 +117,37 @@ public sealed partial class Lowerer
             };
         });
         Rule<G.HasAllActivatedAbilities>((g, ctx) =>
-            new GainAbilitiesOf(ctx.Subject ?? new Self(), LowerAs<Selector>(g.Source, ctx), nameof(AbilityCategory.Activated), DurationOf(Lower(g.Duration, ctx))));
+        {
+            var from = g.Source.GetResolvedValue() switch
+            {
+                G.ObjectKnown.ExiledCard => new ObjectSelector(Quantifier.Those, new ObjectFilter([Kind("card")], With: [new Related(Relation.ExiledWith, new Self())])),
+                G.ObjectKnown.CardsUsedToCraftIt => new ObjectSelector(Quantifier.All, new ObjectFilter([Kind("card")], With: [new Related(Relation.UsedToCraft, new Self())], Zone: new ZoneRef(nameof(Zone.Exile)))),
+                G.ObjectKnown known => new Reference(null, ctx.TextOf(g.Source) ?? known.ToString()),
+                _ => LowerAs<Selector>(g.Source, ctx),
+            };
+            GainAbilitiesOf Gains(string category) => new(ctx.Subject ?? new Self(), from, category, DurationOf(Lower(g.Duration, ctx)));
+            return (g.Category, g.Except) switch
+            {
+                (G.GainedCategory.ActivatedAndTriggered, null) => new Sequence([Gains(nameof(AbilityCategory.Activated)), Gains(nameof(AbilityCategory.Triggered))]),
+                (G.GainedCategory.Activated, G.GainedExcept.ManaAbilities) => Gains("ActivatedNonMana"),
+                (G.GainedCategory.Activated, G.GainedExcept.OnlyOnceEachTurn) => Gains("ActivatedOnceEachTurn"),
+                // (A loyalty ability is a category of its own.)
+                (G.GainedCategory.Activated, G.GainedExcept.LoyaltyAbilities) or (_, null) => Gains(g.Category.ToString()),
+                _ => (IrNode)Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.HasAllActivatedAbilities)),
+            };
+        });
+        Rule<G.CountedCardsInExile>((g, ctx) => (g.Cards.GetResolvedValue() is G.CardsNoun ? new ObjectSelector(Quantifier.All, new ObjectFilter([Kind("card")])) : LowerAs<Selector>(g.Cards, ctx)) is ObjectSelector cards
+            ? cards with { Quantifier = Quantifier.All, Filter = cards.Filter with { With = [.. cards.Filter.With ?? [], new WithCounters(new CounterSpec(PatternOf(g.Counter), new Fixed(1)))], Zone = new ZoneRef(nameof(Zone.Exile), g.YouOwn ? new PlayerSelector(PlayerKind.You) : null) } }
+            : Opaque(typeof(Selector), ctx.TextOf(g), nameof(G.CountedCardsInExile)));
+        Rule<G.RollOneMoreDie>((g, ctx) =>
+        {
+            var you = new PlayerSelector(PlayerKind.You);
+            return new ReplacementAbility(new Replacement(new WouldHappen(you, new RollDice(you, null, 0)),
+                new Instead(new RollDice(you, new Adjusted(new Special("ThatMany"), Adjustment: new Fixed(1)), 0, IgnoreLowest: 1))));
+        });
+        // Your flagbearers, whichever of them says so.
+        Rule<G.FlagbearerRule>((g, ctx) => new StaticAbility(new CombatRestriction(
+            new ObjectSelector(Quantifier.All, new ObjectFilter([Kind(G.CreatureType.Flagbearer)], Controller: new Controlled(new PlayerSelector(PlayerKind.You)))), ["MustBeTargetedByOpponentsIfAble"])));
         Rule<G.EffectDoesntRemoveThis>((g, ctx) => new ProtectionDoesntRemoveThis());
 
         // Effects.

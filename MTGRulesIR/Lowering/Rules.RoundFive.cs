@@ -201,7 +201,10 @@ public sealed partial class Lowerer
             new CastAsThoughFlash(
                 LowerAs<Selector>(g.Spells, ctx),
                 g.Period is null ? null : DurationOf(Lower(g.Period, ctx)),
-                g.ExtraCost is null ? null : new PayMana(g.ExtraCost.Cost.Items.Select(SymbolText).ToList())));
+                g.ExtraCost?.GetResolvedValue() is G.PayMoreToCast more ? new PayMana(more.Cost.Items.Select(SymbolText).ToList()) : null,
+                ExtraCost: g.ExtraCost?.GetResolvedValue() is G.PaidAsWellToCast also ? CostOf(Lower(also.Cost, ctx), also.Cost, ctx) : null));
+        // "Spend only mana produced by basic lands to cast this spell."
+        Rule<G.SpendOnlyManaProducedBy>((g, ctx) => new StaticAbility(new SpendOnlyManaFrom(LowerAs<Selector>(g.Sources, ctx))));
         Rule<G.ThenThatPlayerShuffles>((g, ctx) => new Shuffle(new PlayerSelector(PlayerKind.ThatPlayer)));
         Rule<G.MayChooseNotToUntap>((g, ctx) =>
             new MayNotUntap(

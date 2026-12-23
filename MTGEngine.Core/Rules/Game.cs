@@ -5638,6 +5638,8 @@ public sealed partial class Game
         var untapped = false;
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
 
+        // "If x is 5 or more, it enters with …": the x paid for the spell that is becoming this permanent.
+        EffectContext AsItEnters() => EffectContext.Snapshot(State, controller, obj.Id) with { X = obj.Zone == Zone.Stack ? obj.XPaid : 0 };
         void Consider(ReplacementAbility replacement, GameObject source)
         {
             switch (replacement.Effect)
@@ -5653,7 +5655,7 @@ public sealed partial class Game
                     if (!self && source.Id != obj.Id && EnteringTogether().Contains(source.Id))
                         return;
                     // "This creature enters with two -1/-1 counters on it if you cast it from your hand": "it" is what's entering.
-                    if (enters.If is { } condition && Conditions.Evaluate(condition, EffectContext.Snapshot(State, controller, obj.Id) with { TriggerSubject = TargetRef.Of(obj.Id) }) == false)
+                    if (enters.If is { } condition && Conditions.Evaluate(condition, AsItEnters() with { TriggerSubject = TargetRef.Of(obj.Id) }) == false)
                         return;
                     // "It escapes with …": only when it was cast with escape.
                     if (enters.States?.Contains("Escapes") == true && !obj.WasCastWith("Escaped"))
@@ -5752,10 +5754,10 @@ public sealed partial class Game
         // "If this creature was kicked, it enters with …": an entry replacement stated as an effect line under a condition.
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
             if (line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self } enters, Else: null } conditional
-                && Conditions.Evaluate(conditional.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
+                && Conditions.Evaluate(conditional.If, AsItEnters()) == true)
                 Consider(new ReplacementAbility(enters), entering);
             else if (line.Effect is Conditional { Then: LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With: { Count: > 0 } with } } letWith, Else: null } conditionalLet
-                && Conditions.Evaluate(conditionalLet.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
+                && Conditions.Evaluate(conditionalLet.If, AsItEnters()) == true)
                 onEntry.Add(letWith with { Effect = new Sequence(with) });
         if (ownOnly)
             return tapped && !untapped;

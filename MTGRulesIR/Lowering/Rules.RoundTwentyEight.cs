@@ -13,7 +13,10 @@ public sealed partial class Lowerer
         Rule<G.HasSupertype>((g, ctx) =>
             new BecomesAspect(ctx.Subject ?? new Self(), [new Term(g.Supertype.ToString(), nameof(G.Supertype))], InAddition: true, Verb: nameof(G.Assertion.Is)));
         // "Is every creature type": what changeling says.
-        Rule<G.IsEveryCreatureType>((g, ctx) => new Pump(ctx.Subject ?? new Self(), Keywords: [new KeywordInstance("Changeling")]));
+        Rule<G.IsEveryCreatureType>((g, ctx) =>
+            // (Of a group, so that spells and cards elsewhere can be given it too: "the same is true for creature spells you control".)
+            ctx.Subject is ObjectSelector { Quantifier: Quantifier.All } all ? new Animate(all, AllCreatureTypes: true, InAddition: true)
+            : new Pump(ctx.Subject ?? new Self(), Keywords: [new KeywordInstance("Changeling")]));
         // "{This} is also a cleric, rogue, warrior, and wizard."
         Rule<G.IsAlsoTypes>((g, ctx) =>
             new BecomesAspect(ctx.Subject ?? new Self(), TermsOf(g.Types, ctx), InAddition: true, Verb: nameof(G.Assertion.Is)));

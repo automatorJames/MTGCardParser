@@ -29,6 +29,11 @@ public sealed partial class Lowerer
             };
             // "Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand": the
             // permanent's alternative, usable once a turn ("once during each of your turns": and only on yours).
+            // "The first equip ability you activate during each of your turns": the offer stands on your turns.
+            if (alternative is AlternativeCost { Replaces: "FirstCycling" or "Equip" or "PowerUp", Spells: null } first && g.Replaced.GetResolvedValue() is G.ReplacedKeywordCost { Scope: not null } replacedFirst
+                && replacedFirst.Scope.GetResolvedValue() is G.FirstCardCycled or G.FirstAbilityEachTurn { Turns: G.FirstDrawTurns.EachOfYourTurns })
+                return new StaticAbility(new AlternativeCostOffer(first),
+                    While: replacedFirst.Scope.GetResolvedValue() is G.FirstAbilityEachTurn ? new ItsPhase(new PhaseRef("Turn", Whose: new PlayerSelector(PlayerKind.You))) : null);
             if (g.Once is not { } once || alternative is not AlternativeCost { Spells: not null } granted)
                 return alternative;
             if (once == G.OncePerTurnWindow.EachOfYourTurns)

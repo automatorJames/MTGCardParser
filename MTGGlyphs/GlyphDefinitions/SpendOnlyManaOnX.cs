@@ -7,5 +7,5 @@ public class SpendOnlyManaOnX : Glyph
 {
     public override Nib[] Nibs => ["spend only", Prop(Color), "mana on x"];
 
-    public OneOf<ManaColor?, Colorfulness?> Color { get; set; }
+    public OneOf<ManyOf<ManaColor>, ManaColor?, Colorfulness?> Color { get; set; }
 }

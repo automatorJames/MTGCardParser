@@ -10,5 +10,5 @@ public class ReplacedKeywordCost : Glyph
 
     public Keyword Keyword { get; set; }
     [Optional]
-    public OneOf<PermanentsYouControlScope, FirstAbilityEachTurn> Scope { get; set; }
+    public OneOf<PermanentsYouControlScope, FirstAbilityEachTurn, FirstCardCycled> Scope { get; set; }
 }

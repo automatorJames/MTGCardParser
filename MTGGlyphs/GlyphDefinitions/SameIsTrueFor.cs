@@ -7,5 +7,5 @@ public class SameIsTrueFor : Glyph
 {
     public override Nib[] Nibs => ["the same is true for", Prop(Extended)];
 
-    public OneOf<ManyOf<Keyword>, SpellsAndCardsOffBattlefield> Extended { get; set; }
+    public OneOf<ManyOf<Keyword>, SpellsAndCardsOffBattlefield, AllSpellsAndCardsElsewhere, CardsOffBattlefield> Extended { get; set; }
 }

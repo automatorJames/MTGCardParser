@@ -117,7 +117,9 @@ public sealed partial class Lowerer
 
         Rule<G.KeywordWithCost>((g, ctx) =>
             new KeywordInstance(g.Keyword.ToString(), Cost: new PayMana(g.Cost.Items.Select(SymbolText).ToList()),
-                Parameter: g.AndOr is not null ? ctx.TextOf(g.AndOr) : g.Keyword == G.Keyword.Typecycling ? CycledType(ctx.TextOf(g)) : null));
+                Parameter: g.AndOr is not null ? ctx.TextOf(g.AndOr) : g.Keyword == G.Keyword.Typecycling ? CycledType(ctx.TextOf(g))
+                    // "Splice onto instant or sorcery {2}{u}"; onto arcane, where nothing else is said.
+                    : g.Keyword == G.Keyword.Splice && ctx.TextOf(g)?.Contains("instant or sorcery", StringComparison.OrdinalIgnoreCase) == true ? "instant or sorcery" : null));
 
         Rule<G.Protection>((g, ctx) =>
             // ("From the last chosen color" is from the chosen color: a later choice takes the earlier one's place.)

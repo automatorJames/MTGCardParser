@@ -1,4 +1,4 @@
-namespace MTGRulesIR.Lowering;
+﻿namespace MTGRulesIR.Lowering;
 
 /// <summary>
 /// The tenth round: amounts of mana, either-or imperatives, prototype, total characteristics, prevention from a
@@ -120,6 +120,12 @@ public sealed partial class Lowerer
                         ? cards with { Qualifiers = [.. cards.Qualifiers ?? [], Q(Distinction.NotOnTheBattlefield)] }
                         : null),
                 ])),
+                // "Land cards you own that aren't on the battlefield."
+                G.CardsOffBattlefield cards => new SameIsTrueFor(Objects: Elsewhere(FilterOf(ctx, qualifiers: cards.CardQualifiers)) is var filter
+                    ? new ObjectSelector(Quantifier.All, filter with { Controller = new Controlled(new PlayerSelector(PlayerKind.You), "Own") }) : null),
+                // "All cards that aren't on the battlefield and all spells."
+                G.AllSpellsAndCardsElsewhere => new SameIsTrueFor(Objects: new Union(
+                    [new ObjectSelector(Quantifier.All, Elsewhere(new ObjectFilter())), new ObjectSelector(Quantifier.All, new ObjectFilter([Kind("spell")]))])),
                 _ => new SameIsTrueFor(KeywordsOf(g.Extended, ctx, [])),
             });
         Rule<G.BecomesAura>((g, ctx) =>
@@ -362,4 +368,7 @@ public sealed partial class Lowerer
             _ => new OpaquePredicate(ctx.TextOf(which), nameof(G.PlayerRelative)),
         };
     }
+
+    /// <summary>Cards of a kind anywhere but on the battlefield.</summary>
+    static ObjectFilter Elsewhere(ObjectFilter filter) => filter with { Kinds = [Kind("card")], Qualifiers = [.. filter.Qualifiers ?? [], Q(Distinction.NotOnTheBattlefield)] };
 }
