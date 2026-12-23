@@ -1450,4 +1450,132 @@ public sealed class ValidatorFindingsTests
         Assert.Equal((Zone.Hand, Zone.Battlefield), (game.State.Object(boomerang).Zone, game.State.Object(bear).Zone));
         Assert.Equal(boomerang, Assert.Single(game.Log.OfType<DamageDealt>()).Source);
     }
+
+    /// <summary>Says no the first time, then yes; keeps what it was asked.</summary>
+    sealed class NoThenYes : IDecisionMaker
+    {
+        readonly Eager _else = new();
+        public readonly List<string> Asked = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is not YesNo asked) return _else.Decide(state, decision);
+            Asked.Add(asked.Prompt);
+            return new DecisionResponse(Yes: Asked.Count > 1);
+        }
+    }
+
+    /// <summary>"You may gain that much life. Do this only once each turn": declined at first, it is offered again until it has been done.</summary>
+    [Fact]
+    public void Declining_leaves_it_open_for_later_in_the_turn()
+    {
+        var maker = new NoThenYes();
+        var game = Start(maker);
+        Mark(game, "Earth Kingdom General", P0);
+        Settle(game);
+        maker.Asked.Clear();
+        var bear = Put(game, Bear, P0);
+        foreach (var _ in new int[3])
+        {
+            game.Emit(new CountersChanged(bear, "+1/+1", 1, P0));
+            Settle(game);
+        }
+        Assert.Equal((2, 21), (maker.Asked.Count, Life(game, P0)));
+    }
+
+    /// <summary>"You may discard a card. If you do, draw a card. Do this only once each turn".</summary>
+    [Fact]
+    public void Declining_a_discard_leaves_it_open_too()
+    {
+        var maker = new NoThenYes();
+        var game = Start(maker);
+        Mark(game, "Irreverent Gremlin", P0);
+        Settle(game);
+        maker.Asked.Clear();
+        foreach (var _ in new int[2]) Put(game, Bear, P0, Zone.Hand);
+        foreach (var _ in new int[3]) { Put(game, Bear, P0); Settle(game); }
+        Assert.Equal((2, 1), (maker.Asked.Count, game.Log.OfType<Drew>().Count()));
+    }
+
+    /// <summary>"If there are three or more collection counters on it, sacrifice it. If you do, draw a card, then you may put a plains card …".</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Sacrificed_under_a_condition_is_done(bool yes)
+    {
+        var game = Start(new Eager(yes));
+        Top(game, Cards.Basic("Plains"), P0);
+        Top(game, Bear, P0);
+        var levy = Mark(game, "Charitable Levy", P0);
+        game.Emit(new CountersChanged(levy, "collection", 2));
+        FreeCast(game, Put(game, Named("Overpowering Attack"), P0, Zone.Hand));
+        Assert.Equal((Zone.Graveyard, 1, yes ? 1 : 0), (In(game, levy), Hand(game), On(game, P0, x => x.Card.Name == "Plains")));
+    }
+
+    /// <summary>"If it has six or more quest counters on it, sacrifice it. If you do, put a dragon card from your hand onto the battlefield".</summary>
+    [Fact]
+    public void Sacrificed_under_a_condition_brings_the_dragon()
+    {
+        var game = Start();
+        var dragon = Put(game, Creature("Drake", 5, 5, "Dragon"), P0, Zone.Hand);
+        var quest = Mark(game, "Last Light of Durin's Day", P0);
+        game.Emit(new CountersChanged(quest, "quest", 5));
+        Put(game, Cards.Basic("Mountain"), P0);
+        Settle(game);
+        Assert.Equal((Zone.Graveyard, Zone.Battlefield), (In(game, quest), In(game, dragon)));
+    }
+
+    /// <summary>"If …, sacrifice this saga. If you do, create a dragon token".</summary>
+    [Fact]
+    public void A_saga_sacrificed_under_a_condition_makes_its_dragon()
+    {
+        var game = Start();
+        foreach (var i in new int[3]) Put(game, Rock("Gold", 0, "Artifact") with { Subtypes = ["Treasure"] }, P0);
+        var saga = Mark(game, "The Misty Mountains Cold", P0);
+        Settle(game);
+        if (Tokens(game, 0).Count == 0) { game.Emit(new CountersChanged(saga, "lore", 1)); Settle(game); }
+        Assert.Equal((Zone.Graveyard, 1), (In(game, saga), Tokens(game, 0).Count(x => Is(game, x.Id, "Dragon"))));
+    }
+
+    /// <summary>"If it's an artifact card, exile it. If you do, create a token that's a copy of it".</summary>
+    [Fact]
+    public void Exiled_under_a_condition_is_done()
+    {
+        var game = Start();
+        var leo = Mark(game, "Leonardo da Vinci", P0);
+        var rock = Top(game, Rock("Relic", 1, "Artifact"), P0);
+        Mana(game, (Color.Blue, 3));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Single(x => x.Source == leo && x.Text.Contains("discard")), P0);
+        Settle(game);
+        Assert.Equal((Zone.Exile, "Relic"), (In(game, rock), string.Join(",", Tokens(game, 0).Select(x => x.Card.Name))));
+    }
+
+    /// <summary>"You may return target creature to its owner's hand if its power is less than this creature's power".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_if_about_the_target_waits_for_it(bool small)
+    {
+        var game = Start();
+        var foe = Put(game, Creature("Foe", small ? 1 : 9, 9), P1);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        Attack(game, Mark(game, "Sage-Eye Avengers", P0));
+        Assert.Equal(small ? Zone.Hand : Zone.Battlefield, In(game, foe));
+    }
+
+    /// <summary>"You may tap target creature", "you may destroy target creature if it's tapped".</summary>
+    [Theory]
+    [InlineData("{W}")]
+    [InlineData("{B}")]
+    public void An_if_about_the_target_is_not_the_triggers(string cost)
+    {
+        var game = Start();
+        var liege = Mark(game, "Deathbringer Liege", P0);
+        var foe = Put(game, Creature("Foe", 2, 9), P1);
+        if (cost == "{B}") game.Emit(new Tapped(foe));
+        var dark = Put(game, Creature("Dark", 2, 2) with { ManaCost = ManaCost.Parse(cost), Colors = [cost == "{W}" ? Color.White : Color.Black] }, P0, Zone.Hand);
+        FreeCast(game, dark);
+        Assert.Equal((3, true, cost == "{W}", cost == "{W}" ? Zone.Battlefield : Zone.Graveyard), (Power(game, dark), game.Log.OfType<Triggered>().Any(), In(game, foe) == Zone.Battlefield && game.State.Object(foe).Tapped, In(game, foe)));
+    }
 }

@@ -69,7 +69,7 @@ public enum SpecialAmount { Those, ThatMuch, TimesKicked, TheDifference }
 public enum CounterPrefixWord { Nth }
 
 /// <summary>When an activated ability may be activated.</summary>
-public enum TimingKind { SorcerySpeed, InstantSpeed, OnceEachTurn, Once, During, Before, If, AnyPlayer, TimesEachTurn }
+public enum TimingKind { SorcerySpeed, InstantSpeed, OnceEachTurn, Once, During, Before, If, AnyPlayer, TimesEachTurn, DoneOnceEachTurn }
 
 /// <summary>Events of an object the lowering names beyond the grammar's permanent events: being cast, becoming a target.</summary>
 /// <summary>"PutThere" is a card arriving in the zone it is in now ("cards in your graveyard that were put there this turn").</summary>

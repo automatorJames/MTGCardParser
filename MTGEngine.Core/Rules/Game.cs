@@ -161,10 +161,17 @@ public sealed partial class Game
     static Condition InterveningIf(Effect effect) =>
         effect switch
         {
-            Conditional { Else: null, If: var condition } => condition,
-            Sequence { Steps: [Conditional { Else: null, If: var condition }, ..] steps } when steps.Skip(1).All(HangsOnTheStepBefore) => condition,
+            Conditional { Else: null, If: var condition, Then: var then } when !AsksAboutTarget(condition, then) => condition,
+            Sequence { Steps: [Conditional { Else: null, If: var condition, Then: var then }, ..] steps } when !AsksAboutTarget(condition, then) && steps.Skip(1).All(HangsOnTheStepBefore) => condition,
             _ => null,
         };
+
+    /// <summary>"You may return target creature to its owner's hand if its power is less than this creature's power" (Sage-Eye Avengers): of the target, so there's nothing to ask before one is chosen.</summary>
+    static bool AsksAboutTarget(Condition condition, Effect then)
+    {
+        var targets = MTGRulesIR.Lowering.NodeWalker.Nodes(then).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Binding: not null }).Select(x => x.Binding).ToHashSet();
+        return targets.Count > 0 && MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Reference>().Any(x => x.Binding is { } named && targets.Contains(named));
+    }
 
     /// <summary>
     /// A step that does nothing unless the one before did: "if you do, …", or "you may play that card" (what it exiled, "those").
@@ -4033,6 +4040,27 @@ public sealed partial class Game
     }
 
     /// <summary>The stack item being resolved, whose spell leaves the stack as part of resolving; -1 between resolutions.</summary>
+    /// <summary>Under which note a permanent keeps when an ability of it was last done, and by which triggering ("do this only once each turn").</summary>
+    static string DoneOnceNote(int ability) => $"DoneOnce:{ability}";
+
+    internal static bool DoneThisTurn(GameState state, GameObject source, int ability) =>
+        source.Chosen(DoneOnceNote(ability))?.StartsWith($"{state.Turn}:", StringComparison.Ordinal) == true;
+
+    /// <summary>The source and place of the ability now resolving, where that is one to be done only once each turn.</summary>
+    (GameObject Source, int Ability)? OnceBeingDone =>
+        State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Kind: StackKind.Triggered, DelayedId: null, AbilityIndex: >= 0 and var index, Source: { } from, SourceZoneChanges: var zoneChanges }
+        && State.Object(from) is { } source && source.ZoneChangeCount == zoneChanges
+        && Characteristics.AbilitiesOf(State, source).ElementAtOrDefault(index + 1) is ActivationLimits { Timings: [{ Kind: nameof(TimingKind.DoneOnceEachTurn) }] } ? (source, index) : null;
+
+    /// <summary>"Do this only once each turn": whether another triggering of the ability now resolving was taken up this turn.</summary>
+    internal bool AlreadyDoneThisTurn => OnceBeingDone is { } once && DoneThisTurn(State, once.Source, once.Ability) && once.Source.Chosen(DoneOnceNote(once.Ability)) != $"{State.Turn}:{_resolvingItem}";
+
+    internal void NoteDoneThisTurn()
+    {
+        if (OnceBeingDone is { } once && !DoneThisTurn(State, once.Source, once.Ability))
+            Emit(new ChoiceRecorded(once.Source.Id, DoneOnceNote(once.Ability), $"{State.Turn}:{_resolvingItem}"));
+    }
+
     int _resolvingItem = -1;
     internal int ResolvingItem => _resolvingItem;
 

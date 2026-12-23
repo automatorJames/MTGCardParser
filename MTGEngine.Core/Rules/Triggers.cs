@@ -191,6 +191,9 @@ public static class Triggers
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
                     && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
+                // "Do this only once each turn": done already, there is nothing left to trigger for.
+                if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits { Timings: [{ Kind: nameof(TimingKind.DoneOnceEachTurn) }] } && Game.DoneThisTurn(after, source, index))
+                    continue;
                 // "This ability triggers only twice each turn" (Nadu, Winged Wisdom).
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits several
                     && several.Timings.FirstOrDefault(t => t.Kind == nameof(TimingKind.TimesEachTurn))?.Times is Fixed { Value: var most }

@@ -174,8 +174,16 @@ public static class Interpreter
                 return Execute(step, ctx);
             // "If you have no cards in hand, you may sacrifice it. If you do, …": not done unless something within is.
             case Conditional or Sequence:
+            {
                 game.LastOptionalTaken = false;
-                return Execute(step, ctx);
+                var logged = game.Log.Count;
+                ctx = Execute(step, ctx);
+                // "If there are three or more collection counters on it, sacrifice it. If you do, draw a card" (Charitable Levy): no
+                // choice within to say so, it was done if anything was.
+                if (inner is Conditional { Then: { } then } && !MTGRulesIR.Lowering.NodeWalker.Nodes(then, x => x is not Ability).Any(x => x is Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or BidLife or SecretNumbers))
+                    game.LastOptionalTaken = game.Log.Skip(logged).Any(x => x is not (EffectSkipped or MTGEngine.Core.ChoiceMade or ChoiceRecorded));
+                return ctx;
+            }
         }
         var before = game.Log.Count;
         var exileWanted = inner is Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: { } exileCount, UpTo: false } }
@@ -559,6 +567,11 @@ public static class Interpreter
                 return ctx with { X = chosen, LastAmount = chosen };
             }
 
+            case Optional when game.AlreadyDoneThisTurn:
+                game.LastOptionalTaken = false;
+                game.LastOptionalTaker = null;
+                return ctx;
+
             case Optional optional:
             {
                 // "At the beginning of each player's upkeep, that player may …": with no chooser named, the player the trigger is about.
@@ -691,6 +704,8 @@ public static class Interpreter
                 // (A note that no counter was removed is nothing done: "you may remove a counter from it. If you do" with none there.)
                 game.LastOptionalTaken = game.Log.Skip(before).Any(x => x is not ChoiceRecorded { Kind: Game.CountersRemoved, Value: "0" }) || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
                 game.LastOptionalTaker = taker;
+                if (game.LastOptionalTaken)
+                    game.NoteDoneThisTurn();
                 return ctx;
             }
 
