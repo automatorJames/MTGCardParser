@@ -439,6 +439,8 @@ public static class Filters
             "CardType" when qualifier.Quality == nameof(ObjectKind.Permanent) => traits.Types.Overlaps(_permanentTypes),
             "CardType" => traits.Types.Contains(qualifier.Quality),
             "CreatureType" => traits.IsOfNamedType(qualifier.Quality),
+            // "A card that has an adventure", whichever half of it is looked at.
+            "PermanentSubtype" when qualifier.Quality == "Adventure" && obj.Zone != Zone.Stack => obj.Card.Layout == CardLayout.Adventure,
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(qualifier.Quality),
             // A subtype as the card has it, before any effect adds one: "non-equipment" in a static that makes such artifacts equipment, read
             // where the count can't see the static's own effect undone (Bludgeon Brawl's pump).

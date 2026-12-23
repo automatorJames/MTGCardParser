@@ -17,6 +17,9 @@ public class StateOfAffairs : GlyphOneOf
     public SourcesDealtDamage SourcesDealtDamage { get; set; }
     public ThisOrAnotherEntered ThisOrAnotherEntered { get; set; }
     public OwnsCardInExile OwnsCardInExile { get; set; }
+    public UndoneByOpponent UndoneByOpponent { get; set; }
+    public DealtDamageByMany DealtDamageByMany { get; set; }
+    public CardsPutIntoTheirGraveyard CardsPutIntoTheirGraveyard { get; set; }
     public HandSizeEither HandSizeEither { get; set; }
     public HeldSinceYourTurnBegan HeldSinceYourTurnBegan { get; set; }
     public CardsRemainExiled CardsRemainExiled { get; set; }

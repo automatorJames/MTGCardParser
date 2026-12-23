@@ -41,7 +41,7 @@ public sealed partial class Lowerer
             ? new Happened(new ObjectEvent(another with { Other = false }, [nameof(G.PastPermanentEvent.Entered)], UnderControlOf: _you), g.Turn.ToString())
             : Unread(g, ctx));
         Rule<G.OwnsCardInExile>((g, ctx) => LowerAs<Selector>(g.Card, ctx) is ObjectSelector { Filter: { } card }
-            ? new ThereAre(new ObjectSelector(Quantifier.Any, card with { Controller = new Controlled(_you, "Own"), Zone = new ZoneRef("Exile") }))
+            ? new ThereAre(new ObjectSelector(Quantifier.Any, card with { Controller = new Controlled((PlayerSelector)Player(g.Owner), "Own"), Zone = new ZoneRef("Exile"), With = g.Narrowed is null ? card.With : [.. card.With ?? [], LowerAs<Predicate>(g.Narrowed, ctx)] }))
             : Unread(g, ctx));
         Rule<G.HandSizeEither>((g, ctx) => new Or([.. new[] { g.One, g.Other }.Select(size => new HandSize(_you, new Bound(QuantityOf(size), Comparison.Equal), Verb: "Has"))]));
         Rule<G.HeldSinceYourTurnBegan>((g, ctx) => new CountCondition(

@@ -6,5 +6,5 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class ThatHasAnAdventure : Glyph
 {
-    public override Nib[] Nibs => ["that has an adventure"];
+    public override Nib[] Nibs => [Alt("that has an adventure", "that have an adventure")];
 }

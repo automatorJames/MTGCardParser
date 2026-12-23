@@ -22,5 +22,8 @@ public enum ManaChoice
     CommanderColorIdentity,
 
     [RegexPattern("any of the exiled card's colors")]
-    ExiledCardsColors
+    ExiledCardsColors,
+
+    [RegexPattern("any of this creature's colors")]
+    ItsColors
 }
