@@ -23,6 +23,13 @@ public enum WhichPlayer
     [RegexPattern("the active player")]
     ActivePlayer,
 
+    // "For each player, choose friend or foe. Each friend …. Each foe …" (FriendsAndFoes).
+    [RegexPattern("each friend")]
+    EachFriend,
+
+    [RegexPattern("each foe")]
+    EachFoe,
+
     [RegexPattern("each other player")]
     EachOtherPlayer,
 

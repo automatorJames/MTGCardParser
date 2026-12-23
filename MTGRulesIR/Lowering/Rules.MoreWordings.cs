@@ -6,6 +6,7 @@ public sealed partial class Lowerer
     void RegisterMoreWordings()
     {
         Rule<G.OtherSpellsCast>((g, ctx) => OtherThanThis((ObjectSelector)Lower(g.Spells, ctx)));
+        Rule<G.ChooseFriendOrFoe>((g, ctx) => new OpaqueEffect(ctx.TextOf(g), FriendsAndFoes.Mark));
         Rule<G.AnyPermanentOrPlayer>((g, ctx) => new Union([new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("Permanent")])), new PlayerSelector(PlayerKind.AnyPlayer)], Connective.Or));
         Rule<G.NewTargetMustBe>((g, ctx) => NewTargetIs(LowerAs<Selector>(g.Target, ctx)));
         Rule<G.CopyAimedAt>((g, ctx) => new ChangeTargets(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("TheCopy", "RetargetedObject")])), LowerAs<Selector>(g.Target, ctx)));

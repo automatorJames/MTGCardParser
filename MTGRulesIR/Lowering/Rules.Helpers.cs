@@ -39,6 +39,7 @@ public sealed partial class Lowerer
             G.WhichPlayer.You => PlayerKind.You,
             G.WhichPlayer.YourOpponents => PlayerKind.YourOpponents,
             G.WhichPlayer.EachOpponent or G.WhichPlayer.EachOfThatPlayersOpponents => PlayerKind.EachOpponent,
+            G.WhichPlayer.EachFriend or G.WhichPlayer.EachFoe => PlayerKind.EachPlayer,
             G.WhichPlayer.EachOtherPlayer => PlayerKind.EachOtherPlayer,
             G.WhichPlayer.EachPlayer => PlayerKind.EachPlayer,
             G.WhichPlayer.OpponentOfYourChoice => PlayerKind.Chosen,
@@ -53,7 +54,7 @@ public sealed partial class Lowerer
             // "The player to your right": the game is always two-player, so the one opponent.
             G.WhichPlayer.PlayerBesideYou => PlayerKind.EachOpponent,
             _ => PlayerKind.AnyPlayer,
-        });
+        }, Binding: player is G.WhichPlayer.EachFriend ? FriendsAndFoes.Friend : player is G.WhichPlayer.EachFoe ? FriendsAndFoes.Foe : null);
 
     /// <summary>A possessive word as the player it names. "its owner's" and "its controller's" refer to an object the possessive alone can't bind, so they carry an unbound reference.</summary>
     static Selector PlayerOf(G.Whose whose)

@@ -426,6 +426,8 @@ public sealed class CorpusLowering
         abilities = UnderTheSameIf.Restore(abilities, merge: fromReminders.Count == 0);
         // "Each opponent attacking that player does the same" (DoTheSame). "… as it resolves. If you do, …" (AsItResolves).
         abilities = AsItResolves.Restore(DoTheSame.Restore(abilities));
+        // "For each player, choose friend or foe. Each friend …. Each foe …" (FriendsAndFoes).
+        abilities = FriendsAndFoes.Restore(abilities);
         // "The new target must be a player" (NewTargets).
         if (fromReminders.Count == 0)
             abilities = NewTargets.Restore(abilities);
