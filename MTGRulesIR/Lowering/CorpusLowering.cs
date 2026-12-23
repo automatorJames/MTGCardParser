@@ -309,6 +309,8 @@ public sealed class CorpusLowering
         abilities = KeywordCosts.Restore(abilities);
         // "X can't be greater than the amount of life you gained this turn": the payment's (BoundedPayment).
         abilities = BoundedPayment.Restore(abilities);
+        // "… equal to the difference": between what the condition compares (Differences).
+        abilities = Differences.Restore(abilities);
         // "An emblem with '…, it gains haste until end of turn and you draw two cards'": the emblem's to do (QuotedSteps). Before the
         // sentences after it, which would come first in the ability otherwise ("draw a card, then discard a card. That player loses …").
         abilities = SelfReferenceRepair.GrantedTail(QuotedSteps.Restore(abilities, line.SourceText.FormattedText), line.SourceText.FormattedText);
@@ -456,9 +458,14 @@ public sealed class CorpusLowering
         var opaque = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();
         var open = ownAbilities.SelectMany(OpenSlots.In).ToList();
         // The card called by its short name, where the line isn't read with it (OwnName).
-        if (!reworded && !byHand && opaque.Count + open.Count > 0 && OwnName.AsThis(document as MTGGlyphs.Data.Card, line.SourceText.FormattedText) is { } inOtherWords
-            && LowerReworded(document, types, line, inOtherWords) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } byName)
-            return byName;
+        // And then in the order the grammar reads (OtherWords).
+        if (!reworded && !byHand && opaque.Count + open.Count > 0)
+        {
+            var asThis = OwnName.AsThis(document as MTGGlyphs.Data.Card, line.SourceText.FormattedText);
+            foreach (var inOtherWords in OtherWords.Of(asThis ?? line.SourceText.FormattedText).Prepend(asThis))
+                if (inOtherWords is not null && LowerReworded(document, types, line, inOtherWords) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } again)
+                    return again;
+        }
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).
         var marked = fromReminders.Count > 0 || line.SourceText.FormattedText?.Contains('(') == true ? fromReminders : null;
         return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, abilities, opaque, open, marked), new LineOrigins(ctx.Origins, ctx.UnboundReferences));

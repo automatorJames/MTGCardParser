@@ -461,6 +461,9 @@ public static class KeywordActions
                     }
                     foreach (var id in exiled.OrderBy(_ => game.Rng.Next()).ToList())
                         game.MoveToZone(id, Zone.Library, position: int.MaxValue);
+                    // "If the discovered card's mana value is less than 10": the one it ended on, cast or in your hand.
+                    if (keyword.Keyword == "Discover" && found is { } ended)
+                        ctx = ctx with { Last = [TargetRef.Of(ended)], Affected = [TargetRef.Of(ended)] };
                     break;
                 }
                 // Manifest: the top card of your library (or what's named) onto the battlefield face down as a 2/2 creature.

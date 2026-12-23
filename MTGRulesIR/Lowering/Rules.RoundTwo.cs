@@ -420,7 +420,9 @@ public sealed partial class Lowerer
         });
         Rule<G.AllCardsFromZone>((g, ctx) => new ObjectSelector(Quantifier.All, CardFilter(g.Card, ctx, g.Qualifiers)));
         Rule<G.HandledObject>((g, ctx) =>
-            new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: g.CardType is { } type ? [Kind(type)] : [Kind("card")], Qualifiers: [Q(g.How)])));
+            // ("The discovered card" may be a spell by now.)
+            g.How == G.ThisWayAction.Discovered ? new ObjectSelector(Quantifier.Those, new ObjectFilter())
+                : new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: g.CardType is { } type ? [Kind(type)] : [Kind("card")], Qualifiers: [Q(g.How)])));
         Rule<G.OneOfThem>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(With: [new Related(Relation.Among, LowerAs<Selector>(g.Group, ctx))]), Count: new Fixed(1)));
         Rule<G.ObjectsAffectedThisWay>((g, ctx) =>
         {

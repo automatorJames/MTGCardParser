@@ -31,4 +31,10 @@ public class StateOfThings : GlyphOneOf
     public ControlledAsCast ControlledAsCast { get; set; }
 
     public ControlsBothNamed ControlsBothNamed { get; set; }
+
+    public AmountBeyondAnother AmountBeyondAnother { get; set; }
+
+    public HadMoreThan HadMoreThan { get; set; }
+
+    public FewerDoneThisWay FewerDoneThisWay { get; set; }
 }

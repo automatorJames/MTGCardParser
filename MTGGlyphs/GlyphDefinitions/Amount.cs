@@ -26,6 +26,10 @@ public class Amount : GlyphOneOf
     public LifeChangedAmount LifeChanged { get; set; }
     public TotalLifeLostBy TotalLifeLost { get; set; }
     public DamageDealtThisTurn DamageDealt { get; set; }
+    public LifePaidAsEntered LifePaidAsEntered { get; set; }
+
+    public DifferenceBetween DifferenceBetween { get; set; }
+
     [RegexPattern("the difference")]
     public bool Difference { get; set; }
 }
