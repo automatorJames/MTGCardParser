@@ -1319,6 +1319,9 @@ public static class Interpreter
             case LoseLife lose:
             {
                 var amount = Quantities.Evaluate(lose.Amount, ctx);
+                // "Defending player loses half their life": theirs, though nothing said before is "that player".
+                if (amount is null && Resolver.Players(lose.Player, ctx) is [var single])
+                    amount = Quantities.Evaluate(lose.Amount, ctx with { Acting = single });
                 if (amount is null)
                 {
                     game.Skip(lose.Amount, "amount not evaluable");

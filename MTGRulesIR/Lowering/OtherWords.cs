@@ -58,5 +58,34 @@ public static class OtherWords
         var first = Regex.Replace(said, Start + @"(?!if |as long as |when|activate|cast this|at the|you may cast)([^.""():]+?) if ((?![^.""()]*\b(?:it|its|it's|that|those|them|they|he|she|his|her|able)\b)[^.""():]+)(?=[.])", "if $2, $1", RegexOptions.IgnoreCase);
         if (tried.Add(first))
             yield return first;
+        var plainer = Plainer(said);
+        if (tried.Add(plainer))
+            yield return plainer;
+    }
+
+    const string Keyword = @"(?:flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance)";
+
+    /// <summary>What is said in a roundabout way, said the way most cards do.</summary>
+    static string Plainer(string said)
+    {
+        string Say(string what, string with) => Regex.Replace(said, what, with, RegexOptions.IgnoreCase);
+        // "Put a charm counter on this artifact or remove one from it".
+        said = Say(@"\b(put an? (\S+) counter on [^.,""]+? or remove )one (?=from\b)", "$1a $2 counter ");
+        // "Choose first strike, vigilance, or lifelink. creatures you control gain that ability": gain your choice of them.
+        said = Say(Start + $@"choose ({Keyword}(?:, {Keyword})*,? or {Keyword})\. ([^.""]+?) (gains?) (?:that|the chosen) ability\b", "$2 $3 your choice of $1");
+        // "Create your choice of a food token or a treasure token".
+        said = Say(@"\bcreate your choice of (?=an? )", "create ");
+        // "Put a flying, lifelink, or +1/+1 counter on it".
+        said = Say(@"\bput an? ((?:[\w+/ ]+, )+or [\w+/]+) counter on\b", "put your choice of a $1 counter on");
+        // "Return all creature cards that were put into your graveyard from the battlefield this turn".
+        said = Say(@"\b(all|each|any number of) ([^.,""]*?\bcards?) (?:that were |that was )?put into your graveyard from the battlefield this turn", "$1 $2 in your graveyard that were put there from the battlefield this turn");
+        // "Cast any number of cards exiled with this creature without paying their mana costs".
+        said = Say(@"(?<!you may )\bcast any number of cards exiled with ([^.""]+?) without paying", "you may cast any number of spells from among cards exiled with $1 without paying");
+        // "Target land without a blaze counter on it".
+        said = Say(@"\b(?:without|that doesn't have) an? (\S+) counter on (it|them)\b", "with no $1 counters on $2");
+        said = Say(@"\bthe player whose turn it is\b(?![^()]*\))", "the active player");
+        // "(for example, you may change …)" only explains, and isn't always in parentheses the grammar leaves out.
+        said = Say(@" ?\(for example, [^()]*\)", "");
+        return said;
     }
 }

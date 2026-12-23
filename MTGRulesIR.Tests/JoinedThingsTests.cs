@@ -1,0 +1,61 @@
+namespace MTGRulesIR.Tests;
+
+/// <summary>Sentences that say two things of one, read with each and joined where the two readings differ.</summary>
+[Collection(nameof(GrammarCollection))]
+public sealed class JoinedThingsTests(GrammarFixture fixture)
+{
+    static T Only<T>(IrNode node) where T : IrNode => Assert.Single(MTGRulesIR.Lowering.NodeWalker.Nodes(node).OfType<T>());
+
+    [Theory]
+    [InlineData("{1}, discard a land card or shrine card: draw a card.", "Land", "Shrine")]
+    [InlineData("{1}, discard a mountain card or a red card: draw a card.", "Mountain", "Red")]
+    public void One_group_with_either_quality(string text, string one, string other)
+    {
+        var choice = Only<QualifierChoice>(fixture.LowerAbility(text, "Artifact"));
+        Assert.Equal((one, other, Connective.Or), (choice.Options[0].Quality, choice.Options[1].Quality, choice.Conjunction));
+    }
+
+    /// <summary>What stands before the first isn't left standing before the second: "white creatures", not "green white creatures".</summary>
+    [Fact]
+    public void Two_groups()
+    {
+        var both = Only<Union>(fixture.LowerAbility("green creatures and white creatures have protection from gorgons.", "Creature"));
+        Assert.Equal(["Green", "White"], both.Members.Select(x => Assert.Single(Assert.IsType<ObjectSelector>(x).Filter.Qualifiers).Quality));
+    }
+
+    /// <summary>Both spells, though "a creature or an artifact" would be one of a group.</summary>
+    [Fact]
+    public void Both_conditions() =>
+        Assert.Equal(2, Only<And>(fixture.LowerAbility("if you've cast a spell named peer through depths and a spell named reach through mists this turn, draw a card.", "Instant")).Conditions.Count);
+
+    [Fact]
+    public void Neither_of_two_things_happened() =>
+        Assert.Equal(2, Only<Or>(Only<Not>(fixture.LowerAbility("this creature can't be the target of spells unless it attacked or blocked this turn.", "Creature"))).Conditions.Count);
+
+    /// <summary>Each amount keeps its own condition.</summary>
+    [Fact]
+    public void Two_amounts_with_a_condition_each() =>
+        Assert.Equal(2, Only<Sequence>(fixture.LowerAbility("this spell costs {1} less to cast if you control an artifact and {1} less to cast if you control an enchantment.", "Sorcery")).Steps.OfType<CostModification>().Count());
+
+    [Theory]
+    [InlineData("{this} deals 2 damage to each attacking creature or {this} deals 2 damage to each blocking creature.")]
+    [InlineData("you may discard a card or sacrifice a land.")]
+    public void One_thing_done_or_the_other(string text) => Assert.Equal(2, Only<ChoiceOf>(fixture.LowerAbility(text, "Sorcery")).Options.Count);
+
+    /// <summary>"X … and/or cards from their hand" are X in all, which two groups of X aren't: the line isn't read.</summary>
+    [Fact]
+    public void So_many_of_two_groups_together() =>
+        Assert.NotEmpty(MTGRulesIR.Lowering.OpaqueNodes.In(fixture.LowerAbility("each player exiles two permanents they control and/or cards from their hand.", "Sorcery")));
+
+    [Theory]
+    [InlineData("destroy each creature without a hunger counter on it.")]
+    [InlineData("destroy each creature with no hunger counters on it.")]
+    public void Without_a_counter(string text) =>
+        Assert.Equal(("hunger", new Fixed(0)), (Only<WithCounters>(fixture.LowerAbility(text, "Sorcery")).Counters.Kind, Only<WithCounters>(fixture.LowerAbility(text, "Sorcery")).Counters.Count));
+
+    /// <summary>"Choose A or B. Creatures you control gain that ability" is to gain one's choice of them.</summary>
+    [Fact]
+    public void The_chosen_ability() =>
+        Assert.Equal(fixture.LowerAbility("creatures you control gain your choice of first strike, vigilance, or lifelink until end of turn.", "Sorcery").ToString(),
+            fixture.LowerAbility("choose first strike, vigilance, or lifelink. creatures you control gain that ability until end of turn.", "Sorcery").ToString());
+}
