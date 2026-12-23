@@ -210,8 +210,18 @@ specialist only where it beats the shared model with the same deck.
 
 Storm already needs this: its kill is beyond the search's one-turn horizon.
 
+**Good games are the scarce thing, not games.** No public collection of human constructed games has every decision (the notes at the end of
+`BOT-MODEL.md` say what there is). So the teacher is search: a move found by thinking longer is better than the player's first idea, the
+model learns it, and a better model makes the search better. Human draft data (17Lands) helps with what a winning board looks like, with
+mulligans, attacks and blocks, and with guessing a hand; it is a head start and a check, not the teacher.
+
+**Guess the kind of card in the opponent's hand, not the card:** cheap removal, a counterspell, a trick, a sweeper, nothing, from their
+colors, the mana they leave open and what they've shown. The IR says which card is which kind. Exact cards matter against combo decks and
+known lists.
+
 **Steps, each with a gate:**
-1. Measure how many games an hour the engine can play. This decides what is feasible.
+1. Measure how many games an hour the engine can play, and whether the search bot with ten times the thinking time clearly beats itself at
+   the usual speed. If it doesn't, there is no teacher yet and the search comes first. No GPU needed.
 2. Copy the search bot on a few decks. Gate: about as strong, far less computation.
 3. Put the network inside the search. Gate: beats the search bot at equal time.
 4. Self-play against a league of older versions. Gate: keeps gaining, with no deck collapsing.
@@ -220,7 +230,18 @@ Storm already needs this: its kill is beyond the search's one-turn horizon.
 **Tuning the opponent:** strength from search time and how often it picks a lesser move; style from the specialist. It never
 sees hidden cards.
 
-**Hardware:** this machine has an RTX 4080 with 16 GB, which suits the 5–20M-parameter model in `BOT-MODEL.md`.
+**Hardware:** three machines. One GPU is enough to train a 5–20M-parameter model; playing the games is CPU work and there are 40 cores in
+all, so games are the likely limit. That speaks for one base and few specialists: each model trained from nothing would need its own games.
+
+| Machine | GPU | CPU cores |
+|---|---|---|
+| This one | RTX 4080, 16 GB | 24 |
+| OMEN | RTX 3090 | 8 |
+| FROST | RTX 5090 | 8 |
+
+**Open:** which decks to start with (proposed: 8 to 12 varied ones, two of them combo), and how many models. The user leans to whatever
+plays best, specialists or LoRA-like layers for archetypes, combos or decks included; the goal is better than most skilled humans. The
+first test: a specialist for one combo deck and one aggressive deck against the base playing the same decks.
 
 ## Decisions
 
@@ -228,3 +249,6 @@ sees hidden cards.
   keyed by `oracle_id`. Premodern is the likely first deck set for phase 5, the details left for later.
 - 2026-12-22: a frozen order file is a stop-gap only; the glyph source must come to decide the order by itself. Card-specific IR is
   written in the glyph class, as a rewording or as typed C#. The overrides are worked gap by gap in a loop, after phases 0 and 1.
+- 2026-12-23: before anything else, one last round of general rules, then all remaining overrides into the glyph classes, then the glyph order
+  settled for good. Bulk games between bots matter less than agents that look for doubtful readings and play them; a few are enough to
+  check that. What the user most wants after that is phase 5.
