@@ -12,6 +12,7 @@ public class KeywordAbility : GlyphOneOf
 
     public CumulativeUpkeepAction CumulativeUpkeepAction { get; set; }
     public Rampage Rampage { get; set; }
+    public AffinityForGroup AffinityForGroup { get; set; }
     public AffinityFor Affinity { get; set; }
     public GiftKeyword Gift { get; set; }
     public ChampionKeyword Champion { get; set; }

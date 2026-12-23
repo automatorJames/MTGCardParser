@@ -1,9 +1,12 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 namespace MTGRulesIR.Lowering;
 
 /// <summary>Lowers whole documents: each line's top-level glyphs to abilities, classified by the card's types where the glyph alone doesn't say what frame it is.</summary>
 public sealed class CorpusLowering
 {
+    /// <summary>Parentheses that aren't reminder text: "costs {u} (or {1}) less to cast".</summary>
+    static readonly Regex _aside = new(@"\(or |\)(?= [a-z{])", RegexOptions.IgnoreCase);
+
     readonly Lowerer _lowerer;
     readonly LineOverrides _overrides;
 
@@ -533,9 +536,22 @@ public sealed class CorpusLowering
             // And then once for each of the things it is said of (Coordinated).
             // And then in the words of a sentence for each thing said (OneAtATime).
             var plain = asThis ?? line.SourceText.FormattedText;
+            // And at the very last without its reminder text, which only says again what the rules and the line say. (What stands inside a
+            // sentence is no reminder: "costs {u} (or {1}) less to cast". A keyword read as a deed is not what the line means.)
+            List<Ability> WithoutReminder()
+            {
+                if (plain is null || _aside.IsMatch(plain))
+                    return null;
+                var bare = Regex.Replace(plain, @" ?\([^()]*\)", "");
+                if (bare.Length == 0 || bare == plain)
+                    return null;
+                var said = InWords(bare) ?? OneAtATime.In(bare).Select(InWords).FirstOrDefault(x => x is not null);
+                return said?.SelectMany(NodeWalker.Nodes).Any(x => x is EffectLine { Effect: KeywordAction or LetVariable { Effect: KeywordAction } }) == true ? null : said;
+            }
             if ((Quoted.Read(plain, InWords)
                 ?? OneAtATime.In(plain).Select(part => InWords(part) ?? Quoted.Read(part, InWords)).FirstOrDefault(x => x is not null)
-                ?? Coordinated.Read(plain, ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList(), part => InWords(part) ?? Quoted.Read(part, InWords))) is { } together)
+                ?? Coordinated.Read(plain, ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Text).ToList(), part => InWords(part) ?? Quoted.Read(part, InWords))
+                ?? WithoutReminder()) is { } together)
                 return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, TokensOfCards.Costed(together, line.SourceText.FormattedText), [], []), origins);
         }
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).

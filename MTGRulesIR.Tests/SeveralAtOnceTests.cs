@@ -73,4 +73,13 @@ public sealed class SeveralAtOnceTests(GrammarFixture fixture)
         Assert.IsType<PayLife>(Assert.Single(Nodes("spells your opponents cast that target this creature cost an additional 3 life to cast.", "Creature").OfType<AdditionalCost>()).Cost);
         Assert.IsType<ActionCost>(Assert.Single(Nodes("activated abilities of nontoken rebels cost an additional \"sacrifice a land\" to activate.", "Enchantment").OfType<CostModification>()).ExtraCost);
     }
+
+    /// <summary>Reminder text that isn't read doesn't hold back the line, but what stands inside a sentence is no reminder.</summary>
+    [Fact]
+    public void Read_without_its_reminder()
+    {
+        Assert.IsType<PayManaCostOf>(Assert.Single(Nodes("each creature card in your graveyard has scavenge. the scavenge cost is equal to its mana cost. (exile a creature card from your graveyard and pay its mana cost: put a number of +1/+1 counters equal to that card's power on target creature. scavenge only as a sorcery.)", "Creature").OfType<Pump>()).Keywords.Single().Cost);
+        Assert.Equal("artifact creatures", Assert.Single(Nodes("affinity for artifact creatures (this spell costs {1} less to cast for each artifact creature you control.)", "Creature").OfType<KeywordLine>()).Keywords.Single().Parameter);
+        Assert.NotEmpty(Nodes("the first instant or sorcery spell you cast each turn costs {u} (or {1}) less to cast for each land you control with a flood counter on it.", "Creature").OfType<OpaqueAbility>());
+    }
 }
