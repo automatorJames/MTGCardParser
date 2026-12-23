@@ -388,6 +388,104 @@ public sealed class JoinedThingsTests
         Assert.Equal((lost, lost), (before - Life(game, new(player)), game.State.Object(elk).Damage));
     }
 
+    /// <summary>"During your turn, you and this creature have hexproof"; "during your turn, yuna and enchantment creatures you control have trample …".</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void During_your_turn_both(int turn, bool has)
+    {
+        var game = Start();
+        var (breaker, yuna, bear) = (Put(game, "Gruul Spellbreaker"), Put(game, "Yuna, Hope of Spira"), Put(game, Creature("Bear")));
+        game.Emit(new TurnBegan(turn + 2, new(turn)));
+        game.Emit(new StepBegan(Step.Main1, new(turn)));
+        Assert.Equal((has, has, false), (Keywords(game, breaker).Contains("Hexproof"), Keywords(game, yuna).Contains("Lifelink"), Keywords(game, bear).Contains("Lifelink")));
+        var bolt = Put(game, "Lightning Bolt", 1, Zone.Hand);
+        Put(game, Creature("Ox"), 1);
+        _theirs.Wanted.Add(TargetRef.Of(P0));
+        Ready(game, P1);
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == bolt), P1);
+        Settle(game);
+        Assert.Equal(has ? 20 : 17, Life(game, P0));
+    }
+
+    /// <summary>"Whenever another villain and/or artifact you control enters": either, and not itself.</summary>
+    [Theory]
+    [InlineData("Villain", 0, 19)]
+    [InlineData("Bear", 0, 20)]
+    [InlineData("Villain", 1, 20)]
+    public void Another_of_either_kind(string type, int owner, int life)
+    {
+        var game = Start();
+        Put(game, "HYDRA Assault Robot");
+        Settle(game);
+        Assert.Equal(20, Life(game, P1));
+        Put(game, Creature(type), owner);
+        Settle(game);
+        Assert.Equal(life, Life(game, P1));
+    }
+
+    /// <summary>"3 damage divided as you choose among one, two, or three target white and/or blue creatures": not a red one.</summary>
+    [Theory]
+    [InlineData("{W}", "{U}", true)]
+    [InlineData("{R}", "{G}", false)]
+    public void Divided_among_either_kind(string one, string other, bool can)
+    {
+        var game = Start();
+        Put(game, Creature("Bear", one), 1);
+        Put(game, Creature("Ox", other), 1);
+        var spell = Put(game, "Ignite Disorder", 0, Zone.Hand);
+        Assert.Equal(can, CanCast(game, spell));
+        if (!can)
+            return;
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
+        Settle(game);
+        Assert.Equal(3, game.Log.OfType<DamageDealt>().Sum(x => x.Amount));
+        Assert.Equal(2, game.Log.OfType<DamageDealt>().Count());
+    }
+
+    /// <summary>"If this creature is tapped, put a flying, lifelink, or +1/+1 counter on it": one of the three.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void One_counter_of_three(bool tapped, int counters)
+    {
+        var game = Start();
+        var model = Put(game, "Reluctant Role Model");
+        if (tapped)
+            game.Emit(new Tapped(model));
+        game.Emit(new StepBegan(Step.Main2, P0));
+        Settle(game);
+        Assert.Equal(counters, new[] { "flying", "lifelink", "+1/+1" }.Sum(x => game.State.Object(model).CountersOf(x)));
+    }
+
+    /// <summary>"You may put a plains card or a creature card with mana value 3 or less from among the cards milled this way into your hand. if you don't, put a +1/+1 counter": one card, and no counter with it.</summary>
+    [Theory]
+    [InlineData("Plains", null, 1)]
+    [InlineData("Bear", "{2}", 1)]
+    [InlineData("Bear", "{3}{G}", 0)]
+    public void One_of_the_milled_cards(string name, string cost, int hand)
+    {
+        var game = Start();
+        for (var i = 0; i < 3; i++)
+            Put(game, cost is null ? Cards.Named(name) : Creature(name, cost), 0, Zone.Library);
+        var chaplain = Put(game, "Airlift Chaplain");
+        Settle(game);
+        Assert.Equal((hand, 1 - hand), (game.State.Player(P0).Hand.Count, game.State.Object(chaplain).CountersOf("+1/+1")));
+    }
+
+    /// <summary>"Whenever godo attacks for the first time each turn, untap it and all samurai you control": not the other creatures.</summary>
+    [Fact]
+    public void Untap_it_and_all_of_a_kind()
+    {
+        var game = Start();
+        var (godo, samurai, bear) = (Put(game, "Godo, Bandit Warlord"), Put(game, Creature("Samurai")), Put(game, Creature("Bear")));
+        Settle(game);
+        foreach (var one in new[] { godo, samurai, bear })
+            game.Emit(new Tapped(one));
+        Attack(game, 0, godo);
+        Assert.Equal((false, false, true), (game.State.Object(godo).Tapped, game.State.Object(samurai).Tapped, game.State.Object(bear).Tapped));
+    }
+
     /// <summary>"Equipped creature is a human or an angel".</summary>
     [Theory]
     [InlineData("Human", true)]
