@@ -69,6 +69,9 @@ public sealed partial class Game
     /// <summary>What a keyword a player has for a time is recorded under, beside the things players can't do for a time.</summary>
     public const string PlayerKeyword = "Keyword:";
 
+    /// <summary>The players among what a keyword is given to: "you and this creature have hexproof" (Gruul Spellbreaker) gives it to you too.</summary>
+    static IEnumerable<PlayerSelector> Named(Selector objects) => objects is Union { Members: { } members } ? members.OfType<PlayerSelector>() : objects is PlayerSelector one ? [one] : [];
+
     /// <summary>
     /// Whether <paramref name="player"/> has <paramref name="keyword"/>: "you have hexproof", "you have shroud" from a
     /// permanent's standing rule, or gained for a time ("you gain shroud until end of turn").
@@ -78,9 +81,9 @@ public sealed partial class Game
         if (state.LifeGainBanList.Any(x => x.Action == PlayerKeyword + keyword && x.Players.Contains(player)))
             return true;
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
-            if (effect is Pump { Objects: PlayerSelector who, Remove: false, Keywords: { Count: > 0 } keywords }
+            if (effect is Pump { Objects: PlayerSelector or Union, Remove: false, Keywords: { Count: > 0 } keywords } gives
                 && keywords.Any(k => k.Parameter is null && CardDefinition.Normalize(k.Keyword) == keyword)
-                && Resolver.Players(state, who, source.Controller, source.Id).Contains(player))
+                && Named(gives.Objects).Any(who => (gives.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source)) && Resolver.Players(state, who, source.Controller, source.Id).Contains(player)))
                 return true;
         return false;
     }
@@ -102,9 +105,9 @@ public sealed partial class Game
             if (ban.Action is { } held && held.StartsWith(PlayerKeyword + Keywords.ProtectionFrom, StringComparison.Ordinal) && ban.Players.Contains(player) && Covers(held[PlayerKeyword.Length..], null))
                 return true;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
-            if (effect is Pump { Objects: PlayerSelector who, Remove: false, Keywords: { Count: > 0 } keywords }
+            if (effect is Pump { Objects: PlayerSelector or Union, Remove: false, Keywords: { Count: > 0 } keywords } gives
                 && keywords.Any(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection")
-                && Resolver.Players(state, who, holder.Controller, holder.Id).Contains(player)
+                && Named(gives.Objects).Any(who => (gives.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, holder)) && Resolver.Players(state, who, holder.Controller, holder.Id).Contains(player))
                 && keywords.Where(k => k.Parameter is not null).SelectMany(KeywordAbilities.NamesOf).Any(named => Covers(named, holder)))
                 return true;
         return false;
