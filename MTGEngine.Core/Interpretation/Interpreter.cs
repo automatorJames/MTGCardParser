@@ -5367,7 +5367,8 @@ public static class Interpreter
                     var untapsIn = (state.Object(id) is { } stays ? NextTurnOf(state, stays.Controller) : state.Turn + 1)
                         // "During its controller's next two untap steps".
                         + ((doesnt.Steps ?? 1) - 1) * state.PlayersInGame.Count();
-                    game.Emit(new TemporaryEffectAdded(lasting ?? Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx)));
+                    lasting ??= Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true, UntapSteps: doesnt.Steps), effect, ctx);
+                    game.Emit(new TemporaryEffectAdded(doesnt.Never ? lasting with { Restrictions = [Game.BecomeUntapped] } : lasting));
                 }
                 return ctx;
             }

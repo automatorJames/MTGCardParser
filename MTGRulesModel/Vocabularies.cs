@@ -81,6 +81,9 @@ public enum ThisWayAmountKind { ExcessDamage, ManaPaid }
 /// <summary>Things that happen to a player that the grammar names only in text: being dealt damage.</summary>
 public enum PlayerEventWord { IsDealtDamage }
 
+/// <summary>When something was controlled, beyond the grammar's tenses: "if you controlled a mount as you cast this spell".</summary>
+public enum ControlledWhen { AsCast }
+
 /// <summary>What something can't be the target of, or can't be done to it: countered, copied, targeted by spells or abilities.</summary>
 public enum TargetingBy { Countered, Copied, SpellsOrAbilities, Spells, Abilities }
 

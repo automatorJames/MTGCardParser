@@ -419,6 +419,8 @@ public sealed class CorpusLowering
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
         abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
+        // "Can't become untapped": not by an effect either (NeverUntaps).
+        abilities = NeverUntaps.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();

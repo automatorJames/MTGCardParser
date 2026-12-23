@@ -64,7 +64,7 @@ public static class Vocabularies
         ["SearchLibrary.Zones"] = [typeof(G.SearchedZones)],
         ["Controlled.Relation"] = [typeof(G.ControlRelation), typeof(Possession), typeof(UseVerb)],
         ["Controls.Connective"] = [typeof(G.ConditionConnective)],
-        ["Controls.Tense"] = [typeof(G.ControlTense)],
+        ["Controls.Tense"] = [typeof(G.ControlTense), typeof(ControlledWhen)],
         ["DistinctCount.Aspect"] = [typeof(G.CountedAspect)],
         ["EntersBattlefield.States"] = [typeof(G.EntryState), typeof(G.EnteringWay), typeof(G.PermanentDesignation)],
         ["ChangeZone.States"] = [typeof(ZoneEntryState)],

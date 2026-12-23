@@ -1250,6 +1250,10 @@ public static class Conditions
                     return any ? others.Any(o => Beats(Count(subject), Count(o))) : others.All(o => Beats(Count(subject), Count(o)));
                 });
             }
+            // "If you controlled a mount as you cast this spell": noted then (Game.Cast), and live only while it's being cast (Soul Transfer's modes).
+            case Controls { Tense: nameof(ControlledWhen.AsCast) } asCast:
+                return ctx.Source is { } castAs && state.Object(castAs) is { } itself && (itself.Zone == Zone.Battlefield || state.Stack.Any(x => x.Spell == castAs))
+                    ? itself.WasCastWith(nameof(ControlledWhen.AsCast)) : Evaluate(asCast with { Tense = null }, ctx);
             case Controls named when Unnamed(named.Objects) is var unnamed && !ReferenceEquals(unnamed, named.Objects):
                 // "If you control a black permanent, destroy the creature instead", "tap x target creatures. if you control a
                 // creature with power 4 or greater, those creatures don't untap": a test of what's there that names none of it,

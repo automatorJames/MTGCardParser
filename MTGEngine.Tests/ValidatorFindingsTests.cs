@@ -1578,4 +1578,117 @@ public sealed class ValidatorFindingsTests
         FreeCast(game, dark);
         Assert.Equal((3, true, cost == "{W}", cost == "{W}" ? Zone.Battlefield : Zone.Graveyard), (Power(game, dark), game.Log.OfType<Triggered>().Any(), In(game, foe) == Zone.Battlefield && game.State.Object(foe).Tapped, In(game, foe)));
     }
+
+    static ObjectId OnStack(Game game, string name, params (Color, int)[] mana)
+    {
+        var card = Put(game, Cards.Named(name), P0, Zone.Hand);
+        Mana(game, mana);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == card), P0);
+        return card;
+    }
+
+    /// <summary>Least of numbers, targets by name.</summary>
+    sealed class LeastAt(string name) : IDecisionMaker
+    {
+        readonly Fed _else = new(name);
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseNumber n ? new DecisionResponse(Number: n.Min) : _else.Decide(state, decision);
+    }
+
+    /// <summary>"Can't become untapped": not by an effect either.</summary>
+    [Theory]
+    [InlineData("Frozen in Ice")]
+    [InlineData("Blossombind")]
+    [InlineData("Spider-Woman, Secret Agent")]
+    public void What_cant_become_untapped_stays_tapped(string name)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 2, 2), P1);
+        FreeCast(game, Put(game, Named(name), P0, Zone.Hand));
+        Assert.True(game.State.Object(foe).Tapped);
+        FreeCast(game, Put(game, Named("Threaten"), P0, Zone.Hand));
+        Assert.Equal((P0, true), (game.State.Object(foe).Controller, game.State.Object(foe).Tapped));
+    }
+
+    /// <summary>"If you controlled a mount as you cast this spell": gone since still counts, come since doesn't.</summary>
+    [Theory]
+    [InlineData("Draconic Roar", "Dragon", true)]
+    [InlineData("Draconic Roar", "Dragon", false)]
+    [InlineData("Faerie Fencing", "Faerie", true)]
+    [InlineData("Faerie Fencing", "Faerie", false)]
+    [InlineData("Steer Clear", "Mount", true)]
+    [InlineData("Steer Clear", "Mount", false)]
+    public void What_was_controlled_as_the_spell_was_cast(string name, string type, bool had)
+    {
+        var game = Start(new LeastAt("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P1));
+        game.Emit(new AttackersDeclared(P1, [foe], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(foe, TargetRef.Of(P0))));
+        var kin = had ? Put(game, Creature("Kin", 1, 1, type), P0) : default;
+        var spell = OnStack(game, name, (Color.Red, 2), (Color.Black, 1), (Color.White, 1));
+        if (had) game.MoveToZone(kin, Zone.Graveyard, P0); else Put(game, Creature("Kin", 1, 1, type), P0);
+        Settle(game);
+        Assert.Equal(Zone.Graveyard, In(game, spell));
+        var got = name == "Draconic Roar" ? 20 - Life(game, P1) : name == "Steer Clear" ? game.State.Object(foe).Damage : 9 - Power(game, foe);
+        Assert.Equal(name == "Draconic Roar" ? (had ? 3 : 0) : name == "Steer Clear" ? (had ? 4 : 2) : (had ? 3 : 0), got);
+    }
+
+    /// <summary>"When this creature enters, if you … controlled a dragon as you cast this spell, draw a card".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_controlled_as_the_creature_was_cast(bool had)
+    {
+        var game = Start(new Eager(false));
+        var kin = had ? Put(game, Creature("Kin", 1, 1, "Dragon"), P0) : default;
+        OnStack(game, "Orator of Ojutai", (Color.White, 2));
+        if (had) game.MoveToZone(kin, Zone.Graveyard, P0); else Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(had ? 1 : 0, Hand(game));
+    }
+
+    /// <summary>"This creature enters with a +1/+1 counter on it if you … controlled a dragon as you cast this spell".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_counter_for_what_was_controlled_as_it_was_cast(bool had)
+    {
+        var game = Start(new Eager(false));
+        var kin = had ? Put(game, Creature("Kin", 1, 1, "Dragon"), P0) : default;
+        var card = OnStack(game, "Scaleguard Sentinels", (Color.Green, 2));
+        if (had) game.MoveToZone(kin, Zone.Graveyard, P0); else Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(had ? 1 : 0, Counters(game, card));
+    }
+
+    /// <summary>"If you … controlled a dragon as you cast this spell, you gain 4 life".</summary>
+    [Fact]
+    public void A_dragon_come_since_doesnt_count()
+    {
+        var game = Start(new Eager(false));
+        Put(game, Bear, P1);
+        OnStack(game, "Foul-Tongue Invocation", (Color.Black, 3));
+        Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(20, Life(game, P0));
+    }
+
+    /// <summary>"Counter target spell unless its controller pays {1}. If you … controlled a dragon as you cast this spell, counter that spell instead".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_dragon_come_since_doesnt_counter(bool dragon)
+    {
+        var game = Start(new Eager(false));
+        var bear = Put(game, Bear, P1, Zone.Hand);
+        game.Emit(new ManaAdded(P1, Color.Green, 6));
+        game.Emit(new TurnBegan(2, P1)); game.Emit(new StepBegan(Step.Main1, P1)); game.Emit(new PriorityGiven(P1));
+        game.Emit(new ManaAdded(P1, Color.Green, 6));
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == bear), P1);
+        OnStack(game, "Silumgar's Scorn", (Color.Blue, 2));
+        if (dragon) Put(game, Creature("Kin", 1, 1, "Dragon"), P0);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, bear));
+    }
 }

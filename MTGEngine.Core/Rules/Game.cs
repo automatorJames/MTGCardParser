@@ -1164,9 +1164,13 @@ public sealed partial class Game
         return held;
     }
 
-    bool DoesntUntap(GameObject obj) =>
-        State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && x.ActiveIn(State))
-        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
+    /// <summary>What a permanent that "can't become untapped" can't do, as a restriction on it.</summary>
+    internal const string BecomeUntapped = "BecomeUntapped";
+
+    /// <summary>Whether a permanent stays tapped in the untap step or, with <paramref name="never"/>, whatever would untap it.</summary>
+    bool DoesntUntap(GameObject obj, bool never = false) =>
+        State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
+        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
             // "Each land with an activated ability that isn't a mana ability doesn't untap": what the permanent is now, every
             // continuous effect applied (a land that lost the ability to "all lands lose all abilities except mana abilities" untaps).
@@ -6347,7 +6351,7 @@ public sealed partial class Game
     /// </summary>
     public void Untap(ObjectId id)
     {
-        if (State.Object(id) is not { Zone: Zone.Battlefield, Tapped: true } obj)
+        if (State.Object(id) is not { Zone: Zone.Battlefield, Tapped: true } obj || DoesntUntap(obj, never: true))
             return;
         if (obj.CountersOf(StunCounter) > 0)
             Emit(new CountersChanged(id, StunCounter, -1));
