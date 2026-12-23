@@ -154,6 +154,8 @@ public sealed record Characteristics(
     }
 
     /// <summary>Runs a condition judged inside characteristics (a lasting effect's "for as long as"), where nested characteristics leave statics out so it can't recurse.</summary>
+    public static int JudgingDepth => _judgingCondition;
+
     public static T Judging<T>(Func<T> judge)
     {
         _judgingCondition++;

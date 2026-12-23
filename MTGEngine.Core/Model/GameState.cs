@@ -154,6 +154,9 @@ public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, 
     {
         if (WhileSourceZoneChanges >= 0 && (WhileSource is not { } holder || state.Object(holder) is not { Zone: Zone.Battlefield } source || source.ZoneChangeCount != WhileSourceZoneChanges))
             return false;
+        // (Conditions that ask for each other's objects without end: the inner one doesn't hold.)
+        if (While is not null && Characteristics.JudgingDepth > 8)
+            return false;
         return While is null || Characteristics.Judging(() => Conditions.Evaluate(While, EffectContext.Snapshot(state, WhileController ?? default, WhileSource))) == true;
     }
 }
