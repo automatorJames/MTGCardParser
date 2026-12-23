@@ -477,6 +477,22 @@ public sealed class EngineRoundTwoHundredSeventyThreeTests
     }
 
     [Fact]
+    public void RuhanAttacksThatPlayerAndNotTheirPlaneswalker()
+    {
+        // "Choose an opponent at random. {this} attacks that player this combat if able."
+        var us = new Script();
+        var game = Started(us, new Script());
+        var ruhan = Put(game, Cards.Named("Ruhan of the Fomori"), 0);
+        var walker = Put(game, Walker(5), 1);
+        us.AttackAt = [(ruhan, TargetRef.Of(walker))];
+
+        game.PlayTurn(P0);
+
+        Assert.Equal(TargetRef.Of(P1), Declared(game)[ruhan]);
+        Assert.Equal(5, Loyalty(game, walker));
+    }
+
+    [Fact]
     public void DulcetSirensNeedsALegalOpponentAsWellAsACreature()
     {
         var game = Started(new Script(), new Script());

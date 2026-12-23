@@ -165,7 +165,9 @@ public sealed partial class Lowerer
         Rule<G.AttacksTargetOpponent>((g, ctx) =>
             new MustCombat(ctx.Subject ?? new Self(), ["Attack"], "ThisTurn", new PlayerSelector(PlayerKind.TargetOpponent)));
         Rule<G.AttacksIfAble>((g, ctx) =>
-            new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString()));
+            new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString(),
+                // "Choose an opponent at random. {this} attacks that player this combat if able": the player, and not a planeswalker of theirs.
+                Defender: g.ThatPlayer == true ? new PlayerSelector(PlayerKind.ThatPlayer) : null));
         // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none).
         Rule<G.IsGoaded>((g, ctx) => g.RestOfGame == true
             // "The tokens are goaded for the rest of the game": goaded now, for good.
