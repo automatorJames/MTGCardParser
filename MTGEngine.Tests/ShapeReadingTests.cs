@@ -167,4 +167,23 @@ public sealed class ShapeReadingTests
         Turn(game, P1);
         Assert.Equal(3, Now(game, lynx).Toughness);
     }
+
+    /// <summary>"Until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it."</summary>
+    [Fact]
+    public void A_copy_until_your_next_turn()
+    {
+        var game = Start();
+        var animus = Put(game, Cards.Named("The Animus"), 0);
+        var hero = Put(game, Cards.Named("Isamaru, Hound of Konda"), 0);
+        var memory = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(memory, Cards.Named("Serra Angel"), P0, P0, Zone.Exile)));
+        game.Emit(new CountersChanged(memory, "memory", 1));
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == animus), P0);
+        Settle(game);
+        Assert.Equal(4, Now(game, hero).Power);
+        Turn(game, P1);
+        Assert.Equal(4, Now(game, hero).Power);
+        Turn(game, P0);
+        Assert.Equal(2, Now(game, hero).Power);
+    }
 }

@@ -53,7 +53,7 @@ public sealed partial class Lowerer
             var colors = Terms(g.Colors, ctx, other);
             return other.Count > 0 || g.NoManaCost
                 ? Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CopyIsDescribed))
-                : new Animate(new Reference(null, "it"), stats?.Power, stats?.Toughness, OrNull(colors), subtypes is null ? null : OrNull(subtypes), types is null ? null : OrNull(types), Keywords: OrNull(keywords), InAddition: g.Additional is not null);
+                : IsLegendaryToo(g.Legendary, new Animate(new Reference(null, "it"), stats?.Power, stats?.Toughness, OrNull(colors), subtypes is null ? null : OrNull(subtypes), types is null ? null : OrNull(types), Keywords: OrNull(keywords), InAddition: g.Additional is not null));
         });
         Rule<G.TransformsInto>((g, ctx) =>
         {

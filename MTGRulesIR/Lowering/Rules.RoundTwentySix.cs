@@ -27,6 +27,7 @@ public sealed partial class Lowerer
             g.OtherChange is null ? new KeepsName()
             : g.OtherChange.Kind is { Legendary: true, Stats: null, Subtypes: null, Types: null }
                 ? Seq(new KeepsName(), new BecomesAspect(new Reference(null, "it"), [new Term("Legendary", nameof(G.Supertype))], InAddition: true))
+                : g.OtherChange.Kind.Additional is not G.CopyTypeAddition.CreatureTypes ? Seq(new KeepsName(), Described(g.OtherChange.Kind, ctx))
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CopyRenamed)));
         // "Any player may activate this ability but only as a sorcery."
         Rule<G.EndbringersRevelRule>((g, ctx) => new ActivationLimits([new Timing(nameof(TimingKind.AnyPlayer)), new Timing(nameof(TimingKind.SorcerySpeed))]));

@@ -8,5 +8,5 @@ public class AbilitySource : Glyph
 {
     public override Nib[] Nibs => ["of", Prop(Permanent)];
 
-    public IndefinitePermanent Permanent { get; set; }
+    public OneOf<IndefinitePermanent, EnchantedPermanent> Permanent { get; set; }
 }

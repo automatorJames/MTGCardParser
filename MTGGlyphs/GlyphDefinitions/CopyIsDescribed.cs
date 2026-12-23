@@ -6,9 +6,11 @@
 [Dependent]
 public class CopyIsDescribed : Glyph
 {
-    public override Nib[] Nibs => [Prop(Article), Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), Prop(Creatures), Prop(With), Prop(Additional), Prop(NoManaCost)];
+    public override Nib[] Nibs => [Prop(Article), Prop(Legendary), Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), Prop(Creatures), Prop(With), Prop(Additional), Prop(NoManaCost)];
 
     public CopyArticle Article { get; set; }
+    [RegexPattern("legendary")]
+    public bool Legendary { get; set; }
     [Optional]
     public PowerToughness Stats { get; set; }
     [Optional]

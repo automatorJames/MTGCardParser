@@ -36,7 +36,7 @@ public sealed partial class Lowerer
         {
             var copy = CopyOf(g.Original, ctx);
             return new TokenSpecWithCount(
-                new TokenCopy(copy.Original, g.Tapped is G.EntryState.Tapped or G.EntryState.TappedAndAttacking, Lower(g.Stats, ctx) as StatsMod, copy.Exceptions),
+                new TokenCopy(copy.Original, (g.Tapped ?? g.Entering?.State) is G.EntryState.Tapped or G.EntryState.TappedAndAttacking, Lower(g.Stats, ctx) as StatsMod, copy.Exceptions),
                 QuantityOf(g.Quantity));
         });
         Rule<G.BecomesCopy>((g, ctx) =>

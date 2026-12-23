@@ -37,7 +37,9 @@ public sealed partial class Lowerer
         except?.Spared.GetResolvedValue() switch
         {
             null => all,
-            This => Narrow(all, Q(Distinction.Other), ctx),
+            This or G.ThisCreature or G.ShortNameObject => all is ObjectSelector objects ? objects with { Other = true } : Narrow(all, Q(Distinction.Other), ctx),
+            // "Except for creatures you control with flying".
+            G.Permanents spared => Narrow(all, new Related(Relation.OtherThan, LowerAs<Selector>(spared, ctx)), ctx),
             _ => LowerAll(except.Spared, ctx).Aggregate(all, (rest, kind) => Narrow(rest, kind is Term term ? new Qualifier(term.Value, true, term.Vocabulary) : Opaque(typeof(Predicate), ctx.TextOf(except), nameof(G.ExceptForKinds)), ctx)),
         };
 }

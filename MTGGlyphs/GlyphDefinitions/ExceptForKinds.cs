@@ -9,5 +9,5 @@ public class ExceptForKinds : Glyph
     public override Nib[] Nibs => ["except for", Prop(Spared)];
 
     [InPassing]
-    public OneOf<This, ManyOf<PluralKind>, PluralKind> Spared { get; set; }
+    public OneOf<This, ThisCreature, ShortNameObject, ManyOf<PluralKind>, PluralKind, Permanents> Spared { get; set; }
 }

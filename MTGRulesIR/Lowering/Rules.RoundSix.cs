@@ -35,7 +35,7 @@ public sealed partial class Lowerer
         {
             // "During your turn, as long as Cloud is equipped, it has double strike": while both hold.
             (StaticAbility { While: { } held } during, DuringPhase turn) => during with { While = new And([new ItsPhase(turn.Phase), held]) },
-            var (effect, lasts) => new Lasting(Coerce<Effect>(effect, g.Effect, ctx), lasts),
+            var (effect, lasts) => HeldFor(Coerce<Effect>(effect, g.Effect, ctx), lasts),
         });
 
         // Text restating a keyword's rules means nothing to an engine that has the keyword.

@@ -6,7 +6,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class CopyKeywordTail : Glyph
 {
-    public override Nib[] Nibs => [Alt(", and they have", "and they have"), Prop(Keywords)];
+    public override Nib[] Nibs => [Alt(", and they", "and they", ", and it", "and it", ", and he", "and he", ", and she", "and she", "and"), Prop(Has)];
 
-    public OneOf<ManyOf<Keyword>, Keyword?> Keywords { get; set; }
+    public CopyHasKeywords Has { get; set; }
 }

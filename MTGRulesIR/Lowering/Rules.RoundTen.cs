@@ -103,11 +103,7 @@ public sealed partial class Lowerer
         Rule<G.CrewsAsThoughPowerGreater>((g, ctx) => new CrewsAsThoughPowerGreater(ctx.Subject ?? new Self(), g.Action.ToString(), QuantityOf(g.Amount)));
         Rule<G.CopyHasAbility>((g, ctx) =>
         {
-            var it = new Reference(null, "it");
-            List<IrNode> rest = [];
-            var keywords = g.Keywords.Keywords.GetResolvedValue() is G.ThisAbility ? [] : KeywordsOf(g.Keywords.Keywords, ctx, rest);
-            var grant = g.Keywords.Keywords.GetResolvedValue() is G.ThisAbility || g.Keywords.AndThisAbility ? new GrantAbility(it, new SameAbility()) : null;
-            return keywords.Count == 0 ? grant : grant is null ? new Pump(it, Keywords: keywords) : Seq(new Pump(it, Keywords: keywords), grant);
+            return CopyHas(g.Keywords, ctx);
         });
         Rule<G.SameIsTrueFor>((g, ctx) =>
             g.Extended.GetResolvedValue() switch

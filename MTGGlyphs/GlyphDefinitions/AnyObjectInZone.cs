@@ -6,10 +6,12 @@
 [Dependent]
 public class AnyObjectInZone : Glyph
 {
-    public override Nib[] Nibs => ["any", Prop(Qualifier), Prop(Kind), Prop(Where)];
+    public override Nib[] Nibs => ["any", Prop(Qualifier), Prop(Kind), Prop(Where), Prop(Narrowed)];
 
     [Optional]
     public OneOf<ManyOf<TargetQualifier>, TargetQualifier, QualifierWords> Qualifier { get; set; }
     public OneOf<ManyOf<PermanentKind>, PermanentKind> Kind { get; set; }
-    public CopySourceZone Where { get; set; }
+    public OneOf<CopySourceZone?, EnteredThisTurn> Where { get; set; }
+    [Optional]
+    public OneOf<WithQualifier, PutThereRecently> Narrowed { get; set; }
 }

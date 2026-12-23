@@ -17,7 +17,7 @@ public static class NextCast
         var result = new List<Ability>();
         for (var i = 0; i < abilities.Count; i++)
         {
-            if (!merge || abilities[i] is not TriggeredAbility { Trigger: SpellCastEvent { NextThisTurn: true } when, Effect: var effect, If: null })
+            if (!merge || abilities[i] is not TriggeredAbility { Trigger: (SpellCastEvent { NextThisTurn: true } or PlayerAction { NextThisTurn: true }) and var when, Effect: var effect, If: null })
             {
                 result.Add(abilities[i]);
                 continue;

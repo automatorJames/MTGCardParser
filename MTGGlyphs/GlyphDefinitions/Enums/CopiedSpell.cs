@@ -9,6 +9,9 @@ public enum CopiedSpell
     [RegexPattern("that spell")]
     ThatSpell,
 
+    [RegexPattern("that spell or ability")]
+    ThatSpellOrAbility,
+
     [RegexPattern("that ability")]
     ThatAbility,
 

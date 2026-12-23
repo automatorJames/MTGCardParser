@@ -520,7 +520,11 @@ public sealed partial class Lowerer
         duration is null ? effect
         : effect is Pump { Duration: null } pump ? pump with { Duration = duration }
         : effect is Animate { Duration: null } animate ? animate with { Duration = duration }
-        : new Lasting(effect, duration);
+        : HeldFor(effect, duration);
+
+    /// <summary>"Until your next turn, this creature becomes a copy of target creature": the copy has a duration of its own.</summary>
+    static Effect HeldFor(Effect effect, Duration duration) =>
+        effect is BecomeCopy { Duration: null } copy ? copy with { Duration = duration } : new Lasting(effect, duration);
 
     /// <summary>A lowered cost: a cost as it is, an effect as an action cost, anything else opaque.</summary>
     Cost CostOf(IrNode node, object source, LoweringContext ctx) =>

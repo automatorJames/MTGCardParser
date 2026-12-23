@@ -6,12 +6,14 @@
 [Dependent]
 public class TokenCopy : Glyph
 {
-    public override Nib[] Nibs => [Prop(Quantity), Prop(Tapped), Prop(Stats), Plural("token"), Alt("that's a copy of", "that are copies of", "copy of"), Prop(Original)];
+    public override Nib[] Nibs => [Prop(Quantity), Prop(Tapped), Prop(Stats), Plural("token"), Alt("that's a copy of", "that are copies of", "copy of"), Prop(Original), Prop(Entering)];
 
     public Quantity Quantity { get; set; }
     [Optional]
     public EntryState? Tapped { get; set; }
     [Optional]
     public PowerToughness Stats { get; set; }
-    public OneOf<CopiedWithExceptions, PermanentPhrase, IndefinitePermanent> Original { get; set; }
+    public OneOf<CopiedWithExceptions, PermanentPhrase, IndefinitePermanent, TargetCardExiledWithThis, OneOfThem, HandledObject> Original { get; set; }
+    [Optional]
+    public AndEntersState Entering { get; set; }
 }

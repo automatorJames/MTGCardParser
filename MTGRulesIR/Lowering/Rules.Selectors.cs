@@ -44,7 +44,7 @@ public sealed partial class Lowerer
             Group(g.Permanents, Quantifier.All, ctx, other: g.Other || g.Except?.Spared.GetResolvedValue() is This) is var all && g.Except?.Spared.GetResolvedValue() is not This
                 ? Sparing(all, g.Except, ctx)
                 : all);
-        Rule<G.EachPermanents>((g, ctx) => Group(g.Permanents, Quantifier.Each, ctx, other: g.Other));
+        Rule<G.EachPermanents>((g, ctx) => Sparing(Group(g.Permanents, Quantifier.Each, ctx, other: g.Other), g.Except, ctx));
         Rule<G.OneOrMorePermanents>((g, ctx) => Group(g.Permanents, Quantifier.Any, ctx, other: g.Other, count: new Special("OneOrMore")));
         // "Up to two lands you control", "two other creatures": the words around the count are the glyph's own.
         Rule<G.CountedPermanents>((g, ctx) =>

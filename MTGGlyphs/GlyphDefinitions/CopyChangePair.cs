@@ -8,6 +8,6 @@ public class CopyChangePair : Glyph
 {
     public override Nib[] Nibs => [Prop(First), Prop(Second)];
 
-    public OneOf<CopyLegendary, CopyIsDescribed, CopyHasAbility> First { get; set; }
-    public OneOf<CopyIsDescribed, CopyNotLegendaryTail, CopyKeywordTail> Second { get; set; }
+    public OneOf<CopyLegendary, CopyIsDescribed, CopyHasAbility, CopyRenamed> First { get; set; }
+    public OneOf<CopyIsDescribed, CopyNotLegendaryTail, CopyKeywordTail, CopyQuotedTail> Second { get; set; }
 }

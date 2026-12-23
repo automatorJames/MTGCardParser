@@ -6,7 +6,7 @@
 [Dependent]
 public class ActivatedAbilityDescriptor : Glyph
 {
-    public override Nib[] Nibs => [Pattern("an?"), Prop(Kind), "ability", Prop(Source), Prop(NonMana)];
+    public override Nib[] Nibs => [Pattern("an?"), Prop(Kind), "ability", Prop(Source), Prop(NonMana), Prop(Targets)];
 
     [Optional]
     public OneOf<AbilityKindWord?, ManyOf<Keyword?>> Kind { get; set; }
@@ -14,4 +14,6 @@ public class ActivatedAbilityDescriptor : Glyph
     public AbilitySource Source { get; set; }
     [RegexPattern("that isn't a mana ability")]
     public bool NonMana { get; set; }
+    [Optional]
+    public SpellTargets Targets { get; set; }
 }

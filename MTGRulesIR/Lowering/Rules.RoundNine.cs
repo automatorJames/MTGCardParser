@@ -124,8 +124,8 @@ public sealed partial class Lowerer
         Rule<G.AttachedToReference>((g, ctx) => new Related(Relation.AttachedTo, LowerAs<Selector>(g.Host, ctx)));
         Rule<G.AnyObjectInZone>((g, ctx) =>
         {
-            var filter = FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier);
-            return new ObjectSelector(Quantifier.Any, g.Where == G.CopySourceZone.CardInAGraveyard
+            var filter = FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier, narrowing: [g.Narrowed, g.Where.GetResolvedValue() as G.EnteredThisTurn]);
+            return new ObjectSelector(Quantifier.Any, g.Where.GetResolvedValue() is G.CopySourceZone.CardInAGraveyard
                 ? filter with { Kinds = [Kind("card"), .. filter.Kinds ?? []], Zone = new ZoneRef(nameof(Zone.Graveyard)) }
                 : filter with { Zone = new ZoneRef(nameof(Zone.Battlefield)) });
         });
@@ -227,9 +227,8 @@ public sealed partial class Lowerer
             new TriggeredAbility(
                 new ConditionEvent(new Controls(Player(g.Controller), new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Kind)), Negated: true)),
                 LowerAs<Effect>(g.Effect, ctx)));
-        Rule<G.AbilityActivationTrigger>((g, ctx) =>
+        ObjectSelector Activated(G.ActivatedAbilityDescriptor descriptor, LoweringContext ctx)
         {
-            var descriptor = g.Ability;
             List<Qualifier> qualifiers = [];
             switch (descriptor.Kind?.GetResolvedValue())
             {
@@ -245,9 +244,25 @@ public sealed partial class Lowerer
             var abilities = new ObjectSelector(Quantifier.Any, new ObjectFilter(
                 Kinds: [Kind(ObjectKind.Ability)],
                 Qualifiers: OrNull(qualifiers),
-                With: descriptor.Source is null ? null : [new Related(Relation.AbilityOf, LowerAs<Selector>(descriptor.Source.Permanent, ctx))]));
-            return new TriggeredAbility(new PlayerAction(Player(g.Activator), nameof(UseVerb.Activate), abilities), LowerAs<Effect>(g.Effect, ctx));
-        });
+                With: OrNull(With(descriptor, ctx))));
+            return abilities;
+        }
+
+        List<Predicate> With(G.ActivatedAbilityDescriptor descriptor, LoweringContext ctx)
+        {
+            List<Predicate> with = [];
+            if (descriptor.Source is not null)
+                with.Add(new Related(Relation.AbilityOf, LowerAs<Selector>(descriptor.Source.Permanent, ctx)));
+            if (descriptor.Targets is not null)
+                with.Add(PredicateOf(Lower(descriptor.Targets, ctx), ctx, descriptor.Targets));
+            return with;
+        }
+
+        Rule<G.AbilityActivationTrigger>((g, ctx) =>
+            new TriggeredAbility(new PlayerAction(Player(g.Activator), nameof(UseVerb.Activate), Activated(g.Ability, ctx)), LowerAs<Effect>(g.Effect, ctx)));
+        // "When you next activate an exhaust ability that isn't a mana ability this turn, copy it."
+        Rule<G.NextActivationTrigger>((g, ctx) =>
+            new TriggeredAbility(new PlayerAction(new PlayerSelector(PlayerKind.You), nameof(UseVerb.Activate), Activated(g.Ability, ctx), NextThisTurn: true), LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.PlayerTriggerEvent>((g, ctx) => LowerAs<Event>(g.Event, ctx));
     }
 

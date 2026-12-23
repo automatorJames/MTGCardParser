@@ -221,7 +221,7 @@ public sealed partial class Lowerer
         Rule<G.DelayedEffect>((g, ctx) =>
             // "You may play it until the end of your next turn": not delayed to then but lasting until then.
             g.When.TemporalDisposition == G.TemporalDisposition.Until && PhaseRefOf(g.When, ctx) is { } until
-                ? Around(g.Effect, ctx, effect => new Lasting(effect, new UntilPhase(until)))
+                ? Around(g.Effect, ctx, effect => HeldFor(effect, new UntilPhase(until)))
                 : Around(g.Effect, ctx, effect => effect is Sequence { Steps: [Exile gone, ChangeZone { To.Zone: nameof(Zone.Battlefield) } back] }
                     // "Exile this permanent and return it to the battlefield … at the beginning of the next end step": it is exiled now.
                     ? Seq([gone, new Delayed(PhaseEventOf(g.When, ctx), back)])

@@ -73,6 +73,7 @@ public sealed partial class Lowerer
         RegisterCardsMoved();
         RegisterProhibitions();
         RegisterShapes();
+        RegisterCopies();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>

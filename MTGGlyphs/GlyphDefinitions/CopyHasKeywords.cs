@@ -6,7 +6,7 @@
 [Dependent]
 public class CopyHasKeywords : Glyph
 {
-    public override Nib[] Nibs => ["has", Prop(Keywords), Prop(AndThisAbility)];
+    public override Nib[] Nibs => [Alt("has", "have"), Prop(Keywords), Prop(AndThisAbility)];
 
     public OneOf<ThisAbility, ManyOf<Keyword>, Keyword?> Keywords { get; set; }
     [RegexPattern("and this ability")]
