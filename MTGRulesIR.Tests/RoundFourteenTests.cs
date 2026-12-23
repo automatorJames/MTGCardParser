@@ -67,7 +67,8 @@ public sealed class RoundFourteenTests(GrammarFixture fixture)
         var statics = Assert.IsType<StaticAbility>(fixture.LowerAbility("creatures you control that are enchanted get +1/+1.", "Enchantment"));
 
         var creatures = Assert.IsType<ObjectSelector>(Assert.IsType<Pump>(statics.Effect).Objects);
-        Assert.Contains(creatures.Filter.Qualifiers, x => x.Vocabulary == "AttachedBy" && x.Quality == "Enchanted");
+        // A question about each of them; "AttachedBy" would be what this card itself is attached to.
+        Assert.Contains(creatures.Filter.Qualifiers, x => x.Vocabulary == "PermanentDesignation" && x.Quality == "Enchanted");
     }
 
     [Fact]

@@ -37,7 +37,7 @@ public enum ThisWayAction
     [RegexPattern("connives")]
     Connives,
 
-    [RegexPattern("enters")]
+    [RegexPattern("enters", "put onto the battlefield")]
     Enters,
 
     [RegexPattern("search(?:es)? (?:your|their) library")]

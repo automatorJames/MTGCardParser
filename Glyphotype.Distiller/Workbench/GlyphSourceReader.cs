@@ -241,13 +241,14 @@ public static class GlyphSourceReader
                     "JoinedBy" when arguments.Count == 1 => definition with { JoinedBy = ReadEnumMember<Joiner>(arguments[0]) },
                     "TypeFilter" when arguments is [TypeOfExpressionSyntax typeOf] => definition with { TypeFilter = typeOf.Type.ToString() },
                     "Referent" when arguments.Count == 0 => definition with { IsReferent = true },
+                    "InPassing" when arguments.Count == 0 => definition with { IsInPassing = true },
                     "Referent" => Unsupported(definition, attribute, $"{glyphName}.{name}: [Referent] takes no number - give it [Singular] or [Plural] beside it"),
                     "Singular" or "Plural" when definition.Number != GrammaticalNumber.Unspecified
                         => Unsupported(definition, attribute, $"{glyphName}.{name} is both [Singular] and [Plural] - it can only be one"),
                     "Singular" when arguments.Count == 0 => definition with { Number = GrammaticalNumber.Singular },
                     "Plural" when arguments.Count == 0 => definition with { Number = GrammaticalNumber.Plural },
                     "RefersTo" when arguments.Count == 1 => definition with { RefersTo = ReadPropertyName(arguments[0]) },
-                    _ => Unsupported(definition, attribute, $"{glyphName}.{name}: [{attribute}] isn't an attribute a property definition can hold (Optional, RegexPattern, JoinedBy, TypeFilter(typeof(Marker)), Referent, Singular, Plural, RefersTo(nameof(Property)))"),
+                    _ => Unsupported(definition, attribute, $"{glyphName}.{name}: [{attribute}] isn't an attribute a property definition can hold (Optional, RegexPattern, JoinedBy, TypeFilter(typeof(Marker)), Referent, InPassing, Singular, Plural, RefersTo(nameof(Property)))"),
                 };
             }
 

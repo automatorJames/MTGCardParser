@@ -36,6 +36,13 @@ public class BackReferenceTests(CorpusFixture corpus)
     }
 
     [Fact]
+    public void What_is_named_in_passing_is_the_last_antecedent_considered()
+    {
+        Assert.Equal(["it → dog"], Resolve("the dog meets everyone but {this}. it sleeps all day."));
+        Assert.Equal(["it → dog", "they → the friends of it"], Resolve("the dog meets everyone but the friends of it. they sleep all day."));
+    }
+
+    [Fact]
     public void RefersTo_binds_outright_over_a_more_recent_referent()
     {
         var resolution = Assert.Single(Process("the dog follows the baker until it rests.").BackReferences);
@@ -133,6 +140,7 @@ public class BackReferenceTests(CorpusFixture corpus)
         Assert.Contains("public class ThatAnimal : BackReference<Animal>", source);
         Assert.Contains("[Referent]\n    [Plural]".Replace("\n", Environment.NewLine), source);
         Assert.Contains("[RefersTo(nameof(Animal))]", source);
+        Assert.Contains("[InPassing]", source);
 
         const string text = "the dog follows the baker until it rests. the dog meets the friends of it. they sleep all day. that animal sleeps all day. the baker visits {this}. that person waves.";
         string Resolutions(GlyphGrammar grammar) =>

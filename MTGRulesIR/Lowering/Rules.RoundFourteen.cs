@@ -80,7 +80,7 @@ public sealed partial class Lowerer
                 : Opaque(typeof(Selector), ctx.TextOf(g), nameof(G.CardsFromOutsideGame)));
 
         // Predicates.
-        Rule<G.ThatAreAttached>((g, ctx) => Q(g.Attachment));
+        Rule<G.ThatAreAttached>((g, ctx) => Wearing(g.Attachment));
         Rule<G.SpellColors>((g, ctx) => new QualifierChoice(g.Colors.Items.Select(x => Q(x)).ToList(), Connective.And));
         Rule<G.AlternativeWantedKind>((g, ctx) => Lower(g.Kind, ctx) is Term kind ? new QualifiedKind(kind, []) : Opaque(typeof(Predicate), ctx.TextOf(g), nameof(G.AlternativeWantedKind)));
         Rule<G.WithAbilityNamed>((g, ctx) => new HasKeywords([g.Keyword.ToString()], g.Having == G.Having.Without));

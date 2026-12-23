@@ -434,7 +434,8 @@ public sealed class CorpusLowering
         abilities = DieRows.Restore(abilities, fromReminders, line.SourceText.FormattedText,
             (document as MTGGlyphs.Data.Card)?.Subtypes is { } subtypes && (subtypes.Contains("Spacecraft") || subtypes.Contains("Planet")));
         abilities = abilities.Select(TokensOwn.Restore).ToList();
-        if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
+        var byHand = _overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written);
+        if (byHand)
         {
             abilities = AsWritten(written, line.SourceText.FormattedText);
             fromReminders = [];
@@ -450,6 +451,10 @@ public sealed class CorpusLowering
         var ownAbilities = abilities.Where((_, at) => !fromReminders.Contains(at)).ToList();
         var opaque = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();
         var open = ownAbilities.SelectMany(OpenSlots.In).ToList();
+        // The card called by its short name, where the line isn't read with it (OwnName).
+        if (!reworded && !byHand && opaque.Count + open.Count > 0 && OwnName.AsThis(document as MTGGlyphs.Data.Card, line.SourceText.FormattedText) is { } inOtherWords
+            && LowerReworded(document, types, line, inOtherWords) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } byName)
+            return byName;
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).
         var marked = fromReminders.Count > 0 || line.SourceText.FormattedText?.Contains('(') == true ? fromReminders : null;
         return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, abilities, opaque, open, marked), new LineOrigins(ctx.Origins, ctx.UnboundReferences));

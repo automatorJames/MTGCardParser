@@ -87,6 +87,19 @@ public class Meets : Glyph
     public FriendsOf Friends { get; set; }
 }
 
+/// <summary><see cref="InPassingAttribute"/>: what's named only to leave it out is the last thing a later pronoun refers to.</summary>
+public class MeetsAllBut : Glyph
+{
+    public override Nib[] Nibs => ["the", Prop(Animal), "meets everyone but", Prop(Avoided)];
+
+    [Referent]
+    [Singular]
+    public Animal Animal { get; set; }
+
+    [InPassing]
+    public OneOf<This, FriendsOf> Avoided { get; set; }
+}
+
 /// <summary><see cref="RefersToAttribute"/>: the glyph binds its own pronoun, overriding the more recent referent a search would pick.</summary>
 public class FollowsUntil : Glyph
 {

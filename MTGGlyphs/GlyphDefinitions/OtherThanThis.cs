@@ -8,5 +8,6 @@ public class OtherThanThis : Glyph
 {
     public override Nib[] Nibs => ["other than", Prop(Self)];
 
+    [InPassing]
     public OneOf<This, ThisCreature, EnchantedPermanent, ThatCard> Self { get; set; }
 }

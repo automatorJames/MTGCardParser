@@ -22,6 +22,9 @@ public sealed record PropertyDefinition
     /// <summary><see cref="ReferentAttribute"/>: the captured value is a referent, of the kind of what it captured.</summary>
     public bool IsReferent { get; init; }
 
+    /// <summary><see cref="InPassingAttribute"/>: what the captured value names is a referent for what follows only where nothing else agrees.</summary>
+    public bool IsInPassing { get; init; }
+
     /// <summary>A referent's own number: its <see cref="SingularAttribute"/>/<see cref="PluralAttribute"/>.</summary>
     public GrammaticalNumber Number { get; init; }
 

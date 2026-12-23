@@ -439,7 +439,7 @@ public static class SelfReferenceRepair
     /// </summary>
     public static List<Ability> Pronouns(List<Ability> abilities) =>
         abilities.Select(ability => ability is SpellAbility ? ability
-            : (Ability)Rewrite(ability, node => node is Reference { Text: "him" or "her" or "himself" or "herself" } ? new Self() : node)).ToList();
+            : (Ability)Rewrite(ability, node => node is Reference { Text: "he" or "she" or "him" or "her" or "himself" or "herself" } ? new Self() : node)).ToList();
 
     public static List<Ability> NamedSelf(List<Ability> abilities, string cardName)
     {

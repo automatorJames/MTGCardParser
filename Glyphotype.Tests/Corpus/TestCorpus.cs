@@ -188,6 +188,7 @@ public static class TestCorpus
             Doc("that dog sleeps all day.", "«that dog sleeps all day» ."),
             Named("Rex", "the baker visits Rex. it sleeps all day.", "Visits{Person=Baker} . Rests{Subject={It}} ."),
             Named("Rex", "the baker feeds Rex. they sleep all day.", "Feeds{Person=Baker, Fed={This}} . Rests{Subject={They}} ."),
+            Doc("the dog meets everyone but the friends of it.", "MeetsAllBut{Animal=Dog, Avoided={FriendsOf{Friend=It}}} ."),
             Named("Rex", "the baker visits Rex. that person waves.", "Visits{Person=Baker} . Waves{Waver=ThatPerson} .")),
 
         .. Section("[TokenizationOrder]",

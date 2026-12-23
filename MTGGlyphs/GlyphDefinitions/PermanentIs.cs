@@ -8,7 +8,7 @@ public class PermanentIs : Glyph
 {
     public override Nib[] Nibs => [Prop(Subject), Prop(Assertion), Opt(Pattern("an?")), Prop(Aspect)];
 
-    public OneOf<PermanentPhrase, ShortName> Subject { get; set; }
+    public OneOf<PermanentPhrase, ShortName, HandledObject> Subject { get; set; }
     public Assertion Assertion { get; set; }
     public OneOf<ManyOf<CardAspect>, CardAspect, AspectRun> Aspect { get; set; }
 }

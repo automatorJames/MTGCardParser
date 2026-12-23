@@ -380,6 +380,7 @@ static class AbilityCheck
                         game.MoveToZone(subject, Zone.Graveyard, thing.Owner);
                         return true;
                     case "Attacks":
+                    case "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" when thing.Controller == you:
                         game.Emit(new StepBegan(Step.DeclareAttackers, thing.Controller));
                         game.Emit(new AttackersDeclared(thing.Controller, [subject]));
                         return true;

@@ -6,9 +6,9 @@
 [Dependent]
 public class HasCharacteristicBound : Glyph
 {
-    public override Nib[] Nibs => [Prop(Object), "has", Prop(Characteristic), Prop(Bound)];
+    public override Nib[] Nibs => [Prop(Object), Pattern("(?:has|had)"), Prop(Characteristic), Prop(Bound)];
 
-    public OneOf<It, ThatCardPhrase, PermanentPhrase> Object { get; set; }
+    public OneOf<It, ThatCardPhrase, PermanentPhrase, ThatStackObject> Object { get; set; }
     public Characteristic Characteristic { get; set; }
     public OneOf<NumericBound, BoundByAmount> Bound { get; set; }
 }

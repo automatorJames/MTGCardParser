@@ -297,6 +297,9 @@ public static class GrammarEmitter
             if (property.IsReferent)
                 propertyBuilder.SetCustomAttribute(Attribute<ReferentAttribute>());
 
+            if (property.IsInPassing)
+                propertyBuilder.SetCustomAttribute(Attribute<InPassingAttribute>());
+
             if (NumberAttribute(property.Number) is { } number)
                 propertyBuilder.SetCustomAttribute(number);
 

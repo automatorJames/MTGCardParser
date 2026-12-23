@@ -125,6 +125,7 @@ static class DefinitionReader
             JoinedBy = prop.GetCustomAttribute<JoinedByAttribute>()?.Joiner,
             TypeFilter = GetTypeFilter(prop)?.Name,
             IsReferent = prop.IsDefined(typeof(ReferentAttribute)),
+            IsInPassing = prop.IsDefined(typeof(InPassingAttribute)),
             Number = ReadNumber(prop),
             RefersTo = prop.GetCustomAttribute<RefersToAttribute>()?.PropertyName,
         };

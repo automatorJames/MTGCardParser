@@ -12,6 +12,9 @@ public enum PermanentEvent
     [RegexPattern("enters from your graveyard")]
     EntersFromYourGraveyard,
 
+    [RegexPattern("enters from your hand")]
+    EntersFromYourHand,
+
     [RegexPattern("enters from a graveyard")]
     EntersFromAGraveyard,
 
@@ -60,6 +63,13 @@ public enum PermanentEvent
 
     [RegexPattern("attacks you", "attack you")]
     AttacksYou,
+
+    // "Whenever a creature attacks one of your opponents".
+    [RegexPattern("attacks one of your opponents", "attack one of your opponents")]
+    AttacksAnOpponent,
+
+    [RegexPattern("attacks a player alone")]
+    AttacksAPlayerAlone,
 
     [RegexPattern("attacks a player", "attack a player")]
     AttacksAPlayer,

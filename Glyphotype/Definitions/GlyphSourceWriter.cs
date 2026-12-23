@@ -144,6 +144,9 @@ public static class GlyphSourceWriter
         if (property.IsReferent)
             yield return _indent + "[Referent]";
 
+        if (property.IsInPassing)
+            yield return _indent + "[InPassing]";
+
         if (property.Number != GrammaticalNumber.Unspecified)
             yield return _indent + $"[{property.Number}]";
 

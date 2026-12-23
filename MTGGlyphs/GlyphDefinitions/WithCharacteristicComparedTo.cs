@@ -12,6 +12,7 @@ public class WithCharacteristicComparedTo : Glyph
     public Comparison Comparison { get; set; }
     [RegexPattern("or equal to")]
     public bool OrEqual { get; set; }
+    [InPassing]
     public OneOf<Its, ObjectPossessive> Object { get; set; }
     public Characteristic OtherCharacteristic { get; set; }
 }

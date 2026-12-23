@@ -77,6 +77,7 @@ public static class SourceCommitter
         nameof(TypeFilterAttribute),
         nameof(ColorAttribute),
         nameof(ReferentAttribute),
+        nameof(InPassingAttribute),
         nameof(SingularAttribute),
         nameof(PluralAttribute),
         nameof(RefersToAttribute),

@@ -70,6 +70,10 @@ public class GameState : GlyphOneOf
     public OthersAlsoInCombat OthersAlsoInCombat { get; set; }
     public PlayerHadPermanentsEnter PlayerHadPermanentsEnter { get; set; }
     public XThreshold XThreshold { get; set; }
+    public XBoundByAmount XBoundByAmount { get; set; }
+    public AttackedWithTotal AttackedWithTotal { get; set; }
+    public YouPutThisWay YouPutThisWay { get; set; }
+    public IsNotOfKind IsNotOfKind { get; set; }
     public IsYourRingBearer IsYourRingBearer { get; set; }
     public ControlRingBearer ControlRingBearer { get; set; }
     public IsTheMonarch IsTheMonarch { get; set; }

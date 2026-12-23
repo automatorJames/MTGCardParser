@@ -6,7 +6,8 @@ namespace MTGRulesIR.Lowering;
 /// <summary>
 /// "Whenever this creature attacks a player, exile all cards from that player's hand, then they draw that many cards" (Elder Brain),
 /// "whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward" (Gornog, the Red
-/// Reaper): the player attacked. It had been the one whose creature attacks.
+/// Reaper), "whenever a creature attacks one of your opponents, that player loses 1 life" (Calculating Lich): the player attacked. It had
+/// been the one whose creature attacks.
 /// </summary>
 public static class AttackedPlayer
 {
@@ -14,12 +15,15 @@ public static class AttackedPlayer
 
     public static List<Ability> Restore(List<Ability> abilities, string text) =>
         abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
-            node is TriggeredAbility { Trigger: ObjectEvent { Events: ["AttacksAPlayer"] } } triggered
-                ? triggered with { Effect = (Effect)SelfReferenceRepair.Rewrite(triggered.Effect, x => x switch
-                {
-                    PlayerSelector { Kind: PlayerKind.ThatPlayer } or Reference { Binding: null, Text: "that player" or "that player's" } => new PlayerSelector(PlayerKind.DefendingPlayer),
-                    Draw { Player: Self } draw when _they.IsMatch(text ?? "") => draw with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) },
-                    _ => x,
-                }) }
+            node is TriggeredAbility { Trigger: ObjectEvent { Events: ["AttacksAPlayer" or "AttacksAnOpponent"] } } triggered
+                ? triggered with { If = Attacked(triggered.If, text), Effect = Attacked(triggered.Effect, text) }
                 : node)).ToList();
+
+    static T Attacked<T>(T said, string text) where T : IrNode =>
+        said is null ? null : (T)SelfReferenceRepair.Rewrite(said, x => x switch
+        {
+            PlayerSelector { Kind: PlayerKind.ThatPlayer } or Reference { Binding: null, Text: "that player" or "that player's" } => new PlayerSelector(PlayerKind.DefendingPlayer),
+            Draw { Player: Self } draw when _they.IsMatch(text ?? "") => draw with { Player = new PlayerSelector(PlayerKind.DefendingPlayer) },
+            _ => x,
+        });
 }

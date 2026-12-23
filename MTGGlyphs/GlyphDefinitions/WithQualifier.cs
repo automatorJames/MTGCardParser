@@ -29,6 +29,8 @@ public class WithQualifier : GlyphOneOf
     public CombatRelation CombatRelation { get; set; }
     public InCombatWithIt InCombatWithIt { get; set; }
     public WithCharacteristicComparedTo CharacteristicComparedTo { get; set; }
+    public WithOwnCharacteristicsCompared OwnCharacteristicsCompared { get; set; }
+    public ThatIsAttached ThatIsAttached { get; set; }
     public WithExtremeCharacteristic ExtremeCharacteristic { get; set; }
     public ThatIsNot ThatIsNot { get; set; }
     public ThatDoesNotHave ThatDoesNotHave { get; set; }

@@ -6,7 +6,7 @@
 [Dependent]
 public class IndefiniteCard : Glyph
 {
-    public override Nib[] Nibs => [Pattern("an?"), Prop(Qualifiers), "card", Prop(OrToken)];
+    public override Nib[] Nibs => [Pattern("(?:an?|at least one)"), Prop(Qualifiers), "card", Prop(OrToken)];
 
     [Optional]
     public OneOf<ManyOf<TargetQualifier>, QualifierRun, AndOrQualifiers, CompoundOf<TargetQualifier>> Qualifiers { get; set; }

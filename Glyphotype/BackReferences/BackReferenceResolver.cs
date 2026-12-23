@@ -13,7 +13,8 @@
 /// property's capture outright. With nothing agreeing, it's left unresolved: an unresolved back-reference is a gap the
 /// grammar can see and close, while a guessed one would hide it.</item>
 /// <item>A capture marked <see cref="ReferentAttribute"/> then becomes a referent for what follows - every
-/// <see cref="This"/> among them, the document's reference to itself (see <see cref="Nib.This"/>).</item>
+/// <see cref="This"/> among them, the document's reference to itself (see <see cref="Nib.This"/>) - the last to be
+/// considered where it stands in a property marked <see cref="InPassingAttribute"/>.</item>
 /// </list>
 /// Visiting a capture only after its contents is what keeps a phrase from being its own antecedent: in "the dogs
 /// that follow it", "it" is resolved before the phrase around it has been introduced.
@@ -64,6 +65,8 @@ public static class BackReferenceResolver
 
     static void Visit(CaptureTrace trace, CaptureTrace parent, List<ReferentCapture> referents)
     {
+        var before = referents.Count;
+
         foreach (var child in OrderedChildren(trace))
             Visit(child, trace, referents);
 
@@ -72,6 +75,14 @@ public static class BackReferenceResolver
 
         if (trace.ClrValue is not null && GetReferentNumber(trace) is { } number)
             referents.Add(ReferentCapture.Of(trace.ClrValue, trace, number));
+
+        // Named in passing: what's looked at last, as if named before everything else on the line.
+        if (DeclaringProperty(trace)?.IsDefined(typeof(InPassingAttribute)) == true)
+        {
+            var inPassing = referents[before..];
+            referents.RemoveRange(before, inPassing.Count);
+            referents.InsertRange(0, inPassing);
+        }
     }
 
     /// <summary>What the back-reference captured at <paramref name="trace"/> is bound to by its <see cref="RefersToAttribute"/>: the named property's capture, among its siblings.</summary>
