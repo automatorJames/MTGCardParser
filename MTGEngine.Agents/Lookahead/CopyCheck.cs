@@ -64,8 +64,10 @@ public static class CopyCheck
                 differences.Add($"{where}: event {at} after the copy differs\n  original: {Original(logIndex + at)}\n  copy:     {StructuralText.Of(copy.Log[at])}");
             else if (stoppedEarly)
             {
-                // Stopped between turns: what the original did next is begin a turn (or end the game at its turn limit).
-                if (game.Log[logIndex + copy.Log.Count] is not (TurnBegan or GameEnded))
+                // Stopped between turns: what the original did next is begin a turn (or end the game at its turn limit), save for what is
+                // done as a turn is skipped ("if you would begin your turn while this artifact is tapped, you may skip that turn instead. if
+                // you do, untap this artifact"), before any other step.
+                if (game.Log.Skip(logIndex + copy.Log.Count).First(x => x is TurnBegan or GameEnded or StepBegan) is StepBegan)
                     differences.Add($"{where}: the copy stopped where the original went on with {Original(logIndex + copy.Log.Count)}");
             }
             else if (copyError != originalError)
