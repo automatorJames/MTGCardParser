@@ -2234,4 +2234,142 @@ public sealed class ValidatorFindingsTests
         FreeCast(game, Put(game, Named("What Must Be Done"), P0, Zone.Hand));
         Assert.Equal((Zone.Battlefield, counters), (In(game, dead), Counters(game, dead)));
     }
+
+    /// <summary>"You may put that card onto the battlefield tapped if you control a land named Wastes. Otherwise, put that card into your hand".</summary>
+    [Theory]
+    [InlineData(true, true, 1, 0)]
+    [InlineData(true, false, 0, 1)]
+    [InlineData(false, true, 0, 1)]
+    public void Ruin_in_Their_Wake_puts_the_land_in_hand_otherwise(bool wastes, bool yes, int played, int held)
+    {
+        var game = Start(new Eager(yes));
+        Library(game, P0, "Forest", "Forest", "Forest");
+        if (wastes) Put(game, Named("Wastes"), P0);
+        EmptyHand(game, P0);
+        FreeCast(game, Put(game, Named("Ruin in Their Wake"), P0, Zone.Hand));
+        Assert.Equal((played, held), (On(game, P0, "Forest"), Hand(game)));
+        Assert.All(game.State.Battlefield.Where(x => x.Card.Name == "Forest"), x => Assert.True(x.Tapped));
+    }
+
+    /// <summary>"You may have {this} deal damage to that creature equal to the exiled card's mana value. If you don't, you may play that card until end of turn".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Spark_of_Creativity_burns_or_lends_the_card(bool burns)
+    {
+        var game = Start(new Fed("Foe", burns));
+        var foe = Put(game, Creature("Foe", 1, 9), P1);
+        var top = Top(game, Rock("Top", 3, "Artifact"), P0);
+        FreeCast(game, Put(game, Named("Spark of Creativity"), P0, Zone.Hand));
+        Mana(game, (Color.Red, 6));
+        Assert.Equal((Zone.Exile, burns ? 3 : 0, !burns), (In(game, top), game.State.Object(foe).Damage, CanCast(game, top)));
+    }
+
+    /// <summary>"Discard a card. If a red card is discarded this way, {this} deals 4 damage to any target".</summary>
+    [Theory]
+    [InlineData("Lightning Bolt", 4)]
+    [InlineData("Test Bear", 0)]
+    public void Chandra_Ablaze_burns_for_a_red_card(string held, int damage)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Creature("Foe", 1, 9), P1);
+        var chandra = Enter(game, "Chandra Ablaze");
+        EmptyHand(game, P0);
+        Put(game, held == "Test Bear" ? Bear : Named(held), P0, Zone.Hand);
+        Turn(game, chandra, "+1");
+        Assert.Equal((0, damage), (Hand(game), game.State.Object(foe).Damage));
+    }
+
+    /// <summary>"At the beginning of your end step, if {this} entered this turn, he phases out".</summary>
+    [Fact]
+    public void Kaito_phases_out_the_turn_he_enters()
+    {
+        var game = Start();
+        var kaito = Enter(game, "Kaito Shizuki");
+        Begin(game, Step.End);
+        Assert.DoesNotContain(game.BattlefieldOf(0), x => x.Id == kaito);
+        game = Start();
+        kaito = Put(game, Named("Kaito Shizuki"), P0);
+        Next(game, P0);
+        Begin(game, Step.End);
+        Assert.Contains(game.BattlefieldOf(0), x => x.Id == kaito);
+    }
+
+    /// <summary>"Then if there are no charge counters on this vehicle, create a Treasure token and a … Pilot creature token".</summary>
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 0)]
+    public void Reckoner_Bankbuster_pays_out_when_empty(int charges, int tokens)
+    {
+        var game = Start();
+        var car = Put(game, Named("Reckoner Bankbuster"), P0);
+        game.Emit(new CountersChanged(car, "charge", charges - 3));
+        var hand = Hand(game);
+        Use(game, car, (Color.Red, 2));
+        Assert.Equal((charges - 1, hand + 1, tokens), (Counters(game, car, "charge"), Hand(game), Tokens(game, 0).Count));
+    }
+
+    /// <summary>"For each card you've discarded this turn, create a token that's a copy of {this} … The tokens enter tapped and attacking": those, and no later one.</summary>
+    [Fact]
+    public void Living_Lasers_tokens_attack_and_later_ones_do_not()
+    {
+        var game = Start();
+        var laser = Put(game, Named("Living Laser"), P0);
+        EmptyHand(game, P0);
+        Put(game, Bear, P0, Zone.Hand); Put(game, Bear, P0, Zone.Hand);
+        foreach (var card in Hand(game, P0)) game.Discard(P0, card);
+        Attack(game, laser);
+        Assert.Equal((2, 2), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
+        FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
+        Assert.Equal((6, 2), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
+    }
+
+    /// <summary>"Whenever this creature attacks, for each opponent, you create a 2/2 green Boar creature token that's tapped and attacking that opponent".</summary>
+    [Fact]
+    public void Stampede_Surfer_brings_a_boar()
+    {
+        var game = Start();
+        Attack(game, Put(game, Named("Stampede Surfer"), P0));
+        Assert.True(Assert.Single(Tokens(game, 0)).Tapped);
+    }
+
+    /// <summary>"Destroy up to one target …. Then if you control an artifact and an enchantment, create …".</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Banishing_Slash_wants_both(bool both, int tokens)
+    {
+        var game = Start(new Fed("Foe"));
+        var foe = Put(game, Rock("Foe", 1, "Artifact"), P1);
+        Put(game, Rock("Mine", 1, "Artifact"), P0);
+        if (both) Put(game, Rock("Aura", 1, "Enchantment"), P0);
+        FreeCast(game, Put(game, Named("Banishing Slash"), P0, Zone.Hand));
+        Assert.Equal((Zone.Graveyard, tokens), (In(game, foe), Tokens(game, 0).Count));
+    }
+
+    /// <summary>"Discard a card, then draw a card. Then put a +1/+1 counter on that creature for each card you've discarded this turn".</summary>
+    [Fact]
+    public void Jiang_Yanggu_counts_every_card_discarded()
+    {
+        var game = Start();
+        Put(game, Named("Jiang Yanggu, Alone"), P0);
+        var bear = Put(game, Bear, P0);
+        EmptyHand(game, P0);
+        Put(game, Bear, P0, Zone.Hand); Put(game, Bear, P0, Zone.Hand);
+        game.Discard(P0, Hand(game, P0)[0]);
+        Attack(game, bear);
+        Assert.Equal(2, Counters(game, bear));
+    }
+
+    /// <summary>"Then put two +1/+1 counters on that token for each spell you've cast this turn other than the first".</summary>
+    [Fact]
+    public void Outlaw_Stitcher_counts_the_spells_cast()
+    {
+        var game = Start(new Fed("Foe"));
+        Put(game, Creature("Foe", 1, 30), P1);
+        Spell(game, "Lightning Bolt", (Color.Red, 1));
+        Spell(game, "Lightning Bolt", (Color.Red, 1));
+        Spell(game, "Outlaw Stitcher", (Color.Blue, 4));
+        Assert.Equal(4, Counters(game, Assert.Single(Tokens(game, 0)).Id));
+    }
 }

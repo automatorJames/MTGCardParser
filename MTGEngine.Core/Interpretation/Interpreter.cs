@@ -4257,7 +4257,8 @@ public static class Interpreter
                 return ctx;
             }
 
-            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
+            // (Not "for each card you've discarded this turn", Living Laser, Jiang Yanggu: those are counted, and "it" is what it was before.)
+            case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when each.Filter?.With?.Any(x => x is ActedOn { Action: "Discarded" or "Cast" or "Drawn" or "CycledOrDiscarded" }) != true && MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 var firstMade = state.NextObjectId;
                 ImmutableList<TargetRef> forAll = null;
