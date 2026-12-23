@@ -6126,7 +6126,7 @@ public sealed class UntestedShapesTests
         Assert.Equal("Graveyard,Graveyard,Battlefield", Zones(game, it, two, three));
     }
 
-    [Fact(Skip = "fault: any number of target players is one")]
+    [Fact]
     public void Officious_Interrogation_and_Blessing_of_Frost_count()
     {
         var game = Start(new Do("P0|P1"));
@@ -6288,5 +6288,43 @@ public sealed class UntestedShapesTests
         var it = Enter(game, "Sarkhan the Mad"); var foe = Put(game, Creature("Foe"), P1);
         Use(game, it, "sacrifices it");
         Assert.Equal((Zone.Graveyard, 1, 0), (In(game, foe), Tokens(game, P1).Count, Tokens(game).Count));
+    }
+
+    /// <summary>"You can't become the monarch this turn" (Jared Carthalion, True Heir): not by any means, this turn.</summary>
+    [Fact]
+    public void Jared_leaves_the_crown_with_the_opponent_this_turn()
+    {
+        var game = Start();
+        Enter(game, "Jared Carthalion, True Heir");
+        Assert.Equal(P1, game.State.Monarch);
+        Enter(game, "Palace Sentinels");
+        Assert.Equal(P1, game.State.Monarch);
+        game.Emit(new TemporaryEffectsExpired(1)); game.Emit(new TurnBegan(2, P1));
+        Enter(game, "Palace Sentinels");
+        Assert.Equal(P0, game.State.Monarch);
+    }
+
+    /// <summary>The counter goes on the creature tapped to pay, though another of yours is tapped too.</summary>
+    [Fact]
+    public void Swallow_Whole_feeds_the_creature_that_paid()
+    {
+        var game = Start(new Do("Prey"));
+        var idle = Put(game, Creature("Idle"), P0); game.Emit(new Tapped(idle));
+        var eater = Put(game, Creature("Eater"), P0);
+        var prey = Put(game, Creature("Prey"), P1); game.Emit(new Tapped(prey));
+        Cast(game, "Swallow Whole");
+        Assert.Equal((Zone.Exile, 1, 0), (game.State.Object(prey).Zone, Counters(game, eater), Counters(game, idle)));
+    }
+
+    /// <summary>"You neither own nor control": not your own card in the opponent's hands.</summary>
+    [Fact]
+    public void Conjured_Currency_wants_what_is_not_yours_at_all()
+    {
+        var game = Start(new Do("Mine Lent|Theirs"));
+        var it = Put(game, "Conjured Currency");
+        var lent = Put(game, Creature("Mine Lent"), P0); game.Emit(new ControlChanged(lent, P1));
+        var theirs = Put(game, Creature("Theirs"), P1);
+        game.Emit(new StepBegan(Step.Upkeep, P0)); Settle(game);
+        Assert.Equal((P1, P1, P0), (game.State.Object(it).Controller, game.State.Object(lent).Controller, game.State.Object(theirs).Controller));
     }
 }

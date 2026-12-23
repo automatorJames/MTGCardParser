@@ -1019,7 +1019,7 @@ public sealed partial class Game
     /// <summary>"You become the monarch": <paramref name="player"/> takes the monarch from whoever has it.</summary>
     internal void BecomeMonarch(PlayerId player)
     {
-        if (State.Monarch != player)
+        if (State.Monarch != player && !Barred(player, BecomingTheMonarch))
         {
             Emit(new BecameMonarch(player));
             // "Exile target creature until an opponent becomes the monarch."

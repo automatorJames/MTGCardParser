@@ -11,7 +11,7 @@ public sealed partial class Game
     /// <summary>The actions a "players can't …" names that the engine reads.</summary>
     public static readonly ImmutableHashSet<string> BarredActions =
     [
-        "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
+        "DrawCards", "DrawMoreThanOne", BecomingTheMonarch, "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
         ChoosingTheirVotes, LosingLife, LosingLifeToDamage, BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities, LosingLifeToRadiation, LosingUnspentMana, LosingStunCounters,
     ];
@@ -53,6 +53,9 @@ public sealed partial class Game
     /// <summary>"For as long as this creature remains on the battlefield", "until this leaves the battlefield": a lasting tied to its source staying.</summary>
     public static bool WhileThisRemains(Duration duration) =>
         duration is UntilThisLeaves or While { Condition: Did { Effect: Remains { Objects: Self, State: "OnTheBattlefield" } } };
+
+    /// <summary>"You can't become the monarch this turn" (Jared Carthalion, True Heir).</summary>
+    public const string BecomingTheMonarch = "BecomeTheMonarch";
 
     public bool Barred(PlayerId player, string action)
     {
