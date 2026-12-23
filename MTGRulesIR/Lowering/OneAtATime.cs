@@ -24,6 +24,17 @@ public static class OneAtATime
         // "… it deals double that damage to that permanent or player instead": to whom it would.
         (Of(@"\b(deals?(?: double| half)? that (?:damage|much damage(?: plus \w+)?)(?:, rounded down,)?) to that (?:player|permanent|creature)(?:,? or (?:permanent|player)(?: that player controls)?)? instead\b"), "$1 instead"),
         (Of(@"(?<=would deal [^.]*, )that source (?=deals)"), "it "),
+        (Of(@"\((?:for example, you may change|this effect lasts indefinitely)[^()]*\)"), ""),
+        // (What it has, it has on the battlefield.)
+        (Of(@"\bas long as (\{this\}|this \w+|\w+) is on the battlefield, it (?=has )"), "$1 "),
+        // A limit on the abilities it has of others.
+        (Of(@"(?<=abilit(?:y|ies) of [^.]*)\. you may activate each of those abilities only once each turn(?=\.)"), " each only once each turn"),
+        (Of(@"\b(activated abilities of) each other creature with a (\S+) counter on it(?=\.)"), "$1 all other creatures with a $2 counter on them"),
+        (Of(@"\bactivate those abilities(?=\.)"), "activate abilities of this creature"),
+        (Of(@"\bif turning a face-down permanent face up causes\b"), "if a permanent being turned face up causes"),
+        (Of(@"^(splice onto arcane)—an opponent gains"), "$1—each opponent gains"),
+        // Of two players, one is the opponent; no one else sees the choice.
+        (Of(@"\bsecretly choose an opponent\b"), "choose an opponent"),
         // One more change to its size is a change of its own.
         (Of(@"\b(gets?) an additional (?=[+-])"), "$1 "),
         (Of(@"\b([^.,;:""]+ spells?(?: you cast)?(?: each turn)?) can be cast as though (it|they) had flash\b"), "you may cast $1 as though $2 had flash"),

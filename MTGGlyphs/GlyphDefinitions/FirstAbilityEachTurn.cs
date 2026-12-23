@@ -6,7 +6,8 @@
 [Dependent]
 public class FirstAbilityEachTurn : Glyph
 {
-    public override Nib[] Nibs => ["of the first", Prop(Keyword), "ability you activate each turn"];
+    public override Nib[] Nibs => ["of the first", Prop(Keyword), "ability you activate", Prop(Turns)];
 
     public Keyword Keyword { get; set; }
+    public FirstDrawTurns Turns { get; set; }
 }

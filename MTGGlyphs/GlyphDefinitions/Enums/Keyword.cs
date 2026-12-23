@@ -228,7 +228,7 @@ public enum Keyword
 
     Soulshift,
 
-    [RegexPattern("splice onto arcane", "splice")]
+    [RegexPattern("splice onto instant or sorcery", "splice onto arcane", "splice")]
     Splice,
 
     SplitSecond,

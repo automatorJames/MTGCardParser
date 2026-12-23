@@ -278,7 +278,7 @@ public sealed partial class Lowerer
 
         // Alternative costs for spells other than this one: "you may pay {w}{u}{b}{r}{g} rather than pay the mana cost for spells you cast".
         Rule<G.CostForSpells>((g, ctx) => new AlternativeCost(null, g.Kind.ToString(), Spells: LowerAs<Selector>(g.Spells, ctx)));
-        Rule<G.ReplacedKeywordCost>((g, ctx) => new AlternativeCost(null, g.Keyword.ToString()));
+        Rule<G.ReplacedKeywordCost>((g, ctx) => new AlternativeCost(null, g.Scope?.GetResolvedValue() is G.FirstCardCycled ? "FirstCycling" : g.Keyword.ToString()));
 
         // How a card may be played from elsewhere: "by paying {2} rather than paying its mana cost", "using its flashback ability".
         Rule<G.ByPayingInstead>((g, ctx) => new PayMana(g.Mana.Items.Select(SymbolText).ToList()));

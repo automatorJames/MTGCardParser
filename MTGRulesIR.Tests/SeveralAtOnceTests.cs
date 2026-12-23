@@ -1,4 +1,4 @@
-namespace MTGRulesIR.Tests;
+﻿namespace MTGRulesIR.Tests;
 
 /// <summary>Sentences about several things at once and that say several things of one: Coordinated and OneAtATime.</summary>
 [Collection(nameof(GrammarCollection))]
@@ -42,5 +42,15 @@ public sealed class SeveralAtOnceTests(GrammarFixture fixture)
         var statics = Nodes("equipped creature has lifelink if you control a cleric, deathtouch if you control a rogue, haste if you control a warrior, and flying if you control a wizard.", "Artifact").OfType<StaticAbility>().ToList();
         Assert.Equal(["Lifelink", "Deathtouch", "Haste", "Flying"], statics.Select(x => Assert.Single(Assert.IsType<Pump>(x.Effect).Keywords).Keyword));
         Assert.All(statics, x => Assert.IsType<Controls>(x.While));
+    }
+
+    /// <summary>Whole phrases about the abilities of other things, and about who is chosen or whose it becomes.</summary>
+    [Fact]
+    public void Abilities_of_other_things()
+    {
+        var had = Assert.Single(Nodes("this creature has all activated abilities of all cards in exile with brain counters on them.", "Creature").OfType<GainAbilitiesOf>());
+        Assert.Equal(("Activated", Quantifier.All), (had.Category, Assert.IsType<ObjectSelector>(had.From).Quantifier));
+        Assert.Contains("UnderAnOpponentsControl", Nodes("this enchantment enters under the control of an opponent of your choice.", "Enchantment").OfType<EntersBattlefield>().SelectMany(x => x.States ?? []));
+        Assert.Equal("instant or sorcery", Nodes("splice onto instant or sorcery {2}{u}", "Instant").OfType<KeywordLine>().SelectMany(x => x.Keywords).Single().Parameter);
     }
 }

@@ -500,6 +500,10 @@ public sealed class CorpusLowering
         var ownAbilities = abilities.Where((_, at) => !fromReminders.Contains(at)).ToList();
         var opaque = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();
         var open = ownAbilities.SelectMany(OpenSlots.In).ToList();
+        // "Create a creature token with those characteristics. • 2/2 white fox with vigilance" (ThoseCharacteristics).
+        if (!reworded && !byHand && ThoseCharacteristics.Whole((document as MTGGlyphs.Data.Card)?.Text, line.SourceText.FormattedText) is { } whole
+            && LowerReworded(document, types, line, whole) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } entire)
+            return entire;
         // The card called by its short name, where the line isn't read with it (OwnName).
         // And then in the order the grammar reads (OtherWords).
         if (!reworded && !byHand && opaque.Count + open.Count > 0)

@@ -1,0 +1,469 @@
+﻿namespace MTGEngine.Tests;
+
+/// <summary>Modes that finish the sentence above them, abilities had of other objects, advantage on rolls, splice, flagbearers, the first cost each turn, and more sentences that say several things: read by the rules and not from overrides.</summary>
+public sealed class HadOfOthersTests
+{
+    static readonly PlayerId P0 = new(0);
+    static readonly PlayerId P1 = new(1);
+
+    /// <summary>Takes what it is told to where that can be taken, and else the first it is offered.</summary>
+    sealed class Eager : IDecisionMaker
+    {
+        public List<TargetRef> Wanted { get; } = [];
+        public Queue<int> Modes { get; } = new();
+        public Queue<int> Options { get; } = new();
+        public bool Willing { get; set; } = true;
+        public int X { get; set; } = 3;
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.OrderBy(x => !Wanted.Contains(x)).Take(targets.Max)),
+            ChooseNumber => new DecisionResponse(Number: X),
+            YesNo => new DecisionResponse(Yes: Willing),
+            ChooseOne one when Modes.Count > 0 && one.Modes is not null => new DecisionResponse(Modes.Dequeue()),
+            ChooseOne when Options.Count > 0 => new DecisionResponse(Options.Dequeue()),
+            ChooseAction => DecisionResponse.Pass,
+            _ => new DecisionResponse(),
+        };
+    }
+
+    readonly Eager _mine = new();
+    readonly Eager _theirs = new();
+
+    Game Start()
+    {
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Forest"), 40)), Cards.DeckOf("B", (Cards.Basic("Plains"), 40)), _mine, _theirs, 0);
+        game.Emit(new TurnBegan(1, P0));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        foreach (var card in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        return game;
+    }
+
+    static ObjectId Put(Game game, CardDefinition card, int owner, Zone zone = Zone.Battlefield)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, new(owner), new(owner), Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, new(owner), position: 0);
+        return id;
+    }
+
+    static void Settle(Game game)
+    {
+        game.CheckStateAndTriggers();
+        while (game.State.Stack.Count > 0)
+        {
+            game.ResolveStack();
+            game.CheckStateAndTriggers();
+        }
+    }
+
+    static void Ready(Game game, PlayerId player, params Color[] colors)
+    {
+        foreach (var color in colors)
+            game.Emit(new ManaAdded(player, color, 6));
+        game.Emit(new PriorityGiven(player));
+    }
+
+    static CardDefinition Creature(string name, string cost, string type = "Bear") => Cards.Vanilla(name, cost, 2, 2, type);
+
+    /// <summary>Casts one of player 0's spells with all the mana it could want.</summary>
+    static void Cast(Game game, string name)
+    {
+        var spell = Put(game, Cards.Named(name), 0, Zone.Hand);
+        Ready(game, P0, Color.White, Color.Blue, Color.Black, Color.Red, Color.Green);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
+        Settle(game);
+    }
+
+    static void Activate(Game game, ObjectId source)
+    {
+        game.Emit(new SummoningSicknessCleared(P0));
+        Ready(game, P0, Color.White, Color.Blue, Color.Black, Color.Red, Color.Green);
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == source), P0);
+        Settle(game);
+    }
+
+    static int Life(Game game, PlayerId player) => game.State.Player(player).Life;
+
+    /// <summary>Has player 1 cast a spell, in player 1's own main phase.</summary>
+    void TheyCast(Game game, string name)
+    {
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new StepBegan(Step.Main1, P1));
+        var spell = Put(game, Cards.Named(name), 1, Zone.Hand);
+        Ready(game, P1, Color.Blue, Color.Red);
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == spell), P1);
+        Settle(game);
+    }
+
+    static void Attack(Game game, PlayerId player, ObjectId attacker, PlayerId attacked)
+    {
+        game.Emit(new StepBegan(Step.DeclareAttackers, player));
+        game.Emit(new AttackersDeclared(player, [attacker], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(attacker, TargetRef.Of(attacked))));
+        Settle(game);
+    }
+
+    static int Count(Game game, PlayerId player, string name) => game.State.Battlefield.Count(x => x.Card.Name == name && x.Controller == player);
+
+    static Characteristics Of(Game game, ObjectId id) => Characteristics.Of(game.State, game.State.Object(id));
+
+    static (int, int) Size(Game game, ObjectId id) => (Of(game, id).Power, Of(game, id).Toughness);
+
+    static void Untaps(Game game) =>
+        typeof(Game).GetMethod("BeginStep", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).Invoke(game, [Step.Untap]);
+
+    static Zone Where(Game game, ObjectId id) => game.State.Object(id).Zone;
+
+    /// <summary>Casts one of player 0's spells with just the mana given.</summary>
+    static ObjectId CastWith(Game game, string name, params (Color Color, int Count)[] mana)
+    {
+        var spell = Put(game, Cards.Named(name), 0, Zone.Hand);
+        foreach (var (color, count) in mana)
+            game.Emit(new ManaAdded(P0, color, count));
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
+        Settle(game);
+        return spell;
+    }
+
+    static List<ActivateAbility> Ways(Game game, ObjectId source)
+    {
+        game.Emit(new SummoningSicknessCleared(P0));
+        Ready(game, P0, Color.White, Color.Blue, Color.Black, Color.Red, Color.Green);
+        return game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == source).ToList();
+    }
+
+    static bool CanBlock(Game game, ObjectId attacker, ObjectId by)
+    {
+        var (a, b) = (game.State.Object(attacker), game.State.Object(by));
+        var (theirs, its) = (Characteristics.Of(game.State, a), Characteristics.Of(game.State, b));
+        return (bool)typeof(Game).GetMethod("CanBlock", (System.Reflection.BindingFlags)60).Invoke(null, [its, theirs, b, a])
+            && (bool)typeof(Game).GetMethod("RulesAllowBlock", (System.Reflection.BindingFlags)60).Invoke(game, [its, b, theirs, a]);
+    }
+
+    static int Library(Game game, PlayerId player) => game.State.Player(player).Library.Count;
+
+    /// <summary>"Choose one that hasn't been chosen this turn. Create a creature token with those characteristics."</summary>
+    [Fact]
+    public void A_token_of_each_mode()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Genku, Future Shaper"), 0);
+        foreach (var i in Enumerable.Range(0, 4))
+        {
+            var bear = Put(game, Creature("Bear", "{1}"), 0);
+            Settle(game);
+            game.Destroy(bear);
+            Settle(game);
+        }
+        var tokens = game.State.Battlefield.Where(x => x.IsToken).Select(x => (Of(game, x.Id).Subtypes.Single(), Size(game, x.Id), Of(game, x.Id).Colors.Single(),
+            new[] { "Vigilance", "Flying", "Lifelink" }.Single(k => Of(game, x.Id).HasKeyword(k)))).OrderBy(x => x.Item1).ToList();
+        Assert.Equal([("Fox", (2, 2), Color.White, "Vigilance"), ("Moonfolk", (1, 2), Color.Blue, "Flying"), ("Rat", (1, 1), Color.Black, "Lifelink")], tokens);
+    }
+
+    /// <summary>"Choose one at random. Create a red and white creature token with those characteristics."</summary>
+    [Fact]
+    public void A_token_at_random()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Outlaws' Merriment"), 0);
+        for (var turn = 0; turn < 12; turn++)
+        {
+            game.Emit(new TurnBegan(2 * turn + 3, P0));
+            game.Emit(new StepBegan(Step.Upkeep, P0));
+            Settle(game);
+        }
+        var tokens = game.State.Battlefield.Where(x => x.IsToken).Select(x => x.Id).ToList();
+        Assert.Equal(12, tokens.Count);
+        Assert.All(tokens, x => Assert.True(Of(game, x).Colors.SetEquals([Color.Red, Color.White]) && Of(game, x).HasKeyword("Haste") && Of(game, x).Subtypes.Contains("Human")));
+        Assert.True(tokens.Select(x => Size(game, x)).Distinct().Count() > 1);
+        // The rogues' "when this token enters, it deals 1 damage to any target".
+        Assert.Equal(tokens.Count(x => Of(game, x).Subtypes.Contains("Rogue")), game.Log.OfType<DamageDealt>().Count());
+    }
+
+    /// <summary>"Target creature you control has that base power and toughness, becomes that creature type, and gains that ability."</summary>
+    [Theory]
+    [InlineData(0, "Turtle", 1, 3, "Hexproof")]
+    [InlineData(1, "Spider", 1, 5, "Reach")]
+    [InlineData(2, "Elephant", 3, 3, "Trample")]
+    public void Becomes_the_chosen_shape(int mode, string type, int power, int toughness, string keyword)
+    {
+        var game = Start();
+        var bear = Put(game, Creature("Bear", "{1}"), 0);
+        _mine.Modes.Enqueue(mode);
+        _mine.Wanted.Add(TargetRef.Of(bear));
+        Cast(game, "Wild Shape");
+        Assert.Equal((power, toughness), Size(game, bear));
+        Assert.True(Of(game, bear).HasKeyword(keyword));
+        Assert.Equal([type], Of(game, bear).Subtypes);
+    }
+
+    /// <summary>"Choose up to two. Return those cards from your graveyard to your hand. • Target artifact card. • Target creature card. …"</summary>
+    [Fact]
+    public void Up_to_two_cards_of_different_kinds()
+    {
+        var game = Start();
+        var bear = Put(game, Creature("Bear", "{1}"), 0, Zone.Graveyard);
+        var land = Put(game, Cards.Basic("Forest"), 0, Zone.Graveyard);
+        var theirs = Put(game, Creature("Theirs", "{1}"), 1, Zone.Graveyard);
+        Cast(game, "Call Damage Control");
+        Assert.Equal((Zone.Hand, Zone.Hand, Zone.Graveyard), (Where(game, bear), Where(game, land), Where(game, theirs)));
+    }
+
+    /// <summary>"Has all activated abilities of each other creature with a +1/+1 counter on it."</summary>
+    [Fact]
+    public void Abilities_of_creatures_with_counters()
+    {
+        var game = Start();
+        var kraj = Put(game, Cards.Named("Experiment Kraj"), 0);
+        var sorcerer = Put(game, Cards.Named("Prodigal Sorcerer"), 1);
+        Assert.Single(Ways(game, kraj));
+        game.Emit(new CountersChanged(sorcerer, "+1/+1", 1));
+        Assert.Equal(2, Ways(game, kraj).Count);
+    }
+
+    /// <summary>"All cards in exile with brain counters on them", "all cards you own in exile with cage counters on them", each only once each turn.</summary>
+    [Theory]
+    [InlineData("Rex, Cyber-Hound", "brain", true)]
+    [InlineData("Mairsil, the Pretender", "cage", false)]
+    public void Abilities_of_cards_in_exile(string name, string counter, bool anyones)
+    {
+        var game = Start();
+        _mine.Willing = false;
+        var it = Put(game, Cards.Named(name), 0);
+        Settle(game);
+        var before = Ways(game, it).Count;
+        var (mine, theirs, none) = (Put(game, Cards.Named("Rod of Ruin"), 0, Zone.Exile), Put(game, Cards.Named("Rod of Ruin"), 1, Zone.Exile), Put(game, Cards.Named("Rod of Ruin"), 0, Zone.Exile));
+        Assert.Equal(before, Ways(game, it).Count);
+        game.Emit(new CountersChanged(theirs, counter, 1));
+        Assert.Equal(before + (anyones ? 1 : 0), Ways(game, it).Count);
+        game.Emit(new CountersChanged(mine, counter, 1));
+        Assert.Equal(before + (anyones ? 2 : 1), Ways(game, it).Count);
+        _mine.Wanted.Add(TargetRef.Of(P1));
+        game.Take(Ways(game, it)[^1], P0);
+        Settle(game);
+        Assert.Equal(19, Life(game, P1));
+        game.Untap(it);
+        Assert.Equal(anyones ? before + 2 : before, Ways(game, it).Count);
+    }
+
+    /// <summary>"Has all activated abilities of all artifact cards in your graveyard."</summary>
+    [Fact]
+    public void Abilities_of_artifacts_in_the_graveyard()
+    {
+        var game = Start();
+        var trazyn = Put(game, Cards.Named("Trazyn the Infinite"), 0);
+        Put(game, Cards.Named("Prodigal Sorcerer"), 0, Zone.Graveyard);
+        Put(game, Cards.Named("Rod of Ruin"), 1, Zone.Graveyard);
+        Assert.Empty(Ways(game, trazyn));
+        Put(game, Cards.Named("Rod of Ruin"), 0, Zone.Graveyard);
+        Assert.Single(Ways(game, trazyn));
+    }
+
+    /// <summary>"Splice onto instant or sorcery {2}{u}": onto a sorcery that isn't arcane.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Spliced_onto_a_sorcery(bool willing)
+    {
+        var game = Start();
+        _mine.Willing = willing;
+        var dream = Put(game, Cards.Named("Everdream"), 0, Zone.Hand);
+        var library = Library(game, P0);
+        Cast(game, "Lava Spike");
+        Cast(game, "Divination");
+        Assert.Equal(library - 2 - (willing ? 2 : 0), Library(game, P0));
+        Assert.Equal(Zone.Hand, Where(game, dream));
+    }
+
+    /// <summary>"That player must choose at least one flagbearer on the battlefield if able", for a flagbearer and for the enchanted creature that is one.</summary>
+    [Theory]
+    [InlineData("Standard Bearer")]
+    [InlineData("Coalition Flag")]
+    public void The_flagbearer_is_the_target(string name)
+    {
+        var game = Start();
+        var other = Put(game, Creature("Other", "{1}"), 0);
+        var bearer = Put(game, name == "Coalition Flag" ? Creature("Bear", "{1}") : Cards.Named(name), 0);
+        if (name == "Coalition Flag")
+            game.Emit(new Attached(Put(game, Cards.Named(name), 0), bearer));
+        _theirs.Wanted.Add(TargetRef.Of(other));
+        TheyCast(game, "Shock");
+        Assert.Equal((Zone.Battlefield, Zone.Graveyard), (Where(game, other), Where(game, bearer)));
+    }
+
+    /// <summary>"This enchantment enters under the control of an opponent of your choice."</summary>
+    [Theory]
+    [InlineData("Captive Audience")]
+    [InlineData("Pendant of Prosperity")]
+    [InlineData("Abby, Merciless Soldier")]
+    [InlineData("Xantcha, Sleeper Agent")]
+    public void Under_the_opponents_control(string name)
+    {
+        var game = Start();
+        var it = Put(game, Cards.Named(name), 0, Zone.Hand);
+        Ready(game, P0, Color.White, Color.Blue, Color.Black, Color.Red, Color.Green);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == it), P0);
+        Settle(game);
+        Assert.Equal((P1, P0), (game.State.Object(it).Controller, game.State.Object(it).Owner));
+    }
+
+    /// <summary>"Sacrifice a creature named Feral Shadow, a creature named Breathstealer, and this creature."</summary>
+    [Fact]
+    public void Sacrificed_together_and_found()
+    {
+        var game = Start();
+        var panther = Put(game, Cards.Named("Urborg Panther"), 0);
+        Put(game, Creature("Feral Shadow", "{1}"), 0);
+        Assert.Empty(Ways(game, panther));
+        Put(game, Creature("Breathstealer", "{1}"), 0);
+        var spirit = Put(game, Creature("Spirit of the Night", "{1}"), 0, Zone.Library);
+        game.Take(Assert.Single(Ways(game, panther)), P0);
+        Settle(game);
+        Assert.Equal((Zone.Battlefield, 3), (Where(game, spirit), game.State.Player(P0).Graveyard.Count));
+    }
+
+    /// <summary>"Krakens, leviathans, octopuses, and serpents you control can't be blocked except by krakens, leviathans, octopuses, and serpents."</summary>
+    [Fact]
+    public void Blocked_only_by_their_like()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Serpent of Yawning Depths"), 0);
+        var kraken = Put(game, Creature("K", "{1}", "Kraken"), 0);
+        var bear = Put(game, Creature("B", "{1}"), 0);
+        var (serpent, theirs) = (Put(game, Creature("S", "{1}", "Serpent"), 1), Put(game, Creature("T", "{1}"), 1));
+        Assert.Equal((true, false, true), (CanBlock(game, kraken, serpent), CanBlock(game, kraken, theirs), CanBlock(game, bear, theirs)));
+    }
+
+    /// <summary>"Sacrifice this creature and any number of other non-eldrazi creatures: create a … token for each creature sacrificed this way."</summary>
+    [Fact]
+    public void A_token_for_each_sacrificed()
+    {
+        var game = Start();
+        var evangel = Put(game, Cards.Named("Emrakul's Evangel"), 0);
+        Put(game, Creature("B", "{1}"), 0);
+        Put(game, Creature("E", "{1}", "Eldrazi"), 0);
+        Put(game, Creature("T", "{1}"), 1);
+        game.Take(Assert.Single(Ways(game, evangel)), P0);
+        Settle(game);
+        var sacrificed = game.State.Player(P0).Graveyard.Count;
+        Assert.InRange(sacrificed, 1, 2);
+        Assert.Equal(sacrificed, game.State.Battlefield.Count(x => x.IsToken));
+    }
+
+    /// <summary>"As long as you control six or more lands, this creature and land creatures you control get +2/+2."</summary>
+    [Fact]
+    public void Itself_and_a_kind()
+    {
+        var game = Start();
+        var advocate = Put(game, Cards.Named("Sylvan Advocate"), 0);
+        var bear = Put(game, Creature("B", "{1}"), 0);
+        var before = Size(game, advocate);
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.Equal(before, Size(game, advocate));
+            Put(game, Cards.Basic("Forest"), 0);
+        }
+        Assert.Equal(((before.Item1 + 2, before.Item2 + 2), (2, 2)), (Size(game, advocate), Size(game, bear)));
+    }
+
+    /// <summary>"During your turn, you and this creature have hexproof."</summary>
+    [Fact]
+    public void You_and_this_creature_on_your_turn()
+    {
+        var game = Start();
+        var it = Put(game, Cards.Named("Gruul Spellbreaker"), 0);
+        Assert.True(Of(game, it).HasKeyword("Hexproof"));
+        game.Emit(new TurnBegan(2, P1));
+        Assert.False(Of(game, it).HasKeyword("Hexproof"));
+    }
+
+    /// <summary>"Enters with x +1/+1 counters. If x is 5 or more, it enters with an additional x +1/+1 counters."</summary>
+    [Theory]
+    [InlineData(6, 4)]
+    [InlineData(7, 10)]
+    [InlineData(8, 12)]
+    public void Twice_from_five(int mana, int counters)
+    {
+        var game = Start();
+        _mine.X = mana - 2;
+        var hydra = CastWith(game, "Apocalypse Hydra", (Color.Red, mana - 1), (Color.Green, 1));
+        Assert.Equal(counters, game.State.Object(hydra).CountersOf("+1/+1"));
+    }
+
+    /// <summary>"Enters with a number of stun counters equal to three minus x. If x is 2 or less, it enters tapped."</summary>
+    [Theory]
+    [InlineData(1, true, 2)]
+    [InlineData(3, false, 0)]
+    public void Tapped_while_x_is_small(int x, bool tapped, int stun)
+    {
+        var game = Start();
+        _mine.X = x;
+        var trudge = CastWith(game, "Slumbering Trudge", (Color.Green, x + 1));
+        Assert.Equal((tapped, stun), (game.State.Object(trudge).Tapped, game.State.Object(trudge).CountersOf("stun")));
+    }
+
+    /// <summary>"Then if the gift was promised and that creature isn't legendary, create a token that's a copy of that creature, except it's 1/1."</summary>
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, true, 0)]
+    public void A_small_copy_of_the_one_returned(bool promised, bool legendary, int tokens)
+    {
+        var game = Start();
+        _mine.Willing = promised;
+        var bear = Put(game, legendary ? Cards.Named("Isamaru, Hound of Konda") : Creature("Bear", "{1}"), 0, Zone.Graveyard);
+        Cast(game, "Coiling Rebirth");
+        Assert.Equal(Zone.Battlefield, Where(game, bear));
+        var made = game.State.Battlefield.Where(x => x.IsToken).ToList();
+        Assert.Equal(tokens, made.Count);
+        Assert.All(made, x => Assert.Equal(("Bear", (1, 1)), (x.Card.Name, Size(game, x.Id))));
+    }
+
+    /// <summary>"{t}, sacrifice two lands and this artifact": all three, and only where there are two lands.</summary>
+    [Fact]
+    public void Two_lands_and_itself()
+    {
+        var game = Start();
+        var deadfall = Put(game, Cards.Named("Sandstone Deadfall"), 0);
+        var theirs = Put(game, Creature("Theirs", "{1}"), 1);
+        Put(game, Cards.Basic("Forest"), 0);
+        game.Emit(new TurnBegan(2, P1));
+        Attack(game, P1, theirs, P0);
+        Assert.Empty(Ways(game, deadfall));
+        Put(game, Cards.Basic("Forest"), 0);
+        game.Take(Assert.Single(Ways(game, deadfall)), P0);
+        Settle(game);
+        Assert.Equal((3, Zone.Graveyard), (game.State.Player(P0).Graveyard.Count, Where(game, theirs)));
+    }
+
+    /// <summary>"Put up to x land cards from your hand and/or graveyard onto the battlefield tapped."</summary>
+    [Fact]
+    public void Lands_from_both_zones()
+    {
+        var game = Start();
+        _mine.X = 2;
+        var lands = new[] { Put(game, Cards.Basic("Forest"), 0, Zone.Hand), Put(game, Cards.Basic("Forest"), 0, Zone.Graveyard), Put(game, Cards.Basic("Forest"), 0, Zone.Graveyard) };
+        _mine.Wanted.Add(TargetRef.Of(P1));
+        CastWith(game, "Worldsoul's Rage", (Color.Red, 3), (Color.Green, 1));
+        Assert.Equal((2, 18), (lands.Count(x => Where(game, x) == Zone.Battlefield && game.State.Object(x).Tapped), Life(game, P1)));
+    }
+
+    /// <summary>"You may spend mana as though it were mana of any color to activate those abilities."</summary>
+    [Fact]
+    public void Any_mana_for_the_abilities_had()
+    {
+        var game = Start();
+        var bearer = Put(game, Cards.Named("Azure Mage"), 1);
+        _mine.Wanted.Add(TargetRef.Of(bearer));
+        var fence = Put(game, Cards.Named("Scheming Fence"), 0);
+        Settle(game);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Emit(new ManaAdded(P0, Color.Red, 4));
+        game.Emit(new PriorityGiven(P0));
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == fence);
+        var mage = Put(game, Cards.Named("Azure Mage"), 0);
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == mage);
+    }
+}
