@@ -121,7 +121,9 @@ public static class History
             if (thisWay.Action is "Sacrifice" or "Sacrificed")
                 pool = pool.Select(x => x.Zone != Zone.Battlefield && state.LastKnownOf(x.Id) is { } was ? was with { Zone = Zone.Battlefield } : x).ToList();
             // "Each player who didn't discard a creature card this way": only the cards that player owns count for them.
-            if (thisWay.Player is not null && Resolver.Players(thisWay.Player, ctx) is { Count: > 0 } whose)
+            // (But "if you exiled a card this way", of a card from anyone's graveyard, asks what you did and not whose it was: Ardyn, the Usurper.)
+            var yours = thisWay is { Player: PlayerSelector { Kind: PlayerKind.You }, Action: "Exile" or "Exiled" or "Reveal" or "Revealed" };
+            if (!yours && thisWay.Player is not null && Resolver.Players(thisWay.Player, ctx) is { Count: > 0 } whose)
                 pool = pool.Where(x => whose.Contains(x.Owner)).ToList();
             var matching = thisWay.What is ObjectSelector { Filter: var wanted } ? pool.Count(x => Resolver.PoolMatches(wanted ?? new ObjectFilter(), x, ctx)) : pool.Count;
             return thisWay.Count is { } needed ? Holds(matching, needed, ctx) : matching > 0;

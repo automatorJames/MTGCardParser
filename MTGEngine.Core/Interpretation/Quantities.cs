@@ -318,6 +318,9 @@ public static class Quantities
             // "The amount of mana that player lost this way" (ManaDrained; fixed as a delayed trigger is set up).
             case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" or "ManaPaid" or "CardsDrawn" or "ManaLost" }:
                 return ctx.LastAmount;
+            // "The number of counters removed this way" (Sarulf, Realm Eater): what a cost or a step took from what does it.
+            case AmountThisWay { Kind: "CountersRemoved" }:
+                return ctx.Source is { } removedBy && int.TryParse((ctx.State.Object(removedBy) ?? ctx.State.LastKnownOf(removedBy))?.Chosen(Game.CountersRemoved), out var countersRemoved) ? countersRemoved : ctx.LastAmount;
             case AmountThisWay { Kind: "ExcessDamage" }:
                 return ctx.Excess;
             // "You gain life equal to the damage dealt, but not more life than the player's life total before the damage was
@@ -1379,7 +1382,7 @@ public static class Conditions
             {
                 var objects = Resolver.Objects(aspect.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
                 // "When this creature dies, if it isn't a token, …" of a token that died: it is gone as only a token goes, so a token it was.
-                if (objects.Count == 0 && aspect is { Object: Self, Aspects: [{ Value: "Token" }] })
+                if (objects.Count == 0 && aspect is { Object: Self or Reference { Text: "it was" }, Aspects: [{ Value: "Token" }] })
                     return !aspect.Negated;
                 // "If it's white" about the equipped creature when nothing is equipped: it isn't.
                 if (objects.Count == 0)
