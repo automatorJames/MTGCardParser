@@ -132,4 +132,27 @@ public sealed partial class Lowerer
         G.AtLeastQuantity least => QuantityOf(least.Count),
         _ => (Quantity)Opaque(typeof(Quantity), ctx.TextOf(count), nameof(G.StateOfAffairs)),
     };
+
+    /// <summary>
+    /// Two effects joined by "and". "It gains "you can't lose the game and your opponents can't win the game"" (The Book of Exalted
+    /// Deeds): where the first ends inside a quotation, the "and" is the quoted ability's, and joins what that ability does.
+    /// </summary>
+    static Effect Joined(string first, Effect one, Effect also) =>
+        first.Count(x => x == '"') % 2 == 1 && InQuoted(one, also) is { } quoted ? quoted : Seq(one, also);
+
+    static Effect InQuoted(Effect one, Effect also) => one switch
+    {
+        Sequence { Steps: [.., var last] } steps when InQuoted(last, also) is { } whole => new Sequence([.. steps.Steps.SkipLast(1), whole]),
+        GrantAbility { Ability: { } ability } grant when WithAlso(ability, also) is { } whole => grant with { Ability = whole },
+        CreateEmblem { Ability: { } ability } emblem when WithAlso(ability, also) is { } whole => emblem with { Ability = whole },
+        _ => null,
+    };
+
+    static Ability WithAlso(Ability ability, Effect also) => ability switch
+    {
+        StaticAbility stated => stated with { Effect = Seq(stated.Effect, also) },
+        TriggeredAbility triggered => triggered with { Effect = Seq(triggered.Effect, also) },
+        ActivatedAbility activated => activated with { Effect = Seq(activated.Effect, also) },
+        _ => null,
+    };
 }

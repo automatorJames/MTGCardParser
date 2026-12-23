@@ -86,7 +86,7 @@ public sealed partial class Lowerer
         });
         Rule<G.PredicatePair>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.ImperativePair>((g, ctx) => Lower(g.Actions, ctx));
-        Rule<G.BothSubjectsDo>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
+        Rule<G.BothSubjectsDo>((g, ctx) => Joined(ctx.TextOf(g.First), LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.AndThen>((g, ctx) => LowerAs<Effect>(g.Effect, ctx));
         // "To solve — you control three or more artifacts": what follows is a condition, not an ability.
         Rule<G.FlavorWordAbility>((g, ctx) => ctx.TextOf(g)?.Split('—')[0].Trim() is "to solve"
