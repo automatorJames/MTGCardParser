@@ -272,6 +272,21 @@ public sealed class CoverageUnitSeventeenTests
         Assert.Equal(2, game.LegalActions(P0).OfType<CastSpell>().Where(x => x.Free && exiled.Any(e => e.Equals(x.Card))).Select(x => x.Card).Distinct().Count());
     }
 
+    /// <summary>"The number of spells cast this turn": whoever cast them.</summary>
+    [Fact]
+    public void Magus_of_the_mind_counts_their_spells_too()
+    {
+        var game = Start();
+        var magus = Put(game, Cards.Named("Magus of the Mind"), P0);
+        var theirs = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Hand);
+        game.Emit(new SpellCast(new StackItem(game.State.NextStackId, P1, theirs, StackKind.Spell, [], [], Spell: theirs)));
+        for (var n = 0; n < 5; n++)
+            Put(game, Cards.Named("Hill Giant"), P0, Zone.Library);
+        var before = game.P0().Exile.Count;
+        Use(game, magus, (Color.Blue, 1));
+        Assert.Equal(before + 2, game.P0().Exile.Count);
+    }
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(0, false)]

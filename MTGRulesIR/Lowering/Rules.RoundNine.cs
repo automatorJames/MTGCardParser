@@ -148,6 +148,8 @@ public sealed partial class Lowerer
         {
             var player = g.Player?.GetResolvedValue() switch
             {
+                // "Each other spell cast this turn", "the number of spells cast this turn": whoever cast them.
+                null => new PlayerSelector(PlayerKind.EachPlayer),
                 G.PerfectSubject.They => new PlayerSelector(PlayerKind.ThatPlayer),
                 G.WhichPlayer which => Player(which),
                 G.PlayerHas has => LowerAs<Selector>(has.Player, ctx),
