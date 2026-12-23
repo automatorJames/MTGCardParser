@@ -67,6 +67,10 @@ public enum PastPermanentEvent
     [RegexPattern("dealt damage to you")]
     DealtDamageToYou,
 
+    // "Each creature that dealt damage to it this turn": with what it dealt it to after it.
+    [RegexPattern("dealt damage to")]
+    DealtDamageTo,
+
     [RegexPattern("dealt damage")]
     DealtDamage
 }

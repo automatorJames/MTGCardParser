@@ -12,7 +12,7 @@ public enum LeftoverCards
     [RegexPattern("the rest of the (?:revealed|exiled) cards", "the rest of the cards (?:revealed|exiled) this way")]
     TheRestRevealed,
 
-    [RegexPattern("all cards (?:revealed|exiled) this way", "the cards you revealed this way")]
+    [RegexPattern("all cards revealed this way", "the cards you revealed this way")]
     AllRevealed,
 
     /// <summary>"The exiled cards that weren't cast this way", "all revealed cards not cast this way", "all cards revealed this way that weren't put onto the battlefield": what the steps before left of the pile they took from.</summary>

@@ -14,6 +14,11 @@ public sealed partial class Lowerer
         : quantity == G.Quantity.X ? new Variable("X")
         // "Those tokens plus an additional food token": one.
         : quantity == G.Quantity.OneAdditional ? new Fixed(1)
+        : quantity == G.Quantity.ThreeTimesX ? new Product(new Fixed(3), new Variable("X"))
+        : quantity == G.Quantity.FiveTimesX ? new Product(new Fixed(5), new Variable("X"))
+        : quantity == G.Quantity.HalfXRoundedUp ? new Scaled(new Variable("X"), nameof(G.ScaleFactor.Half), nameof(G.Rounding.Up))
+        : quantity == G.Quantity.HalfXRoundedDown ? new Scaled(new Variable("X"), nameof(G.ScaleFactor.Half), nameof(G.Rounding.Down))
+        : quantity == G.Quantity.HalfX ? new Scaled(new Variable("X"), nameof(G.ScaleFactor.Half))
         : _numberWords.TryGetValue(quantity.ToString(), out var number) ? new Fixed(number)
         : new Special(quantity.ToString());
 

@@ -100,8 +100,10 @@ public sealed partial class Lowerer
             new ObjectSelector(Quantifier.Each, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Narrowed, g.Relation])));
         // (Fighting is recorded as something done, and not as an event of its own.)
         Rule<G.ThatDidThisTurn>((g, ctx) => g.Event == G.PastPermanentEvent.Fought ? new ActedOn(null, nameof(G.PastPermanentEvent.Fought)) :
+            // "That dealt damage to it": to what, or it isn't read.
+            g.Event == G.PastPermanentEvent.DealtDamageTo && g.Detail?.GetResolvedValue() is not G.CombatPartner ? Opaque(typeof(Predicate), ctx.TextOf(g), nameof(G.ThatDidThisTurn)) :
             new Satisfying(new Happened(
-                new ObjectEvent(null, [g.Event.ToString()],
+                new ObjectEvent(null, [(g.Event == G.PastPermanentEvent.DealtDamageTo ? G.PastPermanentEvent.DealtDamage : g.Event).ToString()],
                     UnderControlOf: g.Detail?.GetResolvedValue() is G.UnderYourControl || g.YouControlled == true ? new PlayerSelector(PlayerKind.You) : null,
                     Other: g.Detail?.GetResolvedValue() is G.CombatPartner partner ? LowerAs<Selector>(partner.Partner, ctx) : null),
                 nameof(G.TurnSpan.ThisTurn))));

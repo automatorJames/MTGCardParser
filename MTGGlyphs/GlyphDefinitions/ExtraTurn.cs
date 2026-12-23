@@ -5,7 +5,7 @@
 /// <examplecapture>takes an extra turn after this one</examplecapture>
 public class ExtraTurn : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => [Pattern("takes?"), "an extra turn", Prop(AfterThisOne)];
+    public override Nib[] Nibs => [Pattern("takes?"), Alt("an extra turn", "two extra turns"), Prop(AfterThisOne)];
 
     [RegexPattern("after this one")]
     public bool AfterThisOne { get; set; }

@@ -20,5 +20,5 @@ public class EntersTheBattlefield : Glyph, IPredicate
     [Optional]
     public ThisPeriod Duration { get; set; }
     [Optional]
-    public OneOf<ControlCondition, IfHappenedThisTurn, StateCondition> Condition { get; set; }
+    public OneOf<ControlCondition, IfHappenedThisTurn, StateCondition, UnlessRevealedOrControl> Condition { get; set; }
 }

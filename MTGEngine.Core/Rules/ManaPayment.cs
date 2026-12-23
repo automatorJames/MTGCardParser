@@ -616,7 +616,7 @@ public static class ManaPayment
                             made.Add(one.Color);
                             break;
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" } any:
-                            made.AddRange(Colors.All.Select(x => (Color?)x));
+                            made.AddRange(AmongColors(any).Select(x => (Color?)x));
                             // "Add two mana of any one color."
                             // (And "add two mana in any combination of colors": Shaman of Forgotten Ways paid one.)
                             if (any is { Choice: "AnyOneColor" or "AnyCombination", Count: Fixed { Value: > 1 } several })
@@ -990,8 +990,8 @@ public static class ManaPayment
                                 if (SymbolColor(symbol) is { Known: true } known)
                                     kinds.Add(known.Color);
                             break;
-                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
-                            kinds.UnionWith(Colors.All.Select(x => (Color?)x));
+                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" } any:
+                            kinds.UnionWith(AmongColors(any).Select(x => (Color?)x));
                             break;
                         case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
                             kinds.UnionWith(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
@@ -999,6 +999,10 @@ public static class ManaPayment
                     }
         return kinds.ToImmutable();
     }
+
+    /// <summary>The colors a choice of mana is among: "any combination of {u}, {b}, and/or {r}" (Relic of Sauron, which made green too), else all of them.</summary>
+    internal static IEnumerable<Color> AmongColors(ManaChoice choice) =>
+        choice.Among is { Count: > 0 } among ? Colors.All.Where(x => among.Any(symbol => SymbolColor(symbol) is { Known: true } known && known.Color == x)) : Colors.All;
 
     static (bool Known, Color? Color) SymbolColor(string symbol)
     {

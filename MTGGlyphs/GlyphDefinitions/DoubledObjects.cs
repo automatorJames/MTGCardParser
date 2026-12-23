@@ -8,5 +8,5 @@ public class DoubledObjects : Glyph
 {
     public override Nib[] Nibs => ["of", Prop(Objects)];
 
-    public OneOf<EachControlledPermanent, PermanentPhrase> Objects { get; set; }
+    public OneOf<EachControlledPermanent, PermanentPhrase, EachPermanents> Objects { get; set; }
 }

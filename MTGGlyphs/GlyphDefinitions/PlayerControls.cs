@@ -8,6 +8,6 @@ public class PlayerControls : Glyph
 {
     public override Nib[] Nibs => [Prop(Controller), Pattern("controls?"), Prop(Permanent)];
 
-    public WhichPlayer Controller { get; set; }
+    public OneOf<WhichPlayer?, PlayerReference, TheyPlayer> Controller { get; set; }
     public OneOf<PermanentsThreshold, AtLeastPermanents, ManyOf<IndefinitePermanent>, ExtremePermanent, IndefinitePermanent> Permanent { get; set; }
 }

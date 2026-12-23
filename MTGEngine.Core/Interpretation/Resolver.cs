@@ -1147,7 +1147,7 @@ public static class Resolver
 /// <summary>A target the player chooses when casting or activating: the selector that asks for it, where it appears, and the binding it gives.</summary>
 /// <param name="Sized">"X target creatures": what says how many, where it isn't a number — the x chosen, or what "where x is …" defines.</param>
 /// <param name="ChosenBy">"Its controller chooses target permanent …": the player who chooses it, where that isn't the ability's controller.</param>
-public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null, Quantity XDefined = null);
+public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null, Quantity XDefined = null, Selector Shares = null);
 
 public static class TargetSlots
 {
@@ -1211,6 +1211,14 @@ public static class TargetSlots
                     foreach (var from in choose.From ?? [])
                         if (from is ObjectSelector { Quantifier: Quantifier.Target })
                             choosers.TryAdd(from, chooser);
+        // "Up to three other target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): three
+        // in all, so what one part took is gone from the number of the others.
+        var shares = new Dictionary<IrNode, Selector>(ReferenceEqualityComparer.Instance);
+        foreach (var root in roots)
+            foreach (var both in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<Union>())
+                if (both is { Conjunction: Connective.AndOr, Members: [ObjectSelector { Quantifier: Quantifier.Target, UpTo: true, Count: Variable or Fixed { Value: > 1 } } start, ObjectSelector { Quantifier: Quantifier.Target, UpTo: true } rest] }
+                    && Equals(start.Count, rest.Count) && start.Filter?.Zone?.Zone != rest.Filter?.Zone?.Zone)
+                    shares.TryAdd(rest, start);
         foreach (var root in roots)
             // An ability the effect grants or a token has ("gains '{t}: this creature fights another target creature'") chooses its targets when it's used.
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability && !later.Contains(x)))
@@ -1246,7 +1254,7 @@ public static class TargetSlots
                             : dividedAmong.GetValueOrDefault(objects),
                             // "Target creature of an opponent's choice": that player picks.
                             choosers.GetValueOrDefault(objects) ?? objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault()?.Player,
-                            xInFilter.GetValueOrDefault(objects));
+                            xInFilter.GetValueOrDefault(objects), shares.GetValueOrDefault(objects));
                         break;
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);

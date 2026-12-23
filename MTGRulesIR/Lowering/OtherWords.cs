@@ -61,6 +61,10 @@ public static class OtherWords
         var plainer = Plainer(said);
         if (tried.Add(plainer))
             yield return plainer;
+        // And in the wordings that more than one card shares and the grammar reads otherwise said (SaidOtherwise).
+        foreach (var from in new[] { plainer, neutral })
+            if (SaidOtherwise.Of(from) is var otherwise && tried.Add(otherwise))
+                yield return otherwise;
     }
 
     const string Keyword = @"(?:flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance)";

@@ -6,13 +6,16 @@
 [Dependent]
 public class AttacksIfAble : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => [Plural(Prop(Action)), Prop(ThatPlayer), Prop(OrBlocks), Prop(Period), "if able", Prop(AnotherPlayer)];
+    public override Nib[] Nibs => [Plural(Prop(Action)), Prop(ThatPlayer), Prop(You), Prop(OrBlocks), Prop(Period), "if able", Prop(AnotherPlayer)];
 
     public CombatAction Action { get; set; }
     /// <summary>"Attacks that player this combat if able": the one opponent, chosen just before (two players).</summary>
     [Optional]
     [RegexPattern("that player")]
     public bool? ThatPlayer { get; set; }
+    /// <summary>"Target creature an opponent controls attacks you this turn if able."</summary>
+    [RegexPattern("you")]
+    public bool You { get; set; }
     [RegexPattern("or blocks?")]
     public bool OrBlocks { get; set; }
     [Optional]
