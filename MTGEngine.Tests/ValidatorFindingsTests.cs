@@ -1955,4 +1955,126 @@ public sealed class ValidatorFindingsTests
         Settle(game);
         Assert.Equal(gained ? 5 : 9, Power(game, foe));
     }
+    /// <summary>What reading by rules took over from written records, played: each as its card says.</summary>
+    [Fact]
+    public void Slurrk_itself_dying_with_a_counter_grows_the_others()
+    {
+        var game = Start();
+        var slurrk = Mark(game, "Slurrk, All-Ingesting", P0);
+        game.Emit(new CountersChanged(slurrk, "+1/+1", 1));
+        var marked = Put(game, Bear, P0);
+        game.Emit(new CountersChanged(marked, "+1/+1", 1));
+        game.Destroy(slurrk);
+        Settle(game);
+        Assert.Equal(2, Counters(game, marked));
+    }
+
+    [Fact]
+    public void Tenuous_Truce_draws_for_both_on_the_enchanted_players_end_step()
+    {
+        var game = Start();
+        game.Emit(new Attached(Put(game, Named("Tenuous Truce"), P0), null, P1));
+        var (mine, theirs) = (Hand(game), game.P1().Hand.Count);
+        Begin(game, Step.End, P0);
+        Assert.Equal((mine, theirs), (Hand(game), game.P1().Hand.Count));
+        Begin(game, Step.End, P1);
+        Assert.Equal((mine + 1, theirs + 1), (Hand(game), game.P1().Hand.Count));
+    }
+
+    [Fact]
+    public void Vraska_the_Silencer_returns_the_dead_as_a_treasure()
+    {
+        var game = Start();
+        Mark(game, "Vraska, the Silencer", P0);
+        var foe = Put(game, Creature("Foe", 2, 2), P1);
+        Mana(game, (Color.Green, 1));
+        game.Destroy(foe);
+        Settle(game);
+        var now = game.State.Object(foe);
+        Assert.Equal((Zone.Battlefield, P0, true), (now.Zone, now.Controller, now.Tapped));
+        Assert.Equal((true, true, false), (Is(game, foe, "Treasure"), Is(game, foe, "Artifact"), Is(game, foe, "Creature")));
+    }
+
+    [Fact]
+    public void Coveted_Falcon_takes_back_what_is_yours()
+    {
+        var game = Start();
+        var falcon = Put(game, Named("Coveted Falcon"), P0);
+        var lost = Put(game, Creature("Lost", 2, 2), P0);
+        Put(game, Creature("Theirs", 2, 2), P1);
+        game.Emit(new ControlChanged(lost, P1));
+        Attack(game, falcon);
+        Assert.Equal(P0, game.State.Object(lost).Controller);
+    }
+
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    public void Dust_Animus_enters_with_counters_for_five_untapped_lands(int lands, bool marked)
+    {
+        var game = Start();
+        for (var i = 0; i < lands; i++) Put(game, Cards.Basic("Plains"), P0);
+        var animus = Enter(game, "Dust Animus");
+        Assert.Equal((marked ? 2 : 0, marked ? 1 : 0), (Counters(game, animus), game.State.Object(animus).CountersOf("lifelink")));
+    }
+
+    [Fact]
+    public void Polukranos_dying_leaves_one_with_reach_and_one_with_lifelink()
+    {
+        var game = Start();
+        var poly = Put(game, Cards.Named("Polukranos Reborn // Polukranos, Engine of Ruin").Back, P0);
+        game.Destroy(poly);
+        Settle(game);
+        Assert.Equal((2, 1, 1), (Tokens(game, 0).Count(), Tokens(game, 0).Count(x => Has(game, x.Id, "Reach")), Tokens(game, 0).Count(x => Has(game, x.Id, "Lifelink"))));
+    }
+
+    [Fact]
+    public void Thought_Distortion_exiles_from_hand_and_graveyard()
+    {
+        var game = Start();
+        EmptyHand(game, P1);
+        var held = Put(game, Rock("Held", 2, "Artifact"), P1, Zone.Hand);
+        var bear = Put(game, Bear, P1, Zone.Hand);
+        var dead = Put(game, Rock("Dead", 2, "Artifact"), P1, Zone.Graveyard);
+        var land = Put(game, Cards.Basic("Plains"), P1, Zone.Graveyard);
+        FreeCast(game, Put(game, Named("Thought Distortion"), P0, Zone.Hand));
+        Assert.Equal("Exile,Hand,Exile,Graveyard", Zones(game, held, bear, dead, land));
+    }
+
+    [Fact]
+    public void Rebuild_the_City_makes_three_animated_copies()
+    {
+        var game = Start();
+        Put(game, Cards.Basic("Forest"), P0);
+        FreeCast(game, Put(game, Named("Rebuild the City"), P0, Zone.Hand));
+        Assert.Equal(3, Tokens(game, 0).Count(x => Is(game, x.Id, "Land") && Is(game, x.Id, "Creature") && Power(game, x.Id) == 3 && Has(game, x.Id, "Menace") && Has(game, x.Id, "Vigilance")));
+    }
+
+    [Fact]
+    public void Thousand_Faced_Shadows_token_attacks_and_later_ones_do_not()
+    {
+        var game = Start(new Fed("Mate"));
+        var mate = Put(game, Creature("Mate", 3, 3), P0);
+        Attack(game, mate);
+        var shadow = Put(game, Named("Thousand-Faced Shadow"), P0, Zone.Hand);
+        game.Emit(new ZoneMoved(shadow, Zone.Hand, Zone.Battlefield, P0));
+        game.Emit(new Tapped(shadow));
+        Settle(game);
+        FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
+        Assert.All(Tokens(game, 0).Where(x => x.Card.Name != "Mate"), x => Assert.False(x.Tapped));
+        Assert.Equal(4, Tokens(game, 0).Count(x => x.Card.Name != "Mate"));
+    }
+
+    /// <summary>"Populate. The token enters tapped and attacking": that one, and no token made after it.</summary>
+    [Fact]
+    public void Ghireds_token_attacks_and_later_ones_do_not()
+    {
+        var game = Start();
+        var ghired = Enter(game, "Ghired, Conclave Exile");
+        Assert.False(Assert.Single(Tokens(game, 0)).Tapped);
+        Attack(game, ghired);
+        Assert.Equal([false, true], Tokens(game, 0).Select(x => x.Tapped).Order());
+        FreeCast(game, Put(game, Named("Gideon's Phalanx"), P0, Zone.Hand));
+        Assert.Equal((6, 1), (Tokens(game, 0).Count, Tokens(game, 0).Count(x => x.Tapped)));
+    }
 }

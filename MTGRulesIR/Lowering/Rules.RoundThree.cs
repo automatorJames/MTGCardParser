@@ -275,7 +275,7 @@ public sealed partial class Lowerer
                 _ => Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.HandSizeCondition)),
             });
         Rule<G.InZone>((g, ctx) => ZoneOf(g.Zone, ctx));
-        Rule<G.ExiledState>((g, ctx) => new ZoneRef("Exile", State: g.State.ToString(), WithCounters: g.Counters is null ? null : CountersOf(Lower(g.Counters, ctx)) ?? new CounterSpec(OpenSlots.Placeholder, null)));
+        Rule<G.ExiledState>((g, ctx) => new ZoneRef("Exile", State: g.State.ToString(), WithCounters: g.Counters is null ? null : (Lower(g.Counters, ctx) is var held && held is WithCounters { Other: null, Counters: { } on } ? on : CountersOf(held)) ?? new CounterSpec(OpenSlots.Placeholder, null)));
 
         // Selectors and qualifiers.
         Rule<G.ThisObject>((g, ctx) => new Self());

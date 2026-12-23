@@ -15,7 +15,7 @@ public static class ClosingIf
     /// <summary>A trigger with an "if" straight after a comma somewhere behind it: left as it is, whichever the "if" is.</summary>
     static readonly Regex _intervening = new(@"\b(?:when|whenever|at)\b[^.]*,\s*if\b", RegexOptions.IgnoreCase);
 
-    static readonly Regex _closes = new(@"[^,\s]\s+(?:if|unless)\b", RegexOptions.IgnoreCase);
+    static readonly Regex _closes = new(@"[^,.\s]\s+(?:if|unless)\b", RegexOptions.IgnoreCase);
 
     public static List<Ability> Restore(List<Ability> abilities, string text)
     {

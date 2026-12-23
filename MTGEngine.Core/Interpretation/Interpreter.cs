@@ -4260,6 +4260,7 @@ public static class Interpreter
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 var firstMade = state.NextObjectId;
+                ImmutableList<TargetRef> forAll = null;
                 // "For each opponent, …": each player; otherwise each object.
                 var items = each.Filter?.Kinds is [{ Value: nameof(ObjectKind.Player) }] ? Resolver.Players(each, ctx).Select(TargetRef.Of).ToList() : Resolver.Objects(each, ctx).Select(TargetRef.Of).ToList();
                 foreach (var item in items)
@@ -4267,8 +4268,15 @@ public static class Interpreter
                     var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
                     if (each.Binding is { } binding)
                         bindings[binding] = [item];
+                    var before = ctx.Affected;
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
+                    if (item.IsPlayer && !ReferenceEquals(ctx.Affected, before))
+                        forAll = (forAll ?? []).AddRange((ctx.Affected ?? []).Where(x => forAll?.Contains(x) != true));
                 }
+                // "For each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, …" (Krenko's
+                // Buzzcrusher): of every player's, not only the last one's.
+                if (forAll is not null)
+                    ctx = ctx with { Affected = forAll };
                 return EveryTokenMade(game, forEach, firstMade, ctx);
             }
 

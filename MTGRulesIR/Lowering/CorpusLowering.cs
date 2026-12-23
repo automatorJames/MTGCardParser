@@ -432,8 +432,14 @@ public sealed class CorpusLowering
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
         // "When you play a card this way, …", "whenever you attack this turn, …": set up by the ability before it (SetUpLater).
         abilities = SetUpLater.Restore(abilities, merge: fromReminders.Count == 0);
+        // "The token enters tapped and attacking": the one just made, not every token from then on (HowTheTokenEnters).
+        abilities = HowTheTokenEnters.Restore(abilities, merge: fromReminders.Count == 0);
         // "If you do, create a token. It gains haste. Exile it …": said under the same "if" (UnderTheSameIf).
         abilities = UnderTheSameIf.Restore(abilities, merge: fromReminders.Count == 0);
+        // Whom an attack is on, where a counter goes, how a permanent enters: words given to the wrong part of the sentence (SaidInTheSameBreath).
+        abilities = SaidInTheSameBreath.Restore(abilities, line.SourceText.FormattedText);
+        // "During your turn, you may play cards from your graveyard": a permission that stands (StandingPermissions).
+        abilities = StandingPermissions.Restore(abilities, split: fromReminders.Count == 0);
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
         // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
         abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);
