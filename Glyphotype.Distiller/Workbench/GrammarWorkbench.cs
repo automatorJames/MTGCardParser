@@ -858,7 +858,7 @@ public sealed class GrammarWorkbench : IDisposable
 
     /// <summary>The characters of <paramref name="grammar"/>'s patterns, every type's added up (see <see cref="ScoringEffort.RegexChars"/>).</summary>
     static long RegexChars(GlyphGrammar grammar) =>
-        grammar.Types.Sum(x => (long)GlyphTypeCache.GetRegexGraph(x).BuiltRegex.MinifiedRegexLength);
+        grammar.Types.Sum(x => GlyphTypeCache.GetRegexGraph(x).BuiltRegex.MinifiedRegexLength);
 
     WorkingScore ScoreUncached(GrammarDefinition definition, IReadOnlyList<IDocument> corpus, WorkingScore basis, CancellationToken cancellation)
     {

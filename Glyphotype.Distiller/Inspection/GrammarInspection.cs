@@ -12,7 +12,7 @@ public sealed record ExpansionPart(string Name, int Uses, long Chars);
 /// <param name="RegexChars">The length of the glyph's pattern.</param>
 /// <param name="NamedGroups">How many named groups it has - every property of every glyph inlined in it.</param>
 /// <param name="Parts">The nested glyphs accounting for most of it, largest first.</param>
-public sealed record GlyphExpansion(string Name, int RegexChars, int NamedGroups, IReadOnlyList<ExpansionPart> Parts);
+public sealed record GlyphExpansion(string Name, long RegexChars, int NamedGroups, IReadOnlyList<ExpansionPart> Parts);
 
 /// <summary>Questions about a grammar itself, apart from any corpus.</summary>
 public static class GrammarInspection
@@ -35,7 +35,7 @@ public static class GrammarInspection
             var graph = GlyphTypeCache.GetRegexGraph(type);
 
             var largest = UsesOf(type, uses)
-                .Select(x => new ExpansionPart(Navigation.GetRegexSafeTypeName(x.Key), x.Value, x.Value * (long)GlyphTypeCache.GetRegexGraph(x.Key).BuiltRegex.MinifiedRegexLength))
+                .Select(x => new ExpansionPart(Navigation.GetRegexSafeTypeName(x.Key), x.Value, x.Value * GlyphTypeCache.GetRegexGraph(x.Key).BuiltRegex.MinifiedRegexLength))
                 .OrderByDescending(x => x.Chars)
                 .ThenBy(x => x.Name, StringComparer.Ordinal)
                 .Take(parts)

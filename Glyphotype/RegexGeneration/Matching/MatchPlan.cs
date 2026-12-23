@@ -251,7 +251,7 @@ public sealed class MatchPlan
             public Dictionary<string, string> Patterns = [];
 
             /// <summary>The regex length of everything in the frame, its own bookends included - what decides whether a glyph's group is a call.</summary>
-            public int Length;
+            public long Length;
 
             /// <summary>Whether the frame holds a call, so can't be inlined as text.</summary>
             public bool HasCalls;
@@ -283,20 +283,16 @@ public sealed class MatchPlan
         /// <summary>For checking the calls: the text the collector accounts for, each call standing in as its type's written pattern - what should equal the written pattern. Kept only when asked (see <see cref="TraceText"/>).</summary>
         internal StringBuilder TraceText { get; set; }
 
+        // Counted, never built: a large grammar's patterns run to trillions of characters, so an int would wrap around.
+
         /// <summary>The length of the flattened regex (see <see cref="BuiltRegex.MinifiedRegex"/>), with escaped spaces plain.</summary>
-        public int UnescapedLength { get; private set; }
-
-        /// <summary><see cref="UnescapedLength"/> as it really is, where the largest grammars' patterns are too long for an int and wrap around.</summary>
-        public long TrueLength { get; private set; }
-
-        /// <summary><see cref="GroupCount"/> as it really is, likewise.</summary>
-        public long TrueGroupCount { get; private set; }
+        public long UnescapedLength { get; private set; }
 
         /// <summary>The length of the flattened regex as its bricks spell it.</summary>
-        public int RawLength { get; private set; }
+        public long RawLength { get; private set; }
 
         /// <summary>How many named groups the flattened regex has, at every depth - what its length grows by per character of the name of a group it's nested under (see <see cref="AppendCall"/>).</summary>
-        public int GroupCount { get; private set; }
+        public long GroupCount { get; private set; }
 
         /// <summary>What the pattern's content ends in (see <see cref="RegexCollector.LastContentRegex"/>).</summary>
         public string LastContent => LastContentRegex;
@@ -329,11 +325,9 @@ public sealed class MatchPlan
             // root, so the pattern as inlined is longer (or shorter) by that difference per group - and the length is what
             // orders types for the tokenizer, so it's counted as the inlined pattern would be.
             var renamed = group.FullyQualifiedName.Length - called.RootNode.FullyQualifiedName.Length;
-            UnescapedLength += pattern.MinifiedRegexLength + pattern.NamedGroupCount * renamed;
-            TrueLength = checked(TrueLength + pattern.TrueLength + pattern.TrueGroupCount * renamed);
-            TrueGroupCount = checked(TrueGroupCount + pattern.TrueGroupCount);
-            RawLength += pattern.RawLength + pattern.NamedGroupCount * renamed;
-            GroupCount += pattern.NamedGroupCount;
+            UnescapedLength = checked(UnescapedLength + pattern.MinifiedRegexLength + pattern.NamedGroupCount * renamed);
+            RawLength = checked(RawLength + pattern.RawLength + pattern.NamedGroupCount * renamed);
+            GroupCount = checked(GroupCount + pattern.NamedGroupCount);
             TraceText?.Append(pattern.MinifiedRegex.Replace("(?<" + called.RootNode.FullyQualifiedName + "_", "(?<" + group.FullyQualifiedName + "_", StringComparison.Ordinal));
 
             foreach (var open in _frames)
@@ -358,14 +352,10 @@ public sealed class MatchPlan
         {
             base.Append(brick);
             UnescapedLength += BuiltRegex.UnescapedLength(brick.Regex);
-            TrueLength += BuiltRegex.UnescapedLength(brick.Regex);
             RawLength += brick.Regex.Length;
 
             if (brick is RegexBrickGroupOpen)
-            {
                 GroupCount++;
-                TrueGroupCount++;
-            }
 
             TraceText?.Append(brick.Regex.Replace(BuiltRegex.EscapedSpace, " "));
             var frame = _frames.Peek();

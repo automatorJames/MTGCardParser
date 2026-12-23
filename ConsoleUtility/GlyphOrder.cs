@@ -42,9 +42,7 @@ static class GlyphOrder
         ["fallbacks"] = type => TokenizationOrderAttribute.IsLastResort(type) ? 3 : type.IsDefined(typeof(DependentAttribute)) ? 2 : Order(type) <= -9 ? 1 : 0,
         // Everything against everything.
         ["none"] = _ => 0,
-        // Not a score: today's order, but by the patterns' true lengths, which the order's own count has wrapped around for the longest.
-        ["length"] = ByMarks,
-        // Nor this: the runner-up of today's order wherever only length or name puts it second, to see where that is all that keeps the meaning.
+        // Not a score: the runner-up of today's order wherever only length or name puts it second, to see where that is all that keeps the meaning.
         ["second"] = ByMarks,
     };
 
@@ -72,8 +70,6 @@ static class GlyphOrder
         {
             if (policy == "second")
                 return fits[1];
-            if (policy == "length")
-                return ByMarks(fits[0].Graph.RootGlyphType) == 1_000 ? fits.MaxBy(x => x.Graph.BuiltRegex.TrueLength) : fits[0];
             return fits[Best([.. fits.Select(ScoreOf)])];
         }
     }
@@ -139,9 +135,7 @@ static class GlyphOrder
         return new(root.RootNode.Navigation.NodeType, text.Length, counts[0], counts[1], counts[2], counts[3]);
     }
 
-    static int LengthOf(Type type) => GlyphTypeCache.GetRegexGraph(type).BuiltRegex.MinifiedRegexLength;
-
-    static long TrueLengthOf(Type type) => GlyphTypeCache.GetRegexGraph(type).BuiltRegex.TrueLength;
+    static long LengthOf(Type type) => GlyphTypeCache.GetRegexGraph(type).BuiltRegex.MinifiedRegexLength;
 
     sealed record Difference(string Policy, string Card, string Line, string Text, bool InSlot, Scored Today, Scored Best);
 
@@ -150,6 +144,7 @@ static class GlyphOrder
         Directory.CreateDirectory(outDir);
         var grammar = GlyphGrammar.Default;
 
+        File.WriteAllLines(Path.Combine(outDir, "order.txt"), grammar.TopLevelTypes.Concat(grammar.DependentTypes).Select(x => $"{x.Name}\t{(x.IsDefined(typeof(DependentAttribute)) ? "D" : "T")}\t{Order(x)}\t{string.Join(",", x.GetInterfaces().Select(i => i.Name))}"));
         if (policies is ["cost", ..])
         {
             Cost(repository, grammar, every);
@@ -174,7 +169,7 @@ static class GlyphOrder
     {
         var tokenizer = grammar.Tokenizer;
         var places = new ConcurrentDictionary<(string Text, int Index, Type Scope, bool Dependents), (List<Scored> Fits, int[] Uses)>();
-        var policies = _policies.Keys.Where(x => x is not ("length" or "second")).ToArray();
+        var policies = _policies.Keys.Where(x => x != "second").ToArray();
         var conflicts = new ConcurrentDictionary<(string Card, string Line, string Decided, string Today, string Second), byte>();
         var differences = new ConcurrentBag<Difference>();
         var (lines, placesSeen, mismatched) = (0, 0, 0);
@@ -263,14 +258,6 @@ static class GlyphOrder
             }
 
             Say($"{lines:N0} lines, {placesSeen:N0} places in their readings ({places.Count:N0} distinct, {places.Values.Count(x => x.Fits.Count > 1):N0} of them with several fits); at {mismatched:N0} the first fit wasn't the reading's own; {started.Elapsed.TotalSeconds:F0}s");
-            var unmarked = grammar.TopLevelTypes.Where(x => Order(x) is null).ToList();
-            var wrapped = unmarked.Where(x => LengthOf(x) != TrueLengthOf(x)).ToList();
-            Say($"{grammar.TopLevelTypes.Count:N0} top-level glyphs, {unmarked.Count:N0} of them unmarked and tried longest pattern first; {wrapped.Count:N0} of those have a pattern too long for the count, which wraps around ({wrapped.Count(x => LengthOf(x) < 0):N0} count as less than nothing); "
-                + $"the longest is {unmarked.Max(TrueLengthOf):N0} characters ({unmarked.MaxBy(TrueLengthOf).Name})");
-            var truly = unmarked.OrderByDescending(TrueLengthOf).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();
-            foreach (var type in truly.Take(200))
-                writer.WriteLine($"  length {TrueLengthOf(type),18:N0} {(LengthOf(type) == TrueLengthOf(type) ? "" : $"counted as {LengthOf(type):N0}"),-28} {type.Name}, {truly.IndexOf(type) + 1:N0} by length, tried {unmarked.IndexOf(type) + 1:N0}");
-
             foreach (var policy in policies)
             {
                 var own = differences.Where(x => x.Policy == policy).ToList();
@@ -287,7 +274,7 @@ static class GlyphOrder
         // Where nothing but a pattern's length or a type's name says which of two glyphs reads a text.
         File.WriteAllLines(Path.Combine(outDir, "conflicts.tsv"), conflicts.Keys.Select(x => $"{x.Decided}\t{x.Today}\t{x.Second}\t{x.Card}\t{x.Line}").Order(StringComparer.Ordinal));
 
-        static object Row(Scored x) => new { x.Type.Name, Order = Order(x.Type), Dependent = x.Type.IsDefined(typeof(DependentAttribute)), Pattern = LengthOf(x.Type), TruePattern = TrueLengthOf(x.Type), x.Length, Words = new[] { x.Literal, x.Typed, x.SlotLiteral, x.SlotTyped } };
+        static object Row(Scored x) => new { x.Type.Name, Order = Order(x.Type), Dependent = x.Type.IsDefined(typeof(DependentAttribute)), Pattern = LengthOf(x.Type), x.Length, Words = new[] { x.Literal, x.Typed, x.SlotLiteral, x.SlotTyped } };
 
         File.WriteAllLines(Path.Combine(outDir, "places.jsonl"), places.Where(x => x.Value.Fits.Count > 1).OrderBy(x => x.Key.Text, StringComparer.Ordinal)
             .Select(x => JsonSerializer.Serialize(new { x.Key.Text, x.Key.Index, Scope = x.Key.Scope.Name, x.Key.Dependents, Uses = x.Value.Uses[0], Fits = x.Value.Fits.Select(Row) })));
