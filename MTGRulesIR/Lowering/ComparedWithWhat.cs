@@ -45,6 +45,11 @@ public static class ComparedWithWhat
                 return Told(inner, ref before) is var may && ReferenceEquals(may, inner) ? effect : optional with { Effect = may };
             case Conditional { Then: { } then } conditional:
                 return Told(then, ref before) is var held && ReferenceEquals(held, then) ? effect : conditional with { Then = held };
+            // "Exchange control of target nonland permanent you control and target nonland permanent an opponent controls with equal or
+            // lesser mana value" (Puca's Mischief): than the first.
+            case ExchangeControl { Objects: [ObjectSelector { Quantifier: Quantifier.Target, Binding: { } mine } first, { } second] } exchange when NodeWalker.Nodes(second).Any(x => x is RelativeCharacteristic):
+                return new ExchangeControl([first, (Selector)SelfReferenceRepair.Rewrite(second, node => node is RelativeCharacteristic relative
+                    ? new CharacteristicCompared(relative.Characteristic, relative.Comparison, new Reference(mine, "that permanent"), relative.Characteristic) : node)]);
             // "When you next cast a creature spell this turn, search …": the spell, which the trigger is about.
             case Delayed:
                 return effect;

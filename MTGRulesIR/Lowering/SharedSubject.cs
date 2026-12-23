@@ -55,10 +55,11 @@ public static class SharedSubject
         var changed = false;
         for (var i = 0; i < steps.Count; i++)
         {
-            var player = PlayerOf(steps[i]);
             // "That player shuffles, then draws a card for each card exiled from their hand this way" (Unmoored Ego): a verb
             // done once per something is still the subject's.
             var acting = steps[i] is ForEachOf { Effect: var each } ? each : steps[i];
+            // ("Each opponent sacrifices a creature … for each death vote and discards a card for each taxes vote", Capital Punishment.)
+            var player = PlayerOf(acting);
             if (PlayerOf(acting) is PlayerSelector { Kind: PlayerKind.You } && subject is not null && said.Contains(acting.GetType()))
             {
                 steps[i] = steps[i] is ForEachOf eachOf ? eachOf with { Effect = WithPlayer(acting, subject) } : WithPlayer(acting, subject);

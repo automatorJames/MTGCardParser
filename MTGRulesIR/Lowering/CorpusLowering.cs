@@ -416,7 +416,7 @@ public sealed class CorpusLowering
         // "Unless they pay …", "unless any player pays …": who is asked (WhoPays).
         abilities = WhoPays.Restore(abilities, line.SourceText.FormattedText);
         // "Firebending X, where X is …", "you get twice that many {E} instead" (StatedAmounts).
-        abilities = StatedAmounts.Restore(abilities);
+        abilities = StatedAmounts.Restore(abilities, line.SourceText.FormattedText);
         // "The player or planeswalker it's attacking" (WhatItAttacks).
         abilities = WhatItAttacks.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
@@ -482,6 +482,8 @@ public sealed class CorpusLowering
         abilities = AttackedPlayer.Restore(WhoIsMeant.Restore(abilities), line.SourceText.FormattedText);
         // The piles, the creatures counted, the chosen one and the token that an earlier sentence brought up.
         abilities = NamedEarlier.Restore(abilities, line.SourceText.FormattedText);
+        // What an "instead" is instead of, whose a word is, a process repeated, and other wordings read as they are printed (ReadAsPrinted).
+        abilities = ReadAsPrinted.Restore(abilities, line.SourceText.FormattedText);
         // "When you search your library this way, …", "that creature is a black Zombie" (LaterSentence).
         // (One reminder at the end may stay told apart, a place earlier for each sentence joined: Sandstorm Crasher.)
         var before = abilities.Count;

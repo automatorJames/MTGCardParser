@@ -1365,7 +1365,8 @@ public static class Conditions
                     var traits = obj is { FaceDown: true, Zone: Zone.Battlefield } && kind.Kinds.Any(k => k.Vocabulary == "CardType")
                         ? Characteristics.Of(state, obj with { FaceDown = false }) : Characteristics.Of(state, obj);
                     // "If that card has the chosen name" of a card in a hand or library: what else is asked is asked of a card (or of a spell on the stack).
-                    var asked = kind.Qualified is { Kinds: null } && obj.Zone != Zone.Battlefield
+                    // ("If that permanent was a Liliana planeswalker" of one destroyed, Liliana's Defeat: the kind is asked beside it.)
+                    var asked = kind.Qualified is { } qualified && (qualified.Kinds is null || qualified.Kinds.SequenceEqual(kind.Kinds)) && obj.Zone != Zone.Battlefield
                         ? kind.Qualified with { Kinds = [new Term(obj.Zone == Zone.Stack ? nameof(ObjectKind.Spell) : nameof(ObjectKind.Card), nameof(ObjectKind))] }
                         : kind.Qualified;
                     // "If it's a nonland card": no kind named, only what qualifies it.

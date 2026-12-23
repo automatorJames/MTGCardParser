@@ -816,7 +816,7 @@ public static class InterpreterSupport
             RedirectDamage { Amount: Special { Kind: not ("All" or "X") } } => "RedirectDamage.Amount",
             MayPlayFrom from when !Game.PlayFromHandled(from) && !Game.SneakFromGraveyard(from) && !Game.PlotsFromLibrary(from) => "MayPlayFrom",
             // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; color-as-color and permission forms are.
-            SpendManaAsThough { Spent: "Colorless", AsThough: "Color", For: [{ Verb: "Cast", What: Reference { Binding: not null } }] } => null,
+            SpendManaAsThough { Spent: "Colorless", AsThough: "Color", For: [{ Verb: "Cast", What: Reference { Binding: not null } or ObjectSelector { Quantifier: Quantifier.Those } }] } => null,
             SpendManaAsThough spend when !Game.SpendRuleRead(spend) && spend.Spent is not (null or "AnyType") => "SpendManaAsThough.Spent",
             ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) && !Game.ForetellAnyTurnRead(anyTime) => "ActivateAnyTime",
             ActivateTwice twice when !Game.TwiceRead(twice) => "ActivateTwice",

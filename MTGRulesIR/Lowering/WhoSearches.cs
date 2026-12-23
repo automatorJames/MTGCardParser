@@ -8,11 +8,13 @@ namespace MTGRulesIR.Lowering;
 /// (Quash): you search and you choose, though the zones are another player's, where "target player searches their library" (Fertilid's
 /// Favor) is that player's own search. What follows a search and does something with the card found is the search's own: "search your
 /// library for up to X basic land cards, where X is this creature's power, put them onto the battlefield, then shuffle" (Rampant
-/// Rejuvenator), "target player searches their library for a card, then shuffles and puts that card on top" (Varragoth).
+/// Rejuvenator), "you may search your library for a … card, reveal it, then shuffle and put that card on top" (Conduit of Ruin), "each player
+/// searches their library for up to X basic land cards, where …, puts them onto the battlefield tapped, then shuffles" (Collective Voyage), "target player searches their library for a card, then shuffles and puts that card on top" (Varragoth).
 /// </summary>
 public static class WhoSearches
 {
     static readonly Regex _yours = new(@"\bsearch (?:target|that|its|their|an?|the|each|defending|enchanted)\b(?: \w+){0,3}?(?:'s|s') (?:library|graveyard|hand)\b", RegexOptions.IgnoreCase);
+    static readonly Regex _eachSearches = new(@"\beach player searches their library\b", RegexOptions.IgnoreCase);
     static readonly Regex _theirs = new(@"\bsearches\b", RegexOptions.IgnoreCase);
     static readonly Regex _them = new(@"\bputs? (it|them|that card|those cards)\b", RegexOptions.IgnoreCase);
     static readonly Regex _onTop = new(@"\bthen shuffles and puts that card on top\b", RegexOptions.IgnoreCase);
@@ -39,12 +41,18 @@ public static class WhoSearches
 
     static Effect Whole(Sequence sequence, string chosen, string text)
     {
+        if (sequence.Steps is [Optional { Effect: SearchLibrary { Placement: null, Ending: null, Reveal: false } found } may, Reveal { What: ObjectSelector { Quantifier: Quantifier.Those } }, Shuffle shuffle,
+            ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Those }, To: { Zone: "Library", Position: "Top" } } onTop])
+            return may with { Effect = found with { Reveal = true, Placement = onTop with { Objects = Found }, Ending = shuffle } };
         for (var i = 0; i + 2 < sequence.Steps.Count; i++)
         {
             var let = sequence.Steps[i] as LetVariable;
             if ((let?.Effect ?? sequence.Steps[i]) is not SearchLibrary { Placement: null, Ending: null } search)
                 continue;
             Effect whole = null;
+            if (let is not null && sequence.Steps[i + 1] is ChangeZone { Objects: Reference { Text: "them" } } theirs && sequence.Steps[i + 2] is Shuffle
+                && _eachSearches.IsMatch(text) && search.Searcher is PlayerSelector { Kind: PlayerKind.ThatPlayer })
+                whole = let with { Effect = search with { Searcher = new PlayerSelector(PlayerKind.EachPlayer), Placement = theirs with { Objects = Found }, Ending = new Shuffle() } };
             if (let is not null && sequence.Steps[i + 1] is ChangeZone { Objects: Self or ObjectSelector { Quantifier: Quantifier.Those } } put && sequence.Steps[i + 2] is Shuffle)
                 whole = let with { Effect = search with { Placement = put with { Objects = Found }, Ending = new Shuffle() } };
             else if (let is null && _onTop.IsMatch(text) && sequence.Steps[i + 1] is Shuffle

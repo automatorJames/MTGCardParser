@@ -864,6 +864,9 @@ public static class Resolver
             // "Each of that player's opponents": the opponents of the player named, not of the source's controller.
             case PlayerKind.EachOpponent when player.Of is PlayerSelector of:
                 return PlayersOf(state, of, you, source, ctx).SelectMany(state.OpponentsOf).Distinct().ToImmutableList();
+            // "Target player …. Another target player …": whoever the first is not.
+            case PlayerKind.EachOpponent when player.Of is Reference named && ctx is not null:
+                return Players(named, ctx).SelectMany(state.OpponentsOf).Distinct().ToImmutableList();
             case PlayerKind.EachOpponent or PlayerKind.YourOpponents or PlayerKind.AnyOpponent:
                 return state.OpponentsOf(you).ToImmutableList();
             case PlayerKind.EachPlayer or PlayerKind.Players or PlayerKind.AnyPlayer:
