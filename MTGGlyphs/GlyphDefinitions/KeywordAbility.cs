@@ -9,6 +9,8 @@ public class KeywordAbility : GlyphOneOf
     public CraftWith Craft { get; set; }
     public Protection Protection { get; set; }
     public CumulativeUpkeep CumulativeUpkeep { get; set; }
+
+    public CumulativeUpkeepAction CumulativeUpkeepAction { get; set; }
     public Rampage Rampage { get; set; }
     public AffinityFor Affinity { get; set; }
     public GiftKeyword Gift { get; set; }

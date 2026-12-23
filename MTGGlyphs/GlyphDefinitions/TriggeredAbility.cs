@@ -8,7 +8,7 @@ public class TriggeredAbility : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Condition), Prop(While), ",", Prop(Effect)];
 
-    public OneOf<CastingThisSpell, PlayerEvent, DynamicGlyph> Condition { get; set; }
+    public OneOf<CastingThisSpell, DiscardingThisCard, LastCounterIsRemoved, PlayerAttacksPlaneswalkers, DamageDealtToPlayer, PlayerEvent, DynamicGlyph> Condition { get; set; }
     /// <summary>"Whenever you attack while creatures you control have total power 8 or greater, …": only while that holds.</summary>
     [Optional]
     public WhileCondition While { get; set; }

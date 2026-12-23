@@ -85,12 +85,15 @@ public sealed partial class Lowerer
             }
             return new Sequence(steps);
         });
-        Rule<G.ItIsOfType>((g, ctx) =>
+        Rule<G.TheyAreOfType>((g, ctx) => AlsoOfType(g.Kind, g.Duration, ctx.Subject ?? new Reference(null, "they"), g, ctx));
+        Rule<G.ItIsOfType>((g, ctx) => AlsoOfType(g.Kind, g.Duration, ctx.Subject ?? new Reference(null, "it"), g, ctx));
+        // "It's a skeleton in addition to its other types", "they're black zombies in addition to their other colors and types".
+        IrNode AlsoOfType(object said, G.EffectDuration duration, Selector subject, object g, LoweringContext ctx)
         {
-            var kind = Lower(g.Kind, ctx);
+            var kind = Lower(said, ctx);
             // "It's a 1/1 spirit creature with flying in addition to its other types."
             if (kind is TokenSpec { Power: not null } described)
-                return AnimateOf(described, ctx.Subject ?? new Reference(null, "it"), true, DurationOf(Lower(g.Duration, ctx)));
+                return AnimateOf(described, subject, true, DurationOf(Lower(duration, ctx)));
             var aspects = kind switch
             {
                 Term term => [term],
@@ -100,9 +103,9 @@ public sealed partial class Lowerer
                 _ => null,
             };
             if (aspects is null)
-                return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ItIsOfType));
-            return new BecomesAspect(ctx.Subject ?? new Reference(null, "it"), aspects, InAddition: true, Duration: DurationOf(Lower(g.Duration, ctx)));
-        });
+                return Opaque(typeof(Effect), ctx.TextOf(g), g.GetType().Name);
+            return new BecomesAspect(subject, aspects, InAddition: true, Duration: DurationOf(Lower(duration, ctx)));
+        }
 
         // Costs: "remove three study counters from this and sacrifice it".
         Rule<G.CountersAndSacrificeCost>((g, ctx) => new Sequence([LowerAs<Effect>(g.Remove, ctx), LowerAs<Effect>(g.SacrificeOrReturn, ctx)]));

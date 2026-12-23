@@ -533,7 +533,7 @@ public sealed partial class Lowerer
     {
         if (timings is OneOfBase oneOf && oneOf.GetResolvedValue() is G.TurnWindow window)
             return PhaseRefOf(window.During, ctx) is { } during && PointTimingOf(window.Before, ctx) is { } before ? [new Timing(nameof(TimingKind.During), during), before] : null;
-        var lowered = LowerAll(timings, ctx).Select(x => x as Timing).ToList();
+        var lowered = LowerAll(timings, ctx).SelectMany(x => x is ActivationLimits both ? both.Timings : [x as Timing]).ToList();
         if (lowered.Count == 0 || lowered.Any(x => x is null))
             return null;
         // "only if this land entered this turn or if you control a basic land": either condition, one timing.

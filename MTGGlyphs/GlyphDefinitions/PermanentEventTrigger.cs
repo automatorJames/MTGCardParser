@@ -10,11 +10,11 @@ public class PermanentEventTrigger : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Subject), Prop(Event), Prop(Under), Prop(Period), ",", Prop(Effect)];
 
-    public OneOf<ThisOrAnother, ThisOrAttached, ThisAndOthers, PermanentPhrase, DamagedPermanent, IndefinitePermanent, OneOrMorePermanents, ShortName> Subject { get; set; }
-    public OneOf<CombatEncounter, PermanentEvent?, PutIntoGraveyardEvent, EntersOrTransformsInto, TransformsIntoThis, ManyOf<PermanentEvent?>> Event { get; set; }
+    public OneOf<ThisOrAnother, ThisOrAttached, ThisAndOthers, PermanentPhrase, DamagedPermanent, IndefinitePermanent, OneOrMorePermanents, ShortName, EitherSubject, ASource, SpellOf> Subject { get; set; }
+    public OneOf<CombatEncounter, PermanentEvent?, ExploitsOne, PutIntoGraveyardEvent, EntersOrTransformsInto, TransformsIntoThis, ManyOf<PermanentEvent?>> Event { get; set; }
     [Optional]
     public UnderControlOf Under { get; set; }
     [Optional]
-    public OneOf<ThisPeriod, EventOccurrence?, WhileCondition> Period { get; set; }
+    public OneOf<ThisPeriod, EventOccurrence?, DuringStep, WhileCondition> Period { get; set; }
     public DynamicGlyph Effect { get; set; }
 }

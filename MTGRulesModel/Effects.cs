@@ -818,7 +818,7 @@ public sealed record ChangeText(Selector Objects, IReadOnlyList<string> Words, D
 public sealed record PayToEnd(Cost Cost) : Effect;
 
 /// <summary>A granted keyword's cost defined as the card's mana cost: "the madness cost is equal to its mana cost".</summary>
-public sealed record KeywordCostIsManaCost(string Keyword, Selector Of) : Effect;
+public sealed record KeywordCostIsManaCost(string Keyword, Selector Of, IReadOnlyList<string> Less = null) : Effect;
 
 /// <summary>Mana that doesn't empty as steps and phases end.</summary>
 public sealed record ManaDoesntEmpty(Duration Duration = null) : Effect;

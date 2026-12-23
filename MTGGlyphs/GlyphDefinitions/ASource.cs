@@ -6,11 +6,19 @@
 [Dependent]
 public class ASource : Glyph
 {
-    public override Nib[] Nibs => [Pattern("(an?|another|any)"), Prop(Qualifiers), Prop(Noun), Prop(Controller)];
+    public override Nib[] Nibs => [Pattern("(an?|another|any)"), Prop(Qualifiers), Prop(Noun), Prop(Chosen), Prop(Controller), Prop(OtherThan)];
 
     [Optional]
     public QualifierWords Qualifiers { get; set; }
     public SourceNoun Noun { get; set; }
     [Optional]
     public ControlledBy Controller { get; set; }
+
+    /// <summary>"A source of the chosen color".</summary>
+    [Optional]
+    public ChosenAspect? Chosen { get; set; }
+
+    /// <summary>"A source you control other than this artifact".</summary>
+    [Optional]
+    public OtherThanThis OtherThan { get; set; }
 }

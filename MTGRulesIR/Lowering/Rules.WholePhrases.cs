@@ -77,6 +77,7 @@ public sealed partial class Lowerer
         Rule<G.ItIsNowType>((g, ctx) => new BecomesAspect(ctx.Subject ?? LowerAs<Selector>(g.It, ctx), [Kind(g.Kind)], Verb: "Is"));
         Rule<G.NotACreatureReminder>((g, ctx) => null);
         // "Exile this saga, then return it to the battlefield (front face up)."
+        Rule<G.ExileThisThenReturn>((g, ctx) => new Sequence([new Exile(new Self()), new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)))]));
         Rule<G.ExileThenReturnFrontFace>((g, ctx) => new Sequence([new Exile(new Self()), new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)))]));
         // "If you both own and control this creature and a creature named midnight scavengers, exile them, then meld them into chittering host."
         Rule<G.MeldIfBoth>((g, ctx) =>

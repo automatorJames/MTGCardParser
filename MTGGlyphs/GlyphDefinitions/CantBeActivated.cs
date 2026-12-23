@@ -6,8 +6,11 @@
 [Dependent]
 public class CantBeActivated : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => ["can't be activated", Prop(ExceptMana)];
+    public override Nib[] Nibs => ["can't be activated", Prop(ExceptMana), Prop(Duration)];
 
     [RegexPattern("unless they're mana abilities")]
     public bool ExceptMana { get; set; }
+
+    [Optional]
+    public OneOf<ThisPeriod, EffectDuration> Duration { get; set; }
 }

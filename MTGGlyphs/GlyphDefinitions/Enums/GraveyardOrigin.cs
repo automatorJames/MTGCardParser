@@ -4,5 +4,8 @@
 public enum GraveyardOrigin
 {
     FromTheBattlefield,
+    [RegexPattern("from anywhere other than the battlefield")]
+    FromAnywhereOtherThanTheBattlefield,
+
     FromAnywhere
 }

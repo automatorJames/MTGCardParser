@@ -12,6 +12,7 @@ public class OnDay : Glyph
 
 /// <summary>An <c>int</c> whose <see cref="RegexPatternAttribute"/> overrides the default pattern: an hour is one or two digits.</summary>
 [Dependent]
+[TokenizationOrder(-1)]
 public class AtTime : Glyph
 {
     public override Nib[] Nibs => ["at", Prop(Hour), Prop(Meridiem)];

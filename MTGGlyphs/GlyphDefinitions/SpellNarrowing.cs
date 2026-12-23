@@ -12,9 +12,13 @@ public class SpellNarrowing : GlyphOneOf
     public FromZone From { get; set; }
     public CastFromOtherThanHand FromOtherThanHand { get; set; }
     public DuringTurn During { get; set; }
+
+    public SpellQuality? Quality { get; set; }
     public SpellHasFeature Feature { get; set; }
     public SymbolInManaCost Symbol { get; set; }
     public SpellOwnership? Ownership { get; set; }
     public SpellCastInCombat? InCombat { get; set; }
     public SpellNotFirst? NotFirst { get; set; }
+
+    public DuringStep DuringStep { get; set; }
 }

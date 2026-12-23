@@ -20,7 +20,9 @@ public sealed partial class Lowerer
         Rule<G.AddThisCardsEffects>((g, ctx) => null);
 
         // Effects.
-        Rule<G.CantBeActivated>((g, ctx) => new CantBeActivated(ctx.Subject ?? new SelfAbility(), g.ExceptMana));
+        Rule<G.CantBeActivated>((g, ctx) => DurationOf(Lower(g.Duration, ctx)) is { } lasts
+            ? new Lasting(new CantBeActivated(ctx.Subject ?? new SelfAbility(), g.ExceptMana), lasts)
+            : new CantBeActivated(ctx.Subject ?? new SelfAbility(), g.ExceptMana));
         Rule<G.PhasesOutOrIn>((g, ctx) => new Phasing(ctx.Subject ?? new Self(), g.Direction.ToString(), DurationOf(Lower(g.Duration, ctx))));
         Rule<G.MoveCounters>((g, ctx) =>
             Lower(g.Counters, ctx) is CounterSpec counters
@@ -60,7 +62,8 @@ public sealed partial class Lowerer
                 ? Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.TransformsInto))
                 : new Animate(ctx.Subject ?? new Self(), stats?.Power, stats?.Toughness, null, subtypes is null ? null : OrNull(subtypes), types is null ? null : OrNull(types), Transforms: true);
         });
-        Rule<G.AnyPlayerMayActivate>((g, ctx) => new ActivationLimits([new Timing(nameof(TimingKind.AnyPlayer))]));
+        Rule<G.AnyPlayerMayActivate>((g, ctx) => new ActivationLimits([new Timing(nameof(TimingKind.AnyPlayer)), .. TimingsOf(g.But, ctx)]));
+        Rule<G.OpponentsMayActivate>((g, ctx) => new ActivationLimits([new Timing("OpponentsOnly"), .. TimingsOf(g.Limit, ctx)]));
         Rule<G.RepeatProcess>((g, ctx) =>
             new Repeat(
                 g.Times?.GetResolvedValue() switch
@@ -134,7 +137,7 @@ public sealed partial class Lowerer
             // "Whenever a player attacks enchanted player with one or more creatures": the curse's player is attacked.
             g.Defender == G.AttackedDefender.EnchantedPlayer && g.Attackers.GetResolvedValue() is G.OneOrMorePermanents
                 ? new PlayerEvent(new PlayerSelector(PlayerKind.EnchantedPlayer), nameof(G.PlayerEventKind.IsAttacked))
-                : new PlayerAction(Player(g.Player), nameof(G.PastPlayerAction.AttackedWith), LowerAs<Selector>(g.Attackers, ctx)));
+                : new PlayerAction(Player(g.Player), nameof(G.PastPlayerAction.AttackedWith), Against(g.Defender, LowerAs<Selector>(g.Attackers, ctx))));
         Rule<G.NOrMorePermanents>((g, ctx) => Group(g.Permanents, Quantifier.Count, ctx, count: new Bound(QuantityOf(g.Count), Comparison.GreaterOrEqual)));
 
         // Selectors and predicates.

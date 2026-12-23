@@ -7,12 +7,16 @@
 [Referent]
 public class TargetSpell : Glyph
 {
-    public override Nib[] Nibs => [Prop(UpTo), "target", Prop(Qualifiers), Plural("spell"), Prop(Bound)];
+    public override Nib[] Nibs => [Prop(UpTo), "target", Prop(Qualifiers), Plural("spell"), Prop(Controller), Prop(Bound)];
 
     [Optional]
     public UpToCount UpTo { get; set; }
     [Optional]
     public OneOf<ManyOf<TargetQualifier>, QualifierRun> Qualifiers { get; set; }
+    /// <summary>"Target instant spell you control with mana value 2 or less": beside a bound.</summary>
     [Optional]
-    public OneOf<ManaValueLimit, WithQualifier, SpellTargets, ControlledBy> Bound { get; set; }
+    public ControlledBy Controller { get; set; }
+
+    [Optional]
+    public OneOf<ManaValueLimit, WithQualifier, SpellTargets> Bound { get; set; }
 }

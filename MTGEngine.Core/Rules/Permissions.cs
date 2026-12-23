@@ -723,6 +723,9 @@ public sealed partial class Game
             case "Before" when timing.Phase is { } point:
                 return (point.Phase is "Combat" or "CombatPhase" ? Step.BeginCombat : Conditions.StepOf(point.Phase.EndsWith("Step", StringComparison.Ordinal) && Conditions.StepOf(point.Phase) is null ? point.Phase[..^4] : point.Phase)) is { } before && State.Step < before;
             // "Cast this spell only after combat": later in the turn than combat.
+            // (The declaring opens its step, so "only after blockers are declared" allows the rest of that step too: Aleatory.)
+            case "After" when timing.Phase is { Phase: "DeclareBlockers" or "DeclareAttackers" } declared:
+                return Conditions.StepOf(declared.Phase) is { } done && State.Step >= done;
             case "After" when timing.Phase is { } point:
                 return (point.Phase is "Combat" or "CombatPhase" ? Step.EndCombat : Conditions.StepOf(point.Phase.EndsWith("Step", StringComparison.Ordinal) && Conditions.StepOf(point.Phase) is null ? point.Phase[..^4] : point.Phase)) is { } after && State.Step > after;
             default:

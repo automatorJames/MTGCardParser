@@ -435,7 +435,7 @@ public sealed partial class Lowerer
             };
         });
         Rule<G.TargetSpell>((g, ctx) =>
-            new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.Bound]) with { Kinds = [Kind("spell")] }, Count: g.UpTo is null ? null : LowerAs<Quantity>(g.UpTo, ctx), UpTo: g.UpTo is not null));
+            new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.Bound]) with { Kinds = [Kind("spell")] }, Count: g.UpTo is null ? null : LowerAs<Quantity>(g.UpTo, ctx), UpTo: g.UpTo is not null));
         Rule<G.TargetAbility>((g, ctx) =>
             new ObjectSelector(Quantifier.Target, FilterOf(ctx, controller: g.Controller, narrowing: [g.Source is null ? null : new In(Relation.AbilityOf, g.Source)]) with { Kinds = [Kind(g.Kind)] }));
         Rule<G.ThatStackObject>((g, ctx) => new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(g.Kind)])));

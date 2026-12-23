@@ -25,7 +25,7 @@ public enum WhichPlayer
     [RegexPattern("an opponent of your choice")]
     OpponentOfYourChoice,
 
-    [RegexPattern("an opponent", "any opponent")]
+    [RegexPattern("an opponent", "any opponent", "another player")]
     AnyOpponent,
 
     [RegexPattern("no opponent")]

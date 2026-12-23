@@ -15,14 +15,14 @@ public enum CardZoneEvent
     [RegexPattern("(is|are) put into an opponent's graveyard from anywhere")]
     PutIntoAnOpponentsGraveyardFromAnywhere,
 
-    [RegexPattern("(is|are) put into a graveyard from anywhere")]
+    [RegexPattern("(is|are) put into (a graveyard|graveyards) from anywhere")]
     PutIntoAGraveyardFromAnywhere,
 
     [RegexPattern("(is|are) put into your graveyard from your library")]
     PutIntoYourGraveyardFromYourLibrary,
 
     // "Whenever one or more nonland cards are milled": put into a graveyard from a library, anyone's.
-    [RegexPattern("(is|are) milled")]
+    [RegexPattern("(is|are) milled", "(is|are) put into a graveyard from a library")]
     PutIntoAGraveyardFromALibrary,
     [RegexPattern("(is|are) put into an opponent's graveyard from their library")]
     PutIntoAnOpponentsGraveyardFromTheirLibrary,
@@ -35,6 +35,9 @@ public enum CardZoneEvent
 
     [RegexPattern("(is|are) put into exile from graveyards and/or the battlefield")]
     ExiledFromGraveyardsOrTheBattlefield,
+
+    [RegexPattern("(is|are) put into a library from anywhere")]
+    PutIntoALibrary,
 
     [RegexPattern("(is|are) put into exile")]
     PutIntoExile

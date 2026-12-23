@@ -8,5 +8,5 @@ public class WhenEvent : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Event)];
 
-    public OneOf<CastingThisSpell, PlayerEvent, DynamicGlyph> Event { get; set; }
+    public OneOf<CastingThisSpell, DiscardingThisCard, PlayerEvent, DynamicGlyph> Event { get; set; }
 }

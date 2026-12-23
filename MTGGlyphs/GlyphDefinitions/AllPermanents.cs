@@ -6,9 +6,12 @@
 [Dependent]
 public class AllPermanents : Glyph
 {
-    public override Nib[] Nibs => ["all", Prop(Other), Prop(Permanents)];
+    public override Nib[] Nibs => ["all", Prop(Other), Prop(Permanents), Prop(Except)];
 
     [RegexPattern("other")]
     public bool Other { get; set; }
     public Permanents Permanents { get; set; }
+
+    [Optional]
+    public ExceptForKinds Except { get; set; }
 }

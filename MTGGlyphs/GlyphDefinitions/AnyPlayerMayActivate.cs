@@ -5,5 +5,8 @@
 /// <examplecapture>any player may activate this ability</examplecapture>
 public class AnyPlayerMayActivate : Glyph
 {
-    public override Nib[] Nibs => ["any player may activate this ability"];
+    public override Nib[] Nibs => ["any player may activate this ability", Prop(But)];
+
+    [Optional]
+    public AndOnly But { get; set; }
 }

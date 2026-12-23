@@ -5,5 +5,5 @@
 /// <examplecapture>you don't lose this mana as steps and phases end</examplecapture>
 public class ManaDoesntEmpty : Glyph
 {
-    public override Nib[] Nibs => [Opt("until end of turn,"), "you don't lose this mana as steps and phases end"];
+    public override Nib[] Nibs => [Pattern("(until end of (turn|combat), )?(you|they) don't lose this mana as steps( and phases)? end")];
 }

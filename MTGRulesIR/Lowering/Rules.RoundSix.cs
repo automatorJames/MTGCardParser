@@ -126,7 +126,9 @@ public sealed partial class Lowerer
             : g.NotFirst is not null ? new ObjectFilter(Qualifiers: [new Qualifier("First", true, "SpellOrdinal"), new Qualifier("EachTurn", false, "SpellCountPeriod")])
             : g.Chosen is { } chosen ? new OfChosen(chosen.ToString())
             : g.FromOtherThanHand is { } otherThan ? new Not(new WasCast(new Reference(null, "it"), null, new ZoneRef(nameof(Zone.Hand), PlayerOf(otherThan.Whose))))
-            : Lower((object)g.Targets ?? g.Colors ?? g.Feature ?? g.Symbol ?? (object)g.Ownership, ctx));
+            : g.DuringStep is not null ? new CastDuring(PhaseRefOf(g.DuringStep, ctx) ?? new PhaseRef(OpenSlots.Placeholder))
+            // (What none of these says must not go missing: the ability would then be about any spell.)
+            : Lower((object)g.Targets ?? g.Colors ?? g.Feature ?? g.Symbol ?? (object)g.Ownership ?? g.Quality, ctx) ?? Opaque(typeof(Predicate), ctx.TextOf(g), nameof(G.SpellNarrowing)));
         Rule<G.CountedPlayers>((g, ctx) =>
             g.Who is not null
                 ? Opaque(typeof(Selector), ctx.TextOf(g), nameof(G.CountedPlayers))

@@ -17,6 +17,8 @@ public class Subject : GlyphOneOf
     public CountedTargets CountedTargets { get; set; }
     public OrdinalSpellCast OrdinalSpellCast { get; set; }
     public SpellsCast SpellsCast { get; set; }
+
+    public EachSpellCast EachSpellCast { get; set; }
     public EnchantedPermanent EnchantedPermanent { get; set; }
     public PlayerWithCounters PlayerWithCounters { get; set; }
     public PlayerWithMost PlayerWithMost { get; set; }

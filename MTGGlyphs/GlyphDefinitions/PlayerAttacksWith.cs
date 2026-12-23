@@ -11,5 +11,5 @@ public class PlayerAttacksWith : Glyph
     public WhichPlayer Player { get; set; }
     [Optional]
     public AttackedDefender? Defender { get; set; }
-    public OneOf<OneOrMorePermanents, NOrMorePermanents> Attackers { get; set; }
+    public OneOf<OneOrMorePermanents, NOrMorePermanents, ExactlyThatMany, CreaturesWithTotal> Attackers { get; set; }
 }

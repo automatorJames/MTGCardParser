@@ -15,6 +15,15 @@ public enum PlayerEventKind
     [RegexPattern("pays? life")]
     PaysLife,
 
+    [RegexPattern("draws? (your|their) first card each turn")]
+    DrawsFirstCardEachTurn,
+
+    [RegexPattern("rolls? a natural 20")]
+    RollsANatural20,
+
+    [RegexPattern("solves? a case")]
+    SolvesACase,
+
     [RegexPattern("draws? (your|their) second card each turn")]
     DrawsSecondCardEachTurn,
 

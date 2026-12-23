@@ -95,6 +95,9 @@ public sealed partial class Lowerer
                 var period = Lower(g.Period, ctx);
                 if (period is Condition condition)
                     whileCondition = condition;
+                // "When this creature enters during the declare attackers step".
+                else if (period is DuringPhase during)
+                    whileCondition = new ItsPhase(during.Phase);
                 else if (period is Term term)
                     only = term.Value;
                 else if (period is ThisTurn turn)
@@ -118,6 +121,7 @@ public sealed partial class Lowerer
             new ObjectEvent(null, [g.Origin switch
             {
                 G.GraveyardOrigin.FromTheBattlefield => nameof(G.PermanentEvent.IsPutIntoAGraveyardFromTheBattlefield),
+                G.GraveyardOrigin.FromAnywhereOtherThanTheBattlefield => "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield",
                 G.GraveyardOrigin.FromAnywhere => nameof(G.PermanentEvent.IsPutIntoAGraveyardFromAnywhere),
                 _ => nameof(G.PermanentEvent.IsPutIntoAGraveyard),
             }], ZoneOwner: g.Whose == G.Whose.Any ? null : PlayerOf(g.Whose)));
@@ -129,11 +133,13 @@ public sealed partial class Lowerer
             new TriggeredAbility(
                 new SpellCastEvent(
                     Player(g.Caster),
-                    g.Narrowed is null ? LowerAs<Selector>(g.Spell, ctx) : Narrow(LowerAs<Selector>(g.Spell, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed),
+                    Narrow(Narrow(LowerAs<Selector>(g.Spell, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed), Lower(g.During, ctx), ctx, g.During),
                     g.Verb == G.CastVerb.CastOrCopy,
                     g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx),
                     CopyOnly: g.Verb == G.CastVerb.Copy ? true : null),
-                LowerAs<Effect>(g.Effect, ctx)));
+                LowerAs<Effect>(g.Effect, ctx),
+                // "Using mana produced by {this}": at least one of what was spent on it.
+                g.Using is null ? null : new CompareCount(new AmountOfManaSpent(For: new Reference(null, "that spell"), From: new Self()), Comparison.GreaterOrEqual, new Fixed(1))));
 
         Rule<G.IndefiniteSpell>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: null, qualifiers: g.Qualifiers, narrowing: [g.With]) with { Kinds = [Kind("spell")] }, Other: g.Determiner == G.IndefiniteDeterminer.Another));
@@ -197,7 +203,9 @@ public sealed partial class Lowerer
 
         // A one-of whose alternatives include plain bools, so it's read property by property rather than by its resolved value.
         Rule<G.ActivationTiming>((g, ctx) =>
-            g.During is not null ? (PhaseRefOf(g.During, ctx) is { } during ? new Timing(nameof(TimingKind.During), during) : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
+            // "Only during combat after blockers are declared": two timings, both of which must hold (TimingsOf takes them apart).
+            g.During?.Before is { } point ? (PhaseRefOf(g.During, ctx) is { } window && PointTimingOf(point, ctx) is { } from ? new ActivationLimits([new Timing(nameof(TimingKind.During), window), from]) : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
+            : g.During is not null ? (PhaseRefOf(g.During, ctx) is { } during ? new Timing(nameof(TimingKind.During), during) : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
             : g.Before is not null ? (PointTimingOf(g.Before, ctx) ?? (IrNode)new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
             : g.OnceEachTurn ? new Timing("OnceEachTurn")
             : g.Once ? new Timing("Once")

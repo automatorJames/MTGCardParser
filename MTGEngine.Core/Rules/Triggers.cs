@@ -709,12 +709,18 @@ public static class Triggers
                 // "When you cast this spell": that spell only (not every spell its controller casts with it on the battlefield).
                 if (cast.Spell is Self && spellId != source.Id)
                     return null;
-                var filter = cast.Spell is ObjectSelector selector ? selector.Filter : null;
+                // "An equipment spell or a spell that targets a creature you control": either of them.
+                var filters = cast.Spell switch
+                {
+                    ObjectSelector selector => [selector.Filter],
+                    Union either => either.Members.OfType<ObjectSelector>().Select(x => x.Filter).ToList(),
+                    _ => new List<ObjectFilter>(),
+                };
                 // "Whenever you cast a spell from anywhere other than your hand": a condition of the spell ("it") is judged
                 // about that spell, which needs a context to be judged in.
                 // "Whenever an opponent casts a spell with the same name as a card exiled with this enchantment": the cards it's
                 // compared with are found in that context too.
-                if (filter is not null && !Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: JudgingPlayed(filter, after, source, spellId)))
+                if (filters.Count > 0 && !filters.Any(filter => filter is null || Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: JudgingPlayed(filter, after, source, spellId))))
                     return null;
                 return new Matched(true, TargetRef.Of(spellId));
             }

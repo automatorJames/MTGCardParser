@@ -88,7 +88,7 @@ public sealed partial class Lowerer
 
         // Events.
         Rule<G.PermanentTriggerEvent>((g, ctx) =>
-            ObjectEventOf(g.Event, LowerAs<Selector>(g.Subject, ctx), g.Under is null ? null : LowerAs<Selector>(g.Under.Whose, ctx), null, null, ctx));
+            ObjectEventOf(g.Event, LowerAs<Selector>(g.Subject, ctx), g.Under is null ? null : LowerAs<Selector>(g.Under.Whose, ctx), null, g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx), ctx));
 
         // Frames.
         Rule<G.StationThresholdRow>((g, ctx) => new StationThresholdRow(g.Threshold.Low, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));

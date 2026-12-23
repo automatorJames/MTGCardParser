@@ -5,7 +5,7 @@ Picks the earliest printing (first occurrence) of each name. A name written @<fi
 one to a line (a long list doesn't fit on a command line). A name not in <rules.jsonl> is looked for in each --also
 file in turn (decks/vanilla.jsonl: the cards with no rules text, which the corpus leaves out).
 """
-import json, sys
+import json, os, sys, time
 
 source, out, *given = sys.argv[1:]
 sources = [source] + [x[len("--also="):] for x in given if x.startswith("--also=")]
@@ -29,8 +29,18 @@ for path in sources:
             if key in wanted and key not in found:
                 found[key] = row.rstrip("\n")
 missing = [wanted[k] for k in wanted if k not in found]
-with open(out, "w", encoding="utf-8") as f:
+# Beside the file and then in its place: something else may have it open for a moment (a test run just over, a virus scanner), and a
+# half-written fixture would be worse than an old one.
+with open(out + ".new", "w", encoding="utf-8") as f:
     for k in wanted:
         if k in found:
             f.write(found[k] + "\n")
+for attempt in range(20):
+    try:
+        os.replace(out + ".new", out)
+        break
+    except OSError:
+        if attempt == 19:
+            raise
+        time.sleep(0.5)
 print(f"wrote {len(found)} cards; missing: {missing}")

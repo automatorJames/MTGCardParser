@@ -217,7 +217,14 @@ public sealed class GlyphGrammar
             .Distinct()
             .ToList();
 
-        DependentTypes = Types.Where(x => x.IsDefined(typeof(DependentAttribute)) && _candidateTypes.Contains(x)).OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
+        // By name, but for those that say when to be tried: 0 and up before the others, lowest first, and negative ones after, -1 before -2.
+        DependentTypes = Types.Where(x => x.IsDefined(typeof(DependentAttribute)) && _candidateTypes.Contains(x))
+            .Select(x => (Type: x, x.GetCustomAttribute<TokenizationOrderAttribute>()?.Order))
+            .OrderBy(x => x.Order switch { null => 0, >= 0 => -1, _ => 1 })
+            .ThenBy(x => x.Order is int order ? Math.Abs(order) : 0)
+            .ThenBy(x => x.Type.Name, StringComparer.Ordinal)
+            .Select(x => x.Type)
+            .ToList();
         Tokenizer = new(TopLevelTypes.ToList(), DependentTypes.ToList());
     }
 

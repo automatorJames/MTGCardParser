@@ -43,6 +43,9 @@ public enum PastPermanentEvent
     [RegexPattern("blocked")]
     Blocked,
 
+    [RegexPattern("was turned face up", "were turned face up")]
+    WasTurnedFaceUp,
+
     [RegexPattern("regenerated")]
     Regenerated,
 

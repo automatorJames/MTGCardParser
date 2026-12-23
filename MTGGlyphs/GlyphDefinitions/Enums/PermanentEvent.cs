@@ -6,6 +6,12 @@ public enum PermanentEvent
     [RegexPattern("dies", "die")]
     Dies,
 
+    [RegexPattern("enters transformed")]
+    EntersTransformed,
+
+    [RegexPattern("enters attacking")]
+    EntersAttacking,
+
     [RegexPattern("enters untapped")]
     EntersUntapped,
 
@@ -14,6 +20,12 @@ public enum PermanentEvent
 
     [RegexPattern("enters from your hand")]
     EntersFromYourHand,
+
+    [RegexPattern("enters from exile")]
+    EntersFromExile,
+
+    [RegexPattern("enters from anywhere other than your hand")]
+    EntersFromAnywhereButHand,
 
     [RegexPattern("enters from a graveyard")]
     EntersFromAGraveyard,
@@ -27,6 +39,7 @@ public enum PermanentEvent
     [RegexPattern("leaves the battlefield", "leave the battlefield")]
     LeavesTheBattlefield,
 
+    [RegexPattern("is put into a graveyard from the battlefield", "are put into a graveyard from the battlefield")]
     IsPutIntoAGraveyardFromTheBattlefield,
 
     IsPutIntoAGraveyardFromAnywhere,
@@ -34,7 +47,7 @@ public enum PermanentEvent
     IsPutIntoAGraveyard,
 
     // "Whenever a creature is exiled from the battlefield" (the older "is put into exile from the battlefield").
-    [RegexPattern("is put into exile from the battlefield", "are put into exile from the battlefield", "is exiled from the battlefield", "are exiled from the battlefield")]
+    [RegexPattern("is put into exile from the battlefield", "are put into exile from the battlefield", "is exiled from the battlefield", "are exiled from the battlefield", "is put into exile", "are put into exile")]
     IsPutIntoExileFromTheBattlefield,
 
     [RegexPattern("is returned to your hand from the battlefield")]
@@ -65,13 +78,13 @@ public enum PermanentEvent
     AttacksYou,
 
     // "Whenever a creature attacks one of your opponents".
-    [RegexPattern("attacks one of your opponents", "attack one of your opponents")]
+    [RegexPattern("attacks one of your opponents", "attack one of your opponents", "attacks an opponent", "attack an opponent")]
     AttacksAnOpponent,
 
     [RegexPattern("attacks a player alone")]
     AttacksAPlayerAlone,
 
-    [RegexPattern("attacks a player", "attack a player")]
+    [RegexPattern("attacks a player", "attack a player", "attack one or more players")]
     AttacksAPlayer,
 
     [RegexPattern("attacks a battle", "attack a battle")]
@@ -95,6 +108,24 @@ public enum PermanentEvent
     // "Whenever one or more creatures you control become blocked".
     [RegexPattern("becomes blocked", "become blocked")]
     BecomesBlocked,
+
+    [RegexPattern("becomes crewed")]
+    BecomesCrewed,
+
+    [RegexPattern("becomes saddled")]
+    BecomesSaddled,
+
+    [RegexPattern("mentors a creature")]
+    Mentors,
+
+    [RegexPattern("transforms", "transform")]
+    Transforms,
+
+    [RegexPattern("is sacrificed", "sacrificed")]
+    Sacrificed,
+
+    [RegexPattern("is destroyed", "destroyed")]
+    Destroyed,
 
     [RegexPattern("fights", "fight")]
     Fights,
@@ -129,6 +160,12 @@ public enum PermanentEvent
 
     [RegexPattern("is tapped for mana")]
     IsTappedForMana,
+
+    [RegexPattern("is dealt excess noncombat damage", "are dealt excess noncombat damage")]
+    IsDealtExcessNoncombatDamage,
+
+    [RegexPattern("is dealt excess damage", "are dealt excess damage")]
+    IsDealtExcessDamage,
 
     IsDealtCombatDamage,
 
@@ -178,6 +215,13 @@ public enum PermanentEvent
 
     [RegexPattern("deals combat damage", "deal combat damage")]
     DealsCombatDamage,
+
+    // ("One or more of your opponents": with two players, the one there is.)
+    [RegexPattern("deals noncombat damage to an opponent", "deals noncombat damage to one or more of your opponents")]
+    DealsNoncombatDamageToAnOpponent,
+
+    [RegexPattern("deals damage to one or more permanents and/or players")]
+    DealsDamageToOneOrMore,
 
     [RegexPattern("deals damage to a creature or opponent")]
     DealsDamageToACreatureOrOpponent,

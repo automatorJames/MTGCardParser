@@ -13,5 +13,5 @@ public class EachObject : Glyph
     public CompoundOf<TargetQualifier> Qualifiers { get; set; }
     public TargetKind Kind { get; set; }
     [Optional]
-    public WithQualifier With { get; set; }
+    public OneOf<WithQualifier, ThatCrewedIt> With { get; set; }
 }

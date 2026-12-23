@@ -5,8 +5,11 @@
 /// <examplecapture>the flashback cost is equal to its mana cost</examplecapture>
 public class GrantedKeywordCost : Glyph
 {
-    public override Nib[] Nibs => [Alt("the", "its"), Prop(Keyword), "cost is equal to", Prop(Card), "mana cost"];
+    public override Nib[] Nibs => [Alt("the", "its"), Prop(Keyword), "cost is equal to", Prop(Card), "mana cost", Prop(Reduced)];
 
     public Keyword Keyword { get; set; }
     public OneOf<Its, ObjectPossessive> Card { get; set; }
+
+    [Optional]
+    public ReducedBy Reduced { get; set; }
 }

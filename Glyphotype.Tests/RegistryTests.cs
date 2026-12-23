@@ -56,6 +56,15 @@ public class RegistryTests(CorpusFixture corpus)
     }
 
     [Fact]
+    public void Dependent_glyphs_are_tried_by_name_but_for_those_that_say_when()
+    {
+        var dependent = corpus.Grammar.DependentTypes.Select(x => x.Name).ToList();
+
+        Assert.Equal(nameof(AtTime), dependent[^1]);
+        Assert.Equal(dependent[..^1].Order(StringComparer.Ordinal), dependent[..^1]);
+    }
+
+    [Fact]
     public void Repetition_quantifiers_are_internal_to_Glyphotype()
     {
         // Repetition is what the internal primitives (CompoundOf, ManyOf) exist to express, so

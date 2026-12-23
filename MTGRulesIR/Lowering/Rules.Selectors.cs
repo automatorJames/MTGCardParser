@@ -40,7 +40,11 @@ public sealed partial class Lowerer
                 Quantifier.All,
                 FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.PreNarrowed, g.Narrowed, g.InCombat, g.OtherThan])));
 
-        Rule<G.AllPermanents>((g, ctx) => Group(g.Permanents, Quantifier.All, ctx, other: g.Other));
+        Rule<G.AllPermanents>((g, ctx) =>
+            Group(g.Permanents, Quantifier.All, ctx, other: g.Other || g.Except?.Spared.GetResolvedValue() is This) is var all && g.Except?.Spared.GetResolvedValue() is not (null or This)
+                // "Destroy all permanents except for artifacts and lands": those that are neither.
+                ? LowerAll(g.Except.Spared, ctx).Aggregate((Selector)all, (rest, kind) => Narrow(rest, kind is Term term ? new Qualifier(term.Value, true, term.Vocabulary) : Opaque(typeof(Predicate), ctx.TextOf(g.Except), nameof(G.ExceptForKinds)), ctx))
+                : all);
         Rule<G.EachPermanents>((g, ctx) => Group(g.Permanents, Quantifier.Each, ctx, other: g.Other));
         Rule<G.OneOrMorePermanents>((g, ctx) => Group(g.Permanents, Quantifier.Any, ctx, other: g.Other, count: new Special("OneOrMore")));
         // "Up to two lands you control", "two other creatures": the words around the count are the glyph's own.

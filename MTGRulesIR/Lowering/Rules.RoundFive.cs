@@ -23,6 +23,7 @@ public sealed partial class Lowerer
         Rule<G.KeywordWithActionCost>((g, ctx) => new KeywordInstance(g.Keyword.ToString(), Cost: CostsOf(g.Costs, ctx)));
         Rule<G.CostEither>((g, ctx) => new CostChoice([CostOf(Lower(g.First, ctx), g.First, ctx), CostOf(Lower(g.Second, ctx), g.Second, ctx)]));
         Rule<G.PayLifeEqualTo>((g, ctx) => new PayLife(LowerAs<Quantity>(g.Measure, ctx)));
+        Rule<G.CumulativeUpkeepAction>((g, ctx) => new KeywordInstance(nameof(G.Keyword.CumulativeUpkeep), Cost: new ActionCost(LowerAs<Effect>(g.Action, ctx))));
         Rule<G.CumulativeUpkeep>((g, ctx) =>
             new KeywordInstance(nameof(G.Keyword.CumulativeUpkeep), Cost: g.OrMana is null
                 ? CostOf(Lower(g.Cost, ctx), g.Cost, ctx)
@@ -160,7 +161,7 @@ public sealed partial class Lowerer
             var events = Terms(g.Event, ctx, rest);
             return rest.Count > 0 || events.Count == 0
                 ? Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CardZoneTrigger))
-                : new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), events, Only: g.During?.Turn.ToString()), LowerAs<Effect>(g.Effect, ctx));
+                : new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), events, Only: g.FirstTime == true ? "FirstTimeEachTurn" : g.During?.Turn.ToString(), While: g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)), LowerAs<Effect>(g.Effect, ctx));
         });
         Rule<G.ChooseOfThose>((g, ctx) =>
         {

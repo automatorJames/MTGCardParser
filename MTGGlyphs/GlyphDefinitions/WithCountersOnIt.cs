@@ -6,7 +6,7 @@
 [Dependent]
 public class WithCountersOnIt : Glyph
 {
-    public override Nib[] Nibs => ["with", Prop(Counters), "on", Alt("it", "them")];
+    public override Nib[] Nibs => [Alt("with", "that has", "that have"), Prop(Counters), "on", Alt("it", "them")];
 
     public OneOf<Counters, CountersOfKind> Counters { get; set; }
 }
