@@ -107,6 +107,23 @@ public enum Quantity
     [RegexPattern("x minus 1", "x minus one")]
     XMinusOne,
 
-    [RegexPattern("twice x")]
-    TwiceX
+    [RegexPattern("twice x", "two times x")]
+    TwiceX,
+
+    [RegexPattern("three times x")]
+    ThreeTimesX,
+
+    [RegexPattern("five times x")]
+    FiveTimesX,
+
+    // "Half x food tokens, rounded up", said with its rounding first (SaidOtherwise).
+    [RegexPattern("half x rounded up")]
+    HalfXRoundedUp,
+
+    [RegexPattern("half x rounded down")]
+    HalfXRoundedDown,
+
+    // "You gain half x life and draw half x cards. Round down each time."
+    [RegexPattern("half x")]
+    HalfX
 }

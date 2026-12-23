@@ -7,5 +7,5 @@ public class ChooseNewTargets : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Pattern("chooses?"), Alt("new targets", "a new target"), "for", Prop(Spell)];
 
-    public OneOf<RetargetedObject?, TargetSpell> Spell { get; set; }
+    public OneOf<RetargetedObject?, TargetSpell, TargetAbility> Spell { get; set; }
 }

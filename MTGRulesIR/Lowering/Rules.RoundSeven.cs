@@ -74,7 +74,7 @@ public sealed partial class Lowerer
                 new BecomesAspect(new Reference(null, "it"), TermsOf(g.CardType.Items, ctx), Verb: nameof(G.Assertion.Is)),
                 g.PowerToughness is null ? null : LowerAs<Effect>(g.PowerToughness, ctx)));
         Rule<G.WithPowerToughnessEqual>((g, ctx) => new SetStats(new Reference(null, "it"), g.PowerAndOrToughness.ToString(), LowerAs<Quantity>(g.Measure, ctx)));
-        Rule<G.ExtraTurn>((g, ctx) => new ExtraTurn(ctx.Subject ?? Actor(ctx), g.AfterThisOne));
+        Rule<G.ExtraTurn>((g, ctx) => new ExtraTurn(ctx.Subject ?? Actor(ctx), g.AfterThisOne, ctx.TextOf(g)?.Contains("two extra turns", StringComparison.OrdinalIgnoreCase) == true ? new Fixed(2) : null));
         Rule<G.LookAtAnyTime>((g, ctx) => new LookAt(Actor(ctx), LowerAs<Selector>(g.What, ctx), AnyTime: true));
         Rule<G.ItsAlsoType>((g, ctx) => new BecomesAspect(new Reference(null, "it"), [new Term(g.Kind.ToString(), nameof(G.PermanentKind))], InAddition: true, Verb: nameof(G.Assertion.Is)));
         Rule<G.EffectUnlessCondition>((g, ctx) => new Conditional(new Not(LowerAs<Condition>(g.Condition, ctx)), LowerAs<Effect>(g.Effect, ctx)));

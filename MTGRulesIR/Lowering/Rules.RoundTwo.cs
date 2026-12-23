@@ -127,7 +127,16 @@ public sealed partial class Lowerer
             return SelfReferenceRepair.Rewrite(effect, node => node is Variable { Name: "X" } ? x : node is Variable { Name: "Y" } ? y : node);
         });
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
-        Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
+        Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () =>
+        {
+            var condition = LowerAs<Condition>(g.Condition, ctx);
+            // "Destroy it at the beginning of the next end step if it didn't attack this turn": asked then, not as this resolves.
+            return LowerAs<Effect>(g.Effect, ctx) switch
+            {
+                Delayed { When: PhaseEvent } later => later with { Effect = new Conditional(condition, later.Effect) },
+                var effect => new Conditional(condition, effect),
+            };
+        }));
         Rule<G.UnlessPaid>((g, ctx) => new UnlessPaid(LowerAs<Effect>(g.Effect, ctx), PaymentOf(Lower(g.Payment, ctx), ctx, g.Payment)));
         Rule<G.OptionalPayment>((g, ctx) =>
         {
@@ -187,6 +196,10 @@ public sealed partial class Lowerer
                 states.Add("Prepared");
 
             var with = EffectsOf([.. LowerAll(g.With, ctx), .. LowerAll(g.AlsoWith, ctx)]);
+
+            // "Enters tapped unless you revealed a soldier card this way or you control a soldier": "if you didn't, and you control no soldier, it enters tapped".
+            if (g.Condition?.GetResolvedValue() is G.UnlessRevealedOrControl)
+                return new Conditional(LowerAs<Condition>(g.Condition, ctx), new EntersBattlefield(ctx.Subject ?? new Self(), OrNull(states), OrNull(with)));
 
             return new EntersBattlefield(ctx.Subject ?? new Self(), OrNull(states), OrNull(with), g.Condition is null ? null : LowerAs<Condition>(g.Condition, ctx), g.Duration is null ? null : new ThisTurn(g.Duration.Period.ToString()));
         });
@@ -290,7 +303,7 @@ public sealed partial class Lowerer
                     _ => null,
                 },
                 g.Source is null ? null : LowerAs<Selector>(g.Source.Sources, ctx),
-                g.ThisTurn || g.ThisTurnFirst || g.ThisTurnLeading ? new ThisTurn() : null,
+                g.ThisTurn || g.ThisTurnFirst || g.ThisTurnLeading ? new ThisTurn() : g.Until is null ? null : DurationOf(Lower(g.Until, ctx)),
                 protectedValue is G.DealtToAndBy);
         });
 
@@ -378,7 +391,7 @@ public sealed partial class Lowerer
         Rule<G.UntilEndOfPlayersTurn>((g, ctx) => new UntilPhase((PhaseRefOf(g.Turn, ctx) ?? new PhaseRef("Turn")) with { Part = "End" }));
 
         // Conditions.
-        Rule<G.PlayerControls>((g, ctx) => Alike(new Controls(Player(g.Controller), LowerAs<Selector>(g.Permanent, ctx))));
+        Rule<G.PlayerControls>((g, ctx) => Alike(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx))));
         Rule<G.PermanentsThreshold>((g, ctx) =>
             Group(g.Permanents, Quantifier.Count, ctx, other: g.Other, count: new Bound(QuantityOf(g.Count), g.Bound == G.CountBound.AtLeast ? Comparison.GreaterOrEqual : Comparison.LessOrEqual)));
         Rule<G.AtLeastPermanents>((g, ctx) =>

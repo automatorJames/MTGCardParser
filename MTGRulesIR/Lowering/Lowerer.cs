@@ -79,6 +79,7 @@ public sealed partial class Lowerer
         RegisterCopies();
         RegisterWhatIsDone();
         RegisterMoreWordings();
+        RegisterLastRound();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -335,6 +336,8 @@ public sealed partial class Lowerer
             Effect effect when IsSpell(ctx.Types) => new SpellAbility(effect),
             Pump { Duration: While lasting } pump => new StaticAbility(pump with { Duration = null }, lasting.Condition),
             Lasting { Duration: While lasting } wrapped => new StaticAbility(wrapped.Effect, lasting.Condition),
+            // "Prevent all damage that would be dealt to {this} during your turn": while it is.
+            PreventDamage { Duration: DuringPhase during } prevention => new StaticAbility(prevention with { Duration = null }, new ItsPhase(during.Phase)),
             Effect effect when IsContinuous(effect) => new StaticAbility(effect),
             Effect effect => new EffectLine(effect),
             IOpaque opaque => new OpaqueAbility(opaque.Text, opaque.Glyph),
@@ -367,6 +370,9 @@ public sealed partial class Lowerer
             BeginGameOnBattlefield => true,
             SpendManaAsThough => true,
             CrewsAsThoughPowerGreater => true,
+            CrewsUsingToughness => true,
+            StationsByToughness => true,
+            KeepsCounters => true,
             NoMaximumHandSize { Duration: null } => true,
             CanBlock => true,
             CantPlay { Duration: null } => true,

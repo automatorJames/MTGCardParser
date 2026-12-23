@@ -3585,6 +3585,16 @@ public sealed partial class Game
                 }
                 slot = slot with { Count = size };
             }
+            // The number is of this part and an earlier one together.
+            if (slot.Shares is { } earlier && chosenSoFar.TryGetValue(earlier, out var taking) && taking.Count > 0)
+            {
+                if (taking.Count >= slot.Count)
+                {
+                    counts.Add(0);
+                    continue;
+                }
+                slot = slot with { Count = slot.Count - taking.Count };
+            }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can unless the spell says "any other target" (Arc Trail).
             var mode = ModeOf(each);
             var taken = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") == mode).SelectMany(c => c.Value).ToHashSet();

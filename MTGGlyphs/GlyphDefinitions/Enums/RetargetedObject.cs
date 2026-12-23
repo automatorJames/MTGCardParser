@@ -15,6 +15,9 @@ public enum RetargetedObject
     [RegexPattern("the copies")]
     TheCopies,
 
+    [RegexPattern("that spell or ability")]
+    ThatSpellOrAbility,
+
     [RegexPattern("that spell")]
     ThatSpell,
 

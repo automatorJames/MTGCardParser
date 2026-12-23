@@ -17,7 +17,7 @@ public class CardOutsideBattlefield : Glyph
     public ControlledBy Owner { get; set; }
     public OneOf<PlayersZone, PlayersZones, NonBattlefieldZone?, It> Zone { get; set; }
     [Optional]
-    public OneOf<WithQualifier, PutThereRecently, MilledRecently, OtherThanBasicLand> Narrowed { get; set; }
+    public OneOf<WithQualifier, PutThereRecently, MilledRecently, OtherThanBasicLand, ExiledWithSource> Narrowed { get; set; }
 }
 
  

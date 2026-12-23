@@ -129,6 +129,8 @@ public static class Interpreter
         Discard => "DiscardedThisWay",
         Mill => "MilledThisWay",
         Destroy => "DestroyedThisWay",
+        // "Each player exiles all cards from their hand …": what they all did (Magus of the Jar gave back the cards discarded instead).
+        PlayerDoes { Effect: { } theirs } => ThisWayOf(theirs),
         _ => null,
     };
 
@@ -977,6 +979,15 @@ public static class Interpreter
 
             // "Have Arni's base power become 1 plus the greatest power among other creatures you control until end of turn"
             // (Arni Brokenbrow; Sita Varma): a stats setting has no duration of its own to be given, so it was held for good.
+            // "That creature can't attack during its controller's next turn" (Wall of Dust): through that turn (it attacks in no other).
+            case Lasting { Effect: CombatRestriction { Cant: ["Attack"], If: null, By: null, Recipient: null, Modifiers: null or { Count: 0 } } kept, Duration: DuringPhase { Phase: { Phase: "Turn", Next: true, Whose: PlayerSelector { Kind: PlayerKind.ControllerOf } } } }:
+            {
+                foreach (var id in kept.Objects is null ? (ctx.Source is { } itself ? [itself] : []) : Resolver.Objects(kept.Objects, ctx))
+                    if (state.Object(id) is { Zone: Zone.Battlefield } held)
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], UntilEndOfNextTurnOf(held.Controller), Restrictions: ["Attack"])));
+                return ctx;
+            }
+
             case Lasting { Effect: SetStats timedSet } lastingSet when UntilTurn(lastingSet.Duration, state, ctx.Controller) is { } setUntil:
                 return SetStatsOf(game, timedSet, lastingSet, setUntil == -1 ? null : setUntil, ctx);
 
@@ -3025,7 +3036,7 @@ public static class Interpreter
                             var count = Quantities.Evaluate(combination.Count, ctx) ?? 1;
                             var palette = combination.Producer is { } colorsOf
                                 ? Colors.All.Where(c => Resolver.Objects(colorsOf, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToArray()
-                                : Colors.All;
+                                : ManaPayment.AmongColors(combination).ToArray();
                             for (var n = 0; n < count && palette.Length > 0; n++)
                             {
                                 var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", palette.Select(x => x.ToString()).ToImmutableList()));
@@ -3394,7 +3405,7 @@ public static class Interpreter
                 // "Until you reveal that many creature cards": that many found, not the first.
                 // ("Until you reveal two land cards" may carry its count on the cards wanted.)
                 var wantedCount = until.Until is PlayerAction { Count: { } howMany } ? Quantities.Evaluate(howMany, ctx) ?? 1
-                    : wanted is { Quantifier: Quantifier.Count, Count: { } wantedHowMany and not Special } ? Quantities.Evaluate(wantedHowMany, ctx) ?? 1 : 1;
+                    : wanted is { Quantifier: Quantifier.Count, Count: { } wantedHowMany and (not Special or Special { Kind: "ThatMany" }) } ? Quantities.Evaluate(wantedHowMany, ctx) ?? 1 : 1;
                 // "… or x cards are revealed, whichever comes first".
                 var most = until.AtMost is { } cap ? Math.Max(0, Quantities.Evaluate(cap, ctx) ?? 0) : int.MaxValue;
                 foreach (var player in players)

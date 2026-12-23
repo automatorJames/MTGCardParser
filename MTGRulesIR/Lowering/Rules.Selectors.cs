@@ -14,8 +14,8 @@ public sealed partial class Lowerer
                 ? new PlayerSelector(identity == G.PlayerIdentity.Opponent ? PlayerKind.TargetOpponent : PlayerKind.TargetPlayer)
                 : new ObjectSelector(
                 Quantifier.Target,
-                FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller ?? g.ControllerAfterWith,
-                    narrowing: [g.Stats, g.With, g.InCombat, g.OtherThan, g.ChosenBy, g.DealtDamageThisTurn ? Q(DamageHistory.DealtDamageThisTurn) : null]),
+                Held(FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller ?? g.ControllerAfterWith,
+                    narrowing: [g.Stats, g.With, g.InCombat?.GetResolvedValue() is G.HeldSinceTurnBegan ? Q("ControlledSinceBeginningOfTurn", "History") : g.InCombat, g.OtherThan, g.ChosenBy, g.DealtDamageThisTurn ? Q(DamageHistory.DealtDamageThisTurn) : null]), g.InCombat?.GetResolvedValue() as G.HeldSinceTurnBegan),
                 UpTo: g.Prefix is G.TargetPrefix.UpToOne or G.TargetPrefix.UpToOneOther,
                 Other: g.Prefix is G.TargetPrefix.Another or G.TargetPrefix.UpToOneOther or G.TargetPrefix.ASecond or G.TargetPrefix.AThird));
 
@@ -195,6 +195,8 @@ public sealed partial class Lowerer
         {
             It it => ZoneOfReference(it, ctx) ?? (object)card.Zone,
             G.PlayersZones zones => LowerAs<ObjectSelector>(zones, ctx)?.Filter.Zone ?? (object)card.Zone,
+            // "Target suspended card".
+            G.NonBattlefieldZone.ExileSuspended => null,
             _ => card.Zone,
         };
         var filter = FilterOf(ctx, qualifiers: qualifiers, controller: card.Owner, zone: zone, narrowing: [IsNoBasicLand(card.Bound) ? null : card.Bound, IsNoBasicLand(card.Narrowed) ? null : card.Narrowed]);
@@ -204,6 +206,8 @@ public sealed partial class Lowerer
         // "From a single graveyard" (Night Soil as well as targeted exile): every card picked must share an owner.
         if (ctx.TextOf(card)?.Contains("a single graveyard", StringComparison.OrdinalIgnoreCase) == true)
             filter = filter with { With = [.. filter.With ?? [], new ShareAspect("Owner")] };
+        if (card.Zone.GetResolvedValue() is G.NonBattlefieldZone.ExileSuspended)
+            filter = filter with { Zone = new ZoneRef(nameof(Zone.Exile), State: "Suspended") };
         return filter with { Kinds = [Kind("card")], Qualifiers = card.AtRandom == true ? [.. filter.Qualifiers ?? [], Q(Manner.AtRandom)] : filter.Qualifiers };
     }
 }

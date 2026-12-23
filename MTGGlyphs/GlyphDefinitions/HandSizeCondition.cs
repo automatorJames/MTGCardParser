@@ -8,7 +8,7 @@ public class HandSizeCondition : Glyph
 {
     public override Nib[] Nibs => [Prop(Player), Prop(Verb), Prop(Size)];
 
-    public OneOf<WhichPlayer?, PlayerReference, TargetedPlayer> Player { get; set; }
+    public OneOf<WhichPlayer?, PlayerReference, TargetedPlayer, TheyPlayer> Player { get; set; }
     public HaveVerb Verb { get; set; }
     public OneOf<CardsInHandCount, ComparedHandSize> Size { get; set; }
 }

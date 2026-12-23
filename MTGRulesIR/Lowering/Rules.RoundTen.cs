@@ -349,7 +349,7 @@ public sealed partial class Lowerer
         var who = new Reference(null, "who");
         return which.GetResolvedValue() switch
         {
-            G.ControlsAPermanent controls => new Satisfying(new Controls(who, LowerAs<Selector>(controls.Permanent, ctx))),
+            G.ControlsAPermanent controls => new Satisfying(new Controls(who, LowerAs<Selector>(controls.Permanent, ctx), Negated: ctx.TextOf(controls)?.StartsWith("do", StringComparison.OrdinalIgnoreCase) == true)),
             G.HasPoisonCounters poison => new Satisfying(new HasCountersCondition(who, new CounterSpec("poison", new Bound(QuantityOf(poison.Count.Count), Comparison.GreaterOrEqual)))),
             G.LifeChangedThisTurn life => new Satisfying(new Happened(new PlayerEvent(who, life.Change == G.LifeChange.Gained ? nameof(G.PlayerEventKind.GainsLife) : nameof(G.PlayerEventKind.LosesLife)), life.Turn.ToString())),
             G.PastActionThisTurn past => new Satisfying(new Happened(new PlayerAction(who, past.Action.ToString(), past.What is null ? null : LowerAs<Selector>(past.What, ctx), past.FromHand), past.Turn.ToString())),

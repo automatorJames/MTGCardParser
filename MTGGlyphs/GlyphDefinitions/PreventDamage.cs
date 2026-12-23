@@ -5,7 +5,7 @@
 /// <examplecapture>prevent the next 1 damage that would be dealt to any target this turn</examplecapture>
 public class PreventDamage : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => ["prevent", Prop(Amount), Prop(Kind), "damage that would be dealt", Prop(ThisTurnLeading), Prop(Protected), Prop(ThisTurnFirst), Prop(Source), Prop(ThisTurn)];
+    public override Nib[] Nibs => ["prevent", Prop(Amount), Prop(Kind), "damage that would be dealt", Prop(ThisTurnLeading), Prop(Protected), Prop(ThisTurnFirst), Prop(Source), Prop(ThisTurn), Prop(Until)];
 
     public PreventionAmount Amount { get; set; }
     [Optional]
@@ -20,4 +20,7 @@ public class PreventDamage : Glyph, IConjoinedPredicate, IPredicate
     public DamageSource Source { get; set; }
     [RegexPattern("this turn")]
     public bool ThisTurn { get; set; }
+    /// <summary>"… for as long as this saga remains on the battlefield".</summary>
+    [Optional]
+    public EffectDuration Until { get; set; }
 }
