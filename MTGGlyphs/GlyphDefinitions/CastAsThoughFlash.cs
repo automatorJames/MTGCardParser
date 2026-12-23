@@ -8,9 +8,9 @@ public class CastAsThoughFlash : Glyph, IPredicate
 {
     public override Nib[] Nibs => ["cast", Prop(Spells), Prop(Period), "as though", Alt("it had", "they had"), "flash", Prop(ExtraCost)];
 
-    public OneOf<ThisSpell, SpellsCast, ManyOf<SpellsCast>> Spells { get; set; }
+    public OneOf<ThisSpell, OrdinalSpellCast, SpellsCast, ManyOf<SpellsCast>> Spells { get; set; }
     [Optional]
     public ThisPeriod Period { get; set; }
     [Optional]
-    public PayMoreToCast ExtraCost { get; set; }
+    public OneOf<PayMoreToCast, PaidAsWellToCast> ExtraCost { get; set; }
 }

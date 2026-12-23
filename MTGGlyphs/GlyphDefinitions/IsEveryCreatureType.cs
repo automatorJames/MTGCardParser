@@ -6,5 +6,5 @@
 [Dependent]
 public class IsEveryCreatureType : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => ["is", Alt("every", "all"), Plural("creature type")];
+    public override Nib[] Nibs => [Alt("is", "are"), Alt("every", "all"), Plural("creature type")];
 }

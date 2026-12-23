@@ -466,4 +466,97 @@ public sealed class HadOfOthersTests
         var mage = Put(game, Cards.Named("Azure Mage"), 0);
         Assert.DoesNotContain(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == mage);
     }
+
+    /// <summary>"Creatures you control are every creature type. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."</summary>
+    [Fact]
+    public void Every_type_elsewhere_too()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Maskwood Nexus"), 0);
+        var (mine, theirs, buried, buriedTheirs, land) = (Put(game, Creature("B", "{1}"), 0), Put(game, Creature("T", "{1}"), 1),
+            Put(game, Creature("C", "{1}"), 0, Zone.Graveyard), Put(game, Creature("D", "{1}"), 1, Zone.Graveyard), Put(game, Cards.Basic("Forest"), 0, Zone.Graveyard));
+        Assert.Equal((true, false, true, false, false), (Goblin(mine), Goblin(theirs), Goblin(buried), Goblin(buriedTheirs), Goblin(land)));
+
+        bool Goblin(ObjectId id) => Of(game, id).IsOfNamedType("Goblin");
+    }
+
+    static bool Castable(Game game, ObjectId card, int mana)
+    {
+        game.Emit(new PoolEmptied(P0));
+        game.Emit(new ManaAdded(P0, Color.Green, mana));
+        game.Emit(new PriorityGiven(P0));
+        return game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
+    }
+
+    /// <summary>"The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash."</summary>
+    [Fact]
+    public void The_first_creature_cheaper_and_at_any_time()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Radagast of Rhosgobel"), 0);
+        var (first, second) = (Put(game, Creature("B", "{2}{G}"), 0, Zone.Hand), Put(game, Creature("C", "{2}{G}"), 0, Zone.Hand));
+        game.Emit(new StepBegan(Step.Upkeep, P0));
+        Assert.True(Castable(game, first, 1));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == first), P0);
+        Settle(game);
+        Assert.False(Castable(game, second, 5));
+        game.Emit(new StepBegan(Step.Main1, P0));
+        Assert.Equal((false, true), (Castable(game, second, 1), Castable(game, second, 3)));
+    }
+
+    /// <summary>"The next creature card you play this turn can be played as though it had flash."</summary>
+    [Fact]
+    public void The_next_creature_at_any_time()
+    {
+        var game = Start();
+        var (first, second) = (Put(game, Creature("B", "{G}"), 0, Zone.Hand), Put(game, Creature("C", "{G}"), 0, Zone.Hand));
+        game.Emit(new StepBegan(Step.Upkeep, P0));
+        Assert.False(Castable(game, first, 1));
+        Cast(game, "Scout's Warning");
+        Assert.True(Castable(game, first, 1));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == first), P0);
+        Settle(game);
+        Assert.False(Castable(game, second, 1));
+    }
+
+    /// <summary>"Whenever another villain and/or artifact you control enters": once for one that is both.</summary>
+    [Fact]
+    public void An_artifact_villain_enters_once()
+    {
+        var game = Start();
+        Put(game, Cards.Named("HYDRA Assault Robot"), 0);
+        Settle(game);
+        Put(game, Cards.Named("HYDRA Assault Robot"), 0);
+        Settle(game);
+        Assert.Equal((19, true), (Life(game, P1), Cards.Named("HYDRA Assault Robot").Types.Contains("Artifact")));
+    }
+
+    /// <summary>"You may put a plains card or a creature card with mana value 3 or less from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature."</summary>
+    [Theory]
+    [InlineData(true, 1, 0)]
+    [InlineData(false, 0, 1)]
+    public void One_card_of_those_milled(bool willing, int taken, int counters)
+    {
+        var game = Start();
+        _mine.Willing = willing;
+        foreach (var card in new[] { Cards.Basic("Plains"), Creature("Small", "{1}"), Creature("Big", "{5}") })
+            Put(game, card, 0, Zone.Library);
+        var chaplain = Put(game, Cards.Named("Airlift Chaplain"), 0);
+        Settle(game);
+        Assert.Equal((taken, 3 - taken, counters), (game.State.Player(P0).Hand.Count, game.State.Player(P0).Graveyard.Count, game.State.Object(chaplain).CountersOf("+1/+1")));
+        Assert.All(game.State.Player(P0).Hand, x => Assert.NotEqual("Big", game.State.Object(x).Card.Name));
+    }
+
+    /// <summary>"You may put a construct, robot, or vehicle card from your hand onto the battlefield": one of them.</summary>
+    [Fact]
+    public void One_card_of_three_kinds()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Dr. Eggman"), 0);
+        var cards = new[] { "Construct", "Robot", "Vehicle", "Bear" }.Select(x => Put(game, Creature(x, "{1}", x), 0, Zone.Hand)).ToList();
+        _theirs.Options.Enqueue(1);
+        game.Emit(new StepBegan(Step.End, P0));
+        Settle(game);
+        Assert.Equal((1, Zone.Hand), (cards.Count(x => Where(game, x) == Zone.Battlefield), Where(game, cards[3])));
+    }
 }

@@ -53,4 +53,13 @@ public sealed class SeveralAtOnceTests(GrammarFixture fixture)
         Assert.Contains("UnderAnOpponentsControl", Nodes("this enchantment enters under the control of an opponent of your choice.", "Enchantment").OfType<EntersBattlefield>().SelectMany(x => x.States ?? []));
         Assert.Equal("instant or sorcery", Nodes("splice onto instant or sorcery {2}{u}", "Instant").OfType<KeywordLine>().SelectMany(x => x.Keywords).Single().Parameter);
     }
+
+    /// <summary>What is said of permanents and of the cards elsewhere, and what has flash.</summary>
+    [Fact]
+    public void Elsewhere_and_at_any_time()
+    {
+        Assert.Single(Nodes("lands you control and land cards you own that aren't on the battlefield are deserts in addition to their other types.", "Creature").OfType<SameIsTrueFor>());
+        Assert.IsType<ActionCost>(Assert.Single(Nodes("you may cast this spell as though it had flash if you behold a dragon as an additional cost to cast it.", "Instant").OfType<CastAsThoughFlash>()).ExtraCost);
+        Assert.Equal("Black/Red", Assert.Single(Nodes("spend only black and/or red mana on x.").OfType<XManaOnly>()).Color);
+    }
 }

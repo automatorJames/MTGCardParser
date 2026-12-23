@@ -35,6 +35,17 @@ public static class OneAtATime
         (Of(@"^(splice onto arcane)—an opponent gains"), "$1—each opponent gains"),
         // Of two players, one is the opponent; no one else sees the choice.
         (Of(@"\bsecretly choose an opponent\b"), "choose an opponent"),
+        // What is said of permanents and of cards elsewhere.
+        (Of(@"^([\w ]+ you control) and ([\w ]+ cards you own that aren't on the battlefield) (are [^.]+)\."), "$1 $3. the same is true for $2."),
+        (Of(@"^all cards that aren't on the battlefield, spells, and permanents (are [^.]+)\."), "all permanents $1. the same is true for all cards that aren't on the battlefield and all spells."),
+        // (What such cards have, they have use for as they are cast or discarded: from a hand.)
+        (Of(@"^creature cards you own that aren't on the battlefield have flash\."), "you may cast creature spells as though they had flash."),
+        (Of(@"^each ([\w ]+) card you own that isn't on the battlefield has madness\."), "each $1 card in your hand has madness."),
+        // "You may cast this spell as though it had flash by tapping … in addition to paying its other costs."
+        (Of(@"(?<=had flash )by tapping ([^.]+?) in addition to paying its other costs(?=\.)"), "if you tap $1 as an additional cost to cast it"),
+        (Of(@"\bthe next (\w+) card you play this turn can be played as though\b"), "the next $1 spell you cast this turn can be cast as though"),
+        (Of(@"^(the first [\w ]+ you cast each turn) (costs [^.]+? less to cast) and can be cast as though it had flash\."), "$1 $2. you may cast $1 as though it had flash."),
+        (Of(@"^(spend only \w+) and/or (\w+ mana on x)\."), "$1 and $2."),
         // One more change to its size is a change of its own.
         (Of(@"\b(gets?) an additional (?=[+-])"), "$1 "),
         (Of(@"\b([^.,;:""]+ spells?(?: you cast)?(?: each turn)?) can be cast as though (it|they) had flash\b"), "you may cast $1 as though $2 had flash"),

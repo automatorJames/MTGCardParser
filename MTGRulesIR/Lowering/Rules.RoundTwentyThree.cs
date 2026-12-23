@@ -14,6 +14,8 @@ public sealed partial class Lowerer
         Rule<G.SpendOnlyManaOnX>((g, ctx) =>
             g.Color.GetResolvedValue() is G.ManaColor color
                 ? new XManaOnly(color.ToString())
+                // "Spend only black and/or red mana on x."
+                : g.Color.GetResolvedValue() is ManyOf<G.ManaColor> colors ? new XManaOnly(string.Join("/", colors.Items.Select(x => x.ToString())))
                 : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.SpendOnlyManaOnX)));
         // "If this spell was cast from a graveyard, also put a +1/+1 counter on each other creature you control".
         Rule<G.AdditionalEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => LowerAs<Effect>(g.Predicate, ctx)));
