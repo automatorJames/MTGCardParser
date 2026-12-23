@@ -64,7 +64,7 @@ public sealed partial class Lowerer
         // said after the counters it limits (see SelfReferenceRepair, which gives the limit to them).
         Rule<G.CounterCap>((g, ctx) => new CounterCap(PatternOf(g.Kind), LowerAs<Selector>(g.Holder, ctx) ?? new Self(), QuantityOf(g.Limit)));
         // "Players can't untap more than one artifact during their untap steps".
-        Rule<G.UntapLimit>((g, ctx) => new UntapLimit(new ObjectFilter(Kinds: [new Term(g.Kind.ToString(), nameof(G.CardType))]), new Fixed(1)));
+        Rule<G.UntapLimit>((g, ctx) => new UntapLimit(g.Qualifier is null && ctx.TextOf(g)?.Contains("permanent") == true ? null : FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier), QuantityOf(g.Count)));
         // "Each creature that convoked it".
         Rule<G.ThatConvokedIt>((g, ctx) => new Related(Relation.Convoked, new Self()));
     }

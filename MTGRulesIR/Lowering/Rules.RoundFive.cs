@@ -51,7 +51,7 @@ public sealed partial class Lowerer
                 ? new Fight(ctx.Subject ?? new Self(), EachOther: true)
                 : new Fight(ctx.Subject ?? new Self(), LowerAs<Selector>(g.Opponent, ctx)));
         Rule<G.CombatantsBy>((g, ctx) =>
-            new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.With]), Count: g.Count is null ? null : LowerAs<Quantity>(g.Count, ctx)));
+            new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.With, g.Colored]), Count: g.Count is null ? null : LowerAs<Quantity>(g.Count, ctx)));
         Rule<G.BlockedKinds>((g, ctx) => new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.With])));
         Rule<G.BlockedObject>((g, ctx) => LowerAs<Selector>(g.Object, ctx));
         Rule<G.AndOrKind>((g, ctx) => new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.Narrowed])));

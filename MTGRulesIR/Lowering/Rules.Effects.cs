@@ -157,7 +157,10 @@ public sealed partial class Lowerer
             var name = g.Name ?? g.NameAfterKeywords;
             var types = Terms(g.Types.Items, ctx, other);
             var subtypes = g.Subtypes is null ? null : Terms(g.Subtypes.Items, ctx, other);
-            var colors = Terms(g.Colors, ctx, other);
+            // "A 2/2 elemental creature token that's all colors": said after the token.
+            var colors = g.Colored is null ? Terms(g.Colors, ctx, other)
+                : g.Colored.Colors.GetResolvedValue() is G.SetColor set ? (set == G.SetColor.AllColors ? [.. _allColors] : [])
+                : Terms(g.Colored.Colors, ctx, other);
             var abilities = TokenAbilitiesOf(other, keywords);
 
             return new TokenSpecWithCount(
@@ -172,7 +175,9 @@ public sealed partial class Lowerer
                     OrNull(abilities),
                     // "Two 1/1 white soldier creature tokens that are tapped and attacking": said after the token too.
                     g.Tapped is G.EntryState.Tapped or G.EntryState.TappedAndAttacking || g.Attacking is G.EntersAttacking.TappedAndAttacking,
-                    g.Tapped is G.EntryState.TappedAndAttacking || g.Attacking is not null),
+                    g.Tapped is G.EntryState.TappedAndAttacking || g.Attacking is not null,
+                    ChosenColor: g.OfChosen is G.TokenOfChosen.ColorAndType or G.TokenOfChosen.Color,
+                    ChosenType: g.OfChosen is G.TokenOfChosen.ColorAndType or G.TokenOfChosen.Type),
                 QuantityOf(g.Quantity));
         });
 
@@ -193,10 +198,7 @@ public sealed partial class Lowerer
             var destination = g.Destination.GetResolvedValue();
             var zone = ZoneOf(destination, ctx) ?? new ZoneRef("?");
             var tapped = g.Tapped == true;
-            // "Put this card from your graveyard on top of your library": the card itself, wherever the ability is used from.
-            var moved = g.Moved.GetResolvedValue() is G.PermanentFromZone fromZone && LowerAs<Selector>(fromZone.Card, ctx) is { } itself and not ObjectSelector
-                ? itself
-                : LowerAs<Selector>(g.Moved, ctx);
+            var moved = ItselfOr(g.Moved, g.Moved.GetResolvedValue(), ctx);
 
             if (destination is G.ToTheBattlefieldUnderControl battlefield)
                 return ToBattlefield(moved, battlefield, ctx) with { Tapped = tapped || (battlefield.State is G.EntryState.Tapped or G.EntryState.TappedAndAttacking || battlefield.StateAfterControl is G.EntryState.Tapped or G.EntryState.TappedAndAttacking) };

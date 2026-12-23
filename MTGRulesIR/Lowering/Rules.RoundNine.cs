@@ -88,7 +88,8 @@ public sealed partial class Lowerer
         });
 
         // Selectors.
-        Rule<G.ActivatedAbilitiesOf>((g, ctx) => AbilitiesOf(LowerAs<Selector>(g.Owner, ctx), activated: true));
+        Rule<G.ActivatedAbilitiesOf>((g, ctx) => AbilitiesOf(LowerAs<Selector>(g.Owner, ctx), activated: true) is var theirs && g.ByTapping
+            ? theirs with { Filter = theirs.Filter with { Qualifiers = [.. theirs.Filter.Qualifiers, new Qualifier(ByTapping)] } } : theirs);
         Rule<G.ActivatedAbilitiesOfGroup>((g, ctx) => AbilitiesOf(LowerAs<Selector>(g.Group, ctx), activated: true));
         Rule<G.ManaOfAnyColor>((g, ctx) =>
             g.Choice.GetResolvedValue() switch
@@ -251,6 +252,9 @@ public sealed partial class Lowerer
     }
 
     /// <summary>The abilities of <paramref name="of"/>: an ability selector related to its source.</summary>
+    /// <summary>What marks abilities with the tap symbol in their costs, until the effect that says it of them takes it up.</summary>
+    const string ByTapping = "ByTapping";
+
     static ObjectSelector AbilitiesOf(Selector of, bool activated) =>
         new(Quantifier.All, new ObjectFilter(
             Kinds: [Kind(ObjectKind.Ability)],

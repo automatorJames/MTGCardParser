@@ -9,5 +9,5 @@ public class WithCharacteristicValue : Glyph
     public override Nib[] Nibs => ["with", Prop(Characteristic), Prop(Value)];
 
     public Characteristic Characteristic { get; set; }
-    public OneOf<Quantity?, EqualToSmallCount, ManyOf<Quantity>> Value { get; set; }
+    public OneOf<Quantity?, EqualToSmallCount, ManyOf<Quantity>, ChosenAmount?> Value { get; set; }
 }

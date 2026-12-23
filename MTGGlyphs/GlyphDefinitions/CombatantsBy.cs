@@ -6,13 +6,16 @@
 [Dependent]
 public class CombatantsBy : Glyph
 {
-    public override Nib[] Nibs => ["by", Prop(Count), Prop(Qualifiers), Plural(Prop(Kind)), Prop(With)];
+    public override Nib[] Nibs => ["by", Prop(Count), Prop(Qualifiers), Prop(Colored), Plural(Prop(Kind)), Prop(With)];
 
     [Optional]
     public OneOf<MoreThanCount, AtLeastCount> Count { get; set; }
     [Optional]
     [JoinedBy(Joiner.Space)]
     public CompoundOf<TargetQualifier> Qualifiers { get; set; }
+
+    [Optional]
+    public ColorsAndOr Colored { get; set; }
     public PermanentKind Kind { get; set; }
     [Optional]
     public WithQualifier With { get; set; }

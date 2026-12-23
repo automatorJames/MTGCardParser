@@ -6,9 +6,12 @@
 [Dependent]
 public class IndefinitePermanent : Glyph
 {
-    public override Nib[] Nibs => [Prop(Determiner), Prop(Qualifier), Prop(Kind), Prop(Controller), Prop(OtherThan), Prop(ChosenBy), Prop(With), Prop(Colored)];
+    public override Nib[] Nibs => [Prop(Determiner), Prop(Stats), Prop(Qualifier), Prop(Kind), Prop(Controller), Prop(OtherThan), Prop(ChosenBy), Prop(With), Prop(Colored)];
 
     public IndefiniteDeterminer Determiner { get; set; }
+
+    [Optional]
+    public PowerToughness Stats { get; set; }
     [Optional]
     public OneOf<ManyOf<TargetQualifier>, TargetQualifier, CompoundOf<TargetQualifier>, QualifierWords> Qualifier { get; set; }
     [Referent]

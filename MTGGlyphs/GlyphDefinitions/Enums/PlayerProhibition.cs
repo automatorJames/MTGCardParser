@@ -19,5 +19,14 @@ public enum PlayerProhibition
     GetPoisonCounters,
 
     [RegexPattern("cycle cards")]
-    CycleCards
+    CycleCards,
+
+    [RegexPattern("activate planeswalkers' loyalty abilities")]
+    ActivateLoyaltyAbilities,
+
+    [RegexPattern("pay life or sacrifice creatures to cast spells or activate abilities")]
+    PayLifeOrSacrificeCreaturesAsCosts,
+
+    [RegexPattern("pay life to cast spells or to activate abilities that aren't mana abilities")]
+    PayLifeAsCostsExceptManaAbilities
 }

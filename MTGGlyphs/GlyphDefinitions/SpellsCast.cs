@@ -11,7 +11,7 @@ public class SpellsCast : Glyph
     [Optional]
     public CompoundOf<QualifierWords> Qualifiers { get; set; }
     [Optional]
-    public OneOf<WithQualifier, ChosenAspect?> With { get; set; }
+    public OneOf<WithQualifier, SymbolInManaCost, ChosenAspect?> With { get; set; }
     [Optional]
     public SpellCaster Caster { get; set; }
     [Optional]

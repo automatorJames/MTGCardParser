@@ -7,7 +7,7 @@ public class Choose : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Alt("choose", "chooses"), Prop(Choices), Prop(AtRandom), Prop(Except)];
 
-    public OneOf<ManyOf<Choice>, Choice?, TargetCardInZone, CountedTargets, TargetPlayerWhoOutnumbers, PermanentPhrase, IndefinitePermanent, QualifiedCardName, CountedPermanents, ManyOf<SpecificTarget>, KindsFromAmong> Choices { get; set; }
+    public OneOf<ManyOf<Choice>, Choice?, TargetCardInZone, CountedTargets, TargetPlayerWhoOutnumbers, PermanentPhrase, IndefinitePermanent, QualifiedCardName, CountedPermanents, ManyOf<SpecificTarget>, KindsFromAmong, CardAtRandom> Choices { get; set; }
     [Optional]
     [RegexPattern("at random")]
     public bool? AtRandom { get; set; }

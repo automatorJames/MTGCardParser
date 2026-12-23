@@ -14,7 +14,7 @@ public class CardsInZone : Glyph
     public NamedThis Named { get; set; }
     [Optional]
     public WithQualifier With { get; set; }
-    public OneOf<PlayersZone, It> Zone { get; set; }
+    public OneOf<PlayersZone, EveryonesZone?, It> Zone { get; set; }
     [Optional]
     public WithQualifier Narrowed { get; set; }
 }

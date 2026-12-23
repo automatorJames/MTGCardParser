@@ -139,6 +139,11 @@ public sealed partial class Lowerer
             var spells = LowerAs<Selector>(g.Spells, ctx);
             if (g.YouControl && spells is ObjectSelector objects)
                 spells = objects with { Filter = (objects.Filter ?? new ObjectFilter()) with { Controller = new Controlled(new PlayerSelector(PlayerKind.You)) } };
+            if (g.Other && spells is ObjectSelector others)
+                spells = others with { Other = true };
+            // "Spells and abilities can't be countered".
+            if (g.AndAbilities)
+                spells = new Union([spells, new ObjectSelector(Quantifier.All, new ObjectFilter([new Term(nameof(ObjectKind.Ability), nameof(ObjectKind))]))], Connective.And);
             return new CantBeTargeted(spells, [nameof(TargetingBy.Countered)], Duration: g.ThisTurn ? new ThisTurn() : null);
         });
         Rule<G.ManaDoesntEmpty>((g, ctx) => new ManaDoesntEmpty((ctx.TextOf(g) ?? "").StartsWith("until end of turn") ? new UntilPhase(new PhaseRef("EndOfTurn"))
@@ -214,6 +219,7 @@ public sealed partial class Lowerer
                 With = [.. filter.With ?? [], new CastBy(new PlayerSelector(PlayerKind.You), nameof(G.SpellRelation.Cast), ThisTurn: g.Scope == G.SpellTurnScope.ThisTurn)],
             });
         });
+        Rule<G.ColorsAndOr>((g, _) => new QualifierChoice([Q(g.First), Q(g.Second)], Connective.AndOr));
         Rule<G.ThatsColored>((g, ctx) =>
             g.Colors.GetResolvedValue() switch
             {

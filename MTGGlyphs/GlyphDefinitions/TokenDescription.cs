@@ -6,13 +6,14 @@
 [Dependent]
 public class TokenDescription : Glyph
 {
-    public override Nib[] Nibs => [Prop(Quantity), Prop(Tapped), Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), Plural("token"), Prop(Name), Prop(With), Prop(NameAfterKeywords), Prop(Attacking)];
+    public override Nib[] Nibs => [Prop(Quantity), Prop(Tapped), Prop(Stats), Prop(Colors), Prop(Subtypes), Prop(Types), Plural("token"), Prop(Name), Prop(OfChosen), Prop(With), Prop(NameAfterKeywords), Prop(Colored), Prop(Attacking)];
 
     public Quantity Quantity { get; set; }
     [Optional]
     public EntryState? Tapped { get; set; }
     [Optional]
     public PowerToughness Stats { get; set; }
+    [Optional]
     public OneOf<ManyOf<ManaColor>, ManaColor?> Colors { get; set; }
     [Optional]
     [JoinedBy(Joiner.Space)]
@@ -25,6 +26,12 @@ public class TokenDescription : Glyph
     public OneOf<WithKeywords, WithKeywordAbility> With { get; set; }
     [Optional]
     public TokenName NameAfterKeywords { get; set; }
+    [Optional]
+    public TokenOfChosen? OfChosen { get; set; }
+
+    [Optional]
+    public TokenColored Colored { get; set; }
+
     [Optional]
     public EntersAttacking? Attacking { get; set; }
 }

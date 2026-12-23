@@ -17,6 +17,7 @@ public static class ThisWay
         abilities = abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node switch
         {
             Sequence sequence => ExiledBefore(sequence, ability),
+            StaticAbility { Effect: Sequence said } standing => standing with { Effect = OfThoseNamed(said) },
             // "If you cast a spell this way, you may spend mana as though it were mana of any type to cast it": a permission there from
             // the start, and not something asked once as the ability resolves, when nothing has been cast yet.
             Conditional { If: Happened { Span: "ThisWay", Event: PlayerAction { Action: "Cast" } }, Then: Optional { Effect: SpendManaAsThough } spend, Else: null } => spend,
@@ -68,6 +69,21 @@ public static class ThisWay
         var asked = (Optional)steps[at];
         steps[at] = asked with { Effect = (PlayCard)asked.Effect with { Card = new Reference(name, "the exiled cards") } };
         return new Sequence(steps);
+    }
+
+    /// <summary>
+    /// "Creatures with flying can't attack or block, and their activated abilities with {t} in their costs can't be activated": in a standing
+    /// rule "their" is those creatures as they are at any time, said out, and not some that were bound once.
+    /// </summary>
+    static Sequence OfThoseNamed(Sequence said)
+    {
+        if (!said.Steps.Any(x => x is CantBeActivated))
+            return said;
+        var named = said.Steps.SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().Where(x => x is { Binding: not null, Quantifier: Quantifier.All or Quantifier.Each }).DistinctBy(x => x.Binding).ToDictionary(x => x.Binding);
+        return said with { Steps = said.Steps.Select(step => step is CantBeActivated
+            ? (Effect)SelfReferenceRepair.Rewrite(step, node => node is Related { Relation: Relation.AbilityOf, To: Reference { Binding: { } of } } whose && named.TryGetValue(of, out var those)
+                ? whose with { To = those with { Binding = null } } : node)
+            : step).ToList() };
     }
 
     static Ability Unlabeled(Ability ability) => ability switch

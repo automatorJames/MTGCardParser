@@ -6,5 +6,5 @@ namespace MTGGlyphs.GlyphDefinitions;
 [Dependent]
 public class NamedPermanent : Glyph
 {
-    public override Nib[] Nibs => ["named", Pattern(@"[a-z][a-z'\-]*(?: (?!(?:or|and|if|unless|with|that|from|into|onto|to|in|is|are|you|attached)\b)[a-z'\-]+)*")];
+    public override Nib[] Nibs => ["named", Pattern(@"[a-z][a-z'\-]*(?: (?!(?:or|and|if|unless|with|that|from|into|onto|to|in|is|are|you|attached|can't|can|get|gets|gain|gains|has|have)\b)[a-z'\-]+)*")];
 }

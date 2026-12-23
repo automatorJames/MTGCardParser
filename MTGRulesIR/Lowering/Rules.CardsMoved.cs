@@ -3,6 +3,12 @@ namespace MTGRulesIR.Lowering;
 /// <summary>What is done with cards: played from exile, searched for, and put here and there.</summary>
 public sealed partial class Lowerer
 {
+    /// <summary>"This card from your graveyard": the card itself, wherever the ability is used from. Anything else as it is read.</summary>
+    Selector ItselfOr(object moved, object resolved, LoweringContext ctx) =>
+        resolved is G.PermanentFromZone fromZone && LowerAs<Selector>(fromZone.Card, ctx) is { } itself and not ObjectSelector
+            ? itself
+            : LowerAs<Selector>(moved, ctx);
+
     void RegisterCardsMoved()
     {
         Rule<G.LookAndPlay>((g, ctx) =>

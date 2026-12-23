@@ -33,7 +33,10 @@ public sealed partial class Lowerer
         // "Deals damage to another player": any player but its controller.
         Rule<G.AnotherPlayer>((g, ctx) => new PlayerSelector(PlayerKind.AnyOpponent));
         // "Can't have counters put on it", "can't have -1/-1 counters put on them".
-        Rule<G.CantHaveCounters>((g, ctx) => new CantHaveCounters(ctx.Subject ?? new Self(), g.Kind is { } kind ? PatternOf(kind) : null));
+        // "It can't have counters put on it for as long as this creature remains on the battlefield": held as said, for so long.
+        Rule<G.CantHaveCounters>((g, ctx) => DurationOf(Lower(g.Duration, ctx)) is { } lasts
+            ? new Lasting(new GrantAbility(ctx.Subject ?? new Self(), new StaticAbility(new CantHaveCounters(new Self(), g.Kind is { } only ? PatternOf(only) : null))), lasts)
+            : new CantHaveCounters(ctx.Subject ?? new Self(), g.Kind is { } kind ? PatternOf(kind) : null));
         // "You don't lose unspent red mana as steps and phases end", "players don't lose unspent mana …".
         Rule<G.KeepsUnspentMana>((g, ctx) => new KeepUnspentMana(Actor(ctx), g.Color?.ToString()));
         // "If you would lose unspent mana, that mana becomes colorless instead."

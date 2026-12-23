@@ -6,7 +6,10 @@
 [Dependent]
 public class ActivatedAbilitiesOf : Glyph
 {
-    public override Nib[] Nibs => [Prop(Owner), "activated abilities"];
+    public override Nib[] Nibs => [Prop(Owner), "activated abilities", Prop(ByTapping)];
 
     public OneOf<Its, ObjectPossessive, Their> Owner { get; set; }
+
+    [RegexPattern(@"with \{t\} in (?:its|their) costs")]
+    public bool ByTapping { get; set; }
 }

@@ -6,12 +6,12 @@
 [Dependent]
 public class CantCast : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => ["can't", Prop(Verb), Prop(What), Prop(OrActivate), Prop(Period)];
+    public override Nib[] Nibs => ["can't", Prop(Verb), Opt("additional"), Prop(What), Prop(OrActivate), Prop(Period)];
 
     public PlayVerb Verb { get; set; }
     public OneOf<MoreThanOneSpell, SpellsCast, PluralKind> What { get; set; }
     [Optional]
     public OrActivateAbilities OrActivate { get; set; }
     [Optional]
-    public OneOf<ThisPeriod, DuringPhase> Period { get; set; }
+    public OneOf<ThisPeriod, DuringPhase, UntilPhase> Period { get; set; }
 }

@@ -20,7 +20,10 @@ public sealed partial class Lowerer
         Rule<G.AddThisCardsEffects>((g, ctx) => null);
 
         // Effects.
-        Rule<G.CantBeActivated>((g, ctx) => DurationOf(Lower(g.Duration, ctx)) is { } lasts
+        // "Its activated abilities with {t} in their costs can't be activated".
+        Rule<G.CantBeActivated>((g, ctx) => ctx.Subject is ObjectSelector { Filter: { Qualifiers: { } marks } those } tapping && marks.Any(x => x.Quality == ByTapping)
+            ? new CantBeActivated(tapping with { Filter = those with { Qualifiers = marks.Where(x => x.Quality != ByTapping).ToList() } }, g.ExceptMana, TapCostOnly: true, DurationOf(Lower(g.Duration, ctx)))
+            : DurationOf(Lower(g.Duration, ctx)) is { } lasts
             ? new Lasting(new CantBeActivated(ctx.Subject ?? new SelfAbility(), g.ExceptMana), lasts)
             : new CantBeActivated(ctx.Subject ?? new SelfAbility(), g.ExceptMana));
         Rule<G.PhasesOutOrIn>((g, ctx) => new Phasing(ctx.Subject ?? new Self(), g.Direction.ToString(), DurationOf(Lower(g.Duration, ctx))));

@@ -5,7 +5,13 @@
 /// <examplecapture>creature spells you control can't be countered</examplecapture>
 public class SpellsCantBeCountered : Glyph
 {
-    public override Nib[] Nibs => [Prop(Spells), Prop(YouControl), "can't be countered", Prop(ThisTurn)];
+    public override Nib[] Nibs => [Prop(Other), Prop(Spells), Prop(AndAbilities), Prop(YouControl), "can't be countered", Prop(ThisTurn)];
+
+    [RegexPattern("other")]
+    public bool Other { get; set; }
+
+    [RegexPattern("and abilities")]
+    public bool AndAbilities { get; set; }
 
     public SpellsCast Spells { get; set; }
     [RegexPattern("you control")]

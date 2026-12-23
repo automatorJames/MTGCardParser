@@ -32,7 +32,7 @@ public sealed partial class Lowerer
         Rule<G.IndefinitePermanent>((g, ctx) =>
             new ObjectSelector(
                 Quantifier.Any,
-                FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier, controller: g.Controller, narrowing: [g.With, g.OtherThan, g.ChosenBy, g.Colored]),
+                WithStats(FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier, controller: g.Controller, narrowing: [g.With, g.OtherThan, g.ChosenBy, g.Colored]), g.Stats, ctx),
                 Other: g.Determiner == G.IndefiniteDeterminer.Another));
 
         Rule<G.Permanents>((g, ctx) =>
@@ -167,6 +167,12 @@ public sealed partial class Lowerer
         Rule<G.ToTheBattlefieldUnderControl>((g, ctx) => new ZoneRef("Battlefield", g.Control is null ? null : LowerAs<Selector>(g.Control.Whose, ctx)));
         Rule<G.UnderControlOf>((g, ctx) => LowerAs<Selector>(g.Whose, ctx));
     }
+
+    /// <summary>"A 1/1 creature": of just that power and toughness.</summary>
+    ObjectFilter WithStats(ObjectFilter filter, object stats, LoweringContext ctx) => stats is null ? filter
+        : Lower(stats, ctx) is StatsMod { Power: { } power, Toughness: { } toughness }
+            ? filter with { With = [.. filter.With ?? [], new CharacteristicBound(["Power"], power, Comparison.Equal), new CharacteristicBound(["Toughness"], toughness, Comparison.Equal)] }
+            : filter with { With = [.. filter.With ?? [], new OpaquePredicate(ctx.TextOf(stats), nameof(G.PowerToughness))] };
 
     /// <summary>"all …", "each …", "one or more …", "two …": the permanents' selector with the group's quantifier.</summary>
     Selector Group(G.Permanents permanents, Quantifier quantifier, LoweringContext ctx, bool other = false, Quantity count = null, bool upTo = false)

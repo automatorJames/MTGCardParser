@@ -5,7 +5,12 @@
 /// <examplecapture>players can't untap more than one artifact during their untap steps</examplecapture>
 public class UntapLimit : Glyph
 {
-    public override Nib[] Nibs => ["players can't untap more than one", Prop(Kind), "during their untap steps"];
+    public override Nib[] Nibs => ["players can't untap more than", Prop(Count), Prop(Qualifier), Plural(Prop(Kind)), "during their untap steps"];
 
-    public CardType Kind { get; set; }
+    public Quantity Count { get; set; }
+
+    [Optional]
+    public TargetQualifier Qualifier { get; set; }
+
+    public PermanentKind Kind { get; set; }
 }

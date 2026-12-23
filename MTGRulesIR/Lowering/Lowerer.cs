@@ -71,6 +71,7 @@ public sealed partial class Lowerer
         RegisterChosen();
         RegisterCounted();
         RegisterCardsMoved();
+        RegisterProhibitions();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -342,6 +343,10 @@ public sealed partial class Lowerer
             LoseAllAbilities => true,
             UntapLimit => true,
             CantBeActivated => true,
+            CantHaveCounters => true,
+            CantTransform => true,
+            CantPhase { Duration: null } => true,
+            CantBeTurnedFaceUp => true,
             MustBlock { Duration: null } => true,
             MustBeBlocked { Duration: null } => true,
             AssignsNoCombatDamage { Duration: null } => true,

@@ -70,6 +70,9 @@ public sealed partial class Lowerer
         // Effects.
         Rule<G.Choose>((g, ctx) =>
         {
+            // "Choose a card at random in your graveyard".
+            if (g.Choices.GetResolvedValue() is G.CardAtRandom && LowerAs<Selector>(g.Choices, ctx) is ObjectSelector { Filter: { } lot } one)
+                return new ChooseEffect(Actor(ctx), ["RandomObject"], [one with { Filter = lot with { Qualifiers = null } }]);
             // "Choose a player at random": either player, chosen by no one.
             if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose a player at random") == true)
                 return new ChooseEffect(Actor(ctx), ["RandomPlayer"]);

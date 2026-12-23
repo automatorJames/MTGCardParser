@@ -25,8 +25,10 @@ public class Subject : GlyphOneOf
     public PlayerWithCounters PlayerWithCounters { get; set; }
     public PlayerWithMost PlayerWithMost { get; set; }
     public PlayersWho PlayersWho { get; set; }
+    public EachToldApart EachToldApart { get; set; }
     public YouAndPlayerEach YouAndPlayerEach { get; set; }
     public YouAndPermanents YouAndPermanents { get; set; }
+    public EachPlayerOtherThan EachPlayerOtherThan { get; set; }
     public WhichPlayer? Player { get; set; }
     public This This { get; set; }
     public PlayerReference PlayerReference { get; set; }
