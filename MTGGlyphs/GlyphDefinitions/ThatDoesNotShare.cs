@@ -9,5 +9,5 @@ public class ThatDoesNotShare : Glyph
     public override Nib[] Nibs => [Pattern("that (?:doesn't|don't) share"), Prop(Aspect), "with", Prop(With)];
 
     public SharedAspect Aspect { get; set; }
-    public NamesakePermanent With { get; set; }
+    public SharedWith With { get; set; }
 }

@@ -114,11 +114,8 @@ public sealed partial class Lowerer
         Rule<G.CardInZoneCondition>((g, ctx) =>
             new ThereAre(new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Cards.Qualifiers, zone: g.Zone) with { Kinds = [Kind("card")] })));
         Rule<G.SharesTraitCondition>((g, ctx) =>
-            new ThereAre(new ObjectSelector(Quantifier.Any, new ObjectFilter(With:
-            [
-                new Related(Relation.Is, LowerAs<Selector>(g.Object, ctx)),
-                new SharesCharacteristic(g.Trait.ToString(), LowerAs<Selector>(g.Other, ctx)),
-            ]))));
+            new IsKind(LowerAs<Selector>(g.Object, ctx), [Kind("card"), Kind("spell"), Kind("permanent")],
+                Qualified: new ObjectFilter(With: [new SharesCharacteristic(g.Trait.ToString(), LowerAs<Selector>(g.Other, ctx))])));
 
         // Events: "if you would gain life".
         Rule<G.WouldGainOrLoseLife>((g, ctx) =>

@@ -6,7 +6,7 @@
 [Dependent]
 public class WithSameName : Glyph
 {
-    public override Nib[] Nibs => ["with the same name as", Prop(Object)];
+    public override Nib[] Nibs => [Alt("with", "that has", "that have", "which have"), "the same name as", Prop(Object)];
 
-    public OneOf<ThatCardPhrase, ThatCard, ThatStackObject, HandledObject, ThisSpell, It, NamesakePermanent, NamesakeCard, CardsExiledWithThis> Object { get; set; }
+    public OneOf<SharedWith, NamesakeTarget> Object { get; set; }
 }

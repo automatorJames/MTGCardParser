@@ -21,7 +21,7 @@ public class DrawOrDiscardCards : Glyph, IAlternativePredicate, IConjoinedPredic
     public bool PlusOne { get; set; }
 
     [Optional]
-    public OneOf<WithName, ChosenAspect?> Chosen { get; set; }
+    public OneOf<WithName, ChosenAspect?, WithSameName, SameNamed?> Chosen { get; set; }
     [RegexPattern("at random")]
     public bool AtRandom { get; set; }
     /// <summary>"draws a card except the first one they draw in each of their draw steps", as a trigger's event.</summary>

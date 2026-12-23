@@ -333,7 +333,7 @@ public sealed partial class Lowerer
         Rule<G.UntilEndOfPlayersTurn>((g, ctx) => new UntilPhase((PhaseRefOf(g.Turn, ctx) ?? new PhaseRef("Turn")) with { Part = "End" }));
 
         // Conditions.
-        Rule<G.PlayerControls>((g, ctx) => new Controls(Player(g.Controller), LowerAs<Selector>(g.Permanent, ctx)));
+        Rule<G.PlayerControls>((g, ctx) => Alike(new Controls(Player(g.Controller), LowerAs<Selector>(g.Permanent, ctx))));
         Rule<G.PermanentsThreshold>((g, ctx) =>
             Group(g.Permanents, Quantifier.Count, ctx, other: g.Other, count: new Bound(QuantityOf(g.Count), g.Bound == G.CountBound.AtLeast ? Comparison.GreaterOrEqual : Comparison.LessOrEqual)));
         Rule<G.AtLeastPermanents>((g, ctx) =>
@@ -425,6 +425,9 @@ public sealed partial class Lowerer
         Rule<G.HandledObject>((g, ctx) =>
             // ("The discovered card" may be a spell by now.)
             g.How == G.ThisWayAction.Discovered ? new ObjectSelector(Quantifier.Those, new ObjectFilter())
+                // "The exiled card" where nothing before it on the line exiles one: the card another ability of this exiled.
+                : g.How == G.ThisWayAction.Exiled && g.CardType is null && ctx.TextBefore(g)?.Contains("exile", StringComparison.OrdinalIgnoreCase) == false
+                    ? new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], With: [new Related(Relation.ExiledWith, new Self())]))
                 : new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: g.CardType is { } type ? [Kind(type)] : [Kind("card")], Qualifiers: [Q(g.How)])));
         Rule<G.OneOfThem>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(With: [new Related(Relation.Among, LowerAs<Selector>(g.Group, ctx))]), Count: new Fixed(1)));
         Rule<G.ObjectsAffectedThisWay>((g, ctx) =>

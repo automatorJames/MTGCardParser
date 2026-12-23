@@ -30,7 +30,7 @@ public sealed partial class Lowerer
         // "If it has the same mana value as the revealed card", "if it has the same name as a permanent".
         Rule<G.SharesCharacteristicWith>((g, ctx) =>
             new IsKind(LowerAs<Selector>(g.Subject, ctx), [Kind("card"), Kind("spell"), Kind("permanent")],
-                Qualified: new ObjectFilter(With: [new SharesCharacteristic(g.Characteristic.ToString(), LowerAs<Selector>(g.Other, ctx))])));
+                Qualified: new ObjectFilter(With: [new SharesCharacteristic(g.Characteristic.ToString(), LowerAs<Selector>(g.Other, ctx), Negated: g.Negated)])));
         // "As long as {this} is attached to a creature", "if that equipment was attached to a creature".
         Rule<G.PermanentIsAttached>((g, ctx) => new Did(new Remains(LowerAs<Selector>(g.Attachment, ctx), ctx.TextOf(g)?.Contains(" was attached ") == true ? "WasAttached" : "Attached")));
         // "If two or more creatures are tied for least power": what the choice after it is made among.

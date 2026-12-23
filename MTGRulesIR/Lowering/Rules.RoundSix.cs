@@ -111,7 +111,7 @@ public sealed partial class Lowerer
         });
         Rule<G.ChosenSource>((g, ctx) =>
         {
-            var filter = FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.Aspect]);
+            var filter = FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.Aspect, g.Sharing]);
             return new ObjectSelector(Quantifier.Any, filter with { Kinds = [Kind(ObjectKind.Source)], With = [.. filter.With ?? [], new ChosenBy(new PlayerSelector(PlayerKind.You))] });
         });
         Rule<G.NamedCard>((g, ctx) => new Named((ctx.TextOf(g) ?? "").Replace("named ", "")));

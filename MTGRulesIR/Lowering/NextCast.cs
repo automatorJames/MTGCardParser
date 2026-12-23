@@ -37,6 +37,13 @@ public static class NextCast
                 case TriggeredAbility triggered:
                     result[^1] = triggered with { Effect = Join(triggered.Effect, later) };
                     break;
+                // "Exhaust — {3}: put a +1/+1 counter on {this}. When you next cast …".
+                case LabeledAbility { Ability: ActivatedAbility activated } labeled:
+                    result[^1] = labeled with { Ability = activated with { Effect = Join(activated.Effect, later) } };
+                    break;
+                case LabeledAbility { Ability: TriggeredAbility triggered } labeled:
+                    result[^1] = labeled with { Ability = triggered with { Effect = Join(triggered.Effect, later) } };
+                    break;
                 default:
                     result.Add(new SpellAbility(later));
                     break;

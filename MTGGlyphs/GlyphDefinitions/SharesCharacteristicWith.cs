@@ -6,9 +6,13 @@
 [Dependent]
 public class SharesCharacteristicWith : Glyph
 {
-    public override Nib[] Nibs => [Prop(Subject), "has the same", Prop(Characteristic), "as", Prop(Other)];
+    public override Nib[] Nibs => [Prop(Subject), Prop(Negated), Alt("has", "have"), "the same", Prop(Characteristic), "as", Prop(Other)];
 
     public PermanentPhrase Subject { get; set; }
+    /// <summary>"If it doesn't have the same name as …".</summary>
+    [RegexPattern("(?:doesn't|don't)")]
+    public bool Negated { get; set; }
+
     public SharedCharacteristic Characteristic { get; set; }
-    public OneOf<ThatCardPhrase, ThatCard, HandledObject, IndefinitePermanent> Other { get; set; }
+    public OneOf<ThatCardPhrase, ThatCard, HandledObject, IndefinitePermanent, SharedWith> Other { get; set; }
 }

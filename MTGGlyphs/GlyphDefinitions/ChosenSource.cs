@@ -6,10 +6,13 @@
 [Dependent]
 public class ChosenSource : Glyph
 {
-    public override Nib[] Nibs => [Pattern("an?"), Prop(Qualifiers), "source of your choice", Prop(Aspect)];
+    public override Nib[] Nibs => [Pattern("an?"), Prop(Qualifiers), "source of your choice", Prop(Aspect), Prop(Sharing)];
 
     [Optional]
     public CompoundOf<TargetQualifier> Qualifiers { get; set; }
     [Optional]
     public ChosenAspect? Aspect { get; set; }
+    /// <summary>"A source of your choice that shares a color with the exiled card".</summary>
+    [Optional]
+    public SharesCreatureType Sharing { get; set; }
 }

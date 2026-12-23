@@ -18,7 +18,7 @@ described below.
 - **State on 2026-12-22** with 31,938 cards and 61,266 lines. The interpreter can execute 31,877 cards (99.8%)
   and 61,190 lines. Lowering marks 31,878 cards and 61,191 lines engine-closed. Use the interpreter for progress.
   Of 61 blocked cards, **61 are excluded** and **0 are to do**, with 0 blocked lines.
-- Ninety-three serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
+- Ninety-four serial units have landed. The unit 60 checkpoint against `*-coverage50.txt` found one fault, in Grell Philosopher (fixed in unit 61): nothing threw, and the amounts that differ are the same ones. Unit 30's
   own tests found about 20 playable cards wrong, all put right in it: a die row's later sentences (`Lowering/DieRows.cs`), and
   statics given by another static, which the engine had ignored. The unit 70 checkpoint was clean; the next is unit 80. Compare against `*-coverage70.txt`
   in lower-r15. The ability check has 16 amount differences and one skip; Decimator Web and Glowing One are only the
@@ -148,7 +148,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 9,760 at the last one, in shards
+   - Run `bash tools/coverage/tests.sh` before each commit (all of MTGEngine.Tests, 9,773 at the last one, in shards
      side by side), or `tests.sh ir` when `MTGRulesIR` changed (adds the 203 of MTGRulesIR.Tests).
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.

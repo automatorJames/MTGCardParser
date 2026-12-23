@@ -37,4 +37,7 @@ public class WithQualifier : GlyphOneOf
     public ThatIsNot ThatIsNot { get; set; }
     public ThatDoesNotHave ThatDoesNotHave { get; set; }
     public ThatDoesNotShare ThatDoesNotShare { get; set; }
+    public SharesCreatureType Shares { get; set; }
+    public ShareAnAspect ShareAnAspect { get; set; }
+    public SameCharacteristicAs SameCharacteristicAs { get; set; }
 }

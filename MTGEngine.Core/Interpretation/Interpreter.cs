@@ -3318,7 +3318,10 @@ public static class Interpreter
                 // "You may reveal an angel card, a demon card, and/or a dragon card from among them", "reveal any number of creature cards from their hand": chosen part by part or any number.
                 // "Reveal an instant card you own from outside the game" (Cunning Wish), "target player reveals three cards from
                 // their hand" (Blackmail): the pick of whose cards they are.
-                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" or nameof(Zone.Hand), Quantifier: Quantifier.Count }
+                // "Reveal two cards from your hand that share a color" (Illuminated Folio): the second is picked among those that go with the first.
+                var shown = (reveal.What is ObjectSelector { Filter: { Zone.Zone: nameof(Zone.Hand), With: { } alike } handed, Count: Fixed { Value: > 1 and var number } } && alike.OfType<ShareAspect>().FirstOrDefault() is { } common
+                    ? game.ChooseSharing(revealing.Acting ?? revealing.Controller, Resolver.Candidates(handed, revealing).Where(o => Filters.Matches(game.State, handed, o, revealing.Controller, revealing.Source, ctx: revealing)).Select(o => o.Id).ToList(), number, common.Aspect, "Reveal").ToImmutableList()
+                    : reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" or nameof(Zone.Hand), Quantifier: Quantifier.Count }
                     ? Resolver.ForEffect(reveal.What, revealing)
                     : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
@@ -6653,9 +6656,13 @@ public static class Interpreter
     static Selector NameRead(Selector what, EffectContext ctx)
     {
         if (what is not ObjectSelector { Filter.With: { Count: > 0 } with } selector
-            || !with.Any(x => x is SharesCharacteristic { Characteristic: "Name", Negated: false, With: Reference }))
+            || !with.Any(x => x is SharesCharacteristic { Characteristic: "Name" or "ManaValue", Negated: false, With: Reference or ObjectSelector { Quantifier: Quantifier.Those } }))
             return what;
-        var read = with.Select(predicate => predicate is SharesCharacteristic { Characteristic: "Name", Negated: false, With: Reference named }
+        // ("With the same mana value as that spell", likewise: the number it is now.)
+        var read = with.Select(predicate => predicate is SharesCharacteristic { Characteristic: "ManaValue", Negated: false, With: Reference or ObjectSelector { Quantifier: Quantifier.Those } } valued
+            && Resolver.Objects(valued.With, ctx).Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).Where(x => x is not null).Select(x => x.ManaValue).Distinct().ToList() is [var worth]
+                ? new CharacteristicBound(["ManaValue"], new Fixed(worth), Comparison.Equal)
+            : predicate is SharesCharacteristic { Characteristic: "Name", Negated: false, With: Reference or ObjectSelector { Quantifier: Quantifier.Those } } shared && shared.With is var named
             && Resolver.Objects(named, ctx).Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).SelectMany(Filters.NamesOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [var name]
                 ? new Named(name) : predicate).ToList();
         return selector with { Filter = selector.Filter with { With = read } };

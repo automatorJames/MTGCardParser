@@ -146,6 +146,7 @@ public sealed partial class Lowerer
         // Selectors and predicates.
         Rule<G.WithSameName>((g, ctx) => new SharesCharacteristic(nameof(G.Characteristic.Name), LowerAs<Selector>(g.Object, ctx)));
         Rule<G.SharesCreatureType>((g, ctx) => new SharesCharacteristic(g.Aspect.ToString(), LowerAs<Selector>(g.With, ctx)));
+        Rule<G.NamesakeTarget>((g, ctx) => new ObjectSelector(Quantifier.Target, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier, controller: g.Controller)));
         Rule<G.NamesakePermanent>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifier, controller: g.Controller), Other: g.Determiner == G.IndefiniteDeterminer.Another));
         Rule<G.NamesakeCard>((g, ctx) =>

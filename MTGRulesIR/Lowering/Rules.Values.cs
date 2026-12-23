@@ -23,7 +23,7 @@ public sealed partial class Lowerer
         });
 
         Rule<G.ControlCondition>((g, ctx) =>
-            new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), Connective: g.Connective.ToString()));
+            Alike(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), Connective: g.Connective.ToString())));
 
         Rule<G.UntilThisLeaves>((g, ctx) => new UntilThisLeaves());
         Rule<G.ForTheRestOfTheGame>((g, ctx) => new RestOfGame());
@@ -61,7 +61,7 @@ public sealed partial class Lowerer
         });
 
         Rule<G.ControlsPermanent>((g, ctx) =>
-            new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), g.DoesNot, Tense: g.Tense.ToString()));
+            Alike(new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), g.DoesNot, Tense: g.Tense.ToString())));
 
         Rule<G.Outcome>((g, ctx) =>
             Lower(g.Result, ctx) is Term term
@@ -146,4 +146,18 @@ public sealed partial class Lowerer
             G.NextPhaseOf.ItsControllersNext => new PlayerSelector(PlayerKind.ControllerOf, new Reference(null, "its")),
             _ => new PlayerSelector(PlayerKind.ThatPlayer),
         };
+
+    /// <summary>"You control three or more creatures that share a creature type": the most of them that have one in common.</summary>
+    static Condition Alike(Controls controls)
+    {
+        if (controls is not { Tense: null or "Controls", Player: { } player, Objects: ObjectSelector { Count: Bound { Comparison: Comparison.GreaterOrEqual, Value: { } least }, Filter: { With: { } with } filter } }
+            || with.OfType<ShareAspect>().FirstOrDefault() is not { } share)
+            return controls;
+        var others = with.Where(x => x != share).ToList();
+        var most = new CompareCount(
+            new MostInCommon(new ObjectSelector(Quantifier.All, filter with { With = others.Count == 0 ? null : others, Controller = new Controlled(player, "Control") }), share.Aspect),
+            Comparison.GreaterOrEqual,
+            least);
+        return controls.Negated != (controls.Connective == nameof(G.ConditionConnective.Unless)) ? new Not(most) : most;
+    }
 }

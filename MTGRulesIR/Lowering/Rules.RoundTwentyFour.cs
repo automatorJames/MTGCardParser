@@ -56,5 +56,7 @@ public sealed partial class Lowerer
         });
         // "Two target permanents that share a card type", "two target creatures you control that share a creature type".
         Rule<G.ShareAnAspect>((g, ctx) => new ShareAspect(g.Aspect.ToString()));
+        // "Discard two nonland cards with the same name".
+        Rule<G.SameNamed>((g, ctx) => new ShareAspect("Name"));
     }
 }

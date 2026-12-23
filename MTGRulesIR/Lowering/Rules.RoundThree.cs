@@ -278,6 +278,8 @@ public sealed partial class Lowerer
             var selector = wanted is ObjectSelector objects
                 ? objects with { Filter = (objects.Filter ?? new ObjectFilter()) with { Zone = hand, Qualifiers = g.AtRandom ? [.. objects.Filter?.Qualifiers ?? [], Q(Manner.AtRandom)] : objects.Filter?.Qualifiers } }
                 : wanted;
+            if (g.Sharing is not null && selector is ObjectSelector alike)
+                selector = Narrow(alike, Lower(g.Sharing, ctx), ctx, g.Sharing);
             return g.Count is null || selector is not ObjectSelector counted ? selector : counted with { Count = LowerAs<Quantity>(g.Count, ctx) };
         });
         Rule<G.ThisOrAnother>((g, ctx) =>

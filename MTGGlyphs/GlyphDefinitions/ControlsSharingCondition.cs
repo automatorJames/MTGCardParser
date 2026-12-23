@@ -6,10 +6,12 @@
 [Dependent]
 public class ControlsSharingCondition : Glyph
 {
-    public override Nib[] Nibs => [Prop(Player), Pattern("controls?"), Prop(Count), Prop(Kind), Prop(Sharing)];
+    public override Nib[] Nibs => [Prop(Player), Pattern("controls?"), Prop(Count), Prop(Qualifiers), Prop(Kind), Prop(Sharing)];
 
     public WhichPlayer Player { get; set; }
     public OneOf<AtLeastCount, AtLeastQuantity> Count { get; set; }
+    [Optional]
+    public QualifierWords Qualifiers { get; set; }
     public PluralKind Kind { get; set; }
     public GroupSharing Sharing { get; set; }
 }

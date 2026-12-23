@@ -6,7 +6,7 @@
 [Dependent]
 public class RevealedFromHand : Glyph
 {
-    public override Nib[] Nibs => [Prop(Wanted), Prop(AtRandom), Alt("from", "in"), Prop(Whose), Prop(Opening), "hand", Prop(Count)];
+    public override Nib[] Nibs => [Prop(Wanted), Prop(AtRandom), Alt("from", "in"), Prop(Whose), Prop(Opening), "hand", Prop(Count), Prop(Sharing)];
 
     public OneOf<WantedCards, ThisCreature> Wanted { get; set; }
     [Optional]
@@ -18,4 +18,8 @@ public class RevealedFromHand : Glyph
     public bool Opening { get; set; }
     [Optional]
     public EqualTo Count { get; set; }
+
+    /// <summary>"Two cards from your hand that share a color".</summary>
+    [Optional]
+    public ShareAnAspect Sharing { get; set; }
 }

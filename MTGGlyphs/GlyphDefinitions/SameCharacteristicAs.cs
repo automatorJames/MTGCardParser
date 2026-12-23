@@ -9,5 +9,5 @@ public class SameCharacteristicAs : Glyph
     public override Nib[] Nibs => ["with the same", Prop(Characteristic), "as", Prop(Other)];
 
     public Characteristic Characteristic { get; set; }
-    public OneOf<ThisObject, ThatStackObject, PermanentPhrase> Other { get; set; }
+    public OneOf<ThisObject, SharedWith> Other { get; set; }
 }

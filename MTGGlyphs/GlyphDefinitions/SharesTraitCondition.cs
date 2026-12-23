@@ -8,7 +8,7 @@ public class SharesTraitCondition : Glyph
 {
     public override Nib[] Nibs => [Prop(Object), Pattern("shares?"), "a", Prop(Trait), "with", Prop(Other)];
 
-    public OneOf<It, PermanentPhrase> Object { get; set; }
+    public OneOf<It, HandledObject, PermanentPhrase> Object { get; set; }
     public SharedTrait Trait { get; set; }
-    public PermanentPhrase Other { get; set; }
+    public OneOf<PermanentPhrase, HandledObject, SharedWith> Other { get; set; }
 }

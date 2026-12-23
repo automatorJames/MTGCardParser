@@ -24,7 +24,7 @@ public sealed partial class Lowerer
         // type": the most of them that have one name (or creature type, or color) in common.
         Rule<G.ControlsSharingCondition>((g, ctx) =>
             new CompareCount(
-                new MostInCommon(new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind) with { Controller = new Controlled(Player(g.Player), "Control") }), g.Sharing.ToString()),
+                new MostInCommon(new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers) with { Controller = new Controlled(Player(g.Player), "Control") }), g.Sharing.ToString()),
                 Comparison.GreaterOrEqual,
                 g.Count.GetResolvedValue() switch
                 {
