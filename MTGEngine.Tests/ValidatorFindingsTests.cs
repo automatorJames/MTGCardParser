@@ -1691,4 +1691,37 @@ public sealed class ValidatorFindingsTests
         Settle(game);
         Assert.Equal(Zone.Battlefield, In(game, bear));
     }
+
+    /// <summary>"You may cast that card for as long as it remains exiled": a land exiled so is neither cast nor played.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_land_is_not_cast_from_exile(bool land)
+    {
+        var game = Start();
+        foreach (var x in game.P1().Library.ToList()) game.Emit(new ZoneMoved(x, Zone.Library, Zone.Exile, P1));
+        var card = Top(game, land ? Cards.Basic("Plains") : Bear, P1);
+        Enter(game, "Gonti, Lord of Luxury");
+        Assert.Equal(Zone.Exile, In(game, card));
+        Mana(game, (Color.Red, 5));
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal((!land, false), (game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card), game.LegalActions(P0).OfType<PlayLand>().Any(x => x.Card == card)));
+    }
+
+    /// <summary>"Exile the top card of that player's library. Until end of turn, you may cast that card" (Ragavan): likewise.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Ragavan_plays_no_lands(bool land)
+    {
+        var game = Start();
+        var card = Top(game, land ? Cards.Basic("Plains") : Bear, P1);
+        Hit(game, Mark(game, "Ragavan, Nimble Pilferer", P0), P1, 2);
+        Settle(game);
+        Assert.Equal(Zone.Exile, In(game, card));
+        Mana(game, (Color.Green, 5));
+        game.Emit(new StepBegan(Step.Main2, P0));
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal((!land, false), (game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card), game.LegalActions(P0).OfType<PlayLand>().Any(x => x.Card == card)));
+    }
 }

@@ -134,7 +134,7 @@ public sealed class CorpusLowering
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
     static List<Ability> AsWritten(LineOverride written, string text) =>
         // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-        DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text), text);
+        CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.Abilities.ToList(), text), text), text), text), text), text);
 
     /// <summary>
     /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
@@ -419,6 +419,8 @@ public sealed class CorpusLowering
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
         abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
+        // "You may cast that card": not a land (CastNotPlay).
+        abilities = CastNotPlay.Restore(abilities, line.SourceText.FormattedText);
         // "Can't become untapped": not by an effect either (NeverUntaps).
         abilities = NeverUntaps.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.

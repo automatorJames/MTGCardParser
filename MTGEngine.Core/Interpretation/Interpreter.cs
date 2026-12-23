@@ -5853,6 +5853,9 @@ public static class Interpreter
         // "Any number of spells with total mana value 10 or less": of those picked, the ones that keep within it (each alone fits).
         if (play.Card is ObjectSelector { Filter: { } totaled })
             cards = Filters.WithinTotal(state, totaled, cards.Select(TargetRef.Of), q => Quantities.Evaluate(q, ctx)).Select(x => x.Object.Value).ToImmutableList();
+        // "Until end of turn, you may cast that card" (Ragavan) with a land exiled: a land is never cast, and "cast" doesn't let it be played.
+        if (play.CastOnly)
+            cards = cards.Where(id => state.Object(id) is not { Card: { IsLand: true, Back: null or { IsLand: true } } }).ToImmutableList();
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
