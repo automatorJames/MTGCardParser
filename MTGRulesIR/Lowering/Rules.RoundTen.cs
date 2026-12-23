@@ -50,10 +50,7 @@ public sealed partial class Lowerer
         });
         Rule<G.GrantsQuotedAbilityFor>((g, ctx) =>
         {
-            List<IrNode> rest = [];
-            // The keywords said beside the quoted ability ("has flying and '…'"): the glyph's items, as GrantsQuotedAbility reads them.
-            var alongside = g.Alongside is null ? [] : KeywordsOf(g.Alongside.Keywords.Items, ctx, rest);
-            var grant = new GrantAbility(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), OrNull(alongside));
+            var grant = GrantedWith(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx);
             return DurationOf(Lower(g.Duration, ctx)) is { } duration ? new Lasting(grant, duration) : grant;
         });
         Rule<G.HalvingActionRounded>((g, ctx) =>

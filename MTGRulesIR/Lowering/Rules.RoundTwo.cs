@@ -249,9 +249,9 @@ public sealed partial class Lowerer
 
         // Statics and continuous changes.
         Rule<G.GrantsQuotedAbility>((g, ctx) =>
-            new GrantAbility(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside is null ? null : OrNull(KeywordsOf(g.Alongside.Keywords.Items, ctx, []))));
+            GrantedWith(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx));
         Rule<G.GrantsClosedQuotedAbility>((g, ctx) =>
-            new GrantAbility(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside is null ? null : OrNull(KeywordsOf(g.Alongside.Keywords.Items, ctx, []))));
+            GrantedWith(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx));
         Rule<G.CostModification>((g, ctx) =>
         {
             // "Activated abilities cost {2} more to activate unless they're mana abilities": the abilities that aren't.

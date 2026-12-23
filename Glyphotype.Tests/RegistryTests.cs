@@ -12,6 +12,24 @@ public class RegistryTests(CorpusFixture corpus)
         Assert.Empty(corpus.Grammar.GetStructuralValidationErrors());
     }
 
+    // Abstract, so that no grammar takes them in.
+    abstract class Kitchen : Glyph { public Cellar Below { get; set; } }
+    abstract class Cellar : Glyph { public Kitchen Above { get; set; } }
+    abstract class House : Glyph { public Kitchen Kitchen { get; set; } }
+
+    [Fact]
+    public void A_circular_reference_is_found_and_what_leads_to_none_is_visited_once()
+    {
+        HashSet<Type> cleared = [];
+
+        Assert.Null(Glyph.CheckForReferenceLoops(typeof(OpensBuilding), cleared));
+        Assert.Contains(typeof(OpensBuilding), cleared);
+        Assert.Contains("Kitchen -> Cellar -> Kitchen", Glyph.CheckForReferenceLoops(typeof(House), cleared));
+        // A type that leads to a loop is never taken for one that doesn't.
+        Assert.NotNull(Glyph.CheckForReferenceLoops(typeof(Kitchen), cleared));
+        Assert.DoesNotContain(typeof(Kitchen), cleared);
+    }
+
     [Fact]
     public void The_grammar_holds_only_the_types_it_was_built_from()
     {

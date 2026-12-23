@@ -19,7 +19,7 @@ public sealed partial class Lowerer
                 G.NonBattlefieldZone named => new ZoneRef(named.ToString()),
                 _ => null,
             };
-            if (zone is null || g.Turn != G.TurnSpan.ThisTurn || LowerAs<Selector>(g.Object, ctx) is not ObjectSelector moved)
+            if (zone is null || g.Turn != G.TurnSpan.ThisTurn || g.Origin is G.ArrivalOrigin.FromLibrary or G.ArrivalOrigin.FromElsewhere || LowerAs<Selector>(g.Object, ctx) is not ObjectSelector moved)
                 return Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.ObjectPutIntoZoneThisTurn));
             var arrival = g.Origin == G.ArrivalOrigin.FromBattlefield ? nameof(ObjectEventKind.PutIntoZoneFromTheBattlefield) : nameof(ObjectEventKind.PutIntoZone);
             return new Happened(new ObjectEvent(moved with { Filter = (moved.Filter ?? new ObjectFilter()) with { Zone = zone } }, [arrival]), "ThisTurn");

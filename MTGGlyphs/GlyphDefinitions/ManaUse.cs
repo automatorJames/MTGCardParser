@@ -10,5 +10,6 @@ public class ManaUse : GlyphOneOf
     public ActivateAbilitiesUse Activate { get; set; }
     public PayKeywordCostUse PayKeywordCost { get; set; }
     public TurnFaceUpUse TurnFaceUp { get; set; }
+    public ForetellUse Foretell { get; set; }
     public UnlockDoorUse UnlockDoor { get; set; }
 }

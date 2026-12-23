@@ -161,7 +161,13 @@ public sealed partial class Lowerer
         Rule<G.PutThereRecently>((g, ctx) =>
         {
             Condition arrived = new Happened(
-                new ObjectEvent(null, [g.Origin == G.ArrivalOrigin.FromBattlefield ? nameof(ObjectEventKind.PutThereFromTheBattlefield) : nameof(ObjectEventKind.PutThere)]),
+                new ObjectEvent(null, [g.Origin switch
+                {
+                    G.ArrivalOrigin.FromBattlefield => nameof(ObjectEventKind.PutThereFromTheBattlefield),
+                    G.ArrivalOrigin.FromLibrary => "PutThereFromTheLibrary",
+                    G.ArrivalOrigin.FromElsewhere => "PutThereFromElsewhere",
+                    _ => nameof(ObjectEventKind.PutThere),
+                }]),
                 g.Span.ToString());
             return new Satisfying(g.Arrival == G.Arrival.NotPutThere ? new Not(arrived) : arrived);
         });

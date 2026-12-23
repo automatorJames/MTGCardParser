@@ -7,5 +7,11 @@ public enum ArrivalOrigin
     FromBattlefield,
 
     [RegexPattern("from anywhere")]
-    FromAnywhere
+    FromAnywhere,
+
+    [RegexPattern("from (?:your|their|a) library", "from libraries")]
+    FromLibrary,
+
+    [RegexPattern("from anywhere other than the battlefield")]
+    FromElsewhere
 }

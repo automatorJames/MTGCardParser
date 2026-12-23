@@ -260,7 +260,14 @@ public sealed class CorpusLowering
                         }
                         ctx.Record(ability, glyph);
                         // A sentence of several abilities (AbilityGroup): each one in its turn.
-                        foreach (var each in ability is AbilityGroup group ? group.Abilities : [ability])
+                        foreach (var each in ability switch
+                        {
+                            AbilityGroup group => group.Abilities,
+                            // Under a word of its own ("pray — once during each of your turns, …"): the first ability has it.
+                            FlavorAbility { Ability: AbilityGroup { Abilities: { Count: > 1 } several } } flavored => [flavored with { Ability = several[0] }, .. several.Skip(1)],
+                            LabeledAbility { Ability: AbilityGroup { Abilities: { Count: > 1 } many } } labeled => [labeled with { Ability = many[0] }, .. many.Skip(1)],
+                            _ => [ability],
+                        })
                         {
                             abilities.Add(each);
                             reminders.Add(reminder);
@@ -465,6 +472,19 @@ public sealed class CorpusLowering
             foreach (var inOtherWords in OtherWords.Of(asThis ?? line.SourceText.FormattedText).Prepend(asThis))
                 if (inOtherWords is not null && LowerReworded(document, types, line, inOtherWords) is { Rules: { Opaque.Count: 0, Open.Count: 0 } } again)
                     return again;
+            // And then with the ability it quotes read on its own (Quoted).
+            LineOrigins origins = null;
+            if (Quoted.Read(asThis ?? line.SourceText.FormattedText, part =>
+                {
+                    foreach (var words in OtherWords.Of(part).Prepend(part))
+                        if (LowerReworded(document, types, line, words) is { Rules: { Opaque.Count: 0, Open.Count: 0 } rules } it)
+                        {
+                            origins = it.Origins;
+                            return [.. rules.Abilities];
+                        }
+                    return null;
+                }) is { } together)
+                return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, together, [], []), origins);
         }
         // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).
         var marked = fromReminders.Count > 0 || line.SourceText.FormattedText?.Contains('(') == true ? fromReminders : null;

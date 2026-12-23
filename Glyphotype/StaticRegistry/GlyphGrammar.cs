@@ -130,7 +130,8 @@ public sealed class GlyphGrammar
         // CheckForReferenceLoops is pure Type reflection with its own proper cycle guard (tracks the current DFS
         // path), so unlike a graph build's tree-walk (no guard of its own) it can never itself recurse forever -
         // it's what makes it safe to eagerly build everything next.
-        ThrowIfAny(types.Select(Glyph.CheckForReferenceLoops), "One or more Glyph types have a circular property reference");
+        HashSet<Type> cleared = [];
+        ThrowIfAny(types.Select(x => Glyph.CheckForReferenceLoops(x, cleared)), "One or more Glyph types have a circular property reference");
 
         // Likewise the Type-only shape rules (e.g. no List<> properties), since some violations - an unsupported
         // property type - would otherwise crash graph building below before step 4 could report them.

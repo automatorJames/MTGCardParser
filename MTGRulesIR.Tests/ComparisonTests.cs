@@ -66,6 +66,9 @@ public sealed class ComparisonTests(GrammarFixture fixture)
     [InlineData("until end of turn, exile her and return her to her owner's hand.", "until end of turn, exile it and return it to its owner's hand.")]
     [InlineData("equipped creature gets +1/+0, has \"whenever this creature attacks, draw a card,\" and is a cleric in addition to its other types.",
         "equipped creature gets +1/+0. equipped creature has \"whenever this creature attacks, draw a card.\" equipped creature is a cleric in addition to its other types.")]
+    [InlineData("prevent all combat damage target creature would deal this turn.", "prevent all combat damage that would be dealt this turn by target creature.")]
+    [InlineData("target creature becomes a treasure artifact with trample and loses all other card types and abilities.",
+        "target creature loses all other abilities. it becomes a treasure artifact with trample.")]
     public void In_other_words(string text, string read) => Assert.Contains(read, OtherWords.Of(text));
 
     /// <summary>What the condition says of the target can't come before the target is named; and a sentence read as it stands has no other words.</summary>
@@ -79,4 +82,35 @@ public sealed class ComparisonTests(GrammarFixture fixture)
     public void No_extra_turns() =>
         Assert.Equal(("ExtraTurn", PlayerKind.EachOpponent), Assert.IsType<StaticAbility>(fixture.LowerAbility("if an opponent would begin an extra turn, that player skips that turn instead.", "Enchantment")).Effect is Skip skip
             ? (skip.Event, Assert.IsType<PlayerSelector>(skip.Player).Kind) : default);
+
+    // A quoted ability read alone, and the sentence around it with another in its place (Quoted).
+    Ability InTwoParts(string text) => Quoted.Read(text, part => fixture.LowerAbility(part, "Enchantment") is { } read && !NodeWalker.Nodes(read).Any(x => x is IOpaque) ? [read] : null) is [var only] ? only : null;
+
+    [Fact]
+    public void An_ability_in_quotes_is_given_by_the_sentence_around_it()
+    {
+        var granted = Assert.Single(NodeWalker.Nodes(InTwoParts("enchanted creature has \"when this creature dies, draw a card.\"")).OfType<GrantAbility>());
+        Assert.IsType<TriggeredAbility>(granted.Ability);
+        Assert.Null(granted.Alongside);
+    }
+
+    [Fact]
+    public void A_keyword_in_quotes_is_a_keyword() =>
+        Assert.Equal("BandsWithOtherLegendaryCreatures", Assert.Single(Assert.Single(NodeWalker.Nodes(InTwoParts("red creatures you control have \"bands with other legendary creatures.\"")).OfType<Pump>()).Keywords).Keyword);
+
+    /// <summary>The first ability given says only the name of a keyword beside it, so one with an amount or a cost is a step of its own.</summary>
+    [Fact]
+    public void Keywords_with_an_amount_or_a_cost_keep_it_beside_an_ability()
+    {
+        var steps = Quoted.Granted(new Self(), [new SpellAbility(new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))],
+            [new KeywordInstance("Menace"), new KeywordInstance("Annihilator", new Fixed(1)), new KeywordInstance("Equip", Cost: new PayMana([]))]);
+        Assert.Equal("Menace", Assert.Single(Assert.IsType<GrantAbility>(steps[0]).Alongside).Keyword);
+        Assert.Equal("Annihilator", Assert.Single(Assert.IsType<Pump>(steps[1]).Keywords).Keyword);
+        Assert.IsType<KeywordLine>(Assert.IsType<GrantAbility>(steps[2]).Ability);
+    }
+
+    [Fact]
+    public void Once_in_each_of_your_turns_from_the_graveyard() =>
+        Assert.Collection(Assert.Single(fixture.Lower("once during each of your turns, you may cast a creature spell from your graveyard.", "Enchantment").Lines).Abilities,
+            x => Assert.IsType<MayPlayFrom>(Assert.IsType<StaticAbility>(x).Effect), x => Assert.IsType<ActivationLimits>(x));
 }

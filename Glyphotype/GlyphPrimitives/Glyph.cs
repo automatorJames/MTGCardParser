@@ -640,17 +640,22 @@ public abstract class Glyph : CaptureUnit
     /// it before building anything for the type - notably before <see cref="GlyphTypeCache.GetRegexGraph"/>,
     /// whose own tree-walk has no cycle guard and would recurse forever on a genuine loop.
     /// </summary>
-    public static string CheckForReferenceLoops(Type type)
+    /// <param name="cleared">The types already known to lead to no cycle, added to as more are. One set shared by a sweep over many types keeps it to one visit per type, where the paths through them multiply with every shared property type.</param>
+    public static string CheckForReferenceLoops(Type type, HashSet<Type> cleared = null)
     {
+        cleared ??= [];
         return FindLoop(type, new Stack<Type>());
 
-        static string FindLoop(Type current, Stack<Type> path)
+        string FindLoop(Type current, Stack<Type> path)
         {
             if (path.Contains(current))
             {
                 var chain = string.Join(" -> ", path.Reverse().Select(t => t.Name));
                 return $"Circular reference detected: {chain} -> {current.Name}";
             }
+
+            if (cleared.Contains(current))
+                return null;
 
             path.Push(current);
 
@@ -665,6 +670,7 @@ public abstract class Glyph : CaptureUnit
             }
 
             path.Pop();
+            cleared.Add(current);
             return null;
         }
 

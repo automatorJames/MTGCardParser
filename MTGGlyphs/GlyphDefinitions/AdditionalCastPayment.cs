@@ -6,7 +6,7 @@
 [Dependent]
 public class AdditionalCastPayment : Glyph
 {
-    public override Nib[] Nibs => ["by", Prop(Payment), "in addition to paying its other costs"];
+    public override Nib[] Nibs => ["by", Prop(Payment), "in addition to paying", Alt("its", "their"), "other costs"];
 
-    public OneOf<Sacrifice, DestroyTarget> Payment { get; set; }
+    public OneOf<Sacrifice, DestroyTarget, PayLifeOrEnergy> Payment { get; set; }
 }

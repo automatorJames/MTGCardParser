@@ -582,4 +582,12 @@ public sealed partial class Lowerer
             IOpaque opaque => new OpaqueDuration(opaque.Text, opaque.Glyph),
             _ => new OpaqueDuration(node.ToString(), node.GetType().Name),
         };
+
+    /// <summary>"Has flying, annihilator 1, and '…'": an ability in quotes and the keywords beside it, given to <paramref name="whose"/>.</summary>
+    Effect GrantedWith(Selector whose, Ability ability, G.KeywordsAlongside alongside, LoweringContext ctx)
+    {
+        List<IrNode> rest = [];
+        var keywords = alongside is null ? [] : KeywordsOf(alongside.Keywords.Items, ctx, rest);
+        return Seq([.. Quoted.Granted(whose, [ability], keywords), .. EffectsOf(rest)]);
+    }
 }

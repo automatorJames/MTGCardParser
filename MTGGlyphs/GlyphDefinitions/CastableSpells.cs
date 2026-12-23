@@ -10,7 +10,7 @@ public class CastableSpells : Glyph
 
     public OneOf<UpToCount, Quantity?> Quantity { get; set; }
     [Optional]
-    public OneOf<ManyOf<TargetQualifier>, TargetQualifier> Qualifier { get; set; }
+    public OneOf<ManyOf<TargetQualifier>, TargetQualifier, CompoundOf<QualifierWords>> Qualifier { get; set; }
     [Optional]
     public WithQualifier With { get; set; }
     [Optional]

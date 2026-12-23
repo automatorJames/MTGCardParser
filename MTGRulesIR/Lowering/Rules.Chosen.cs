@@ -27,6 +27,33 @@ public sealed partial class Lowerer
                 Comparison.Less,
                 QuantityOf(g.Count));
         });
+        Rule<G.AdditionalCastPayment>((g, ctx) => Lower(g.Payment, ctx) is PayCost { Cost: { } paid } ? paid : CostOf(Lower(g.Payment, ctx), g.Payment, ctx));
+        Rule<G.ForetellUse>((g, ctx) => new Playable(nameof(UseVerb.PayKeywordCost), new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Cost)], Qualifiers: [Q(G.Keyword.Foretell)]))));
+        Rule<G.OnePlay>((g, ctx) => new Playable(g.Verb.ToString(), LowerAs<Selector>(g.What, ctx)));
+        // "Once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put
+        // there from your library this turn": how the card came there is said of each kind that may be played.
+        Rule<G.OncePerTurnPlay>((g, ctx) =>
+        {
+            var you = new PlayerSelector(PlayerKind.You);
+            var plays = LowerAll(g.Plays, ctx).Select(x => x as Playable).ToList();
+            ZoneRef from = null;
+            Selector among = null;
+            Predicate arrived = null;
+            switch (g.Source.GetResolvedValue())
+            {
+                case G.AmongThem those: among = LowerAs<Selector>(those.Cards, ctx); break;
+                case G.AmongNew { Cards: { } cards }: from = new ZoneRef(nameof(Zone.Graveyard), you); arrived = Lower(cards.Arrived, ctx) as Predicate; break;
+                default: from = ZoneOf(g.Source, ctx); break;
+            }
+            if (plays.Any(x => x?.What is not ObjectSelector) || from is null && among is null || g.Source.GetResolvedValue() is G.AmongNew && arrived is null)
+                return Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.OncePerTurnPlay));
+            if (arrived is not null)
+                plays = plays.Select(x => x.What is ObjectSelector { Filter: var filter } what ? x with { What = what with { Filter = (filter ?? new ObjectFilter()) with { With = [.. filter?.With ?? [], arrived] } } } : x).ToList();
+            return new AbilityGroup([
+                new StaticAbility(new MayPlayFrom(you, plays, from, g.Free == true, null, new DuringPhase(new PhaseRef("Turn", Whose: you)), Among: among)),
+                new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))], ForCasting: true),
+            ]);
+        });
         Rule<G.SkipsExtraTurns>((g, ctx) => new StaticAbility(new Skip(Player(g.Player) is PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent } ? new PlayerSelector(PlayerKind.EachOpponent) : new PlayerSelector(PlayerKind.EachPlayer), Event: "ExtraTurn")));
         Rule<G.LifePaidAsEntered>((g, ctx) => new Special("AmountPaidAsEntered"));
         Rule<G.DifferenceBetween>((g, ctx) =>

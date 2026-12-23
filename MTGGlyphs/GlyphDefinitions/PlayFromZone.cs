@@ -13,7 +13,7 @@ public class PlayFromZone : Glyph, IPredicate
     [RegexPattern("without paying (its|their) mana costs?")]
     public bool Free { get; set; }
     [Optional]
-    public OneOf<UsingKeywordAbility, ByPayingInstead> Using { get; set; }
+    public OneOf<UsingKeywordAbility, ByPayingInstead, AdditionalCastPayment> Using { get; set; }
     [Optional]
     public EffectDuration Duration { get; set; }
 }

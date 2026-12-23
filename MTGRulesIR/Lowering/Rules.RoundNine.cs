@@ -78,10 +78,7 @@ public sealed partial class Lowerer
             List<Effect> steps = [];
             foreach (var node in LowerAll(g.Buffs, ctx))
                 steps.Add(node is BuffGroup group ? PumpOf(group, null, null, ctx) : EffectOf(node));
-            List<IrNode> rest = [];
-            // The keywords said beside the quoted ability ("has flying and '…'"): the glyph's items, as GrantsQuotedAbility reads them.
-            var alongside = g.Alongside is null ? [] : KeywordsOf(g.Alongside.Keywords.Items, ctx, rest);
-            steps.Add(new GrantAbility(subject, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), OrNull(alongside)));
+            steps.Add(GrantedWith(subject, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside, ctx));
             return Seq([.. steps]);
         });
         Rule<G.WithStatsEqualTo>((g, ctx) =>
