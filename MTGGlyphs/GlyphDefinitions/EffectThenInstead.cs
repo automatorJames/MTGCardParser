@@ -4,6 +4,7 @@
 /// <exampledoc>Words of Worship</exampledoc>
 /// <examplecapture>you gain 5 life instead</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ChooseModesInstead))]
 public class EffectThenInstead : Glyph
 {
     public override Nib[] Nibs => [Prop(Effect), "instead"];

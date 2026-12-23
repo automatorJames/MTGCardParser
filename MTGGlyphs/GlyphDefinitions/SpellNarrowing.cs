@@ -4,6 +4,7 @@
 /// <exampledoc>Heroes of the Revel</exampledoc>
 /// <examplecapture>that targets this creature</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ActivationTiming))]
 public class SpellNarrowing : GlyphOneOf
 {
     public SpellTargets Targets { get; set; }

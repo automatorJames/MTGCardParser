@@ -8,7 +8,7 @@ static class LengthCheck
     public static void Run()
     {
         var grammar = GlyphGrammar.Default;
-        var differing = new List<(string Name, int Counted, int Written)>();
+        var differing = new List<(string Name, long Counted, int Written)>();
 
         foreach (var type in grammar.Types)
         {

@@ -4,6 +4,7 @@
 /// <exampledoc>Jokulhaups</exampledoc>
 /// <examplecapture>creatures</examplecapture>
 [Dependent]
+[YieldsTo(typeof(BlockedObject))]
 public class PluralKind : Glyph
 {
     public override Nib[] Nibs => [Plural(Prop(Kind))];

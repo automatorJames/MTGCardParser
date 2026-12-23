@@ -4,6 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Reality Shift</exampledoc>
 /// <examplecapture>manifests the top card of their library</examplecapture>
 [Dependent]
+[YieldsTo(typeof(PerformsKeywordAction))]
 public class PerformsKeywordActionOn : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(Action), Prop(Object)];

@@ -4,8 +4,10 @@ namespace Glyphotype.Tokenizers;
 
 public class Tokenizer
 {
-    private readonly List<Type> _orderedTopLevelTypes;
-    private readonly List<Type> _dependentTypes;
+    readonly TokenizationOrder _order;
+    readonly RegexGraph[] _wholeLines;
+    readonly Tie _otherwise;
+    readonly Tokenizer _today;
 
     /// <summary>The types one <see cref="Tokenize"/> call tries, as their graphs in the order tried.</summary>
     sealed record CandidateSet(RegexGraph[] Graphs);
@@ -18,10 +20,14 @@ public class Tokenizer
     /// </summary>
     readonly ConcurrentDictionary<(Type ScopeToType, bool IncludeDependentTypes), CandidateSet> _candidateSets = new();
 
-    public Tokenizer(List<Type> orderedTopLevelTypes, List<Type> dependentTypes)
+    /// <param name="otherwise">Two glyphs of which the other reads what both fit, against the order (see <see cref="TieFinder"/>).</param>
+    /// <param name="today">With <paramref name="otherwise"/>: the tokenizer that goes by the order, for what its slots came to where the taken glyph wasn't tried.</param>
+    internal Tokenizer(TokenizationOrder order, Tie otherwise = null, Tokenizer today = null)
     {
-        _orderedTopLevelTypes = orderedTopLevelTypes;
-        _dependentTypes = dependentTypes;
+        _today = today;
+        _order = order;
+        _otherwise = otherwise;
+        _wholeLines = order.Of(TokenizationPlace.WholeLine).Select(GlyphTypeCache.GetRegexGraph).ToArray();
     }
 
     /// <summary>
@@ -58,6 +64,14 @@ public class Tokenizer
         bool requireWholeClauses = !allowPartialClauseMatches;
 
         var candidates = GetCandidateSet(scopeToType, includeDependentTypes);
+
+        // A line, not part of one nor what fills a slot: the glyphs that state a whole line go first.
+        if (_wholeLines.Length > 0 && scopeStart is null && scopeEnd is null && scopeToType is null && requireWholeClauses && !includeDependentTypes
+            && MatchWholeLine(sourceText) is { } wholeLine)
+        {
+            tokens.Add(wholeLine);
+            currentIndex = wholeLine.CaptureValue.Length;
+        }
 
         int clauseStartIndex = currentIndex;
         int clauseEndIndex = FindClauseEnd(sourceText, clauseStartIndex, endIndex);
@@ -101,6 +115,9 @@ public class Tokenizer
                 {
                     if (!rootNode.TryMatch(sourceText, currentIndex, candidateEnd, out var token, requireWholeClauses, tokenizer: this))
                         continue;
+
+                    if (_otherwise is not null && rootNode.RootGlyphType == _otherwise.Taken)
+                        token = Otherwise(candidates, sourceText, currentIndex, endIndex, clauseEndIndex, requireWholeClauses) ?? token;
 
                     // --- COMMIT PHASE ---
                     FlushUnmatched(sourceText, tokens, ref unmatchedStartIndex, currentIndex);
@@ -210,13 +227,14 @@ public class Tokenizer
     /// whether its slots were resolved afresh or from memory.
     /// </para>
     /// </summary>
-    /// <param name="standsAlone">Only a glyph that needs no other around it, matching all of the text (see <see cref="TokenizationOrderAttribute.LastResort"/>).</param>
+    /// <param name="standsAlone">Only a glyph that needs no other around it, matching all of the text (see <see cref="LastResortAttribute"/>).</param>
     public Glyph ResolveDynamic(string text, Type scopeToType = null, bool standsAlone = false)
     {
         scopeToType ??= typeof(Glyph);
         var key = (text, scopeToType, standsAlone);
 
-        if (_dynamicResolutions.TryGetValue(key, out var known))
+        if (_dynamicResolutions.TryGetValue(key, out var known)
+            || _today is not null && _today._dynamicResolutions.TryGetValue(key, out known) && !known.Trace.MatchedTypes.Contains(_otherwise.Taken))
         {
             TokenizationTrace.Replay(known.Trace);
 
@@ -266,20 +284,88 @@ public class Tokenizer
                 continue;
 
             if (rootNode.TryMatch(sourceText, 0, endIndex, out var token, mustConsumeWholeScope: false, tokenizer: this))
-                return token;
+                return _otherwise is not null && rootNode.RootGlyphType == _otherwise.Taken
+                    ? Otherwise(candidates, sourceText, 0, endIndex, endIndex, requireWholeClauses: false) ?? token
+                    : token;
         }
 
         return null;
     }
 
-    /// <summary>The top-level types, the dependent ones, and then the top-level ones that are a last resort (<see cref="TokenizationOrderAttribute.LastResort"/>).</summary>
-    internal static IEnumerable<Type> InOrder(IReadOnlyList<Type> topLevel, IReadOnlyList<Type> dependent) =>
-        topLevel.Where(x => !TokenizationOrderAttribute.IsLastResort(x)).Concat(dependent).Concat(topLevel.Where(TokenizationOrderAttribute.IsLastResort));
+    /// <summary>The glyph that states all of <paramref name="line"/> (see <see cref="WholeLineAttribute"/>), with the period that closes it and any bracket or quote after that or without them, or null.</summary>
+    Glyph MatchWholeLine(string line)
+    {
+        var end = TrimTrailingSpaces(line, 0, line.Length);
+
+        if (end == 0)
+            return null;
+
+        TokenizationTrace.NoteAttempt(line, 0, line.Length, FindClauseEnd(line, 0, line.Length), requireWholeClauses: true, null, includeDependentTypes: false);
+
+        var lastPeriod = line.LastIndexOf(ClauseBreak.Period);
+        int[] ends = lastPeriod > 0 && ClauseBreak.EndsClause(line, lastPeriod) && lastPeriod + ClauseBreak.LengthAt(line, lastPeriod, line.Length) == end
+            ? [end, TrimTrailingSpaces(line, 0, lastPeriod)]
+            : [end];
+
+        foreach (var graph in _wholeLines)
+            if (graph.StartChars.CanStartWith(line[0]))
+                foreach (var candidateEnd in ends)
+                    if (graph.TryMatch(line, 0, candidateEnd, out var glyph, mustConsumeWholeScope: true, tokenizer: this))
+                        return glyph;
+
+        return null;
+    }
+
+    /// <summary>The match of <see cref="_otherwise"/>'s other glyph where the taken one matched, if it fits there too.</summary>
+    Glyph Otherwise(CandidateSet candidates, string sourceText, int index, int endIndex, int clauseEndIndex, bool requireWholeClauses) =>
+        candidates.Graphs.FirstOrDefault(x => x.RootGlyphType == _otherwise.Other) is { } other ? MatchAt(other, sourceText, index, endIndex, clauseEndIndex, requireWholeClauses) : null;
+
+    /// <summary>The match <paramref name="graph"/>'s type would take at <paramref name="index"/>, of the fewest clauses it can fill, or null.</summary>
+    Glyph MatchAt(RegexGraph graph, string sourceText, int index, int endIndex, int clauseEndIndex, bool requireWholeClauses)
+    {
+        if (!graph.StartChars.CanStartWith(sourceText[index]))
+            return null;
+
+        foreach (var end in GetCandidateEnds(sourceText, index, endIndex, clauseEndIndex, requireWholeClauses, graph.SpansClauses))
+            if (graph.TryMatch(sourceText, index, end, out var glyph, requireWholeClauses, tokenizer: this))
+                return glyph;
+
+        return null;
+    }
+
+    /// <summary>The ties at one place (see <see cref="TieFinder"/>): the glyph that takes it, with each other that fits it and that <paramref name="order"/> has no mark for.</summary>
+    internal IEnumerable<Tie> TiesAt(string sourceText, int index, Type scopeToType, bool includeDependentTypes, bool wholeClauses, TokenizationOrder order)
+    {
+        var clauseEnd = FindClauseEnd(sourceText, index, sourceText.Length);
+        Type taken = null;
+
+        foreach (var graph in GetCandidateSet(scopeToType, includeDependentTypes).Graphs)
+        {
+            var type = graph.RootGlyphType;
+
+            if (taken is not null && TokenizationOrder.PlaceOf(type) != TokenizationOrder.PlaceOf(taken))
+                yield break;
+
+            if (taken is not null && order.Settles(taken, type) || MatchAt(graph, sourceText, index, sourceText.Length, clauseEnd, wholeClauses) is null)
+                continue;
+
+            if (taken is null)
+                taken = type;
+            else
+                yield return new(taken, type);
+        }
+    }
+
+    /// <summary>All of a grammar's glyphs, in the order tried (see <see cref="TokenizationPlace"/>).</summary>
+    internal static IEnumerable<Type> InOrder(TokenizationOrder order) =>
+        Enum.GetValues<TokenizationPlace>().SelectMany(order.Of);
 
     CandidateSet GetCandidateSet(Type scopeToType, bool includeDependentTypes) =>
         _candidateSets.GetOrAdd((scopeToType ?? typeof(Glyph), includeDependentTypes), key =>
         {
-            var types = includeDependentTypes ? InOrder(_orderedTopLevelTypes, _dependentTypes) : _orderedTopLevelTypes;
+            // Those that state a whole line are no candidates for a clause or a slot (see MatchWholeLine).
+            var types = InOrder(_order).Where(x => TokenizationOrder.PlaceOf(x) is var place
+                && place != TokenizationPlace.WholeLine && (includeDependentTypes || place != TokenizationPlace.Dependent));
 
             if (key.ScopeToType != typeof(Glyph))
                 types = types.Where(x => x.IsAssignableTo(key.ScopeToType));
@@ -346,7 +432,7 @@ public class Tokenizer
         if (fromIndex >= endIndex)
             return endIndex;
 
-        int periodIndex = sourceText.IndexOf(ClauseBreak.Period, fromIndex);
+        int periodIndex = ClauseBreak.IndexIn(sourceText, fromIndex);
 
         return periodIndex == -1 || periodIndex >= endIndex ? endIndex : periodIndex;
     }

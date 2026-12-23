@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Call to Arms, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Call to Arms</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class CallToArmsRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when the chosen color isn't the most common color among nontoken permanents the chosen player controls or is tied for most common, sacrifice this enchantment"];

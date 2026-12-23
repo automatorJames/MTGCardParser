@@ -4,6 +4,7 @@
 /// <exampledoc>Alhammarret's Archive</exampledoc>
 /// <examplecapture>except the first one you draw in each of your draw steps</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ActivationTiming))]
 public class DrawCircumstance : GlyphOneOf
 {
     public ExceptFirstDraw ExceptFirstDraw { get; set; }

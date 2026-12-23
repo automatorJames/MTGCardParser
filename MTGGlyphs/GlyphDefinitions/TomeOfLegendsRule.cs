@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Tome of Legends, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Tome of Legends</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class TomeOfLegendsRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever your commander enters or attacks, put a page counter on this artifact"];

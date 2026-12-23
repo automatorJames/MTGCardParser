@@ -4,6 +4,7 @@
 /// <exampledoc>Psychatog</exampledoc>
 /// <examplecapture>two cards from your graveyard</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AllCardsFromZone), typeof(CardAtRandom))]
 public class CountedCardsInZone : Glyph
 {
     public override Nib[] Nibs => [Prop(Count), Prop(Other), Prop(Qualifiers), Prop(Card)];

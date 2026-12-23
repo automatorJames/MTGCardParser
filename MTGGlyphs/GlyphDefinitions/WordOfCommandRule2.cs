@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Word of Command, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Word of Command</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class WordOfCommandRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the player plays that card if able"];

@@ -48,14 +48,13 @@ so what matters is whether a line's *pieces* are familiar. That was tried:
 
 So most of the tail looks readable. How much is worth reading is a question of yield per change, to be measured as phase 2 goes.
 
-### What stands in the way: glyph order
+### What stood in the way: glyph order (settled 2026-12-23)
 
-- Unmarked top-level glyphs are tried longest regex first. A new alternative lengthens every glyph that contains it, which can
-  reorder glyphs that have nothing to do with it. The seven extensions together changed five other cards and broke three
+- Unmarked top-level glyphs were tried longest regex first. A new alternative lengthened every glyph that contains it, which could
+  reorder glyphs that had nothing to do with it. The seven extensions together changed five other cards and broke three
   (Hornet Cannon, Rekindling Phoenix, Kaito, Dancing Shadow); the parts tried on their own didn't break the two cards retested.
-- Done since: the 2,262 top-level literals have a tier of their own, `[TokenizationOrder(-9)]`, after the 17 general frames at -1
-  (`TriggeredAbility`, `ConditionalEffect`, `WhereXIs` …) that they used to beat by name, and the negative tiers are sorted: -1 first, then -2.
-  `CreateToken` is marked to go before "X and Y", which is what had broken Hornet Cannon, Rekindling Phoenix and Kaito.
+- Now the glyphs say it: named places (`[WholeLine]`, `[Fallback]`, `[LastResort]`) and `[YieldsTo(typeof(Other))]` where two conflict, with
+  no numbers and no lengths. `ConsoleUtility ordercheck` fails if a line's meaning hangs on anything else. See `GLYPH-ORDER-TODO.md`.
 
 ## The order, and why
 
@@ -130,13 +129,9 @@ A wrong record that came from the lowering, or that has siblings, gets a lowerin
 
 The aim is that the grammar reads as much as it reasonably can. Hand-written IR is the last resort.
 
-1. **Make order safe first, in two steps.**
-   - *Stop-gap:* a generated, checked-in file freezes today's order, so editing a glyph no longer moves it; a new glyph is inserted by
-     length and the diff shows where. Literals get a last tier of their own, and negative groups are sorted. That the reshuffled order
-     is what changed the five cards is the likely explanation, not a proven one; freezing the order tests it.
-   - *Permanent, before this phase ends:* the glyph source alone decides the order, and the file is deleted. A report lists every line that two
-     glyphs can read with different IR. Those are the places where order matters, and each is settled in the glyphs
-     themselves (a tighter pattern, or an explicit order).
+1. **Make order safe first.** Done: the glyph source alone decides the order (`GLYPH-ORDER-TODO.md`). The frozen order file that was planned as
+   a stop-gap was never made, and isn't needed. `ordercheck` lists every pair of glyphs that read a line with different IR and have no
+   mark between them; each is settled in the glyphs themselves (a tighter pattern, or `[YieldsTo]`).
 2. **Build a gap finder.** For a line that doesn't match, report how far the best glyph got and what it wanted next. Rank the
    gaps by how many lines each one blocks.
 3. **Make the noun phrases consistent,** so whatever can follow one kind of noun phrase can follow all of them.
@@ -247,7 +242,7 @@ first test: a specialist for one combo deck and one aggressive deck against the 
 
 - 2026-12-22: the order above is agreed. The Scryfall rulings file may be used; it is at `%LocalAppData%/MTGDuel/assets/bulk/rulings.jsonl.gz`,
   keyed by `oracle_id`. Premodern is the likely first deck set for phase 5, the details left for later.
-- 2026-12-22: a frozen order file is a stop-gap only; the glyph source must come to decide the order by itself. Card-specific IR is
+- 2026-12-22: the glyph source must decide the order by itself (done 2026-12-23, without the frozen order file first thought of as a stop-gap). Card-specific IR is
   written in the glyph class, as a rewording or as typed C#. The overrides are worked gap by gap in a loop, after phases 0 and 1.
 - 2026-12-23: before anything else, one last round of general rules, then all remaining overrides into the glyph classes, then the glyph order
   settled for good. Bulk games between bots matter less than agents that look for doubtful readings and play them; a few are enough to

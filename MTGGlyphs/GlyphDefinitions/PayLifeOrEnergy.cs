@@ -4,6 +4,7 @@
 /// <exampledoc>Mana Confluence</exampledoc>
 /// <examplecapture>pay 1 life</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Cost))]
 public class PayLifeOrEnergy : Glyph
 {
     public override Nib[] Nibs => [Alt("pay", "paying"), Prop(Amount), Prop(Note), Prop(PerEach)];

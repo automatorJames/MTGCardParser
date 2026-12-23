@@ -4,6 +4,7 @@
 /// <exampledoc>Animate Dead</exampledoc>
 /// <examplecapture>enchanted creature</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(BlockedObject))]
 public class PermanentPhrase : GlyphOneOf
 {
     public CardsExiledWithThis CardsExiledWithThis { get; set; }

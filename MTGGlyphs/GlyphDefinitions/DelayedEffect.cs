@@ -4,7 +4,7 @@
 /// <exampledoc>Rocket Launcher</exampledoc>
 /// <examplecapture>destroy {this} at the beginning of the next end step</examplecapture>
 // (After what has a frame of its own: "{g}, sacrifice this creature: create … at the beginning of the next end step" is an ability with a cost.)
-[TokenizationOrder(-2)]
+[YieldsTo(typeof(Glyph), typeof(TriggeredAbility))]
 public class DelayedEffect : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(Effect), Prop(When)];

@@ -4,6 +4,7 @@
 /// <exampledoc>Kird Ape</exampledoc>
 /// <examplecapture>as long as you control a forest</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ActivationTiming))]
 public class EffectDuration : Glyph
 {
     public override Nib[] Nibs => [Prop(Span)];

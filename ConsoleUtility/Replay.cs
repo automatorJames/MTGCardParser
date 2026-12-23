@@ -93,7 +93,7 @@ static class Replay
 
         // Graphs built here, in parallel as GlyphGrammar.Build does, so each type's own build time is seen - the
         // grammar's constructor then finds them cached.
-        var timings = new System.Collections.Concurrent.ConcurrentBag<(Type Type, double Ms, int Length)>();
+        var timings = new System.Collections.Concurrent.ConcurrentBag<(Type Type, double Ms, long Length)>();
 
         Time($"Build {fresh.Count} graphs in parallel (GlyphTypeCache.GetRegexGraph)", () =>
         {

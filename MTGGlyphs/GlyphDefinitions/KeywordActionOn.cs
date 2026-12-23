@@ -4,6 +4,7 @@
 /// <exampledoc>Azorius Arrester</exampledoc>
 /// <examplecapture>detain target creature an opponent controls</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Fights))]
 public class KeywordActionOn : Glyph, IConjoinedPredicate, IPredicate
 {
     public override Nib[] Nibs => [Prop(Action), Prop(Object)];

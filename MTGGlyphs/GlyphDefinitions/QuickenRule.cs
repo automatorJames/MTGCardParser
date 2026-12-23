@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Quicken, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Quicken</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class QuickenRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["the next sorcery spell you cast this turn can be cast as though it had flash"];

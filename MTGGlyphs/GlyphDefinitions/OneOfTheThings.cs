@@ -4,6 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Suspend Aggression</exampledoc>
 /// <examplecapture>the top card of your library</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AllCardsFromZone), typeof(CardAtRandom))]
 public class OneOfTheThings : GlyphOneOf
 {
     public TopCardsOfLibrary TopCards { get; set; }

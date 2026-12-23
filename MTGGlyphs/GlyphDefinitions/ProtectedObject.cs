@@ -4,6 +4,7 @@
 /// <exampledoc>Inner Sanctum</exampledoc>
 /// <examplecapture>creatures you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(LibrarySearcher))]
 public class ProtectedObject : GlyphOneOf
 {
     public DividedProtected Divided { get; set; }

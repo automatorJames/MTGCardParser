@@ -154,7 +154,7 @@ public static class TestCorpus
             Doc("every monday, the dog sleeps in the kitchen.", "«every monday, the dog sleeps in the kitchen» .")),
 
         .. Section("[Dependent] glyphs are not top-level",
-            Doc("we water the plants.", "WeWaterThePlants ."),
+            Doc("we water the plants.", "ZooSong ."),
             Doc("we sweep the floor.", "«we sweep the floor» .")),
 
         .. Section("Clauses and clause-spanning glyphs",
@@ -191,10 +191,18 @@ public static class TestCorpus
             Doc("the dog meets everyone but the friends of it.", "MeetsAllBut{Animal=Dog, Avoided={FriendsOf{Friend=It}}} ."),
             Named("Rex", "the baker visits Rex. that person waves.", "Visits{Person=Baker} . Waves{Waver=ThatPerson} .")),
 
-        .. Section("[TokenizationOrder]",
+        .. Section("Places and [YieldsTo]",
             Doc("the baker opens the shop.", "BakerOpensTheShop ."),
             Doc("the doctor opens the clinic.", "OpensBuilding{Person=Doctor, Building=Clinic} ."),
             Doc("the baker opens the school.", "OpensBuilding{Person=Baker, Building=School} ."),
+            Doc("the doctor opens the school.", "ThePorterOpensTheSchool ."),
+            Doc("the baker opens the umbrella.", "ABakerOpensAnything ."),
+            Doc("the doctor opens the clinic. the baker opens the shop.", "ZooDay ."),
+            Doc("the doctor opens the clinic. the baker opens the shop", "ZooDay"),
+            Doc("we rest. (the doctor opens the clinic.)", "ZooNote"),
+            Doc("the dog waits ... and waits. the baker opens the shop.", "DogWaits . BakerOpensTheShop ."),
+            Doc("so it rains... the baker opens the shop.", "«so it rains... the baker opens the shop» ."),
+            Doc("the doctor opens the clinic. the baker opens the shop. it rains.", "OpensBuilding{Person=Doctor, Building=Clinic} . BakerOpensTheShop . «it rains» ."),
             Doc("the dog dozes and we water the plants.", "BothHappen{First=Dynamic(PetDozes{Animal=Dog}), Second=Dynamic(WeWaterThePlants)} ."),
             Doc("if it rains, we rest.", "IfWeather{Weather=Rains, Outcome=Dynamic(WeRest)} ."),
             Doc("the dog dozes and we rest.", "«the dog dozes and we rest» ."),

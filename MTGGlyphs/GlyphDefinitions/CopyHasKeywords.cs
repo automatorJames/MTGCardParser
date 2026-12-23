@@ -4,6 +4,7 @@
 /// <exampledoc>Lazav, Dimir Mastermind</exampledoc>
 /// <examplecapture>has hexproof and this ability</examplecapture>
 [Dependent]
+[YieldsTo(typeof(BuffOrTypeClause))]
 public class CopyHasKeywords : Glyph
 {
     public override Nib[] Nibs => [Alt("has", "have"), Prop(Keywords), Prop(AndThisAbility)];

@@ -4,6 +4,7 @@
 /// <exampledoc>Screeching Griffin</exampledoc>
 /// <examplecapture>this creature this turn</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AnimatedTypes))]
 public class BlockedObject : Glyph
 {
     public override Nib[] Nibs => [Prop(Object), Prop(Duration)];

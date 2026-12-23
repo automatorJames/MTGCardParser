@@ -4,6 +4,7 @@
 /// <exampledoc>Infested Roothold</exampledoc>
 /// <examplecapture>artifacts</examplecapture>
 [Dependent]
+[YieldsTo(typeof(BlockedObject))]
 public class ProtectionQuality : GlyphOneOf
 {
     public ChosenQuality? Chosen { get; set; }

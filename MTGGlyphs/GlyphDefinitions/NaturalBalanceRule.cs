@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Natural Balance, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Natural Balance</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class NaturalBalanceRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each player who controls six or more lands chooses five lands they control and sacrifices the rest"];

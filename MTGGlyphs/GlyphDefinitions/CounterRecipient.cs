@@ -4,6 +4,7 @@
 /// <exampledoc>Abzan Ascendancy</exampledoc>
 /// <examplecapture>each creature you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(BlockedObject))]
 public class CounterRecipient : GlyphOneOf
 {
     public EachOf EachOf { get; set; }

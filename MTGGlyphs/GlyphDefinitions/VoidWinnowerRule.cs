@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Void Winnower, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Void Winnower</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class VoidWinnowerRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["your opponents can't cast spells with even mana values"];

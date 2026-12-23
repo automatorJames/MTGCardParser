@@ -4,6 +4,7 @@
 /// <exampledoc>Distress</exampledoc>
 /// <examplecapture>their hand</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(BlockedObject), typeof(CardAtRandom))]
 public class RevealedThing : GlyphOneOf
 {
     public PlayersHand Hand { get; set; }

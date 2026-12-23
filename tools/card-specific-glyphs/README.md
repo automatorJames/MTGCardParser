@@ -2,7 +2,7 @@
 
 Turns the grammar's remaining unparsed clauses into literal `ICardSpecific` glyphs, one per clause, named for the card:
 
-- `<Card>Rule` - a whole unparsed clause as a top-level literal, `[TokenizationOrder(-9)]` so any general parse that
+- `<Card>Rule` - a whole unparsed clause as a top-level literal, `[Fallback]` so any general parse that
   appears later wins over it. A card's later clauses are `<Card>Rule2`, `<Card>Rule3`, ... (and `<Card>Effect2`, ...), numbered
   in the order they appear in the card's text; a card named like an existing general glyph (Flashback, Rebound) gets a
   `Card` infix instead (`FlashbackCardRule`).

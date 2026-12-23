@@ -4,6 +4,7 @@
 /// <exampledoc>Auriok Sunchaser</exampledoc>
 /// <examplecapture>you control three or more artifacts</examplecapture>
 [Dependent]
+[YieldsTo(typeof(ControlsPermanent))]
 public class PlayerControls : Glyph
 {
     public override Nib[] Nibs => [Prop(Controller), Pattern("controls?"), Prop(Permanent)];

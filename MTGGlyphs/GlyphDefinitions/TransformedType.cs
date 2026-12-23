@@ -7,6 +7,7 @@
 /// <exampledoc>Animate Artifact</exampledoc>
 /// <examplecapture>it's an artifact creature with power and toughness each equal to its mana value</examplecapture>
 [Dependent]
+[YieldsTo(typeof(GameState))]
 public class TransformedType : Glyph
 {
     public override Nib[] Nibs => ["it's", Pattern("an?"), Prop(CardType), Prop(PowerToughness)];

@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Sacrifice, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Sacrifice</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class SacrificeRule2 : Glyph, ICardSpecific
 {
     public override Joiner Joiner => Joiner.None;

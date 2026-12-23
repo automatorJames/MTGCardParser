@@ -4,7 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Norin the Wary</exampledoc>
 /// <examplecapture>a creature attacks</examplecapture>
 [Dependent]
-[TokenizationOrder(-1)]
+[YieldsTo(typeof(PermanentTappedForMana))]
 public class PermanentDoes : Glyph
 {
     public override Nib[] Nibs => [Prop(Subject), Prop(Event), Prop(Under)];

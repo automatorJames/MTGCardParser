@@ -4,6 +4,7 @@
 /// <exampledoc>Draconic Roar</exampledoc>
 /// <examplecapture>a dragon card from your hand</examplecapture>
 [Dependent]
+[YieldsTo(typeof(CardAtRandom))]
 public class RevealedFromHand : Glyph
 {
     public override Nib[] Nibs => [Prop(Wanted), Prop(AtRandom), Alt("from", "in"), Prop(Whose), Prop(Opening), "hand", Prop(Count), Prop(Sharing)];

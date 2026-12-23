@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Airtight Alibi, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Airtight Alibi</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class AirtightAlibiRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if it's suspected, it's no longer suspected"];

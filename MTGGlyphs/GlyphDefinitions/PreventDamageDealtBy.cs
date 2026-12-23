@@ -3,6 +3,7 @@
 /// <summary>A prevention effect naming the damage's source as the subject: "prevent all damage that this creature would deal to snow creatures", "prevent all damage that sources of the color of your choice would deal this turn". The "damage that would be dealt by …" wording is <see cref="PreventDamage"/>.</summary>
 /// <exampledoc>Goblin Furrier</exampledoc>
 /// <examplecapture>prevent all damage that this creature would deal to snow creatures</examplecapture>
+[YieldsTo(typeof(PreventDamageFromSource))]
 public class PreventDamageDealtBy : Glyph, IPredicate
 {
     public override Nib[] Nibs => ["prevent", Prop(Amount), Prop(Kind), "damage that", Prop(Dealer), "would deal", Prop(ThisTurnFirst), Prop(Protected), Prop(ThisTurn)];

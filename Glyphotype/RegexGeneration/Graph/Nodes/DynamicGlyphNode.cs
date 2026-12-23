@@ -24,17 +24,22 @@ public class DynamicGlyphNode : GlyphNode
             children.Add(new TextNode(this, new PatternNib(DefaultPattern)));
     }
 
+    /// <summary>What the slot takes: glyphs of this type only (<see cref="TypeFilterAttribute"/>), or any.</summary>
+    internal Type FilterType => Navigation.Prop?.GetCustomAttribute<TypeFilterAttribute>()?.Type ?? typeof(Glyph);
+
+    /// <summary>Whether what fills the slot must be able to stand by itself (see <see cref="LastResortAttribute"/>).</summary>
+    internal bool FillerStandsAlone => Navigation.Prop?.DeclaringType is { } declaring && TokenizationOrder.PlaceOf(declaring) == TokenizationPlace.LastResort;
+
     /// <inheritdoc/>
     public override bool TryHydrate(CaptureTrace captureTrace, out Glyph glyph)
     {
         glyph = null;
-        Type filterType = Navigation.Prop?.GetCustomAttribute<TypeFilterAttribute>()?.Type ?? typeof(Glyph);
         var captureValue = captureTrace.CaptureValue;
         // Resolved through the same Tokenizer (so the same grammar) that made the enclosing match - see
         // Tokenizer.ResolveDynamic for how: the glyph that resolves all of captureValue, else the first glyph at its
         // start, else nothing (text that opens with unmatched text resolves to nothing).
         var tokenizer = captureTrace.CaptureContext.Tokenizer ?? GlyphGrammar.Default.Tokenizer;
-        var dynamicMatchToken = tokenizer.ResolveDynamic(captureValue, filterType, standsAlone: TokenizationOrderAttribute.IsLastResort(Navigation.Prop?.DeclaringType));
+        var dynamicMatchToken = tokenizer.ResolveDynamic(captureValue, FilterType, FillerStandsAlone);
 
         if (dynamicMatchToken is null)
             return false;

@@ -4,6 +4,7 @@
 /// <exampledoc>Chimil, the Inner Sun</exampledoc>
 /// <examplecapture>cast it without paying its mana cost or put it into your hand</examplecapture>
 [Dependent]
+[YieldsTo(typeof(MayDo))]
 public class PredicateEither : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(First), "or", Prop(Second)];

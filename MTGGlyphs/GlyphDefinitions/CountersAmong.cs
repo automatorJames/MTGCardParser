@@ -4,6 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Dimension X Pizzasaur</exampledoc>
 /// <examplecapture>the number of counters among permanents you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount))]
 public class CountersAmong : Glyph
 {
     public override Nib[] Nibs => ["the number of", Prop(Kind), "counters among", Prop(On), Prop(Controller)];

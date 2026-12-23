@@ -4,6 +4,7 @@
 /// <exampledoc>Mephitic Ooze</exampledoc>
 /// <examplecapture>artifact you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AnimatedTypes))]
 public class CountedObjects : Glyph
 {
     public override Nib[] Nibs => [Prop(Other), Prop(Objects)];

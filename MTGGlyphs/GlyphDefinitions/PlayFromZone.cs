@@ -4,6 +4,7 @@
 /// <exampledoc>Crucible of Worlds</exampledoc>
 /// <examplecapture>play lands from your graveyard</examplecapture>
 [Dependent]
+[YieldsTo(typeof(PlayCard))]
 public class PlayFromZone : Glyph, IPredicate
 {
     public override Nib[] Nibs => [Prop(Plays), "from", Prop(Source), Prop(Free), Prop(Using), Prop(Duration)];

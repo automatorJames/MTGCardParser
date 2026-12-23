@@ -200,7 +200,13 @@ public static class GlyphSourceReader
                 glyph = AttributeName(attribute) switch
                 {
                     "Dependent" => glyph with { IsDependent = true },
-                    "TokenizationOrder" when arguments.Count == 1 => glyph with { TokenizationOrder = (int)ReadInteger(arguments[0]) },
+                    "WholeLine" or "Fallback" or "LastResort" when glyph.Place is not null
+                        => Unsupported(glyph, attribute, $"{glyph.Name} is both [{glyph.Place}] and [{attribute}] - it can only have one place"),
+                    "WholeLine" when arguments.Count == 0 => glyph with { Place = TokenizationPlace.WholeLine },
+                    "Fallback" when arguments.Count == 0 => glyph with { Place = TokenizationPlace.Fallback },
+                    "LastResort" when arguments.Count == 0 => glyph with { Place = TokenizationPlace.LastResort },
+                    "YieldsTo" when arguments.Count > 0 && arguments.All(x => x is TypeOfExpressionSyntax)
+                        => glyph with { YieldsTo = [.. arguments.Cast<TypeOfExpressionSyntax>().Select(x => x.Type.ToString()).Distinct().Order(StringComparer.Ordinal)] },
                     "RegexPattern" => glyph with { Patterns = arguments.Select(ReadString).ToList() },
                     "JoinedBy" when arguments.Count == 1 => glyph with { JoinedBy = ReadEnumMember<Joiner>(arguments[0]) },
                     "Singular" or "Plural" when glyph.Number != GrammaticalNumber.Unspecified
@@ -209,7 +215,7 @@ public static class GlyphSourceReader
                     "Referent" => Unsupported(glyph, attribute, $"{glyph.Name}: [Referent] takes no number - give it [Singular] or [Plural] beside it"),
                     "Singular" when arguments.Count == 0 => glyph with { Number = GrammaticalNumber.Singular },
                     "Plural" when arguments.Count == 0 => glyph with { Number = GrammaticalNumber.Plural },
-                    _ => Unsupported(glyph, attribute, $"{glyph.Name}: [{attribute}] isn't an attribute a glyph definition can hold (Dependent, TokenizationOrder, RegexPattern, JoinedBy, Referent, Singular, Plural)"),
+                    _ => Unsupported(glyph, attribute, $"{glyph.Name}: [{attribute}] isn't an attribute a glyph definition can hold (Dependent, WholeLine, Fallback, LastResort, YieldsTo(typeof(...)), RegexPattern, JoinedBy, Referent, Singular, Plural)"),
                 };
             }
 

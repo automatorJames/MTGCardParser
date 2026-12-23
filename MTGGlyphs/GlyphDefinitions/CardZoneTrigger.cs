@@ -4,7 +4,7 @@ namespace MTGGlyphs.GlyphDefinitions;
 /// <exampledoc>Willow Geist</exampledoc>
 /// <examplecapture>whenever one or more cards leave your graveyard, put a +1/+1 counter on this creature</examplecapture>
 // (After the triggers that name what they are about: a card is any object, "this" is a permanent first.)
-[TokenizationOrder(-1)]
+[YieldsTo(typeof(PermanentEventTrigger))]
 public class CardZoneTrigger : Glyph
 {
     public override Nib[] Nibs => [Alt("when", "whenever"), Prop(Cards), Prop(Event), Prop(During), Prop(FirstTime), Prop(While), ",", Prop(Effect)];

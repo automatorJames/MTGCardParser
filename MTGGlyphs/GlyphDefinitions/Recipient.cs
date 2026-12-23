@@ -4,6 +4,7 @@
 /// <exampledoc>Copper Tablet</exampledoc>
 /// <examplecapture>that player</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(LibrarySearcher))]
 public class Recipient : GlyphOneOf
 {
     public TargetAndEach TargetAndEach { get; set; }

@@ -104,10 +104,9 @@ public sealed class SessionTests(CorpusFixture corpus) : IDisposable
     [Fact]
     public async Task A_step_that_takes_words_from_another_glyph_lists_them_and_is_refused()
     {
-        // Tried first, it claims the lines AnimalRests matched: as many words covered, but taken from another glyph.
+        // Tried first, by its name, it claims the lines AnimalRests matched: as many words covered, but taken from another glyph.
         const string dogSleeps = """
-            [TokenizationOrder(0)]
-            public class DogSleepsInTheKitchen : Glyph
+            public class ADogSleepsInTheKitchen : Glyph
             {
                 public override Nib[] Nibs => ["the dog sleeps in the kitchen"];
             }
@@ -116,8 +115,8 @@ public sealed class SessionTests(CorpusFixture corpus) : IDisposable
 
         var evaluated = await agent.EvaluateAsync(dogSleeps);
         Assert.Contains("Taken from existing glyphs", evaluated);
-        Assert.Contains("AnimalRests: 180 words on 30 lines, to DogSleepsInTheKitchen (180)", evaluated);
-        Assert.Contains("→ ⟦DogSleepsInTheKitchen: the dog sleeps in the kitchen⟧", evaluated);
+        Assert.Contains("AnimalRests: 180 words on 30 lines, to ADogSleepsInTheKitchen (180)", evaluated);
+        Assert.Contains("→ ⟦ADogSleepsInTheKitchen: the dog sleeps in the kitchen⟧", evaluated);
 
         Assert.StartsWith("Not applied - it takes words from AnimalRests (180 words)", await agent.ApplyAsync(dogSleeps));
     }
@@ -127,8 +126,7 @@ public sealed class SessionTests(CorpusFixture corpus) : IDisposable
     {
         var definition = corpus.Grammar.ToDefinition();
         var glyph = Assert.Single(GlyphSourceReader.Read("""
-            [TokenizationOrder(0)]
-            public class DogSleepsInTheKitchen : Glyph
+            public class ADogSleepsInTheKitchen : Glyph
             {
                 public override Nib[] Nibs => ["the dog sleeps in the kitchen"];
             }
@@ -145,7 +143,7 @@ public sealed class SessionTests(CorpusFixture corpus) : IDisposable
         var steal = Assert.Single(steals);
         Assert.Equal("AnimalRests", steal.From);
         Assert.Equal(6, steal.Words);
-        Assert.Equal([("DogSleepsInTheKitchen", 6)], steal.TakenBy);
+        Assert.Equal([("ADogSleepsInTheKitchen", 6)], steal.TakenBy);
     }
 
     [Fact]

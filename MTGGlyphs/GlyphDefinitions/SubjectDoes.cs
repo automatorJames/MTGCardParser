@@ -6,6 +6,7 @@
 /// </summary>
 /// <exampledoc>Ancestral Recall</exampledoc>
 /// <examplecapture>target player draws three cards</examplecapture>
+[YieldsTo(typeof(ActionAndSubjectDoes), typeof(BothSubjectsDo), typeof(BothSubjectsDoComma), typeof(CascadeTail), typeof(KeepChosenCards), typeof(PowerToughnessEqual), typeof(Reveal), typeof(UnleashCantBlock))]
 public class SubjectDoes : Glyph
 {
     public override Nib[] Nibs => [Prop(Subject), Prop(Also), Prop(Each), Prop(Predicate)];

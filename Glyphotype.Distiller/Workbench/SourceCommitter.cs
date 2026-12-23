@@ -69,7 +69,10 @@ public static class SourceCommitter
     static readonly HashSet<string> _expressedAttributes =
     [
         nameof(DependentAttribute),
-        nameof(TokenizationOrderAttribute),
+        nameof(WholeLineAttribute),
+        nameof(FallbackAttribute),
+        nameof(LastResortAttribute),
+        nameof(YieldsToAttribute),
         nameof(RegexPatternAttribute),
         nameof(JoinedByAttribute),
         nameof(OptionalPluralAttribute),

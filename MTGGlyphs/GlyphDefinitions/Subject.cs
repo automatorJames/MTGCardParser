@@ -4,6 +4,7 @@
 /// <exampledoc>Ancestral Recall</exampledoc>
 /// <examplecapture>target player</examplecapture>
 [Dependent]
+[YieldsTo(typeof(LibrarySearcher))]
 public class Subject : GlyphOneOf
 {
     public ThatPlayerOrController ThatPlayerOrController { get; set; }

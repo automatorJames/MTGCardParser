@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Well of Knowledge, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Well of Knowledge</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class WellOfKnowledgeRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["any player may activate this ability but only during their draw step"];

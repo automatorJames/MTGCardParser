@@ -4,6 +4,7 @@
 /// <exampledoc>Wormfang Newt</exampledoc>
 /// <examplecapture>a land you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AllCardsFromZone), typeof(CardAtRandom))]
 public class RemovedObjects : GlyphOneOf
 {
     public ManyOf<AllPermanents> Groups { get; set; }

@@ -4,6 +4,7 @@
 /// <exampledoc>Psychic Allergy</exampledoc>
 /// <examplecapture>two islands</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AllPermanents))]
 public class CountedPermanents : Glyph
 {
     public override Nib[] Nibs => [Opt("up to"), Prop(Count), Opt("of"), Opt("other"), Prop(Permanents)];

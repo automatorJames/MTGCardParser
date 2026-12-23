@@ -31,8 +31,34 @@ public class ClauseBreak : CaptureUnit
         InitializeSpanContext(_rootNode, sourceText, index, length);
     }
 
-    /// <summary>The one character that ends a clause. Every period is a clause break - the Tokenizer splits on each.</summary>
+    /// <summary>The one character that ends a clause. Every period is a clause break - the Tokenizer splits on each - but for the three of an ellipsis ("sleeps ... and wakes").</summary>
     public const char Period = '.';
+
+    const int _ellipsisLength = 3;
+
+    /// <summary>The first period of <paramref name="text"/> from <paramref name="fromIndex"/> on that ends a clause, or -1.</summary>
+    public static int IndexIn(string text, int fromIndex = 0)
+    {
+        for (var index = text.IndexOf(Period, fromIndex); index >= 0; index = index + 1 < text.Length ? text.IndexOf(Period, index + 1) : -1)
+            if (EndsClause(text, index))
+                return index;
+
+        return -1;
+    }
+
+    /// <summary>Whether the <see cref="Period"/> at <paramref name="index"/> ends a clause, rather than being one of the three in a row that make an ellipsis.</summary>
+    public static bool EndsClause(string text, int index)
+    {
+        var (start, end) = (index, index + 1);
+
+        while (start > 0 && text[start - 1] == Period)
+            start--;
+
+        while (end < text.Length && text[end] == Period)
+            end++;
+
+        return end - start != _ellipsisLength;
+    }
 
     /// <summary>
     /// What may follow a clause-ending <see cref="Period"/> and still belong to the same break: a closing
@@ -69,19 +95,28 @@ public class ClauseBreak : CaptureUnit
             yield break;
         }
 
-        var pieces = nib.Text.Split(Period);
+        var pieces = new List<string>();
+        var start = 0;
 
-        for (int i = 0; i < pieces.Length; i++)
+        for (var index = IndexIn(nib.Text); index >= 0; index = IndexIn(nib.Text, start))
+        {
+            pieces.Add(nib.Text[start..index]);
+            start = index + 1;
+        }
+
+        pieces.Add(nib.Text[start..]);
+
+        for (int i = 0; i < pieces.Count; i++)
         {
             if (i > 0)
                 yield return new Nib(Period.ToString());
 
             // The text before a period binds tight to it, so its trailing spaces are dropped; the text after
             // keeps its leading ones, which is what tells the joiner not to add another.
-            var piece = i < pieces.Length - 1 ? pieces[i].TrimEnd() : pieces[i];
+            var piece = i < pieces.Count - 1 ? pieces[i].TrimEnd() : pieces[i];
 
             if (!string.IsNullOrWhiteSpace(piece))
-                yield return new Nib(piece);
+                yield return new Nib(piece) { IsAttached = i > 0 && piece[0] != ' ' };
         }
     }
 
@@ -89,7 +124,9 @@ public class ClauseBreak : CaptureUnit
     public static bool EndsWithPeriod(Type glyphType) =>
         GlyphTypeCache.GetConfiguration(glyphType).Nibs.LastOrDefault() is { } last
         && last.GetType() == typeof(Nib)
-        && last.Text.TrimEnd().EndsWith(Period);
+        && last.Text.TrimEnd() is { Length: > 0 } text
+        && text[^1] == Period
+        && EndsClause(text, text.Length - 1);
 
     /// <summary>
     /// Whether <paramref name="glyphType"/>'s closing period (see <see cref="EndsWithPeriod"/>) is redundant, so it's
@@ -108,12 +145,15 @@ public class ClauseBreak : CaptureUnit
     /// <summary><paramref name="nib"/> without the period(s) it ends with, or null when nothing's left (a bare <c>"."</c>).</summary>
     public static Nib WithoutTrailingPeriod(Nib nib)
     {
-        var text = nib.Text.TrimEnd().TrimEnd(Period).TrimEnd();
+        var text = nib.Text.TrimEnd();
+
+        while (text.Length > 0 && text[^1] == Period && EndsClause(text, text.Length - 1))
+            text = text[..^1].TrimEnd();
 
         return text.Length == 0 ? null : new Nib(text);
     }
 
     /// <summary>Whether <paramref name="nib"/> is a plain literal nib that <see cref="SplitAtPeriods"/> splits - one with a period in it that isn't already the bare clause-break nib.</summary>
     public static bool IsSplittable(Nib nib) =>
-        nib.GetType() == typeof(Nib) && nib.Text.Contains(Period) && nib.Text != Period.ToString();
+        nib.GetType() == typeof(Nib) && nib.Text != Period.ToString() && IndexIn(nib.Text) >= 0;
 }

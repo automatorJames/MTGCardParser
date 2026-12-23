@@ -4,6 +4,7 @@
 /// <exampledoc>Mephitic Ooze</exampledoc>
 /// <examplecapture>artifact you control</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AnimatedTypes))]
 public class CountedThing : GlyphOneOf
 {
     public PartyCreatures PartyCreatures { get; set; }

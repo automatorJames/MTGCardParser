@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Lightstall Inquisitor, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Lightstall Inquisitor</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class LightstallInquisitorRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each land played this way enters tapped"];

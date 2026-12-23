@@ -4,6 +4,7 @@
 /// <exampledoc>Fumarole</exampledoc>
 /// <examplecapture>target creature and target land</examplecapture>
 [Dependent]
+[YieldsTo(typeof(LibrarySearcher))]
 public class PermanentPair : Glyph
 {
     public override Nib[] Nibs => [Prop(First), "and", Prop(Second)];

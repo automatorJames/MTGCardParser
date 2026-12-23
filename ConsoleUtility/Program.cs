@@ -64,6 +64,11 @@ internal class Program
                 LowerStay.Run(_cardDataGetter, args[1], args[2]);
                 break;
 
+            // ordercheck [every] [out-file]: the pairs of glyphs of which only the names say who reads a text, where that changes what a card means. Exit code 1 if there are any.
+            case "ordercheck":
+                Environment.ExitCode = OrderCheck.Run(_cardDataGetter, int.TryParse(args.ElementAtOrDefault(1), out var orderEvery) ? orderEvery : 1, args.ElementAtOrDefault(2));
+                break;
+
             // lowertext "text" [types]: one line of card text lowered to the rules IR, as indented JSON.
             case "lowertext":
                 Lower.RunText(args[1], args.ElementAtOrDefault(2));

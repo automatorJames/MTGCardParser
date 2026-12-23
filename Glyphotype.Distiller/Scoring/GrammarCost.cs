@@ -74,7 +74,8 @@ public sealed record GrammarCost(
             bits += CodeLength.Count(glyph.Properties.Count) + glyph.Properties.Sum(Property);
             bits += CodeLength.Count(glyph.Markers.Count) + glyph.Markers.Count * CodeLength.Uniform(grammar.Markers.Count);
             bits += 1; // IsDependent
-            bits += Optional(glyph.TokenizationOrder is not null, CodeLength.SignedInteger(glyph.TokenizationOrder ?? 0));
+            bits += Optional(glyph.Place is not null, CodeLength.Uniform(3)); // WholeLine, Fallback, LastResort
+            bits += CodeLength.Count(glyph.YieldsTo.Count) + glyph.YieldsTo.Count * CodeLength.Uniform(grammar.Glyphs.Count + grammar.Markers.Count);
             bits += Texts(glyph.Patterns, literal: false);
             bits += Optional(glyph.JoinedBy is not null, CodeLength.Uniform(_joiners));
 

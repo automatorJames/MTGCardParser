@@ -121,11 +121,11 @@ public sealed class WorkbenchTests(CorpusFixture corpus) : IDisposable
         {
             Nibs = [new NibDefinition.Literal("the"), new NibDefinition.Property("Animal"), new NibDefinition.Alternatives(["sleeps", "naps", "dozes"]), new NibDefinition.Literal("in the"), new NibDefinition.Property("Place")],
         });
-        workbench.SetGlyph(Glyph(working, nameof(ShoppingList)) with { TokenizationOrder = 5 });
+        workbench.SetGlyph(Glyph(working, nameof(ShoppingList)) with { Place = TokenizationPlace.LastResort });
         workbench.SetVocabulary(working.Vocabularies.Single(x => x.Name == nameof(Place)) is var place
             ? place with { Members = [.. place.Members, new() { Name = "Attic" }] }
             : null);
-        workbench.RemoveGlyph(nameof(BakerOpensTheShop));
+        workbench.RemoveGlyph(nameof(ABakerOpensAnything));
         workbench.SetGlyph(new GlyphDefinition
         {
             Name = "AnimalHides",
@@ -145,17 +145,17 @@ public sealed class WorkbenchTests(CorpusFixture corpus) : IDisposable
         Assert.Contains("/// <summary>Literal nibs, <c>Alt()</c>, plain enums", basicGlyphs);
         Assert.Contains("Alt(\"sleeps\", \"naps\", \"dozes\")", basicGlyphs);
         Assert.Contains("NeedsEggs", File.ReadAllText(Path.Combine(sourceDirectory, "CollectionGlyphs.cs")));
-        Assert.DoesNotContain($"class {nameof(BakerOpensTheShop)}", File.ReadAllText(Path.Combine(sourceDirectory, "LineRuleGlyphs.cs")));
+        Assert.DoesNotContain($"class {nameof(ABakerOpensAnything)}", File.ReadAllText(Path.Combine(sourceDirectory, "LineRuleGlyphs.cs")));
         Assert.True(File.Exists(Path.Combine(sourceDirectory, "AnimalHides.cs")));
 
         // A declaration is written as it is, with nothing added above it - and a later commit doesn't repeat its doc comment.
         Assert.DoesNotContain("//", File.ReadAllText(Path.Combine(sourceDirectory, "AnimalHides.cs")));
 
-        workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalRests)) with { TokenizationOrder = 7 });
+        workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalRests)) with { Place = TokenizationPlace.Fallback });
         workbench.Commit(workbench.PlanCommit());
         basicGlyphs = File.ReadAllText(Path.Combine(sourceDirectory, "BasicGlyphs.cs"));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(basicGlyphs, System.Text.RegularExpressions.Regex.Escape("/// <summary>Literal nibs, <c>Alt()</c>, plain enums")));
-        Assert.Contains("/// <summary>Literal nibs, <c>Alt()</c>, plain enums, an enum synonym, and a multi-word enum member.</summary>" + Environment.NewLine + "[TokenizationOrder(7)]" + Environment.NewLine + $"public class {nameof(AnimalRests)}", basicGlyphs.ReplaceLineEndings());
+        Assert.Contains("/// <summary>Literal nibs, <c>Alt()</c>, plain enums, an enum synonym, and a multi-word enum member.</summary>" + Environment.NewLine + "[Fallback]" + Environment.NewLine + $"public class {nameof(AnimalRests)}", basicGlyphs.ReplaceLineEndings());
 
         // Everything else is untouched, and what's there compiles back to exactly the working grammar.
         var compiled = SourceCompiler.Compile(Directory.GetFiles(sourceDirectory, "*.cs").Select(File.ReadAllText).ToArray());
@@ -175,7 +175,7 @@ public sealed class WorkbenchTests(CorpusFixture corpus) : IDisposable
         Assert.Empty(workbench.Changes);
 
         // Changed documentation is written in place of the old; a glyph changed otherwise has its comment written as it was.
-        workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalEats)) with { TokenizationOrder = 4 });
+        workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalEats)) with { YieldsTo = [nameof(AnimalRests), nameof(Glyph)] });
         workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalRests)) with
         {
             Documentation = new() { Summary = "Resting,\nover two lines.", ExampleDocument = "Pet diary", ExampleCapture = "the dog sleeps in the garden" },
@@ -186,7 +186,7 @@ public sealed class WorkbenchTests(CorpusFixture corpus) : IDisposable
         var basicGlyphs = File.ReadAllText(basicGlyphsPath).ReplaceLineEndings("\n");
         Assert.Contains("/// <summary>\n/// Resting,\n/// over two lines.\n/// </summary>\n/// <exampledoc>Pet diary</exampledoc>\n/// <examplecapture>the dog sleeps in the garden</examplecapture>\npublic class AnimalRests", basicGlyphs);
         Assert.DoesNotContain("plain enums", basicGlyphs);
-        Assert.Contains("/// <summary><c>Opt()</c>: an optional literal.</summary>\n[TokenizationOrder(4)]", basicGlyphs);
+        Assert.Contains("/// <summary><c>Opt()</c>: an optional literal.</summary>\n[YieldsTo(typeof(AnimalRests), typeof(Glyph))]", basicGlyphs);
 
         // The sources now hold the working documentation, so a workbench opened on them starts with nothing to commit.
         var compiled = SourceCompiler.Compile(Directory.GetFiles(sourceDirectory, "*.cs").Select(File.ReadAllText).ToArray());
@@ -197,9 +197,9 @@ public sealed class WorkbenchTests(CorpusFixture corpus) : IDisposable
         workbench = CreateWorkbench(sourceDirectory);
         Assert.Equal(new GlyphDocumentation { Summary = "<c>Opt()</c>: an optional literal." }, Glyph(workbench.CommittedDefinition, nameof(AnimalEats)).Documentation);
 
-        workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalEats)) with { TokenizationOrder = 5 });
+        workbench.SetGlyph(Glyph(workbench.WorkingDefinition, nameof(AnimalEats)) with { Place = TokenizationPlace.LastResort });
         workbench.Commit(workbench.PlanCommit());
-        Assert.Contains("/// <summary><c>Opt()</c>: an optional literal.</summary>\n/// Eats, sometimes.\n/// <remarks>Kept.</remarks>\n[TokenizationOrder(5)]",
+        Assert.Contains("/// <summary><c>Opt()</c>: an optional literal.</summary>\n/// Eats, sometimes.\n/// <remarks>Kept.</remarks>\n[LastResort]",
             File.ReadAllText(basicGlyphsPath).ReplaceLineEndings("\n"));
     }
 

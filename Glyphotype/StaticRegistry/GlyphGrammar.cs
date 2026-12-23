@@ -39,7 +39,7 @@ public sealed class GlyphGrammar
     /// </summary>
     public IReadOnlyList<Type> Types { get; private set; }
 
-    /// <summary>The top-level types, in the order the Tokenizer tries them (see <see cref="TokenizationOrderAttribute"/>).</summary>
+    /// <summary>The top-level types, in the order the Tokenizer tries them (see <see cref="TokenizationPlace"/>).</summary>
     public IReadOnlyList<Type> TopLevelTypes { get; private set; }
 
     /// <summary>
@@ -56,6 +56,8 @@ public sealed class GlyphGrammar
     public IReadOnlyList<Type> DependentTypes { get; private set; }
 
     public Tokenizer Tokenizer { get; private set; }
+
+    internal TokenizationOrder Order { get; private set; }
 
     /// <summary>
     /// Glyphotype's own glyphs - its back-references, such as <see cref="It"/> - which every grammar has, however it was
@@ -120,6 +122,14 @@ public sealed class GlyphGrammar
             .OrderBy(x => x.Name)
             .ToList();
 
+    /// <summary>This grammar, but that where both of <paramref name="otherwise"/>'s glyphs fit, the other one reads (see <see cref="TieFinder"/>).</summary>
+    internal GlyphGrammar With(Tie otherwise)
+    {
+        var copy = (GlyphGrammar)MemberwiseClone();
+        copy.Tokenizer = new(Order, otherwise, Tokenizer);
+        return copy;
+    }
+
     void Build()
     {
         // 1) Discover every Glyph type: the given types plus everything only reachable by walking property nibs
@@ -135,7 +145,7 @@ public sealed class GlyphGrammar
 
         // Likewise the Type-only shape rules (e.g. no List<> properties), since some violations - an unsupported
         // property type - would otherwise crash graph building below before step 4 could report them.
-        ThrowIfAny(types.Select(t => Glyph.GetTypeShapeError(t) is string error ? $"{t.Name}: {error}" : null), "One or more Glyph types failed structural validation");
+        ThrowIfAny(types.Select(t => Glyph.GetTypeShapeError(t) is string error ? $"{t.Name}: {error}" : TokenizationOrder.GetPlaceError(t)), "One or more Glyph types failed structural validation");
 
         // 3) Build every type's graph up front, not just top-level ones, so nothing downstream needs to worry
         // about when/whether a given type's graph has been built yet.
@@ -183,50 +193,10 @@ public sealed class GlyphGrammar
 
     void BuildTokenizer()
     {
-        var topLevelTypes = Types.Where(x => !x.IsDefined(typeof(DependentAttribute)) && _candidateTypes.Contains(x)).ToList();
-
-        // Since it's possible for multiple types to define the same order via TokenizationOrder,
-        // each dictionary entry is a List, though each List should ideally only have one item.
-        // An entry List may have multiple items if they each declare the same position.
-        // Ties are broken by name throughout, not left to the order the types were given in: that differs between a
-        // grammar compiled from assemblies and one built from its definition, which must try its types alike.
-        Dictionary<int, List<Type>> orderedTypes =
-            topLevelTypes.Where(x => x.IsDefined(typeof(TokenizationOrderAttribute)))
-            .GroupBy(x => x.GetCustomAttribute<TokenizationOrderAttribute>().Order)
-            .ToDictionary(x => x.Key, x => x.OrderBy(x => x.Name, StringComparer.Ordinal).ToList());
-
-        // Add all remaining types (i.e. those the user didn't bother to define anywhere).
-        // Order by descending length, which is a rough approximate of complexity/match length (not exact)
-        var unorderedRemainingTypes = topLevelTypes
-            .Except(orderedTypes.SelectMany(x => x.Value))
-            .OrderByDescending(x => GlyphTypeCache.GetRegexGraph(x).BuiltRegex.MinifiedRegexLength)
-            .ThenBy(x => x.Name, StringComparer.Ordinal)
-            .ToList();
-
-        var nextKey = orderedTypes.Keys.Any() ? orderedTypes.Keys.Max() + 1 : 0;
-        orderedTypes[nextKey] = unorderedRemainingTypes;
-
-        TopLevelTypes = orderedTypes
-            .Where(x => x.Key >= 0)
-            .OrderBy(x => x.Key)
-            .SelectMany(x => x.Value)
-            .Concat(orderedTypes
-                .Where(x => x.Key < 0)
-                // Nearest to zero first: -1 is tried after everything unmarked, -2 after that, and so on.
-                .OrderByDescending(x => x.Key)
-                .SelectMany(x => x.Value))
-            .Distinct()
-            .ToList();
-
-        // By name, but for those that say when to be tried: 0 and up before the others, lowest first, and negative ones after, -1 before -2.
-        DependentTypes = Types.Where(x => x.IsDefined(typeof(DependentAttribute)) && _candidateTypes.Contains(x))
-            .Select(x => (Type: x, x.GetCustomAttribute<TokenizationOrderAttribute>()?.Order))
-            .OrderBy(x => x.Order switch { null => 0, >= 0 => -1, _ => 1 })
-            .ThenBy(x => x.Order is int order ? Math.Abs(order) : 0)
-            .ThenBy(x => x.Type.Name, StringComparer.Ordinal)
-            .Select(x => x.Type)
-            .ToList();
-        Tokenizer = new(TopLevelTypes.ToList(), DependentTypes.ToList());
+        Order = new(Types.Where(_candidateTypes.Contains));
+        TopLevelTypes = [.. Order.Of(TokenizationPlace.WholeLine), .. Order.Of(TokenizationPlace.Ordinary), .. Order.Of(TokenizationPlace.Fallback), .. Order.Of(TokenizationPlace.LastResort)];
+        DependentTypes = Order.Of(TokenizationPlace.Dependent);
+        Tokenizer = new(Order);
     }
 
     static List<string> GetStructuralValidationErrors(IEnumerable<Type> types)

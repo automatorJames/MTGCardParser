@@ -486,11 +486,11 @@ public abstract class Glyph : CaptureUnit
         {
             var error = nib switch
             {
-                PatternNib or OptionalNib { Inner: PatternNib } when _escapedPeriod.IsMatch(nib.Regex) =>
+                PatternNib or OptionalNib { Inner: PatternNib } when MatchesPeriod(nib.Regex) =>
                     $"the pattern \"{nib.Regex}\" matches a literal period, which a pattern can't be split around - {useClauseBreakNib}",
-                NibAlternatives alternatives when alternatives.Alternatives.Any(x => x.Contains(ClauseBreak.Period)) =>
+                NibAlternatives alternatives when alternatives.Alternatives.Any(x => ClauseBreak.IndexIn(x) >= 0) =>
                     $"Alt(\"{string.Join("\", \"", alternatives.Alternatives)}\") contains a period, which an alternation can't be split around - {useClauseBreakNib}",
-                OptionalNib { Inner: not PatternNib } when nib.Text.Contains(ClauseBreak.Period) =>
+                OptionalNib { Inner: not PatternNib } when ClauseBreak.IndexIn(nib.Text) >= 0 =>
                     $"Opt(\"{nib.Text}\") contains a period, and a clause break can't be optional - {useClauseBreakNib}",
                 _ => null,
             };
@@ -506,7 +506,7 @@ public abstract class Glyph : CaptureUnit
             .Concat(graph.RootNode.Children.OfType<EnumNode>()
                 .SelectMany(x => x.Children.OfType<EnumMemberNode>().Select(y => (Owner: $"{x.Navigation.UnderlyingType.Name}.{y.Name}", Pattern: y.RegexString))));
 
-        if (propertyPatterns.FirstOrDefault(x => _escapedPeriod.IsMatch(x.Pattern)) is { Pattern: not null } offending)
+        if (propertyPatterns.FirstOrDefault(x => MatchesPeriod(x.Pattern)) is { Pattern: not null } offending)
             return $"{offending.Owner}'s pattern \"{offending.Pattern}\" matches a literal period, which a pattern can't be split around - {useClauseBreakNib}";
 
         // Only a plain literal nib is left to check: a pattern, Alt or Opt with a period in it was refused above.
@@ -522,6 +522,10 @@ public abstract class Glyph : CaptureUnit
             : $"{type.Name} ends with a period, but {where} - and a clause's closing period is a {nameof(ClauseBreak)} the Tokenizer emits between Glyphs, never part of one. " +
               $"Drop it, and if the period belongs inside a larger match, write it there as a bare \".\" nib.";
     }
+
+    /// <summary>Whether <paramref name="pattern"/> matches a literal period that ends a clause: any but those of an ellipsis (<c>\.\.\.</c>).</summary>
+    static bool MatchesPeriod(string pattern) =>
+        _escapedPeriod.IsMatch(pattern.Replace(@"\.\.\.", ""));
 
     /// <summary>A Glyph type's publicly settable properties below <see cref="Glyph"/> itself (so not, e.g., <see cref="CaptureUnit.CaptureContext"/>) - the ones that are nib-bound.</summary>
     static IEnumerable<PropertyInfo> NibBoundProps(Type type) =>

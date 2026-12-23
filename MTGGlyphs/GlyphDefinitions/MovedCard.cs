@@ -4,6 +4,7 @@
 /// <exampledoc>Endless Obedience</exampledoc>
 /// <examplecapture>target creature card from a graveyard</examplecapture>
 [Dependent]
+[YieldsTo(typeof(AllCardsFromZone), typeof(Amount), typeof(BlockedObject), typeof(CardAtRandom))]
 public class MovedCard : GlyphOneOf
 {
     public TargetCardInZone TargetCardInZone { get; set; }

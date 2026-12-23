@@ -2,7 +2,7 @@
 
 /// <summary>Card-specific rules text of Martyrdom, held as one literal for the game engine until the grammar models it.</summary>
 /// <exampledoc>Martyrdom</exampledoc>
-[TokenizationOrder(-9)]
+[Fallback]
 public class MartyrdomRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["only you may activate this ability"];

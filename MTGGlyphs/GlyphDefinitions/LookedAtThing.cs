@@ -4,6 +4,7 @@
 /// <exampledoc>Aven Fateshaper</exampledoc>
 /// <examplecapture>the top four cards of your library</examplecapture>
 [Dependent]
+[YieldsTo(typeof(Amount), typeof(BlockedObject))]
 public class LookedAtThing : GlyphOneOf
 {
     public PlayersHand Hand { get; set; }
