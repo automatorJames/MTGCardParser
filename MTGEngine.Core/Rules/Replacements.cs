@@ -242,7 +242,7 @@ public sealed partial class Game
                 _ => Resolver.Objects(zone.Subject, ctx),
             };
             var held = subjects.Select(State.Object).Where(x => x is not null).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();
-            Emit(new ZoneReplacementCreated(new ZoneReplacement(zone.Event, held, zone.To, expires, Then: zone.Then, Holder: zone.Then is null ? null : ctx.Source)));
+            Emit(new ZoneReplacementCreated(new ZoneReplacement(zone.Event, held, zone.To, expires, Then: zone.Then, Holder: zone.Then is null && zone.Event != ResolvesIntoGraveyard ? null : ctx.Source)));
             return true;
         }
 
@@ -618,7 +618,7 @@ public sealed partial class Game
             "Die" or "Dies" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard && Characteristics.Of(State, obj).IsCreature,
             "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" => zone == Zone.Graveyard,
             "IsPutIntoAGraveyardFromTheBattlefield" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard,
-            ResolvesIntoGraveyard => obj.Zone == Zone.Stack && zone == Zone.Graveyard && !countered,
+            ResolvesIntoGraveyard => obj.Zone == Zone.Stack && zone == Zone.Graveyard && !countered && obj.Id != _countering,
             "LeaveTheBattlefield" or "LeavesTheBattlefield" => obj.Zone == Zone.Battlefield && zone != Zone.Battlefield,
             "Countered" => countered,
             "LeaveTheStack" => obj.Zone == Zone.Stack,

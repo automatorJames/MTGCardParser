@@ -4275,8 +4275,14 @@ public sealed partial class Game
             MoveToZone(spell, elsewhere, elsewhere == Zone.Battlefield ? controller ?? item.Controller : null, position: position);
             return;
         }
-        MoveToZone(spell, State.Object(spell) is { } countered ? Redirect(countered, Zone.Graveyard, countered: true) : Zone.Graveyard);
+        // (What would happen to it as it resolves doesn't.)
+        _countering = spell;
+        try { MoveToZone(spell, State.Object(spell) is { } countered ? Redirect(countered, Zone.Graveyard, countered: true) : Zone.Graveyard); }
+        finally { _countering = null; }
     }
+
+    /// <summary>The spell being put into its owner's graveyard by being countered.</summary>
+    ObjectId? _countering;
 
     // ---- State-based actions and triggers -----------------------------------------------------------------------
 

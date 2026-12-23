@@ -19,5 +19,12 @@ public sealed partial class Lowerer
                 separate = piles with { Objects = new Reference(null, "them"), By = Actor(ctx) is PlayerSelector { Kind: PlayerKind.You } you ? you : null };
             return new Sequence([LowerAs<Effect>(g.Look, ctx), separate]);
         });
+
+        Rule<G.MovedAsItResolves>((g, ctx) => Lower(g.Moving, ctx) is Exile exile
+            ? new Replacement(new ObjectEvent(new Reference(null, "that spell"), ["ResolvesIntoGraveyard"]), exile with { Objects = new Reference(null, "it") })
+            : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.MovedAsItResolves)));
+
+        // Marked here, and put in the words of what comes before it by DoTheSame.
+        Rule<G.OpponentsDoTheSame>((g, ctx) => new OpaqueEffect(ctx.TextOf(g), DoTheSame.Mark));
     }
 }
