@@ -24,7 +24,16 @@ public sealed partial class Lowerer
             ? new Replacement(new ObjectEvent(new Reference(null, "that spell"), ["ResolvesIntoGraveyard"]), exile with { Objects = new Reference(null, "it") })
             : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.MovedAsItResolves)));
 
+        // Said of the modes the sentence before it has chosen (see the rule for ChooseOne).
+        Rule<G.ModesTargetDifferentPlayers>((g, ctx) => null);
+        Rule<G.MayChooseModes>((g, ctx) => g.Count == G.ModeCount.Two
+            ? new ChooseModes("NoneOrTwo", DifferentPlayers: ModesApart(ctx))
+            : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.MayChooseModes)));
+
         // Marked here, and put in the words of what comes before it by DoTheSame.
         Rule<G.OpponentsDoTheSame>((g, ctx) => new OpaqueEffect(ctx.TextOf(g), DoTheSame.Mark));
     }
+
+    /// <summary>"Each mode must target a different player."</summary>
+    static bool? ModesApart(LoweringContext ctx) => ctx.Line.SourceText?.FormattedText?.Contains("each mode must target a different player") == true ? true : null;
 }

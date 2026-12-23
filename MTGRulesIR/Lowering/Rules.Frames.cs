@@ -96,7 +96,8 @@ public sealed partial class Lowerer
         Rule<G.ChooseOne>((g, ctx) =>
             // "Choose one that hasn't been chosen [this turn] —": NeverChosen, NotChosenThisTurn.
             new ChooseModes(g.Count.ToString(), g.Chooser is { } chooser ? Player(chooser) : null, g.Unchosen?.ToString(),
-                Repeatable: ctx.Line.SourceText?.FormattedText?.Contains("you may choose the same mode more than once") == true ? true : null));
+                Repeatable: ctx.Line.SourceText?.FormattedText?.Contains("you may choose the same mode more than once") == true ? true : null,
+                DifferentPlayers: ModesApart(ctx)));
 
         Rule<G.PermanentEventTrigger>((g, ctx) =>
         {

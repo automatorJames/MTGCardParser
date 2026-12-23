@@ -1901,6 +1901,8 @@ public sealed partial class Game
             "Five" => (5, 5),
             "X" => (x, x),
             "UpToFour" => (0, 4),
+            // "You may choose two": none, or both of them.
+            "NoneOrTwo" => (0, 2),
             "OneOrBoth" or "UpToTwo" => (count == "OneOrBoth" ? 1 : 0, 2),
             "OneOrMore" => (1, modal.Modes.Count),
             "UpToX" => (0, xLimit ?? modal.Modes.Count),
@@ -1948,6 +1950,13 @@ public sealed partial class Game
             var worth = RepeatedSteps(picked);
             return (worth.Count == 1 ? worth[0] : new Sequence(worth), null);
         }
+        bool EachHasAPlayer(List<int> picks)
+        {
+            var players = picks.Select(m => TargetSlots.Of([modal.Modes[m].Effect]).Where(s => s.Selector is PlayerSelector).Take(1)
+                .SelectMany(s => TargetSlots.Candidates(s, this, player, source, x)).Where(t => t.IsPlayer).ToList()).ToList();
+            bool Settle(int at, List<TargetRef> taken) => at == players.Count || players[at].Any(p => !taken.Contains(p) && Settle(at + 1, [.. taken, p]));
+            return Settle(0, []);
+        }
         var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
         var actionEscalate = source is { } escalator && State.Object(escalator) is { } escalatorCard && KeywordCost(escalatorCard.Card, "Escalate") is ActionCost escalateAction ? escalateAction : null;
         if (entwined)
@@ -1966,7 +1975,12 @@ public sealed partial class Game
                 possible = possible.Where(m => ManaPayment.CanPay(State, player, CostToCast(paying, player, due.Plus(ManaCost.Parse(string.Concat(((PayMana)modal.Modes[m].Cost).Symbols))), null),
                     HasConvoke(paying, paying.Card, player), new ManaPayment.Purpose(Spell: paying))).ToList();
             }
-            if (possible.Count > 0 || chosen.Count >= min)
+            // "Each mode must target a different player": only modes that leave each of those chosen a player of its own.
+            if (modal.DifferentPlayers)
+                possible = possible.Where(m => EachHasAPlayer([.. chosen, m])).ToList();
+            if (count == "NoneOrTwo" && i > 0)
+                min = 2;
+            if (possible.Count > 0 || chosen.Count >= min || modal.DifferentPlayers)
                 remaining = possible;
             if (remaining.Count == 0)
                 break;
@@ -3564,6 +3578,16 @@ public sealed partial class Game
             var mode = ModeOf(each);
             var taken = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") == mode).SelectMany(c => c.Value).ToHashSet();
             var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount, bound).Where(c => (c.IsPlayer && slot.Selector is not ObjectSelector { Other: true } || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
+            // "Each mode must target a different player": not one another mode has, nor the only one a mode after it could have.
+            if (slot.Selector is PlayerSelector && mode.StartsWith("#m" + Modal.DifferentPlayersMark, StringComparison.Ordinal))
+            {
+                var had = targets.Where(t => t.IsPlayer).ToHashSet();
+                candidates = candidates.Where(c => !had.Contains(c)).ToImmutableList();
+                var later = slots.Skip(slots.IndexOf(each) + 1).Where(s => s.Selector is PlayerSelector && ModeOf(s) != mode)
+                    .Select(s => TargetSlots.Candidates(s, this, judge, source, x, chosenSoFar, about, amount, bound).Where(c => c.IsPlayer && !had.Contains(c)).ToList()).ToList();
+                if (candidates.Where(c => later.All(l => l.Any(p => !p.Equals(c)))).ToImmutableList() is { Count: > 0 } leaving)
+                    candidates = leaving;
+            }
             // Flagbearer rule: while an opponent is choosing targets for a spell or ability they control, they must choose at least one Flagbearer if able.
             if (flagbearers && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } chosenFlag && chosenFlag.Controller != judge && Characteristics.Of(State, chosenFlag).Cant("MustBeTargetedByOpponentsIfAble")))
             {

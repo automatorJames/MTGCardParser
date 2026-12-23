@@ -3,8 +3,9 @@ namespace MTGEngine.Core;
 /// <summary>A modal effect: "choose one —" and its bullet modes, which the lowering gives as a ChooseModes effect followed by Mode abilities on the next lines.</summary>
 /// <param name="Unchosen">"Choose one that hasn't been chosen —": "NeverChosen", or "NotChosenThisTurn" where only this turn's choices are spent.</param>
 /// <param name="Chooser">"An opponent chooses one —": who chooses, where it isn't the controller.</param>
+/// <param name="DifferentPlayers">"Each mode must target a different player."</param>
 /// <param name="Texts">Each mode's printed text, where every one is known: what a player choosing a mode is shown.</param>
-public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null, Selector Chooser = null, bool Repeatable = false) : Effect;
+public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null, Selector Chooser = null, bool Repeatable = false, bool DifferentPlayers = false) : Effect;
 
 public static class Modal
 {
@@ -108,7 +109,7 @@ public static class Modal
                         LineText.AddOrUpdate(modes[m], said);
                 }
             var texts = TextsOf(modes);
-            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen, texts, choose.Chooser, choose.Repeatable == true);
+            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes, choose.DifferentPlayers == true), instead?.If, instead?.Count, choose.Unchosen, texts, choose.Chooser, choose.Repeatable == true, choose.DifferentPlayers == true);
             yield return WithEffect(ability, modal);
             if (limits is not null)
                 yield return limits;
@@ -119,11 +120,12 @@ public static class Modal
     /// Each bullet numbers its targets from #1 on its own line; modes chosen together must not share names, since a selector
     /// bound to a name another one has is that same target again (TargetSlots.Of). The second mode on are renamed "#m2.1", ….
     /// </summary>
-    static ImmutableList<Mode> WithDistinctBindings(List<Mode> modes)
+    static ImmutableList<Mode> WithDistinctBindings(List<Mode> modes, bool differentPlayers = false)
     {
-        for (var m = 1; m < modes.Count; m++)
+        for (var m = differentPlayers ? 0 : 1; m < modes.Count; m++)
         {
-            var prefix = $"#m{m + 1}.";
+            // (Modes that must each target a different player are known by it as their targets are chosen.)
+            var prefix = $"#m{(differentPlayers ? DifferentPlayersMark : "")}{m + 1}.";
             var unnamed = 0;
             modes[m] = (Mode)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(modes[m], node => node switch
             {
@@ -131,6 +133,7 @@ public static class Modal
                 ObjectSelector { Quantifier: Quantifier.Target, Binding: null } unbound => unbound with { Binding = $"{prefix}t{++unnamed}" },
                 ObjectSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
                 PlayerSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
+                PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent, Binding: null } player when differentPlayers => player with { Binding = $"{prefix}t{++unnamed}" },
                 Reference { Binding: { } bound } reference => reference with { Binding = prefix + bound },
                 _ => node,
             });
@@ -164,6 +167,8 @@ public static class Modal
     /// </summary>
     static Ability UnderItsCondition(Ability ability) =>
         ability is TriggeredAbility { Effect: Conditional { If: { } when, Then: ChooseModes choose, Else: null } } trigger ? trigger with { Effect = choose, If = trigger.If ?? when } : ability;
+
+    public const string DifferentPlayersMark = "apart";
 
     static ChooseModes ChooseModesOf(Ability ability) =>
         EffectOf(ability) switch
