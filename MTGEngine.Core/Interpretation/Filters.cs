@@ -129,10 +129,11 @@ public static class Filters
             // was its controller's first spell only the first time.
             var casts = state.ThisTurnEventList.OfType<SpellCast>().ToList();
             var latest = casts.FindLastIndex(x => x.Item.Spell == obj.Id);
+            // ("The first spell you cast from your graveyard each turn" (Sevinne): how each was cast, forgotten once it left the stack.)
             var before = casts.Take(latest < 0 ? casts.Count : latest)
                 .Count(x => (anyone || x.Item.Controller == obj.Controller) && x.Item.Spell is { } earlier && state.Object(earlier) is { } spell
                     // Of a permanent that was a spell, every spell before it counts; of a spell, those the rest of the filter fits.
-                    && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack }, you, source, null, withStatics, ctx)));
+                    && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack, Controller = x.Item.Controller, CastWith = OptionsOf(state, x) ?? spell.CastWith }, you, source, null, withStatics, ctx)));
             return before + 1 == wanted != ordinal.Negated;
         }
 
@@ -329,6 +330,16 @@ public static class Filters
     /// <summary>The designations the engine tracks: equipped, enchanted, face down, monstrous, modified.</summary>
     /// <summary>The places a "cast from …" may name beyond one zone.</summary>
     public static readonly ImmutableHashSet<string> CastFromPlaces = ["Graveyard", "Exile", "Hand", "Library", "GraveyardOrExile", "GraveyardsOrExile", "AnywhereButHand"];
+
+    /// <summary>The options a spell cast this turn was cast with, as that casting chose them.</summary>
+    static ImmutableHashSet<string> OptionsOf(GameState state, SpellCast cast)
+    {
+        var events = state.ThisTurnEventList;
+        for (var i = events.FindIndex(x => ReferenceEquals(x, cast)) - 1; i >= 0; i--)
+            if (events[i] is CastOptionsChosen chosen && chosen.Spell == cast.Item.Spell)
+                return chosen.Options;
+        return null;
+    }
 
     /// <summary>Whether a spell was cast from where <paramref name="from"/> names: one zone, "graveyards or exile", "anywhere other than your hand".</summary>
     static bool SpellCastFrom(GameObject spell, string from) =>
@@ -942,6 +953,7 @@ public static class Filters
             case Related { Relation: Relation.DealtDamageBy } dealtBy:
             {
                 var dealers = dealtBy.To is Self ? (source is { } own ? [own] : [])
+                    : dealtBy.To is PinnedObjects fixedBefore ? fixedBefore.Ids
                     // "A creature dealt damage by equipped creature this turn" (Scythe of the Wretched), asked where only the Equipment is known.
                     : dealtBy.To is ObjectSelector { Quantifier: Quantifier.Attached } && source is { } worn ? (state.Object(worn)?.AttachedTo is { } bearer ? [bearer] : [])
                     : ctx is not null ? Resolver.Objects(dealtBy.To, ctx) : [];
@@ -1115,6 +1127,8 @@ public static class Filters
             // "Creatures that aren't of the chosen type": the predicate negated.
             case OfChosen chosen:
                 // A source sacrificed to pay for the ability ("sacrifice this enchantment, reveal the creature type you chose") chose as it last was.
+                if (Choices.MatchesOwn(chosen.Characteristic, source is { } chosenBy ? Choices.Holder(state, chosenBy) : null, ctx?.Acting, traits) is { } ownChoice)
+                    return ownChoice != chosen.Negated;
                 return (Choices.Matches(chosen.Characteristic, source is { } holder ? Choices.Holder(state, holder) : null, obj, traits) == true) != chosen.Negated;
             case Satisfying satisfying:
                 return Conditions.Evaluate(satisfying.Condition, ctx is not null

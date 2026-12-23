@@ -343,6 +343,14 @@ public sealed partial class Lowerer
                 ByController: Lower(g.Controller, ctx) as Controlled));
     }
 
+    /// <summary>
+    /// "Discarded a card this turn": the words for a card are the ones a search looks for in a library, which here is only a card,
+    /// wherever it was (as "a permanent in a library" it was never one that was discarded: Azula, Recalibrate, Tinybones).
+    /// </summary>
+    static Selector ActedOnCard(Selector what) =>
+        what is ObjectSelector { Filter: { Zone: { Zone: "Library", Owner: null } } filter } card
+            ? card with { Filter = filter with { Zone = null, Kinds = filter.Kinds is { Count: > 0 } kinds ? kinds : [Kind("card")] } } : what;
+
     /// <summary>What a player did or has, as a predicate on the player: controls a permanent, has poison, gained or lost life, did something this turn.</summary>
     Predicate PlayerRelativeOf(G.PlayerRelative which, LoweringContext ctx)
     {
@@ -352,7 +360,7 @@ public sealed partial class Lowerer
             G.ControlsAPermanent controls => new Satisfying(new Controls(who, LowerAs<Selector>(controls.Permanent, ctx))),
             G.HasPoisonCounters poison => new Satisfying(new HasCountersCondition(who, new CounterSpec("poison", new Bound(QuantityOf(poison.Count.Count), Comparison.GreaterOrEqual)))),
             G.LifeChangedThisTurn life => new Satisfying(new Happened(new PlayerEvent(who, life.Change == G.LifeChange.Gained ? nameof(G.PlayerEventKind.GainsLife) : nameof(G.PlayerEventKind.LosesLife)), life.Turn.ToString())),
-            G.PastActionThisTurn past => new Satisfying(new Happened(new PlayerAction(who, past.Action.ToString(), past.What is null ? null : LowerAs<Selector>(past.What, ctx), past.FromHand), past.Turn.ToString())),
+            G.PastActionThisTurn past => new Satisfying(new Happened(new PlayerAction(who, past.Action.ToString(), past.What is null ? null : ActedOnCard(LowerAs<Selector>(past.What, ctx)), past.FromHand), past.Turn.ToString())),
             G.VotedLikeYou voted => new Satisfying(new VotedLikeYou(who, voted.Agreement == G.VoteAgreement.Agreed)),
             // "Each player who discarded a card this way", "who didn't discard a creature card this way", "who discarded their hand this way".
             G.DidThisWay did => new Satisfying(new Happened(

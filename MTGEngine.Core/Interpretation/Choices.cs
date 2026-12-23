@@ -160,6 +160,16 @@ public static class Choices
     static IEnumerable<(string Name, CardDefinition Card)> Faces(CardDefinition card) =>
         card.Back is { } back && Filters.NameableNames(card).ToList() is [var front, _] ? [(front, card), (back.Name, back)] : [(card.Name, card)];
 
+    /// <summary>The kind under which what one player of several chose is recorded, beside the choices of all of them.</summary>
+    public static string Of(string category, PlayerId player) => $"{category}:{player.Value}";
+
+    /// <summary>
+    /// "Each player chooses a creature type and returns any number of cards of that type …" (Grave Sifter): what <paramref name="acting"/>
+    /// chose, where each player chose and that player is doing something with it; null where not.
+    /// </summary>
+    public static bool? MatchesOwn(string characteristic, GameObject holder, PlayerId? acting, Characteristics traits) =>
+        characteristic == "OfThatType" && acting is { } player && holder?.Chosen(Of("CreatureType", player)) is { } own ? traits.IsOfNamedType(own) : null;
+
     /// <summary>Whether <paramref name="obj"/> is "of the chosen type / color", "with the chosen name", by what <paramref name="holder"/> recorded; null when the characteristic isn't one of those.</summary>
     public static bool? Matches(string characteristic, GameObject holder, GameObject obj, Characteristics traits)
     {

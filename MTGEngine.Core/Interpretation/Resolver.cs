@@ -480,10 +480,6 @@ public static class Resolver
             {
                 // "Return the chosen cards": what a "choose …" picked, whatever was acted on since (even none).
                 var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is not null ? ctx.Chosen : null;
-                // "Whenever you discard a card, you may sacrifice this creature. If you do, return the discarded card" (Pitchstone Wall): what the trigger is about.
-                if (those.Filter?.Qualifiers?.Any(x => x is { Quality: "Discarded", Negated: false }) == true && ctx.Bindings?.GetValueOrDefault(EffectContext.EventObjects) is { Count: > 0 } discarded
-                    && ctx.Bindings.ContainsKey(Interpreter.ThisWayKey("DiscardedThisWay")) != true)
-                    theChosen = discarded;
                 var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
@@ -568,6 +564,11 @@ public static class Resolver
                     if (spoken.Count > 0)
                         matches = matches.Where(x => !spoken.Contains(x)).ToImmutableList();
                 }
+                // "Create a token that's a copy of it …. Then exile all other Nightmare tokens you control" (Abyssal Harvester): other than
+                // the tokens just made, not than the permanent whose ability it is (which, a Nightmare token itself, is one of the others).
+                else if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && selector2.Filter?.Kinds?.Any(k => k.Vocabulary == "TokenWord") == true
+                    && ctx.Last is { Count: > 0 } justMade && justMade.All(x => x.IsObject && x.Object != ctx.Source && state.Object(x.Object.Value) is { IsToken: true, Zone: Zone.Battlefield }))
+                    matches = Candidates(selector2.Filter, ctx).Where(obj => !justMade.Contains(TargetRef.Of(obj.Id)) && Filters.Matches(state, selector2.Filter, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();
                 // "Target player reveals a card at random from their hand", "reveals two cards at random": that many of them,
                 // taken at random rather than the first ones.
                 if (selector2.Quantifier == Quantifier.Count && ctx.Game is not null && selector2.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true)
@@ -617,6 +618,18 @@ public static class Resolver
             : null;
 
     /// <summary>
+    /// "The discarded card" where another step came between, or it was discarded as part of what was paid ("you may pay {1}{r} and
+    /// discard a card. If you do, …", Wolf of Devil's Breach): what the last step of that verb took. Where nothing in the ability
+    /// discards, the card its trigger is about ("whenever you discard a card, you may sacrifice this creature. If you do, return the
+    /// discarded card …", Pitchstone Wall). Null when neither says.
+    /// </summary>
+    static ImmutableList<TargetRef> DoneBefore(ObjectFilter filter, EffectContext ctx) =>
+        filter.Qualifiers.Where(q => q is { Vocabulary: "ThisWayAction", Negated: false }).Select(q => q.Quality).ToList() is not [var verb] ? null
+        : ctx.Bindings?.GetValueOrDefault(Interpreter.ThisWayKey(verb + "ThisWay")) is { } done ? done
+        : verb == "Discarded" && ctx.Bindings?.GetValueOrDefault(EffectContext.EventObjects) is { Count: > 0 } about ? about
+        : null;
+
+    /// <summary>
     /// The objects a selector chooses among, when it names a pool rather than the game: "one of them" (among what a
     /// reference means), "the rest", "cards revealed this way" (what the last step affected). Null for none of those.
     /// </summary>
@@ -632,7 +645,11 @@ public static class Resolver
             return NotTaken(filter, ctx) ?? Leftovers(ctx);
         // "The sacrificed creature", "the discarded card": what the costs took, else what the step before affected.
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "ThisWayAction") == true)
-            return ((ctx.Bindings?.TryGetValue("#cost", out var paid) == true && paid.Count > 0 ? paid : null) ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+            return ((ctx.Bindings?.TryGetValue("#cost", out var paid) == true && paid.Count > 0 ? paid : null) ?? DoneBefore(filter, ctx) ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+        // "Copy target spell, then return it to its owner's hand. You may choose new targets for the copy" (Narset's Reversal): the copies
+        // the last copying made, whatever was done since.
+        if (filter.Kinds?.Any(k => k.Vocabulary == "RetargetedObject") == true && ctx.Bindings?.GetValueOrDefault(Interpreter.CopiesMade) is { } copiesMade)
+            return copiesMade.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         // "The copy", "the copies": what the step before made.
         if (filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true)
             return (ctx.Last ?? ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();

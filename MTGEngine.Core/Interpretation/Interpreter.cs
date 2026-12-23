@@ -120,6 +120,9 @@ public static class Interpreter
     /// <summary>The binding under which a step's result is kept for a later "… this way" of its verb.</summary>
     internal static string ThisWayKey(string quality) => "#this-way:" + quality;
 
+    /// <summary>The binding under which the copies the last "copy that spell" made are kept, for "the copy" after another step.</summary>
+    internal const string CopiesMade = "#copies";
+
     /// <summary>Which "… this way" a step's verb answers: exiling, revealing, sacrificing, discarding, milling, destroying.</summary>
     static string ThisWayOf(Effect step) => step switch
     {
@@ -129,6 +132,8 @@ public static class Interpreter
         Discard => "DiscardedThisWay",
         Mill => "MilledThisWay",
         Destroy => "DestroyedThisWay",
+        // "Search its controller's graveyard, hand, and library for any number of cards … and exile them" (The End).
+        SearchLibrary { Ending: Exile } => "ExiledThisWay",
         _ => null,
     };
 
@@ -801,7 +806,9 @@ public static class Interpreter
                 scoped = scoped with
                 {
                     When = (Event)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(scoped.When, x => x is Related { Relation: Relation.Among, To: Reference { Binding: { } cards } } among && ctx.Binds.TryGetValue(cards, out var these)
-                        ? among with { To = new PinnedObjects(these.Where(y => y.IsObject).Select(y => y.Object.Value).ToImmutableList()) } : x),
+                        ? among with { To = new PinnedObjects(these.Where(y => y.IsObject).Select(y => y.Object.Value).ToImmutableList()) }
+                        // "Whenever a creature dealt damage by that creature dies this turn" (Touch of Moonglove): that creature, fixed now.
+                        : x is Related { Relation: Relation.DealtDamageBy, To: Reference dealer } dealtBy ? dealtBy with { To = new PinnedObjects(Resolver.Objects(dealer, ctx)) } : x),
                 };
                 scoped = scoped with { Effect = AsManyAsWerePut(scoped.Effect, ctx) };
                 // "Until the end of defending player's next turn, … whenever they cast a spell": who is defending now, not whoever would be then.
@@ -3718,7 +3725,11 @@ public static class Interpreter
                         copies.AddRange(game.CopyForEachTarget(state.Stack.FirstOrDefault(x => x.Id == ability), copier, target => AmongTargets(eachOf, target, ctx with { Controller = copier })));
                     else
                         copies.AddRange(game.CopyAbility(ability, ctx.Controller, times, copy.NewTargets).Select(TargetRef.OfAbility));
-                return ctx with { Last = copies.ToImmutableList(), Affected = copies.ToImmutableList() };
+                return ctx with
+                {
+                    Last = copies.ToImmutableList(), Affected = copies.ToImmutableList(),
+                    Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [CopiesMade] = copies.ToImmutableList() },
+                };
             }
 
             // "You may have the value of x become 5": of the spell or the activated ability that set it off.
@@ -4278,9 +4289,12 @@ public static class Interpreter
                     && MTGRulesIR.Lowering.NodeWalker.Nodes(forEachThose.Effect).Any(n => n is ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [] } })
                     && !MTGRulesIR.Lowering.NodeWalker.Nodes(forEachThose.Effect).OfType<Reference>().Any(r => r.Binding is null):
             {
-                foreach (var item in Resolver.Objects(eachThose, ctx).Select(TargetRef.Of).ToList())
+                var items = Resolver.Objects(eachThose, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                foreach (var item in items.Select(x => TargetRef.Of(x.Id)))
                     ctx = Execute(forEachThose.Effect, ctx with { Last = [item], Affected = [item] });
-                return ctx;
+                // "For each of those cards, put that card into your hand unless any opponent pays 3 life. Then exile the rest" (Sword-Point
+                // Diplomacy): the ones still where they were.
+                return ctx with { Rest = items.Where(x => game.State.Object(x.Id) is { } now && now.Zone == x.Zone && now.ZoneChangeCount == x.ZoneChangeCount).Select(x => TargetRef.Of(x.Id)).ToImmutableList() };
             }
 
             // (Not "for each card you've discarded this turn", Living Laser, Jiang Yanggu: those are counted, and "it" is what it was before.)
@@ -5723,6 +5737,12 @@ public static class Interpreter
         if (unless.Effect is Discard { Player: Reference } or LoseLife { Player: Reference } && unless.Effect.GetType().GetProperty("Player")?.GetValue(unless.Effect) is Reference sparing
             && Resolver.Players(sparing, ctx) is [var spared])
             return spared;
+        // "It deals 3 damage to that player or planeswalker unless that player or that planeswalker's controller pays {U}": whoever is
+        // hit, or whose permanent is.
+        if (unless.Effect is DealDamage { Portions: [{ To: Reference hit }] })
+            foreach (var struck in Resolver.Targets(hit, ctx))
+                if ((struck.IsPlayer ? struck.Player : struck.IsObject ? ctx.State.Object(struck.Object.Value)?.Controller : null) is { } payer)
+                    return payer;
         foreach (var target in ctx.TargetsBySelector.Values.SelectMany(x => x))
         {
             if (target.IsPlayer)
@@ -6140,8 +6160,10 @@ public static class Interpreter
             return false;
         if (life > 0)
             game.ChangeLife(payer, -life, "cost");
+        // ("The discarded card" after "you may pay {1}{r} and discard a card. If you do, …": what each part took, kept for what follows.)
         foreach (var action in actions)
-            Execute(action, ctx with { Controller = payer });
+            if (Execute(action, ctx with { Controller = payer }).Affected is { } took && ThisWayOf(action) is { } way && ctx.Bindings is { } kept)
+                kept[ThisWayKey(way)] = took;
         return true;
     }
 
@@ -7084,6 +7106,8 @@ public static class Interpreter
                     if (eachValue is null)
                         continue;
                     game.Emit(new ChoiceMade(each, kind, eachValue));
+                    if (ctx.Source is { } keeping)
+                        game.Emit(new ChoiceRecorded(keeping, Choices.Of(Choices.Category(kind), each), eachValue));
                     pickedValues.Add(eachValue);
                 }
                 if (ctx.Source is { } multiSource && pickedValues.Count > 0)

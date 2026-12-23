@@ -624,6 +624,9 @@ public static class ManaPayment
                             break;
                         case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
                             made.AddRange(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
+                            // "Add three mana of that type instead" (Incubation Druid).
+                            if (fromTheGame.Count is Fixed { Value: > 1 } ofThatType)
+                                amount = Math.Max(amount, ofThatType.Value);
                             break;
                         case ManaChoice { Choice: "TheChosenColor" } when Colors.OfName(obj.Chosen("Color")) is { } chosen:
                             made.Add(chosen);

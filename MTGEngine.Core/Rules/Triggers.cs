@@ -222,7 +222,7 @@ public static class Triggers
                     foreach (var (other, subject) in Encounters(encounter, evt, source, after))
                         yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index, Bound: subject);
                 }
-                else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
+                else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires && !(ability.Trigger is ObjectEvent { Only: ItsFirstTimeEachTurn } && HappenedToIt(ability.Trigger, matched, source, after, before)))
                 {
                     var together = ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
                     yield return new PendingTrigger(source, OfThatKind(ability, evt), matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
@@ -427,7 +427,9 @@ public static class Triggers
             if (matched is { Fires: true })
             {
                 // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
-                var about = watchesSource || delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
+                // "It deals an additional 3 damage to that player at the beginning of your next upkeep" (Quenchable Fire): likewise the player it was set up for.
+                var about = watchesSource || delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true }
+                    || delayed is { Subject.IsPlayer: true, When: PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.You } } } ? delayed.Subject : matched.Subject ?? delayed.Subject;
                 var together = delayed.When is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
                 // "This turn, whenever an attacking creature deals combat damage to you, it deals that much damage to its controller"
                 // (Harsh Justice): "it" is the creature that dealt the damage, bound as an ordinary trigger's is.
@@ -605,6 +607,16 @@ public static class Triggers
         var came = events.FindLastIndex(x => x is ZoneMoved moved && moved.Object == source.Id);
         return came > 0 && events.Take(came).Any(x => Match(trigger, x, source, after, before) is { Fires: true });
     }
+
+    /// <summary>
+    /// "Whenever a creature you control becomes tapped during your turn, if it's the first time that creature has become tapped this
+    /// turn" (Captain America, Living Legend): once each turn for each of them, where "for the first time each turn" is once in all.
+    /// </summary>
+    public const string ItsFirstTimeEachTurn = "ItsFirstTimeEachTurn";
+
+    /// <summary>Whether what set <paramref name="trigger"/> off had already happened this turn to the object it's about.</summary>
+    static bool HappenedToIt(Event trigger, Matched now, GameObject source, GameState after, GameState before) =>
+        now.Subject is { } subject && before is not null && before.ThisTurnEventList.Any(x => Match(trigger, x, source, after, before) is { Fires: true } earlier && earlier.Subject == subject);
 
     internal static Matched Match(Event trigger, GameEvent evt, GameObject source, GameState after, GameState before)
     {

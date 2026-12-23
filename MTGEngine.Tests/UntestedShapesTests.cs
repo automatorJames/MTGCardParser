@@ -264,7 +264,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(1, 4, Skip = "fault: the discarded card's mana value")]
+    [InlineData(1, 4)]
     [InlineData(0, 0)]
     public void Wolf_of_Devils_Breach_deals_the_discarded_cards_mana_value(int held, int damage)
     {
@@ -507,7 +507,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(mine ? Zone.Hand : Zone.Graveyard, In(game, it));
     }
 
-    [Fact(Skip = "fault: cards exiled from the hand are counted from everywhere")]
+    [Fact]
     public void The_End_draws_for_the_hands_cards_only()
     {
         var game = Start();
@@ -791,14 +791,14 @@ public sealed class UntestedShapesTests
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false, Skip = "fault: the delayed damage never comes")]
+    [InlineData(false)]
     public void Quenchable_Fire_unless_they_pay(bool pays)
     {
         var game = Start(new Do("P1", yes: false), new Do(yes: pays));
         Cast(game, "Quenchable Fire");
         Assert.Equal(17, Life(game, P1));
         Next(game, P1);
-        if (pays) Mana(game, 1, P1);
+        if (pays) Put(game, "Island", P1);
         Next(game, P0, Step.Upkeep);
         Assert.Equal(pays ? 17 : 14, Life(game, P1));
     }
@@ -871,7 +871,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((6, 6, Zone.Graveyard), (game.BattlefieldOf(0).Count(), game.BattlefieldOf(1).Count(), In(game, bear)));
     }
 
-    [Fact(Skip = "fault: a type chosen by each player")]
+    [Fact]
     public void Grave_Sifter_returns_the_chosen_types()
     {
         var game = Start(new Do(says: "Elf"), new Do(says: "Bear"));
@@ -1252,7 +1252,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((4, 6, 2), (Counters(game, a), Counters(game, a, "charge"), Counters(game, b)));
     }
 
-    [Fact(Skip = "fault: new targets for the copy")]
+    [Fact]
     public void Narsets_Reversal_returns_the_spell()
     {
         var game = Start(new Do("Lightning Bolt|P1"), new Do("P0"));
@@ -1941,7 +1941,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData("Pitchstone Wall", Skip = "fault: that card is the one sacrificed")]
+    [InlineData("Pitchstone Wall")]
     [InlineData("Heart-Shaped Herb")]
     [InlineData("Grave Peril")]
     [InlineData("Standstill")]
@@ -2721,7 +2721,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(15, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: all other tokens")]
+    [Fact]
     public void Abyssal_Harvester_keeps_one_Nightmare_token()
     {
         var game = Start(new Do("Old|New"));
@@ -2977,7 +2977,7 @@ public sealed class UntestedShapesTests
 
     [Theory]
     [InlineData(0, 1)]
-    [InlineData(1, 3, Skip = "fault: three mana instead with a counter")]
+    [InlineData(1, 3)]
     public void Incubation_Druid_adds_three_with_a_counter(int counters, int mana)
     {
         var game = Start();
@@ -2993,7 +2993,7 @@ public sealed class UntestedShapesTests
     }
 
     [Theory]
-    [InlineData(true, 0, 11, Skip = "fault: unless an opponent pays for each")]
+    [InlineData(true, 0, 11)]
     [InlineData(false, 3, 20)]
     public void Sword_Point_Diplomacy_asks_for_each_card(bool pays, int drawn, int life)
     {
@@ -3252,7 +3252,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((2, 17), (Counters(game, it), Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: three mana instead with a counter")]
+    [Fact]
     public void Incubation_Druid_tapped_with_a_counter_makes_three()
     {
         var game = Start();
@@ -3308,7 +3308,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((0, 1, true), (On(game, "One"), On(game, "Two"), Now(game, Tokens(game)[0].Id).Types.Contains("Artifact")));
     }
 
-    [Fact(Skip = "fault: dealt damage by the creature given the ability")]
+    [Fact]
     public void Touch_of_Moonglove_costs_two_life()
     {
         var game = Start();
@@ -3419,7 +3419,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(1, Hand(game, P1));
     }
 
-    [Fact(Skip = "fault: once each turn for each creature")]
+    [Fact]
     public void Captain_America_untaps_each_creature_once_a_turn()
     {
         var game = Start();
@@ -3585,7 +3585,7 @@ public sealed class UntestedShapesTests
         Assert.Equal((13, 22), (Life(game, P1), Life(game)));
     }
 
-    [Fact(Skip = "fault: players who discarded")]
+    [Fact]
     public void Azula_counts_players_who_discarded()
     {
         var game = Start();
@@ -3707,7 +3707,7 @@ public sealed class UntestedShapesTests
         Assert.Equal("3/3", PT(game, foe));
     }
 
-    [Fact(Skip = "fault: three minus X counters")]
+    [Fact]
     public void Slumbering_Trudge_sleeps_for_what_X_lacks()
     {
         foreach (var (x, stun) in new[] { (1, 2), (3, 0) })
@@ -3768,7 +3768,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(after, Now(game, it).Power);
     }
 
-    [Fact(Skip = "fault: the first spell from the graveyard")]
+    [Fact]
     public void Sevinne_copies_the_first_from_the_graveyard()
     {
         var game = Start(new Do("P1"));
@@ -3938,7 +3938,7 @@ public sealed class UntestedShapesTests
         Assert.Equal(life, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: players who discarded")]
+    [Fact]
     public void Azula_counts_your_own_discard()
     {
         var game = Start();
@@ -6418,5 +6418,77 @@ public sealed class UntestedShapesTests
         var rhox = Put(game, "Security Rhox", P0, Zone.Hand);
         game.Emit(new PriorityGiven(P0));
         Assert.Equal(ways, game.LegalActions(P0).OfType<CastSpell>().Count(x => x.Card == rhox));
+    }
+
+    /// <summary>"Discarded a card this turn", asked of you and of an opponent.</summary>
+    [Theory]
+    [InlineData(false, false, 0, 0)]
+    [InlineData(true, false, 1, 0)]
+    [InlineData(false, true, 0, 1)]
+    public void A_card_discarded_this_turn(bool mine, bool theirs, int drawnForMine, int drawnForTheirs)
+    {
+        var game = Start();
+        foreach (var (did, who) in new[] { (mine, P0), (theirs, P1) })
+            if (did) game.Discard(who, Put(game, Bear, who, Zone.Hand));
+        Put(game, Bear, P1);
+        Cast(game, "Recalibrate");
+        Assert.Equal(drawnForMine, Hand(game));
+        Put(game, "Tinybones, Trinket Thief"); Put(game, "The Raven Man");
+        Begin(game, Step.End);
+        Assert.Equal((drawnForMine + drawnForTheirs, 20 - drawnForTheirs, mine || theirs ? 1 : 0), (Hand(game), Life(game), Tokens(game).Count));
+    }
+
+    /// <summary>"The first spell you cast from exile each turn has cascade": the second from there has none.</summary>
+    [Fact]
+    public void Wild_Magic_Sorcerer_gives_cascade_to_the_first_from_exile()
+    {
+        var game = Start();
+        Put(game, "Wild-Magic Sorcerer");
+        Cast(game, Bear);
+        Top(game, Creature("Cheap", cost: "{G}")); Top(game, Creature("Cheap", cost: "{G}"));
+        for (var i = 0; i < 2; i++)
+        {
+            var card = Put(game, Creature("Exiled", cost: "{2}{G}"), P0, Zone.Exile);
+            game.Emit(new PermissionGranted(new PlayPermission(card, P0, game.State.Object(card).ZoneChangeCount, game.State.Turn, Free: true)));
+            game.Emit(new PriorityGiven(P0));
+            game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == card), P0);
+            Settle(game);
+            Assert.Equal((i + 1, 1), (On(game, "Exiled"), On(game, "Cheap")));
+        }
+    }
+
+    /// <summary>"… at the beginning of their next draw step unless they pay {2} before that step", and a poison counter at their upkeep.</summary>
+    [Theory]
+    [InlineData(false, 16, 2)]
+    [InlineData(true, 18, 1)]
+    public void Glass_Asp_and_Sabertooth_Cobra_unless_they_pay(bool pays, int life, int poison)
+    {
+        var game = Start(second: new Do(yes: pays));
+        Hit(game, Put(game, "Glass Asp"), P1, 1);
+        Hit(game, Put(game, "Sabertooth Cobra"), P1, 1);
+        if (pays) for (var i = 0; i < 4; i++) Put(game, "Island", P1);
+        Next(game, P1, Step.Upkeep);
+        Begin(game, Step.Draw, P1);
+        Assert.Equal((life, poison), (Life(game, P1), game.P1().Poison));
+    }
+
+    [Fact]
+    public void Test_of_Talents_has_them_draw_for_the_hands_cards_only()
+    {
+        var game = Start();
+        var bolt = Cast(game, "Lightning Bolt", P1, settle: false);
+        var rest = new[] { Put(game, "Lightning Bolt", P1, Zone.Hand), Put(game, "Lightning Bolt", P1, Zone.Graveyard), Top(game, "Lightning Bolt", P1) };
+        Cast(game, "Test of Talents");
+        Assert.Equal(("Exile,Exile,Exile,Exile", 1), (Zones(game, [bolt, .. rest]), Hand(game, P1)));
+    }
+
+    /// <summary>A type chosen by each player, where every player's choice counts for all.</summary>
+    [Fact]
+    public void Patriarchs_Bidding_returns_every_type_chosen()
+    {
+        var game = Start(new Do(says: "Elf"), new Do(says: "Bear"));
+        foreach (var o in new[] { P0, P1 }) { Put(game, Creature("Elf", type: "Elf"), o, Zone.Graveyard); Put(game, Bear, o, Zone.Graveyard); Put(game, Creature("Ogre", type: "Ogre"), o, Zone.Graveyard); }
+        Cast(game, "Patriarch's Bidding");
+        Assert.Equal((1, 1, 1, 1, 0), (On(game, "Elf"), On(game, "Test Bear"), On(game, "Elf", P1), On(game, "Test Bear", P1), On(game, "Ogre") + On(game, "Ogre", P1)));
     }
 }

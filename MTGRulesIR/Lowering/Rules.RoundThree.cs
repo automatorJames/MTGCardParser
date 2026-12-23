@@ -252,7 +252,7 @@ public sealed partial class Lowerer
                 ? (Condition)new And([.. new[] { both.First, both.Second }.Select(spell =>
                     new Happened(new PlayerAction(LowerAs<Selector>(g.Player, ctx), g.Action.ToString(), LowerAs<Selector>(spell, ctx), g.FromHand), g.Turn.ToString()))])
                 : new Happened(
-                new PlayerAction(LowerAs<Selector>(g.Player, ctx), g.Action.ToString(), g.What is null ? null : LowerAs<Selector>(g.What, ctx), g.FromHand),
+                new PlayerAction(LowerAs<Selector>(g.Player, ctx), g.Action.ToString(), g.What is null ? null : ActedOnCard(LowerAs<Selector>(g.What, ctx)), g.FromHand),
                 g.Turn.ToString()));
         Rule<G.PermanentDidThisTurn>((g, ctx) =>
             g.Event == G.PastPermanentEvent.HasntBeenExerted ? new Not(new Happened(new ObjectEvent(LowerAs<Selector>(g.Who, ctx), ["Exerted"]), g.Turn.ToString())) :
