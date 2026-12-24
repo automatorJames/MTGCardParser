@@ -1,14 +1,19 @@
-import type { Sim } from './world/sim.ts'
-import type { StyleView } from './styles/view.ts'
+import { hex, type RGB } from './art/pixels.ts'
+import { MOODS } from './art/palette.ts'
+import type { Diorama } from './render/diorama.ts'
+import { hash2 } from './world/rng.ts'
+import type { Happening, Sim } from './world/sim.ts'
 
-// Marks drawn over the world in the same way in every style: names, warnings, where one is headed, and dust.
+// Marks drawn flat over the world: names, warnings, where one is headed, and dust, leaves and sparks.
 
-interface Puff { x: number; y: number; age: number; size: number }
+interface Bit { x: number; y: number; up: number; vx: number; vy: number; vup: number; age: number; life: number; size: number; color: RGB }
+
+const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff')
 
 export class Overlay {
   readonly canvas = document.createElement('canvas')
   private readonly g = this.canvas.getContext('2d')!
-  private puffs: Puff[] = []
+  private bits: Bit[] = []
   private last = 0
   private clock = 0
 
@@ -17,21 +22,46 @@ export class Overlay {
     host.appendChild(this.canvas)
   }
 
-  frame(sim: Sim, view: StyleView, dt: number) {
+  private burst(x: number, y: number, n: number, color: RGB, speed: number, lift: number, size = 5) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, s = speed * (0.4 + Math.random() * 0.6)
+      this.bits.push({ x, y, up: 0.15, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vup: lift * (0.4 + Math.random() * 0.8), age: 0, life: 0.35 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color })
+    }
+  }
+
+  react(happenings: readonly Happening[], sim: Sim) {
+    for (const h of happenings) {
+      switch (h.kind) {
+        case 'jump': this.burst(h.x, h.y, 4, DUST, 1.2, 0.6); break
+        case 'land': this.burst(h.x, h.y, 7, DUST, 2.2, 0.8); break
+        case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
+        case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
+        case 'rustle': this.burst(h.x, h.y, 3, MOODS[h.region].leaf, 0.8, 1.8, 4); break
+        case 'pop': this.burst(h.x, h.y, 26, MOODS[h.region].leaf, 4, 4.5, 7); break
+        case 'fall': { const k = Math.floor(h.y) * sim.area.w + Math.floor(h.x); this.burst(h.x, h.y, 14, sim.area.level[k] === 0 ? SPLASH : DUST, 1.6, 3.4); break }
+      }
+    }
+  }
+
+  frame(sim: Sim, view: Diorama, dt: number) {
     const { g } = this, me = sim.player
     this.clock += dt
     g.clearRect(0, 0, this.canvas.width, this.canvas.height)
 
     if (me.stride - this.last > 0.55 || me.stride < this.last) {
-      if (me.stride > this.last) this.puffs.push({ x: me.x - Math.cos(me.facing) * 0.15, y: me.y - Math.sin(me.facing) * 0.15, age: 0, size: 3 + Math.random() * 3 })
+      if (me.stride > this.last) this.bits.push({ x: me.x - Math.cos(me.facing) * 0.15, y: me.y - Math.sin(me.facing) * 0.15, up: 0.05, vx: 0, vy: 0, vup: 0.4, age: 0, life: 0.45, size: 5, color: DUST })
       this.last = me.stride
     }
-    this.puffs = this.puffs.filter(p => (p.age += dt) < 0.45)
-    for (const p of this.puffs) {
-      const at = view.project(p.x, p.y, 0.05 + p.age * 0.35)
+    this.bits = this.bits.filter(p => (p.age += dt) < p.life)
+    for (const p of this.bits) {
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      p.up = Math.max(0.03, p.up + p.vup * dt)
+      if (p.vup > 1 || p.vup < 0) p.vup -= 9 * dt
+      const at = view.project(p.x, p.y, p.up)
       if (!at) continue
-      const s = Math.round(p.size + p.age * 10)
-      g.fillStyle = `rgba(255,246,225,${0.42 * (1 - p.age / 0.45)})`
+      const s = Math.round(p.size)
+      g.fillStyle = `rgba(${p.color.map(Math.round).join()},${0.85 * (1 - p.age / p.life)})`
       g.fillRect(Math.round(at.x - s / 2), Math.round(at.y - s / 2), s, s)
     }
 
@@ -45,28 +75,52 @@ export class Overlay {
     for (const s of sim.area.sites) {
       const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? 6 : 11
       if (d > reach) continue
-      const up = s.kind === 'keep' ? 7.2 : s.kind === 'town' ? 2.9 : s.kind === 'dungeon' ? 1.9 : s.kind === 'door' ? 1.6 : 0.8
+      const up = s.kind === 'keep' ? 7.2 : s.kind === 'town' ? 2.9 : s.kind === 'shrine' ? 4.3 : s.kind === 'dungeon' ? 1.9 : s.kind === 'door' ? 1.6 : 0.8
       const at = view.project(s.x, s.y, up)
       if (at) this.text(s.kind === 'exit' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
     }
     for (const a of sim.actors) {
-      if (a.strength === 0) continue
+      const t = a.traits
+      if (!t || a.mood === 'hidden' || a.mood === 'fallen') continue
       const d = Math.hypot(a.x - me.x, a.y - me.y)
-      if (d > 10) continue
-      const at = view.project(a.x, a.y, 1.85)
+      if (d > 11) continue
+      const at = view.project(a.x, a.y, a.z + 1.95 * a.size)
       if (!at) continue
-      if (a.mood === 'chase') {
-        const hop = Math.abs(Math.sin(Math.min(0, a.timer) * 7)) * 8 * Math.max(0, 1 + a.timer * 1.2)
-        this.text('!', at.x, at.y - 9 - hop, 26, 1, '#ff5a3c')
-      } else if (a.mood === 'dazed') this.text('\u2026', at.x, at.y - 9, 20, 0.9)
-      const n = a.strength, w = 6
-      g.globalAlpha = Math.min(1, (10 - d) / 3)
+      if (a.stun > 0) this.stars(at.x, at.y, a.size)
+      else if (a.mood === 'notice') this.text('!', at.x, at.y - 9 - Math.sin(Math.max(0, a.timer) * 7) * 8, 28, 1, '#ff5a3c')
+      // Two marks mean it is faster than the player.
+      else if (a.mood === 'chase') this.text(t.pace > 1 ? '!!' : '!', at.x, at.y - 9, 24, 1, '#ff5a3c')
+      else if (a.mood === 'dazed') this.text('\u2026', at.x, at.y - 9, 20, 0.9)
+      if (t.behavior === 'flee') {
+        for (let i = 0; i < 3; i++) {
+          const n = Math.floor(this.clock * 2.5 + i / 3), p = (this.clock * 2.5 + i / 3) % 1
+          const q = view.project(a.x + (hash2(n, i, 1) - 0.5) * 0.9, a.y, 0.2 + hash2(n, i, 2) * 1.2 + p * 0.3)
+          if (q) this.glint(q.x, q.y, Math.sin(p * Math.PI) * 6)
+        }
+        continue
+      }
+      const n = t.strength, w = 6
+      g.globalAlpha = Math.min(1, (11 - d) / 3)
       for (let i = 0; i < n; i++) {
         const x = Math.round(at.x + (i - (n - 1) / 2) * (w + 2)), y = Math.round(at.y)
         g.fillStyle = 'rgba(20,12,28,.85)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, w + 2)
         g.fillStyle = ['#8fd06a', '#d6d65a', '#f0b040', '#f07a3a', '#e8403a'][n - 1]; g.fillRect(x - w / 2, y, w, w)
       }
       g.globalAlpha = 1
+    }
+  }
+
+  private glint(x: number, y: number, r: number) {
+    const { g } = this
+    g.fillStyle = '#fff3b0'
+    g.fillRect(Math.round(x - r), Math.round(y - 1), Math.round(r * 2), 2)
+    g.fillRect(Math.round(x - 1), Math.round(y - r), 2, Math.round(r * 2))
+  }
+
+  private stars(x: number, y: number, size: number) {
+    for (let i = 0; i < 3; i++) {
+      const a = this.clock * 6 + (i / 3) * 6.28
+      this.glint(x + Math.cos(a) * 18 * size, y - 4 + Math.sin(a) * 6, 5)
     }
   }
 

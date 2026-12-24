@@ -1,11 +1,13 @@
-import { type Area, Black, Blue, Green, Ground, type Prop, type PropType, Red, type Site, White } from './area.ts'
-import { dungeonName, KEEPS, townName } from './names.ts'
+import { type Area, Black, Blue, Green, Ground, Hurdle, type Prop, type PropType, Red, type Site, White } from './area.ts'
+import { dungeonName, KEEPS, shrineName, townName } from './names.ts'
 import { findTiles } from './path.ts'
 import { fbm, hash2, rng } from './rng.ts'
 
 const N = 176
 const TOWNS = 22
 const DUNGEONS = 9
+const SHRINES = 7
+const BARRIERS = 34
 
 interface Seed { x: number; y: number; region: number; reach: number }
 
@@ -17,7 +19,7 @@ export function makeOverworld(seed: number): Area {
   const r = rng(seed)
   const w = N, h = N
   const region = new Uint8Array(w * h), level = new Uint8Array(w * h)
-  const ground = new Uint8Array(w * h), blocked = new Uint8Array(w * h)
+  const ground = new Uint8Array(w * h), blocked = new Uint8Array(w * h), hurdle = new Uint8Array(w * h)
   const c = N / 2
 
   // Home regions stand around the middle, in an order that changes with the seed.
@@ -105,12 +107,14 @@ export function makeOverworld(seed: number): Area {
   spots(TOWNS - 5, 13, (x, y, reg) => settle('town', x, y, reg, townName(r, reg, used)))
   let dungeons = 0
   spots(DUNGEONS, 9, (x, y, reg) => settle('dungeon', x, y, reg, dungeonName(dungeons++)))
+  let shrines = 0
+  spots(SHRINES, 9, (x, y, reg) => settle('shrine', x, y, reg, shrineName(shrines++)))
 
   for (let k = 0; k < w * h; k++) if (wet[k]) level[k] = 0
   smooth()
 
   const area: Area = {
-    kind: 'world', name: 'Overworld', seed, w, h, region, level, ground, blocked, props: [], houses: [], sites,
+    kind: 'world', name: 'Overworld', seed, w, h, region, level, ground, blocked, hurdle, props: [], houses: [], sites,
     start: { x: c, y: c },
   }
 
@@ -160,6 +164,8 @@ export function makeOverworld(seed: number): Area {
       if (shore && (region[k] === Blue || hash2(x >> 2, y >> 2, seed + 9) > 0.45)) ground[k] = Ground.Sand
     }
 
+  const capped = bar()
+
   // What grows and stands on the land.
   const props: Prop[] = area.props
   const nearSite = (x: number, y: number) =>
@@ -168,16 +174,20 @@ export function makeOverworld(seed: number): Area {
     for (let x = 2; x < w - 2; x++) {
       const k = y * w + x
       if (level[k] === 0 || ground[k] === Ground.Road || ground[k] === Ground.Bridge) continue
-      if (nearSite(x + 0.5, y + 0.5)) continue
+      if (hurdle[k] || nearSite(x + 0.5, y + 0.5)) continue
       // Nothing tall stands right in front of a road, where it would hide whoever walks there.
       const hidesRoad = [k - 1, k - w, k - w - 1].some(n => ground[n] === Ground.Road) && r() < 0.8
+      // Nor in front of what has to be jumped, which must be seen to be jumped.
+      const hides = hidesRoad || hurdle[k - w] > 0 || hurdle[k - 2 * w] > 0
       const t = r(), wild = fbm(x / 7, y / 7, seed + 6, 3), v = r()
       const put = (type: PropType, block: boolean) => {
-        if (block && hidesRoad) return
+        if (block && hides && !capped.has(k)) return
         const j = block ? 0.18 : 0.6
         props.push({ type, x: x + 0.5 + (r() - 0.5) * j, y: y + 0.5 + (r() - 0.5) * j, v, region: region[k] })
         if (block) blocked[k] = 1
       }
+      // Each end of a barrier is closed off, so that going round it is at least a detour.
+      if (capped.has(k)) { put('rock', true); continue }
       if (ground[k] === Ground.Sand) {
         if (t < 0.07) put('palm', true)
         else if (t < 0.12) put('rock', true)
@@ -224,6 +234,53 @@ export function makeOverworld(seed: number): Area {
     if (footprint[k] || (level[k] === 0 && ground[k] !== Ground.Bridge)) blocked[k] = 1
   }
   return area
+
+  /**
+   * Lays what has to be jumped: logs, walls and cracks across roads, reaching out to either side as far as there is room,
+   * and planks missing from bridges, which there is no way round. Returns the tiles that close off the ends.
+   */
+  function bar(): Set<number> {
+    const caps = new Set<number>(), laid: number[] = []
+    const road = (k: number) => ground[k] === Ground.Road || ground[k] === Ground.Bridge
+    const far = (k: number, gap: number, from: number[]) => from.every(o => Math.hypot((o % w) - (k % w), ((o / w) | 0) - ((k / w) | 0)) >= gap)
+    const doors = sites.map(s => Math.floor(s.y) * w + Math.floor(s.x))
+    /** Which way a road runs here: 1 for east to west, w for north to south, 0 if it bends or meets another. */
+    const runs = (k: number) => {
+      const x = road(k - 1) && road(k + 1), y = road(k - w) && road(k + w)
+      return x && !road(k - w) && !road(k + w) ? 1 : y && !road(k - 1) && !road(k + 1) ? w : 0
+    }
+    const spots: { k: number; along: number; pit: boolean; rank: number }[] = []
+    for (let k = w * 3; k < w * (h - 3); k++) {
+      if (!road(k)) continue
+      const along = runs(k), bridge = ground[k] === Ground.Bridge
+      if (!along || runs(k - along) !== along || runs(k + along) !== along) continue
+      if (!bridge && [k, k - along, k + along].some(n => level[n] !== level[k] || ground[n] !== Ground.Road)) continue
+      spots.push({ k, along, pit: bridge, rank: r() - (bridge ? 0.35 : 0) })
+    }
+    spots.sort((p, q) => p.rank - q.rank)
+    for (const s of spots) {
+      if (laid.length >= BARRIERS) break
+      if (!far(s.k, 11, laid) || !far(s.k, 6, doors)) continue
+      // Not where a keep to the south would stand in front of it.
+      const sx = s.k % w, sy = (s.k / w) | 0
+      if (sites.some(o => Math.abs(o.x - sx) < 5 && o.y > sy && o.y - sy < (o.kind === 'keep' ? 12 : 7))) continue
+      laid.push(s.k)
+      if (s.pit) { hurdle[s.k] = Hurdle.Pit; continue }
+      const across = s.along === 1 ? w : 1
+      const kind = region[s.k] === Red ? Hurdle.Pit : across === 1 ? Hurdle.AlongX : Hurdle.AlongY
+      hurdle[s.k] = kind
+      for (const way of [-across, across]) {
+        const reach = 2 + Math.floor(r() * 3)
+        for (let i = 1; i <= reach + 1; i++) {
+          const n = s.k + way * i
+          if (level[n] !== level[s.k] || road(n) || ground[n] === Ground.Sand) break
+          if (i > reach) caps.add(n)
+          else hurdle[n] = kind
+        }
+      }
+    }
+    return caps
+  }
 
   /** Brings neighbouring land within one level of each other, lowering what stands too high. */
   function smooth() {

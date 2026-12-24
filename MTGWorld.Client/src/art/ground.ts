@@ -3,7 +3,7 @@ import { type Area, Black, Ground, inside, Red } from '../world/area.ts'
 import { hex, lit, mix, type RGB } from './pixels.ts'
 import { MOODS, SAND } from './palette.ts'
 
-// The colour of the ground at a point within a tile. The flat style asks along a diamond and the diorama along a square.
+// The colour of the ground at a point within a tile.
 
 export interface Tile {
   region: number

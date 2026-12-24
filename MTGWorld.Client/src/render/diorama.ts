@@ -4,20 +4,19 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { type Area, blockHeight, Ground, inside, type PropType } from '../world/area.ts'
+import { type Area, blockHeight, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
-import type { Actor, Sim } from '../world/sim.ts'
+import type { Actor, Happening, Sim } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
-import { dungeonModel, houseModel, keepModel, Model, type Skin, townModel } from '../art/models.ts'
+import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
 import { MOODS } from '../art/palette.ts'
 import { lit, Pixels, type RGB } from '../art/pixels.ts'
 import { plant, variantOf } from '../art/plants.ts'
 import { MoodBlend } from './mood.ts'
 import { Air, clear, color, pickGround, projectPoint, Water } from './three.ts'
-import type { StyleView } from './view.ts'
 
-// Style 3: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
+// The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
 const STEP = 0.5
 const PX = 16
@@ -69,7 +68,13 @@ function skinTexture(skin: Skin): THREE.Texture {
   return texture(p.canvas(), true)
 }
 
-export class HD2D implements StyleView {
+/** What stands for one actor: its picture, its shape seen through things, and the mark beneath it while it is in the air. */
+interface Stand { body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number }
+
+/** What an ambusher lies in, in each land. */
+const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush']
+
+export class Diorama {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 90)
@@ -78,7 +83,15 @@ export class HD2D implements StyleView {
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.86)
   private readonly ground = new THREE.Group()
   private readonly people = new THREE.Group()
-  private readonly folk = new Map<number, { body: THREE.Mesh; ghost: THREE.Mesh | null }>()
+  private readonly folk = new Map<number, Stand>()
+  private readonly blob = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.5 })
+  private readonly flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+  private readonly slash: THREE.Mesh
+  private readonly arcs = [0, 1, 2, 3].map(slashTexture)
+  private readonly pops = new Map<number, number>()
+  private readonly stirs = new Map<number, number>()
+  private clock = 0
+  private shake = 0
   private readonly air: Air
   private readonly mood = new MoodBlend()
   private readonly skins: Record<Skin, THREE.Material>
@@ -112,6 +125,10 @@ export class HD2D implements StyleView {
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     }
     this.card = card()
+    this.slash = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.arcs[0], transparent: true, depthWrite: false, side: THREE.DoubleSide }))
+    this.slash.scale.setScalar(3.1)
+    this.slash.visible = false
+    this.scene.add(this.slash)
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.composer.addPass(this.bloom)
@@ -153,6 +170,7 @@ export class HD2D implements StyleView {
       if (s.kind === 'town') place(`town/${s.region}/${s.v > 0.5}`, () => townModel(s.region, s.v), s.x, s.y)
       if (s.kind === 'keep') place(`keep/${s.region}`, () => keepModel(s.region), s.x, s.y)
       if (s.kind === 'dungeon') place(`dungeon/${s.region}`, () => dungeonModel(s.region), s.x, s.y)
+      if (s.kind === 'shrine') place(`shrine/${s.region}`, () => shrineModel(s.region), s.x, s.y)
     }
     for (const h of area.houses) place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y)
     this.plant()
@@ -183,7 +201,10 @@ export class HD2D implements StyleView {
         const t = tileOf(a, i, j)
         g.drawImage(tile(t), i * PX, j * PX)
         if (t.kind === WATER) continue
-        const bridge = t.kind === Ground.Bridge, lv = bridge ? 1 : a.level[j * a.w + i], y = lv * STEP
+        const hurdle = a.hurdle[j * a.w + i], bridge = t.kind === Ground.Bridge
+        if (hurdle === Hurdle.Pit) { this.pit(cliff, i, j, bridge); continue }
+        if (hurdle) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
+        const lv = bridge ? 1 : a.level[j * a.w + i], y = lv * STEP
         for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
           pos.push(i + u, y, j + v); nor.push(0, 1, 0); uv.push((i + u) / a.w, 1 - (j + v) / a.h)
         }
@@ -213,13 +234,38 @@ export class HD2D implements StyleView {
     this.ground.add(top)
     for (const p of cliff.build()) {
       const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
-      m.receiveShadow = true
+      m.receiveShadow = m.castShadow = true
       this.ground.add(m)
       m.userData.shared = true
       this.cliffs.push(p.geometry)
     }
   }
   private readonly cliffs: THREE.BufferGeometry[] = []
+
+  /** A hole: a crack in the ground with its walls and a dark floor, or the stubs of the planks gone from a bridge. */
+  private pit(m: Model, i: number, j: number, bridge: boolean) {
+    const a = this.area, k = j * a.w + i
+    if (bridge) {
+      const alongX = a.ground[k - 1] !== Ground.Natural && a.level[k - a.w] === 0, wood: RGB = [128, 90, 54]
+      for (const e of [0, 1]) for (let n = 0; n < 4; n++) {
+        const l = 0.06 + hash2(k, n + e * 9) * 0.16, s = 0.08 + n * 0.22, from = e ? 1 - l : 0
+        if (alongX) m.box(i + from, STEP - 0.08, j + s, l, 0.07, 0.16, wood)
+        else m.box(i + s, STEP - 0.08, j + from, 0.16, 0.07, l, wood)
+      }
+      return
+    }
+    const y = a.level[k] * STEP, low = y - 1.3, mood = MOODS[a.region[k]]
+    const open = (u: number, v: number) => inside(a, i + u, j + v) && a.hurdle[(j + v) * a.w + i + u] === Hurdle.Pit
+    const wall = (p: [number, number], q: [number, number]) => {
+      m.quad([p[0], low, p[1]], [q[0], low, q[1]], [q[0], y - 0.45, q[1]], [p[0], y - 0.45, p[1]], lit(mood.earth, 0.32), 'brick')
+      m.quad([p[0], y - 0.45, p[1]], [q[0], y - 0.45, q[1]], [q[0], y, q[1]], [p[0], y, p[1]], lit(mood.earth, 0.75), 'brick')
+    }
+    if (!open(0, -1)) wall([i, j], [i + 1, j])
+    if (!open(0, 1)) wall([i + 1, j + 1], [i, j + 1])
+    if (!open(-1, 0)) wall([i, j + 1], [i, j])
+    if (!open(1, 0)) wall([i + 1, j], [i + 1, j + 1])
+    m.quad([i, low, j + 1], [i + 1, low, j + 1], [i + 1, low, j], [i, low, j], a.region[k] === 3 ? [214, 84, 30] : [18, 12, 24], a.region[k] === 3 ? 'glow' : 'plain')
+  }
 
   private plant() {
     const a = this.area
@@ -231,10 +277,8 @@ export class HD2D implements StyleView {
       g.at.push(p)
     }
     for (const g of groups.values()) {
-      const s = plant(g.type, g.region, g.variant), key = `${g.type}/${g.region}/${g.variant}`
-      let mat = this.plants.get(key)
-      if (!mat) this.plants.set(key, (mat = new THREE.MeshLambertMaterial({ map: texture(s.pixels.canvas()), alphaTest: 0.5, side: THREE.DoubleSide })))
-      const m = new THREE.InstancedMesh(this.card, mat, g.at.length)
+      const s = plant(g.type, g.region, g.variant)
+      const m = new THREE.InstancedMesh(this.card, this.leaf(g.type, g.region, g.variant), g.at.length)
       const big = g.type === 'peak' ? 1.05 : 1
       const w = (s.pixels.w / PX) * big, h = (s.pixels.h / PX) * big * 1.15, sink = ((s.pixels.h - s.ay - 1) / PX) * big
       g.at.forEach((p, i) => {
@@ -254,7 +298,7 @@ export class HD2D implements StyleView {
     const sx = Math.cos(a.facing), sy = Math.sin(a.facing)
     const view: View = Math.abs(sx) > Math.abs(sy) * 0.9 ? 'side' : sy > 0 ? 'front' : 'back'
     const left = view === 'side' && sx < 0
-    const step = Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
+    const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
     const key = `${a.look}/${a.region}/${view}/${left}/${step}`
     let m = this.sprites.get(key)
     if (!m) {
@@ -268,40 +312,104 @@ export class HD2D implements StyleView {
     return m
   }
 
+  /** The picture of a plant as a material, which the ambushers' cover shares with the rest of the greenery. */
+  private leaf(type: PropType, region: number, variant: number): THREE.Material {
+    const key = `${type}/${region}/${variant}`
+    let mat = this.plants.get(key)
+    if (!mat) this.plants.set(key, (mat = new THREE.MeshLambertMaterial({ map: texture(plant(type, region, variant).pixels.canvas()), alphaTest: 0.5, side: THREE.DoubleSide })))
+    return mat
+  }
+
+  private stand(o: Actor, hero: boolean): Stand {
+    let f = this.folk.get(o.id)
+    if (f) return f
+    const make = (order: number) => {
+      const m = new THREE.Mesh(this.card, this.blob)
+      m.renderOrder = order
+      this.people.add(m)
+      return m
+    }
+    f = { body: make(hero ? 2 : 0), ghost: hero ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock }
+    f.body.castShadow = true
+    this.people.add(f.blob)
+    this.folk.set(o.id, f)
+    return f
+  }
+
+  private pose(o: Actor, hero: boolean) {
+    const f = this.stand(o, hero), ground = blockHeight(this.area, o.x, o.y) * STEP
+    if (o.mood === 'hidden') {
+      const type = COVER[o.region], s = plant(type, o.region, 0), stir = this.clock - (this.stirs.get(o.id) ?? -9)
+      f.body.material = this.leaf(type, o.region, 0)
+      f.body.scale.set(s.pixels.w / PX, (s.pixels.h / PX) * 1.15, 1)
+      f.body.position.set(o.x, ground - 0.04, o.y)
+      f.body.rotation.z = stir < 0.5 ? Math.sin(stir * 45) * 0.16 * (1 - stir * 2) : 0
+      f.blob.visible = false
+      return
+    }
+    const mat = this.person(o)
+    f.body.material = mat.body
+    // It stretches as it bursts out or leaves the ground, and flattens as it lands or takes a blow.
+    const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
+    const tall = o.stun > 0 ? 0.94 + Math.sin(this.clock * 22) * 0.03 : 1 + Math.max(-0.12, Math.min(0.16, o.vz * 0.02)) + wobble
+    f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
+    f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
+    f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
+    if (f.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.visible = o.mood !== 'fallen' }
+    f.blob.visible = o.z > 0.03
+    f.blob.position.set(o.x, ground + 0.03, o.y)
+    f.blob.scale.setScalar((0.95 - Math.min(0.35, o.z * 0.35)) * o.size)
+  }
+
+  /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
+  react(happenings: readonly Happening[]) {
+    for (const h of happenings) {
+      if (h.kind === 'pop' || h.kind === 'land' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
+      if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
+      if (h.kind === 'pop') this.shake = 0.3
+      if (h.kind === 'hit') this.shake = Math.max(this.shake, 0.14)
+    }
+  }
+
   frame(sim: Sim, dt: number) {
     const me = sim.player, a = this.area
+    this.clock += dt
     const seen = new Set<number>()
     for (const o of [me, ...sim.actors]) {
       if (Math.abs(o.x - me.x) + Math.abs(o.y - me.y) > 50) continue
-      const mat = this.person(o)
-      let f = this.folk.get(o.id)
-      if (!f) {
-        const make = (order: number) => {
-          const m = new THREE.Mesh(this.card, mat.body)
-          m.scale.set(SPRITE_W / PX, (SPRITE_H / PX) * 1.15, 1)
-          m.renderOrder = order
-          this.people.add(m)
-          return m
-        }
-        f = { body: make(o === me ? 2 : 0), ghost: o === me ? make(1) : null }
-        f.body.castShadow = true
-        this.folk.set(o.id, f)
-      }
-      f.body.material = mat.body
-      f.body.position.set(o.x, blockHeight(a, o.x, o.y) * STEP - 0.04, o.y)
-      if (f.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position) }
+      this.pose(o, o === me)
       seen.add(o.id)
     }
-    for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
+    for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
+
+    // The hero leans into a blow.
+    const swung = sim.sinceSwing / 0.2, lean = swung < 1 ? Math.sin(swung * Math.PI) * 0.22 : 0, hero = this.folk.get(me.id)!
+    hero.body.position.x += Math.cos(me.facing) * lean
+    hero.body.position.z += Math.sin(me.facing) * lean
+    hero.ghost!.position.copy(hero.body.position)
+    this.slash.visible = swung < 1
+    if (swung < 1) {
+      const m = this.slash.material as THREE.MeshBasicMaterial
+      m.map = this.arcs[Math.floor(swung * this.arcs.length)]
+      m.opacity = swung < 0.75 ? 1 : 0.6
+      this.slash.position.set(me.x, blockHeight(a, me.x, me.y) * STEP + me.z + 0.6, me.y)
+      this.slash.rotation.y = -me.facing
+    }
 
     const l = LOOKS[this.look]
-    const at = new THREE.Vector3(me.x + me.vx * 0.25, blockHeight(a, me.x, me.y) * STEP + 0.7, me.y + me.vy * 0.25)
+    const at = new THREE.Vector3(me.x + me.vx * 0.25, blockHeight(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
     else this.eye.lerp(at, 1 - Math.exp(-dt * 5))
     this.pitch += (l.pitch - this.pitch) * (1 - Math.exp(-dt * 5))
     const p = (this.pitch * Math.PI) / 180, d = l.far * this.near
     this.camera.position.set(this.eye.x, this.eye.y + Math.sin(p) * d, this.eye.z + Math.cos(p) * d)
     this.camera.lookAt(this.eye)
+    if (this.shake > 0) {
+      this.shake -= dt
+      const s = this.shake * 0.35
+      this.camera.position.x += Math.sin(this.clock * 90) * s
+      this.camera.position.y += Math.cos(this.clock * 77) * s
+    }
     this.camera.updateMatrixWorld()
 
     const m = this.mood.update(a, me.x, me.y, dt)
@@ -327,10 +435,10 @@ export class HD2D implements StyleView {
     this.lens.uniforms.size.value.set(w, h)
   }
 
-  axes() { return { rx: 1, ry: 0, ux: 0, uy: -1 } }
   pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => blockHeight(this.area, x, y) * STEP) }
   project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, blockHeight(this.area, x, y) * STEP + up, y) }
   zoom(by: number) { this.near = Math.max(0.55, Math.min(1.7, this.near * (by > 0 ? 0.88 : 1.13))) }
+  /** Steps through the camera's settings, and names the one now in use. */
   variant() { this.look = (this.look + 1) % LOOKS.length; return LOOKS[this.look].name }
 
   dispose() {
@@ -341,6 +449,25 @@ export class HD2D implements StyleView {
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
   }
+}
+
+function blobTexture(): THREE.Texture {
+  const p = new Pixels(PX, PX)
+  p.ellipse(8, 8, 7.5, 7.5, [16, 10, 28])
+  return texture(p.canvas())
+}
+
+/** One moment of a sword's sweep, seen from above: a crescent to the right of the middle, bright at its leading edge. */
+function slashTexture(n: number): THREE.Texture {
+  const size = 50, p = new Pixels(size, size), from = -1.3, to = -1.3 + (n + 1) * 0.65
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = x + 0.5 - size / 2, v = y + 0.5 - size / 2, d = Math.hypot(u, v), a = Math.atan2(v, u)
+      if (a < from || a > to) continue
+      const t = (a - from) / (to - from), thick = 2.5 + 9 * t * Math.sin(Math.min(1, (a + 1.35) / 2.7) * Math.PI)
+      if (d < 23 && d > 23 - thick) p.set(x, y, d > 20.5 || t > 0.8 ? [255, 255, 255] : d > 18 ? [255, 226, 120] : [255, 168, 64])
+    }
+  return texture(p.outline(0.2).canvas())
 }
 
 /** An upright card standing on its bottom edge, lit as though it faced the sky so both sides look alike. */

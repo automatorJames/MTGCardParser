@@ -1,0 +1,130 @@
+import type { Look } from './sim.ts'
+import { pick, type Rng } from './rng.ts'
+
+// What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
+// new kind of mob, or a new reason for one to be fast or big, is a change to this file alone.
+
+/**
+ * roam: wanders, and gives chase to whoever comes near.
+ * guard: stands at its post and never leaves it; it fights when challenged.
+ * ambush: lies hidden until someone is close, then is too fast to get away from.
+ * flee: carries something worth having, and runs from the player.
+ */
+export type Behavior = 'roam' | 'guard' | 'ambush' | 'flee'
+
+export interface Traits {
+  behavior: Behavior
+  /** How good its deck is and how well it plays it, 1 to 5. */
+  strength: number
+  /** Its starting life total, which is what makes it big or small. */
+  life: number
+  /** How large it is drawn and how much room it takes; 1 is the player's size. */
+  size: number
+  /** Its speed at a run, as a multiple of the player's walk: above 1 it gains on them. */
+  pace: number
+  /** How well it stands up to a blow: 0 is thrown and stunned in full, 1 isn't moved at all. */
+  poise: number
+  /** How near the player must come before it notices them, in tiles. */
+  sight: number
+  /** How many seconds it can run flat out before it tires. */
+  wind: number
+  /** Whether it can leap what the player has to jump over. */
+  jumps: boolean
+}
+
+interface Kind {
+  look: Look
+  name: string
+  /** The slowest and fastest of its kind. */
+  pace: [number, number]
+  life: [number, number]
+  poise: number
+  jumps?: boolean
+}
+
+/** Who roams each land. White, blue, black, red, green. */
+const ROAMERS: Kind[][] = [
+  [
+    { look: 'knight', name: 'Errant Knight', pace: [0.78, 1.0], life: [18, 32], poise: 0.4 },
+    { look: 'cleric', name: 'Sun Cleric', pace: [0.6, 0.85], life: [14, 26], poise: 0.1 },
+  ],
+  [
+    { look: 'merfolk', name: 'Merfolk Raider', pace: [0.82, 1.06], life: [14, 24], poise: 0.15 },
+    { look: 'wizard', name: 'Tide Mage', pace: [0.55, 0.8], life: [10, 22], poise: 0 },
+  ],
+  [
+    { look: 'skeleton', name: 'Bone Duelist', pace: [0.8, 1.04], life: [10, 20], poise: 0 },
+    { look: 'zombie', name: 'Shambler', pace: [0.38, 0.58], life: [20, 40], poise: 0.35 },
+  ],
+  [
+    { look: 'goblin', name: 'Goblin Hothead', pace: [0.95, 1.14], life: [8, 16], poise: 0, jumps: true },
+    { look: 'brute', name: 'Crag Brute', pace: [0.48, 0.76], life: [26, 40], poise: 0.6 },
+  ],
+  [
+    { look: 'elf', name: 'Elvish Ranger', pace: [0.9, 1.1], life: [12, 22], poise: 0.1, jumps: true },
+    { look: 'wolf', name: 'Dire Wolf', pace: [1.02, 1.16], life: [10, 26], poise: 0.15, jumps: true },
+  ],
+]
+
+const AMBUSHERS: { look: Look; name: string }[] = [
+  { look: 'wolf', name: 'Grass Stalker' }, { look: 'merfolk', name: 'Reef Lurker' }, { look: 'skeleton', name: 'Grave Riser' },
+  { look: 'goblin', name: 'Rubble Rat' }, { look: 'wolf', name: 'Thicket Fang' },
+]
+const GUARDS: { look: Look; name: string }[] = [
+  { look: 'knight', name: 'Sunlit Warden' }, { look: 'wizard', name: 'Tidewarden' }, { look: 'skeleton', name: 'Bone Warden' },
+  { look: 'brute', name: 'Cinder Warden' }, { look: 'elf', name: 'Rootwarden' },
+]
+
+const LEAST_LIFE = 8, MOST_LIFE = 40
+export const LEAST_SIZE = 0.75, MOST_SIZE = 1.9
+
+/** A bigger life total is a bigger mob: 20 life stands a little taller than the player. */
+export function sizeOf(life: number): number {
+  const t = Math.max(0, Math.min(1, (life - LEAST_LIFE) / (MOST_LIFE - LEAST_LIFE)))
+  return LEAST_SIZE + t * (MOST_SIZE - LEAST_SIZE)
+}
+
+export type Rolled = Traits & { look: Look; name: string }
+
+const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
+
+/** Makes one mob of a behaviour, at home in a land, about as hard as asked. */
+export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng): Rolled {
+  const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
+    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 6 + r() * 4, jumps: false, ...t, size: sizeOf(t.life) })
+  switch (behavior) {
+    case 'roam': {
+      const k = pick(r, ROAMERS[region])
+      // The strong ones tend to the top of their kind's range of life.
+      const lean = Math.min(1, Math.max(0, r() * 0.7 + (strength - 1) * 0.1))
+      const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
+      return mob({ look: k.look, name: k.name, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps })
+    }
+    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
+    case 'ambush': return mob({ ...AMBUSHERS[region], life: Math.round(between(r, [12, 24])), pace: between(r, [2.1, 2.5]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
+    case 'flee': return mob({ look: 'courier', name: 'Gilded Courier', life: Math.round(between(r, [8, 12])), pace: between(r, [0.98, 1.08]), poise: 0, sight: 7, wind: between(r, [4, 6]) })
+  }
+}
+
+/** What is so at the moment a mob takes a step. Add to this whatever a new rule needs to know. */
+export interface PaceContext {
+  /** How the ground suits running: the player gets the same. */
+  footing: number
+  /** How long it has been at a run, in seconds. */
+  running: number
+  /** Whether it stands on its own colour of land. */
+  onHomeGround: boolean
+}
+
+type PaceRule = (m: Traits, c: PaceContext) => number
+
+/** Everything that bears on how fast a mob runs. Each rule is a factor, and they are multiplied together. */
+export const PACE_RULES: Record<string, PaceRule> = {
+  footing: (_, c) => c.footing,
+  tired: (m, c) => (c.running > m.wind ? 0.7 : 1),
+  homeGround: (_, c) => (c.onHomeGround ? 1 : 0.94),
+}
+
+/** A mob's speed at a run just now, as a multiple of the player's walk. */
+export const runningPace = (m: Traits, c: PaceContext): number =>
+  Object.values(PACE_RULES).reduce((pace, rule) => pace * rule(m, c), m.pace)

@@ -3,7 +3,7 @@ import { rng } from '../world/rng.ts'
 import { hex, lit, mix, Pixels, type RGB } from './pixels.ts'
 import { MOODS } from './palette.ts'
 
-// Upright things that look the same from every side, so the flat and the diorama styles can share them.
+// Upright things that look the same from every side, drawn flat and stood on edge.
 
 export interface Sprite {
   pixels: Pixels

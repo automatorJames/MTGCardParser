@@ -1,51 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLOR_ACCENT } from '../art/palette.ts'
-import { Game, type Hud, STYLES } from '../game.ts'
-import type { StyleId } from '../styles/view.ts'
+import { Game, type Hud } from '../game.ts'
+import type { Encounter } from '../world/sim.ts'
 
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
-const ABOUT: Record<StyleId, { tag: string; text: string }> = {
-  iso2d: { tag: 'Isometric 2D', text: 'Hand-pixelled tiles and sprites on a flat canvas, in the manner of the 16-bit tactics games. The closest to Shandalar.' },
-  iso3d: { tag: 'Isometric 3D', text: 'Low-poly models under a fixed-angle camera that can turn, drawn in outlined pixels. Press V for smoother or chunkier.' },
-  hd2d: { tag: 'HD-2D', text: 'Pixel-art sprites standing in a lit 3D diorama, with shadows, glow and a shallow focus. Press V for other cameras.' },
+const MEETING: Record<Encounter['how'], { text: string; leave: string }> = {
+  caught: { text: 'It has run you down. A duel would begin here.', leave: 'Slip away' },
+  ambush: { text: 'It was lying in wait! A duel would begin here.', leave: 'Slip away' },
+  challenge: { text: 'It stands its ground and waits for your challenge. A duel would begin here.', leave: 'Not yet' },
+  loot: { text: 'Caught! Win the duel that would begin here, and what it carries is yours.', leave: 'Let it go' },
 }
 
 const params = new URLSearchParams(location.search)
-const asked = STYLES.find(s => s.id === params.get('style'))?.id ?? null
 const seed = Number(params.get('seed')) || 7
 const saved = Number(params.get('color') ?? localStorage.getItem('overworld.color') ?? 4)
 
 export function App() {
-  const [style, setStyle] = useState<StyleId | null>(asked)
+  const [playing, setPlaying] = useState(params.has('play'))
   const [color, setColor] = useState(saved >= 0 && saved < 5 ? saved : 4)
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
-  if (style) return <Play style={style} color={color} onStyle={setStyle} />
+  if (playing) return <Play color={color} onLeave={() => setPlaying(false)} />
   return (
     <main className="menu">
       <h1>Overworld</h1>
-      <p className="lede">Three ways to draw the same world. Same map, same walk, same wanderers: only the look changes, and keys 1, 2 and 3 swap it as you go.</p>
-      <div className="colors" role="radiogroup" aria-label="Your colour">
-        <span>Your colour</span>
+      <img className="title" src="/title.jpg" alt="" />
+      <div className="colors" role="radiogroup" aria-label="Your color">
+        <span>Your color</span>
         {COLORS.map((name, i) => (
           <button key={name} role="radio" aria-checked={i === color} style={{ '--c': COLOR_ACCENT[i] } as React.CSSProperties} onClick={() => setColor(i)}>{name}</button>
         ))}
       </div>
-      <div className="cards">
-        {STYLES.map((s, i) => (
-          <button key={s.id} className="card" onClick={() => setStyle(s.id)}>
-            <img src={`/previews/${s.id}.jpg`} alt="" />
-            <span className="tag">{i + 1} · {ABOUT[s.id].tag}</span>
-            <strong>{s.name}</strong>
-            <span>{ABOUT[s.id].text}</span>
-          </button>
-        ))}
-      </div>
-      <p className="keys">Walk with <b>WASD</b>, arrows or a gamepad, or <b>click</b> to go somewhere and <b>hold</b> to steer. <b>E</b> enters a town, the <b>wheel</b> zooms, <b>M</b> opens the map, <b>Esc</b> comes back here.</p>
+      <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
+      <dl className="keys">
+        <dt>Walk</dt><dd>WASD, arrows or left stick; click to go somewhere, hold to steer</dd>
+        <dt>Jump</dt><dd>Space (gamepad A), over logs, walls and gaps</dd>
+        <dt>Strike</dt><dd>F or right-click (gamepad X), to knock mobs back</dd>
+        <dt>Enter, challenge</dt><dd>E (gamepad Y)</dd>
+        <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
+      </dl>
     </main>
   )
 }
 
-function Play({ style, color, onStyle }: { style: StyleId; color: number; onStyle: (s: StyleId | null) => void }) {
+function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -55,7 +52,7 @@ function Play({ style, color, onStyle }: { style: StyleId; color: number; onStyl
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
 
   useEffect(() => {
-    const g = new Game(host.current!, style, color, seed)
+    const g = new Game(host.current!, color, seed)
     game.current = g
     ;(window as unknown as { game: Game }).game = g
     g.map = map.current
@@ -63,17 +60,14 @@ function Play({ style, color, onStyle }: { style: StyleId; color: number; onStyl
     let n = 0
     g.onSay = text => setSaid({ text, n: ++n })
     g.onKey = code => {
-      const s = STYLES.find(o => o.key === code)
-      if (s) onStyle(s.id)
-      else if (code === 'KeyM') setLarge(v => !v)
+      if (code === 'KeyM') setLarge(v => !v)
       else if (code === 'KeyH') setHelp(v => !v)
-      else if (code === 'Escape') onStyle(null)
+      else if (code === 'Escape') onLeave()
     }
     return () => { g.dispose(); game.current = null }
-    // The walk lasts as long as this screen; a change of style is handed to it below.
+    // The walk lasts as long as this screen does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => game.current?.setStyle(style), [style])
   useEffect(() => { if (game.current) game.current.largeMap = large }, [large])
   useEffect(() => {
     if (!said) return
@@ -81,30 +75,30 @@ function Play({ style, color, onStyle }: { style: StyleId; color: number; onStyl
     return () => clearTimeout(t)
   }, [said])
 
-  const foe = hud?.encounter?.foe
+  const met = hud?.encounter, foe = met?.foe
   return (
     <div className="play">
       <div ref={host} className="host" />
       {hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}
-      <nav className="styles">
-        {STYLES.map((s, i) => <button key={s.id} aria-pressed={s.id === style} onClick={e => { e.currentTarget.blur(); onStyle(s.id) }}><kbd>{i + 1}</kbd>{s.name}</button>)}
-        <button onClick={() => onStyle(null)}><kbd>Esc</kbd>Menu</button>
+      <nav className="bar">
+        <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
       <canvas ref={map} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
       {help && (
         <div className="help">
-          <b>WASD</b> or <b>click</b> walk · <b>E</b> enter · <b>wheel</b> zoom · <b>M</b> map · <b>V</b> change look{style === 'iso3d' && <> · <b>Q</b> <b>R</b> turn</>} · <b>H</b> hide this
+          <b>WASD</b> or <b>click</b> walk · <b>Space</b> jump · <b>F</b> or <b>right-click</b> strike · <b>E</b> enter · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
       {hud?.prompt && !foe && <button className="prompt" onClick={e => { e.currentTarget.blur(); game.current?.sim.enter() }}><kbd>E</kbd>{hud.prompt}</button>}
       {said && <div className="said" key={said.n}>{said.text}</div>}
-      {foe && (
+      {met && foe?.traits && (
         <div className="meet" role="dialog" aria-label="Encounter">
           <h2>{foe.name}</h2>
-          <p className="pips" aria-label={`Strength ${foe.strength} of 5`}>{'\u25c6'.repeat(foe.strength)}{'\u25c7'.repeat(5 - foe.strength)}</p>
-          <p>It bars your way. A duel would begin here.</p>
-          <button autoFocus onClick={() => game.current?.sim.dismiss()}>Slip away</button>
+          <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
+          <p className="life">{foe.traits.life} life</p>
+          <p>{MEETING[met.how].text}</p>
+          <button onClick={() => game.current?.sim.dismiss()}><kbd>E</kbd>{MEETING[met.how].leave}</button>
         </div>
       )}
     </div>

@@ -7,6 +7,12 @@ export const White = 0, Blue = 1, Black = 2, Red = 3, Green = 4
 
 export const Ground = { Natural: 0, Road: 1, Bridge: 2, Sand: 3 } as const
 
+/**
+ * What has to be jumped: a log, wall or fence lying east to west or north to south, low enough to stand on, or a hole in
+ * the ground or a bridge, which can only be cleared.
+ */
+export const Hurdle = { None: 0, AlongX: 1, AlongY: 2, Pit: 3 } as const
+
 export type PropType =
   | 'oak' | 'pine' | 'dead' | 'palm' | 'rock' | 'peak' | 'bush'
   | 'wheat' | 'flowers' | 'reeds' | 'mushroom' | 'grave' | 'tuft'
@@ -32,7 +38,7 @@ export interface House {
   floors: number
 }
 
-export type SiteKind = 'town' | 'keep' | 'dungeon' | 'door' | 'exit'
+export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'door' | 'exit'
 
 export interface Site {
   id: number
@@ -59,6 +65,8 @@ export interface Area {
   level: Uint8Array
   ground: Uint8Array
   blocked: Uint8Array
+  /** A Hurdle value for each tile. */
+  hurdle: Uint8Array
   props: Prop[]
   houses: House[]
   sites: Site[]
@@ -94,17 +102,4 @@ export function blockHeight(a: Area, x: number, y: number): number {
   const u = step(fx - i, 0.35, 0.65), v = step(fy - j, 0.35, 0.65)
   const p = floorAt(a, i, j), q = floorAt(a, i + 1, j), r = floorAt(a, i, j + 1), s = floorAt(a, i + 1, j + 1)
   return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v
-}
-
-/** The height of the corner where four tiles meet, for sloped terrain. */
-export const cornerHeight = (a: Area, i: number, j: number): number =>
-  (levelAt(a, i - 1, j - 1) + levelAt(a, i, j - 1) + levelAt(a, i - 1, j) + levelAt(a, i, j)) / 4
-
-/** Height underfoot on sloped terrain, in levels. */
-export function slopeHeight(a: Area, x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j
-  const p = cornerHeight(a, i, j), q = cornerHeight(a, i + 1, j)
-  const r = cornerHeight(a, i, j + 1), s = cornerHeight(a, i + 1, j + 1)
-  const h = p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v
-  return inside(a, i, j) && a.ground[j * a.w + i] === Ground.Bridge ? Math.max(1, h) : h
 }

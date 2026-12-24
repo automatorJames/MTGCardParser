@@ -4,10 +4,12 @@ export class Input {
   private readonly stop = new AbortController()
   private held = false
   private since = 0
-  private padWas = false
+  private padWas = [false, false, false]
   pointer = { x: 0, y: 0 }
   onKey: (code: string) => void = () => {}
   onClick: (x: number, y: number) => void = () => {}
+  /** The right button: a blow aimed at a point of the screen. */
+  onStrike: (x: number, y: number) => void = () => {}
   onWheel: (by: number) => void = () => {}
 
   constructor(on: HTMLElement) {
@@ -20,6 +22,7 @@ export class Input {
     addEventListener('keyup', e => this.down.delete(e.code), { signal })
     addEventListener('blur', () => { this.down.clear(); this.held = false }, { signal })
     on.addEventListener('pointerdown', e => {
+      if (e.button === 2) this.onStrike(e.offsetX, e.offsetY)
       if (e.button !== 0) return
       this.pointer = { x: e.offsetX, y: e.offsetY }
       this.held = true
@@ -47,9 +50,12 @@ export class Input {
     if (pad) {
       const px = pad.axes[0] ?? 0, py = -(pad.axes[1] ?? 0)
       if (Math.hypot(px, py) > 0.2) { x = px; y = py }
-      const press = !!pad.buttons[0]?.pressed
-      if (press && !this.padWas) this.onKey('KeyE')
-      this.padWas = press
+      // A jumps, X strikes, Y enters.
+      ;[[0, 'Space'], [2, 'KeyF'], [3, 'KeyE']].forEach(([button, code], i) => {
+        const press = !!pad.buttons[button as number]?.pressed
+        if (press && !this.padWas[i]) this.onKey(code as string)
+        this.padWas[i] = press
+      })
     }
     const l = Math.hypot(x, y)
     return l > 1 ? { x: x / l, y: y / l } : { x, y }

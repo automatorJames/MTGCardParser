@@ -7,7 +7,7 @@ export type View = 'front' | 'back' | 'side'
 export const SPRITE_W = 20
 export const SPRITE_H = 27
 
-export interface Build {
+interface Build {
   skin: RGB
   hair: RGB
   body: RGB
@@ -35,6 +35,7 @@ const BUILDS: Record<Exclude<Look, 'wolf' | 'hero'>, Build> = {
   goblin: b('#7fae4a', '#7fae4a', '#a34a2c', '#e0a040', '#5a3a2c', 'ears', { hold: 'club', short: 5 }),
   brute: b('#b0643f', '#3a2320', '#6b4030', '#d9a05a', '#4a2f28', 'bald', { hold: 'club', wide: 2 }),
   elf: b('#e9c49a', '#d8b45a', '#3f7d45', '#c9d98a', '#5a4a30', 'ears', { hold: 'bow', cape: hex('#2f5f38') }),
+  courier: b('#e3b58c', '#d9a83a', '#e2b33c', '#fff3b0', '#8a5f2e', 'hood', { cape: hex('#f0c84a') }),
   villager: b('#dca77f', '#6a4630', '#9a6f48', '#d8c79a', '#5b5148', 'hair'),
 }
 
@@ -45,8 +46,6 @@ const HEROES: Build[] = [
   b('#c98a5e', '#c2401f', '#b8391f', '#ffb347', '#4f2f28', 'hair', { cape: hex('#7f2016'), hold: 'sword' }),
   b('#a9714a', '#4a2f1c', '#3f8a40', '#d9e08a', '#5d4527', 'hood', { cape: hex('#2a5c30'), hold: 'bow' }),
 ]
-
-export const buildOf = (look: Look, region: number): Build => (look === 'hero' ? HEROES[region] : BUILDS[look === 'wolf' ? 'villager' : look])
 
 /** Paints one frame. The walk has four steps: stand, left, stand, right. The side view faces right. */
 export function paintCharacter(look: Look, region: number, view: View, step: number, turn = 0): Pixels {

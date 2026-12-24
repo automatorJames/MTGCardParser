@@ -1,12 +1,9 @@
 import * as THREE from 'three'
-import type { PropType } from '../world/area.ts'
-import type { Look } from '../world/sim.ts'
 import { rng } from '../world/rng.ts'
-import { buildOf } from './characters.ts'
-import { BUILD, MOODS } from './palette.ts'
-import { hex, lit, mix, type RGB } from './pixels.ts'
+import { BUILD } from './palette.ts'
+import { hex, lit, type RGB } from './pixels.ts'
 
-// Low-poly models built from flat-coloured faces. x is east, z is south, y is up, and a tile is one unit.
+// Buildings and other solid things, made of flat-coloured faces. x is east, z is south, y is up, and a tile is one unit.
 
 export type Skin = 'plain' | 'brick' | 'roof' | 'glow'
 type V3 = [number, number, number]
@@ -92,16 +89,9 @@ export class Model {
     this.tri([X, y, z], [x, y, z], tip, c, 'roof'); this.tri([x, y, z], [x, y, Z], tip, c, 'roof')
   }
 
-  /** One geometry per skin; or, `flat`, everything that isn't glowing as one. */
-  build(flat = false): { skin: Skin; geometry: THREE.BufferGeometry }[] {
-    const made = new Map<Skin, { pos: number[]; nor: number[]; col: number[]; uv: number[] }>()
-    for (const [skin, p] of this.parts) {
-      const key = flat && skin !== 'glow' ? 'plain' : skin
-      const m = made.get(key)
-      if (!m) made.set(key, { pos: [...p.pos], nor: [...p.nor], col: [...p.col], uv: [...p.uv] })
-      else for (const k of ['pos', 'nor', 'col', 'uv'] as const) for (const n of p[k]) m[k].push(n)
-    }
-    return [...made].map(([skin, p]) => {
+  /** One geometry per skin. */
+  build(): { skin: Skin; geometry: THREE.BufferGeometry }[] {
+    return [...this.parts].map(([skin, p]) => {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3))
       g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3))
@@ -113,104 +103,6 @@ export class Model {
 }
 
 const DARK = hex('#2a1f30')
-
-/** Things that grow or stand, for the low-poly style. The origin is the ground beneath the middle. */
-export function propModel(type: PropType, region: number, variant: number): Model {
-  const m = new Model(), mood = MOODS[region], r = rng(variant * 91 + region * 13 + type.length * 7 + type.charCodeAt(0))
-  const bark = hex(region === 2 ? '#4f4250' : '#7a5636')
-  switch (type) {
-    case 'oak': {
-      const leaf = region === 0 ? mix(mood.leaf, hex(['#a8bd4e', '#d0a53a', '#86a848'][variant]), 0.65) : lit(mood.leaf, 0.95 + variant * 0.12)
-      m.tube([0, 0, 0], [0.03, 0.75, 0], 0.13, 0.09, 5, bark)
-      m.blob(0, 1.25, 0, 0.62, 0.56, 0.62, leaf, r); m.blob(0.38, 1, 0.18, 0.4, 0.34, 0.4, lit(leaf, 0.92), r); m.blob(-0.36, 1.02, -0.12, 0.42, 0.36, 0.42, lit(leaf, 1.06), r)
-      break
-    }
-    case 'pine': {
-      const leaf = lit(mood.leaf, 0.78 + variant * 0.12)
-      m.tube([0, 0, 0], [0, 0.4, 0], 0.11, 0.09, 5, bark)
-      for (let i = 0; i < 4; i++) m.tube([0, 0.32 + i * 0.42, 0], [0, 1.02 + i * 0.44, 0], 0.62 - i * 0.12, 0, 7, lit(leaf, 0.9 + i * 0.08), undefined, i * 0.5)
-      break
-    }
-    case 'dead': {
-      const wood = region === 2 ? hex('#6b5d70') : hex('#7a5644')
-      m.tube([0, 0, 0], [0.06, 0.95, 0.03], 0.13, 0.06, 5, wood)
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.35 + variant, y = 0.55 + i * 0.12, l = 0.5 - i * 0.04
-        const e: V3 = [Math.cos(a) * l, y + 0.42, Math.sin(a) * l]
-        m.tube([0.03, y, 0.02], e, 0.05, 0.03, 4, wood)
-        m.tube(e, [e[0] + Math.cos(a + 0.8) * 0.25, e[1] + 0.25, e[2] + Math.sin(a + 0.8) * 0.25], 0.03, 0, 3, wood)
-      }
-      break
-    }
-    case 'palm': {
-      let at: V3 = [0, 0, 0]
-      for (let i = 0; i < 4; i++) { const to: V3 = [at[0] + 0.05 * i, at[1] + 0.4, at[2] + 0.02]; m.tube(at, to, 0.1 - i * 0.012, 0.085 - i * 0.012, 5, lit(hex('#a88454'), i % 2 ? 1 : 0.88)); at = to }
-      const leaf = hex('#4fb06a')
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * 6.283 + variant, c = Math.cos(a), s = Math.sin(a), w = 0.13
-        const p = (d: number, y: number, k: number): V3 => [at[0] + c * d - s * k, at[1] + y, at[2] + s * d + c * k]
-        const f = lit(leaf, 0.85 + (i % 3) * 0.14)
-        for (const flip of [1, -1]) {
-          const o = (d: number, y: number, k: number) => p(d, y, k * flip)
-          m.quad(o(0, 0, -w * 0.4), o(0, 0, w * 0.4), o(0.42, 0.14, w), o(0.42, 0.14, -w), f)
-          m.tri(o(0.42, 0.14, -w), o(0.42, 0.14, w), o(0.88, -0.2, 0), f)
-        }
-      }
-      break
-    }
-    case 'rock': {
-      const stone = region === 3 ? hex('#a5604a') : region === 1 ? hex('#95a3ab') : hex('#98948d')
-      m.blob(0, 0.18, 0, 0.42, 0.34 + variant * 0.08, 0.36, stone, r, 0.3)
-      if (variant) m.blob(0.32, 0.08, 0.2, 0.2, 0.18, 0.2, lit(stone, 0.9), r, 0.3)
-      break
-    }
-    case 'peak': {
-      const stone = hex('#9a5644'), cap = hex('#ffdcb8'), h = 1.9 + variant * 0.35, n = 7
-      const ring = (rad: number, y: number, tw: number): V3[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283 + tw, k = rad * (0.82 + r() * 0.36); return [Math.cos(a) * k, y + (r() - 0.5) * 0.14, Math.sin(a) * k] as V3 })
-      const a = ring(0.82, -0.2, 0), b = ring(0.5, h * 0.45, 0.2), c = ring(0.2, h * 0.8, 0.1), tip: V3 = [0.04, h, 0]
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n
-        m.quad(a[j], a[i], b[i], b[j], lit(stone, 0.9 + r() * 0.2)); m.quad(b[j], b[i], c[i], c[j], lit(stone, 0.98 + r() * 0.2)); m.tri(c[j], c[i], tip, cap)
-      }
-      break
-    }
-    case 'bush': m.blob(0, 0.2, 0, 0.34, 0.27, 0.32, mood.leaf, r); m.blob(0.2, 0.14, 0.14, 0.2, 0.18, 0.2, lit(mood.leaf, 1.1), r); break
-    case 'wheat':
-      for (let i = 0; i < 9; i++) {
-        const x = ((i % 3) - 1) * 0.28 + (r() - 0.5) * 0.12, z = (Math.floor(i / 3) - 1) * 0.28 + (r() - 0.5) * 0.12, h = 0.36 + r() * 0.16
-        m.tube([x, 0, z], [x + 0.03, h, z], 0.045, 0.03, 3, hex('#c9a040')); m.tube([x + 0.03, h, z], [x + 0.06, h + 0.2, z], 0.065, 0, 4, hex('#f2d066'))
-      }
-      break
-    case 'flowers': {
-      const petals = [['#ffffff', '#ffe066', '#ffb3c7'], ['#ff9fc0', '#ffffff', '#ffd166'], ['#9a7fd0', '#7fd0a0', '#c0c0d0'], ['#ffb347', '#ff704d', '#ffe066'], ['#ffffff', '#c79bff', '#ffd166']][region]
-      for (let i = 0; i < 5; i++) { const x = (r() - 0.5) * 0.7, z = (r() - 0.5) * 0.7, h = 0.12 + r() * 0.1; m.tube([x, 0, z], [x, h, z], 0.02, 0.02, 3, mood.leaf); m.tube([x, h, z], [x, h + 0.07, z], 0.09, 0.03, 5, hex(petals[variant])) }
-      break
-    }
-    case 'reeds': case 'tuft': {
-      const leaf = type === 'reeds' ? mix(mood.leaf, hex('#8a9a5a'), 0.4) : lit(mood.ground[1], 0.85), tall = type === 'reeds' ? 0.55 : 0.24
-      for (let i = 0; i < 6; i++) { const a = i * 1.05, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16; m.tube([x, 0, z], [x * 1.9, tall * (0.6 + r() * 0.5), z * 1.9], 0.045, 0, 3, lit(leaf, 0.85 + r() * 0.35)) }
-      break
-    }
-    case 'mushroom': for (const [x, z, s] of [[0, 0, 1], [0.24, 0.12, 0.6], [-0.18, 0.18, 0.5]]) { m.tube([x, 0, z], [x, 0.2 * s, z], 0.055 * s, 0.045 * s, 5, hex('#efe6d0')); m.tube([x, 0.18 * s, z], [x, 0.36 * s, z], 0.19 * s, 0.03, 6, hex(region === 2 ? '#7fd06a' : '#d8443a')) } break
-    case 'grave': m.box(-0.2, 0, -0.07, 0.4, 0.5, 0.14, hex('#85818d')); m.box(-0.14, 0.5, -0.07, 0.28, 0.08, 0.14, hex('#85818d')); m.box(-0.26, 0, -0.12, 0.52, 0.07, 0.4, hex('#5d5865')); break
-    case 'well': {
-      const stone = hex('#a5a096')
-      m.tube([0, 0, 0], [0, 0.5, 0], 0.56, 0.52, 8, stone, 'brick'); m.tube([0, 0.5, 0], [0, 0.51, 0], 0.4, 0.4, 8, hex('#2f6f9c'))
-      m.box(-0.52, 0.4, -0.05, 0.08, 1, 0.1, bark); m.box(0.44, 0.4, -0.05, 0.08, 1, 0.1, bark); m.gable(-0.6, 1.35, -0.42, 1.2, 0.84, 0.42, hex('#b85a44'), bark)
-      break
-    }
-    case 'stall': {
-      const cloth = [hex('#d8443a'), hex('#3a7fc0'), hex('#4f9f4a')][variant]
-      m.box(-0.75, 0, -0.1, 1.5, 0.5, 0.5, bark)
-      for (const x of [-0.72, 0.64]) for (const z of [-0.45, 0.42]) m.box(x, 0, z, 0.07, 1.2, 0.07, bark)
-      for (let i = 0; i < 6; i++) { const x = -0.84 + i * 0.28, c = i % 2 ? cloth : hex('#f3ead0'); m.quad([x, 1.1, 0.62], [x + 0.28, 1.1, 0.62], [x + 0.28, 1.45, -0.55], [x, 1.45, -0.55], c) }
-      for (let i = 0; i < 5; i++) m.box(-0.6 + i * 0.26, 0.5, 0.05, 0.16, 0.12, 0.16, hex(['#ffd166', '#e85a4f', '#8fd06a'][i % 3]))
-      break
-    }
-    case 'lamp': m.box(-0.04, 0, -0.04, 0.08, 1.35, 0.08, hex('#3f3a45')); m.box(-0.13, 1.35, -0.13, 0.26, 0.28, 0.26, hex('#ffe08a'), 'glow'); m.box(-0.17, 1.63, -0.17, 0.34, 0.05, 0.34, hex('#3f3a45')); break
-  }
-  return m
-}
 
 /** Windows and doors are thin boxes proud of the wall. */
 const opening = (m: Model, x: number, y: number, z: number, w: number, h: number, c: RGB, glow = true, east = false) =>
@@ -279,57 +171,38 @@ export function houseModel(region: number, w: number, d: number, floors: number,
   return m
 }
 
-export interface FigureParts { body: Model; limbs: { model: Model; x: number; y: number; z: number; swing: number }[] }
+/** Nine standing stones about a paved ring, with a gap to the south. */
+export function shrineModel(region: number): Model {
+  const m = new Model(), c = BUILD[region], r = rng(region + 40)
+  m.tube([0, 0, 0], [0, 0.05, 0], 1.25, 1.2, 12, lit(c.stone, 1.05), 'brick')
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (0.72 + (i / 8) * 1.56), x = Math.cos(a) * 1.45, z = Math.sin(a) * 1.45, h = 0.75 + r() * 0.6
+    m.box(x - 0.15, 0, z - 0.12, 0.3, h, 0.24, lit(c.stone, 0.8 + r() * 0.2), 'brick')
+    m.box(x - 0.05, h * 0.55, z + 0.11, 0.1, 0.14, 0.03, c.glow, 'glow')
+  }
+  return m
+}
 
-/** A person or beast of blocks, facing +x, its limbs apart so they can swing. */
-export function figureModel(look: Look, region: number): FigureParts {
-  const body = new Model(), limbs: FigureParts['limbs'] = []
-  const limb = (x: number, y: number, z: number, swing: number, w: number, len: number, d: number, c: RGB, tip: RGB) => {
-    const model = new Model()
-    model.box(-w / 2, -len, -d / 2, w, len, d, c); model.box(-w / 2 - 0.005, -len - 0.005, -d / 2 - 0.005, w + 0.03, 0.09, d + 0.01, tip)
-    limbs.push({ model, x, y, z, swing })
-    return model
+/** One tile of something low lying across the way, in the manner of the land. It runs east to west, or north to south. */
+export function addHurdle(m: Model, region: number, i: number, y: number, j: number, alongX: boolean, v: number) {
+  const box = (along: number, up: number, across: number, w: number, h: number, d: number, c: RGB, skin?: Skin) =>
+    alongX ? m.box(i + along, y + up, j + across, w, h, d, c, skin) : m.box(i + across, y + up, j + along, d, h, w, c, skin)
+  const c = BUILD[region]
+  if (region === 0) {
+    // A dry stone wall.
+    box(0, 0, 0.32, 1, 0.34, 0.36, c.stone, 'brick')
+    for (let n = 0; n < 3; n++) box(n / 3 + 0.01, 0.34, 0.3, 0.31, 0.08 + ((v * 7 + n) % 1) * 0.05, 0.4, lit(c.stone, 0.9 + ((v * 5 + n * 0.3) % 1) * 0.2))
+  } else if (region === 2) {
+    // A leaning fence.
+    for (let n = 0; n < 4; n++) box(n / 4 + 0.05, 0, 0.4, 0.14, 0.4 + ((v * 9 + n * 0.37) % 1) * 0.16, 0.2, hex('#a99cb3'))
+    box(0, 0.2, 0.38, 1, 0.1, 0.24, hex('#8a7d95'))
+  } else {
+    // A fallen trunk.
+    const bark = hex(region === 1 ? '#c2ab88' : '#7d5a38'), end = lit(bark, 1.3)
+    const p = (along: number): [number, number, number] => (alongX ? [i + along, y + 0.2, j + 0.5] : [i + 0.5, y + 0.2, j + along])
+    m.tube(p(0), p(1), 0.23, 0.23, 7, lit(bark, 0.92 + v * 0.16))
+    m.tube(p(0.99), p(1.005), 0.235, 0.2, 7, end)
+    m.tube(p(0.01), p(-0.005), 0.235, 0.2, 7, end)
+    if (v > 0.6) box(0.4, 0.36, 0.4, 0.2, 0.1, 0.16, hex('#5f9a48'))
   }
-  if (look === 'wolf') {
-    const fur = hex('#7a7680'), dark = hex('#55525c'), eye = hex('#ffd54a')
-    body.box(-0.45, 0.34, -0.16, 0.85, 0.34, 0.32, fur); body.box(-0.42, 0.64, -0.12, 0.7, 0.07, 0.24, dark)
-    body.box(0.3, 0.5, -0.17, 0.34, 0.34, 0.34, fur); body.box(0.62, 0.52, -0.09, 0.2, 0.15, 0.18, hex('#a9a4a8'))
-    for (const z of [-0.15, 0.06]) { body.box(0.34, 0.84, z, 0.1, 0.13, 0.09, dark); body.box(0.62, 0.7, z + (z < 0 ? 0.02 : 0), 0.03, 0.05, 0.06, eye, 'glow') }
-    body.tube([-0.42, 0.6, 0], [-0.8, 0.48, 0], 0.08, 0.02, 4, dark)
-    for (const [x, z, s] of [[-0.32, -0.1, 1], [-0.32, 0.1, -1], [0.28, -0.1, -1], [0.28, 0.1, 1]]) limb(x, 0.38, z, s, 0.11, 0.38, 0.1, fur, dark)
-    return { body, limbs }
-  }
-  const c = buildOf(look, region), low = c.short ? 0.12 : 0, w = 0.2 + (c.wide ?? 0) * 0.05
-  const hip = 0.42 - low, neck = 0.86 - low
-  body.box(-0.13, hip - 0.04, -w, 0.26, neck - hip + 0.04, w * 2, c.body); body.box(-0.14, hip, -w - 0.01, 0.28, 0.06, w * 2 + 0.02, c.trim)
-  if (c.robe) body.box(-0.17, 0.05, -w - 0.03, 0.34, hip, w * 2 + 0.06, c.body)
-  if (c.cape) body.quad([-0.2, 0.16, w + 0.04], [-0.2, 0.16, -w - 0.04], [-0.14, neck, -w], [-0.14, neck, w], c.cape)
-  if (c.cape) body.quad([-0.2, 0.16, -w - 0.04], [-0.2, 0.16, w + 0.04], [-0.135, neck, w], [-0.135, neck, -w], lit(c.cape, 0.8))
-  const hy = neck + 0.01, hs = 0.42
-  body.box(-0.2, hy, -hs / 2, 0.4, hs, hs, c.skin)
-  const eye = look === 'zombie' || look === 'goblin' ? hex('#ffe066') : DARK, big = c.head === 'skull' ? 0.1 : 0.06
-  for (const z of [-0.12, 0.12 - big]) body.box(0.2, hy + 0.13, z, 0.015, 0.11, big, eye)
-  const cap = (h: number, k: RGB, brow = 0) => { body.box(-0.22, hy + hs - h, -hs / 2 - 0.015, 0.425 + brow * 0.4, h + 0.04, hs + 0.03, k); body.box(-0.225, hy + 0.04, -hs / 2 - 0.015, 0.2, hs - 0.06, hs + 0.03, k) }
-  switch (c.head) {
-    case 'hair': cap(0.1, c.hair, 0.02); break
-    case 'helm': cap(0.18, c.hair, 0.04); body.box(-0.2, hy + hs + 0.03, -0.03, 0.4, 0.14, 0.06, c.trim); break
-    case 'hood': cap(0.12, c.cape ?? c.body, 0.05); for (const z of [-hs / 2 - 0.03, hs / 2 - 0.02]) body.box(-0.2, hy, z, 0.36, hs, 0.05, c.cape ?? c.body); break
-    case 'hat': body.tube([0, hy + hs - 0.02, 0], [0, hy + hs + 0.03, 0], 0.4, 0.38, 8, c.trim); body.tube([0, hy + hs, 0], [-0.12, hy + hs + 0.55, 0], 0.26, 0, 7, c.hair); break
-    case 'fin': cap(0.06, c.hair); body.box(-0.24, hy + 0.2, -0.03, 0.42, 0.42, 0.06, c.trim); break
-    case 'ears': if (!c.short) cap(0.1, c.hair, 0.02); for (const s of [-1, 1]) body.tube([0, hy + 0.2, s * hs / 2], [-0.1, hy + 0.32, s * (hs / 2 + 0.26)], 0.07, 0, 4, c.skin); break
-    case 'bald': if (look !== 'zombie') body.box(-0.1, hy + hs, -0.06, 0.2, 0.08, 0.12, c.hair); break
-  }
-  if (!c.robe) for (const s of [-1, 1]) limb(0, hip, s * 0.1, s, 0.17, hip, 0.16, c.legs, lit(c.legs, 0.65))
-  const off = limb(0, neck - 0.03, -w - 0.06, 0.9, 0.12, 0.36, 0.11, lit(c.body, 0.92), c.skin)
-  const hand = limb(0, neck - 0.03, w + 0.06, -0.9, 0.12, 0.36, 0.11, lit(c.body, 0.92), c.skin)
-  void off
-  const steel = hex('#e4eaf2'), wood = hex('#8a5f38')
-  switch (c.hold) {
-    case 'sword': hand.box(0.04, -0.36, -0.02, 0.08, 0.05, 0.05, wood); hand.box(0.12, -0.42, -0.02, 0.04, 0.17, 0.05, c.trim); hand.box(0.16, -0.36, -0.015, 0.5, 0.06, 0.03, steel); break
-    case 'staff': hand.box(0.06, -0.75, -0.02, 0.05, 1.2, 0.05, wood); hand.box(0.02, 0.42, -0.06, 0.13, 0.13, 0.13, c.trim, 'glow'); break
-    case 'trident': hand.box(0.06, -0.75, -0.02, 0.05, 1.2, 0.05, wood); for (const z of [-0.12, -0.02, 0.08]) hand.box(0.07, 0.42, z, 0.03, 0.22, 0.03, steel); hand.box(0.07, 0.42, -0.12, 0.03, 0.04, 0.23, steel); break
-    case 'club': hand.tube([0.06, -0.34, 0], [0.5, -0.12, 0], 0.03, 0.1, 5, wood); break
-    case 'bow': hand.tube([0.1, -0.75, 0], [0.2, -0.36, 0], 0.02, 0.03, 4, wood); hand.tube([0.2, -0.36, 0], [0.1, 0.03, 0], 0.03, 0.02, 4, wood); break
-  }
-  return { body, limbs }
 }

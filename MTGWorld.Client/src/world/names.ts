@@ -18,6 +18,9 @@ export const KEEPS = ['The Dawn Citadel', 'The Tidal Spire', 'The Bone Keep', 'T
 const DUNGEONS = ['Sunken Vault', 'Whispering Crypt', 'Shattered Mine', 'Drowned Archive', 'Hollow Barrow',
   'Moonless Stair', 'Gilded Tomb', 'Weeping Cave', 'Silent Foundry', 'Tangled Pit']
 
+const SHRINES = ['The Standing Stones', 'The Oathring', 'The Moonwell Circle', 'The Old Judges', 'The Duelists\u2019 Ring', 'The Silent Nine', 'The Sundered Ring']
+export const shrineName = (n: number) => SHRINES[n % SHRINES.length]
+
 export function townName(r: Rng, region: number, used: Set<string>): string {
   for (;;) {
     const name = pick(r, FIRST[region]) + pick(r, LAST[region])

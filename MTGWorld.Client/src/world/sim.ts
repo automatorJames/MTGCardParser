@@ -1,56 +1,77 @@
-import { type Area, Black, Ground, REGIONS, type Site, tileAt } from './area.ts'
+import { type Area, Black, Ground, Hurdle, REGIONS, type Site, tileAt } from './area.ts'
+import { type Behavior, rollMob, runningPace, type Traits } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import { findPath, type Point } from './path.ts'
-import { pick, rng } from './rng.ts'
+import { rng } from './rng.ts'
 import { makeTown } from './town.ts'
 
-// Everything that lives and moves, with no idea of how it is drawn. The three styles all run this same simulation.
+// Everything that lives and moves, with no idea of how it is drawn.
 
-export const LOOKS = ['knight', 'cleric', 'merfolk', 'wizard', 'skeleton', 'zombie', 'goblin', 'brute', 'elf', 'wolf', 'villager', 'hero'] as const
-export type Look = (typeof LOOKS)[number]
+export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'courier' | 'villager' | 'hero'
+
+/** idle: about its own business. dazed: left behind after a meeting. fallen: down a hole, about to be set back. */
+export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'dazed' | 'hidden' | 'fallen'
 
 export interface Actor {
   id: number
   look: Look
   region: number
   name: string
-  /** How hard it would be to beat, 1 to 5. */
-  strength: number
+  /** What sort of mob it is; the player and villagers have none. */
+  traits: Traits | null
+  size: number
   x: number
   y: number
+  /** Height above the ground, in tiles. */
+  z: number
   vx: number
   vy: number
+  vz: number
+  /** A shove, which dies away by itself. */
+  kx: number
+  ky: number
   /** Where it faces, in the world, as an angle. */
   facing: number
   /** Distance walked, which drives the legs. */
   stride: number
-  speed: number
-  mood: 'wander' | 'chase' | 'home' | 'dazed'
+  mood: Mood
   timer: number
+  /** Seconds left of being stunned, and of not being stunned again. */
+  stun: number
+  numb: number
+  running: number
+  /** Which way it last went round something: it keeps to that side rather than dithering. */
+  side: number
   hx: number
   hy: number
   tx: number
   ty: number
+  /** The last sound ground it stood on. */
+  safeX: number
+  safeY: number
 }
 
-export interface Encounter { foe: Actor }
+export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot' }
 
-const FOES: { look: Look; name: string }[][] = [
-  [{ look: 'knight', name: 'Errant Knight' }, { look: 'cleric', name: 'Sun Cleric' }],
-  [{ look: 'merfolk', name: 'Merfolk Raider' }, { look: 'wizard', name: 'Tide Mage' }],
-  [{ look: 'skeleton', name: 'Bone Duelist' }, { look: 'zombie', name: 'Shambler' }],
-  [{ look: 'goblin', name: 'Goblin Hothead' }, { look: 'brute', name: 'Crag Brute' }],
-  [{ look: 'elf', name: 'Elvish Ranger' }, { look: 'wolf', name: 'Dire Wolf' }],
-]
+/** Something that happened in a moment, for whoever draws the world to make a show of. */
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle'; x: number; y: number; region: number; actor: Actor }
 
-const RADIUS = 0.24
-const WALK = 4.4
+export const WALK = 4.4
+const GRAVITY = 21.7
+const LEAP = 6.1
+/** How high one must be to clear a low obstacle, and how high its top is to stand on. */
+const CLEARS = 0.2
+export const LEDGE = 0.4
+const REACH = 1.15
+const SWING_EVERY = 0.42
 
 export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
   x: number
   y: number
 }
+
+const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 export class Sim {
   readonly world: Area
@@ -59,18 +80,26 @@ export class Sim {
   readonly color: number
   actors: Actor[] = []
   path: Point[] = []
-  /** The site the player stands before, if any. */
+  /** The site, and the guard, the player stands before, if any. */
   near: Site | null = null
+  guard: Actor | null = null
   encounter: Encounter | null = null
   /** Something to tell the player, which whoever shows it takes away. */
   notice: string | null = null
+  /** What has happened since whoever draws the world last looked, which it empties. */
+  happenings: Happening[] = []
   time = 0
   /** Changes whenever the player steps into another area, so a renderer knows to load it. */
   version = 0
-  private foes: Actor[] = []
+  /** Seconds since the player last swung. */
+  sinceSwing = 9
+  private mobs: Actor[] = []
   private town: Site | null = null
   private grace = 2
+  private freeze = 0
   private goingTo: Site | null = null
+  private reached: Uint8Array = new Uint8Array(0)
+  private nextId = 0
   private readonly random = rng(99)
 
   constructor(seed: number, color: number) {
@@ -81,35 +110,64 @@ export class Sim {
     const home = this.world.sites
       .filter(s => s.kind === 'town' && s.region === color)
       .sort((a, b) => Math.hypot(a.x - keep.x, a.y - keep.y) - Math.hypot(b.x - keep.x, b.y - keep.y))[0] ?? keep
-    this.player = this.actor('hero', color, 'You', 0, home.ex, home.ey + 0.9, WALK)
+    this.player = this.actor('hero', color, 'You', null, home.ex, home.ey + 0.9)
     this.player.facing = Math.PI / 2
     this.populate()
-    this.actors = this.foes
+    this.actors = this.mobs
   }
 
-  private actor(look: Look, region: number, name: string, strength: number, x: number, y: number, speed: number): Actor {
+  private actor(look: Look, region: number, name: string, traits: Traits | null, x: number, y: number): Actor {
     return {
-      id: this.nextId++, look, region, name, strength, x, y, vx: 0, vy: 0, facing: this.random() * 6.28, stride: 0, speed,
-      mood: 'wander', timer: this.random() * 3, hx: x, hy: y, tx: x, ty: y,
+      id: this.nextId++, look, region, name, traits, size: traits?.size ?? 1, x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0,
+      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, running: 0, side: 1,
+      hx: x, hy: y, tx: x, ty: y, safeX: x, safeY: y,
     }
   }
-  private nextId = 0
+
+  /** Puts one mob into the overworld. */
+  spawn(behavior: Behavior, x: number, y: number, strength: number, region = this.world.region[tileAt(this.world, x, y)]): Actor {
+    const t = rollMob(behavior, region, strength, this.random)
+    const a = this.actor(t.look, region, t.name, t, x, y)
+    if (behavior === 'ambush') { a.mood = 'hidden'; a.timer = 0 }
+    if (behavior === 'guard') a.facing = Math.PI / 2
+    this.mobs.push(a)
+    return a
+  }
 
   private populate() {
-    const { w, h, blocked, region, sites } = this.world
-    const reached = this.flood()
-    for (let tries = 0; tries < 9000 && this.foes.length < 95; tries++) {
-      const x = Math.floor(this.random() * w), y = Math.floor(this.random() * h), k = y * w + x
-      if (blocked[k] || !reached[k]) continue
-      if (Math.hypot(x - this.player.x, y - this.player.y) < 9) continue
-      if (sites.some(s => Math.hypot(s.x - x, s.y - y) < 4)) continue
-      if (this.foes.some(f => Math.hypot(f.x - x, f.y - y) < 7)) continue
-      const kind = pick(this.random, FOES[region[k]])
-      // The further from where the player starts, the harder.
+    const { w, h, blocked, hurdle, sites, ground } = this.world
+    this.reached = this.flood()
+    // The further from where the player starts, the harder.
+    const hardness = (x: number, y: number) => {
       const far = Math.hypot(x - this.player.x, y - this.player.y) / (w * 0.6)
-      const strength = Math.max(1, Math.min(5, 1 + Math.floor(far * 3.2 + this.random() * 1.6)))
-      this.foes.push(this.actor(kind.look, region[k], kind.name, strength, x + 0.5, y + 0.5, 3 + strength * 0.28 + (kind.look === 'wolf' ? 0.6 : 0)))
+      return Math.max(1, Math.min(5, 1 + Math.floor(far * 3.2 + this.random() * 1.6)))
     }
+    const scatter = (behavior: Behavior, count: number, apart: number, away: number, fits: (x: number, y: number) => boolean = () => true) => {
+      for (let tries = 0, n = 0; tries < 9000 && n < count; tries++) {
+        const x = Math.floor(this.random() * w), y = Math.floor(this.random() * h), k = y * w + x
+        if (blocked[k] || hurdle[k] || !this.reached[k] || !fits(x, y)) continue
+        if (Math.hypot(x - this.player.x, y - this.player.y) < away) continue
+        if (sites.some(s => Math.hypot(s.x - x, s.y - y) < 5)) continue
+        if (this.mobs.some(f => Math.hypot(f.x - x, f.y - y) < apart)) continue
+        this.spawn(behavior, x + 0.5, y + 0.5, hardness(x, y))
+        n++
+      }
+    }
+    // Every place that matters has someone standing before it.
+    for (const s of sites) {
+      if (s.kind === 'keep') this.spawn('guard', s.ex + 1.1, s.ey + 0.2, 5, s.region)
+      else if (s.kind === 'dungeon') this.spawn('guard', s.ex + 1, s.ey, hardness(s.x, s.y), s.region)
+      else if (s.kind === 'shrine') this.spawn('guard', s.x, s.y, hardness(s.x, s.y), s.region)
+    }
+    // Ambushers lie beside the roads, where people pass.
+    const byRoad = (x: number, y: number) => {
+      if (ground[y * w + x] !== Ground.Natural) return false
+      for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (ground[(y + v) * w + x + u] === Ground.Road) return true
+      return false
+    }
+    scatter('ambush', 16, 9, 14, byRoad)
+    scatter('flee', 5, 12, 18)
+    scatter('roam', 85, 6, 9)
   }
 
   private flood(): Uint8Array {
@@ -145,15 +203,51 @@ export class Sim {
 
   stop() { this.path = []; this.goingTo = null }
 
-  /** Enters the site the player stands before. Only towns, and the way out of them, lead anywhere yet. */
+  jump() {
+    const p = this.player
+    if (this.encounter || p.mood === 'fallen' || !this.grounded(p)) return
+    p.vz = LEAP
+    this.happen('jump', p)
+  }
+
+  /** Strikes at everything in front of the player. It wounds nothing: it throws back and stuns, and only for a while. */
+  swing(toward?: number) {
+    const p = this.player
+    if (this.encounter || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
+    this.sinceSwing = 0
+    if (toward !== undefined) p.facing = toward
+    this.happen('swing', p)
+    for (const a of this.actors) {
+      if (!a.traits || a.mood === 'hidden') continue
+      const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy)
+      if (d > REACH + a.size * 0.3 || Math.abs(a.z - p.z) > 0.9) continue
+      if (d > 0.3 && Math.abs(turnTo(p.facing, Math.atan2(dy, dx))) > 1.35) continue
+      const give = 1 - a.traits.poise
+      if (give <= 0 || a.numb > 0) { this.happen('block', a); continue }
+      const away = d > 0.01 ? Math.atan2(dy, dx) : p.facing
+      a.kx = Math.cos(away) * (5 + give * 7)
+      a.ky = Math.sin(away) * (5 + give * 7)
+      a.stun = 0.5 + give * 1.3
+      // It can't be held for ever: once it comes round, it shrugs off blows for a time.
+      a.numb = a.stun + 1.6
+      this.freeze = 0.05
+      this.happen('hit', a)
+    }
+  }
+
+  /** Challenges the guard, or enters the site, that the player stands before. */
   enter() {
     const s = this.near
+    if (this.guard) { this.meet(this.guard, 'challenge'); return }
     if (!s) return
     if (s.kind === 'exit') { this.leaveTown(); return }
     if (s.kind === 'town') { this.enterTown(s); return }
-    this.notice = s.kind === 'keep' ? `${s.name} is barred. Its master isn\u2019t receiving visitors yet.`
-      : s.kind === 'dungeon' ? `${s.name} is sealed for now.`
-        : `${s.name}: closed for now.`
+    this.notice = s.kind === 'dungeon' ? `${s.name} is sealed for now.` : `${s.name}: closed for now.`
+  }
+
+  private meet(foe: Actor, how: Encounter['how']) {
+    this.stop()
+    this.encounter = { foe, how }
   }
 
   private enterTown(site: Site) {
@@ -164,7 +258,7 @@ export class Sim {
     for (let i = 0; i < 60 && this.actors.length < 9; i++) {
       const x = 8 + this.random() * 24, y = 10 + this.random() * 16
       if (a.blocked[tileAt(a, x, y)]) continue
-      this.actors.push(this.actor('villager', site.region, 'Villager', 0, x, y, 1.5))
+      this.actors.push(this.actor('villager', site.region, 'Villager', null, x, y))
     }
   }
 
@@ -172,42 +266,75 @@ export class Sim {
     const site = this.town!
     this.town = null
     this.move(this.world, site.ex, site.ey + 0.8)
-    this.actors = this.foes
+    this.actors = this.mobs
     this.grace = 2
   }
 
   private move(area: Area, x = area.start.x, y = area.start.y) {
     this.area = area
-    this.player.x = x
-    this.player.y = y
-    this.player.vx = this.player.vy = 0
-    this.player.facing = area.kind === 'town' ? -Math.PI / 2 : Math.PI / 2
-    this.near = null
+    const p = this.player
+    p.x = p.safeX = x
+    p.y = p.safeY = y
+    p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
+    p.facing = area.kind === 'town' ? -Math.PI / 2 : Math.PI / 2
+    this.near = this.guard = null
     this.stop()
     this.version++
   }
 
-  /** Ends a meeting: the foe is left standing for a while and the player gets a head start. */
+  /** Ends a meeting. A guard stays, a courier is gone to somewhere else, and the rest are left standing for a while. */
   dismiss() {
     if (!this.encounter) return
     const f = this.encounter.foe
-    f.mood = 'dazed'
-    f.timer = 5
     this.grace = 2.5
     this.encounter = null
+    if (f.traits!.behavior === 'guard') return
+    if (f.traits!.behavior === 'flee') { this.relocate(f); return }
+    f.mood = 'dazed'
+    f.timer = 5
+    f.running = 0
+  }
+
+  private relocate(a: Actor) {
+    const { w, h, blocked, hurdle } = this.world
+    for (let i = 0; i < 4000; i++) {
+      const x = Math.floor(this.random() * w), y = Math.floor(this.random() * h), k = y * w + x
+      if (blocked[k] || hurdle[k] || !this.reached[k] || Math.hypot(x - this.player.x, y - this.player.y) < 35) continue
+      a.x = a.hx = a.tx = a.safeX = x + 0.5
+      a.y = a.hy = a.ty = a.safeY = y + 0.5
+      break
+    }
+    a.mood = 'idle'
+    a.vx = a.vy = a.kx = a.ky = a.z = a.vz = a.stun = a.running = 0
+  }
+
+  private happen(kind: Happening['kind'], actor: Actor) {
+    this.happenings.push({ kind, x: actor.x, y: actor.y, region: actor.region, actor })
+    if (this.happenings.length > 60) this.happenings.shift()
   }
 
   step(dt: number, steer: Steer) {
     if (this.encounter) return
+    if (this.freeze > 0) { this.freeze -= dt; return }
     this.time += dt
     this.grace -= dt
+    this.sinceSwing += dt
     this.stepPlayer(dt, steer)
-    for (const a of this.actors) this.stepActor(a, dt)
+    for (const a of this.actors) {
+      this.stepActor(a, dt)
+      if (this.encounter) return
+    }
     this.look()
+  }
+
+  private footing(a: Actor): number {
+    const k = tileAt(this.area, a.x, a.y), g = this.area.ground[k]
+    return g === Ground.Road || g === Ground.Bridge ? 1.22 : this.area.region[k] === Black ? 0.85 : 1
   }
 
   private stepPlayer(dt: number, steer: Steer) {
     const p = this.player
+    if (p.mood === 'fallen') { this.climbOut(p, dt); return }
     let { x, y } = steer
     const push = Math.hypot(x, y)
     if (push > 1) { x /= push; y /= push }
@@ -215,93 +342,258 @@ export class Sim {
     else if (this.path.length) {
       const t = this.path[0], dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy)
       if (d < (this.path.length > 1 ? 0.25 : 0.08)) this.path.shift()
-      else { const s = this.path.length === 1 ? Math.min(1, d * 3 + 0.2) : 1; x = (dx / d) * s; y = (dy / d) * s }
+      else {
+        const s = this.path.length === 1 && this.grounded(p) ? Math.min(1, d * 3 + 0.2) : 1
+        x = (dx / d) * s
+        y = (dy / d) * s
+        // Sent somewhere by a click, the player sees to the jumping.
+        if (this.hurdleAhead(p, dx / d, dy / d)) this.jump()
+      }
     }
-    const here = tileAt(this.area, p.x, p.y)
-    const road = this.area.ground[here] === Ground.Road || this.area.ground[here] === Ground.Bridge
-    const pace = p.speed * (road ? 1.22 : this.area.region[here] === Black ? 0.85 : 1)
-    this.drive(p, x * pace, y * pace, dt, 14)
+    // In the air it is the leap that carries, whatever lies below.
+    const pace = WALK * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
+    this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 14 : 6)
+    for (const a of this.actors) {
+      if (a.traits?.behavior !== 'guard') continue
+      const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), room = 0.3 + a.size * 0.28
+      if (d < room && d > 0.001) {
+        const nx = a.x + (dx / d) * room, ny = a.y + (dy / d) * room
+        if (this.free(p, nx, ny)) { p.x = nx; p.y = ny }
+      }
+    }
   }
 
   private stepActor(a: Actor, dt: number) {
+    const t = a.traits, p = this.player
+    if (a.mood === 'fallen') { this.climbOut(a, dt); return }
     a.timer -= dt
-    const p = this.player
+    a.numb -= dt
+    if (!t) { this.stroll(a, dt, 1.5); return }
     const toPlayer = Math.hypot(p.x - a.x, p.y - a.y)
-    if (a.mood === 'dazed') {
-      this.drive(a, 0, 0, dt, 10)
-      if (a.timer < 0) { a.mood = 'home'; a.timer = 6 }
+    if (t.behavior === 'guard') {
+      if (toPlayer < t.sight) a.facing += turnTo(a.facing, Math.atan2(p.y - a.y, p.x - a.x)) * (1 - Math.exp(-6 * dt))
       return
     }
-    if (a.strength > 0) {
-      const leash = Math.hypot(a.hx - a.x, a.hy - a.y)
-      if (a.mood === 'chase') {
-        if (toPlayer > 9 || leash > 16) { a.mood = 'home'; a.timer = 5 }
-        else if (toPlayer < 0.62 && this.grace <= 0) { this.stop(); this.encounter = { foe: a }; return }
-      } else if (a.mood !== 'home' || a.timer < 0) {
-        if (this.grace <= 0 && toPlayer < 4.2 + a.strength * 0.4) { a.mood = 'chase'; a.timer = 0 }
+    if (a.stun > 0) { a.stun -= dt; this.drive(a, 0, 0, dt, 8); if (t.behavior === 'flee') this.touch(a, toPlayer); return }
+    const wary = this.grace <= 0 && p.mood !== 'fallen'
+    if (a.mood !== 'chase' && a.mood !== 'flee') a.running = Math.max(0, a.running - dt * 1.5)
+
+    switch (a.mood) {
+      case 'hidden':
+        // A stir in the leaves is all the warning there is.
+        if (toPlayer < 7 && a.timer < 0) { a.timer = 1.6 + this.random() * 2.2; this.happen('rustle', a) }
+        if (wary && a.numb <= 0 && toPlayer < t.sight) {
+          a.mood = 'chase'
+          a.vz = LEAP * 0.9
+          a.facing = Math.atan2(p.y - a.y, p.x - a.x)
+          this.happen('pop', a)
+        }
+        return
+      case 'dazed':
+        this.drive(a, 0, 0, dt, 10)
+        if (a.timer < 0) { a.mood = 'home'; a.timer = 6 }
+        return
+      case 'notice':
+        // A short pause of surprise gives the player a moment to see it coming.
+        a.facing = Math.atan2(p.y - a.y, p.x - a.x)
+        this.drive(a, 0, 0, dt, 10)
+        if (a.timer < 0) a.mood = t.behavior === 'flee' ? 'flee' : 'chase'
+        return
+      case 'chase': {
+        const lost = t.behavior === 'ambush' ? 14 : 9
+        if (toPlayer > lost || Math.hypot(a.hx - a.x, a.hy - a.y) > lost + 8) { a.mood = 'home'; a.timer = 5; return }
+        if (this.touch(a, toPlayer)) return
+        this.run(a, p.x - a.x, p.y - a.y, dt)
+        return
+      }
+      case 'flee': {
+        if (this.touch(a, toPlayer)) return
+        // Once it has got away it settles wherever it got to.
+        if (toPlayer > 13) { a.mood = 'idle'; a.hx = a.x; a.hy = a.y; a.timer = 1; return }
+        const [x, y] = this.wayOut(a, p)
+        this.run(a, x, y, dt)
+        return
+      }
+      case 'home': {
+        const far = Math.hypot(a.hx - a.x, a.hy - a.y)
+        if (far < 0.6) {
+          if (t.behavior === 'ambush') { a.mood = 'hidden'; a.numb = 30; a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; a.timer = 3; return }
+          a.mood = 'idle'
+          a.timer = 1
+        } else if (t.behavior === 'ambush' && toPlayer > 14) { a.x = a.hx; a.y = a.hy; return }
+        a.tx = a.hx
+        a.ty = a.hy
+        break
       }
     }
-    let gx: number, gy: number, pace: number
-    if (a.mood === 'chase') {
-      // A short pause of surprise gives the player a moment to see it coming.
-      gx = p.x; gy = p.y
-      pace = a.timer < -0.45 ? a.speed : 0
-      if (pace === 0) a.facing = Math.atan2(gy - a.y, gx - a.x)
-    } else {
-      if (a.mood === 'home') { a.tx = a.hx; a.ty = a.hy; if (Math.hypot(a.hx - a.x, a.hy - a.y) < 0.6) { a.mood = 'wander'; a.timer = 1 } }
-      else if (a.timer < 0) {
-        a.timer = 1.5 + this.random() * 3.5
-        const turn = this.random() * 6.28, far = this.random() < 0.35 ? 0 : 1 + this.random() * 3
-        a.tx = a.hx + Math.cos(turn) * far
-        a.ty = a.hy + Math.sin(turn) * far
-        if (far === 0) { a.tx = a.x; a.ty = a.y }
-      }
-      gx = a.tx; gy = a.ty
-      pace = a.strength > 0 ? 1.6 : a.speed
+    if (wary && toPlayer < t.sight && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush') {
+      a.mood = 'notice'
+      a.timer = t.behavior === 'flee' ? 0.25 : 0.45
+      return
     }
-    const dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy)
-    if (d < 0.12 || pace === 0) this.drive(a, 0, 0, dt, 10)
+    this.stroll(a, dt, 1.6)
+  }
+
+  /** Whether a mob has hold of the player; if so, they meet. */
+  private touch(a: Actor, toPlayer: number): boolean {
+    if (this.grace > 0 || toPlayer > 0.36 + a.size * 0.26 || Math.abs(a.z - this.player.z) > 0.55) return false
+    const b = a.traits!.behavior
+    this.meet(a, b === 'flee' ? 'loot' : b === 'ambush' ? 'ambush' : 'caught')
+    return true
+  }
+
+  private stroll(a: Actor, dt: number, pace: number) {
+    if (a.mood === 'idle' && a.timer < 0) {
+      a.timer = 1.5 + this.random() * 3.5
+      const turn = this.random() * 6.28, rest = this.random() < 0.35, far = 1 + this.random() * 3
+      a.tx = rest ? a.x : a.hx + Math.cos(turn) * far
+      a.ty = rest ? a.y : a.hy + Math.sin(turn) * far
+    }
+    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy)
+    if (d < 0.12) this.drive(a, 0, 0, dt, 10)
     else this.drive(a, (dx / d) * pace, (dy / d) * pace, dt, 9)
+  }
+
+  /** Runs towards a direction as fast as the mob now can, going round what stands in the way. */
+  private run(a: Actor, dx: number, dy: number, dt: number) {
+    const t = a.traits!
+    a.running += dt
+    const pace = WALK * runningPace(t, {
+      footing: this.footing(a), running: a.running, onHomeGround: this.area.region[tileAt(this.area, a.x, a.y)] === a.region,
+    })
+    const want = Math.atan2(dy, dx)
+    let go = want
+    for (const off of [0, 0.45, 0.9, 1.35, 1.8]) {
+      const side = [a.side, -a.side].find(s => this.open(a, want + off * s, 0.45) && this.open(a, want + off * s, 0.9))
+      if (side === undefined) continue
+      go = want + off * side
+      if (off) a.side = side
+      break
+    }
+    const x = Math.cos(go), y = Math.sin(go)
+    if (t.jumps && this.grounded(a) && this.hurdleAhead(a, x, y)) a.vz = LEAP
+    this.drive(a, x * pace, y * pace, dt, 9)
+  }
+
+  private open(a: Actor, angle: number, far: number): boolean {
+    const x = a.x + Math.cos(angle) * far, y = a.y + Math.sin(angle) * far
+    if (x < 1 || y < 1 || x > this.area.w - 1 || y > this.area.h - 1) return false
+    const k = tileAt(this.area, x, y)
+    return !this.area.blocked[k] && (!this.area.hurdle[k] || !!a.traits?.jumps)
+  }
+
+  /** The best direction to flee in: away, but not into a corner, and not doubling back without need. */
+  private wayOut(a: Actor, from: Actor): [number, number] {
+    const away = Math.atan2(a.y - from.y, a.x - from.x), v = Math.hypot(a.vx, a.vy)
+    let best = -Infinity, go = away
+    for (let i = 0; i < 16; i++) {
+      const w = (i / 16) * Math.PI * 2
+      let clear = 0
+      while (clear < 5 && this.open(a, w, 0.6 + clear * 0.8)) clear++
+      const score = Math.cos(turnTo(away, w)) + clear * 0.3 + (v > 0.5 ? Math.cos(turnTo(Math.atan2(a.vy, a.vx), w)) * 0.35 : 0) - (clear === 0 ? 5 : 0)
+      if (score > best) { best = score; go = w }
+    }
+    return [Math.cos(go), Math.sin(go)]
   }
 
   private drive(a: Actor, vx: number, vy: number, dt: number, grip: number) {
     const t = 1 - Math.exp(-grip * dt)
     a.vx += (vx - a.vx) * t
     a.vy += (vy - a.vy) * t
+    const fade = Math.exp(-7 * dt)
+    a.kx *= fade
+    a.ky *= fade
     const ox = a.x, oy = a.y
-    const nx = a.x + a.vx * dt
-    if (this.free(nx, a.y)) a.x = nx
+    const nx = a.x + (a.vx + a.kx) * dt
+    if (this.free(a, nx, a.y)) a.x = nx
     else if (vx) this.slip(a, 0, Math.abs(a.vx) * dt, nx - a.x)
-    const ny = a.y + a.vy * dt
-    if (this.free(a.x, ny)) a.y = ny
+    const ny = a.y + (a.vy + a.ky) * dt
+    if (this.free(a, a.x, ny)) a.y = ny
     else if (vy) this.slip(a, Math.abs(a.vy) * dt, 0, ny - a.y)
     const moved = Math.hypot(a.x - ox, a.y - oy)
-    a.stride += moved
-    if (Math.hypot(vx, vy) > 0.3) {
-      const want = Math.atan2(vy, vx)
-      const diff = Math.atan2(Math.sin(want - a.facing), Math.cos(want - a.facing))
-      a.facing += diff * (1 - Math.exp(-16 * dt))
-    }
+    if (this.grounded(a)) a.stride += moved
+    if (Math.hypot(vx, vy) > 0.3) a.facing += turnTo(a.facing, Math.atan2(vy, vx)) * (1 - Math.exp(-16 * dt))
     if (moved < 0.0005) { a.vx *= 0.8; a.vy *= 0.8 }
+    this.fall(a, dt)
   }
 
   /** Walking square into the corner of something slides round it rather than stopping dead. */
   private slip(a: Actor, sx: number, sy: number, ahead: number) {
-    if (sy > 0) {
-      for (const s of [-1, 1]) if (this.free(a.x + ahead, a.y + s * 0.3) && this.free(a.x, a.y + s * sy * 0.7)) { a.y += s * sy * 0.7; return }
-    } else if (sx > 0) {
-      for (const s of [-1, 1]) if (this.free(a.x + s * 0.3, a.y + ahead) && this.free(a.x + s * sx * 0.7, a.y)) { a.x += s * sx * 0.7; return }
+    for (const s of [-1, 1]) {
+      const px = sy > 0 ? 0 : s, py = sy > 0 ? s : 0, by = (sx + sy) * 0.7
+      const ax = sy > 0 ? ahead : 0, ay = sy > 0 ? 0 : ahead
+      if (this.free(a, a.x + ax + px * 0.3, a.y + ay + py * 0.3) && this.free(a, a.x + px * by, a.y + py * by)) { a.x += px * by; a.y += py * by; return }
     }
   }
 
-  private free(x: number, y: number): boolean {
-    const a = this.area
-    for (const u of [-RADIUS, RADIUS])
-      for (const v of [-RADIUS, RADIUS]) {
+  private free(a: Actor, x: number, y: number): boolean {
+    const { w, h, blocked, hurdle } = this.area, r = Math.min(0.4, 0.24 * Math.max(1, a.size))
+    // Over an obstacle already, or high enough to clear one, nothing about it stops anyone.
+    let over = a.z > CLEARS
+    for (const u of [-r, r])
+      for (const v of [-r, r]) {
         const i = Math.floor(x + u), j = Math.floor(y + v)
-        if (i < 0 || j < 0 || i >= a.w || j >= a.h || a.blocked[j * a.w + i]) return false
+        if (i < 0 || j < 0 || i >= w || j >= h || blocked[j * w + i]) return false
+        if (hurdle[j * w + i] && !over) {
+          if (!this.touchesHurdle(a, r)) return false
+          over = true
+        }
       }
     return true
+  }
+
+  private touchesHurdle(a: Actor, r: number): boolean {
+    const { w, hurdle } = this.area
+    for (const u of [-r, r]) for (const v of [-r, r]) if (hurdle[Math.floor(a.y + v) * w + Math.floor(a.x + u)]) return true
+    return false
+  }
+
+  private hurdleAhead(a: Actor, dx: number, dy: number): boolean {
+    const { hurdle } = this.area
+    return !hurdle[tileAt(this.area, a.x, a.y)] && hurdle[tileAt(this.area, a.x + dx * 0.62, a.y + dy * 0.62)] > 0
+  }
+
+  /** How high the thing is that a walker's middle is over: the top of a log or a wall can be stood on. */
+  private floor(a: Actor): number {
+    const u = this.area.hurdle[tileAt(this.area, a.x, a.y)]
+    return u === Hurdle.AlongX || u === Hurdle.AlongY ? LEDGE : 0
+  }
+
+  grounded(a: Actor): boolean { return a.vz <= 0 && a.z <= this.floor(a) + 0.001 }
+
+  private fall(a: Actor, dt: number) {
+    const pit = this.area.hurdle[tileAt(this.area, a.x, a.y)] === Hurdle.Pit
+    const floor = this.floor(a)
+    if (a.vz > 0 || a.z > floor || pit) {
+      a.vz -= GRAVITY * dt
+      a.z += a.vz * dt
+      if (pit && a.z < -0.05) { a.mood = 'fallen'; a.timer = 0.55; this.stopFor(a); this.happen('fall', a); return }
+      if (!pit && a.z <= floor) {
+        if (a.vz < -3) this.happen('land', a)
+        a.z = floor
+        a.vz = 0
+      }
+    } else a.z = floor
+    if (a.z === 0 && !this.touchesHurdle(a, 0.24)) { a.safeX = a.x; a.safeY = a.y }
+  }
+
+  private stopFor(a: Actor) {
+    a.vx = a.vy = a.kx = a.ky = 0
+    if (a === this.player) this.stop()
+  }
+
+  /** Down a hole: a moment out of sight, then back on the ground one jumped from, no worse for it. */
+  private climbOut(a: Actor, dt: number) {
+    a.timer -= dt
+    a.z = Math.max(-1.6, a.z + a.vz * dt)
+    a.vz -= GRAVITY * dt
+    if (a.timer > 0) return
+    a.x = a.safeX
+    a.y = a.safeY
+    a.z = a.vz = 0
+    a.mood = a === this.player || !a.traits ? 'idle' : 'home'
+    a.timer = 1
+    if (a === this.player) this.grace = Math.max(this.grace, 0.8)
   }
 
   /** What is within reach, and walking in where the player was sent there or crosses the way out. */
@@ -314,6 +606,7 @@ export class Sim {
       if (d < reach && d < best) { near = s; best = d }
     }
     this.near = near
+    this.guard = this.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + a.size * 0.3) ?? null
     if (!near) return
     const arrived = this.goingTo === near && this.path.length === 0
     if (near.kind === 'exit' && p.y > this.area.h - 1) this.enter()

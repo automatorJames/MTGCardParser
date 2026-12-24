@@ -103,7 +103,8 @@ export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number
     Math.max(0, Math.min(a.h - 1, Math.floor(y))) * a.w + Math.max(0, Math.min(a.w - 1, Math.floor(x)))
   const goal = at(tx, ty)
   const tiles = findTiles(a, at(sx, sy), goal, {
-    enter: k => (a.blocked[k] ? Infinity : 1),
+    // A jump costs a little more than a few steps round.
+    enter: k => (a.blocked[k] || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : 1),
     diagonal: true,
     least: 1,
     limit: 30000,

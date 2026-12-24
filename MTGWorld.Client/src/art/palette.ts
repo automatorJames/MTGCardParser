@@ -27,7 +27,7 @@ const m = (
   light: hex(light), sky: hex(sky), bright, fog: hex(fog), haze, mote: hex(mote), moteFall, motes,
 })
 
-/** Each kind of land has a mood of its own, which all three styles follow. White, blue, black, red, green. */
+/** Each kind of land has a mood of its own, which the light, the air and the ground all follow. White, blue, black, red, green. */
 export const MOODS: Mood[] = [
   m(['#a9b355', '#c2c767', '#dcd888'], '#a58a55', '#d9c79a', '#4aa3cf', '#8fae45', '#fff1cf', '#cfe4ff', 1.12, '#f3ecd2', 0.12, '#fff7d8', 0.25, 0.5),
   m(['#4f9f8a', '#68b69b', '#8fd0b0'], '#8d8763', '#e0cf9c', '#2b86c9', '#4fae78', '#e6f6ff', '#a9d8ff', 1.05, '#bfe4f2', 0.2, '#e8fbff', 0.1, 0.5),

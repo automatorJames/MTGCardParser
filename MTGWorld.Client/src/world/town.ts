@@ -14,6 +14,7 @@ export function makeTown(site: Site): Area {
     level: new Uint8Array(w * h).fill(1),
     ground: new Uint8Array(w * h),
     blocked: new Uint8Array(w * h),
+    hurdle: new Uint8Array(w * h),
     props: [], houses: [], sites: [],
     start: { x: 20, y: h - 5 },
   }

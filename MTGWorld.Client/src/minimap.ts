@@ -46,12 +46,14 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean)
     if (t.kind === 'keep') dot(t.x, t.y, large ? 8 : 7, COLOR_ACCENT[t.region], true)
     else if (t.kind === 'town') dot(t.x, t.y, large ? 5 : 4, '#fff3cf', true)
     else if (t.kind === 'dungeon') dot(t.x, t.y, large ? 4 : 3.5, '#3a2b48', true)
-    if (large && t.kind !== 'dungeon' && a.kind === 'world') {
+    else if (t.kind === 'shrine') dot(t.x, t.y, large ? 4 : 3.5, '#c8c2d8')
+    if (large && (t.kind === 'keep' || t.kind === 'town') && a.kind === 'world') {
       const u = (t.x - ox) * s, v = (t.y - oy) * s
       g.font = `600 ${t.kind === 'keep' ? 14 : 12}px Georgia, serif`
       g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#1d1426'; g.strokeText(t.name, u, v - 10); g.fillStyle = '#fff6dc'; g.fillText(t.name, u, v - 10)
     }
   }
-  for (const f of sim.actors) if (f.strength && !large && Math.hypot(f.x - sim.player.x, f.y - sim.player.y) < 20) dot(f.x, f.y, 2.5, f.mood === 'chase' ? '#ff5a3c' : '#e8a08a')
+  // Those lying in wait aren't given away here.
+  for (const f of sim.actors) if (f.traits && f.mood !== 'hidden' && !large && Math.hypot(f.x - sim.player.x, f.y - sim.player.y) < 20) dot(f.x, f.y, 2.5, f.mood === 'chase' ? '#ff5a3c' : f.traits.behavior === 'flee' ? '#ffe066' : '#e8a08a')
   dot(sim.player.x, sim.player.y, large ? 6 : 4.5, '#ffffff')
 }

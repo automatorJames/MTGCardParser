@@ -5,7 +5,7 @@ import { MOODS } from '../art/palette.ts'
 import type { Point } from '../world/path.ts'
 import type { MoodBlend } from './mood.ts'
 
-// What the two 3D styles share.
+// Water, light and the camera's sums.
 
 export const color = (c: RGB) => new THREE.Color().setRGB(Math.min(1, c[0] / 255), Math.min(1, c[1] / 255), Math.min(1, c[2] / 255), THREE.SRGBColorSpace)
 
@@ -15,26 +15,28 @@ export class Water {
 
   /** A surface over every tile of water and the shore about it, coloured by the land it lies in. */
   constructor(a: Area, height: number, pixels: number) {
-    const pos: number[] = [], col: number[] = [], shore: number[] = [], idx: number[] = []
+    const pos: number[] = [], col: number[] = [], local: number[] = [], land: number[] = [], idx: number[] = []
     const wet = (i: number, j: number) => !inside(a, i, j) || a.level[j * a.w + i] === 0
     const near = (i: number, j: number) => wet(i, j) || wet(i + 1, j) || wet(i - 1, j) || wet(i, j + 1) || wet(i, j - 1) || wet(i + 1, j + 1) || wet(i - 1, j - 1) || wet(i + 1, j - 1) || wet(i - 1, j + 1)
     for (let j = 0; j < a.h; j++)
       for (let i = 0; i < a.w; i++) {
         if (!near(i, j)) continue
         const n = pos.length / 3
+        // Which sides are land, east, south, west and north, so that foam keeps to the edges however small the pool.
+        const sides = [wet(i + 1, j), wet(i, j + 1), wet(i - 1, j), wet(i, j - 1)].map(w => (w ? 0 : 1))
         for (const [x, y] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
           pos.push(x, height, y)
           const c = new THREE.Color(0, 0, 0)
-          let land = 0, count = 0
+          let count = 0
           for (const [u, v] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
             if (!inside(a, x + u, y + v)) continue
             const k = (y + v) * a.w + x + u
             c.add(color(MOODS[a.region[k]].water)); count++
-            if (a.level[k] > 0) land = 1
           }
           c.multiplyScalar(1 / Math.max(1, count))
           col.push(c.r, c.g, c.b)
-          shore.push(land)
+          local.push(x - i, y - j)
+          land.push(...sides)
         }
         idx.push(n, n + 3, n + 2, n, n + 2, n + 1)
       }
@@ -42,29 +44,31 @@ export class Water {
     const sea = color(MOODS[1].water), far = 90
     for (const [x0, y0, x1, y1] of [[-far, -far, a.w + far, 0], [-far, a.h, a.w + far, a.h + far], [-far, 0, 0, a.h], [a.w, 0, a.w + far, a.h]]) {
       const n = pos.length / 3
-      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { pos.push(x, height, y); col.push(sea.r, sea.g, sea.b); shore.push(0) }
+      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { pos.push(x, height, y); col.push(sea.r, sea.g, sea.b); local.push(0.5, 0.5); land.push(0, 0, 0, 0) }
       idx.push(n, n + 3, n + 2, n, n + 2, n + 1)
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-    g.setAttribute('shore', new THREE.Float32BufferAttribute(shore, 1))
+    g.setAttribute('local', new THREE.Float32BufferAttribute(local, 2))
+    g.setAttribute('land', new THREE.Float32BufferAttribute(land, 4))
     g.setIndex(idx)
     g.computeVertexNormals()
     const m = new THREE.MeshLambertMaterial({ vertexColors: true })
     m.onBeforeCompile = s => {
       s.uniforms.uTime = this.time
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float shore; varying float vShore; varying vec2 vSea;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore; vSea = position.xz;')
+        .replace('#include <common>', '#include <common>\nattribute vec2 local; attribute vec4 land; varying vec2 vLocal; varying vec4 vLand; varying vec2 vSea;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = local; vLand = land; vSea = position.xz;')
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime; varying float vShore; varying vec2 vSea;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime; varying vec2 vLocal; varying vec4 vLand; varying vec2 vSea;')
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec2 q = ${pixels > 0 ? `floor(vSea * ${pixels.toFixed(1)}) / ${pixels.toFixed(1)}` : 'vSea'};
           float w = sin(q.x * 2.1 + uTime * 0.9) + sin(q.y * 2.7 - uTime * 0.7) + sin((q.x + q.y) * 1.3 + uTime * 0.5) + sin((q.x - q.y) * 3.1 - uTime * 0.4) * 0.6;
           diffuseColor.rgb *= w > 2.1 ? 1.35 : (w < -1.7 ? 0.88 : 1.0);
-          float foam = vShore + sin(uTime * 1.6 + q.x * 1.7 + q.y * 1.3) * 0.07;
-          diffuseColor.rgb = foam > 0.86 ? mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.5, vec3(0.92, 0.98, 1.0) * smoothstep(0.0, 0.35, diffuseColor.b)), 0.8) : (foam > 0.62 ? diffuseColor.rgb * 1.25 : diffuseColor.rgb);`)
+          vec4 off = mix(vec4(1.0), vec4(1.0 - vLocal.x, 1.0 - vLocal.y, vLocal.x, vLocal.y), step(0.5, vLand));
+          float shore = min(min(off.x, off.y), min(off.z, off.w)) + sin(uTime * 1.6 + q.x * 1.7 + q.y * 1.3) * 0.035;
+          diffuseColor.rgb = shore < 0.13 ? mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.5, vec3(0.92, 0.98, 1.0) * smoothstep(0.0, 0.35, diffuseColor.b)), 0.8) : (shore < 0.3 ? diffuseColor.rgb * 1.25 : diffuseColor.rgb);`)
     }
     this.mesh = new THREE.Mesh(g, m)
     this.mesh.receiveShadow = true
