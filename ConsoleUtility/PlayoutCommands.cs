@@ -22,6 +22,7 @@ namespace ConsoleUtility;
 /// <c>short=1</c>: no plan is played further than a rollout goes, to the first decision after the next turn, and the one after it (<c>horizon=1</c>: not that): many more decisions in the
 /// time, each told only what the judges make of it (<c>"source_kind":"short"</c>, no mean; <c>leaf</c> by the hand-made evaluation). Then <c>study</c> is 1, <c>share</c> 0.25
 /// and every position is kept (<c>leafshare=1</c>) unless they're given. In either form, <c>horizon=2</c> tells of the turn after the next one too (<c>leaf2</c>; in the second file, <c>after</c>), and <c>judge=MODEL.json</c> has a learned judge's word on the same positions beside it (<c>value</c>, <c>value2</c>: <see cref="PolicyModel.Value"/>).
+/// Both forms have the judges' word on the position right after the plan is carried out as well (<c>leaf0</c>, <c>value0</c>; <c>after</c> 0 in the second file: <see cref="SearchAgent.StudiedPlayout.Carried"/>).
 /// </para>
 /// </summary>
 static class PlayoutCommands
@@ -66,8 +67,8 @@ static class PlayoutCommands
                 var prior = simple.Decide(state, decision).Index;
                 var playouts = search.Study(game, choose.Player, choose.Options, plans, study, studied.Count, horizon, whole);
                 var means = playouts.Select(x => x.Any(p => p.Leaf is not null) ? x.Where(p => p.Leaf is not null).Average(Worth) : (double?)null).ToList();
-                // What the judges make of each position the playouts were seen to the end of: after the next turn, and as far as a short one goes.
-                var judged = playouts.Select(plan => plan.Select(p => p.Leaf is null ? null : Enumerable.Range(1, horizon).Select(turn => new Word(search.Judged(p.At[turn], state.Turn, choose.Player), judge is null ? null : search.Judged(p.At[turn], state.Turn, choose.Player, judge.Value))).ToList()).ToList()).ToList();
+                // What the judges make of each position the playouts are told of: the plan carried out, after the next turn, and as far as a short one goes.
+                var judged = playouts.Select(plan => plan.Select(p => p.Leaf is null ? null : Enumerable.Range(0, horizon + 1).Select(turn => Position(p, turn)).Select(at => new Word(search.Judged(at, state.Turn, choose.Player), judge is null ? null : search.Judged(at, state.Turn, choose.Player, judge.Value))).ToList()).ToList()).ToList();
                 if (!whole)
                     means = judged.Select(plan => plan.Any(x => x is not null) ? plan.Where(x => x is not null).Average(x => x[^1].Value is { } value ? (x[^1].Hand + value) / 2 : x[^1].Hand) : (double?)null).ToList();
                 var best = means.Max() is { } top ? Enumerable.Range(0, plans.Count).Where(i => means[i] == top).ToList() : [];
@@ -87,10 +88,13 @@ static class PlayoutCommands
     /// <summary>1 for a playout won, 0 for one lost, a half for one no one had won by turn 40.</summary>
     static double Worth(SearchAgent.StudiedPlayout x) => x.Won is { } won ? won ? 1 : 0 : 0.5;
 
+    /// <summary>Where a playout stood so many turns past the decision's own; 0, with its plan carried out.</summary>
+    static GameState Position(SearchAgent.StudiedPlayout playout, int after) => after == 0 ? playout.Carried : playout.At[after];
+
     /// <summary>What the hand-made evaluation and a learned judge make of a position.</summary>
     sealed record Word(double Hand, double? Value);
 
-    /// <param name="Judged">For each plan and deal, the judges' words after the next turn and those after it; null for a playout that failed.</param>
+    /// <param name="Judged">For each plan and deal, the judges' words on the plan carried out, after the next turn and those after it; null for a playout that failed.</param>
     sealed record StudiedChoice(SearchedDecision Decision, IReadOnlyList<IReadOnlyList<SearchAgent.StudiedPlayout>> Playouts, IReadOnlyList<IReadOnlyList<IReadOnlyList<Word>>> Judged);
 
     public static void Run(string rulesPath, IEnumerable<string> settings)
@@ -106,7 +110,7 @@ static class PlayoutCommands
         var judgeFile = options.GetValueOrDefault("judge");
         var judge = judgeFile is null ? null : PolicyModel.Load(File.Exists(judgeFile) || !Path.IsPathRooted(judgeFile) ? judgeFile : Path.Combine("evals", Path.GetFileName(judgeFile)));
         var wantsLeaves = options.GetValueOrDefault("leaves", "") is not ("" or "0");
-        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(whole ? "" : ",short")}{(whole && horizon == 1 ? "" : $",horizon={horizon}")}{(judge is null ? "" : $",judge={Path.GetFileName(judgeFile)}")}";
+        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(whole ? "" : ",short")}{(whole && horizon == 1 ? "" : $",horizon={horizon}")}{(judge is null ? "" : $",judge={Path.GetFileName(judgeFile)}")},carried";
         var lists = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList();
         var model = new DeckModel(lists);
         var decks = ArenaCommands.DeckPairs(rulesPath, format, true, seed, games);
@@ -142,10 +146,10 @@ static class PlayoutCommands
                     for (var deal = 0; deal < study; deal++)
                         if (drawn.NextDouble() < leafShare && playouts.All(x => x[deal].Leaf is not null))
                             for (var plan = 0; plan < playouts.Count; plan++)
-                                for (var turn = 1; turn <= horizon; turn++)
+                                for (var turn = 0; turn <= horizon; turn++)
                                 {
-                                    var (playout, word) = (playouts[plan][deal], judged[plan][deal][turn - 1]);
-                                    leaves.Append(DecisionRecord.Leaf(playout.At[turn], me, name, d, plan, deal, !whole && !playout.At[turn].Over ? null : Worth(playout), word.Hand, word.Value, whole && horizon == 1 ? null : turn)).Append('\n');
+                                    var (playout, word) = (playouts[plan][deal], judged[plan][deal][turn]);
+                                    leaves.Append(DecisionRecord.Leaf(Position(playout, turn), me, name, d, plan, deal, !whole && !Position(playout, turn).Over ? null : Worth(playout), word.Hand, word.Value, turn)).Append('\n');
                                 }
             }
             return new(g, studied.Count, studied.Sum(x => x.Playouts.Sum(p => p.Count)), clock.Elapsed.TotalSeconds, players.Sum(x => x.Seconds),
@@ -156,9 +160,9 @@ static class PlayoutCommands
         IReadOnlyList<(string, double?)> Words(IReadOnlyList<IReadOnlyList<Word>> deals)
         {
             var played = deals.Where(x => x is not null).ToList();
-            return Enumerable.Range(0, horizon).SelectMany(at =>
+            return Enumerable.Range(0, horizon + 1).SelectMany(at =>
             {
-                var name = at == 0 ? "" : $"{at + 1}";
+                var name = at == 1 ? "" : $"{at}";
                 (string, double?)[] words = [("leaf" + name, played.Count > 0 ? played.Average(x => x[at].Hand) : null), ("value" + name, played.Count > 0 ? played.Average(x => x[at].Value) : null)];
                 return judge is null ? words[..1] : words;
             }).ToList();

@@ -1179,7 +1179,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <param name="At">The position at the first decision after this turn, after the next and after the one after that; null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
     /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
+    /// <param name="Carried">The position once the plan is carried out: the first one after it where a player may act and the stack is empty, an attack's or block's from combat damage on; the next turn's first at the latest.</param>
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null, GameState Carried = null);
 
     /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
     /// <param name="horizon">The positions to keep: at the first decision after each of so many turns past this one, the game's end standing for those it never came to (0: three, and none for those).</param>
@@ -1192,7 +1193,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             var (plan, deal) = (job / playouts, job % playouts);
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
             var seen = new GameState[Math.Max(3, horizon + 1)];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon));
+            var carried = new CarriedOut(plans[plan].Attackers is { Count: > 0 } || plans[plan].Blocks is not null);
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried));
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -1209,7 +1211,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             for (var i = horizon; i > 0; i--)
                 seen[i] ??= i == horizon ? copy.State : seen[i + 1];
             var over = seen[1] ?? copy.State;
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me));
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me),
+                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State);
         });
         return played;
     }
@@ -1253,11 +1256,30 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>A playout that was to go no further.</summary>
     sealed class HorizonReached : Exception;
 
-    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>.</summary>
-    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last) : IDecisionMaker
+    /// <summary>Where a playout's plan had been carried out (<see cref="StudiedPlayout.Carried"/>), as both players' agents see it.</summary>
+    sealed class CarriedOut(bool fights)
+    {
+        bool _acted;
+
+        public GameState State { get; private set; }
+
+        public void See(GameState state, Decision decision, int from)
+        {
+            if (State is not null || decision is not ChooseAction choose)
+                return;
+            // (The first one asked for is the plan's own action.)
+            if (_acted && choose.Paying is null && (state.Turn > from || state.StackIsEmpty && (!fights || state.Step >= Step.CombatDamage)))
+                State = state;
+            _acted = true;
+        }
+    }
+
+    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>, and where the plan had been <paramref name="carried"/> out.</summary>
+    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision)
         {
+            carried.See(state, decision, from);
             var past = state.Turn - from - 1;
             if (past >= 0 && past < seen.Length)
                 seen[past] ??= state;
