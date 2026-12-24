@@ -135,15 +135,19 @@ public sealed partial class Game
 
     void GiveNames()
     {
-        var givers = State.Battlefield.Where(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: NameGiven })).ToList();
+        static IEnumerable<NameGiven> Given(IEnumerable<Ability> abilities) =>
+            abilities.OfType<StaticAbility>().SelectMany(x => x.Effect is Sequence several ? several.Steps : [x.Effect]).OfType<NameGiven>();
+        var givers = State.Battlefield.Where(x => Given(x.Card.Abilities).Any()).ToList();
         if (givers.Count == 0 && !State.Battlefield.Any(x => x.Chosen(GivenNames) is { Length: > 0 }))
             return;
         Dictionary<ObjectId, string> names = [];
         foreach (var giver in givers)
-            foreach (var gives in Characteristics.AbilitiesOf(State, giver).OfType<StaticAbility>().Select(x => x.Effect).OfType<NameGiven>())
+            foreach (var gives in Given(Characteristics.AbilitiesOf(State, giver)))
                 foreach (var id in Resolver.Objects(gives.Objects, EffectContext.Snapshot(State, giver.Controller, giver.Id)))
                     if (gives.AllNonlegendaryCreatures)
                         names[id] = names.TryGetValue(id, out var had) && had[0] != '+' ? had : "+" + string.Join("|", NonlegendaryCreatureNames());
+                    else if (gives.Name is { Length: > 0 } said)
+                        names[id] = said;
                     else if (giver.Chosen("CardName") is { Length: > 0 } chosen)
                         names[id] = chosen;
         foreach (var obj in State.Battlefield.ToList())

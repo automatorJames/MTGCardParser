@@ -31,7 +31,9 @@ public sealed partial class Game
         {
             var namesakes = State.Battlefield
                 .Where(x => x.Controller == player && !x.FaceDown && !x.PhasedOut && !exempt.Contains(x.Id) && Characteristics.Of(State, x).Supertypes?.Contains("Legendary") == true)
-                .GroupBy(x => x.Card.Name, StringComparer.OrdinalIgnoreCase)
+                // (By the name it has now: "named legitimate businessperson". A name it has besides its own is a nonlegendary card's.)
+                .Where(x => Filters.NamesOf(x).Count > 0)
+                .GroupBy(x => Filters.NamesOf(x)[0], StringComparer.OrdinalIgnoreCase)
                 .Where(x => x.Count() > 1)
                 .Select(x => x.Select(o => TargetRef.Of(o.Id)).ToImmutableList())
                 .ToList();

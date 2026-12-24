@@ -272,9 +272,10 @@ public sealed record ExileHaunting(Selector Creature) : Effect;
 
 /// <summary>
 /// "Its name is the last chosen name": the objects have the name chosen for the source instead of their own. With
-/// <paramref name="AllNonlegendaryCreatures"/>, "has all names of nonlegendary creature cards in addition to its name".
+/// <paramref name="AllNonlegendaryCreatures"/>, "has all names of nonlegendary creature cards in addition to its name". With a
+/// <paramref name="Name"/>, that one ("named legitimate businessperson").
 /// </summary>
-public sealed record NameGiven(Selector Objects, bool AllNonlegendaryCreatures = false) : Effect;
+public sealed record NameGiven(Selector Objects, bool AllNonlegendaryCreatures = false, string Name = null) : Effect;
 
 /// <summary>
 /// "Note a creature type that hasn't been noted for this saga"; with <paramref name="Of"/>, one of that object's own ("note one of its
