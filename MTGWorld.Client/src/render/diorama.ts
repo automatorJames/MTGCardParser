@@ -7,7 +7,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP } from '../world/sim.ts'
-import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
+import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
+import { gloom, lampAt } from '../world/day.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
 import { MOODS } from '../art/palette.ts'
@@ -17,8 +18,8 @@ import { isSolid, solidModel } from '../art/scenery.ts'
 import type { Settings } from '../settings.ts'
 import { Interior } from './interior.ts'
 import { Cavern } from './cavern.ts'
-import { INDOORS, MoodBlend, underground } from './mood.ts'
-import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
+import { atHour, INDOORS, MoodBlend, strengths, underground } from './mood.ts'
+import { Air, BLOOM_FROM_LIGHTS, cardShade, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
@@ -36,10 +37,10 @@ const LOOKS = [
 ]
 
 const Lens = {
-  uniforms: { tDiffuse: { value: null }, amount: { value: 1 }, size: { value: new THREE.Vector2(1, 1) }, tint: { value: new THREE.Color(1, 1, 1) } },
+  uniforms: { tDiffuse: { value: null }, amount: { value: 1 }, size: { value: new THREE.Vector2(1, 1) }, tint: { value: new THREE.Color(1, 1, 1) }, moonlit: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float amount; uniform vec2 size; uniform vec3 tint; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float amount; uniform vec2 size; uniform vec3 tint; uniform float moonlit; varying vec2 vUv;
     void main() {
       float off = abs(vUv.y - 0.47);
       float r = amount * smoothstep(0.17, 0.55, off) * size.y * 0.011;
@@ -50,6 +51,9 @@ const Lens = {
       }
       vec3 c = sum / n;
       float v = smoothstep(1.05, 0.35, length((vUv - 0.5) * vec2(1.15, 1.0)) * 1.25);
+      // By the moon there is little color to be seen but blue, except in what a lamp lights.
+      float warm = smoothstep(0.03, 0.3, c.r - c.b), grey = dot(c, vec3(0.3, 0.55, 0.15));
+      c = mix(c, grey * vec3(0.72, 1.0, 1.72) + vec3(0.0, 0.002, 0.009), moonlit * 0.72 * (1.0 - warm));
       gl_FragColor = vec4(c * mix(tint * 0.55, vec3(1.0), v), 1.0);
     }`,
 }
@@ -77,7 +81,7 @@ function skinTexture(skin: Skin): THREE.Texture {
 }
 
 /** What stands for one actor: its picture, its shape seen through things, and the mark beneath it while it is in the air. */
-interface Stand { body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number; dir: number }
+interface Stand { landed: number; body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number; dir: number }
 
 /** The views that make up a full turn, by eighths from facing right and round by the front; the second half of each side is the first mirrored. */
 const TURN: { view: View; left: boolean }[] = [
@@ -135,8 +139,15 @@ export class Diorama {
   private readonly mood = new MoodBlend()
   private readonly skins: Record<Skin, THREE.Material>
   private readonly models = new Map<string, { skin: Skin; geometry: THREE.BufferGeometry }[]>()
-  private readonly sprites = new Map<string, { body: THREE.Material; ghost: THREE.Material | null; ring: THREE.Material | null }>()
-  private readonly plants = new Map<string, THREE.Material>()
+  private readonly sprites = new Map<string, { body: THREE.Material; shade: THREE.Material; ghost: THREE.Material | null; ring: THREE.Material | null }>()
+  private readonly plants = new Map<string, { leaf: THREE.Material; shade: THREE.Material }>()
+  /** The hero's striking arm, and its pictures by color and by which way it points. */
+  private readonly arm: THREE.Mesh
+  private readonly arms = new Map<string, THREE.Material>()
+  /** The hero's legs, and how the hero stands, as last drawn. */
+  private legs = 0
+  /** Lamps along the streets, of which the nearest few cast light after dark. */
+  private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffb866, 0, 9, 1.4))
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
   private interior: Interior | null = null
@@ -185,6 +196,11 @@ export class Diorama {
     this.slash.scale.setScalar(SLASH.reach / (23 / 50))
     this.slash.visible = false
     this.scene.add(this.slash)
+    this.arm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.blob)
+    { const n = this.arm.geometry.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.86, 0.5) }
+    this.arm.visible = false
+    this.arm.renderOrder = 2
+    this.scene.add(this.arm, ...this.lamps)
     this.ring = new THREE.Mesh(this.card, this.blob)
     this.ring.visible = false
     this.foam = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: foamTexture(), transparent: true, depthWrite: false }))
@@ -300,7 +316,7 @@ export class Diorama {
         this.edges(g, i, j)
         const hurdle = a.hurdle[j * a.w + i], bridge = t.kind === Ground.Bridge
         if (hurdle === Hurdle.Pit) { this.pit(cliff, i, j, bridge); continue }
-        if (hurdle) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
+        if (hurdle && hurdle !== Hurdle.Low) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
         const lv = bridge ? 1 : a.level[j * a.w + i], y = lv * STEP
         for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
           pos.push(i + u, y, j + v); nor.push(0, 1, 0); uv.push((i + u - x0) / w, 1 - (j + v - y0) / h)
@@ -406,7 +422,8 @@ export class Diorama {
         continue
       }
       const s = plant(g.type, g.region, g.variant)
-      const m = new THREE.InstancedMesh(this.card, this.leaf(g.type, g.region, g.variant), g.at.length)
+      const { leaf, shade } = this.leaf(g.type, g.region, g.variant), m = new THREE.InstancedMesh(this.card, leaf, g.at.length)
+      m.customDepthMaterial = shade
       const big = g.type === 'peak' ? 1.05 : 1
       const w = (s.pixels.w / PX) * big, h = (s.pixels.h / PX) * big * 1.15, sink = ((s.pixels.h - s.ay - 1) / PX) * big
       g.at.forEach((p, i) => {
@@ -418,12 +435,35 @@ export class Diorama {
       m.computeBoundingSphere()
       this.note(m, g.at)
       m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds', 'heather'].includes(g.type)
+      if (g.type === 'lamp') this.kindle(g.at)
       m.userData.shared = true
       this.stage.greenery.add(m)
     }
   }
 
-  private person(a: Actor, f: Stand, reach: boolean) {
+  /** Puts a light in each street lamp's glass. */
+  private kindle(at: { x: number; y: number; v: number }[]) {
+    for (const p of at) {
+      const size = 0.9 + ((p.v * 37) % 1) * 0.25, m = new Model()
+      m.box(-0.16, 0, -0.03, 0.32, 0.36, 0.06, [255, 226, 150], 'glow')
+      const glass = new THREE.Mesh(m.build()[0].geometry, this.skins.glow)
+      glass.position.set(p.x, groundAt(this.area, p.x, p.y) * STEP + 1.42 * size * 1.15, p.y + 0.04)
+      this.stage.greenery.add(glass)
+    }
+  }
+
+  /** The legs of someone in the air, or just down: the hero makes something of it when there is something to clear. */
+  private poise(a: Actor, f: Stand, trick: number): number | null {
+    if (a.mood === 'fallen' || a.mood === 'trip') return null
+    if (a.z > 0.05 && !(a.vz === 0)) {
+      if (Math.abs(a.vz) > 4.6) return 1
+      return trick === 1 ? TUCK : trick === 2 ? (a.vz < 1.6 && a.vz > -2.6 ? CLICK : SPLIT) : 1
+    }
+    // Knees give for a moment as they take the weight, and less if there is running to be done.
+    return this.clock - f.landed < (Math.hypot(a.vx, a.vy) > 1 ? 0.07 : 0.12) ? CROUCH : null
+  }
+
+  private person(a: Actor, f: Stand, reach: boolean, trick: number, struck: boolean) {
     const sx = Math.cos(a.facing), sy = Math.sin(a.facing), eight = a.look === 'hero'
     let view: View = Math.abs(sx) > Math.abs(sy) * 0.9 ? 'side' : sy > 0 ? 'front' : 'back'
     let left = view === 'side' && sx < 0
@@ -433,16 +473,17 @@ export class Diorama {
       if (off > 0.62) f.dir = ((Math.round(at) % 8) + 8) % 8
       ;({ view, left } = TURN[f.dir])
     }
-    const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
+    const step = this.poise(a, f, trick) ?? (eight ? this.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
     const sooty = eight && this.sooty
-    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}`
+    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}/${struck}`
     let m = this.sprites.get(key)
     if (!m) {
-      const drawn = paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
+      const drawn = paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
+        shade: cardShade(),
         body: shining(body, shine, true),
         ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
           // A courier in the thick of a wood shows through it, or no one would see it struggle.
@@ -455,10 +496,10 @@ export class Diorama {
   }
 
   /** The picture of a plant as a material, which the ambushers' cover shares with the rest of the greenery. */
-  private leaf(type: PropType, region: number, variant: number): THREE.Material {
+  private leaf(type: PropType, region: number, variant: number): { leaf: THREE.Material; shade: THREE.Material } {
     const key = `${type}/${region}/${variant}`
     let mat = this.plants.get(key)
-    if (!mat) this.plants.set(key, (mat = new THREE.MeshLambertMaterial({ map: texture(plant(type, region, variant).pixels.canvas()), alphaTest: 0.5, side: THREE.DoubleSide })))
+    if (!mat) this.plants.set(key, (mat = { shade: cardShade(), leaf: new THREE.MeshLambertMaterial({ map: texture(plant(type, region, variant).pixels.canvas()), alphaTest: 0.5, side: THREE.DoubleSide }) }))
     return mat
   }
 
@@ -509,15 +550,16 @@ export class Diorama {
       this.people.add(m)
       return m
     }
-    f = { body: make(hero ? 2 : 0), ghost: hero || o.look === 'courier' ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, dir: -1 }
+    f = { body: make(hero ? 2 : 0), ghost: hero || o.look === 'courier' ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, landed: -9, dir: -1 }
     f.body.castShadow = true
     this.people.add(f.blob)
     this.folk.set(o.id, f)
     return f
   }
 
-  private pose(o: Actor, hero: boolean, reach: boolean) {
+  private pose(o: Actor, hero: boolean, reach: boolean, trick = 0, struck = false) {
     const f = this.stand(o, hero), ground = groundAt(this.area, o.x, o.y) * STEP
+    f.body.customDepthMaterial = undefined
     if (o.mood === 'hidden') {
       const type = COVER[o.region], s = plant(type, o.region, 0), stir = this.clock - (this.stirs.get(o.id) ?? -9)
       // It must be made just as the rest of its kind are, or it would give itself away.
@@ -530,7 +572,9 @@ export class Diorama {
         f.body.position.set(o.x, ground, o.y)
       } else {
         f.body.geometry = this.card
-        f.body.material = this.leaf(type, o.region, 0)
+        const { leaf, shade } = this.leaf(type, o.region, 0)
+        f.body.material = leaf
+        f.body.customDepthMaterial = shade
         f.body.scale.set(s.pixels.w / PX, (s.pixels.h / PX) * 1.15, 1)
         f.body.rotation.y = 0
         f.body.position.set(o.x, ground - 0.04, o.y)
@@ -539,13 +583,14 @@ export class Diorama {
       f.blob.visible = false
       return
     }
-    const mat = this.person(o, f, reach)
+    const mat = this.person(o, f, reach, trick, struck)
+    f.body.customDepthMaterial = mat.shade
     f.body.geometry = this.card
     f.body.rotation.y = 0
     f.body.material = mat.body
-    // It stretches as it bursts out or leaves the ground, and flattens as it lands or takes a blow.
+    // It stretches as it bursts out or takes a blow. In a jump it hardly does: what is seen of that is in the legs.
     const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
-    const tall = o.stun > 0 ? 0.94 + Math.sin(this.clock * 22) * 0.03 : 1 + Math.max(-0.12, Math.min(0.16, o.vz * 0.02)) + wobble
+    const tall = o.stun > 0 ? 0.94 + Math.sin(this.clock * 22) * 0.03 : 1 + Math.max(-0.03, Math.min(0.05, o.vz * 0.008)) + wobble
     f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
     f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
@@ -663,7 +708,8 @@ export class Diorama {
   /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
   react(happenings: readonly Happening[]) {
     for (const h of happenings) {
-      if (h.kind === 'pop' || h.kind === 'land' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
+      if (h.kind === 'pop' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
+      if (h.kind === 'land') { const f = this.folk.get(h.actor.id); if (f) f.landed = this.clock }
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
       if (h.kind === 'pop') this.shake = 0.3
       if (h.kind === 'sneeze') { this.shake = 0.7; this.cavern?.sneeze() }
@@ -685,7 +731,10 @@ export class Diorama {
     }
   }
 
-  frame(sim: Sim, dt: number) {
+  /** Draws a moment: the hero's legs come from their footsteps, and the light from the hour. */
+  frame(sim: Sim, dt: number, legs: number, hour: number) {
+    this.legs = legs
+    const striking = sim.sinceSwing < SLASH.time
     const me = sim.player, a = this.area
     this.clock += dt
     const seen = new Set<number>()
@@ -694,7 +743,7 @@ export class Diorama {
     this.ring.visible = false
     for (const o of [me, ...sim.actors]) {
       if (Math.abs(o.x - me.x) + Math.abs(o.y - me.y) > 50) continue
-      this.pose(o, o === me, o === me && sim.sinceReach < REACH_TIME)
+      this.pose(o, o === me, o === me && sim.sinceReach < REACH_TIME, o === me ? sim.trick : 0, o === me && striking)
       seen.add(o.id)
     }
     for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
@@ -720,6 +769,7 @@ export class Diorama {
     const blink = sim.shield > 0 && Math.floor(sim.shield * (sim.shield < 0.8 ? 16 : 9)) % 2 === 1
     hero.body.visible = !blink
     if (blink) hero.ghost!.visible = false
+    this.wield(sim, hero, striking && !blink)
     this.slash.visible = opened > 0
     if (opened) {
       const m = this.slash.material as THREE.MeshBasicMaterial
@@ -750,8 +800,20 @@ export class Diorama {
 
     this.interior?.frame(this.clock, dt, sim.chestOpen)
     this.cavern?.frame(sim, this.clock, dt)
-    const m = this.interior ? INDOORS : this.cavern ? underground(a.region[0]) : this.mood.update(a, me.x, me.y, dt)
-    this.air.update(m, this.eye, dt, 2.7, 1.5)
+    const shut = this.interior || this.cavern, lamp = lampAt(hour), dark = gloom(hour)
+    const m = this.interior ? INDOORS : this.cavern ? underground(a.region[0]) : atHour(this.mood.update(a, me.x, me.y, dt), hour, lamp)
+    if (shut) this.air.update(m, this.eye, dt, 2.7, 1.5)
+    else {
+      const { sun, sky } = strengths(hour, lamp)
+      // The lower the light, the softer the edge of a shadow; by the moon it is softer still, and lets more through.
+      this.air.update(m, this.eye, dt, sun, sky, new THREE.Vector3(lamp.x, lamp.up, lamp.y), lamp.moon ? 6 : 1 + (1 - lamp.up) * 2.4, lamp.moon ? 0.62 : 0.94)
+    }
+    const posts = a.kind === 'town' && dark > 0.02 ? a.props.filter(p => p.type === 'lamp').sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y)) : []
+    this.lamps.forEach((l, i) => {
+      const p = posts[i]
+      l.intensity = p ? 7 * dark * Math.max(0, Math.min(1, (13 - Math.hypot(p.x - me.x, p.y - me.y)) / 4)) : 0
+      if (p) l.position.set(p.x, groundAt(a, p.x, p.y) * STEP + 1.7, p.y + 0.35)
+    })
     const haze = color(m.fog)
     this.fog.color.copy(haze)
     this.fog.near = d * (1.25 - m.haze * 0.9)
@@ -759,8 +821,27 @@ export class Diorama {
     this.scene.background = haze
     this.lens.uniforms.amount.value = this.focus ? l.blur * (this.interior || this.cavern ? 0.55 : 1) : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
+    this.lens.uniforms.moonlit.value = shut ? 0 : dark
     this.stage.water?.tick(dt)
     this.composer.render(dt)
+  }
+
+  /** The arm goes round with the slash, at the front of it, and stays out for as long as it lasts. */
+  private wield(sim: Sim, hero: Stand, on: boolean) {
+    this.arm.visible = on
+    if (!on) return
+    const of = 24, me = sim.player, t = Math.min(1, sim.sinceSwing / SLASH.open), way = sim.swungAt - SLASH.half + SLASH.half * 2 * (1 - (1 - t) ** 2)
+    // A card stands up and the slash lies flat, so what is a circle on the ground is a little squat on the card.
+    const x = Math.cos(way), y = Math.sin(way) * 0.83, at = ((Math.round((Math.atan2(y, x) / (Math.PI * 2)) * of) % of) + of) % of, key = `${me.region}/${at}/${this.sooty}`
+    let m = this.arms.get(key)
+    if (!m) this.arms.set(key, (m = shining(new THREE.MeshLambertMaterial({ map: texture(paintArm(me.region, at, of).canvas()), alphaTest: 0.5, side: THREE.DoubleSide, color: this.sooty ? 0x5e5560 : 0xffffff }), 0, true)))
+    this.arm.material = m
+    const { view, left } = TURN[Math.max(0, hero.dir)], [u, v] = shoulder(view, left), s = hero.body.scale
+    this.arm.position.copy(hero.body.position)
+    this.arm.position.x += ((left ? SPRITE_W - u : u) / SPRITE_W - 0.5) * s.x
+    this.arm.position.y += (1 - v / SPRITE_H) * s.y
+    this.arm.position.z += y < -0.3 ? -0.03 : 0.03
+    this.arm.scale.set((s.x * ARM) / SPRITE_W, (s.y * ARM) / SPRITE_H, 1)
   }
 
   /** Leaves out what the player has chosen to do without. */

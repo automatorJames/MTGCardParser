@@ -14,16 +14,17 @@ export const Ground = { Natural: 0, Road: 1, Bridge: 2, Sand: 3 } as const
 
 /**
  * What has to be jumped: a log, wall or fence lying east to west or north to south, low enough to stand on, or a hole in
- * the ground or a bridge, which can only be cleared.
+ * the ground or a bridge, which can only be cleared. Low is a stone, a stump, a bush or a grave, standing alone, which is
+ * knee-high: one goes round it, or hops over it.
  */
-export const Hurdle = { None: 0, AlongX: 1, AlongY: 2, Pit: 3 } as const
+export const Hurdle = { None: 0, AlongX: 1, AlongY: 2, Pit: 3, Low: 4 } as const
 
 export const SOLID = 1, WATER = 2, GROWTH = 3
 
 export type PropType =
   | 'oak' | 'pine' | 'dead' | 'palm' | 'rock' | 'peak' | 'bush'
   | 'wheat' | 'flowers' | 'reeds' | 'mushroom' | 'grave' | 'tuft'
-  | 'heather' | 'birch' | 'bones' | 'cog' | 'pillar'
+  | 'heather' | 'birch' | 'bones' | 'cog' | 'pillar' | 'stone' | 'stump'
   | 'well' | 'stall' | 'lamp' | 'board'
 
 export interface Prop {

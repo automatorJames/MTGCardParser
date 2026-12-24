@@ -8,15 +8,20 @@ export class Synth {
   readonly ctx: BaseAudioContext
   readonly out: AudioNode
   private readonly noise: AudioBuffer
+  /** How many seconds from now anything is heard that isn't given a time of its own. */
+  private readonly later: number
 
-  constructor(ctx: BaseAudioContext, out: AudioNode, noise = hissing(ctx)) {
+  constructor(ctx: BaseAudioContext, out: AudioNode, noise = hissing(ctx), later = 0) {
+    this.later = later
     this.ctx = ctx
     this.out = out
     this.noise = noise
   }
 
   /** The same voices, heard from somewhere else and softer. */
-  at(out: AudioNode): Synth { return new Synth(this.ctx, out, this.noise) }
+  at(out: AudioNode, later = 0): Synth { return new Synth(this.ctx, out, this.noise, later) }
+
+  private get now(): number { return this.ctx.currentTime + this.later }
 
   private env(t: number, vol: number, attack: number, long: number): GainNode {
     const g = this.ctx.createGain()
@@ -27,7 +32,7 @@ export class Synth {
     return g
   }
 
-  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver }: Tone, t0 = this.ctx.currentTime) {
+  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver }: Tone, t0 = this.now) {
     const t = t0 + at, o = this.ctx.createOscillator()
     o.type = type
     o.frequency.setValueAtTime(from, t)
@@ -43,7 +48,7 @@ export class Synth {
     o.start(t); o.stop(t + long + 0.02)
   }
 
-  hiss({ from, to = from, q = 1, type = 'bandpass', long, vol, attack = 0.004, at = 0 }: Hiss, t0 = this.ctx.currentTime) {
+  hiss({ from, to = from, q = 1, type = 'bandpass', long, vol, attack = 0.004, at = 0 }: Hiss, t0 = this.now) {
     const t = t0 + at, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter()
     s.buffer = this.noise
     s.loop = true
@@ -56,7 +61,7 @@ export class Synth {
   }
 
   /** A little bell: a clear note with a bright one over it that is gone at once. */
-  bell(f: number, long: number, vol: number, at = 0, t0 = this.ctx.currentTime) {
+  bell(f: number, long: number, vol: number, at = 0, t0 = this.now) {
     this.tone({ from: f, long, vol, at }, t0)
     this.tone({ from: f * 4, long: long * 0.3, vol: vol * 0.22, at }, t0)
     this.tone({ from: f * 6.8, long: 0.06, vol: vol * 0.12, at }, t0)

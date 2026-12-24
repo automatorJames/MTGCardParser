@@ -1,4 +1,4 @@
-import { type Area, groundAt, WATER } from './area.ts'
+import { type Area, groundAt, Hurdle, WATER } from './area.ts'
 
 interface Costs {
   /** The cost of stepping onto a tile, or Infinity. */
@@ -86,7 +86,7 @@ export function findTiles(a: Area, start: number, goal: number, c: Costs): numbe
 
 export type Point = { x: number; y: number }
 
-const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: number, wade: boolean) => {
+const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: number, wade: boolean, hop: boolean) => {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 5) + 1
   const l = Math.hypot(x1 - x0, y1 - y0) || 1
   const px = (-(y1 - y0) / l) * pad, py = ((x1 - x0) / l) * pad
@@ -94,7 +94,7 @@ const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: num
     const x = x0 + ((x1 - x0) * s) / n, y = y0 + ((y1 - y0) * s) / n
     for (const m of [-1, 1]) {
       const i = Math.floor(x + px * m), j = Math.floor(y + py * m)
-      if (i < 0 || j < 0 || i >= a.w || j >= a.h || (a.blocked[j * a.w + i] && !(wade && a.blocked[j * a.w + i] === WATER))) return false
+      if (i < 0 || j < 0 || i >= a.w || j >= a.h || (a.blocked[j * a.w + i] && !(wade && a.blocked[j * a.w + i] === WATER)) || (!hop && a.hurdle[j * a.w + i] === Hurdle.Low)) return false
     }
   }
   return true
@@ -121,7 +121,9 @@ export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number
     let j = Math.min(pts.length - 1, i + 40)
     // A short cut goes through water only where the way does anyway.
     const wade = () => { for (let n = i; n <= j; n++) if (a.blocked[tiles[n]] === WATER) return true; return false }
-    while (j > i + 1 && !clear(a, pts[i].x, pts[i].y, pts[j].x, pts[j].y, 0.27, wade())) j--
+    // Nor does it lead over a stone the way goes round.
+    const hop = () => { for (let n = i; n <= j; n++) if (a.hurdle[tiles[n]] === Hurdle.Low) return true; return false }
+    while (j > i + 1 && !clear(a, pts[i].x, pts[i].y, pts[j].x, pts[j].y, 0.27, wade(), hop())) j--
     path.push(pts[j])
     i = j
   }

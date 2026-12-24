@@ -88,6 +88,16 @@ function paint(type: PropType, region: number, variant: number): Sprite {
       p.poly([[2, 16], [4, 8], [9, t], [15, t + 1], [19, 9], [20, 16]], (x, y) => (y < 9 - (x - 10) * 0.5 ? lit(stone, 1.15) : x > 12 ? lit(stone, 0.66) : lit(stone, 0.9)))
       return done(p)
     }
+    case 'stone': {
+      const p = make(18, 10), stone = region === 3 ? hex('#a5634c') : region === 1 ? hex('#98a6ae') : region === 6 ? hex('#d3c8b5') : hex('#9b9891')
+      p.poly([[2, 8], [3, 4], [7, 2], [12, 2], [15, 5], [16, 8]], (x, y) => (y < 4 ? lit(stone, 1.15) : x > 11 ? lit(stone, 0.7) : lit(stone, 0.92)))
+      return done(p)
+    }
+    case 'stump': {
+      const p = make(16, 11), wood = lit(bark, 1.15)
+      p.poly([[2, 9], [4, 3], [12, 3], [14, 9]], x => lit(wood, x > 9 ? 0.7 : 0.95)); p.ellipse(8, 3, 4.5, 1.8, (x, y) => ((x + y) % 3 ? hex('#d9b98a') : hex('#b8935f')))
+      return done(p)
+    }
     case 'peak': {
       const h = 40 + variant * 6, p = make(44, h + 2), stone = hex('#8a4c3e'), cap = hex('#ffd9b0')
       const tip = 20 + variant * 2

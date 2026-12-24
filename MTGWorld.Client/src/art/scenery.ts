@@ -8,7 +8,7 @@ import { hex, lit, mix, type RGB } from './pixels.ts'
 // cutouts in plants.ts, which they stand in for. A tile is one unit, and each stands on the ground at the origin.
 
 type V3 = [number, number, number]
-const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak', 'birch', 'bones', 'cog', 'pillar'])
+const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak', 'birch', 'bones', 'cog', 'pillar', 'stone', 'stump', 'bush', 'grave'])
 export const isSolid = (type: PropType): boolean => SOLID.has(type)
 
 export function solidModel(type: PropType, region: number, variant: number): Model {
@@ -80,7 +80,44 @@ export function solidModel(type: PropType, region: number, variant: number): Mod
     case 'rock': {
       const stone = region === 3 ? hex('#9a5a45') : region === 1 ? hex('#8c9aa3') : region === 6 ? hex('#c9bda9') : hex('#8f8c86')
       const moss = region === 4 || region === 0 ? mix(stone, mood.leaf, 0.55) : region === 5 ? mix(stone, mood.leaf, 0.35) : undefined
-      m.soft(0, 0.2, 0, 0.68, 0.6 + variant * 0.09, 0.6, stone, r, 0.34, moss, 60); m.soft(0.42, 0.08, 0.26, 0.36, 0.32, 0.33, lit(stone, 0.9), r, 0.34, undefined, 60)
+      // Plainly too tall to jump, as those that can be jumped are plainly not.
+      m.soft(0, 0.28, 0, 0.7, 0.84 + variant * 0.12, 0.62, stone, r, 0.34, moss, 60); m.soft(0.42, 0.1, 0.26, 0.36, 0.36, 0.33, lit(stone, 0.9), r, 0.34, undefined, 60)
+      break
+    }
+    case 'stone': {
+      const stone = region === 3 ? hex('#a5634c') : region === 1 ? hex('#98a6ae') : region === 6 ? hex('#d3c8b5') : hex('#9b9891')
+      m.soft(0, 0.06, 0, 0.46, 0.39, 0.4, stone, r, 0.3, region === 4 || region === 0 || region === 5 ? mix(stone, mood.leaf, 0.4) : undefined, 60)
+      if (variant) m.soft(variant === 1 ? 0.36 : -0.34, 0.02, 0.2, 0.17, 0.16, 0.16, lit(stone, 0.9), r, 0.3, undefined, 60)
+      break
+    }
+    case 'stump': {
+      const wood = lit(bark, 1.2), top = 0.34 + variant * 0.03, turn = r()
+      m.tube([0, -0.05, 0], [0, 0.12, 0], 0.4, 0.31, 9, lit(wood, 0.85), 'plain', turn); m.tube([0, 0.12, 0], [0, top, 0], 0.31, 0.29, 9, wood, 'plain', turn)
+      // The rings of its years.
+      m.tube([0, top, 0], [0, top + 0.012, 0], 0.27, 0.27, 9, hex('#d9b98a'), 'plain', turn); m.tube([0, top + 0.012, 0], [0, top + 0.02, 0], 0.18, 0.18, 9, hex('#b8935f'), 'plain', turn); m.tube([0, top + 0.02, 0], [0, top + 0.028, 0], 0.1, 0.1, 8, hex('#e3c79c'), 'plain', turn)
+      for (let i = 0; i < 4; i++) { const a = turn * 6 + i * 1.6 + r() * 0.4; m.tube([Math.cos(a) * 0.24, 0.1, Math.sin(a) * 0.24], [Math.cos(a) * 0.52, -0.04, Math.sin(a) * 0.52], 0.09, 0.03, 5, lit(wood, 0.8)) }
+      if (variant === 1) for (const [x, z] of [[0.3, 0.12], [0.24, 0.24]]) { m.tube([x, 0.1, z], [x + 0.03, 0.22, z + 0.02], 0.025, 0.025, 5, hex('#efe6d0')); m.blob(x + 0.03, 0.24, z + 0.02, 0.075, 0.045, 0.075, hex('#d8443a'), r, 0.05) }
+      break
+    }
+    case 'bush': {
+      const leaf = lit(mood.leaf, 0.95 + variant * 0.08), turn = r() * 6
+      for (let i = 0; i < 5; i++) { const a = turn + (i / 5) * Math.PI * 2, s = 0.22 + r() * 0.05; m.blob(Math.cos(a) * 0.25, 0.15, Math.sin(a) * 0.23, s, s * 0.86, s, lit(leaf, 0.8 + r() * 0.14), r, 0.16) }
+      m.blob(0, 0.26, 0, 0.29, 0.23, 0.28, lit(leaf, 1.08), r, 0.16); m.blob(-0.08, 0.36, 0.05, 0.16, 0.12, 0.16, lit(leaf, 1.24), r, 0.16)
+      if (variant === 1) for (let i = 0; i < 9; i++) { const a = r() * 6.3, d = 0.18 + r() * 0.24; m.blob(Math.cos(a) * d, 0.44 - d * 0.62, Math.sin(a) * d + 0.02, 0.035, 0.035, 0.035, hex('#e0444c'), r, 0) }
+      break
+    }
+    case 'grave': {
+      const stone = hex('#8a8794'), lean = (variant - 1) * 0.07, w = 0.23, t = 0.075, tall = 0.42
+      m.box(-0.3, -0.04, -0.13, 0.6, 0.11, 0.26, lit(stone, 0.75))
+      // A slab with a round head, leaning a little.
+      const rim: V3[] = [[-w, 0.05, 0], [w, 0.05, 0], ...[0, 1, 2, 3, 4, 5, 6].map((i): V3 => [Math.cos((i / 6) * Math.PI) * w, tall - 0.17 + Math.sin((i / 6) * Math.PI) * 0.17, 0])]
+      const at = ([x, y]: V3, z: number): V3 => [x + y * lean, y, z - y * 0.1]
+      for (let i = 0; i < rim.length; i++) {
+        const a = rim[i], b = rim[(i + 1) % rim.length], mid: V3 = [0, 0.2, 0]
+        m.tri(at(mid, t), at(a, t), at(b, t), stone); m.tri(at(mid, -t), at(b, -t), at(a, -t), lit(stone, 0.8)); m.quad(at(a, t), at(a, -t), at(b, -t), at(b, t), lit(stone, 1.12))
+      }
+      m.box(-0.025 + 0.24 * lean, 0.15, 0.045, 0.05, 0.2, 0.025, lit(stone, 0.5)); m.box(-0.08 + 0.28 * lean, 0.255, 0.043, 0.16, 0.045, 0.025, lit(stone, 0.5))
+      if (variant !== 1) m.blob(0.2, 0.04, 0.12, 0.13, 0.08, 0.1, lit(mood.leaf, 0.9), r, 0.2)
       break
     }
     case 'peak': {

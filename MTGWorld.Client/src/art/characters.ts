@@ -89,15 +89,19 @@ function villager(region: number, variant: number): Build {
   return made
 }
 
-/** Paints one frame. The walk has four steps: stand, left, stand, right. far puts what is held in the hand away from the viewer, for a picture that is to be mirrored. reach holds a hand out; variant tells the townsfolk apart. */
-export function paintCharacter(look: Look, region: number, view: View, step: number, far = false, reach = false, variant = 0): Pixels {
+/** Beyond the four steps of the walk: heels kicked up behind, legs flung apart, heels clicked together to one side, and knees bent on landing. */
+export const TUCK = 4, SPLIT = 5, CLICK = 6, CROUCH = 7
+
+/** Paints one frame. The walk has four steps: stand, left, stand, right. struck leaves out the arm that strikes, which is drawn by itself (paintArm). far puts what is held in the hand away from the viewer, for a picture that is to be mirrored. reach holds a hand out; variant tells the townsfolk apart. */
+export function paintCharacter(look: Look, region: number, view: View, step: number, far = false, reach = false, variant = 0, struck = false): Pixels {
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
   const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look]
   const swing = step === 1 ? 1 : step === 3 ? -1 : 0
   const bob = swing ? 1 : 0
   const cx = 10, foot = 25, wide = c.wide ?? 0
-  const legLen = c.short ? 4 : 6
+  const crouch = step === CROUCH, aloft = step === TUCK || step === SPLIT || step === CLICK
+  const legLen = (c.short ? 4 : 6) - (crouch ? 2 : 0)
   const torso = c.short ? 6 : 7
   const hip = foot - legLen
   const top = hip - torso + bob
@@ -109,23 +113,24 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   const shade = (f: RGB, right = 1.0) => (x: number) => (x > cx + 1 ? lit(f, 0.78 * right) : x < cx - 2 ? lit(f, 1.12) : f)
 
   if (c.cape && !back) p.rect(cx - 5 - wide, top + 1, side ? 5 : half ? 8 + wide : 10 + wide * 2, torso + 3, lit(c.cape, 0.8))
-  if (far) weapon()
-  if (c.robe) {
+  if (far && !struck) weapon()
+  if (aloft && !c.robe) antics()
+  else if (c.robe) {
     p.rect(cx - 3, hip - 1, 6, legLen, shade(c.body))
     p.rect(cx - 4, foot - 2, 8, 1, c.trim)
     p.rect(cx - 3 + swing, foot - 1, 2, 1, lit(c.legs, 0.7))
     p.rect(cx + 1 - swing, foot - 1, 2, 1, lit(c.legs, 0.7))
   } else if (side) {
-    p.rect(cx - 2 - swing * 2, hip, 3, legLen - (swing > 0 ? 1 : 0), lit(c.legs, 0.72))
-    p.rect(cx - 1 + swing * 2, hip, 3, legLen - (swing < 0 ? 1 : 0), c.legs)
+    p.rect(cx - 2 - swing * 2 - (crouch ? 1 : 0), hip, 3, legLen - (swing > 0 ? 1 : 0), lit(c.legs, 0.72))
+    p.rect(cx - 1 + swing * 2 + (crouch ? 1 : 0), hip, 3, legLen - (swing < 0 ? 1 : 0), c.legs)
   } else if (half) {
     // The legs both stride along the way it goes and pass each other.
     const lift = view === 'away' ? -1 : 1
     p.rect(cx - 3 - wide - (swing < 0 ? 1 : 0), hip, 3 + wide, legLen - (swing * lift > 0 ? 2 : 0), c.legs)
     p.rect(cx + (swing > 0 ? 1 : 0), hip, 3 + wide, legLen - (swing * lift < 0 ? 2 : 0), lit(c.legs, 0.8))
   } else {
-    p.rect(cx - 3 - wide, hip, 3 + wide, legLen - (swing > 0 ? 2 : 0), c.legs)
-    p.rect(cx, hip, 3 + wide, legLen - (swing < 0 ? 2 : 0), lit(c.legs, 0.8))
+    p.rect(cx - 3 - wide - (crouch ? 1 : 0), hip, 3 + wide, legLen - (swing > 0 ? 2 : 0), c.legs)
+    p.rect(cx + (crouch ? 1 : 0), hip, 3 + wide, legLen - (swing < 0 ? 2 : 0), lit(c.legs, 0.8))
   }
   p.rect(cx - bw / 2, top, bw, torso, shade(c.body))
   p.rect(cx - bw / 2, hip - 2 + bob, bw, 1, c.trim)
@@ -146,8 +151,10 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     p.rect(x, top + 1 + s, 2, torso - 2, lit(c.body, f))
     p.rect(x, top + torso - 1 + s, 2, 2, lit(c.skin, f))
   }
-  if (side) { if (!reach) arm(cx - 1 - swing * 2, 0, 1.1) }
-  else { arm(cx - bw / 2 - 1, swing, 1.05); arm(cx + bw / 2 - 1, -swing, 0.75) }
+  // Off the ground they fly up a little.
+  const up = aloft ? -2 : 0, right = back !== far
+  if (side) { if (!reach && !struck) arm(cx - 1 - swing * 2, up, 1.1) }
+  else { if (!struck || right) arm(cx - bw / 2 - 1 + (aloft ? -1 : 0), swing + up, 1.05); if (!struck || !right) arm(cx + bw / 2 - 1 + (aloft ? 1 : 0), -swing + up, 0.75) }
   if (c.cape && back) p.rect(cx - 4 - wide - turn, top, 8 + wide * 2 - turn, torso + 3 - bob, shade(c.cape))
   if (c.pack && back) { p.rect(cx - 4, top - 1, 8, 7, shade(hex('#7a5a3a'))); p.rect(cx - 4, top - 3, 8, 2, hex('#b8a888')) }
 
@@ -191,7 +198,7 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   if (c.beard && !back) p.rect(side ? hx + 4 : hx + 1 + turn, hy + 6, side ? 4 : 6, 2, c.hair)
   if (c.beard && !back) p.rect(side ? hx + 5 : hx + 2 + turn, hy + 8, side ? 3 : 4, 1, lit(c.hair, 0.85))
 
-  if (!far) weapon()
+  if (!far && !struck) weapon()
   if (reach) {
     // Straight ahead, as it looks from here.
     const y = top + 1, sleeve = lit(c.body, 1.15)
@@ -202,6 +209,31 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     else { p.rect(cx + 4, y - 3, 3, 5, sleeve); p.rect(cx + 5, y - 6, 2, 3, c.skin) }
   }
   return p.outline()
+
+  /** The legs in a jump over something. All but front and back face right, so behind is to the left. */
+  function antics() {
+    const near = c.legs, off = lit(c.legs, 0.74), sole = lit(c.legs, 0.5)
+    if (step === TUCK) {
+      if (side || half) {
+        const by = side ? 0 : 1
+        p.rect(cx - 1, hip, 3, 3, off); p.rect(cx - 5 + by, hip + 1, 5, 2, off); p.rect(cx - 6 + by, hip - 1, 2, 3, sole)
+        p.rect(cx, hip, 3, 4, near); p.rect(cx - 4 + by, hip + 3, 5, 2, near); p.rect(cx - 5 + by, hip + 1, 2, 4, sole)
+      } else {
+        // From straight on, only the knees are to be seen; from behind, the soles.
+        p.rect(cx - 3, hip, 3, 4, near); p.rect(cx, hip, 3, 4, off)
+        if (back) { p.rect(cx - 3, hip + 1, 2, 3, sole); p.rect(cx + 1, hip + 1, 2, 3, sole) } else { p.rect(cx - 3, hip + 3, 2, 1, lit(near, 1.25)); p.rect(cx + 1, hip + 3, 2, 1, near) }
+      }
+    } else if (step === SPLIT) {
+      p.line(cx - 2, hip, cx - 5, hip + 4, near, 2); p.line(cx + 1, hip, cx + 4, hip + 4, off, 2)
+      p.rect(cx - 7, hip + 4, 3, 2, sole); p.rect(cx + 4, hip + 4, 3, 2, sole)
+    } else {
+      // Knees out and heels together, off to one side.
+      const s = side || half ? -1 : 1
+      p.line(cx - 2, hip, cx + s * 2 - 2, hip + 3, near, 2); p.line(cx + 1, hip, cx + s * 4, hip + 2, off, 2)
+      p.line(cx + s * 2 - 2, hip + 3, cx + s * 5, hip + 4, near, 2)
+      p.rect(cx + s * 6 - 1, hip + 1, 2, 3, sole); p.rect(cx + s * 6 - 1, hip + 4, 2, 2, lit(sole, 1.3))
+    }
+  }
 
   function tresses() {
     const h = c.hair, dim = lit(h, 0.8)
@@ -252,6 +284,26 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
       case 'bow': p.line(gx, gy - 7, gx - 2, gy - 3, wood); p.line(gx - 2, gy - 3, gx, gy + 2, wood); p.line(gx, gy - 6, gx, gy + 1, hex('#e8e0cc')); break
     }
   }
+}
+
+export const ARM = 46
+/** The hero's striking arm with what is in its hand, pointing one way of so many round from the right and down, about a shoulder in the middle of the picture. */
+export function paintArm(region: number, at: number, of: number): Pixels {
+  const p = new Pixels(ARM, ARM), c = HEROES[region], a = (at / of) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), m = ARM / 2
+  const to = (far: number, aside = 0): [number, number] => [m + x * far - y * aside, m + y * far + x * aside]
+  const stroke = (from: number, far: number, ink: RGB, wide = 1, aside = 0) => p.line(...to(from, aside), ...to(far, aside), ink, wide)
+  const steel = hex('#eef3fa'), wood = hex('#8a5f38')
+  if (c.hold === 'sword') { stroke(6, 17, steel, 2); stroke(7, 16, hex('#ffffff')); p.line(...to(7, -2), ...to(7, 2), c.trim, 1) }
+  else if (c.hold === 'bow') { p.line(...to(6, -7), ...to(9, -3), wood, 1); p.line(...to(9, -3), ...to(9, 3), wood, 2); p.line(...to(9, 3), ...to(6, 7), wood, 1); p.line(...to(6, -7), ...to(6, 7), hex('#e8e0cc'), 1) }
+  else { stroke(1, 17, wood, 1); p.rect(Math.round(to(17)[0]) - 1, Math.round(to(17)[1]) - 1, 3, 3, c.trim) }
+  stroke(0, 5, lit(c.body, 1.12), 3)
+  p.rect(Math.round(to(6)[0]) - 1, Math.round(to(6)[1]) - 1, 2, 2, c.skin)
+  return p.outline()
+}
+/** Where that shoulder is in a picture of the hero, from its top left. */
+export const shoulder = (view: View, far: boolean): [number, number] => {
+  const back = view === 'back' || view === 'away'
+  return [view === 'side' ? 10 : back !== far ? 13 : 7, 15]
 }
 
 function paintWolf(p: Pixels, view: View, step: number): Pixels {

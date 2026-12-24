@@ -1,6 +1,7 @@
 import { type Area, landsAround } from '../world/area.ts'
 import { MOODS, type Mood } from '../art/palette.ts'
 import { mix, type RGB } from '../art/pixels.ts'
+import { blush, gloom, type Lamp } from '../world/day.ts'
 
 /** By a fire, with the dark outside. */
 export const INDOORS: ReturnType<MoodBlend['update']> = {
@@ -38,6 +39,27 @@ export class MoodBlend {
   }
 
   reset() { this.fresh = true }
+}
+
+type Shade = ReturnType<MoodBlend['update']>
+const MOON: RGB = [160, 192, 255], NIGHT: RGB = [96, 124, 204], DEEP: RGB = [22, 30, 64], GOLD: RGB = [255, 178, 104], ROSE: RGB = [206, 150, 186], HAZE: RGB = [236, 158, 128], FIREFLY: RGB = [226, 255, 150]
+
+/** A land's mood as the hour changes it: gold and rose at either end of the day, and a pale blue night. */
+export function atHour(m: Shade, hour: number, lamp: Lamp): Shade {
+  const dark = gloom(hour), glow = blush(hour) * (1 - dark * 0.7)
+  return {
+    ...m,
+    light: lamp.moon ? mix(m.light, MOON, 0.85) : mix(m.light, GOLD, glow * 0.7),
+    sky: mix(mix(m.sky, ROSE, glow * 0.5), NIGHT, dark * 0.85),
+    fog: mix(mix(m.fog, HAZE, glow * 0.4), DEEP, dark * 0.9),
+    mote: mix(m.mote, FIREFLY, dark * 0.75),
+  }
+}
+
+/** How strong the lamp in the sky has to be for the ground to be as bright as it should, which falls off as it sinks; and the sky's own light, which makes up for it at either end of the night. */
+export function strengths(hour: number, lamp: Lamp): { sun: number; sky: number } {
+  const dark = gloom(hour), ground = lamp.moon ? 1.25 : 1.6 + 0.45 * lamp.up
+  return { sun: Math.min(lamp.moon ? 2.1 : 5, ground / Math.max(0.15, lamp.up)) * lamp.strength, sky: 1.5 - 0.5 * dark + (0.45 * (1 - lamp.up) + 0.25 * (1 - lamp.strength)) * (1 - dark * 0.7) }
 }
 
 export const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GUARD_SIZE, type Behavior, rollMob, sizeOf } from '../src/world/mobs.ts'
+import { GUARD_SIZE, type Behavior, rollMob, runningPace, sizeOf, TETHER } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
 import { WALK } from '../src/world/sim.ts'
 import { DT, field, gap, until } from './field.ts'
@@ -158,7 +158,7 @@ test('a courier chased too long bolts out of reach and is gone, some sooner than
 })
 
 test('a pursuit is never even: it surges and flags, and a player who only runs is caught more often than not', () => {
-  let caught = 0, chases = 0, surges = 0
+  let caught = 0, chases = 0, surges = 0, long = 0
   for (let i = 0; i < 80; i++) {
     const sim = field(), p = sim.player, color = i % 5
     for (let k = 0; k < i; k++) (sim as unknown as { random(): number }).random()
@@ -169,10 +169,43 @@ test('a pursuit is never even: it surges and flags, and a player who only runs i
     until(sim, () => { if (a.mood === 'chase') paces.push(Math.hypot(a.vx, a.vy) / WALK / a.traits!.pace); return !!sim.encounter || a.mood === 'home' }, 20, () => ({ x: 1, y: 0 }))
     chases++
     if (sim.encounter) caught++
+    // One that is over in a moment has no time to vary.
+    if (paces.length < 210) continue
+    long++
     if (Math.max(...paces) > 1.25 && Math.min(...paces.slice(40)) < 0.95) surges++
   }
   assert.ok(caught / chases > 0.55 && caught / chases < 0.85, `caught ${caught} of ${chases}`)
-  assert.ok(surges / chases > 0.65, `${surges} of ${chases} varied`)
+  assert.ok(long > 25 && surges / long > 0.65, `${surges} of ${long} varied`)
+})
+
+test('no mob is drawn far from its own ground: it runs ever slower, and turns back however close it is', () => {
+  const sim = field(), a = sim.spawn('roam', 80, 80, 1), at = (strayed: number) => runningPace(a.traits!, { footing: 1, gait: 1, onHomeGround: true, running: 0, strayed })
+  assert.ok(at(0) > a.traits!.pace && at(0.5) < at(0) && at(1) < a.traits!.pace * 0.7)
+  for (let i = 0; i < 12; i++) {
+    const sim = field(), p = sim.player, a = sim.spawn('roam', p.x - 2, p.y, 1)
+    for (let n = 0; n < i * 5; n++) sim['random']()
+    a.traits!.wind = 99; a.traits!.pace = 1.1
+    let far = 0
+    // Always just out of its hands.
+    const gone = until(sim, () => { far = Math.max(far, Math.hypot(a.x - a.hx, a.y - a.hy)); if (a.mood === 'chase') p.x = Math.max(p.x, a.x + 1.2); return a.mood === 'home' }, 30, () => ({ x: 1, y: 0 }))
+    assert.ok(gone < 30 && far < TETHER.far + 0.5 && far > TETHER.near, `${far} tiles, ${gone} s`)
+    assert.ok(until(sim, () => a.mood === 'idle', 40, () => ({ x: 0, y: 0 })) < 40, 'it never got home')
+  }
+})
+
+test('a mob goes only a little way over the border of its own land', () => {
+  for (let i = 0; i < 12; i++) {
+    const sim = field(), p = sim.player, w = sim.world
+    // Green land as far as the player, and heath from three tiles beyond.
+    for (let y = 0; y < w.h; y++) for (let x = 83; x < w.w; x++) w.region[y * w.w + x] = 5
+    const a = sim.spawn('roam', p.x - 2, p.y, 1)
+    for (let n = 0; n < i * 5; n++) sim['random']()
+    a.traits!.pace = 1.1
+    let far = 0
+    const gone = until(sim, () => { far = Math.max(far, a.x - 83); if (a.mood === 'chase') p.x = Math.max(p.x, a.x + 1.2); return a.mood === 'home' }, 30, () => ({ x: 1, y: 0 }))
+    assert.ok(gone < 30 && far > 2 && far < TETHER.abroad + 0.5, `${far} tiles over, ${gone} s`)
+    assert.ok(until(sim, () => a.x < 83, 30) < 30, 'it never went back')
+  }
 })
 
 test('a mob in pursuit goes round what lies between, rather than stopping at it', () => {

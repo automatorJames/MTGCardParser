@@ -58,7 +58,7 @@ test('an ambusher lies hidden, then catches a player who runs at once', () => {
 
 test('a blow throws back and stuns, buys a little time, and destroys nothing', () => {
   const sim = field(), a = sim.spawn('roam', sim.player.x + 1.1, sim.player.y, 1)
-  a.traits!.poise = 0; a.traits!.pace = 0.9; a.mood = 'chase'
+  a.traits!.poise = 0; a.traits!.pace = 0.9; a.mood = 'chase'; a.grit = 9
   sim.swing(0)
   const at = a.x
   until(sim, () => false, 0.6)
@@ -111,6 +111,43 @@ test('one who runs into the slash while it sweeps is struck, and only once', () 
   sim.swing(0)
   for (let t = 0; t < 0.3; t += DT) { if (a.stun <= 0) a.vx = -9; sim.step(DT, { x: 0, y: 0 }) }
   assert.equal(sim.happenings.filter(h => h.kind === 'hit').length, 1)
+})
+
+test('a second blow lands as well as the first, however soon it comes', () => {
+  const sim = field(), a = sim.spawn('roam', sim.player.x + 1.1, sim.player.y, 1)
+  a.size = 1; a.traits!.poise = 0; a.mood = 'chase'; a.grit = 9
+  for (let n = 1; n <= 4; n++) {
+    a.x = sim.player.x + 1.1; a.kx = 0
+    sim.swing(0)
+    until(sim, () => false, 0.6)
+    assert.equal(sim.happenings.filter(h => h.kind === 'hit').length, n)
+  }
+  assert.ok(!sim.happenings.some(h => h.kind === 'block'))
+})
+
+test('after one, two or three blows a mob has had enough, goes home and leaves the player be for a while', () => {
+  const took: number[] = []
+  for (let i = 0; i < 24; i++) {
+    const sim = field(), p = sim.player, a = sim.spawn('roam', p.x + 1.1, p.y, 1)
+    for (let n = 0; n < i * 3; n++) sim['random']()
+    a.size = 1; a.traits!.poise = 0; a.mood = 'chase'
+    let n = 0
+    for (; n < 5 && !sim.happenings.some(h => h.kind === 'quit'); n++) {
+      a.x = p.x + 1.1; a.y = p.y; a.kx = 0
+      sim.swing(0)
+      until(sim, () => a.stun > 0, 0.4)
+      until(sim, () => a.stun <= 0, 3)
+      sim.step(DT, { x: 0, y: 0 })
+    }
+    took.push(n)
+    // Right beside it, and nothing comes of it.
+    a.x = p.x + 1.5; a.y = p.y
+    until(sim, () => !!sim.encounter || ['chase', 'notice'].includes(a.mood), 15)
+    assert.ok(!sim.encounter && !['chase', 'notice'].includes(a.mood), `${a.mood} after ${n}`)
+    assert.ok(until(sim, () => a.mood === 'chase', 30) < 30, 'it never forgets')
+  }
+  for (const n of [1, 2, 3]) assert.ok(took.filter(t => t === n).length >= 3, took.join())
+  assert.ok(Math.max(...took) === 3)
 })
 
 test('those who stand firm are not moved', () => {

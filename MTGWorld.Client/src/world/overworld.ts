@@ -206,9 +206,17 @@ export function makeOverworld(seed: number): Area {
       // Nothing tall stands right in front of a road, where it would hide whoever walks there.
       const hidesRoad = [k - 1, k - w, k - w - 1].some(n => ground[n] === Ground.Road) && r() < 0.8
       // Nor in front of what has to be jumped, which must be seen to be jumped.
-      const hides = hidesRoad || hurdle[k - w] > 0 || hurdle[k - 2 * w] > 0
+      const hides = hidesRoad || hurdle[k - w] > 0 || (hurdle[k - 2 * w] > 0 && hurdle[k - 2 * w] !== Hurdle.Low)
       const t = r(), wild = fbm(x / 7, y / 7, seed + 6, 3), v = r()
-      const put = (type: PropType, block: boolean) => {
+      const barrier = [k - 1, k + 1, k - w, k + w].some(n => hurdle[n] > 0 && hurdle[n] !== Hurdle.Low)
+      /** Stands something on the tile: in the way, underfoot, or low enough to be hopped over. */
+      const put = (type: PropType, block: boolean | 'low') => {
+        if (block === 'low') {
+          if (barrier) return
+          props.push({ type, x: x + 0.5 + (r() - 0.5) * 0.12, y: y + 0.5 + (r() - 0.5) * 0.12, v, region: region[k] })
+          hurdle[k] = Hurdle.Low
+          return
+        }
         if (block && hides && !capped.has(k)) return
         const j = block ? 0.18 : 0.6
         props.push({ type, x: x + 0.5 + (r() - 0.5) * j, y: y + 0.5 + (r() - 0.5) * j, v, region: region[k] })
@@ -218,7 +226,8 @@ export function makeOverworld(seed: number): Area {
       if (capped.has(k)) { put('rock', true); continue }
       if (ground[k] === Ground.Sand) {
         if (t < 0.07) put(region[k] === Heath ? 'birch' : 'palm', true)
-        else if (t < 0.12) put('rock', true)
+        else if (t < 0.09) put('rock', true)
+        else if (t < 0.12) put('stone', 'low')
         continue
       }
       switch (region[k]) {
@@ -227,12 +236,14 @@ export function makeOverworld(seed: number): Area {
           else if (wild < 0.36 && t < 0.3) put('oak', true)
           else if (t < 0.025) put('oak', true)
           else if (t < 0.1) put('flowers', false)
-          else if (t < 0.12) put('bush', true)
+          else if (t < 0.122) put('bush', 'low')
+          else if (t < 0.13) put('stone', 'low')
           else if (t < 0.22) put('tuft', false)
           break
         case Blue:
           if (t < 0.08) put('palm', true)
-          else if (t < 0.13) put('rock', true)
+          else if (t < 0.105) put('rock', true)
+          else if (t < 0.13) put('stone', 'low')
           else if (t < 0.3) put('reeds', false)
           else if (t < 0.36) put('flowers', false)
           break
@@ -240,39 +251,47 @@ export function makeOverworld(seed: number): Area {
           if (wild > 0.55 ? t < 0.24 : t < 0.05) put('dead', true)
           else if (t < 0.42) put('reeds', false)
           else if (t < 0.46) put('mushroom', false)
-          else if (t < 0.49) put('grave', true)
+          else if (t < 0.487) put('grave', 'low')
+          else if (t < 0.497) put('stump', 'low')
           break
         case Red:
           if (level[k] >= 3 ? t < 0.17 : wild > 0.6 && t < 0.24) put('peak', true)
-          else if (t < 0.4 && t > 0.35) put('rock', true)
+          else if (t < 0.375 && t > 0.35) put('rock', true)
+          else if (t < 0.4 && t > 0.375) put('stone', 'low')
           else if (t > 0.97) put('dead', true)
           else if (t > 0.9) put('tuft', false)
           break
         case Green:
           if (wild > 0.5 ? t < 0.48 : t < 0.05) put(hash2(x >> 3, y >> 3, seed) > 0.45 ? 'pine' : 'oak', true)
-          else if (t > 0.92) put('bush', false)
-          else if (t > 0.905) put('mushroom', false)
+          else if (t > 0.962) put('bush', 'low')
+          else if (t > 0.95) put('stump', 'low')
+          else if (t > 0.942) put('stone', 'low')
+          else if (t > 0.905 && t < 0.92) put('mushroom', false)
           else if (t > 0.86) put('flowers', false)
           else if (t > 0.68) put('tuft', false)
           break
         case Heath:
           if (wild < 0.4 && t < 0.2) put('birch', true)
           else if (t < 0.02) put('birch', true)
-          else if (t < 0.045) put('rock', true)
+          else if (t < 0.032) put('rock', true)
+          else if (t < 0.045) put('stone', 'low')
+          else if (t < 0.05) put('stump', 'low')
           else if (t < (wild > 0.5 ? 0.62 : 0.3)) put('heather', false)
           else if (t > 0.9) put('tuft', false)
           break
         case Flats:
           // There is next to nothing here, and what there is can be seen from a long way off.
           if (t < 0.011) put('bones', true)
-          else if (t < 0.026) put('rock', true)
-          else if (t < 0.034) put('dead', true)
+          else if (t < 0.018) put('rock', true)
+          else if (t < 0.03) put('stone', 'low')
+          else if (t < 0.037) put('dead', true)
           else if (t > (wild > 0.55 ? 0.85 : 0.97)) put('tuft', false)
           break
         case Works:
           if (wild > 0.52 ? t < 0.09 : t < 0.02) put('pillar', true)
           else if (t < (wild > 0.52 ? 0.13 : 0.035)) put('cog', true)
-          else if (t < 0.16) put('bush', false)
+          else if (t < (wild > 0.52 ? 0.155 : 0.06)) put('bush', 'low')
+          else if (t < (wild > 0.52 ? 0.165 : 0.072)) put('stone', 'low')
           else if (t > 0.76) put('tuft', false)
           break
       }

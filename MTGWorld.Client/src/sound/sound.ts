@@ -1,8 +1,10 @@
 import { Ground, landsAround, tileAt } from '../world/area.ts'
+import type { Feet, Pulse } from '../feet.ts'
 import { type Encounter, type Happening, isActor, type Sim, type Speech } from '../world/sim.ts'
 import { type Effect, EFFECTS, mumble } from './effects.ts'
+import { Clock, halves } from './clock.ts'
 import { Player } from './music.ts'
-import { TOWN, type TrackName, TRACKS } from './score.ts'
+import { TOWN, type Track, type TrackName, TRACKS } from './score.ts'
 import { loudness, Seams } from './seams.ts'
 import { room, Synth } from './synth.ts'
 
@@ -25,14 +27,20 @@ export class Sound {
   private readonly synth: Synth
   private readonly tune: Synth
   /** Each track that has been heard, with a volume of its own so that one can fade under another. */
-  private readonly players = new Map<TrackName, { player: Player; synth: Synth; gain: GainNode }>()
+  private readonly players = new Map<TrackName, { player: Player; hands: [Synth, Synth]; gain: GainNode }>()
+  private readonly beat = new Clock()
+  /** Up to when the music has been written down; and whether it is night. */
+  private written = 0
+  /** The time by the sound's own clock, which goes forward in lumps, made even; and when that was last seen to. */
+  private even = 0
+  private seen = 0
+  private dark = false
   private readonly seams = new Seams()
   private clock = 0
   private readonly timer: number
   private readonly stop = new AbortController()
   private readonly last = new Map<Effect, number>()
   private playing = true
-  private stride = 0
   private speech: Speech | null = null
   private met: Encounter | null = null
   private version = -1
@@ -83,7 +91,30 @@ export class Sound {
   private keepPlaying() {
     if (this.ctx.state !== 'running') return
     for (const [name, p] of this.players) if (!this.playing || !this.seams.levels.has(name)) p.player.rest()
-    if (this.playing) for (const name of this.seams.levels.keys()) { const { player, synth } = this.voice(name); player.upTo(synth, this.ctx.currentTime + 0.25) }
+    const until = this.ctx.currentTime + 0.25
+    // The clock leans to whatever is loudest, a little at a time; what has been written down already stays as it is.
+    let tempo = 0, sum = 0
+    for (const [name, level] of this.seams.levels) { tempo += this.voice(name).player.version.tempo * level; sum += level }
+    if (sum > 0) this.beat.turn(Math.max(this.written, this.ctx.currentTime), this.written ? this.beat.tempo + (tempo / sum - this.beat.tempo) * 0.05 : tempo / sum)
+    this.written = until
+    if (this.playing) for (const name of this.seams.levels.keys()) { const { player, hands } = this.voice(name); player.upTo(hands, this.beat, until, this.dark) }
+  }
+
+  private smooth() {
+    const now = performance.now() / 1000, t = this.ctx.currentTime
+    this.even += now - this.seen
+    this.seen = now
+    const off = t - this.even
+    this.even = Math.abs(off) > 0.12 ? t : this.even + off * 0.04
+  }
+
+  /** Where the music has got to, for whoever would keep step with it; it goes on even when it is turned right down. */
+  get pulse(): Pulse | null {
+    if (this.ctx.state !== 'running' || !this.written) return null
+    this.smooth()
+    let lead: TrackName | null = null, most = 0
+    for (const [name, level] of this.seams.levels) if (level > most) { most = level; lead = name }
+    return lead && { halves: halves(this.beat.beatAt(this.even), TRACKS[lead].swing), rate: this.beat.tempo / 30 }
   }
 
   private voice(name: TrackName) {
@@ -92,7 +123,8 @@ export class Sound {
       const gain = this.ctx.createGain()
       gain.gain.value = 0
       gain.connect(this.tune.out)
-      this.players.set(name, (p = { player: new Player(TRACKS[name]), synth: this.tune.at(gain), gain }))
+      const track: Track = TRACKS[name], hand = (vol: number) => { const g = this.ctx.createGain(); g.gain.value = vol; g.connect(gain); return this.tune.at(g) }
+      this.players.set(name, (p = { player: new Player(track), hands: [hand(track.vol), hand(track.night.vol)], gain }))
     }
     return p
   }
@@ -103,7 +135,7 @@ export class Sound {
     this.clock = t
     if (dt <= 0) return
     this.seams.step(dt, landsAround(sim.area, sim.player.x, sim.player.y), kind === 'town' || kind === 'room' ? TOWN : undefined)
-    for (const [name, level] of this.seams.levels) this.voice(name).gain.gain.setTargetAtTime(loudness(level) * TRACKS[name].vol, t, 0.05)
+    for (const [name, level] of this.seams.levels) this.voice(name).gain.gain.setTargetAtTime(loudness(level), t, 0.05)
     for (const [name, p] of this.players) if (!this.seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, 0.05)
   }
 
@@ -116,7 +148,7 @@ export class Sound {
     EFFECTS[name](this.from(vol, pan))
   }
 
-  private from(vol: number, pan: number): Synth {
+  private from(vol: number, pan: number, later = 0): Synth {
     const g = this.ctx.createGain(), p = this.ctx.createStereoPanner()
     g.gain.value = vol
     p.pan.value = Math.max(-0.8, Math.min(0.8, pan))
@@ -125,7 +157,7 @@ export class Sound {
     p.connect(this.echo)
     // Nothing lasts longer than this, and what is left standing would pile up.
     setTimeout(() => { g.disconnect(); p.disconnect() }, 4000)
-    return this.synth.at(g)
+    return this.synth.at(g, later)
   }
 
   react(happenings: readonly Happening[], sim: Sim) {
@@ -138,7 +170,8 @@ export class Sound {
     }
   }
 
-  frame(sim: Sim) {
+  frame(sim: Sim, feet: Feet, dark: boolean) {
+    this.dark = dark
     if (this.version !== sim.version) this.enter(sim)
     this.mix(sim)
     const den = sim.area.den, t = this.ctx.currentTime
@@ -158,11 +191,7 @@ export class Sound {
       else if (s && 'piece' in s.of && s.of.piece === 'dragon' && den?.dragon.tame && s.text.startsWith('Mm')) mumble(this.from(1.4, 0), s.text, 105)
       else if (s && !isActor(s.of) && s.of.piece !== 'chest' && s.of.piece !== 'cat' && !(s.of.piece === 'dragon')) this.play('read')
     }
-    const { stride } = sim.player
-    if (stride - this.stride > 0.8 || stride < this.stride) {
-      if (stride > this.stride) this.play(this.step(sim), 0.55 + Math.random() * 0.25)
-      this.stride = stride
-    }
+    if (feet.heard && this.ctx.state === 'running') EFFECTS[this.step(sim)](this.from(feet.heard.strong ? 0.85 : 0.55, 0, Math.max(0, feet.heard.wait + (this.seen > performance.now() / 1000 - 0.1 ? this.even - this.ctx.currentTime : 0))))
   }
 
   private step(sim: Sim): Effect {
@@ -182,7 +211,6 @@ export class Sound {
     if (this.was) this.play(kind === 'dungeon' ? 'descend' : kind === 'room' || this.was === 'room' ? 'door' : 'arrive')
     this.was = kind
     this.version = sim.version
-    this.stride = sim.player.stride
   }
 
   dispose() {

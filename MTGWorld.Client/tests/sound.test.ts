@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { REGIONS } from '../src/world/area.ts'
 import { loudness, Seams } from '../src/sound/seams.ts'
-import { beatsOf, LANDS, pitchOf, readChord, readTune, type Track, TRACKS, whenIs } from '../src/sound/score.ts'
+import { swing } from '../src/sound/clock.ts'
+import { beatsOf, LANDS, pitchOf, readChord, readTune, type Track, TRACKS } from '../src/sound/score.ts'
 
 test('every track can be read: bars are whole, chords are known, and long notes belong to their chord', () => {
   assert.equal(pitchOf('A4'), 69); assert.equal(pitchOf('Ab5'), 80)
   assert.throws(() => readTune('C5 D5'))
-  for (const [name, t] of Object.entries(TRACKS as Record<string, Track>)) {
-    assert.ok((beatsOf(t) * 60) / t.tempo > 60, `${name} is over too soon`)
+  const all = Object.entries(TRACKS as Record<string, Track>).flatMap(([n, t]) => [[n, { ...t }], [`${n} by night`, { ...t, ...t.night }]] as [string, Track][])
+  for (const [name, t] of all) {
+    assert.ok((beatsOf(t, t.meter) * 60) / t.tempo > 60, `${name} is over too soon`)
     for (const f of t.form) assert.ok(t.parts[f.part], `${name}: ${f.part}`)
     for (const [key, p] of Object.entries(t.parts)) {
       const span = (p.bars * t.meter) / p.chords.length
@@ -32,9 +34,17 @@ test('every track can be read: bars are whole, chords are known, and long notes 
 })
 
 test('swing moves what falls between the beats and never the beats', () => {
-  const t = TRACKS.wander
-  for (let b = 0; b < 8; b++) assert.ok(Math.abs(whenIs(t, b) - (b * 60) / t.tempo) < 1e-9)
-  for (let b = 0; b < 8; b += 0.25) assert.ok(whenIs(t, b + 0.25) > whenIs(t, b))
+  for (let b = 0; b < 8; b++) assert.ok(Math.abs(swing(b, 0.6) - b) < 1e-9)
+  for (let b = 0; b < 8; b += 0.25) assert.ok(swing(b + 0.25, 0.6) > swing(b, 0.6))
+})
+
+test('by night every tune is slower, has fewer notes to the bar, and is as many sections long', () => {
+  for (const [name, t] of Object.entries(TRACKS as Record<string, Track>)) {
+    const busy = (v: Track | Track['night']) => v.form.reduce((n, f) => n + readTune(v.parts[f.part].tune, t.meter).length, 0) / beatsOf(v, t.meter)
+    assert.ok(t.night.tempo < t.tempo, name)
+    assert.ok(busy(t.night) < busy(t) * 0.95, `${name}: ${busy(t.night)} notes a beat beside ${busy(t)}`)
+    assert.equal(t.night.form.length, t.form.length, name)
+  }
 })
 
 const only = (region: number) => REGIONS.map((_, i) => (i === region ? 1 : 0))

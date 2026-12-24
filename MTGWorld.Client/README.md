@@ -47,7 +47,11 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 **What a blow strikes** is what the slash is seen to touch, for as long as it sweeps (`slashed` in `sim.ts`): the slash is drawn from the same numbers (`SLASH`), and the camera's slope is taken into account.
 
-**A blow** throws back and stuns by as much as the mob lacks poise, never harms, and can't be repeated until the mob has had a moment to recover.
+**A blow** throws back and stuns by as much as the mob lacks poise, and never harms. A second one lands as well as the first, stunned or not. After one, two or three of them, which varies (`GRIT`), a mob in pursuit has had enough: it gives up, and leaves the player alone for 25 seconds (`SULK`).
+
+**Home** is where a mob was put down, and it is loath to go far from it (`TETHER` in `mobs.ts`). From 18 tiles off it runs ever slower, and at 30 it gives up. It is warier still of leaving the land it lives in: it slows with every step over the border, and turns back after four and a half tiles.
+
+**Low things**, knee-high stones, stumps, bushes and graves (`Hurdle.Low`), can be jumped, though nothing says so; the big rocks are plainly too big. In a jump over one, or over a barrier, the hero kicks their heels up behind or clicks them together (`trick` in `sim.ts`, the poses in `characters.ts`). A walk to a clicked spot goes round them. In a plain jump the legs do no more than stride, and on landing the knees give for a moment; the sprite itself is hardly stretched.
 
 **Water** can be waded by the player, and by no one else: waist-deep, at half speed (`WADE` in `sim.ts`), in with a splash, and out by jumping up the bank; a jump begun in water carries no faster than wading. Nothing on the bank can take hold of someone in the water. A walk sent by a click goes through water where that is quicker than going round.
 
@@ -79,11 +83,23 @@ Every dungeon has the same plan for now, drawn as text in `src/world/dungeon.ts`
 
 Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: the cursor held close to the player), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done until the page is loaded again.
 
+## Day and night
+
+A day lasts ten minutes and starts at half past eight (`src/world/day.ts`). The sun rises in the east at six, passes to the south, the far side of the picture being the north, and sets in the west at eight; the moon takes the same way by night. Shadows follow, long at either end of the day and short at noon, and by the moon they are pale and soft-edged. The hour changes the light, the sky and the music, and nothing yet in how anyone behaves. Houses and dungeons have a light of their own. The setting "Time of day" holds it at one hour.
+
+A cutout is flat and always faces the camera, so for its shadow it is turned to face the light (`cardShade` in `src/render/three.ts`); a new kind of card needs that as its `customDepthMaterial`.
+
 ## Sound
 
 Everything is made in code, with no recordings: `src/sound/synth.ts` has the voices, `effects.ts` what each thing sounds like, `sound.ts` what is heard when. The names of the effects are those of the simulation's happenings, so a new one of either needs only the other.
 
 Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays what in which order. Each land has its own, the towns share one (`wander`), and `music.ts` has the instruments, the ways of accompanying and the drums. A track says how loud it is (`vol`), which is set from measurements so that all sound about as loud. The tests hold every tune to its bars and its long notes to their chords.
+
+Every track has a night version (`night`): the same tune, slower, sparser and in the minor, with accompaniment of its own. One gives way to the other between two sections, never in the middle of a phrase, so it can come some seconds after dusk or dawn.
+
+All music keeps to one beat (`src/sound/clock.ts`), whose tempo glides when the track changes. The player's footsteps can keep to it too (`src/feet.ts`): a foot comes down on the beat, or on the halves or quarters of it, whichever is nearest a natural step for the speed, and it is the stride that gives, never the speed. The first step always falls at once and the next few ease into time. This is a trial: "Walk to the beat of the music" in the settings turns it off, and to drop it for good, give `feet.step` no pulse in `game.ts`.
+
+People speak in a mutter of two to five quick notes (`mumble` in `effects.ts`), under a third of a second in all.
 
 Where one land gives way to another, so does the music (`src/sound/seams.ts`): once most of the ground about the player has belonged to the new land for a moment, the old track fades out over four seconds and the new one comes up under it. Walking along a seam changes nothing. A track that is come back to takes up from the start of the section it left off in. The three tracks of no-man's land are sparse on purpose, as they lie between all the others. Indoors the music is muffled, and at the dragon's door it all but stops, as her snoring is what one has to listen to.
 
@@ -108,7 +124,7 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 | Zoom | The wheel works outdoors; houses and dungeons keep to one distance |
 | Audience, devices | The user and friends; desktop browsers |
 | Art so far | All made in code |
-| Scenery | A mix: trees, rocks and mountains are low-poly (`src/art/scenery.ts`), rocks with flat faces and worn edges, between the angular and the round ones that were tried; wheat, reeds, flowers and the like are cutouts. A setting turns the solid ones back into cutouts, which are quicker to draw |
+| Scenery | A mix: trees, rocks and mountains are low-poly (`src/art/scenery.ts`), rocks with flat faces and worn edges, between the angular and the round ones that were tried; bushes, stumps, stones and graves are solid too; wheat, reeds, flowers and the like are cutouts. A setting turns the solid ones back into cutouts, which are quicker to draw |
 
 ## Light
 
@@ -116,7 +132,7 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 
 ## Settings
 
-The Settings button, on the menu and in play, sets how loud the music and the other sounds are, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once.
+The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps keep to the beat and what time of day it is, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once.
 
 ## How it is put together
 

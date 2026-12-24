@@ -23,6 +23,29 @@ export function shining<T extends THREE.Material>(m: T, amount = 1, person = fal
   return m
 }
 
+/** Which way every card turns to cast its shadow: square to the light, or it would cast none with the light at its edge. */
+export const cardTurn = { value: new THREE.Vector2(1, 0) }
+
+/** What a card casts its shadow with. Each picture needs one of its own. */
+export function cardShade(): THREE.Material {
+  const m = new THREE.MeshDepthMaterial({ alphaTest: 0.5 })
+  m.onBeforeCompile = s => {
+    s.uniforms.uTurn = cardTurn
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uTurn;').replace('#include <project_vertex>', `
+      vec4 stood = vec4(transformed, 1.0), foot = vec4(0.0, 0.0, 0.0, 1.0);
+      #ifdef USE_INSTANCING
+        stood = instanceMatrix * stood; foot = instanceMatrix * foot;
+      #endif
+      stood = modelMatrix * stood; foot = modelMatrix * foot;
+      float aside = stood.x - foot.x;
+      stood.x = foot.x + aside * uTurn.x; stood.z += aside * uTurn.y;
+      vec4 mvPosition = viewMatrix * stood;
+      gl_Position = projectionMatrix * mvPosition;`)
+  }
+  m.customProgramCacheKey = () => 'cardShade'
+  return m
+}
+
 /** Takes what the bloom spreads from those marks alone, and not from whatever happens to be bright. */
 export const BLOOM_FROM_LIGHTS = `
   uniform sampler2D tDiffuse; varying vec2 vUv;
@@ -106,11 +129,13 @@ export class Air {
   private readonly seeds: Float32Array
   private readonly from: THREE.Vector3
   private readonly share: number
+  private readonly reach: number
   private clock = 0
 
   constructor(scene: THREE.Scene, from: THREE.Vector3, reach: number, size: number, share = 1) {
     this.share = share
-    this.from = from
+    this.from = from.normalize()
+    this.reach = reach
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const c = this.sun.shadow.camera
@@ -127,14 +152,18 @@ export class Air {
     scene.add(this.points)
   }
 
-  update(m: ReturnType<MoodBlend['update']>, at: THREE.Vector3, dt: number, sun: number, sky: number) {
+  update(m: ReturnType<MoodBlend['update']>, at: THREE.Vector3, dt: number, sun: number, sky: number, from = this.from, soft = 1, firm = 1) {
     this.clock += dt
     this.sun.color.copy(color(m.light)); this.sun.intensity = sun * m.bright
     this.sky.color.copy(color(m.sky)); this.sky.groundColor.copy(color(m.fog)).multiplyScalar(0.6); this.sky.intensity = sky * m.bright
-    // Moved by whole steps, so that shadows don't shimmer as the player walks.
-    const s = 0.5
-    this.sun.target.position.set(Math.round(at.x / s) * s, 0, Math.round(at.z / s) * s)
-    this.sun.position.copy(this.sun.target.position).add(this.from)
+    // Moved by whole pixels of the shadow, so that its edges don't shimmer as the player walks.
+    const s = (this.reach * 2) / this.sun.shadow.mapSize.x, across = new THREE.Vector3(0, 1, 0).cross(from).normalize(), up = from.clone().cross(across)
+    this.sun.target.position.copy(from).multiplyScalar(at.dot(from)).addScaledVector(across, Math.round(at.dot(across) / s) * s).addScaledVector(up, Math.round(at.dot(up) / s) * s)
+    this.sun.position.copy(this.sun.target.position).addScaledVector(from, 45)
+    this.sun.shadow.radius = soft
+    this.sun.shadow.intensity = firm
+    const flat = Math.hypot(from.x, from.z) || 1
+    cardTurn.value.set(from.z / flat, -from.x / flat)
     ;(this.points.material as THREE.PointsMaterial).color.copy(color(m.mote))
     if (!this.points.visible) return
     const p = this.points.geometry.getAttribute('position') as THREE.BufferAttribute, q = this.seeds, box = 24, tall = 7

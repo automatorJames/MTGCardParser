@@ -6,7 +6,7 @@ export interface Note { at: number; beats: number; pitch: number }
 
 export type Voice = 'musicbox' | 'ocarina' | 'pluck' | 'bells' | 'flute' | 'horn' | 'bassoon' | 'marimba' | 'harp' | 'whistle' | 'glass'
 /** What goes on under the tune: see BACKINGS and KITS in music.ts. */
-export type Backing = 'stroll' | 'march' | 'waltz' | 'tiptoe' | 'dance' | 'folk' | 'hush' | 'glass' | 'clock'
+export type Backing = 'stroll' | 'march' | 'waltz' | 'tiptoe' | 'dance' | 'folk' | 'hush' | 'glass' | 'clock' | 'lull' | 'watch' | 'ebb' | 'creep' | 'embers' | 'unwound'
 
 export interface Part {
   bars: number
@@ -17,18 +17,25 @@ export interface Part {
   second?: string
 }
 
-export interface Track {
-  /** Beats a minute, and how late the second half of a beat falls: 0.5 is even, 0.67 a full swing. */
+/** A track as it is played by day, or by night. */
+export interface Version {
+  /** Beats a minute. */
   tempo: number
-  swing: number
-  /** Beats in a bar. */
-  meter: 3 | 4
   backing: Backing
   /** How loud it is beside the others, which is measured and not guessed. */
   vol: number
   parts: Record<string, Part>
   /** What is played, one after another and round again, and who has the tune in each. */
   form: { part: string; tune: Voice; second?: Voice; drums: boolean }[]
+}
+
+export interface Track extends Version {
+  /** How late the second half of a beat falls: 0.5 is even, 0.67 a full swing. */
+  swing: number
+  /** Beats in a bar. */
+  meter: 3 | 4
+  /** The same tune after dark: slower, barer, and gone into the minor. It has as many sections, as the one gives way to the other between two of them. */
+  night: Version
 }
 
 const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
@@ -102,6 +109,25 @@ const wander: Track = {
     { part: 'B', tune: 'musicbox', second: 'ocarina', drums: false },
     { part: 'A2', tune: 'ocarina', second: 'bells', drums: true },
   ],
+  night: {
+    tempo: 88, backing: 'lull', vol: 1,
+    parts: {
+      A: {
+        bars: 8, chords: ['Cm', 'Ab', 'Fm', 'G', 'Cm', 'Ab', 'G7', 'Cm'],
+        tune: `Eb5/1.5 G5/.5 C6/2 | Ab5/1.5 G5/.5 Eb5 _ | F5/1.5 Eb5/.5 F5/.5 Ab5/.5 C5 | D5/2 B4 _ | Eb5/1.5 G5/.5 C6/2 | Eb6/1.5 C6/.5 Ab5/2 | F5/.5 Eb5/.5 D5 B4/2 | C5/3 _`,
+        second: `_/2 G4 Eb4 | C4/2 _/2 | _/2 Ab4 F4 | _/2 D4/2 | _/2 G4 Eb4 | _/2 C5/2 | _/2 F4/2 | Eb4/2 _/2`,
+      },
+      B: {
+        bars: 8, chords: ['Ab', 'Eb', 'Fm', 'Cm', 'Ab', 'Eb', 'G7', 'G7'],
+        tune: `C6/2 Ab5/2 | Bb5/1.5 G5/.5 Eb5/2 | F5 Ab5 C6/1.5 Ab5/.5 | G5/2 Eb5 _ | C6/2 Eb6/2 | Bb5/1.5 G5/.5 Eb5/2 | D5 F5 B5/2 | G5/2 _/2`,
+        second: `Eb4/2 C4/2 | G4/2 Bb4/2 | Ab4/2 F4/2 | Eb4/2 C4/2 | Ab4/2 C5/2 | G4/2 Bb4/2 | B4/2 D4/2 | F4/2 _/2`,
+      },
+    },
+    form: [
+      { part: 'A', tune: 'musicbox', drums: false }, { part: 'A', tune: 'ocarina', second: 'glass', drums: true }, { part: 'B', tune: 'flute', drums: true },
+      { part: 'A', tune: 'musicbox', second: 'harp', drums: false }, { part: 'B', tune: 'musicbox', second: 'flute', drums: true }, { part: 'A', tune: 'glass', drums: true },
+    ],
+  },
 }
 
 /** White: a parade with nobody in it but the band, who are very pleased with themselves. */
@@ -127,6 +153,26 @@ const parade: Track = {
     { part: 'A', tune: 'flute', drums: true }, { part: 'A', tune: 'horn', second: 'flute', drums: true }, { part: 'B', tune: 'flute', second: 'horn', drums: false },
     { part: 'A', tune: 'musicbox', second: 'horn', drums: true }, { part: 'B', tune: 'horn', second: 'pluck', drums: true },
   ],
+  night: {
+    // The band has gone to bed, and left a sentry with a horn.
+    tempo: 84, backing: 'watch', vol: 1.12,
+    parts: {
+      A: {
+        bars: 8, chords: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'A7', 'Dm'],
+        tune: `A4/1.5 A4/.5 D5/2 | F5/1.5 E5/.5 D5/2 | G5/1.5 F5/.5 D5 Bb4 | A4/3 _ | A4/1.5 A4/.5 D5/2 | F5/1.5 G5/.5 D5/2 | E5/1.5 D5/.5 C#5/2 | D5/3 _`,
+        second: `_/4 | _/2 D6/2 | _/4 | _/2 E6/2 | _/4 | _/2 F6/2 | _/2 A5/2 | F5/2 _/2`,
+      },
+      B: {
+        bars: 8, chords: ['Bb', 'F', 'Gm', 'Dm', 'Bb', 'F', 'A7', 'A7'],
+        tune: `D6/1.5 C6/.5 Bb5 F5 | A5/1.5 G5/.5 F5/2 | Bb5/1.5 A5/.5 G5 D5 | F5/3 _ | D6/1.5 C6/.5 Bb5 D6 | C6/1.5 Bb5/.5 A5/2 | G5 E5 C#5 E5 | A5/2 _/2`,
+        second: `F4/2 D4/2 | C4/2 F4/2 | D4/2 G4/2 | D4/2 A4/2 | F4/2 Bb4/2 | A4/2 F4/2 | E4/2 G4/2 | C#5/2 _/2`,
+      },
+    },
+    form: [
+      { part: 'A', tune: 'horn', drums: true }, { part: 'A', tune: 'horn', second: 'glass', drums: true }, { part: 'B', tune: 'flute', drums: false },
+      { part: 'A', tune: 'musicbox', second: 'flute', drums: true }, { part: 'B', tune: 'flute', second: 'horn', drums: true },
+    ],
+  },
 }
 
 /** Blue: a small boat, not tied to anything, going up and down. */
@@ -152,6 +198,24 @@ const tide: Track = {
     { part: 'A', tune: 'ocarina', drums: false }, { part: 'B', tune: 'bells', second: 'ocarina', drums: true }, { part: 'A', tune: 'musicbox', second: 'flute', drums: true },
     { part: 'B', tune: 'ocarina', second: 'bells', drums: false },
   ],
+  night: {
+    // The same boat, a long way out.
+    tempo: 104, backing: 'ebb', vol: 1.02,
+    parts: {
+      A: {
+        bars: 16, chords: ['Dm', 'Dm', 'Bb', 'Bb', 'Gm', 'A7', 'Dm', 'Dm', 'Bb', 'F', 'Gm', 'Dm', 'Bb', 'A7', 'Dm', 'Dm'],
+        tune: `A5/2 F5 | D5/2 E5/.5 F5/.5 | F5/3 | D5/2 _ | G5/2 Bb5 | A5/1.5 G5/.5 E5 | F5/3 | _/3 | D6/2 Bb5 | A5/2 C6 | Bb5/1.5 A5/.5 G5 | A5/3 | F5/2 D5 | E5/2 C#5 | D5/3 | _/3`,
+        second: `_/3 | _ A4 F4 | _/3 | _ F4 D4 | _/3 | _ C#5/2 | _/3 | A4 F4 D4 | _/3 | _/3 | _/3 | _ F5 D5 | _/3 | _ G4/2 | _/3 | A4 F4 D4`,
+      },
+      B: {
+        bars: 16, chords: ['Gm', 'Gm', 'Dm', 'Dm', 'C', 'C', 'F', 'F', 'Gm', 'Gm', 'Dm', 'Dm', 'Bb', 'Bb', 'A7', 'A7'],
+        tune: `Bb5/3 | D6/2 Bb5 | A5/3 | F5/3 | G5/2 E5 | C5/3 | A5/2 C6 | A5/3 | Bb5/3 | D6/2 G5 | F5/3 | A5/2 F5 | D5/2 F5 | Bb5/3 | A5/2 G5 | E5/3`,
+      },
+    },
+    form: [
+      { part: 'A', tune: 'ocarina', drums: false }, { part: 'B', tune: 'glass', drums: true }, { part: 'A', tune: 'flute', second: 'glass', drums: true }, { part: 'B', tune: 'whistle', drums: false },
+    ],
+  },
 }
 
 /** Black: somebody on tiptoe, coming home far too late, past a great many creaking doors. */
@@ -177,6 +241,26 @@ const tiptoe: Track = {
     { part: 'A', tune: 'bassoon', drums: false }, { part: 'A', tune: 'bassoon', second: 'bells', drums: true }, { part: 'B', tune: 'whistle', drums: true },
     { part: 'A', tune: 'musicbox', second: 'bells', drums: false }, { part: 'B', tune: 'bassoon', second: 'whistle', drums: true },
   ],
+  night: {
+    // Whoever it was has stopped to listen, and something else has not.
+    tempo: 78, backing: 'creep', vol: 1.5,
+    parts: {
+      A: {
+        bars: 8, chords: ['Am', 'Am', 'E7', 'E7', 'Am', 'F', 'Dm', 'E7'],
+        tune: `A4/1.5 C5/.5 E5/2 | _/2 D#5/.5 E5/.5 _ | G#4/1.5 B4/.5 E5/2 | _/2 F5/.5 E5/.5 _ | C5/1.5 B4/.5 A4/2 | F5/1.5 E5/.5 C5 A4 | D5 F5 A5/2 | G#5 E5 _/2`,
+        second: `_/4 | _/3 E6 | _/4 | _/3 B5 | _/4 | _/3 C6 | _/4 | _/3 G#4`,
+      },
+      B: {
+        bars: 8, chords: ['Dm', 'Am', 'E7', 'Am', 'Dm', 'Am', 'E7', 'E7'],
+        tune: `F5/2 D5/2 | E5/2 C5/2 | B4 D5 G#5/2 | A5/2 _/2 | A5/1.5 F5/.5 D5/2 | C5/1.5 B4/.5 A4/2 | G#4/2 B4/2 | E4/2 _/2`,
+        second: `A4/2 _/2 | _/2 A4/2 | _/4 | _/2 E4/2 | _/4 | _/2 E4/2 | _/4 | _/2 D4/2`,
+      },
+    },
+    form: [
+      { part: 'A', tune: 'bassoon', drums: false }, { part: 'A', tune: 'bassoon', second: 'glass', drums: true }, { part: 'B', tune: 'whistle', drums: false },
+      { part: 'A', tune: 'glass', second: 'bells', drums: true }, { part: 'B', tune: 'bassoon', second: 'glass', drums: true },
+    ],
+  },
 }
 
 /** Red: goblins, dancing on something that they were told not to dance on. */
@@ -202,6 +286,26 @@ const jig: Track = {
     { part: 'A', tune: 'marimba', drums: true }, { part: 'A', tune: 'whistle', second: 'marimba', drums: true }, { part: 'B', tune: 'marimba', second: 'bassoon', drums: true },
     { part: 'A', tune: 'bassoon', second: 'marimba', drums: false }, { part: 'B', tune: 'whistle', second: 'marimba', drums: true },
   ],
+  night: {
+    // They have danced themselves out, and sit round what is left of the fire.
+    tempo: 100, backing: 'embers', vol: 1.25,
+    parts: {
+      A: {
+        bars: 8, chords: ['Am', 'Am', 'G', 'G', 'F', 'F', 'E', 'E'],
+        tune: `A4 C5 E5/2 | _/.5 A5/.5 G5/.5 E5/.5 C5 _ | B4 D5 G5/2 | _/.5 B5/.5 A5/.5 G5/.5 D5 _ | A4 C5 F5/2 | _/.5 A5/.5 G5/.5 F5/.5 C5 _ | G#4 B4 E5/2 | F5/.5 E5/.5 B4 E4 _`,
+        second: `E4/2 _/2 | _/4 | D4/2 _/2 | _/4 | C4/2 _/2 | _/4 | B3/2 _/2 | _/2 E4 _`,
+      },
+      B: {
+        bars: 8, chords: ['Dm', 'Dm', 'Am', 'Am', 'Dm', 'F', 'E7', 'E7'],
+        tune: `D6/1.5 C6/.5 A5 F5 | D5/2 _/2 | C6/1.5 B5/.5 A5 E5 | C5/2 _/2 | F5 A5 D6/2 | C6/1.5 A5/.5 F5/2 | E5/.5 F5/.5 G#5 B5 G#5 | E5/3 _`,
+        second: `A4/2 F4/2 | _/4 | E4/2 C4/2 | _/4 | D4/2 F4/2 | A4/2 C5/2 | B4/2 D4/2 | G#4/2 _/2`,
+      },
+    },
+    form: [
+      { part: 'A', tune: 'marimba', drums: true }, { part: 'A', tune: 'bassoon', second: 'marimba', drums: true }, { part: 'B', tune: 'whistle', drums: false },
+      { part: 'A', tune: 'marimba', second: 'bassoon', drums: true }, { part: 'B', tune: 'whistle', second: 'marimba', drums: true },
+    ],
+  },
 }
 
 /** Green: a long walk under tall trees with someone who knows the names of the birds. */
@@ -227,6 +331,26 @@ const glade: Track = {
     { part: 'A', tune: 'flute', drums: false }, { part: 'A', tune: 'flute', second: 'harp', drums: true }, { part: 'B', tune: 'ocarina', second: 'harp', drums: true },
     { part: 'A', tune: 'harp', second: 'flute', drums: false }, { part: 'B', tune: 'flute', second: 'ocarina', drums: true },
   ],
+  night: {
+    // Nobody here but the owl.
+    tempo: 84, backing: 'lull', vol: 1.1,
+    parts: {
+      A: {
+        bars: 8, chords: ['Em', 'Em', 'C', 'D', 'Em', 'G', 'Am', 'B7'],
+        tune: `E5 G5 B5/2 | A5/.5 G5/.5 E5 B4 _ | G5/1.5 A5/.5 C6/2 | A5/1.5 F#5/.5 D5/2 | E5 G5 B5/2 | D6/1.5 B5/.5 G5/2 | A5/1.5 C6/.5 E5/2 | D#5/2 B4 _`,
+        second: `_/4 | _/3 B4 | _/4 | _/3 A4 | _/4 | _/3 D5 | _/4 | _/2 F#4/2`,
+      },
+      B: {
+        bars: 8, chords: ['Am', 'Em', 'Am', 'Em', 'C', 'D', 'Em', 'Em'],
+        tune: `C6/2 A5/2 | B5/2 G5/2 | A5 C6 E6/2 | B5/3 _ | G5/2 E5/2 | F#5/1.5 G5/.5 A5/2 | G5/1.5 F#5/.5 E5/2 | _/.5 B4/.5 E5/2 _`,
+        second: `E4/2 A4/2 | G4/2 B4/2 | C5/2 A4/2 | G4/2 E4/2 | C5/2 G4/2 | D4/2 F#4/2 | B4/2 G4/2 | E4/2 _/2`,
+      },
+    },
+    form: [
+      { part: 'A', tune: 'flute', drums: true }, { part: 'A', tune: 'flute', second: 'ocarina', drums: true }, { part: 'B', tune: 'glass', drums: false },
+      { part: 'A', tune: 'harp', second: 'ocarina', drums: true }, { part: 'B', tune: 'flute', second: 'harp', drums: true },
+    ],
+  },
 }
 
 // The three kinds of no-man's land have little to say, and say it slowly: whatever is fading out next door can be heard
@@ -250,6 +374,18 @@ const heath: Track = {
     },
   },
   form: [{ part: 'A', tune: 'whistle', drums: false }, { part: 'B', tune: 'harp', second: 'ocarina', drums: false }, { part: 'A', tune: 'whistle', second: 'harp', drums: true }, { part: 'B', tune: 'ocarina', second: 'harp', drums: true }],
+  night: {
+    tempo: 78, backing: 'hush', vol: 0.95,
+    parts: {
+      A: {
+        bars: 16, chords: ['Am', 'Am', 'Dm', 'Dm', 'Am', 'Am', 'Em', 'Em', 'F', 'F', 'Dm', 'Dm', 'E7', 'E7', 'Am', 'Am'],
+        tune: `A5/3 | E5/3 | F5/2 D5 | A4/3 | C5/2 E5 | A5/3 | G5/2 E5 | B4/3 | C5/2 F5 | A5/3 | F5/2 D5 | A4/3 | B4/2 D5 | G#4/3 | A4/3 | _/3`,
+        second: `_/3 | _ C6 E6 | _/3 | _ F5 A5 | _/3 | _/3 | _/3 | _ G5 B5 | _/3 | _ C6 A5 | _/3 | _/3 | _/3 | _ E5 B5 | _/3 | C6 A5 E5`,
+      },
+      B: { bars: 8, chords: ['F', 'F', 'Am', 'Am', 'Dm', 'Dm', 'E7', 'E7'], tune: `C6/3 | A5/3 | E5/2 C5 | A4/3 | D5/2 F5 | A5/3 | G#5/2 B5 | E5/3` },
+    },
+    form: [{ part: 'A', tune: 'whistle', drums: true }, { part: 'B', tune: 'glass', drums: false }, { part: 'A', tune: 'ocarina', second: 'glass', drums: true }, { part: 'B', tune: 'whistle', drums: true }],
+  },
 }
 
 /** The flats: very little, a long way apart. */
@@ -269,6 +405,18 @@ const flats: Track = {
     },
   },
   form: [{ part: 'A', tune: 'glass', drums: false }, { part: 'B', tune: 'glass', drums: false }, { part: 'A', tune: 'ocarina', second: 'glass', drums: false }],
+  night: {
+    tempo: 58, backing: 'glass', vol: 0.97,
+    parts: {
+      A: {
+        bars: 8, chords: ['Dm7', 'Am7', 'Fmaj7', 'Em7', 'Dm7', 'Am7', 'Fmaj7', 'E7'],
+        tune: `A5/2 F5/2 | E5/3 _ | C6/1.5 A5/.5 E5/2 | B4/3 _ | D5/2 F5/2 | G5 E5 C5/2 | A4/2 C5/2 | B4/2 _/2`,
+        second: `_/4 | _/3 C6 | _/4 | _/3 G5 | _/4 | _/4 | _/3 E5 | _/2 G#5/2`,
+      },
+      B: { bars: 8, chords: ['Fmaj7', 'Fmaj7', 'Em7', 'Em7', 'Dm7', 'Dm7', 'E7', 'E7'], tune: `E6/2 C6/2 | A5/3 _ | D6/2 B5/2 | G5/3 _ | C6/2 A5/2 | F5/3 _ | E5/2 D5/2 | B4/2 _/2` },
+    },
+    form: [{ part: 'A', tune: 'glass', drums: false }, { part: 'B', tune: 'ocarina', drums: false }, { part: 'A', tune: 'flute', second: 'glass', drums: false }],
+  },
 }
 
 /** The works: a clockwork band that nobody has wound for years, and which has kept time all the same. */
@@ -291,6 +439,23 @@ const clockwork: Track = {
     },
   },
   form: [{ part: 'A', tune: 'musicbox', drums: false }, { part: 'B', tune: 'musicbox', second: 'bassoon', drums: true }, { part: 'A', tune: 'pluck', second: 'bells', drums: true }, { part: 'B', tune: 'bassoon', second: 'musicbox', drums: false }],
+  night: {
+    // It has all but run down.
+    tempo: 76, backing: 'unwound', vol: 1.03,
+    parts: {
+      A: {
+        bars: 8, chords: ['Dm', 'Dm', 'Bb', 'Gm', 'Dm', 'Dm', 'A7', 'A7'],
+        tune: `D5/.5 F5/.5 A5/.5 F5/.5 D5 _ | _/2 A4 _ | Bb4/.5 D5/.5 F5/.5 D5/.5 Bb4 _ | _/2 G4 _ | D5/.5 F5/.5 A5/.5 F5/.5 D6 _ | _/2 A5/.5 F5/.5 D5 | C#5/.5 E5/.5 G5/.5 E5/.5 A4 _ | _/3 E5`,
+        second: `_/4 | _/4 | _/4 | _/2 Bb4/2 | _/4 | _/4 | _/4 | C#4/2 _/2`,
+      },
+      B: {
+        bars: 8, chords: ['Gm', 'Dm', 'A7', 'Dm', 'Gm', 'Dm', 'A7', 'A7'],
+        tune: `Bb5/1.5 A5/.5 G5/2 | F5/1.5 E5/.5 D5/2 | E5 G5 C#5/2 | D5/2 _/2 | G5 Bb5 D6/2 | A5/1.5 F5/.5 D5/2 | C#5/2 E5/2 | A4/2 _/2`,
+        second: `D4/2 G4/2 | A4/2 F4/2 | C#4/2 E4/2 | F4/2 D4/2 | Bb4/2 G4/2 | F4/2 A4/2 | E4/2 G4/2 | C#5/2 _/2`,
+      },
+    },
+    form: [{ part: 'A', tune: 'musicbox', drums: false }, { part: 'B', tune: 'glass', second: 'bassoon', drums: true }, { part: 'A', tune: 'musicbox', second: 'bassoon', drums: true }, { part: 'B', tune: 'musicbox', drums: false }],
+  },
 }
 
 export const TRACKS = { wander, parade, tide, tiptoe, jig, glade, heath, flats, clockwork } satisfies Record<string, Track>
@@ -301,9 +466,4 @@ export const LANDS: readonly TrackName[] = ['parade', 'tide', 'tiptoe', 'jig', '
 /** Every town sounds like home. */
 export const TOWN: TrackName = 'wander'
 
-export const beatsOf = (t: Track): number => t.form.reduce((n, f) => n + t.parts[f.part].bars * t.meter, 0)
-/** When a beat falls, in seconds from the start, once swung. */
-export function whenIs(t: Track, beat: number): number {
-  const whole = Math.floor(beat), part = beat - whole
-  return ((whole + (part < 0.5 ? part * 2 * t.swing : t.swing + (part - 0.5) * 2 * (1 - t.swing))) * 60) / t.tempo
-}
+export const beatsOf = (v: Version, meter: number): number => v.form.reduce((n, f) => n + v.parts[f.part].bars * meter, 0)

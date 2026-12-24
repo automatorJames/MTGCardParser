@@ -174,7 +174,20 @@ export interface PaceContext {
   onHomeGround: boolean
   /** How it is running just now in a pursuit; 1 is its own pace. */
   gait: number
+  /** How far a roamer giving chase has let itself be drawn from its own ground: 0 until it begins to have doubts, 1 where it turns back. */
+  strayed: number | null
 }
+
+/**
+ * How far from where it lives a mob goes at full speed, and where it gives up the chase, however close it is. In between it
+ * runs ever slower. spur and drag are what that makes of its pace at the one and at the other. And abroad is how far it will
+ * go beyond the border of the land it lives in, which it likes less with every step.
+ */
+export const TETHER = { near: 18, far: 30, spur: 1.15, drag: 0.6, abroad: 4.5 }
+export const strayedBy = (far: number, abroad: number): number => Math.max(0, Math.min(1, Math.max((far - TETHER.near) / (TETHER.far - TETHER.near), abroad / TETHER.abroad)))
+/** How many blows it takes before a mob has had enough of the player, and for how many seconds it then leaves them be. */
+export const GRIT = [1, 2, 3] as const
+export const SULK = 25
 
 type PaceRule = (m: Traits, c: PaceContext) => number
 
@@ -184,6 +197,7 @@ export const PACE_RULES: Record<string, PaceRule> = {
   tired: (m, c) => (c.running > m.wind ? 0.8 : 1),
   gait: (_, c) => c.gait,
   homeGround: (_, c) => (c.onHomeGround ? 1 : 0.94),
+  strayed: (_, c) => (c.strayed === null ? 1 : TETHER.spur + (TETHER.drag - TETHER.spur) * c.strayed),
 }
 
 /** A mob's speed at a run just now, as a multiple of the player's walk. */

@@ -56,6 +56,10 @@ export const EFFECTS = {
   hush: s => s.tone({ from: 330, to: 262, long: 0.16, vol: 0.05, attack: 0.03 }),
   ah: s => { s.tone({ type: 'triangle', from: 210, to: 330, long: 0.32, vol: 0.24, attack: 0.06 }); s.hiss({ from: 600, to: 1500, long: 0.3, vol: 0.12, attack: 0.1 }) },
   sneeze: s => { s.tone({ type: 'sawtooth', from: 520, to: 90, long: 0.35, vol: 0.22 }); s.hiss({ from: 2600, to: 280, q: 0.5, long: 0.9, vol: 0.6, attack: 0.01 }); s.tone({ from: 120, to: 45, long: 0.5, vol: 0.5 }); s.tone({ from: 700, to: 1500, long: 0.7, vol: 0.09, at: 0.12, waver: [11, 0.04] }) },
+  // Over it, and the heels come together.
+  clear: s => { s.bell(note(7), 0.32, 0.055); s.bell(note(12), 0.42, 0.065, 0.055) },
+  // Oh, forget it.
+  quit: s => { s.tone({ type: 'triangle', from: note(2), to: note(1), long: 0.1, vol: 0.13 }); s.tone({ type: 'triangle', from: note(-2), to: note(-7), long: 0.26, vol: 0.14, at: 0.11 }) },
   tame: s => [0, 4, 7, 9, 12].forEach((n, i) => s.bell(note(n - 5), 1.1, 0.12, i * 0.12)),
 } satisfies Record<string, (s: Synth) => void>
 
@@ -68,11 +72,12 @@ function rattle(s: Synth, f: number, long: number, vol: number) {
   for (let t = 0; t < long; t += 0.045) s.tone({ type: 'triangle', from: f, long: 0.045, vol: vol * Math.sin((t / long) * Math.PI), at: t, attack: 0.012 })
 }
 
-/** Someone talking: a run of little noises in a voice of their own, as long as what they say. */
+/** Someone talking: a few quick notes in a voice of their own, more of them the more they say, and never many. */
 export function mumble(s: Synth, text: string, pitch: number) {
-  const n = Math.min(16, Math.ceil(text.length / 3.4))
+  const n = Math.max(2, Math.min(5, Math.round(text.length / 16)))
   for (let i = 0; i < n; i++) {
-    const c = text.charCodeAt(Math.floor((i / n) * text.length)), f = pitch * 2 ** (((c % 7) - 3 + (i > n - 3 && text.endsWith('?') ? 4 : 0)) / 12)
-    s.tone({ type: 'triangle', from: f, to: f * 1.08, long: 0.065, vol: 0.12, at: i * 0.072, attack: 0.01 })
+    const c = text.charCodeAt(Math.floor((i / n) * text.length)), f = pitch * 2 ** (((c % 7) - 3 + (i === n - 1 ? (text.endsWith('?') ? 5 : -2) : 0)) / 12)
+    s.tone({ type: 'triangle', from: f * 1.22, to: f, long: 0.05, vol: 0.2, at: i * 0.062, attack: 0.003 })
+    s.hiss({ from: f * 6, q: 1.2, long: 0.014, vol: 0.05, at: i * 0.062, attack: 0.002 })
   }
 }

@@ -1,3 +1,4 @@
+import { Feet } from './feet.ts'
 import { Input } from './input.ts'
 import { drawMinimap } from './minimap.ts'
 import { Overlay } from './overlay.ts'
@@ -5,6 +6,7 @@ import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
 import { Sound } from './sound/sound.ts'
+import { gloom, HELD } from './world/day.ts'
 import { type Encounter, type Interest, isActor, Sim, SLASH, type Steer } from './world/sim.ts'
 
 export interface Hud {
@@ -33,6 +35,7 @@ export class Game {
   private readonly overlay: Overlay
   private readonly sound = new Sound()
   private readonly input: Input
+  private readonly feet = new Feet()
   private readonly watch: ResizeObserver
   private readonly pacer = new Pacer()
   private readonly unheard: () => void
@@ -74,6 +77,9 @@ export class Game {
     this.pacer.cap = s.cap
     this.sound.apply(s)
   }
+
+  /** What time it is, or is held at. */
+  get hour(): number { const { day } = settings.get(); return day === 'passes' ? this.sim.hour : HELD[day] }
 
   /** Holds the world still and stops listening to the player, or goes on. */
   hold(on: boolean) {
@@ -223,9 +229,11 @@ export class Game {
     const hover = this.hovered()
     view.mark(hover)
     this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
-    view.frame(sim, dt)
-    this.overlay.frame(sim, view, dt, hover)
-    this.sound.frame(sim)
+    const p = sim.player, { hour } = this
+    this.feet.step(dt, sim.encounter || this.held ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), settings.get().beat ? this.sound.pulse : null)
+    view.frame(sim, dt, this.feet.frame, hour)
+    this.overlay.frame(sim, view, dt, hover, this.feet)
+    this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
     // A meeting is brief, so its coming and going is shown at once.
     const news = this.met !== sim.encounter
     this.met = sim.encounter
