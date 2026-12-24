@@ -1,12 +1,12 @@
 """policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
-          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
+          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [gbatch=] [seed=1] [share=1] [tests=1]
 The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
   quick   positions of many quick games (decisions.py … positions=): who wins
   games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
           thinks after the next turn (exact, but it is off itself); a study's are games played to the end (true, but one playout is mostly luck).
           The first teach a guess, the second what to add to it.
   leaves  positions a rollout ends in (leaves.py cache): who wins, by the differences between the plans of a decision on the same deal
-The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). keep=last keeps the last weights, not the best (to see how far it can fit). An epoch is one pass over
+Several games folders are one: gbatch= decisions a step of them all together (batch= when not given), each its share. The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). keep=last keeps the last weights, not the best (to see how far it can fit). An epoch is one pass over
 the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
 large a part of the games only, the test staying the same).
 judge= weighs what a recording holds of each option: the hand-made and the learned judge after the next turn, and both one turn later (in thirds: all but the first). All numbers with 95% intervals over deals."""
@@ -346,6 +346,11 @@ def main():
     net.to(dev)
     place = opts.get("rows", dev)
     sources = [Quick(Data(f, dev, names, place), opts) for f in folders["quick"]] + [Games(Data(f, dev, names, place), opts) for f in folders["games"]] + [Leaf(f, names, opts) for f in folders["leaves"]]
+    # Several recordings are learned from as one: each has the part of the batch and of the weights that its size is of them all.
+    recorded = [s for s in sources if s.what == "games"]
+    for s in recorded if len(recorded) > 1 else []:
+        part = len(s.learn) / sum(len(r.learn) for r in recorded)
+        s.batch, s.weights = max(8, round(num("gbatch", s.batch) * part)), [w * part for w in s.weights]
     asked = [s for s in sources if s.what != "quick"] or sources
     steps = num("steps", 0) or int(num("epochs", 3.0) * max(len(s) for s in asked))
     print(f"{sum(p.numel() for p in net.parameters()):,} weights, {len(names) - 1} cards known; {steps:,} steps; to learn from: {', '.join(f'{len(s.learn):,} {s.what}' for s in sources)}", flush=True)

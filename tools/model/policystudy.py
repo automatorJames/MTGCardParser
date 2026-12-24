@@ -8,6 +8,7 @@ True here is how the simple bot plays on from a plan, on both sides, not how a g
 after=FOLDER (made when it isn't there): the models' judgment of who wins as well, on what each plan makes of the position (`after` in ROOTS: once it is
 carried out, and as the next turn begins, on 8 deals): a choice with no rollout and no policy.
 judge=MODEL.pt: whose word on the plan carried out (beside the hand-made one's) a policy hears that was taught with it (words=1), the mean of deals=8 deals.
+dump=FILE: the decisions, their playouts and every score, pickled, for a closer look.
 mix=NAME+NAME (as printed): their sum, weighed by the other games."""
 import json
 import os
@@ -115,6 +116,10 @@ def main():
             for i in np.flatnonzero(fold == f):
                 mixed[i] = told[-1] @ parts[i]
         scores[" + ".join(f"{w:.2f} {m}" for w, m in zip(np.mean(told, 0), mix))] = mixed
+    if dump := next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("dump=")), None):
+        import pickle
+        with open(dump, "wb") as f:
+            pickle.dump({"lines": lines, "tables": tables, "scores": scores, "game": game}, f)
     if times:
         ms = np.array(times)
         print(f"milliseconds a plan and deal: carried out {ms[:, 0].mean():.2f} (half under {np.median(ms[:, 0]):.2f}), to the next turn {ms[:, 1].mean():.2f} ({np.median(ms[:, 1]):.2f})")
