@@ -110,6 +110,13 @@ quantize.
 - The first format (suggested: the DSK decks).
 - How much worker-fleet time to give to self-play.
 
+## First experiments on the draft decks (23 December 2026)
+
+- **Ten times the thinking barely helps.** The search bot with 240 playouts an option against itself with 24, 200 games with the ten decks of `decks/dsk`: 103 to 97 (51.5%, 95% interval 44.6% to 58.3%). `SEARCH.md` had found the same with other decks. So copying the search bot, even a slow one, would teach a model little more than the bot plays now: stage 1's policy target is weak, and the search is no strong teacher until what it judges by is better.
+- **What limits it is the judgment at the end of a playout,** and the simple bot that plays the playouts out. The hand-made evaluation names the winner of a position about 68% to 71% of the time, and new weights for the same few features don't change that.
+- **So the value model comes first,** not the policy: a network that reads the whole board and says who wins, trained on finished games, put in the search in place of the evaluation. It is easy to measure before any game is played with it: how often it names the winner in games it hasn't seen, against the hand-made evaluation on the same positions. With a better judge the slower search should begin to pull ahead of the fast one; when it does, it's a teacher worth copying.
+- **Games are cheap.** The simple bot plays 600 games in under a minute on one machine; OMEN and FROST played the 200 slow-search games in 70 minutes. The search bot beats the simple bot 30 to 5.
+
 ## Notes of 23 December 2026: outside data and other projects
 
 Looked up on the web; what a source says is marked where it wasn't checked at the source itself.
