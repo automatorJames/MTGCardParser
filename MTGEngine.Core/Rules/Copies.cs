@@ -35,7 +35,9 @@ public sealed partial class Game
             var id = new ObjectId(State.NextObjectId);
             // "The copy isn't legendary and has starting loyalty x" (CasualtyCopy): the copy's own values.
             var copied = original.Card with { IsToken = true };
-            Emit(new ObjectCreated(new GameObject(id, altered is null ? copied : altered(copied), controller, controller, Zone.Stack, CastWith: original.CastWith)));
+            Emit(new ObjectCreated(new GameObject(id, altered is null ? copied : altered(copied), controller, controller, Zone.Stack,
+                // (A copy of a spell isn't cast (707.10), though it keeps what was chosen and paid for.)
+                CastWith: original.CastWith?.Remove("Cast"))));
             var copy = item with { Id = State.NextStackId, Controller = controller, Source = id, Spell = id, Description = $"copy of {item.Description}" };
             if ((newTargets || i >= asked) && RetargetFor(copy, controller) is { } targets)
                 copy = copy with { Targets = targets, TargetCounts = _lastTargetCounts };

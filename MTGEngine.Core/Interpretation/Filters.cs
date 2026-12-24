@@ -1132,6 +1132,9 @@ public static class Filters
                 if (Choices.MatchesOwn(chosen.Characteristic, source is { } chosenBy ? Choices.Holder(state, chosenBy) : null, ctx?.Acting, traits) is { } ownChoice)
                     return ownChoice != chosen.Negated;
                 return (Choices.Matches(chosen.Characteristic, source is { } holder ? Choices.Holder(state, holder) : null, obj, traits) == true) != chosen.Negated;
+            // "Target spell that wasn't cast (from its owner's hand)": asked of the spell itself, whatever "it" is to the effect.
+            case Satisfying { Condition: WasCast { Spell: Reference { Binding: null, Text: "it" } } wasCast }:
+                return Conditions.CastSo(obj, wasCast) != wasCast.Negated;
             case Satisfying satisfying:
                 return Conditions.Evaluate(satisfying.Condition, ctx is not null
                     ? ctx with { Subject = TargetRef.Of(obj.Id) }

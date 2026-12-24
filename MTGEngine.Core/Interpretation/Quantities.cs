@@ -1104,8 +1104,7 @@ public static class Conditions
                 var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(state.Object).Where(x => x is not null).ToList();
                 if (objects.Count == 0)
                     return wasCast.Negated;
-                var holds = objects.Any(x => x.WasCastWith("Cast") && (wasCast.From is not { Zone: var from } || x.WasCastWith("From" + from)) && (wasCast.During is not { } during || CastDuringHolds(x, during)));
-                return holds != wasCast.Negated;
+                return objects.Any(x => CastSo(x, wasCast)) != wasCast.Negated;
             }
             case ManaSpent spent:
             {
@@ -1742,6 +1741,10 @@ public static class Conditions
     }
 
     /// <summary>Whether a spell was cast during the phase named: a main phase of its caster's turn, or a turn of someone's (Casting records which).</summary>
+    /// <summary>Whether <paramref name="obj"/> was cast, from where and when <paramref name="wasCast"/> says (what it negates aside).</summary>
+    public static bool CastSo(GameObject obj, WasCast wasCast) =>
+        obj.WasCastWith("Cast") && (wasCast.From is not { Zone: var from } || obj.WasCastWith("From" + from)) && (wasCast.During is not { } during || CastDuringHolds(obj, during));
+
     public static bool CastDuringHolds(GameObject spell, PhaseRef during) =>
         during.Phase switch
         {
