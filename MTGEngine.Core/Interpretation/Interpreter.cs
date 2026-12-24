@@ -998,6 +998,15 @@ public static class Interpreter
             case Lasting { Effect: SetStats timedSet } lastingSet when UntilTurn(lastingSet.Duration, state, ctx.Controller) is { } setUntil:
                 return SetStatsOf(game, timedSet, lastingSet, setUntil == -1 ? null : setUntil, ctx);
 
+            // "The 'legend rule' doesn't apply to permanents you control this turn": held on their controllers (Game.LegendRule).
+            case Lasting { Effect: LegendRuleOff { Exactly: null, Objects: ObjectSelector { Filter: { Controller: { } whoseLegends } } } } legends when UntilTurn(legends.Duration, state, ctx.Controller) is { } legendsUntil:
+            {
+                var spared = Resolver.Players(whoseLegends.Player, ctx);
+                if (spared.Count > 0)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(spared, legendsUntil == -1 ? null : legendsUntil, Game.NoLegendRule)));
+                return ctx;
+            }
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
