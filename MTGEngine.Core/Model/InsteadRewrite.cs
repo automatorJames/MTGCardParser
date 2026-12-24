@@ -122,9 +122,18 @@ public static class InsteadRewrite
             Lasting lasting => lasting with { Effect = Still(lasting.Effect, kind) },
             Optional optional => optional with { Effect = Still(optional.Effect, kind) },
             Conditional conditional => conditional with { Then = Still(conditional.Then, kind) },
-            Sequence sequence when sequence.Steps.Count > 0 => new Sequence([.. sequence.Steps.Take(sequence.Steps.Count - 1), Still(sequence.Steps[^1], kind)]),
+            // ("He becomes a human soldier creature … and gains indestructible. He's still a planeswalker.": the step that changes its types.)
+            Sequence { Steps: { Count: > 0 } steps } => new Sequence(steps.Select((step, i) => i == Math.Max(Changing(steps), 0) ? Still(step, kind) : step).ToList()),
             _ => effect,
         };
+
+    static int Changing(IReadOnlyList<Effect> steps)
+    {
+        for (var i = steps.Count - 1; i >= 0; i--)
+            if (MTGRulesIR.Lowering.NodeWalker.Nodes(steps[i]).Any(x => x is Animate))
+                return i;
+        return steps.Count - 1;
+    }
 
     static Effect RewriteEffect(Effect effect)
     {
