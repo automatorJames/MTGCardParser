@@ -1132,7 +1132,9 @@ public static class Filters
                     var theirs = Characteristics.Of(state, other, withStatics);
                     return shares.Characteristic switch
                     {
-                        "Name" => SameName(other, obj),
+                        // (A card searched for is read as though on the battlefield, where a Room with no door open has no name: Central
+                        // Elevator found another of the Rooms it was to differ from.)
+                        "Name" => SameName(other, state.Object(obj.Id) is { Zone: Zone.Library } inLibrary ? inLibrary : obj),
                         "ManaValue" => other.ManaValue == obj.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "ColorOrManaValue" => traits.Colors.Overlaps(theirs.Colors) || other.ManaValue == obj.ManaValue,
