@@ -119,8 +119,8 @@ const CLEARS = 0.2
 export const LEDGE = 0.4
 /** How near in height a mob must be to take hold of the player. */
 const HOLD = 0.55
-/** No sooner than the last blow is over, which leaves time for one to every beat of the quickest tune. */
-const SWING_EVERY = 0.4
+/** A blow may cut the last one short and start over, as fast as anyone can press, so that it can be played like an instrument. But no one is struck more often than this, however fast it goes. */
+const SWING_EVERY = 0.06, STRUCK_EVERY = 0.3
 /** For how long before the player comes down a jump may already be asked for, to follow at once; for how long after, one still counts as following; and for how long after taking off a press is only the finger bouncing. */
 export const AGAIN = { early: 0.16, late: 0.2, bounce: 0.12 }
 /** How near one must be to talk to someone. */
@@ -209,7 +209,14 @@ export class Sim {
   private coast: { x: number; y: number } | null = null
   /** Which way the blow went, and whom it has already struck. */
   swungAt = 0
-  private readonly struck = new Set<number>()
+  private readonly struck = new Map<number, number>()
+  /** Which way round the blow goes: 1 is clockwise, as seen from above, and -1 back again; and within how many seconds another has to follow to go back. */
+  sweepWay: 1 | -1 = 1
+  private blows = 0
+  private readonly hitBy = new Map<number, number>()
+  measure = 0.7
+  /** Seconds since the first of a run of blows, each cutting short the one before. */
+  private sinceFirst = 9
   /** The last way the player was led before the blow, which they keep to while it lasts; and whether the blow keeps to its mark, as a parry does. */
   private course: Steer = { x: 0, y: 0 }
   private steady = false
@@ -442,9 +449,12 @@ export class Sim {
     if (this.calm) { this.reachOut(toward); return }
     if (this.encounter || this.blown || this.oof !== null || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
     this.stir()
+    // Only one that isn't cut out of another can parry, or hammering away would always do it.
+    const fresh = this.sinceSwing >= SLASH.time, foe = fresh ? this.ambusher : null
+    this.sweepWay = this.sinceSwing < this.measure && this.sweepWay === 1 ? -1 : 1
+    this.blows++
+    if (fresh) { this.sinceFirst = 0; this.struck.clear(); this.hitBy.clear() }
     this.sinceSwing = 0
-    this.struck.clear()
-    const foe = this.ambusher
     if (foe) toward = Math.atan2(foe.y - p.y, foe.x - p.x)
     if (toward !== undefined) p.facing = toward
     this.swungAt = p.facing
@@ -464,8 +474,10 @@ export class Sim {
     if (!frame) return
     if (this.area.den) this.strikeThings(this.area.den, to)
     for (const a of this.actors) {
-      if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || this.struck.has(a.id) || !this.slashed(a, to)) continue
-      this.struck.add(a.id)
+      if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || this.hitBy.get(a.id) === this.blows || this.time < (this.struck.get(a.id) ?? 0) || !this.slashed(a, to)) continue
+      // Once to a blow; and by a run of them, no sooner again than so.
+      this.struck.set(a.id, this.time + STRUCK_EVERY)
+      this.hitBy.set(a.id, this.blows)
       const give = 1 - a.traits.poise
       if (give <= 0) { this.happen('block', a); continue }
       const dx = a.x - p.x, dy = a.y - p.y, away = Math.hypot(dx, dy) > 0.01 ? Math.atan2(dy, dx) : this.swungAt
@@ -486,7 +498,7 @@ export class Sim {
   private strikeThings(den: Den, to: number) {
     const p = this.player
     const touched = (x: number, y: number) => {
-      const off = turnTo(this.swungAt, Math.atan2(y - p.y, x - p.x))
+      const off = turnTo(this.swungAt, Math.atan2(y - p.y, x - p.x)) * this.sweepWay
       return Math.hypot(x - p.x, y - p.y) < SLASH.reach + 0.3 && off > -SLASH.half - 0.25 && off < to + 0.25
     }
     for (const f of den.fires) {
@@ -524,7 +536,7 @@ export class Sim {
       for (let w = -SLASH.half; w <= to + 0.001; w += SLASH.half / 10) {
         // Towards its ends the slash is drawn only far out; there is nothing of it close to the player there.
         if (Math.abs(w) > 1 && r < 1) continue
-        const x = Math.cos(this.swungAt + w) * r, y = Math.sin(this.swungAt + w) * r, at = up + (dy - y) * this.slope
+        const x = Math.cos(this.swungAt + w * this.sweepWay) * r, y = Math.sin(this.swungAt + w * this.sweepWay) * r, at = up + (dy - y) * this.slope
         // Heads far in front of the slash cross it on the screen too, but no one takes that for a touch.
         if (Math.abs(x - dx) < half && Math.abs(dy - y) < deep && at > 0 && at < tall) return true
       }
@@ -772,10 +784,11 @@ export class Sim {
     this.shield = Math.max(0, this.shield - dt)
     if (Math.hypot(steer.x, steer.y) > 0.05 || this.path.length) this.stir()
     this.sinceSwing += dt
+    this.sinceFirst += dt
     this.sinceReach += dt
     this.soot = Math.max(0, this.soot - dt)
-    // While a blow lasts, pointing elsewhere turns the blow and not the walk, which goes on as it was.
-    const striking = this.sinceSwing < SLASH.time, reaching = this.sinceReach < REACH_TIME, busy = striking || reaching
+    // While a blow lasts, pointing elsewhere turns the blow and not the walk, which goes on as it was. In a run of them that is so of the first alone, or whoever kept on striking could never turn.
+    const striking = this.sinceSwing < SLASH.time, reaching = this.sinceReach < REACH_TIME, busy = this.sinceFirst < SLASH.time || reaching
     if (!busy || steer.released) this.course = steer
     this.stepPlayer(dt, busy && Math.hypot(this.course.x, this.course.y) > 0.05 ? this.course : steer)
     if (this.airborne) { this.down = 0; this.aloft += dt }

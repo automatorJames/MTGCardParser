@@ -8,12 +8,11 @@ const C = 523.25, note = (n: number) => C * 2 ** (n / 12), any = (a: number, b: 
 /** A hop, and the higher the more have gone before it without a pause, up to an octave. */
 export const hop = (s: Synth, chain: number) => { const up = 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, chain)] / 12); s.tone({ from: 300 * up, to: 720 * up, long: 0.17, vol: 0.17 / up ** 0.4, attack: 0.01 }) }
 
-/** A blade drawn through the air like a thumb across a string: a swish, and a clear plucked note that is there at once, so that it can be played in time. */
+/** A blade with an old game machine in it: a short, round, square-waved blip with a breath of air about it. It speaks softly and stops short, so that many can follow close on one another. */
 export const slash = (s: Synth, f: number) => {
-  s.hiss({ from: 1300, to: 4200, q: 1.6, long: 0.12, vol: 0.11, attack: 0.02 })
-  s.tone({ type: 'triangle', from: f, long: 0.34, vol: 0.17, attack: 0.003 })
-  s.tone({ from: f * 2, long: 0.2, vol: 0.055, attack: 0.003 })
-  s.tone({ from: f * 3.01, long: 0.07, vol: 0.03, attack: 0.002 })
+  s.tone({ type: 'square', from: f, long: 0.11, vol: 0.09, attack: 0.012, soft: 1500, held: true })
+  s.tone({ type: 'triangle', from: f / 2, long: 0.1, vol: 0.055, attack: 0.014, held: true })
+  s.hiss({ from: 600, to: 1500, q: 1.2, long: 0.1, vol: 0.04, attack: 0.04 })
 }
 
 export const EFFECTS = {

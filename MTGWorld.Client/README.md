@@ -109,7 +109,7 @@ In water it is the same everywhere: left and right, low and high, one to a beat 
 
 A jump asked for in the last 0.16 seconds of another (`AGAIN` in `sim.ts`) follows as soon as the player is down, and comes down with the music as well; one asked for just after coming down does much the same. A row of them hops higher and higher in pitch. There is one try to a jump, so that hammering at the key won't do, and holding it does nothing.
 
-**The slash** sounds a note of whatever chord the music is on (`src/sound/slash.ts`), going up through the chord and down again from blow to blow, and beginning anew after a rest. Like a hop it waits for the beat if it comes just before it, and there is time for one to every beat of the quickest tune (`SWING_EVERY`).
+**The slash** can be played. A press while it lasts starts it over, the other way round if it comes within a beat (`sweepWay` in `sim.ts`), and each sounds a note of whatever chord the music is on (`src/sound/slash.ts`), going up through the chord and down again from blow to blow and beginning anew after a rest: a short, soft blip as from an old game machine. Like a hop it waits for the beat if it comes just before it. It is no better a weapon for that: no one is struck more often than before (`STRUCK_EVERY`), only a blow that cuts no other short can parry, and only the first of a run holds the player to their course.
 
 People speak in a mutter of two to five quick notes (`mumble` in `effects.ts`), under a third of a second in all.
 

@@ -798,6 +798,8 @@ export class Diorama {
       m.opacity = swung < 0.8 ? 1 : 0.6
       this.slash.position.set(me.x, groundAt(a, me.x, me.y) * STEP + me.z + SLASH.up, me.y)
       this.slash.rotation.y = -sim.swungAt
+      // Going back, it is the same slash the other way about.
+      this.slash.scale.z = this.slash.scale.x * sim.sweepWay
     }
 
     const l = LOOKS[this.look]
@@ -851,7 +853,7 @@ export class Diorama {
   private wield(sim: Sim, hero: Stand, on: boolean) {
     this.arm.visible = on
     if (!on) return
-    const of = 24, me = sim.player, t = Math.min(1, sim.sinceSwing / SLASH.open), way = sim.swungAt - SLASH.half + SLASH.half * 2 * (1 - (1 - t) ** 2)
+    const of = 24, me = sim.player, t = Math.min(1, sim.sinceSwing / SLASH.open), way = sim.swungAt + sim.sweepWay * SLASH.half * (1 - 2 * (1 - t) ** 2)
     // A card stands up and the slash lies flat, so what is a circle on the ground is a little squat on the card.
     const x = Math.cos(way), y = Math.sin(way) * 0.83, at = ((Math.round((Math.atan2(y, x) / (Math.PI * 2)) * of) % of) + of) % of, key = `${me.region}/${at}/${this.sooty}`
     let m = this.arms.get(key)

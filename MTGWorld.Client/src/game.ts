@@ -247,6 +247,8 @@ export class Game {
     // A jump lasts a little longer or shorter so as to land with the music; not shorter if there is something to clear.
     sim.airs = pulse && ((natural, clearing, atOnce) => fit(natural, clearing ? STRETCH.clearing : STRETCH.short, STRETCH.long, atOnce ? { ...pulse, late: 0 } : pulse))
     sim.slope = view.slope
+    // A blow goes back the way the last one came if it follows within a beat, or what a hand makes of one.
+    sim.measure = pulse ? 2.3 / pulse.rate : 0.7
     sim.horizon = 15 * Math.max(1, view.distance)
     if (!this.held) sim.step(dt, { ...this.steer(dt), aim: this.aim() })
     this.show()

@@ -3,8 +3,8 @@ import { readChord } from './score.ts'
 // A blow sounds a note, and always one that suits: it is taken from the chord the music is on. One blow after another
 // goes up through the chord and down again, so that whoever strikes in time has a tune of their own over the music.
 
-/** From which note up to which it may be, as MIDI numbers: above most of the tunes, and below what is shrill. */
-const LOW = 69, HIGH = 88
+/** From which note up to which it may be, as MIDI numbers: in among the tunes, and well below what is shrill. */
+const LOW = 62, HIGH = 81
 /** After so many seconds without a blow it begins at the bottom again. */
 const REST = 2.5
 

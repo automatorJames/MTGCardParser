@@ -6,7 +6,7 @@ import { Arpeggio, tonesOf } from '../src/sound/slash.ts'
 test('a blow sounds a note of the chord, whatever the tune', () => {
   for (const t of Object.values(TRACKS as Record<string, Track>)) for (const v of [t, t.night]) for (const p of Object.values(v.parts)) for (const c of p.chords) {
     const { root, over } = readChord(c), tones = tonesOf(c)
-    assert.ok(tones.length >= 4 && tones.every(n => n >= 69 && n <= 88 && over.includes((n - root + 120) % 12)), `${c}: ${tones}`)
+    assert.ok(tones.length >= 4 && tones.every(n => n >= 62 && n <= 81 && over.includes((n - root + 120) % 12)), `${c}: ${tones}`)
   }
 })
 

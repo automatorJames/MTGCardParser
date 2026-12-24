@@ -1,7 +1,7 @@
 // Every sound in the game is made here, out of plain waves and hiss; there are no recordings. All of it can be written
 // to any audio context, so that it can also be rendered without being heard.
 
-export interface Tone { type?: OscillatorType; from: number; to?: number; long: number; vol: number; attack?: number; at?: number; /** Wavers so many times a second, by so much of the pitch. */ waver?: [number, number] }
+export interface Tone { type?: OscillatorType; from: number; to?: number; long: number; vol: number; attack?: number; at?: number; /** Wavers so many times a second, by so much of the pitch. */ waver?: [number, number]; /** Dulls it above so many hertz. */ soft?: number; /** It is as loud to the end, and then stops, as an old machine would have it, and doesn't die away like a thing that is struck. */ held?: boolean }
 export interface Hiss { from: number; to?: number; q?: number; type?: BiquadFilterType; long: number; vol: number; attack?: number; at?: number }
 
 export class Synth {
@@ -32,7 +32,17 @@ export class Synth {
     return g
   }
 
-  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver }: Tone, t0 = this.now) {
+  private steady(t: number, vol: number, attack: number, long: number): GainNode {
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(vol, t + attack)
+    g.gain.linearRampToValueAtTime(vol * 0.7, t + long * 0.6)
+    g.gain.linearRampToValueAtTime(0, t + long)
+    g.connect(this.out)
+    return g
+  }
+
+  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver, soft, held }: Tone, t0 = this.now) {
     const t = t0 + at, o = this.ctx.createOscillator()
     o.type = type
     o.frequency.setValueAtTime(from, t)
@@ -44,7 +54,15 @@ export class Synth {
       l.connect(d).connect(o.frequency)
       l.start(t); l.stop(t + long)
     }
-    o.connect(this.env(t, vol, attack, long))
+    let through: AudioNode = o
+    if (soft) {
+      const f = this.ctx.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.value = soft
+      f.Q.value = 0.5
+      through = o.connect(f)
+    }
+    through.connect(held ? this.steady(t, vol, attack, long) : this.env(t, vol, attack, long))
     o.start(t); o.stop(t + long + 0.02)
   }
 

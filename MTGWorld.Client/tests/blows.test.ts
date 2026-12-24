@@ -150,6 +150,46 @@ test('after one, two or three blows a mob has had enough, goes home and leaves t
   assert.ok(Math.max(...took) === 3)
 })
 
+test('a blow can be cut short by another, which goes back the other way, and after a rest they begin as before', () => {
+  const sim = field(), ways: number[] = []
+  for (let i = 0; i < 5; i++) { sim.swing(0); ways.push(sim.sweepWay); until(sim, () => false, 0.15); assert.ok(sim.sinceSwing < 0.2) }
+  assert.deepEqual(ways, [1, -1, 1, -1, 1])
+  assert.equal(sim.happenings.filter(h => h.kind === 'swing').length, 5)
+  until(sim, () => false, sim.measure + 0.1)
+  sim.swing(0)
+  assert.equal(sim.sweepWay, 1)
+})
+
+test('a blow that goes back sweeps from the other side', () => {
+  // South of a blow to the east is where a clockwise one ends, and one going back begins.
+  const when = (back: boolean, y: number) => {
+    const sim = field(), a = sim.spawn('roam', sim.player.x + 0.35, sim.player.y + y, 1)
+    a.size = 0.8; a.traits!.poise = 0
+    const hold = () => { a.x = sim.player.x + 0.35; a.y = sim.player.y + y; a.vx = a.vy = 0; a.mood = 'idle' }
+    if (back) { a.x += 9; sim.swing(0); until(sim, () => false, 0.45) }
+    sim.swing(0)
+    let t = 0
+    for (; t < 0.4 && a.stun <= 0; t += DT) { hold(); sim.step(DT, { x: 0, y: 0 }) }
+    return t
+  }
+  assert.ok(when(false, 1.25) > when(false, -1.25) + 0.05 && when(true, -1.25) > when(true, 1.25) + 0.05)
+})
+
+test('hammering away strikes no one more often than a few good blows, parries nothing, and leaves the player free to turn', () => {
+  const sim = field(), a = sim.spawn('roam', sim.player.x + 1.1, sim.player.y, 1)
+  a.size = 1; a.traits!.poise = 0; a.grit = 99
+  for (let t = 0, n = 0; t < 3; t += DT) { if (t >= n * 0.1) { sim.swing(0); n++ } a.x = sim.player.x + 1.1; a.y = sim.player.y; sim.step(DT, { x: 0, y: 0 }) }
+  const hits = sim.happenings.filter(h => h.kind === 'hit').length
+  assert.ok(hits >= 4 && hits <= 10, `${hits} hits in three seconds`)
+  const { sim: other, a: foe } = sprung(0)
+  other.sinceSwing = 0.2
+  other.act(0)
+  assert.ok(other.actors.includes(foe) && !other.happenings.some(h => h.kind === 'parry'))
+  const walk = field(), p = walk.player
+  for (let t = 0, n = 0; t < 1.5; t += DT) { if (t >= n * 0.15) { walk.swing(Math.PI / 2); n++ } walk.step(DT, t < 0.2 ? { x: 1, y: 0, aim: 0 } : { x: 0, y: 1, aim: Math.PI / 2 }) }
+  assert.ok(p.vy > 4 && Math.abs(p.vx) < 0.3, `${p.vx}, ${p.vy}`)
+})
+
 test('those who stand firm are not moved', () => {
   const sim = field(), firm = sim.spawn('guard', sim.player.x + 1.2, sim.player.y, 5)
   sim.swing(0)
