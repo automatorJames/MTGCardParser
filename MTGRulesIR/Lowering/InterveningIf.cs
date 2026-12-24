@@ -9,7 +9,8 @@ namespace MTGRulesIR.Lowering;
 /// as a conditional inside the effect, so the ability triggered (and asked for targets) whatever the condition. Where the
 /// line's trigger is followed straight by ", if", the effect's leading conditional (with no otherwise) is also the trigger's
 /// condition. It stays in the effect too: checked again as the ability resolves (as 603.4 has it), it binds what the effect
-/// goes on to name ("that much damage", "that player", "it").
+/// goes on to name ("that much damage", "that player", "it"). And where the condition is only the trigger's (a meaning
+/// written by hand says it once), what happens is made conditional on it too, where it may stop being true meanwhile.
 /// </summary>
 public static class InterveningIf
 {
@@ -19,7 +20,7 @@ public static class InterveningIf
     {
         if (string.IsNullOrEmpty(text) || !_intervening.IsMatch(text.Trim()))
             return abilities;
-        return abilities.Select(Lift).Select(AsItDied).ToList();
+        return abilities.Select(Lift).Select(Recheck).Select(AsItDied).ToList();
     }
 
     /// <summary>"When this creature dies, if it's not a spirit, …": of what it was as it died, and not of the card in the graveyard.</summary>
@@ -47,5 +48,34 @@ public static class InterveningIf
             triggered with { If = first.If, Effect = first with { Then = new Sequence([first.Then, .. done.Steps.Skip(1)]) } },
         TriggeredAbility { If: null, Effect: Sequence { Steps: [Conditional { Else: null } first, ..] } } triggered => triggered with { If = first.If },
         _ => ability,
+    };
+
+    /// <summary>"When this aura enters, if enchanted permanent is a creature with the greatest power, draw a card": no card, with a greater one there as it resolves.</summary>
+    static Ability Recheck(Ability ability) => ability switch
+    {
+        LabeledAbility labeled => labeled with { Ability = Recheck(labeled.Ability) },
+        FlavorAbility flavor => flavor with { Ability = Recheck(flavor.Ability) },
+        TriggeredAbility { If: { } condition, Effect: { } effect } triggered when MayChange(condition) && !LedBy(condition, effect) => triggered with { Effect = new Conditional(condition, effect) },
+        _ => ability,
+    };
+
+    static bool LedBy(Condition condition, Effect effect) => effect switch
+    {
+        Conditional done => Halves.Same(condition, done.If),
+        Sequence { Steps: [var first, ..] } => LedBy(condition, first),
+        _ => false,
+    };
+
+    /// <summary>A condition about how things are, and not about what the event was or what has happened.</summary>
+    static bool MayChange(Condition condition) => condition switch
+    {
+        And { Conditions: var all } => all.Any(MayChange),
+        Or { Conditions: var any } => any.All(MayChange),
+        Not { Condition: var one } => MayChange(one),
+        // "If it had counters on it", "if it was historic", "if life was paid to activate it", "if it was crewed by exactly two creatures": as it was.
+        HasCountersCondition { Tense: "Had" } or IsKind { Object: Reference { Text: "it was" } } or CompareCount { Count: Special } => false,
+        CompareCount counted when NodeWalker.Nodes(counted).Any(x => x is ObjectEvent { Events: [var done, ..] } && done == "CrewsAVehicle") => false,
+        Controls or CompareCount or CompareControl or CountCondition or HandSize or ThereAre or HasDesignation or HasCountersCondition or IsKind or HasKeywordsCondition => true,
+        _ => false,
     };
 }

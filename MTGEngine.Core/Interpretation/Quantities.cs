@@ -1495,7 +1495,8 @@ public static class Conditions
                     // "If it had a death counter on it": a permanent that has left is judged as it last was on the battlefield.
                     // (A token that died has ceased to exist, and is known only as it last was.)
                     var obj = holder.IsObject ? state.Object(holder.Object.Value) : null;
-                    if (holder.IsObject && counters.Tense == "Had" && obj is not { Zone: Zone.Battlefield } && state.LastKnownOf(holder.Object.Value) is { } known)
+                    // (And what has the ability, gone to where cards have no counters: "if Denry Klin has counters on it", with it dead as that resolves.)
+                    if (holder.IsObject && (counters.Tense == "Had" ? obj is not { Zone: Zone.Battlefield } : counters.Holder is Self && obj is { Zone: Zone.Graveyard or Zone.Hand or Zone.Library }) && state.LastKnownOf(holder.Object.Value) is { } known)
                         obj = known;
                     var amount = counters.Counters.Kind is not { } kind
                         ? holder.IsObject ? obj?.CounterMap.Values.Sum() ?? 0 : state.Player(holder.Player.Value).Poison
