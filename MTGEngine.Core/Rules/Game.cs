@@ -4298,6 +4298,9 @@ public sealed partial class Game
             Emit(new Resolved(item.Id));
             return;
         }
+            // "Noncreature artifacts you control can't be enchanted" (Guardian Beast): attached to nothing, it goes to the graveyard.
+            if (host.Object is { } barred && State.Object(barred) is { } unenchantable && Characteristics.Of(State, unenchantable).Cant("BeEnchanted"))
+                host = default;
 
         // Ascend on an instant or sorcery: the blessing as it resolves, if its controller has ten or more permanents.
         if (item.Spell is { } ascending && State.Object(ascending) is { } ascender && ascender.Card.Keywords.Contains("Ascend")
@@ -6468,6 +6471,8 @@ public sealed partial class Game
             && (!cant.OtherOnly || x.Source.Id != attachment.Id)
             && Characteristics.Covers(State, cant.Objects ?? new Self(), x.Source, host));
 
+        // "Can't be enchanted … this effect doesn't remove auras already attached" (Guardian Beast).
+        !(attachment.Card.IsAura && attachment.AttachedTo != host.Id && Characteristics.Of(State, host).Cant("BeEnchanted")) &&
     /// <summary>
     /// Whether a rule keeps <paramref name="player"/> from activating this ability now: "can't activate abilities that
     /// aren't mana abilities", "… abilities of artifacts, creatures, or enchantments", "… of cards in graveyards".
