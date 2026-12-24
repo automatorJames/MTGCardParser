@@ -1705,7 +1705,8 @@ public sealed partial class Game
             var card = obj.Card;
             if (card.IsLand)
             {
-                if (sorcerySpeed && playerState.LandsPlayedThisTurn < LandPlays(player))
+                // ("Your opponents can't play land cards from graveyards": whatever would let them, Tomik.)
+                if (sorcerySpeed && playerState.LandsPlayedThisTurn < LandPlays(player) && !Forbidden(player, obj))
                     actions.Add(new PlayLand(obj.Id));
                 continue;
             }
