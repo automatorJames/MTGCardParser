@@ -48,6 +48,25 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// "The player puts it onto the stack as a copy of the original spell" (Ertai's Meddling): the exiled card is a spell again, controlled
+    /// by who controlled it, with the targets, x and choices it had; it isn't cast, so nothing sees it cast and nothing is paid.
+    /// </summary>
+    internal void PutBackOntoStack(ObjectId id)
+    {
+        if (State.Object(id) is not { Zone: Zone.Exile, IsToken: false } card || State.LastOnStackOf(id) is not { } was
+            || Log.Select(x => x switch { SpellCast cast => cast.Item, SpellCopied copied => copied.Item, _ => null }).LastOrDefault(x => x?.Spell == id) is not { } item)
+            return;
+        // Its targets as they last were, had something changed them.
+        foreach (var changed in Log.OfType<TargetsChanged>().Where(x => x.StackId == item.Id))
+            item = item with { Targets = changed.Targets, TargetCounts = changed.Counts ?? item.TargetCounts };
+        MoveToZone(id, Zone.Stack, was.Controller);
+        Emit(new CastOptionsChosen(id, was.CastWith?.Remove("Cast") ?? [], was.SpentToCast, was.SpentFrom));
+        if (was.XPaid > 0)
+            Emit(new ChoiceRecorded(id, GameObject.PaidX, was.XPaid.ToString()));
+        Emit(new SpellCopied(item with { Id = State.NextStackId, Controller = was.Controller }));
+    }
+
+    /// <summary>
     /// "Copy that card. You may cast the copy", "… without paying its mana cost", "… by paying {1} rather than paying its mana
     /// cost", "cast the copies if able" (<paramref name="must"/>): a copy of a card (<see cref="CopyCard"/>) cast now, while the
     /// effect resolves, from the zone it was made in, whatever the timing (rule 707.12); one not cast (a land, no legal

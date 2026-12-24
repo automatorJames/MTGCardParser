@@ -932,6 +932,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Until end of turn, this creature loses 'prevent all damage that would be dealt to this creature'": that ability alone.
+            case Lasting { Effect: LoseAbility { Ability: EffectLine { Effect: PreventDamage { To: Self } } } loses } losesFor when UntilTurn(losesFor.Duration, state, ctx.Controller) is { } losesUntil:
+                foreach (var id in Resolver.Objects(loses.Objects, ctx))
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], losesUntil == -1 ? null : losesUntil, Restrictions: [Game.LostPrevention]), losesFor, ctx)));
+                return ctx;
+
+            // "The player puts it onto the stack as a copy of the original spell" (Ertai's Meddling).
+            case PutBackOntoStack back:
+                foreach (var id in Resolver.Objects(back.Card, ctx))
+                    game.PutBackOntoStack(id);
+                return ctx;
+
             // "Until end of turn, creatures your opponents control … can't have hexproof or shroud" (Arcane Lighthouse).
             case Lasting { Effect: CantHaveKeywords barred } barredFor when UntilTurn(barredFor.Duration, state, ctx.Controller) is { } barredUntil:
             {

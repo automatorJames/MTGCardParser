@@ -151,6 +151,12 @@ public sealed record MustBlock(Selector Blockers, Selector Attacker, Duration Du
 /// <summary>Objects losing all abilities; <paramref name="Except"/> names what they keep ("ManaAbilities": "all lands lose all abilities except mana abilities").</summary>
 public sealed record LoseAllAbilities(Selector Objects, string Except = null) : Effect;
 
+/// <summary>Objects losing the one ability quoted ("this creature loses 'prevent all damage that would be dealt to this creature'"), and nothing else.</summary>
+public sealed record LoseAbility(Selector Objects, Ability Ability) : Effect;
+
+/// <summary>A spell that was exiled from the stack put back onto it by its controller as a copy of what it was: its targets, x and choices kept, and not cast ("the player puts it onto the stack as a copy of the original spell").</summary>
+public sealed record PutBackOntoStack(Selector Card) : Effect;
+
 /// <summary>Damage dealt to one recipient: the amount (null for damage of no stated amount, as a replacement's condition speaks of it) and, when the portion says so, its kind (combat, noncombat).</summary>
 public sealed record DamagePortion(Quantity Amount, Selector To, string Kind = null) : IrNode;
 

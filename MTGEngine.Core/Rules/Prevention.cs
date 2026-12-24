@@ -526,12 +526,18 @@ public sealed partial class Game
         Interpreter.Execute(then, ctx);
     }
 
+    /// <summary>What a creature that has lost its own "prevent all damage that would be dealt to this creature" is marked with (LoseAbility).</summary>
+    internal const string LostPrevention = "LostPrevention";
+
     /// <summary>Prevention stated by static abilities on the battlefield ("prevent all damage that would be dealt to this creature by artifact creatures").</summary>
     IEnumerable<PreventionShield> StaticShields()
     {
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
             if (effect is PreventDamage { Duration: null } prevent && prevent.Amount is Special { Kind: "All" } or Fixed)
             {
+                // "Until end of turn, this creature loses 'prevent all damage that would be dealt to this creature'" (Glittering Lion).
+                if (prevent.To is Self && State.Temporary.Any(x => x.Target == source.Id && x.Restrictions?.Contains(LostPrevention) == true && x.ActiveIn(State)))
+                    continue;
                 var amount = prevent.Amount is Fixed fixedAmount ? fixedAmount.Value : (int?)null;
                 ImmutableList<TargetRef> FixedOf(Selector selector) =>
                     selector switch
