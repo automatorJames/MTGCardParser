@@ -63,6 +63,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Twins">Of targets alike in everything (a second Tunnel Surveyor as the first stands) one is tried, not each: two plans that are the same had two chances to score well by luck, and took passing's place among the last.</param>
 /// <param name="Level">Removal that isn't well spent (<see cref="Spending.Cost"/>) loses a tie: passing is played on as long as the best, and is chosen when it scores within <paramref name="PriorMargin"/> of it.</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
+/// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
@@ -124,6 +125,7 @@ public sealed record SearchOptions(
     bool Through = false,
     bool Dear = true,
     double Explore = 0,
+    bool Dwindling = false,
     bool Ganged = false,
     bool Clean = true,
     bool Twins = true,
@@ -140,7 +142,7 @@ public sealed class SearchStats
 /// One candidate a search tries: an action by its index among those offered and, with passing just before combat, how
 /// to attack or block when the declaration comes (null: as the fallback agent would).
 /// </summary>
-public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null)
+public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null, PlanAnswer Answer = null)
 {
     /// <param name="viewer">With a player, others' face-down cards aren't named.</param>
     public string Describe(GameState state, ImmutableList<LegalAction> actions, PlayerId? viewer = null)
@@ -160,6 +162,8 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
             text += $" ({ModeText})";
         if (Targets is not null)
             text += $" at {string.Join(", ", Targets.Select(x => x.IsPlayer ? $"player {x.Player}" : x.IsObject ? Name(x.Object.Value) : "a spell"))}";
+        if (Answer is not null)
+            text += $", {Answer.Prompt}: {(Answer.Response.Targets is { } given ? string.Join(", ", given.Select(x => x.IsObject ? Name(x.Object.Value) : x.ToString())) is { Length: > 0 } named ? named : "none" : $"{(Answer.Response.Yes ? "yes" : "no")} {Answer.Response.Index} {Answer.Response.Number}")}";
         if (Attackers is not null)
             text += Attackers.Count == 0 ? ", no attack" : $", attack with {string.Join(", ", Attackers.Select(Name))}";
         if (Blocks is not null)
@@ -185,10 +189,10 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 /// with no plan) goes to <paramref name="fallback"/>.
 /// </para>
 /// </summary>
-public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
+public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
-    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through);
+    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling);
     readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
 
     /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>
@@ -1355,6 +1359,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>Plays as <paramref name="then"/>, but carries out the plan at the decision asked first, and its attack or block when that is declared this turn.</summary>
     public static IDecisionMaker Carrying(Plan plan, int turn, IDecisionMaker then) => new Forced(plan, turn, then);
 
+    /// <summary>The rollouts' player of <see cref="SearchOptions.Ganged"/>, for holding it against how a person played.</summary>
+    public static IDecisionMaker Gang(IDecisionMaker inner) => new Ganging(inner);
+
     /// <summary>
     /// Plays as the rollout agent, but blocks one attacker with two creatures as well (<see cref="CombatPlans.Sensible"/>), and keeps home
     /// what would be so blocked. (Both sides: with only the opponent blocking so, its own quick player ran into it next turn, and
@@ -1376,9 +1383,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker
     {
         bool _acted, _attacked, _blocked, _targeted, _moded;
+        int _asked;
+
+        /// <summary>Which of the choices left to its player the last one was; null when the plan itself answered it.</summary>
+        public int? Asked { get; private set; }
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
+            Asked = null;
             if (!_acted && decision is ChooseAction)
             {
                 _acted = true;
@@ -1405,6 +1417,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 _blocked = true;
                 return new DecisionResponse(Blocks: Legal(blocks, blockers));
+            }
+            if (_acted && decision is YesNo or ChooseOne or ChooseNumber or ChooseTargets)
+            {
+                Asked = _asked++;
+                if (plan.Answer is { } answer && answer.At == Asked && answer.Prompt == decision.Prompt
+                    && (decision is not ChooseTargets asked || answer.Response.Targets.All(asked.Candidates.Contains) && answer.Response.Targets.Count >= asked.Min && answer.Response.Targets.Count <= asked.Max))
+                    return answer.Response;
             }
             return then.Decide(state, decision);
         }
