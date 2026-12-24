@@ -408,7 +408,7 @@ public static class CombatPlans
         double Worth(GameObject x, Characteristics traits) => trades ? BodyValue(x, traits) : EvaluationTerms.CreatureValue(x, traits);
         var attackerValue = attackers.ToDictionary(x => x.Object.Id, x => Worth(x.Object, x.Traits));
         // Survives the block, or kills an attacker worth at least as much.
-        var good = Assign((a, b) => Survives(state, (b.Object, b.Traits), a) || Kills(state, (b.Object, b.Traits), a) && b.Value <= attackerValue[a.Object.Id]).ToImmutableList();
+        var good = Assign((a, b) => Survives(state, (b.Object, b.Traits), a) || Kills(state, (b.Object, b.Traits), a) && b.Value <= attackerValue[a.Object.Id] + (trades ? 0.05 : 0)).ToImmutableList();
         // Kills the attacker, whatever happens to the blocker.
         var kill = Assign((a, b) => Kills(state, (b.Object, b.Traits), a)).ToImmutableList();
         var incoming = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
