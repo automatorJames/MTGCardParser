@@ -1119,6 +1119,8 @@ public static class Interpreter
                         // "Each creature deals 1 damage to its controller": the controller of the one dealing it.
                         : each && source is { } dealing && portion.To is PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference { Binding: null } or Self } whose
                             && game.State.Object(dealing) is { } dealingObject ? [TargetRef.Of(whose.Kind == PlayerKind.ControllerOf ? dealingObject.Controller : dealingObject.Owner)]
+                        // "Each aura attached to a creature deals 2 damage to the creature it's attached to" (Aura Barbs): what the one dealing is on.
+                        : each && source is { } worn && portion.To is ObjectSelector { Quantifier: Quantifier.Attached } ? (game.State.Object(worn)?.AttachedTo is { } wearer ? [TargetRef.Of(wearer)] : [])
                         // "… to the other": of two that each deal damage, the one that isn't dealing.
                         : each && sources.Count == 2 && portion.To is ObjectSelector { Quantifier: Quantifier.Rest } && source is { } mine ? sources.Where(x => x != mine).Select(TargetRef.Of).ToImmutableList()
                         : Resolver.Targets(portion.To, ctx);

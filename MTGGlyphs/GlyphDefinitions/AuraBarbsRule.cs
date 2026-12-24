@@ -10,8 +10,8 @@ public class AuraBarbsRule : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.DealDamage(
-                new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Enchantment]), Binding: "#1"),
-                [new(2, new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference("#1", "its", "enchantment")))]),
+                new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Enchantment])),
+                [new(2, new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference(null, "its")))]),
             new Ir.DealDamage(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Each,
@@ -20,7 +20,7 @@ public class AuraBarbsRule : Glyph, ICardSpecific
                         With: [
                             new Ir.Related(
                                 Ir.Relation.AttachedTo,
-                                new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature]), Binding: "#3"))]),
+                                new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature])))]),
                     Binding: "#2"),
-                [new(2, new Ir.Reference("#3", "the creature it's attached to", "creature"))])));
+                [new(2, new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature])))])));
 }
