@@ -128,6 +128,9 @@ app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
     }
 }));
 app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
+// Matches left for good end, looked for every minute.
+registry.Dropped += app.Services.GetRequiredService<MTGDuel.Server.Assistant.AssistantRegistry>().Forget;
+using var sweep = new Timer(_ => registry.Sweep(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 
 app.UseResponseCompression();
 app.UseDefaultFiles();
@@ -238,7 +241,25 @@ app.MapPost("/api/reports/{name}/status", (string name, MTGDuel.Server.ReportSta
     }
 });
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
-app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
+app.MapGet("/api/matches", (MatchRegistry matches) => matches.Statuses());
+// The matches their players left with "Save and leave", to go on with or delete.
+app.MapGet("/api/saved-matches", (MatchRegistry matches) => matches.Saved().Select(x => new
+{
+    id = x.Id, savedUtc = x.UpdatedUtc, game = x.Games.Count + 1, bestOf = x.Setup.BestOf, seat = x.Setup.Seats.ToList().FindIndex(s => s.Human),
+    seats = x.Setup.Seats.Select(s => new { name = s.Name, deck = MTGDuel.Server.Play.MatchRecord.DeckName(s.DeckId) }).ToList(),
+}).ToList());
+app.MapPost("/api/saved-matches/{id}/continue", (string id, MatchRegistry matches) =>
+{
+    try
+    {
+        return matches.Continue(id) ? Results.NoContent() : Results.NotFound();
+    }
+    catch (Microsoft.AspNetCore.SignalR.HubException ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+});
+app.MapDelete("/api/saved-matches/{id}", (string id, MatchRegistry matches) => matches.DeleteSaved(id));
 // A match started over HTTP (by a script, or by the larger game when a battle begins); clients then join its seats on the hub.
 // A seat of a debug match played by an agent outside the server through the /mcp tools (mode "external"), or that
 // stopped ("stop"): tools/playtest/playtest.py starts an agent for it. auto: "trivial" (the default) answers decisions with

@@ -12,8 +12,74 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
     readonly ConcurrentDictionary<string, Match> _matches = new();
     readonly MatchStore _store = new(settings.MatchesFolder);
 
-    /// <summary>How long a match saved but not played on is kept to be resumed: older, it's taken as left.</summary>
-    public static readonly TimeSpan ResumeWithin = TimeSpan.FromHours(24);
+    /// <summary>How long after a stop a match someone was at is taken up again (a publish takes a minute): later, it's taken as left.</summary>
+    public static readonly TimeSpan ResumeWithin = TimeSpan.FromHours(1);
+
+    public MatchPresence Presence { get; } = new();
+
+    /// <summary>Raised as a match ends for want of anyone at it.</summary>
+    public event Action<string> Dropped;
+
+    bool Playing(Match match) => Presence.Here(match.Id) || match.PlaytestSeats.Count > 0 && DateTime.UtcNow - match.ActiveUtc < MatchPresence.Idle;
+
+    /// <summary>The matches as they stand, each with whether anyone is at it.</summary>
+    public IReadOnlyList<MatchStatus> Statuses() => _matches.Values.Select(x => x.Status() with { Here = Playing(x) }).ToList();
+
+    /// <summary>Ends the matches left for good (<see cref="MatchPresence.Abandoned"/>); how many. Asked every minute.</summary>
+    public int Sweep()
+    {
+        var left = _matches.Values.Where(x => Presence.Abandoned(x.Id, x.PlaytestSeats.Count > 0, x.ActiveUtc, DateTime.UtcNow)).Select(x => x.Id).ToList();
+        foreach (var id in left)
+        {
+            Discard(id);
+            Dropped?.Invoke(id);
+        }
+        return left.Count;
+    }
+
+    /// <summary>"Save and leave": the match kept for its player and closed; false when it's over.</summary>
+    public bool SaveForLater(string id)
+    {
+        if (!Get(id).SaveForLater())
+            return false;
+        _matches.TryRemove(id, out _);
+        Presence.Forget(id);
+        return true;
+    }
+
+    /// <summary>The matches saved for later.</summary>
+    public IReadOnlyList<MatchRecord> Saved() => _store.Kept();
+
+    /// <summary>A match saved for later taken up again; false when there's none such.</summary>
+    public bool Continue(string id)
+    {
+        if (_store.Kept().FirstOrDefault(x => x.Id == id) is not { } record)
+            return false;
+        try
+        {
+            Take(record with { Kept = false });
+            return true;
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    /// <summary>Deletes a match saved for later (its log stays among the saved games).</summary>
+    public void DeleteSaved(string id)
+    {
+        if (_store.Kept().Any(x => x.Id == id))
+            _store.Delete(id);
+    }
+
+    void Take(MatchRecord record)
+    {
+        var match = new Match(record.Setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store, record);
+        _matches[match.Id] = match;
+        Presence.Began(match.Id, DateTime.UtcNow);
+        match.Start();
+    }
 
     readonly ManualResetEventSlim _restored = new(true);
 
@@ -48,14 +114,15 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
             throw new HubException(ex.Message);
         }
         _matches[match.Id] = match;
+        Presence.Began(match.Id, DateTime.UtcNow);
         match.Start();
         return match;
     }
 
     /// <summary>
     /// Takes up again the matches the server was playing when it stopped (each saved as it went), the game in progress
-    /// replayed from its log up to where it was. One not played on for a day, or that can't be set up again (its deck
-    /// gone), is forgotten. Returns how many were resumed.
+    /// replayed from its log up to where it was. One left before the server stopped, or that can't be set up again (its deck
+    /// gone), is forgotten; one its player saved for later waits for them. Returns how many were resumed.
     /// </summary>
     public int Restore()
     {
@@ -72,7 +139,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
     int RestoreSaved()
     {
         var resumed = 0;
-        foreach (var record in _store.All().ToList())
+        foreach (var record in _store.All().Where(x => !x.Kept).ToList())
         {
             var touched = record.UpdatedUtc;
             if (record.CurrentLog is { } log && File.Exists(log) && File.GetLastWriteTimeUtc(log) > touched)
@@ -82,32 +149,36 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
                 _store.Delete(record.Id);
                 continue;
             }
-            Match match;
             try
             {
-                match = new Match(record.Setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store, record);
+                Take(record);
             }
             catch (ArgumentException)
             {
                 _store.Delete(record.Id);
                 continue;
             }
-            _matches[match.Id] = match;
-            match.Start();
             resumed++;
         }
         return resumed;
     }
 
-    /// <summary>The logs of the games being played written out (the server is stopping): what a resume replays.</summary>
+    /// <summary>
+    /// The server is stopping: the logs of the games someone is at written out, which is what a resume replays; the others are over.
+    /// </summary>
     public void FlushAll()
     {
         foreach (var match in _matches.Values)
+        {
             match.FlushLog();
+            if (!Playing(match) && !Presence.JustLeft(match.Id, DateTime.UtcNow))
+                _store.Delete(match.Id);
+        }
     }
 
     public void Remove(string id)
     {
+        Presence.Forget(id);
         if (_matches.TryRemove(id, out var match))
             match.Close();
     }
@@ -140,6 +211,7 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     public async Task JoinSeat(string matchId, int seat)
     {
         var match = matches.Get(matchId);
+        matches.Presence.Joined(Context.ConnectionId, match.Id);
         await Groups.AddToGroupAsync(Context.ConnectionId, match.Id);
         await Groups.AddToGroupAsync(Context.ConnectionId, $"{match.Id}:{seat}");
         await Clients.Caller.SendAsync("status", match.Status());
@@ -153,6 +225,29 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
             await Clients.Caller.SendAsync("stops", human.Stops.Settings);
         if (assistants.Existing(match.Id, seat) is { } assistant)
             await Clients.Caller.SendAsync("assistant", assistant.State());
+    }
+
+    /// <summary>The screen of a seat closed (another page opened): the match goes on for a while, in case it's come back to.</summary>
+    public async Task LeaveSeat(string matchId, int seat)
+    {
+        matches.Presence.Left(Context.ConnectionId, matchId, DateTime.UtcNow);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, matchId);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"{matchId}:{seat}");
+    }
+
+    public override Task OnDisconnectedAsync(Exception exception)
+    {
+        matches.Presence.Left(Context.ConnectionId, null, DateTime.UtcNow);
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    /// <summary>"Save and leave": the match is kept to go on with later; false when it's over.</summary>
+    public bool SaveAndLeave(string matchId)
+    {
+        if (!matches.SaveForLater(matchId))
+            return false;
+        assistants.Forget(matchId);
+        return true;
     }
 
     /// <summary>Debug: asks the assistant, with what the screen attached (log lines, cards); false while it's still answering.</summary>

@@ -33,6 +33,8 @@ export interface DuelTransport {
   reorder(): Promise<boolean>
   submitDeck(main: DeckEntry[], side: DeckEntry[]): Promise<string | null>
   leave(): Promise<void>
+  /** Leaves with the match kept to go on with later; false when it's over. Missing where there's none to keep. */
+  saveAndLeave?(): Promise<boolean>
   /** Saves a bug report bound to the game's state as it is now (debug matches). */
   reportBug(input: BugReportInput): Promise<BugReportSaved>
   /** Debug: asks the assistant, with what the screen attached; false while it's still answering. Missing where there's no live server. */
@@ -65,6 +67,7 @@ export class SignalRTransport implements DuelTransport {
     await rejoin()
     return () => {
       for (const name of names) this.connection.off(name)
+      void this.connection.invoke('LeaveSeat', this.matchId, this.seat).catch(() => {})
     }
   }
 
@@ -78,6 +81,7 @@ export class SignalRTransport implements DuelTransport {
   reorder() { return this.connection.invoke<boolean>('Reorder', this.matchId, this.seat) }
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
+  saveAndLeave() { return this.connection.invoke<boolean>('SaveAndLeave', this.matchId) }
   reportBug(input: BugReportInput) { return this.connection.invoke<BugReportSaved>('ReportBug', this.matchId, this.seat, input) }
   assistantSend(text: string, context: string[]) { return this.connection.invoke<boolean>('AssistantSend', this.matchId, this.seat, text, context) }
   assistantStop() { return this.connection.invoke('AssistantStop', this.matchId, this.seat) }

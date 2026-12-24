@@ -72,3 +72,7 @@ input, select, textarea { font: inherit; color: var(--text); background: #111317
 .tip-wrap { display: inline-flex; }
 .tip-wrap > button { flex: 1; }
 .tip-wrap button:disabled { pointer-events: none; }
+
+.saved-matches { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.saved-matches h3 { margin: 0; font-size: 1em; }
+.saved-match { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }

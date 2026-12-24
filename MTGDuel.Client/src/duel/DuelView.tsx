@@ -18,13 +18,15 @@ export interface DuelViewProps {
   seat: number
   /** Leave the duel (the setup screen, or the larger game's map). */
   onExit?: () => void
+  /** Leave with the match kept for later (none: it can't be). */
+  onSave?: () => void
 }
 
 /**
  * The duel screen. Everything it shows and does goes through the transport, so the larger game can mount it for a
  * battle with its own connection, and the replay viewer can feed it a recorded game.
  */
-export function DuelView({ transport, seat, onExit }: DuelViewProps) {
+export function DuelView({ transport, seat, onExit, onSave }: DuelViewProps) {
   const duel = useMemo(() => createDuelStore(transport), [transport])
   useEffect(() => {
     let stop: (() => void) | undefined
@@ -38,13 +40,13 @@ export function DuelView({ transport, seat, onExit }: DuelViewProps) {
   return (
     <DuelContext.Provider value={duel}>
       <DuelErrorBoundary>
-        <Table seat={seat} onExit={onExit} />
+        <Table seat={seat} onExit={onExit} onSave={onSave} />
       </DuelErrorBoundary>
     </DuelContext.Provider>
   )
 }
 
-function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
+function Table({ seat, onExit, onSave }: { seat: number; onExit?: () => void; onSave?: () => void }) {
   const view = useDuel(shown)
   const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
@@ -80,7 +82,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
         <RememberedChoices />
         <ZonePiles player={me} />
         <PlayerPanel player={me} me />
-        <RailFooter onExit={onExit} onReport={debug ? () => setReporting(true) : undefined} />
+        <RailFooter onExit={onExit} onSave={onSave} onReport={debug ? () => setReporting(true) : undefined} />
       </div>
       <TableArea me={me.id} opponent={opponent.id} />
       {snap ? <div className="snap-banner">As it was: {snap.line.text}</div> : null}
@@ -151,7 +153,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
   )
 }
 
-function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () => void }) {
+function RailFooter({ onExit, onSave, onReport }: { onExit?: () => void; onSave?: () => void; onReport?: () => void }) {
   const actions = useDuelActions()
   const reveal = useDuel((s) => s.view?.revealAll ?? false)
   const stops = useDuel((s) => s.stops)
@@ -182,7 +184,8 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
       {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8 or Ctrl+B)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
-      {onExit ? <button onClick={onExit} title="Leave">⏏</button> : null}
+      {onSave ? <button onClick={onSave} title="Save and leave: go on with this match later, from the start page">💾</button> : null}
+      {onExit ? <button onClick={onExit} title={onSave ? 'Leave: the match ends' : 'Leave'}>⏏</button> : null}
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
           <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>

@@ -1,3 +1,4 @@
+import { topOfStack } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { prefetchCards } from '../cards'
 import { shown, useDuel, useDuelActions } from '../store'
@@ -331,7 +332,9 @@ export function Arrows() {
       const el = document.querySelector(selector)
       if (!el) return null
       const r = el.getBoundingClientRect()
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      // (Of a card under others in a pile, the part that shows.)
+      const strip = Number(el.getAttribute('data-strip') ?? 0)
+      return { x: r.left + r.width / 2, y: r.top + (strip || r.height) / 2 }
     }
     const next: typeof lines = []
     const link = (from: string, to: string, kind: string) => {
@@ -341,8 +344,7 @@ export function Arrows() {
     }
     for (const o of view?.objects ?? []) for (const attacker of o.blocking ?? []) link(`[data-oid="${o.id}"]`, `[data-oid="${attacker}"]`, 'block')
     for (const b of ui.blocks) link(`[data-oid="${b.blocker}"]`, `[data-oid="${b.attacker}"]`, 'block')
-    // The stack item under the pointer, else the top of the stack (the last item).
-    const top = view?.stack.find((x) => x.id === stackHover) ?? view?.stack[view.stack.length - 1]
+    const top = topOfStack(view?.stack, stackHover)
     const to = (t: { player?: number | null; object?: number | null }) => (t.player != null ? `[data-pid="${t.player}"]` : `[data-oid="${t.object}"]`)
     // A hovered log line's targets, from what targeted them: the spell on the stack, or the permanent whose ability it was.
     const source = logLine?.objects?.[0]

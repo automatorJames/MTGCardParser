@@ -51,5 +51,14 @@ function LiveMatch({ id, seat, watch, onExit }: { id: string; seat: number; watc
   }, [id, seat, watch])
   if (error) return <div className="duel loading">{error}</div>
   if (!transport) return <div className="duel loading">Connecting…</div>
-  return <DuelView transport={transport} seat={seat} onExit={() => { void transport.leave().catch(() => {}); onExit() }} />
+  // (A match that's over has nothing to save: it's just left.)
+  const save = async () => {
+    try {
+      if (!(await transport.saveAndLeave!())) await transport.leave()
+      onExit()
+    } catch (e) {
+      window.alert(`The match couldn't be saved: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  return <DuelView transport={transport} seat={seat} onExit={() => { void transport.leave().catch(() => {}); onExit() }} onSave={watch ? undefined : () => void save()} />
 }

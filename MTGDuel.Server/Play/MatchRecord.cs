@@ -13,7 +13,14 @@ namespace MTGDuel.Server.Play;
 /// resumes each one it finds at startup (<see cref="Hubs.MatchRegistry.Restore"/>).
 /// </summary>
 public sealed record MatchRecord(string Id, MatchSetup Setup, IReadOnlyList<IReadOnlyList<DeckEntry>> Main, IReadOnlyList<IReadOnlyList<DeckEntry>> Side,
-    IReadOnlyList<GameResult> Games, string CurrentLog, DateTime UpdatedUtc);
+    IReadOnlyList<GameResult> Games, string CurrentLog, DateTime UpdatedUtc)
+{
+    /// <summary>Saved by its player to go on with later ("Save and leave"): not taken up at startup, kept until they continue or delete it.</summary>
+    public bool Kept { get; init; }
+
+    /// <summary>A deck as its id says it ("my/dsk-curated-r-w-aggro": "dsk curated r w aggro"), or "pasted deck".</summary>
+    public static string DeckName(string deckId) => string.IsNullOrEmpty(deckId) ? "pasted deck" : deckId[(deckId.IndexOf('/') + 1)..].Replace('-', ' ');
+}
 
 /// <summary>A recorded answer to give again while a resumed game is replayed, with the prompt it answered (to check the engine still asks the same).</summary>
 public sealed record ResumedAnswer(int Seat, DecisionResponse Response, bool Automatic, PromptView Prompt);
@@ -57,6 +64,9 @@ public sealed class MatchStore(string folder)
 
     /// <summary>Whether a match is saved to be resumed.</summary>
     public bool Has(string id) => id.All(char.IsAsciiLetterOrDigit) && File.Exists(PathOf(id));
+
+    /// <summary>The matches their players saved for later, the last saved first.</summary>
+    public IReadOnlyList<MatchRecord> Kept() => All().Where(x => x.Kept).OrderByDescending(x => x.UpdatedUtc).ToList();
 
     public void Delete(string id)
     {

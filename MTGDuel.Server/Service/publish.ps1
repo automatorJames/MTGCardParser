@@ -76,7 +76,7 @@ $live = 0
 if ($service -and $service.Status -eq 'Running') {
     $port = if ((Get-CimInstance Win32_Service -Filter "Name='$serviceName'").PathName -match '--urls http://localhost:(\d+)') { [int]$Matches[1] }
     if ($port) {
-        try { $live = @((Invoke-RestMethod "http://localhost:$port/api/matches" -TimeoutSec 5) | Where-Object { $_.phase -in 'playing', 'sideboarding' }).Count } catch { }
+        try { $live = @((Invoke-RestMethod "http://localhost:$port/api/matches" -TimeoutSec 5) | Where-Object { $_.here -and $_.phase -in 'playing', 'sideboarding' }).Count } catch { }
     }
 }
 if ($service -and $service.Status -ne 'Stopped') {

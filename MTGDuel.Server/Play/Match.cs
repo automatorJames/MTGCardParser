@@ -28,7 +28,11 @@ public sealed record GameResult(int GameNumber, int? WinnerSeat, string Reason, 
 public sealed record SeatStatus(int Index, string Name, bool Human, string Bot, string DeckId, string Archetype, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, bool Submitted);
 
 /// <summary>The match as everyone sees it between and around games. <see cref="Phase"/>: starting, playing, sideboarding, over, error.</summary>
-public sealed record MatchStatus(string Id, string Phase, int GameNumber, int BestOf, IReadOnlyList<int> Score, IReadOnlyList<SeatStatus> Seats, IReadOnlyList<GameResult> Games, string Error, bool Debug = false);
+public sealed record MatchStatus(string Id, string Phase, int GameNumber, int BestOf, IReadOnlyList<int> Score, IReadOnlyList<SeatStatus> Seats, IReadOnlyList<GameResult> Games, string Error, bool Debug = false)
+{
+    /// <summary>Whether anyone is at the match now (a connection that joined it, or an agent playing it): in the list of matches only.</summary>
+    public bool Here { get; init; }
+}
 
 /// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck, a saved deck ("my/&lt;id&gt;") or a pasted list.</summary>
 public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null);
@@ -185,10 +189,32 @@ public sealed class Match
             _writer?.Flush();
     }
 
+    volatile bool _kept;
+
+    /// <summary>When the match last asked a decision: an agent's match is over once it's long ago.</summary>
+    public DateTime ActiveUtc { get; private set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// "Save and leave": the match as it stands kept until its player takes it up again, and closed here. False when it's over, or
+    /// nowhere to keep it.
+    /// </summary>
+    public bool SaveForLater()
+    {
+        if (_store is null || _phase is "over" or "error")
+            return false;
+        // (Between games there's no log to take up: the next game starts from its sideboarding.)
+        var log = _phase == "playing" ? FlushedLog() : null;
+        _store.Save(new MatchRecord(Id, _setup with { Seed = Seed }, _main.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(),
+            _side.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(), _games.ToList(), log, DateTime.UtcNow) { Kept = true });
+        _kept = true;
+        Close();
+        return true;
+    }
+
     /// <summary>Saves where the match stands, so it can be resumed (<paramref name="currentLog"/>: the game in progress's).</summary>
     void Save(string currentLog)
     {
-        if (_store is null)
+        if (_store is null || _kept)
             return;
         try
         {
@@ -293,8 +319,9 @@ public sealed class Match
             _phase = "error";
             _error = ex.ToString();
         }
-        // Over (or broken): nothing to resume.
-        _store?.Delete(Id);
+        // Over (or broken): nothing to resume, unless its player left it for later.
+        if (!_kept)
+            _store?.Delete(Id);
         _sink.Status(this, Status());
     }
 
@@ -643,6 +670,7 @@ public sealed class Match
     internal void BeforeDecision(Game game, Seat seat, Decision decision)
     {
         _game = game;
+        ActiveUtc = DateTime.UtcNow;
         TrackProgress(game.State);
         Invariants?.Inspect(game, decision, _gameNumber);
         Publish(game, seat);

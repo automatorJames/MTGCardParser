@@ -191,6 +191,64 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
     }
 
     [Fact]
+    public void A_match_saved_and_left_is_kept_and_goes_on_where_it_was()
+    {
+        var store = new MatchStore(corpus.Settings.MatchesFolder);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 23);
+        var sink = new ScriptedHuman(5, stopAfter: 10);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test", store: store);
+        match.Start();
+        Assert.True(sink.Paused.Wait(TimeSpan.FromMinutes(2)));
+        var (board, waiting) = (Board(match.Snapshot(0).View), sink.Waiting);
+        Assert.True(match.SaveForLater());
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        Assert.False(match.SaveForLater());
+        // Closed, but kept.
+        var record = Assert.Single(store.Kept(), x => x.Id == match.Id);
+        Assert.Empty(record.Games);
+
+        var again = new ScriptedHuman(5, stopAfter: 0);
+        var resumed = new Match(record.Setup, corpus.Catalog, corpus.Settings, again, "test", store: store, resume: record with { Kept = false });
+        resumed.Start();
+        Assert.True(again.Paused.Wait(TimeSpan.FromMinutes(2)));
+        Assert.Equal((waiting.Kind, waiting.Text, board), (again.Waiting.Kind, again.Waiting.Text, Board(resumed.Snapshot(0).View)));
+        Assert.DoesNotContain(store.Kept(), x => x.Id == match.Id);
+        // Left without saving: nothing is.
+        resumed.Close();
+        Assert.True(again.Done.Wait(TimeSpan.FromMinutes(1)));
+        Assert.DoesNotContain(store.All(), x => x.Id == match.Id);
+    }
+
+    [Fact]
+    public void A_match_is_over_when_nobody_has_been_at_it_for_a_while()
+    {
+        var presence = new MatchPresence();
+        var start = new DateTime(2026, 12, 24, 5, 0, 0, DateTimeKind.Utc);
+        DateTime At(int minutes) => start.AddMinutes(minutes);
+        bool Over(string match, int minutes, bool agent = false, int active = 0) => presence.Abandoned(match, agent, At(active), At(minutes));
+        presence.Began("m", start);
+        Assert.False(Over("m", 9));
+        Assert.True(Over("m", 11));  // never joined
+        presence.Joined("tab", "m");
+        Assert.True(presence.Here("m"));
+        Assert.False(Over("m", 600));  // thinking
+        presence.Joined("other", "m");
+        presence.Left("tab", null, At(600));
+        Assert.False(Over("m", 900));  // still open in another tab
+        presence.Left("other", "m", At(900));
+        Assert.True(presence.JustLeft("m", At(905)));
+        Assert.False(Over("m", 905));
+        presence.Joined("reloaded", "m");
+        Assert.False(Over("m", 2000));
+        presence.Left("reloaded", null, At(2000));
+        Assert.True(Over("m", 2011));
+        Assert.False(presence.JustLeft("m", At(2011)));
+        // An agent's match has no connection: over after an hour without a decision.
+        Assert.False(Over("m", 2050, agent: true, active: 2000));
+        Assert.True(Over("m", 2061, agent: true, active: 2000));
+    }
+
+    [Fact]
     public void A_match_resumed_after_a_restart_replays_to_the_decision_it_was_waiting_on()
     {
         var (record, waiting, board, store) = PlayedPartway(10);

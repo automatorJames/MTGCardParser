@@ -1,3 +1,4 @@
+import { pointedAt, raised } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
 import type { MayPlayView, ObjectView, PlayerView, PromptView } from '../types'
@@ -221,7 +222,12 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
   const prompt = useDuel((s) => s.prompt)
   const ui = useDuel((s) => s.ui)
   const actions = useDuelActions()
-  const cards = (zone === 'Graveyard' ? player.graveyard : player.exile).map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  const logLine = useDuel((s) => s.logLine)
+  const stackHover = useDuel((s) => s.stackHover)
+  const held = (zone === 'Graveyard' ? player.graveyard : player.exile).map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  // What an arrow points at in here comes to the top, the rest dimmed: under another card it looked as if that were the target.
+  const pointed = new Set(pointedAt(view?.stack, stackHover, logLine).map((t) => t.object).filter((id): id is number => held.some((o) => o.id === id)))
+  const cards = raised(held, pointed)
   const height = Math.round(width * TALL)
   // A name bar's worth of each card behind, less when that wouldn't fit.
   const bar = Math.max(12, Math.round(height * 0.11))
@@ -236,7 +242,8 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
           const highlight = highlightOf(o, prompt, ui)
           const live = highlight !== null && highlight !== 'dim' && highlight !== 'source'
           return (
-            <div key={o.id} className="bf-graveyard-card" style={{ marginTop: i === 0 ? 0 : step - height, zIndex: i }} data-oid={o.id}>
+            <div key={o.id} className={`bf-graveyard-card${pointed.size > 0 && !pointed.has(o.id) && !live ? ' unpointed' : ''}`} style={{ marginTop: i === 0 ? 0 : step - height, zIndex: i }} data-oid={o.id}
+              data-strip={i < cards.length - 1 ? step : undefined}>
               <Card object={o} width={width} highlight={live ? highlight : null}
                 onClick={(e) => { if (!live) return; e.stopPropagation(); actions.clickObject(o, { x: e.clientX, y: e.clientY }) }}
                 onContextMenu={(e) => { if (!live) return; e.stopPropagation(); actions.menuFor(o, { x: e.clientX, y: e.clientY }) }}

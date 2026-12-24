@@ -1,3 +1,4 @@
+import { SavedMatches } from './SavedMatches'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, hubConnection, prefetchCards } from '../duel'
 import type { DeckEntry } from '../duel'
@@ -159,7 +160,8 @@ export function SetupScreen({ onStart, onReplays, onDecks, onPlaytest }: { onSta
           </span>
           {error ? <div className="error-text">{error}</div> : null}
           <p className="hint">{debug ? `Debug mode: all ${decks.length} decks can be played; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} decks are playable with the engine as it stands (debug mode plays them all).`}</p>
-          <button className="link" onClick={onReplays}>Saved games and replays</button>
+          <SavedMatches onContinue={onStart} />
+          <button className="link" onClick={onReplays}>Game logs and replays</button>
           <button className="link" onClick={() => onDecks()}>Deck builder</button>
           <button className="link" onClick={onPlaytest} title="How the AI playtesting is going, and starting playtest games">Playtest dashboard</button>
         </div>
