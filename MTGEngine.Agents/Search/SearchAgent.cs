@@ -1353,7 +1353,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <param name="Says">What <see cref="StudyPolicy"/> made of each plan.</param>
     public sealed record StudiedDecision(GameState State, PlayerId Player, IReadOnlyList<string> Plans, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Playouts, IReadOnlyList<string> Kinds = null, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Strong = null, IReadOnlyList<double> Says = null);
 
-    static string Kind(GameState state, PlayerId me, ImmutableList<LegalAction> actions, Plan plan) => plan switch
+    /// <summary>What kind of plan it is (<see cref="StudiedDecision.Kinds"/>).</summary>
+    public static string Kind(GameState state, PlayerId me, ImmutableList<LegalAction> actions, Plan plan) => plan switch
     {
         { Attackers: { } attack } => attack.Count > 0 ? "attack" : "no attack",
         { Blocks: { } blocks } => blocks.Count > 0 ? "block" : "no block",
