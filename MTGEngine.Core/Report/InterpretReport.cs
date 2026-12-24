@@ -267,7 +267,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _kindVocabularies =
     [
-        nameof(ObjectKind), "ChosenSector", "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "Colorfulness", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction", "OptionWord", "ColorRelation", "Option",
+        nameof(ObjectKind), "ChosenSector", "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "Colorfulness", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "ColorAndCreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction", "OptionWord", "ColorRelation", "Option",
     ];
 
     /// <summary>

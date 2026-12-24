@@ -1896,7 +1896,7 @@ public sealed class HandWrittenLinesTests1
     }
 
     [Theory]
-    [InlineData(0, false, Skip = "fault: you can't cast this unless")]
+    [InlineData(0, false)]
     [InlineData(1, true)]
     public void Rakdos_waits_for_an_opponent_to_lose_life(int lost, bool may)
     {
@@ -1915,7 +1915,7 @@ public sealed class HandWrittenLinesTests1
     }
 
     [Theory]
-    [InlineData(6, false, Skip = "fault: you can't cast this unless")]
+    [InlineData(6, false)]
     [InlineData(7, true)]
     public void Proft_waits_for_threshold(int graves, bool may)
     {
@@ -2402,7 +2402,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(attacks, Offered(game, agent));
     }
 
-    [Fact(Skip = "fault: Knollspine Invocation, only X = 0")]
+    [Fact]
     public void Knollspine_Invocation_throws_a_card_of_that_value()
     {
         var game = Start(new Do("P1", number: 2, picks: "Two"));
@@ -3175,5 +3175,14 @@ public sealed class HandWrittenLinesTests1
         var it = Put(game, Creature("A"), P1);
         if (decayed) Count(game, it, "decayed", 1);
         Assert.Equal(decayed, Characteristics.Of(game.State, game.State.Object(it)).Cant("Block"));
+    }
+
+    /// <summary>A card whose lines are all read, and that tests play, is one the report counts as playable: a new word the engine carries out has to be told to it too.</summary>
+    [Fact]
+    public void The_report_knows_every_word_the_test_cards_use()
+    {
+        var blocked = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Cards", "cards.jsonl")).Select(MTGRulesIR.Model.IrJson.Deserialize<MTGRulesIR.Model.CardRules>)
+            .Where(x => x.EngineClosed).Select(x => (x.Name, Blockers: InterpretReport.BlockersOf(x))).Where(x => x.Blockers.Any(y => y != "Face.Missing")).ToList();
+        Assert.True(blocked.Count == 0, string.Join("; ", blocked.Select(x => $"{x.Name}: {string.Join(", ", x.Blockers)}")));
     }
 }

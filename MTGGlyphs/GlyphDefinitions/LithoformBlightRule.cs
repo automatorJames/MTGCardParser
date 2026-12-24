@@ -11,7 +11,7 @@ public class LithoformBlightRule : Glyph, ICardSpecific
         Steps(
             new Ir.LoseAllAbilities(
                 new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Land], [AttachedBy.Enchanted]), Binding: "#1")),
-            new Ir.BecomesAspect(new Ir.Reference("#1", "enchanted land"), [new Ir.Term("AllLandTypes", "SubtypeGroup")], Negated: true),
+            new Ir.BecomesAspect(new Ir.Reference("#1", "enchanted land"), [new Ir.Term("AllLandTypes", "TypeDesignation")], Negated: true),
             new Ir.GrantAbility(
                 new Ir.Reference("#1", "enchanted land"),
                 new Ir.ActivatedAbility([new Ir.TapSelf()], new Ir.AddMana([new Ir.ManaAmount(["{c}"])]))),
