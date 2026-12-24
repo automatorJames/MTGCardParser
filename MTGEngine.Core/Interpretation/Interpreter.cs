@@ -2994,11 +2994,13 @@ public static class Interpreter
                                     game.AddManaSymbol(ctx.Controller, symbol, ctx.Source);
                             break;
                         }
-                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" } choice:
+                        // ("Two mana of any one color and two mana of any other color": not the color just made, Open the Omenpaths.)
+                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyOtherColor" } choice:
                         {
                             var count = Quantities.Evaluate(choice.Count, ctx) ?? 1;
-                            var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
-                            var color = Colors.All[Math.Clamp(pick.Index, 0, 4)];
+                            var open = choice.Choice == "AnyOtherColor" && game.Log.OfType<ManaAdded>().LastOrDefault() is { Color: { } first } ? Colors.All.Where(x => x != first).ToList() : [.. Colors.All];
+                            var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", open.Select(x => x.ToString()).ToImmutableList()));
+                            var color = open[Math.Clamp(pick.Index, 0, open.Count - 1)];
                             game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
                             break;
                         }
