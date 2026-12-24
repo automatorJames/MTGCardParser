@@ -578,7 +578,8 @@ public static class Restraint
     /// down a creature with none of the opponent's left that isn't held already or warded past its mana. It keeps till there is
     /// one. Not while its player has something that watches enchantments or rooms.
     /// </summary>
-    public static bool ArrivesIdle(GameState state, PlayerId me, LegalAction action)
+    /// <param name="returns">Nor a card to return from its graveyard (Cadaver Lab went down on the second turn, no creature card there).</param>
+    public static bool ArrivesIdle(GameState state, PlayerId me, LegalAction action, bool returns = false)
     {
         var (id, face) = Arriving(state, action);
         if (face is null || face.IsCreature || face.IsInstant || face.IsSorcery || face.IsLand)
@@ -589,9 +590,14 @@ public static class Restraint
                 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } held
                     && !(held.Cant("Attack") && held.Cant("Block")) && !WardUnaffordable(state, me, TargetRef.Of(x.Id), id));
         var arrivals = Arrivals(face);
-        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true))
+        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true) || returns && ReturnsNothing(state, me, id, t))
             && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
     }
+
+    /// <summary>Whether all an arrival does is return a card from its player's graveyard, with none there it could be.</summary>
+    static bool ReturnsNothing(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
+        arrival.Effect is ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone.Zone: "Graveyard" } filter } }
+        && !state.Player(me).Graveyard.Any(x => state.Object(x) is { } card && Filters.Matches(state, filter, card, me, source));
 
     /// <summary>
     /// Whether the permanent cast, or the door unlocked, is there to remove something and does no more: an aura that holds down a

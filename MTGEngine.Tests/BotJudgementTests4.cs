@@ -204,6 +204,21 @@ public sealed class BotJudgementTests4
         Assert.DoesNotContain(Aims(true, "Osseous Sticktwister"), x => x.StartsWith("cast Unable to Scream"));
     }
 
+    // Cadaver Lab ("when you unlock this door, return target creature card from your graveyard to your hand") was cast on the second turn.
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void A_room_that_returns_a_creature_card_waits_for_one(int seed)
+    {
+        bool Cast(bool returns, params (string, PlayerId, Zone)[] graveyard)
+        {
+            var game = Board(Bot(seed, x => x with { Returns = returns }), [.. Out("Swamp"), .. Hand("Defiled Crypt // Cadaver Lab"), .. graveyard]);
+            game.PlayTurn(P0);
+            return game.State.Battlefield.Any(x => x.Card.Name.Contains("Cadaver Lab"));
+        }
+        Assert.True(Cast(false));
+        Assert.False(Cast(true));
+        Assert.True(Cast(true, ("Osseous Sticktwister", P0, Zone.Graveyard)));
+    }
+
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was
     // offered whole, and answered by chance, with no room out: twice in a game nothing came back.
     [Fact]

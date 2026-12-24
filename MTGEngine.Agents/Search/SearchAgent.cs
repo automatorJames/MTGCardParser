@@ -46,6 +46,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Second">A plan dropped while the plans were halved whose mean is above the winner's at the end is played out as often as the winner before the choice.</param>
 /// <param name="Safer">What <paramref name="Trades"/> weighs an attack against may be one dropped while the plans were halved.</param>
 /// <param name="Pinned">An aura that takes everything from a creature (Unable to Scream) isn't put on one that has nothing left (<see cref="Heuristics.Restraint.NothingLeft"/>).</param>
+/// <param name="Returns">A room's door that returns a card from the graveyard (Cadaver Lab) keeps till there's one to return, as one that removes something does (<see cref="Patient"/>).</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -89,7 +90,8 @@ public sealed record SearchOptions(
     bool WiseLands = true,
     bool Second = true,
     bool Safer = true,
-    bool Pinned = true);
+    bool Pinned = true,
+    bool Returns = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -276,7 +278,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // casting takes the mana of an instant it holds. Doors: a room's door it can unlock isn't left locked either.)
         var last = state.ActivePlayer == action.Player && state.Step == Step.Main2 && state.StackIsEmpty;
         var crowded = _options.Patient && last && state.Player(action.Player).Hand.Count > 7;
-        bool Idle(Plan p) => _options.Patient && !crowded && Heuristics.Restraint.ArrivesIdle(state, action.Player, action.Options[p.Action]);
+        bool Idle(Plan p) => _options.Patient && !crowded && Heuristics.Restraint.ArrivesIdle(state, action.Player, action.Options[p.Action], _options.Returns);
         bool Deploys(Plan p) => action.Options[p.Action] is CastSpell { Card: var cast } && state.Object(cast) is { Card: { IsLand: false, IsInstant: false, IsSorcery: false } permanent }
                 && !permanent.Keywords.Contains("Flash") && !Heuristics.Restraint.FindsNothing(state, action.Player, action.Options[p.Action]) && !Idle(p)
                 && !(_options.Unforced && !crowded && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action]))
