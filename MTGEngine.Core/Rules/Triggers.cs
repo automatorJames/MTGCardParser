@@ -1076,6 +1076,10 @@ public static class Triggers
             case PlayerAction { Action: "PayKeywordCost", What: Self } when evt is CountersChanged { Kind: "echo-paid", Delta: > 0 } echoed && echoed.Object == source.Id:
                 return new Matched(true, TargetRef.Of(source.Controller));
 
+            // "Whenever you … activate an ability of a card in your graveyard" (Neerdiv, Devious Diver).
+            case PlayerAction { Action: "ActivateInYourGraveyard" } from when evt is AbilityActivated { InGraveyard: true } buried:
+                return PlayerIs(from.Player, buried.Item.Controller, source) ? new Matched(true, TargetRef.Of(buried.Item.Controller)) : null;
+
             case PlayerAction { Action: "Activate" } activated when evt is AbilityActivated ability:
             {
                 if (!PlayerIs(activated.Player, ability.Item.Controller, source))
