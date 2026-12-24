@@ -860,6 +860,9 @@ public static class Filters
             case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:
                 return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx, withStatics);
             case Related { Relation: Relation.OtherThan } related:
+                // (Those a shield was made about are pinned: "creatures other than target creature", Prevention's Fix.)
+                if (related.To is PinnedTargets exempt)
+                    return exempt.Refs.All(x => x.Object != obj.Id);
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             // "All curses attached to you": attached to that player.
             case Related { Relation: Relation.AttachedTo, To: PlayerSelector cursed }:
