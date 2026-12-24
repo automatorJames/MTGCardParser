@@ -511,7 +511,9 @@ public static class Interpreter
             // (Nor "you may play it without paying its mana cost for as long as it remains exiled", Spelljack.)
             case Optional { Effect: PlayCard { Duration: While { Condition: Did { Effect: Remains } }, Free: true } remaining }:
                 return Execute(remaining, ctx);
-            case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough } lasting:
+            case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough
+                // "You may cast spells from your graveyard this turn" (Forgotten Cellar): not asked either ("You may: MayPlayFrom").
+                or MayPlayFrom { Duration: not null, Free: false } or RiddenPlayFrom { Play: { Duration: not null, Free: false } } } lasting:
                 return Execute(lasting.Effect, ctx);
 
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
@@ -6308,7 +6310,7 @@ public static class Interpreter
                 return times with { Effect = WithDuration(times.Effect, duration) };
             // "Until end of turn, you may play that card": a permission held for that long is the "may" itself, used or not as its
             // player plays; not a yes or no asked as the effect resolves, whose no would lose it.
-            case Optional { Effect: PlayCard or RiddenPlay } mayPlay when duration is not null:
+            case Optional { Effect: PlayCard or RiddenPlay or MayPlayFrom { Free: false } or RiddenPlayFrom { Play.Free: false } } mayPlay when duration is not null:
                 return WithDuration(mayPlay.Effect, duration);
             case Optional optional:
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
