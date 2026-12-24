@@ -42,6 +42,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
 /// <param name="Later">In its first main phase, with a creature that can attack, a permanent that changes nothing about this turn's combat waits for the second.</param>
 /// <param name="Trades">A creature isn't attacked with into a blocker worth less that kills it (<see cref="CombatPlans.OfferedForLess"/>) unless that's clearly better.</param>
+/// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -81,7 +82,8 @@ public sealed record SearchOptions(
     bool CardWards = true,
     bool Already = true,
     bool Later = true,
-    bool Trades = true);
+    bool Trades = true,
+    double Explore = 0);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -96,9 +98,10 @@ public sealed class SearchStats
 /// </summary>
 public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null)
 {
-    public string Describe(GameState state, ImmutableList<LegalAction> actions)
+    /// <param name="viewer">With a player, others' face-down cards aren't named.</param>
+    public string Describe(GameState state, ImmutableList<LegalAction> actions, PlayerId? viewer = null)
     {
-        string Name(ObjectId id) => state.Object(id)?.Card.Name ?? id.ToString();
+        string Name(ObjectId id) => state.Object(id) is not { } o ? id.ToString() : viewer is { } player && o.FaceDown && o.Controller != player ? "a face-down card" : o.Card.Name;
         var text = actions[Action] switch
         {
             CastSpell cast => $"cast {Name(cast.Card)}",
@@ -159,6 +162,31 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
+
+    /// <summary>Told of each searched decision as it's made (the arena's <c>record=</c>).</summary>
+    public Action<SearchedDecision> OnSearched { get; set; }
+
+    /// <summary>The last search's plans, each with its mean and number of rollouts, in the order they were tried.</summary>
+    List<(Plan Plan, double? Mean, int Rollouts)> _weighed = [];
+
+    /// <summary>Exploring's own luck, so that a game without it is as it was.</summary>
+    readonly Random _exploring = new(Seeds.Combine(options?.Seed ?? 1, 0x5e4c, 0));
+
+    /// <summary>How far below the best a plan may score and still be explored, and the softmax's temperature: a plan .03 worse is played a third as often.</summary>
+    public const double ExploreWithin = 0.1, ExploreTemperature = 0.03;
+
+    /// <summary>Another of the better plans than <paramref name="best"/>, drawn by a softmax of the means; null with none near.</summary>
+    Plan Another(Plan best)
+    {
+        var top = _weighed.Max(x => x.Mean) ?? 0;
+        var near = _weighed.Where(x => x.Mean >= top - ExploreWithin && !ReferenceEquals(x.Plan, best)).ToList();
+        var weights = near.Select(x => Math.Exp((x.Mean.Value - top) / ExploreTemperature)).ToList();
+        var drawn = _exploring.NextDouble() * weights.Sum();
+        for (var i = 0; i < near.Count; i++)
+            if ((drawn -= weights[i]) <= 0 || i == near.Count - 1)
+                return near[i].Plan;
+        return null;
+    }
 
     /// <summary>The plan taken at the last decision, in words: with an attack or blocks, which.</summary>
     public string LastTaken { get; private set; }
@@ -350,6 +378,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             best = wait;
             Stats.Deferred++;
         }
+        // (For recorded games: now and then another of the better plans.)
+        var explored = _options.Explore > 0 && _exploring.NextDouble() < _options.Explore ? Another(best) : null;
+        best = explored ?? best;
+        OnSearched?.Invoke(new(state, action.Player, action.Options, _weighed, _weighed.FindIndex(x => ReferenceEquals(x.Plan, best)),
+            _preferred is { } wanted && _weighed.FindIndex(x => x.Plan.Action == wanted && x.Plan.Attackers is null && x.Plan.Blocks is null) is var place and >= 0 ? place : null, explored is not null));
         LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
@@ -853,6 +886,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)
                     .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
+                _weighed = Enumerable.Range(0, plans.Count).Select(c => (plans[c], counts[c] == 0 ? (double?)null : Mean(c), counts[c])).ToList();
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
                 return plans[remaining[0]];

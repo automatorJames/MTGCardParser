@@ -10,7 +10,7 @@ namespace MTGEngine.Agents.Evaluation;
 /// <param name="Own">Whether it is the player's own turn.</param>
 /// <param name="Stack">What is on the stack, the oldest first.</param>
 /// <param name="Combat">Each attacker with its blockers, by their places in <paramref name="Cards"/>; empty outside combat.</param>
-/// <param name="Features">The standard evaluation's numbers (<see cref="BoardEvaluator.Features"/>).</param>
+/// <param name="Features">The standard evaluation's numbers (<see cref="BoardEvaluator.Features"/>), but 0 for the lands in the opponent's hand, which it counts: they are the real ones, and the player doesn't know them.</param>
 /// <param name="Rich">Those of <see cref="PositionFeatures"/>.</param>
 public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<PolicyInput.Stacked> Stack, IReadOnlyList<(int Attacker, int[] Blockers)> Combat, IReadOnlyList<double> Features, IReadOnlyList<double> Rich,
     IReadOnlyList<PositionCards.Entry> Cards, IReadOnlyList<PolicyInput.Option> Options)
@@ -32,6 +32,14 @@ public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<Po
     /// <param name="Attack">The attackers of a plan that says how to attack (empty: no attack); null for one that doesn't.</param>
     /// <param name="Block">A blocker and the attacker it blocks; null for a plan that doesn't say.</param>
     public sealed record Option(string Kind, string Card, int Source, int Ability, IReadOnlyList<int> Targets, IReadOnlyList<int> Attack, IReadOnlyList<int[]> Block, int? Mode);
+
+    static readonly int _landsInTheirHand = 2 * BoardEvaluator.Default.Terms.Select(x => x.Name).ToList().IndexOf("LandsInHand") + 1;
+
+    static double[] Known(double[] features)
+    {
+        features[_landsInTheirHand] = 0;
+        return features;
+    }
 
     public static PolicyInput Of(GameState state, PlayerId player, IReadOnlyList<Search.Plan> plans, ImmutableList<LegalAction> actions)
     {
@@ -65,6 +73,6 @@ public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<Po
                 x.Controller == player, x.Kind == StackKind.Spell, x.Targets?.Select(Target).ToArray() ?? []))],
             [.. state.Battlefield.Where(x => x.Attacking && places.ContainsKey(x.Id)).Select(x => (places[x.Id],
                 state.Battlefield.Where(b => b.Blocks(x.Id) && places.ContainsKey(b.Id)).Select(b => places[b.Id]).ToArray()))],
-            BoardEvaluator.Default.Features(state, player), PositionFeatures.Of(state, player), cards, [.. plans.Select(Read)]);
+            Known(BoardEvaluator.Default.Features(state, player)), PositionFeatures.Of(state, player), cards, [.. plans.Select(Read)]);
     }
 }

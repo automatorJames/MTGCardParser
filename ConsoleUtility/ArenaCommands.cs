@@ -8,7 +8,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=cores/4] [workers=0] [why="what the run is meant to show"]</c>:
+/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=cores/4] [workers=0] [record=games.jsonl.gz] [explore=0] [why="what the run is meant to show"]</c>:
 /// agent A against agent B over random corpus deck pairs. Each pair is played twice, each agent taking each deck once
 /// and each seat once, so neither a better deck nor going first favours either side. Agents:
 /// <list type="bullet">
@@ -33,6 +33,13 @@ namespace ConsoleUtility;
 /// each bot worker are boxes in one pool, taking batches from the same queue (see <see cref="ArenaWorkers"/>;
 /// <c>parallel=0</c> leaves this machine out). Each game is seeded on its own, so the results are those of playing them
 /// one by one, wherever they're played.
+/// <para>
+/// With <c>record=FILE</c>, every searched decision of both players is written to the file, a line of JSON each (<see cref="DecisionRecord"/>), a game's
+/// lines together as it finishes; <c>FILE.gz</c> is packed. The same command again goes on where the file ends (<see cref="GameRecordFile"/>). Game n of the
+/// seed's run is <c>seed-n</c>, and games 2p and 2p + 1 are the same decks and cards with the players changed about: keep them on one side of a split.
+/// Pair p is dealt by seed + p: keep the seeds of runs further apart than their pairs. With <c>explore=0.1</c>, a player plays another of its better plans
+/// at one searched decision in ten (<see cref="SearchOptions.Explore"/>; <c>explore</c> in an agent's own settings is for it alone), marked <c>explored</c>.
+/// </para>
 /// </summary>
 static class ArenaCommands
 {
@@ -47,6 +54,7 @@ static class ArenaCommands
         var maxTurns = Number("maxturns", 40);
         var search = new SearchOptions(Rollouts: Number("rollouts", 24), Horizon: Number("horizon", 1), Combat: Number("combat", 1) != 0);
 
+        var arenaExplore = options.TryGetValue("explore", out var exploring) ? double.Parse(exploring, System.Globalization.CultureInfo.InvariantCulture) : 0;
         var evaluators = new Dictionary<string, BoardEvaluator>();
         // The decks a search guesses the opponent's from: the format's playable lists (none: it knows the opponent's).
         var deckModel = new Lazy<DeckModel>(() =>
@@ -54,7 +62,7 @@ static class ArenaCommands
             && NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList() is { Count: > 0 } lists
                 ? new DeckModel(lists)
                 : null);
-        var arenaGiven = new[] { "rollouts", "horizon", "combat" }.Where(options.ContainsKey).ToList();
+        var arenaGiven = new[] { "rollouts", "horizon", "combat", "explore" }.Where(options.ContainsKey).ToList();
         // kind[,setting=value...]: settings override the arena-wide ones for this agent alone. Shown is what the agent
         // plays with, defaults included, for the run's record (RunLog).
         (Func<int, IDecisionMaker> Create, Dictionary<string, object> Shown) Configure(string spec)
@@ -107,6 +115,7 @@ static class ArenaCommands
                 Later = Whole("later", 1) != 0, Trades = Whole("trades", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
+                Explore = Real("explore", arenaExplore),
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
             var (iterations, explore, opponentLevels) = (Whole("iterations", options?.Rollouts ?? 0), Real("explore", 0.5), Whole("opplevels", 1) != 0);
@@ -137,6 +146,7 @@ static class ArenaCommands
                 {
                     (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
+                    shown["explore"] = options.Explore;
                     (shown["pairs"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("wards", 1) != 0);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
                 }
@@ -156,6 +166,8 @@ static class ArenaCommands
             shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();
             return (create, shown);
         }
+        // An agent's settings with the arena's that hold for it, as a recording names who played (threads change no choice).
+        string Teacher(string spec) => string.Join(',', arenaGiven.Where(x => !spec.Split(',').Any(s => s.StartsWith(x + "="))).Select(x => $"{x}={options[x]}").Prepend(string.Join(',', spec.Split(',').Where(x => !x.StartsWith("threads=")))));
         IDecisionMaker Make(string spec, int agentSeed) => Configure(spec).Create(agentSeed);
 
         BoardEvaluator Evaluator(string path)
@@ -180,6 +192,7 @@ static class ArenaCommands
         // Games are handed out in order, to this machine's threads and (workers=1) to the bot workers' batches alike.
         var queue = new ArenaWorkers.GameQueue(pairs * 2);
 
+        var recording = Text("record", "") is not ("" or "0");
         GameResult Play(int g)
         {
             var pairSeed = seed + g / 2;
@@ -188,6 +201,11 @@ static class ArenaCommands
             var agentB = Make(b, pairSeed * 2 + 2);
             IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
             var seatA = new PlayerId(aFirst ? 0 : 1);
+            // The decisions searched, with who decided: the states are kept as they were, and written out at the end, when it's known who won.
+            var searchedDecisions = new List<SearchedDecision>();
+            if (recording)
+                foreach (var agent in agents.OfType<SearchAgent>())
+                    agent.OnSearched = searchedDecisions.Add;
             var game = Game.Start(deckPairs[g / 2], agents, pairSeed, mulligans: Number("mulligans", 1) != 0);
             var wall = Stopwatch.StartNew();
             string outcome, error = null;
@@ -212,9 +230,16 @@ static class ArenaCommands
                 stats.Rollouts += searched.Rollouts;
                 stats.FailedRollouts += searched.FailedRollouts;
             }
-            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, Math.Round(wall.Elapsed.TotalSeconds, 1));
+            var seconds = Math.Round(wall.Elapsed.TotalSeconds, 1);
+            var (record, writing) = ((byte[])null, Stopwatch.StartNew());
+            if (searchedDecisions.Count > 0 && error is null)
+                record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
+                    game.State.Winner is not { } winner ? 0.5 : winner == x.Player ? 1 : 0, game.State.Turn, Teacher(x.Player == seatA ? a : b)) + "\n")), packed: true);
+            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0);
         }
 
+        GameRecordFile records = null;
+        var (playing, recordingTook) = (0.0, 0.0);
         void Record(GameResult result, string machine)
         {
             var g = result.Game;
@@ -223,6 +248,10 @@ static class ArenaCommands
                 return;
             if (result.Error is not null)
                 errors.Add(result.Error);
+            if (records is not null && result.Lines is not null)
+                records.Add(result.Lines);
+            lock (played)
+                (playing, recordingTook) = (playing + result.Wall, recordingTook + result.Recording);
             played[g] = (result.Outcome, result.Turn, new SearchStats { Searched = result.Searched, Seconds = result.Seconds, Rollouts = result.Rollouts, FailedRollouts = result.FailedRollouts });
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
             Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}) on {machine}: {result.Outcome} on turn {result.Turn}");
@@ -270,6 +299,24 @@ static class ArenaCommands
 
         if (Text("against", null) is { } against)
             control = PairedControl.Load(rulesPath, against, settings, pairs * 2);
+
+        if (recording)
+        {
+            records = new GameRecordFile(Text("record", null), seed);
+            foreach (var (g, known) in records.Before)
+            {
+                // Another run's file, by its seed the same: not to be mixed.
+                var isA = known.Player == (g % 2 == 0 ? 0 : 1);
+                if (g >= pairs * 2)
+                    continue;
+                if (known.Teacher != Teacher(isA ? a : b) || known.Own != deckPairs[g / 2][known.Player].PlayerName || known.Theirs != deckPairs[g / 2][1 - known.Player].PlayerName)
+                    throw new ArgumentException($"{Text("record", null)} is another run's: game {g} there is {known.Teacher} with {known.Own} against {known.Theirs}. Give this one a file of its own.");
+                played[g] = (known.Won == 0.5 ? "drew" : known.Won == 1 == isA ? "won" : "lost", known.Turns, new SearchStats());
+                queue.Skip(g);
+            }
+            if (records.Before.Count > 0)
+                Console.Error.WriteLine($"Going on with {Text("record", null)}: {records.Before.Count} games there.");
+        }
 
         RunLog.Start("arena", new
         {
@@ -320,6 +367,7 @@ static class ArenaCommands
                 PlayHere(Math.Max(1, here));
         }
 
+        records?.Dispose();
         int wins = 0, losses = 0, draws = 0, failed = 0, sweeps = 0, swept = 0, splits = 0;
         // A's points by the deck it played: game 2p has A on deck 0 of pair p, game 2p + 1 on deck 1.
         var byDeck = new Dictionary<string, (double Points, int Games)>();
@@ -383,6 +431,8 @@ static class ArenaCommands
         Say($"  Score {(games == 0 ? 0 : (wins + draws / 2.0) / games):P1} (draws half); decided games won {(decided == 0 ? 0 : wins / (double)decided):P1} (95% interval {low:P1} to {high:P1}).");
         if (total.Searched > 0)
             Say($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
+        if (records is not null)
+            Say($"  Recorded {records.Games} games{(records.Before.Count > 0 ? $" beside the {records.Before.Count} there" : "")} in {Text("record", null)}, {records.Bytes / 1024.0 / Math.Max(1, records.Games):N0} KB a game; writing them out took {recordingTook / Math.Max(0.1, playing):P2} of the games' time.");
         if (byDeck.Count <= 60)
             Say("  A's score by the deck A played: " + string.Join("; ", byDeck.OrderByDescending(x => x.Value.Points / x.Value.Games).Select(x => $"{x.Key} {x.Value.Points / x.Value.Games:P0} of {x.Value.Games}")));
         if (control is not null)
@@ -451,4 +501,5 @@ static class ArenaCommands
 }
 
 /// <summary>One arena game's result, as a worker reports it.</summary>
-sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0);
+/// <param name="Lines">With <c>record</c>, the game's searched decisions (<see cref="DecisionRecord"/>), packed.</param>
+sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0);
