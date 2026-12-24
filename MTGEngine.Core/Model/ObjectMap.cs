@@ -71,15 +71,19 @@ public sealed class ObjectMap : IReadOnlyCollection<KeyValuePair<ObjectId, GameO
                 return known;
             var values = new GameObject[Count];
             var n = 0;
-            foreach (var (_, obj) in _beyond.TakeWhile(x => x.Key < 0))
-                values[n++] = obj;
+            // (Hardly ever is there any beyond, and going through none of them costs as much as through all the others.)
+            var beyond = !_beyond.IsEmpty;
+            if (beyond)
+                foreach (var (_, obj) in _beyond.TakeWhile(x => x.Key < 0))
+                    values[n++] = obj;
             foreach (var part in _parts)
                 if (part is not null)
                     foreach (var obj in part)
                         if (obj is not null)
                             values[n++] = obj;
-            foreach (var (_, obj) in _beyond.SkipWhile(x => x.Key < 0))
-                values[n++] = obj;
+            if (beyond)
+                foreach (var (_, obj) in _beyond.SkipWhile(x => x.Key < 0))
+                    values[n++] = obj;
             Volatile.Write(ref _values, values);
             return values;
         }

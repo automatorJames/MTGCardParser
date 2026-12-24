@@ -316,8 +316,8 @@ public sealed record Characteristics(
 
     /// <summary>Whether something was cast in a way that says what it is (<see cref="Work"/>), and not only from where or when.</summary>
     static bool CastAsAnother(ImmutableHashSet<string> how) =>
-        how is { Count: > 0 } && _castAsAnother.GetValue(how, x => new(x.Overlaps(["Prototyped", "Impending", "Suspended", "Dashed", "Blitz", "Bestowed"]))).Value;
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ImmutableHashSet<string>, System.Runtime.CompilerServices.StrongBox<bool>> _castAsAnother = new();
+        // (Asked each time, not kept: nearly every spell has a set of its own, and to keep something with each costs more than to look.)
+        how is { Count: > 0 } && (how.Contains("Prototyped") || how.Contains("Impending") || how.Contains("Suspended") || how.Contains("Dashed") || how.Contains("Blitz") || how.Contains("Bestowed"));
 
     static Characteristics Compute(GameState state, GameObject obj, bool withStatics)
     {

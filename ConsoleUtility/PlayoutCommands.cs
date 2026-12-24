@@ -240,7 +240,7 @@ static class PlayoutCommands
                     return null;
                 Record(result);
                 return result.Game;
-            }, Rounds: Number("rounds", 12), Fill: Real("fill", 0.5)), Math.Max(0, here), queue, CancellationToken.None).Wait();
+            }, Rounds: Number("rounds", 12), Fill: Real("fill", 0.5), Jobs: options["record"] + ".jobs"), Math.Max(0, here), queue, CancellationToken.None).Wait();
             if (!queue.AllDone)
                 PlayHere(Math.Max(1, here));
         }

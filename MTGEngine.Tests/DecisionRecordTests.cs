@@ -256,6 +256,38 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         Assert.True(dealt > 5 && apart > dealt * 0.8, $"{apart} of {dealt} dealt apart");
     }
 
+    // A run stopped from outside leaves its jobs on the workers in the file beside its record, wherever in a line it was cut off; the next one
+    // finds those that hadn't ended, and with the last of them ended the file is gone.
+    [Fact]
+    public void A_runs_jobs_are_known_to_the_next_run()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"recording-{Guid.NewGuid():N}.jobs");
+        try
+        {
+            var ledger = new JobLedger(path);
+            Assert.Empty(ledger.Open);
+            Assert.False(File.Exists(path));
+            ledger.Started("ONE", "a1");
+            ledger.Started("TWO", "b1");
+            ledger.Ended("ONE", "a1");
+            ledger.Started("ONE", "a2");
+            // (Not its own: nothing happens.)
+            ledger.Ended("TWO", "a2");
+            Assert.Equal([("TWO", "b1"), ("ONE", "a2")], new JobLedger(path).Open);
+            File.AppendAllText(path, "\n- TW");
+            var next = new JobLedger(path);
+            Assert.Equal([("TWO", "b1"), ("ONE", "a2")], next.Open);
+            next.Ended("TWO", "b1");
+            Assert.Equal([("ONE", "a2")], new JobLedger(path).Open);
+            next.Ended("ONE", "a2");
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // A run killed anywhere in its writing: whatever the file ends on, the games before are kept, the one cut off is played again, and the
     // file is then as if nothing had happened.
     [Theory]
