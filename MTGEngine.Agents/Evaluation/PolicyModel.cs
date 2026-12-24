@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Text.Json;
 using MTGEngine.Core;
 
@@ -94,9 +96,10 @@ public sealed class PolicyModel
         int Spot(int place) => place >= cards ? cards + 2 : place >= 0 ? place : cards - 1 - Math.Max(place, -3);
 
         // Each card as it is on its own, then the three that stand for what isn't one.
-        var plain = new float[(cards + 3) * width];
+        var scratch = Scratch.Clean();
+        var plain = scratch.Take((cards + 3) * width);
         Span<float> state = stackalloc float[11];
-        var between = new float[Math.Max(_state1.Outputs, 2 * width)];
+        var middle = scratch.Take(_state1.Outputs);
         var attacking = new bool[cards];
         var blocks = new int[cards];
         Array.Fill(blocks, -1);
@@ -116,29 +119,28 @@ public sealed class PolicyModel
             (state[5], state[6], state[7], state[8], state[9], state[10]) = (card.Counters / 4f, card.Loyalty / 4f, card.New ? 1 : 0, card.FaceDown ? 1 : 0, card.Doors / 2f, attacking[n] ? 1 : 0);
             for (var i = 0; i < state.Length; i++)
                 state[i] = Math.Clamp(state[i], -6, 6);
-            var row = plain.AsSpan(n * width, width);
-            var middle = between.AsSpan(0, _state1.Outputs);
+            var row = plain.Slice(n * width, width);
             _state1.Apply(state, middle);
             Gelu(middle);
             _state2.Apply(middle, row);
             Add(row, Of(_card, Name(card.Card)));
             Add(row, Of(_zone, zone * 2 + (card.Mine ? 1 : 0)));
         }
-        _places.CopyTo(plain, cards * width);
+        _places.CopyTo(plain[(cards * width)..]);
 
         // The position: its numbers, the stack, the cards.
         var count = 1 + stack + cards;
-        var rows = new float[count * width];
-        var numbers = new float[_mean.Length];
+        var rows = scratch.Take(count * width);
+        var numbers = scratch.Take(_mean.Length);
         for (var i = 0; i < numbers.Length; i++)
             numbers[i] = Math.Clamp(((float)(i < input.Features.Count ? input.Features[i] : input.Rich[i - input.Features.Count]) - _mean[i]) / _std[i], -8, 8);
-        var top = rows.AsSpan(0, width);
+        var top = rows.Slice(0, width);
         _board.Apply(numbers, top);
         Add(top, Of(_step, (int)input.Step * 3 + (input.Own ? 1 : 0)));
         for (var n = 0; n < stack; n++)
         {
             var item = input.Stack[input.Stack.Count - stack + n];
-            var row = rows.AsSpan((1 + n) * width, width);
+            var row = rows.Slice((1 + n) * width, width);
             Of(_card, Name(item.Card)).CopyTo(row);
             Add(row, Of(_stacked, (item.Mine ? 2 : 0) + (item.Spell ? 1 : 0)));
             foreach (var target in item.Targets)
@@ -146,7 +148,7 @@ public sealed class PolicyModel
         }
         for (var n = 0; n < cards; n++)
         {
-            var row = rows.AsSpan((1 + stack + n) * width, width);
+            var row = rows.Slice((1 + stack + n) * width, width);
             Of(plain, n).CopyTo(row);
             if (input.Cards[n] is { Zone: 'B', On: >= 0 and var on })
                 _host.AddTo(Of(plain, Spot(on)), row);
@@ -154,29 +156,27 @@ public sealed class PolicyModel
                 _blocked.AddTo(Of(plain, Spot(blocks[n])), row);
         }
         foreach (var layer in _body)
-        {
-            var normed = (float[])rows.Clone();
-            for (var n = 0; n < count; n++)
-                layer.Before.Apply(normed.AsSpan(n * width, width));
-            Attend(layer, rows, count, normed, normed, count);
-        }
+            Attend(layer, rows, [], scratch);
         for (var n = 0; n < count; n++)
-            _after.Apply(rows.AsSpan(n * width, width));
+            _after.Apply(rows.Slice(n * width, width));
         Span<float> answer = stackalloc float[1];
-        _wins.Apply(rows.AsSpan(0, width), answer);
+        _wins.Apply(rows.Slice(0, width), answer);
         var wins = answer[0];
 
         // The options, each built from what it does.
-        var options = new float[input.Options.Count * width];
+        var options = scratch.Take(input.Options.Count * width);
         if (input.Options.Count == 0)
             return (wins, []);
-        ReadOnlySpan<float> Linked(int place) => Spot(place) is var spot && spot < cards ? rows.AsSpan((1 + stack + spot) * width, width) : Of(plain, spot);
-        var both = new float[2 * width];
-        var paired = new float[width];
+        // (Links point at the cards as the whole position made them, and at the three that aren't cards.)
+        var linked = scratch.Take(plain.Length);
+        plain.CopyTo(linked);
+        rows[((1 + stack) * width)..].CopyTo(linked);
+        var both = scratch.Take(2 * width);
+        var paired = scratch.Take(width);
         for (var n = 0; n < input.Options.Count; n++)
         {
             var option = input.Options[n];
-            var row = options.AsSpan(n * width, width);
+            var row = options.Slice(n * width, width);
             var kind = option.Kind switch { "pass" => 0, "land" => 1, "cast" => 2, "activate" => 3, "unlock" => 4, _ => 5 };
             Of(_kind, kind).CopyTo(row);
             Add(row, Of(_card, Name(option.Card)));
@@ -184,31 +184,26 @@ public sealed class PolicyModel
             Add(row, Of(_mode, Small(option.Mode ?? -1)));
             Add(row, Of(_says, (option.Attack is null ? 0 : 2) + (option.Block is null ? 0 : 1)));
             if (option.Source >= 0)
-                _source.AddTo(Linked(option.Source), row);
+                _source.AddTo(Of(linked, Spot(option.Source)), row);
             foreach (var target in option.Targets ?? [])
-                _target.AddTo(Linked(target), row);
+                _target.AddTo(Of(linked, Spot(target)), row);
             foreach (var attacker in option.Attack ?? [])
-                _attacker.AddTo(Linked(attacker), row);
+                _attacker.AddTo(Of(linked, Spot(attacker)), row);
             foreach (var pair in option.Block ?? [])
             {
-                Linked(pair[0]).CopyTo(both);
-                Linked(pair[1]).CopyTo(both.AsSpan(width));
+                Of(linked, Spot(pair[0])).CopyTo(both);
+                Of(linked, Spot(pair[1])).CopyTo(both[width..]);
                 _pair.Apply(both, paired);
                 Gelu(paired);
                 Add(row, paired);
             }
         }
         foreach (var layer in _across)
-        {
-            var normed = (float[])options.Clone();
-            for (var n = 0; n < input.Options.Count; n++)
-                layer.Before.Apply(normed.AsSpan(n * width, width));
-            Attend(layer, options, input.Options.Count, normed, rows, count);
-        }
+            Attend(layer, options, rows, scratch);
         var worth = new float[input.Options.Count];
         for (var n = 0; n < worth.Length; n++)
         {
-            var row = options.AsSpan(n * width, width);
+            var row = options.Slice(n * width, width);
             _finish.Apply(row);
             _worth.Apply(row, worth.AsSpan(n, 1));
         }
@@ -217,135 +212,266 @@ public sealed class PolicyModel
 
     static int Small(int x) => Math.Clamp(x, -1, 6) + 1;
 
-    ReadOnlySpan<float> Of(float[] table, int row) => table.AsSpan(row * _width, _width);
+    ReadOnlySpan<float> Of(ReadOnlySpan<float> table, int row) => table.Slice(row * _width, _width);
 
-    /// <summary>One layer: each of the <paramref name="rows"/> looks at the <paramref name="others"/>, then thinks for itself.</summary>
-    void Attend(Layer layer, float[] rows, int count, float[] normed, float[] others, int seen)
+    /// <summary>
+    /// The room an answer is worked out in, one a thread and used again: taken anew each time it would be memory gone cold, and
+    /// reading that took longer than the sums.
+    /// </summary>
+    sealed class Scratch
     {
+        [ThreadStatic] static Scratch _own;
+        float[] _room = new float[1 << 18];
+        int _used;
+
+        public static Scratch Clean()
+        {
+            var own = _own ??= new();
+            own._used = 0;
+            return own;
+        }
+
+        public int Used { get => _used; set => _used = value; }
+
+        /// <summary>So many numbers, of any value.</summary>
+        public Span<float> Take(int count)
+        {
+            // (What was handed out before stays in the smaller array, which lives as long as it is used.)
+            if (_used + count > _room.Length)
+                (_room, _used) = (new float[Math.Max(2 * _room.Length, count)], 0);
+            var taken = _room.AsSpan(_used, count);
+            _used += count;
+            return taken;
+        }
+    }
+
+    /// <summary>One layer: each of the <paramref name="rows"/> looks at the <paramref name="others"/> (none: at the rows themselves), then thinks for itself.</summary>
+    void Attend(Layer layer, Span<float> rows, ReadOnlySpan<float> others, Scratch scratch)
+    {
+        var before = scratch.Used;
         var width = _width;
         var part = width / Heads;
-        var (queries, keys) = (new float[count * width], new float[seen * width * 2]);
-        layer.Query.ApplyAll(normed, queries, count);
-        layer.KeyValue.ApplyAll(others, keys, seen);
-        var gathered = new float[count * width];
-        var weights = new float[seen];
-        var scale = 1 / MathF.Sqrt(part);
+        var count = rows.Length / width;
+        var normed = scratch.Take(rows.Length);
+        rows.CopyTo(normed);
         for (var n = 0; n < count; n++)
-            for (var head = 0; head < Heads; head++)
+            layer.Before.Apply(normed.Slice(n * width, width));
+        if (others.IsEmpty)
+            others = normed;
+        var seen = others.Length / width;
+        var query = scratch.Take(count * width);
+        var both = scratch.Take(seen * width * 2);
+        layer.Query.ApplyAll(normed, query, count);
+        layer.KeyValue.ApplyAll(others, both, seen);
+        // The keys and values of a head side by side, a row for each looked at, so that they are read in order.
+        var gathered = scratch.Take(count * width);
+        gathered.Clear();
+        var weights = scratch.Take(seen);
+        var own = scratch.Take(seen * part);
+        var values = scratch.Take(seen * part);
+        var scale = 1 / MathF.Sqrt(part);
+        for (var head = 0; head < Heads; head++)
+        {
+            for (var m = 0; m < seen; m++)
             {
-                var query = queries.AsSpan(n * width + head * part, part);
+                both.Slice(m * width * 2 + head * part, part).CopyTo(own[(m * part)..]);
+                both.Slice(m * width * 2 + width + head * part, part).CopyTo(values[(m * part)..]);
+            }
+            for (var n = 0; n < count; n++)
+            {
+                var asked = query.Slice(n * width + head * part, part);
                 var most = float.NegativeInfinity;
                 for (var m = 0; m < seen; m++)
-                    most = Math.Max(most, weights[m] = scale * Dot(query, keys.AsSpan(m * width * 2 + head * part, part)));
+                    most = Math.Max(most, weights[m] = scale * Dot(own.Slice(m * part, part), asked));
                 for (var m = 0; m < seen; m++)
                     weights[m] -= most;
                 Exp(weights);
                 var sum = 0f;
                 foreach (var w in weights)
                     sum += w;
-                var to = gathered.AsSpan(n * width + head * part, part);
                 for (var m = 0; m < seen; m++)
-                    Add(to, keys.AsSpan(m * width * 2 + width + head * part, part), weights[m] / sum);
+                    weights[m] /= sum;
+                Gather(values, weights, gathered.Slice(n * width + head * part, part));
             }
-        var joined = queries;
+        }
+        var joined = normed;
         layer.Join.ApplyAll(gathered, joined, count);
         Add(rows, joined);
-        rows.CopyTo(joined.AsSpan());
+        rows.CopyTo(joined);
         for (var n = 0; n < count; n++)
-            layer.Between.Apply(joined.AsSpan(n * width, width));
-        var thought = new float[count * layer.Up.Outputs];
+            layer.Between.Apply(joined.Slice(n * width, width));
+        var thought = scratch.Take(count * layer.Up.Outputs);
         layer.Up.ApplyAll(joined, thought, count);
         Gelu(thought);
         layer.Down.ApplyAll(thought, joined, count);
         Add(rows, joined);
+        scratch.Used = before;
     }
 
-    /// <summary>A matrix, a row for each output, and what is added to each.</summary>
-    sealed class Dense(float[] weights, float[] bias, int width)
+    /// <summary>The rows of a table, each as many times as its weight says, together: four rows at once.</summary>
+    static void Gather(ReadOnlySpan<float> table, ReadOnlySpan<float> weights, Span<float> to)
     {
-        public int Outputs => bias?.Length ?? width;
+        var length = to.Length;
+        var m = 0;
+        for (; m <= weights.Length - 4; m += 4)
+        {
+            ReadOnlySpan<float> a = table.Slice(m * length, length), b = table.Slice((m + 1) * length, length), c = table.Slice((m + 2) * length, length), d = table.Slice((m + 3) * length, length);
+            var i = 0;
+            for (; i <= length - Vector<float>.Count; i += Vector<float>.Count)
+                (new Vector<float>(to[i..]) + new Vector<float>(a[i..]) * weights[m] + new Vector<float>(b[i..]) * weights[m + 1] + new Vector<float>(c[i..]) * weights[m + 2] + new Vector<float>(d[i..]) * weights[m + 3]).CopyTo(to[i..]);
+            for (; i < length; i++)
+                to[i] += a[i] * weights[m] + b[i] * weights[m + 1] + c[i] * weights[m + 2] + d[i] * weights[m + 3];
+        }
+        for (; m < weights.Length; m++)
+            Add(to, table.Slice(m * length, length), weights[m]);
+    }
+
+    /// <summary>
+    /// A matrix, and what is added to each output. Kept in panels of as many outputs as fill four vectors, all of a panel's
+    /// weights of one input side by side: an input is then spread over the panel's outputs, and nothing summed across a vector.
+    /// </summary>
+    sealed class Dense
+    {
+        static readonly int _panel = 4 * Vector<float>.Count;
+
+        readonly float[] _weights, _bias;
+        readonly int _inputs;
+
+        public int Outputs { get; }
+
+        public Dense(float[] weights, float[] bias, int width)
+        {
+            (_bias, Outputs) = (bias, bias?.Length ?? width);
+            _inputs = weights.Length / Outputs;
+            _weights = new float[(Outputs + _panel - 1) / _panel * _panel * _inputs];
+            for (var i = 0; i < Outputs; i++)
+                for (var j = 0; j < _inputs; j++)
+                    _weights[(i / _panel * _inputs + j) * _panel + i % _panel] = weights[i * _inputs + j];
+        }
 
         public void Apply(ReadOnlySpan<float> input, Span<float> output)
         {
-            Multiply(input, output, add: false);
-            if (bias is not null)
-                Add(output, bias);
+            output[..Outputs].Clear();
+            AddTo(input, output);
         }
 
         public void AddTo(ReadOnlySpan<float> input, Span<float> output)
         {
-            Multiply(input, output, add: true);
-            if (bias is not null)
-                Add(output, bias);
+            for (var at = 0; at < Outputs; at += _panel)
+                One(at, input, output);
+            if (_bias is not null)
+                Add(output, _bias);
         }
 
-        public void ApplyAll(float[] input, float[] output, int count)
+        /// <summary>For the first <paramref name="count"/> rows of the input, two at a time; the output is overwritten.</summary>
+        public void ApplyAll(ReadOnlySpan<float> input, Span<float> output, int count)
         {
-            var (from, to) = (weights.Length / Outputs, Outputs);
-            for (var n = 0; n < count; n++)
-                Apply(input.AsSpan(n * from, from), output.AsSpan(n * to, to));
-        }
-
-        /// <summary>Four outputs at once, two vectors of each: as much as a core does side by side.</summary>
-        void Multiply(ReadOnlySpan<float> input, Span<float> output, bool add)
-        {
-            var (length, outputs, lanes) = (input.Length, Outputs, Vector<float>.Count);
-            ref var x = ref MemoryMarshal.GetReference(input);
-            var i = 0;
-            for (; i <= outputs - 4; i += 4)
+            output[..(count * Outputs)].Clear();
+            for (var at = 0; at < Outputs; at += _panel)
             {
-                ref var a = ref weights[i * length];
-                ref var b = ref Unsafe.Add(ref a, length);
-                ref var c = ref Unsafe.Add(ref b, length);
-                ref var d = ref Unsafe.Add(ref c, length);
-                Vector<float> a1 = default, b1 = default, c1 = default, d1 = default, a2 = default, b2 = default, c2 = default, d2 = default;
-                var j = 0;
-                for (; j <= length - 2 * lanes; j += 2 * lanes)
-                {
-                    var first = At(ref x, j);
-                    var second = At(ref x, j + lanes);
-                    a1 += first * At(ref a, j);
-                    b1 += first * At(ref b, j);
-                    c1 += first * At(ref c, j);
-                    d1 += first * At(ref d, j);
-                    a2 += second * At(ref a, j + lanes);
-                    b2 += second * At(ref b, j + lanes);
-                    c2 += second * At(ref c, j + lanes);
-                    d2 += second * At(ref d, j + lanes);
-                }
-                var (p, q, r, s) = (Vector.Sum(a1 + a2), Vector.Sum(b1 + b2), Vector.Sum(c1 + c2), Vector.Sum(d1 + d2));
-                for (; j < length; j++)
-                {
-                    var v = Unsafe.Add(ref x, j);
-                    p += v * Unsafe.Add(ref a, j);
-                    q += v * Unsafe.Add(ref b, j);
-                    r += v * Unsafe.Add(ref c, j);
-                    s += v * Unsafe.Add(ref d, j);
-                }
-                if (add)
-                    (p, q, r, s) = (p + output[i], q + output[i + 1], r + output[i + 2], s + output[i + 3]);
-                (output[i], output[i + 1], output[i + 2], output[i + 3]) = (p, q, r, s);
+                var n = 0;
+                if (at + _panel <= Outputs)
+                    for (; n < count - 1; n += 2)
+                        Two(at, input.Slice(n * _inputs, 2 * _inputs), output.Slice(n * Outputs, 2 * Outputs));
+                for (; n < count; n++)
+                    One(at, input.Slice(n * _inputs, _inputs), output.Slice(n * Outputs, Outputs));
             }
-            for (; i < outputs; i++)
-                output[i] = (add ? output[i] : 0) + Dot(weights.AsSpan(i * length, length), input);
+            if (_bias is not null)
+                for (var n = 0; n < count; n++)
+                    Add(output.Slice(n * Outputs, Outputs), _bias);
         }
 
-        static Vector<float> At(ref float x, int i) => Unsafe.ReadUnaligned<Vector<float>>(ref Unsafe.As<float, byte>(ref Unsafe.Add(ref x, i)));
+        void One(int at, ReadOnlySpan<float> input, Span<float> output)
+        {
+            nint lanes = Vector<float>.Count;
+            ref var w = ref _weights.AsSpan(at * _inputs, _panel * _inputs)[0];
+            Vector<float> a = default, b = default, c = default, d = default;
+            for (var j = 0; j < _inputs; j++, w = ref Unsafe.Add(ref w, 4 * lanes))
+            {
+                var x = new Vector<float>(input[j]);
+                a = Plus(a, x, At(ref w, 0));
+                b = Plus(b, x, At(ref w, lanes));
+                c = Plus(c, x, At(ref w, 2 * lanes));
+                d = Plus(d, x, At(ref w, 3 * lanes));
+            }
+            Put(output[at..], a, b, c, d);
+        }
+
+        void Two(int at, ReadOnlySpan<float> input, Span<float> output)
+        {
+            nint lanes = Vector<float>.Count;
+            ref var w = ref _weights.AsSpan(at * _inputs, _panel * _inputs)[0];
+            ref var first = ref MemoryMarshal.GetReference(input[..(2 * _inputs)]);
+            ref var second = ref Unsafe.Add(ref first, _inputs);
+            Vector<float> a = default, b = default, c = default, d = default, e = default, f = default, g = default, h = default;
+            for (nint j = 0; j < _inputs; j++, w = ref Unsafe.Add(ref w, 4 * lanes))
+            {
+                var (x, y) = (new Vector<float>(Unsafe.Add(ref first, j)), new Vector<float>(Unsafe.Add(ref second, j)));
+                var one = At(ref w, 0);
+                a = Plus(a, x, one);
+                e = Plus(e, y, one);
+                var two = At(ref w, lanes);
+                b = Plus(b, x, two);
+                f = Plus(f, y, two);
+                var three = At(ref w, 2 * lanes);
+                c = Plus(c, x, three);
+                g = Plus(g, y, three);
+                var four = At(ref w, 3 * lanes);
+                d = Plus(d, x, four);
+                h = Plus(h, y, four);
+            }
+            Put(output[at..], a, b, c, d);
+            Put(output[(Outputs + at)..], e, f, g, h);
+        }
+
+        static void Put(Span<float> output, Vector<float> a, Vector<float> b, Vector<float> c, Vector<float> d)
+        {
+            var lanes = Vector<float>.Count;
+            if (output.Length >= _panel)
+            {
+                (new Vector<float>(output) + a).CopyTo(output);
+                (new Vector<float>(output[lanes..]) + b).CopyTo(output[lanes..]);
+                (new Vector<float>(output[(2 * lanes)..]) + c).CopyTo(output[(2 * lanes)..]);
+                (new Vector<float>(output[(3 * lanes)..]) + d).CopyTo(output[(3 * lanes)..]);
+                return;
+            }
+            for (var i = 0; i < output.Length; i++)
+                output[i] += (i / lanes) switch { 0 => a[i % lanes], 1 => b[i % lanes], 2 => c[i % lanes], _ => d[i % lanes] };
+        }
+
+        /// <summary>sum + x * y, in one step where the processor has it.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static Vector<float> Plus(Vector<float> sum, Vector<float> x, Vector<float> y) =>
+            Fma.IsSupported && Vector<float>.Count == Vector256<float>.Count ? Fma.MultiplyAdd(x.AsVector256(), y.AsVector256(), sum.AsVector256()).AsVector() : sum + x * y;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static Vector<float> At(ref float x, nint i) => Unsafe.ReadUnaligned<Vector<float>>(ref Unsafe.As<float, byte>(ref Unsafe.Add(ref x, i)));
     }
 
     sealed class Norm(float[] weights, float[] bias)
     {
         public void Apply(Span<float> row)
         {
-            var mean = 0f;
-            foreach (var x in row)
-                mean += x;
+            var lanes = MemoryMarshal.Cast<float, Vector<float>>(row);
+            var rest = lanes.Length * Vector<float>.Count;
+            var sum = Vector<float>.Zero;
+            foreach (var x in lanes)
+                sum += x;
+            var mean = Vector.Sum(sum);
+            for (var i = rest; i < row.Length; i++)
+                mean += row[i];
             mean /= row.Length;
-            var spread = 0f;
-            foreach (var x in row)
-                spread += (x - mean) * (x - mean);
+            var spreads = Vector<float>.Zero;
+            foreach (var x in lanes)
+                spreads += (x - new Vector<float>(mean)) * (x - new Vector<float>(mean));
+            var spread = Vector.Sum(spreads);
+            for (var i = rest; i < row.Length; i++)
+                spread += (row[i] - mean) * (row[i] - mean);
             var scale = 1 / MathF.Sqrt(spread / row.Length + 1e-5f);
-            for (var i = 0; i < row.Length; i++)
+            ReadOnlySpan<Vector<float>> w = MemoryMarshal.Cast<float, Vector<float>>(weights), b = MemoryMarshal.Cast<float, Vector<float>>(bias);
+            for (var i = 0; i < lanes.Length; i++)
+                lanes[i] = (lanes[i] - new Vector<float>(mean)) * scale * w[i] + b[i];
+            for (var i = rest; i < row.Length; i++)
                 row[i] = (row[i] - mean) * scale * weights[i] + bias[i];
         }
     }
