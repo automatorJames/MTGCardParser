@@ -7,7 +7,7 @@ public class ReweaveLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["target permanent's controller sacrifices it. if the player does, they reveal cards from the top of their library until they reveal a permanent card that shares a card type with the sacrificed permanent, put that card onto the battlefield, then shuffle"];
 
-    // If sacrificed, its owner reveals until a permanent card sharing a card type with it, puts that onto the battlefield, then shuffles.
+    // If sacrificed, the player who sacrificed it reveals until a permanent card sharing a card type with it, puts that onto the battlefield, then shuffles.
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.Sacrifice(
@@ -17,22 +17,22 @@ public class ReweaveLine : Glyph, ICardSpecific
                 new Ir.Reference("#1", "it", "permanent")),
             new Ir.Conditional(
                 new Ir.OutcomeCondition(
-                    new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, new Ir.Reference("#1", "the sacrificed permanent", "permanent")),
+                    new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference("#1", "the sacrificed permanent", "permanent")),
                     "Did"),
                 Steps(
                     new Ir.RevealUntil(
                         new Ir.PlayerSelector(
-                            Ir.PlayerKind.OwnerOf,
+                            Ir.PlayerKind.ControllerOf,
                             new Ir.Reference("#1", "the sacrificed permanent", "permanent")),
                         "Reveal",
                         new(
                             "Library",
                             new Ir.PlayerSelector(
-                                Ir.PlayerKind.OwnerOf,
+                                Ir.PlayerKind.ControllerOf,
                                 new Ir.Reference("#1", "the sacrificed permanent", "permanent"))),
                         new Ir.PlayerAction(
                             new Ir.PlayerSelector(
-                                Ir.PlayerKind.OwnerOf,
+                                Ir.PlayerKind.ControllerOf,
                                 new Ir.Reference("#1", "the sacrificed permanent", "permanent")),
                             "Reveal",
                             new Ir.ObjectSelector(
@@ -56,10 +56,10 @@ public class ReweaveLine : Glyph, ICardSpecific
                                         new Ir.Reference("#1", "the sacrificed permanent", "permanent"))])),
                         new("Battlefield"),
                         UnderControlOf: new Ir.PlayerSelector(
-                            Ir.PlayerKind.OwnerOf,
+                            Ir.PlayerKind.ControllerOf,
                             new Ir.Reference("#1", "the sacrificed permanent", "permanent"))),
                     new Ir.Shuffle(
                         new Ir.PlayerSelector(
-                            Ir.PlayerKind.OwnerOf,
+                            Ir.PlayerKind.ControllerOf,
                             new Ir.Reference("#1", "the sacrificed permanent", "permanent")))))));
 }

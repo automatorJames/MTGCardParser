@@ -7,14 +7,13 @@ public class YorionSkyNomadLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when yorion enters, exile any number of other nonland permanents you own and control. return those cards to the battlefield at the beginning of the next end step"];
 
-    // 'you own and control' as controlled.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["EntersTheBattlefield"]),
         Steps(
             new Ir.Exile(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,
-                    new([CardType.Permanent], [Not(CardType.Land)], YouControl),
+                    new([CardType.Permanent], [Not(CardType.Land)], new(You, "BothOwnAndControl")),
                     new Ir.Special("AnyNumber"),
                     Other: true,
                     Binding: "#1")),

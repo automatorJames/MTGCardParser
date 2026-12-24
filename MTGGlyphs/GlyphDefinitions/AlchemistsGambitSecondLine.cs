@@ -9,5 +9,5 @@ public class AlchemistsGambitSecondLine : Glyph, ICardSpecific
 
     // The cleaved reading: the extra turn without the loss at its end step.
     public Ir.IrNode Means => new Ir.SpellAbility(
-        Steps(new Ir.ExtraTurn(You, true), new Ir.DamageCantBePrevented(Duration: new Ir.UntilPhase(new("Turn", Next: true)))));
+        Steps(new Ir.ExtraTurn(You, true), new Ir.DamageCantBePrevented(Duration: new Ir.DuringPhase(new("Turn", Next: true)))));
 }

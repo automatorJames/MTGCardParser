@@ -183,7 +183,7 @@ public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What
 /// (<see cref="ToSelector"/>); with <see cref="NoRedirect"/> that damage can't be dealt instead to anything else either.
 /// </summary>
 public sealed record UnpreventableDamage(Selector Source, ObjectId? Holder, PlayerId Controller, bool CombatOnly, int? ExpiresAfterTurn,
-    ImmutableList<TargetRef> To = null, Selector ToSelector = null, bool NoRedirect = false);
+    ImmutableList<TargetRef> To = null, Selector ToSelector = null, bool NoRedirect = false, int FromTurn = 0);
 
 /// <summary>Players who can't gain life, from a one-shot effect: "players can't gain life this turn", "that player can't gain life for the rest of the game".</summary>
 /// <summary>
@@ -214,8 +214,9 @@ public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int 
 /// <remarks>How: "RandomPiles" (Game.RandomPiles) for blocks declared by piles assigned at random instead.</remarks>
 public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false, string How = null);
 
+// Controller: whose ability or spell exiled it ("if it was exiled by an ability you controlled").
 // By: the player who exiled the card where the effect names one ("that player exiles the top card of one of their opponents' libraries").
-public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges, PlayerId? By = null);
+public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges, PlayerId? By = null, PlayerId? Controller = null);
 
 /// <summary>"That planeswalker enters with an additional loyalty counter on it": what a spell on the stack does as the permanent it becomes enters (Game.EntryReplacements).</summary>
 public sealed record EntryRider(ObjectId Spell, int SpellZoneChanges, ImmutableList<MTGRulesIR.Model.Effect> With, bool Tapped = false);

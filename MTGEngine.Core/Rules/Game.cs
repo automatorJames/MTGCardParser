@@ -3563,6 +3563,7 @@ public sealed partial class Game
             SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null,
             // (An artifact sacrificed for mana along the way isn't among what the ability's own costs took.)
             LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))));
+        item = WithShares(item);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {
             var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
@@ -3587,7 +3588,6 @@ public sealed partial class Game
     /// <summary>
     /// Targets for each slot, chosen by <paramref name="player"/>; null when a required slot has no legal target. A
     /// triggered ability's targets are judged with what set it off: <paramref name="about"/> ("target creature that
-        item = WithShares(item);
     /// player controls") and <paramref name="amount"/> ("up to that many target permanents").
     /// </summary>
     /// <param name="xChosen">Whether <paramref name="x"/> is an x that was chosen (0 among them): it sizes "x target creatures".</param>
@@ -5290,6 +5290,7 @@ public sealed partial class Game
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
                         ? trigger.SubjectZoneChanges >= 0 && subject.Zone != Zone.Battlefield ? trigger.SubjectZoneChanges : subject.ZoneChangeCount : -1,
                     SourceZoneChanges: trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
+                item = WithShares(item);
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
@@ -5317,7 +5318,6 @@ public sealed partial class Game
                                 var targetRef = TargetRef.OfAbility(item.Id);
                                 var watcherItem = new StackItem(State.NextStackId, watcher.Controller, watcher.Id, StackKind.Triggered, [watcherAbility.Effect],
                                     ImmutableList<TargetRef>.Empty, 0,
-                item = WithShares(item);
                                     Description: $"{watcher.Card.Name} trigger", Subject: targetRef,
                                     Bindings: ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty.Add(ActivatedAbilityBinding, [targetRef]));
                                 Emit(new Triggered(watcherItem));

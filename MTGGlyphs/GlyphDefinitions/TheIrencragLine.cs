@@ -14,6 +14,7 @@ public class TheIrencragLine : Glyph, ICardSpecific
             ["EntersTheBattlefield"]),
         new Ir.Optional(
             Steps(
+                new Ir.BecomeCopy(ThisCard, ThisCard, "Becomes", Exceptions: [new Ir.KeepsName("Everflame, Heroes' Legacy")]),
                 new Ir.BecomesAspect(ThisCard, [Supertype.Legendary], true, Verb: "Is"),
                 new Ir.Animate(ThisCard, Subtypes: ["Equipment"], Types: ["Artifact"]),
                 new Ir.LoseAllAbilities(ThisCard),

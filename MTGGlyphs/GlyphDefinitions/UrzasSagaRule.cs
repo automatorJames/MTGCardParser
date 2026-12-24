@@ -7,7 +7,7 @@ public class UrzasSagaRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["iii — search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle"];
 
-    // Mana cost {0} or {1} read as a nonland artifact of mana value 1 or less with no colored mana symbol (batch 1033: Sewer-veillance Cam, {U}, was found; an artifact whose cost holds {x} is still fetchable this way).
+    // Mana cost {0} or {1} read as a nonland artifact of mana value 1 or less with no colored mana symbol (batch 1033: Sewer-veillance Cam, {U}, was found; no {x} in it, and a mana cost there).
     public Ir.IrNode Means => new Ir.ChapterAbility(
         [3],
         new Ir.SearchLibrary(
@@ -20,7 +20,9 @@ public class UrzasSagaRule : Glyph, ICardSpecific
                         Qualifiers: [Not(CardType.Land), CardType.Artifact],
                         With: [
                             new Ir.CharacteristicBound(["ManaValue"], 1, Ir.Comparison.LessOrEqual),
-                            new Ir.CharacteristicBound(["ColoredManaSymbols"], 0, Ir.Comparison.LessOrEqual)],
+                            new Ir.CharacteristicBound(["ColoredManaSymbols"], 0, Ir.Comparison.LessOrEqual),
+                            new Ir.CharacteristicBound(["XSymbols"], 0, Ir.Comparison.LessOrEqual),
+                            new Ir.CharacteristicBound(["ManaCosts"], 1, Ir.Comparison.GreaterOrEqual)],
                         Zone: new("Library")),
                     1)],
             Placement: new Ir.ChangeZone(

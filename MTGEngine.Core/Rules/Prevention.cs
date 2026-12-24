@@ -328,7 +328,7 @@ public sealed partial class Game
                 }
         foreach (var entry in State.UnpreventableList)
         {
-            if (entry.CombatOnly && !combat)
+            if (entry.CombatOnly && !combat || State.Turn < entry.FromTurn)
                 continue;
             switch (entry.Source)
             {
