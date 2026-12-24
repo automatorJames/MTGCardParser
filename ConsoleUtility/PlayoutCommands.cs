@@ -24,7 +24,7 @@ namespace ConsoleUtility;
 /// and every position is kept (<c>leafshare=1</c>) unless they're given. In either form, <c>horizon=2</c> tells of the turn after the next one too (<c>leaf2</c>; in the second file, <c>after</c>), and <c>judge=MODEL.json</c> has a learned judge's word on the same positions beside it (<c>value</c>, <c>value2</c>: <see cref="PolicyModel.Value"/>).
 /// Both forms have the judges' word on the position right after the plan is carried out as well (<c>leaf0</c>, <c>value0</c>), which is carried out once more for it, on another deal
 /// and with other luck than the playout's: words from the playout itself share its luck, and a model given both trusts them too much. Such a line says <c>"leaf0deal":"other"</c>; with <c>carried=same</c> they are the playout's
-/// own (and the line doesn't say). In the second file, <c>after</c> 0 is the playout's own position either way (<see cref="SearchAgent.StudiedPlayout.Carried"/>).
+/// own (and the line doesn't say), and the simple bot gives things up for costs as it did when such files were made (<c>spared=0</c>). In the second file, <c>after</c> 0 is the playout's own position either way (<see cref="SearchAgent.StudiedPlayout.Carried"/>).
 /// </para>
 /// </summary>
 static class PlayoutCommands
@@ -114,8 +114,10 @@ static class PlayoutCommands
         var judgeFile = options.GetValueOrDefault("judge");
         var judge = judgeFile is null ? null : PolicyModel.Load(File.Exists(judgeFile) || !Path.IsPathRooted(judgeFile) ? judgeFile : Path.Combine("evals", Path.GetFileName(judgeFile)));
         var elsewhere = options.GetValueOrDefault("carried", "other") switch { "other" => true, "same" => false, var other => throw new ArgumentException($"carried={other}? It is other or same.") };
+        // (What the simple bot gives up for a cost, as recordings from before it went by what it pays for were played: off with carried=same, which goes on with those.)
+        var spared = Number("spared", elsewhere ? 1 : 0) != 0;
         var wantsLeaves = options.GetValueOrDefault("leaves", "") is not ("" or "0");
-        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(whole ? "" : ",short")}{(whole && horizon == 1 ? "" : $",horizon={horizon}")}{(judge is null ? "" : $",judge={Path.GetFileName(judgeFile)}")},carried{(elsewhere ? "=other" : "")}";
+        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(whole ? "" : ",short")}{(whole && horizon == 1 ? "" : $",horizon={horizon}")}{(judge is null ? "" : $",judge={Path.GetFileName(judgeFile)}")},carried{(elsewhere ? "=other" : "")}{(spared ? ",spared" : "")}";
         var lists = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList();
         var model = new DeckModel(lists);
         var decks = ArenaCommands.DeckPairs(rulesPath, format, true, seed, games);
@@ -124,7 +126,7 @@ static class PlayoutCommands
         {
             var own = seed + g;
             var studied = new List<StudiedChoice>();
-            Student Make(int s) => new(new HeuristicAgent(s), new SearchAgent(new HeuristicAgent(s), new SearchOptions(Seed: s, Parallelism: 1, RolloutPolicy: r => new HeuristicAgent(r), HoldTricks: true, HoldInstants: true, Decks: model)),
+            Student Make(int s) => new(new HeuristicAgent(s, spared: spared), new SearchAgent(new HeuristicAgent(s, spared: spared), new SearchOptions(Seed: s, Parallelism: 1, RolloutPolicy: r => new HeuristicAgent(r, spared: spared), HoldTricks: true, HoldInstants: true, Decks: model)),
                 new Random(s ^ 0x3c6ef372), study, horizon, whole, elsewhere, judge, share, combat, random, studied);
             Student[] players = [Make(own), Make(own + 500_000_000)];
             var clock = Stopwatch.StartNew();
