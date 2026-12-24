@@ -46,6 +46,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Exiled">The evaluation counts a card exiled that its player may still play as a card (<see cref="Standing.Playable"/>).</param>
 /// <param name="Reveals">Turning up a creature that is fighting isn't given up for the fallback's pass within a margin.</param>
 /// <param name="Hidden">The evaluation counts a face-down creature for some of what it can be turned up to (<see cref="Standing.Hidden"/>).</param>
+/// <param name="Doubled">Nor into two blockers that together kill it and lose at most one worth less (<see cref="CombatPlans.OfferedToTwo"/>), as with <paramref name="Trades"/>.</param>
 /// <param name="Partial">With four attackers or more, attacks by some of them are plans too.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
@@ -91,7 +92,8 @@ public sealed record SearchOptions(
     bool Exiled = true,
     bool Reveals = true,
     bool Partial = true,
-    bool Hidden = true);
+    bool Hidden = true,
+    bool Doubled = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -325,8 +327,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         }
         // Trades: a creature is attacked with into a blocker worth less that kills it, theirs to take or leave, only when that's clearly
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
-        if (_options.Trades && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
-            && sent.Where(x => CombatPlans.OfferedForLess(state, action.Player, x)).ToList() is { Count: > 0 } offered
+        if ((_options.Trades || _options.Doubled) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
+            && sent.Where(x => _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
             && _means.Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - TradeMargin * scale)
             best = safer;

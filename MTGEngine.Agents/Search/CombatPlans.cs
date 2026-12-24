@@ -155,6 +155,25 @@ public static class CombatPlans
     }
 
     /// <summary>
+    /// Whether two untapped blockers that can't kill the attacker alone kill it together and lose at most one of them, worth less
+    /// (Savior of the Small, a 3/4, attacked into a 3/3 defender and a 2/2 and died for the defender). The rollouts' opponent
+    /// never blocks with two, so there it had come home every time.
+    /// </summary>
+    public static bool OfferedToTwo(GameState state, PlayerId me, ObjectId attacker)
+    {
+        if (state.Object(attacker) is not { } obj || Characteristics.Of(state, obj) is not { IsCreature: true } traits || Unblockable(traits) || Game.FewestBlockers(state, obj) > 2
+            || traits.HasKeyword("Indestructible") || traits.HasKeyword("Deathtouch") || First(traits))
+            return false;
+        var blockers = state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(b => b.Traits.IsCreature && MayBlock(state, b.Object, b.Traits) && CanBlock(state, b, (obj, traits)) && !Keywords.ProtectedFrom(state, obj, traits, b.Object))
+            .Select(b => (Damage: (long)BlockDamage(b.Traits), Worth: b.Traits.Toughness - b.Object.Damage <= traits.Power && !b.Traits.HasKeyword("Indestructible") ? EvaluationTerms.CreatureValue(b.Object, b.Traits) : 0,
+                Toughness: b.Traits.Toughness - b.Object.Damage)).ToList();
+        var (worth, toughness) = (EvaluationTerms.CreatureValue(obj, traits), traits.Toughness - obj.Damage);
+        return blockers.Where((a, i) => blockers.Skip(i + 1).Any(b => a.Damage + b.Damage >= toughness && a.Damage < toughness && b.Damage < toughness
+            && a.Toughness + b.Toughness > traits.Power && Math.Max(a.Worth, b.Worth) < worth - 0.05)).Any();
+    }
+
+    /// <summary>
     /// Attacks by some of four creatures or more, too many to try each subset: those no lesser blocker kills, all but the two best
     /// at blocking, the strongest half, and the strongest alone. (Five attackers against three blockers: all of them or none was
     /// the choice, and none it was, turn after turn.)

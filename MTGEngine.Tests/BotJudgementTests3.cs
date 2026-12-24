@@ -254,4 +254,27 @@ public sealed class BotJudgementTests3
             return Aimed(game, start).Contains("Hill Giant");
         }));
     }
+
+    // Savior of the Small, a 3/4, attacked into two creatures that together kill it (.685 against .657 for staying home) and was double-blocked.
+    [Fact]
+    public void A_creature_isnt_sent_into_two_blockers_that_kill_it()
+    {
+        int Attacked(bool doubled) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Doubled = doubled }), new HeuristicAgent(seed), "Forest", 3, ("Savior of the Small", P0, Zone.Battlefield), ("Wall of Stone", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0);
+        });
+        var (with, without) = (Attacked(true), Attacked(false));
+        Assert.True(with < without, $"{with} against {without}");
+        bool Offered(string attacker, params string[] blockers)
+        {
+            var game = Board(null, null, "Forest", 3, [(attacker, P0, Zone.Battlefield), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            return CombatPlans.OfferedToTwo(game.State, P0, The(game, attacker));
+        }
+        Assert.True(Offered("Hill Giant", "Grizzly Bears", "Grizzly Bears"));
+        Assert.False(Offered("Hill Giant", "Grizzly Bears"));
+        Assert.False(Offered("Craw Wurm", "Grizzly Bears", "Raging Goblin"));
+    }
 }
