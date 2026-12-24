@@ -228,7 +228,8 @@ public sealed record CardDefinition(
             // "Create a lord of the pit token. (it's a {4}{b}{b}{b} 7/7 demon creature …)": most tokens have none.
             spec.ManaCost is null ? ManaCost.Free : ManaCost.Parse(spec.ManaCost),
             // "Create Marit Lage, a legendary 20/20 black avatar creature token."
-            spec.Legendary ? ["Legendary"] : ImmutableHashSet<string>.Empty,
+            // ("Eight colorless snow artifact tokens named replicated ring.")
+            [.. spec.Legendary ? ["Legendary"] : Array.Empty<string>(), .. spec.Snow ? ["Snow"] : Array.Empty<string>()],
             types.Count == 0 && spec.Predefined is not null ? PredefinedTypes(spec.Predefined) : types,
             subtypes.Count == 0 && spec.Predefined is not null ? PredefinedSubtypes(spec.Predefined) : subtypes,
             Stat(spec.Power),
