@@ -101,7 +101,9 @@ All music keeps to one beat (`src/sound/clock.ts`), whose tempo glides when the 
 
 **Gaits** (`src/gaits.ts`): each color's tune, and the towns', has a pattern of steps, written as text, a sixteenth to a letter, and a manner of walking. The plains march to what a snare drum would play, the islands roll, the swamp shuffles with one leg dragging, the mountains skip, the forest prances. No-man's land and dungeons have none of their own, nor has anyone going slowly: that is a plain step to the beat. By night the light strokes are left out. A pattern has one, two, four or eight bars so as to come round with the sections of its tune, which a test sees to. How a gait looks is in `carry` in `feet.ts` and the pictures of the legs in `characters.ts`; what it adds to the sound of the ground is in `TREADS` in `effects.ts`, and is meant to be a hint and no more.
 
-In water it is the same two sounds everywhere, left and right: blorp, shlup, and a rest.
+Each has a flourish of its own as well, once or twice in eight bars, where its tune takes a breath: a `*` in the pattern marks the height of it, and it lasts from the step before to the step after. The forest's is a click of the heels on the beat after the last note; the plains have a high kick and a salute, the islands a twirl, the swamp a scurry on tiptoe with a look behind, the mountains a leap with everything flung out, and the towns a hop with the heels up. What is heard of one is in `FLOURISHES`. The movement is in the arms and legs, which are pictures (`legs.ts`); the body is tipped very little, as tipping the whole sprite looks cheap, and a test holds it to that.
+
+In water it is the same everywhere: left and right, low and high, one to a beat and quite even, however the tune swings.
 
 **A jump** goes as high as ever, but lasts up to a quarter longer or an eighth shorter so as to land on the beat, or on a half or a quarter of it (`fit` in `feet.ts`). One made a hair before the beat is heard on it. When there is something to clear it is never made shorter.
 

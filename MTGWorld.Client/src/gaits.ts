@@ -7,21 +7,27 @@ export type Gait = 'plain' | 'stroll' | 'march' | 'sway' | 'shamble' | 'skip' | 
 
 /**
  * A bar to a line, a sixteenth to a letter: X a firm step, x a step, . a light one that is left out by night, + a hop on
- * the foot that came down last, - nothing. There are one, two, four or eight bars, so that they come round with the tune.
+ * the foot that came down last, - nothing. A * is no step but the height of the gait's own flourish, which lasts from the
+ * step before it to the step after: it belongs where the tune takes a breath. There are one, two, four or eight bars, so
+ * that they come round with the tune.
  */
 export interface Walk { gait: Gait; bars: string[] }
 
 export const WALKS: Partial<Record<TrackName, Walk>> = {
-  wander: { gait: 'stroll', bars: ['X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-xxX-x-'] },
-  // What a snare drum would play.
+  // Heels up behind, in the rest at the end.
+  wander: { gait: 'stroll', bars: ['X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-xxX-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-xxX-x-', 'X-x-X-x-X-x-*-x-'] },
+  // What a snare drum would play; and twice a high kick, with a salute.
   parade: {
     gait: 'march',
-    bars: ['X-x-x-x-X-xxx-x-', 'X.x-x-X.x-x-X.x-', 'X-x-x-x-X-xxx-x-', 'X-x-X-x-X.x.X-x-', 'X-x-x-x-X-xxx-x-', 'X.x-x-X.x-x-X.x-', 'X-x.X-x.X-x.X-x.', 'X.x.x-x-X---X---'],
+    bars: ['X-x-x-x-X-xxx-x-', 'X.x-x-X.x-x-X.x-', 'X-x-x-x-X-xxx-x-', 'X-x-X.x.X-x-*-x-', 'X-x-x-x-X-xxx-x-', 'X.x-x-X.x-x-X.x-', 'X-x.X-x.X-x.X-x.', 'X.x.x-x-X-x-*-x-'],
   },
-  tide: { gait: 'sway', bars: ['X---x---x-x-', 'X---x---x---', 'X---x-x-x---', 'X-----x-x-x-'] },
-  // The firm foot, and the one that is dragged after it.
-  tiptoe: { gait: 'shamble', bars: ['X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-xx', 'X-x-X-x-X---X-x-', 'X-x-X-.xX-x-X-x-'] },
-  jig: { gait: 'skip', bars: ['X--+X--+X--+X--+', 'X--+X--+X-x-X-x-', 'X--+X--+X--+X--+', 'X-x-X--+X-x-X---'] },
-  glade: { gait: 'prance', bars: ['X---x-x-X---x-x-', 'X-x-X-x-X---x-x-', 'X---x-x-X---x-x-', 'X-x-X-x-X-xxX---'] },
+  // A twirl on the held note, which is over the bar.
+  tide: { gait: 'sway', bars: ['X---x---x-x-', 'X---x---x---', 'X---x-x-x---', 'X-----x-x-x-', 'X---x---x-x-', 'X---x-x-x---', 'X---x---x---', '*---x-x-x---'] },
+  // The firm foot, and the one that is dragged after it; and where the tune stops to listen, a scurry on tiptoe with a look behind.
+  tiptoe: { gait: 'shamble', bars: ['X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-xx', 'X-x-X-x-X---X-x-', 'X-x-X-.xX-x-X-x-', 'X-x-X-x-X-x-X-x-', 'X-x-X-x-X-x-X-xx', 'X-x-X-x-X---X-x-', 'X---*-x-X-x-X-x-'] },
+  // A leap with everything flung out.
+  jig: { gait: 'skip', bars: ['X--+X--+X--+X--+', 'X--+X--+X-x-X-x-', 'X--+X--+X--+X--+', 'X-x-X--+X-x-X---', 'X--+X--+X--+X--+', 'X--+X--+X-x-X-x-', 'X--+X--+X--+X--+', 'X--+X--+X---*-x-'] },
+  // Up, and the heels come together on the beat after the last note.
+  glade: { gait: 'prance', bars: ['X---x-x-X---x-x-', 'X-x-X-x-X---x-x-', 'X---x-x-X---x-x-', 'X-x-X-x-X-xxX---', 'X---x-x-X---x-x-', 'X-x-X-x-X---x-x-', 'X---x-x-X---x-x-', 'X-x-X-x-X-x-*-x-'] },
   // No-man's land has no way of walking of its own.
 }

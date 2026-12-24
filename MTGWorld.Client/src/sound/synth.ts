@@ -60,6 +60,30 @@ export class Synth {
     s.start(t, Math.random()); s.stop(t + long + 0.02)
   }
 
+  /** A voice with nothing to say but a vowel: a buzz of a certain pitch, heard through a throat and a mouth, which are bands it passes through, each from one pitch to another, so narrow and so loud. */
+  voice({ from, to, long, vol, at = 0, bands }: { from: number; to: number; long: number; vol: number; at?: number; bands: [from: number, to: number, q: number, loud: number][] }, t0 = this.now) {
+    const t = t0 + at, o = this.ctx.createOscillator(), g = this.ctx.createGain()
+    o.type = 'sawtooth'
+    o.frequency.setValueAtTime(from, t)
+    o.frequency.exponentialRampToValueAtTime(to, t + long)
+    // It is held, unlike a thing that is struck, and then shut off.
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(vol, t + 0.012)
+    g.gain.setValueAtTime(vol, t + long * 0.45)
+    g.gain.linearRampToValueAtTime(0, t + long)
+    g.connect(this.out)
+    for (const [a, b, q, loud] of bands) {
+      const f = this.ctx.createBiquadFilter(), l = this.ctx.createGain()
+      f.type = 'bandpass'
+      f.Q.value = q
+      f.frequency.setValueAtTime(a, t)
+      f.frequency.exponentialRampToValueAtTime(b, t + long)
+      l.gain.value = loud
+      o.connect(f).connect(l).connect(g)
+    }
+    o.start(t); o.stop(t + long + 0.02)
+  }
+
   /** A little bell: a clear note with a bright one over it that is gone at once. */
   bell(f: number, long: number, vol: number, at = 0, t0 = this.now) {
     this.tone({ from: f, long, vol, at }, t0)

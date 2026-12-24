@@ -147,7 +147,7 @@ export class Diorama {
   private readonly arm: THREE.Mesh
   private readonly arms = new Map<string, THREE.Material>()
   /** The hero's legs, and how the hero stands, as last drawn. */
-  private gait: Pose = { legs: 0, up: 0, tilt: 0, lean: 0, aside: 0 }
+  private gait: Pose = { legs: 0, up: 0, tilt: 0, lean: 0, aside: 0, spin: 0 }
   /** Lamps along the streets, of which the nearest few cast light after dark. */
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffb866, 0, 9, 1.4))
   private readonly card: THREE.BufferGeometry
@@ -475,7 +475,7 @@ export class Diorama {
       // It holds a direction until well past the edge of it, or walking along an edge would flicker.
       const at = a.facing / (Math.PI / 4), off = f.dir < 0 ? 9 : Math.abs(((((at - f.dir) % 8) + 12) % 8) - 4)
       if (off > 0.62) f.dir = ((Math.round(at) % 8) + 8) % 8
-      ;({ view, left } = TURN[f.dir])
+      ;({ view, left } = TURN[(f.dir + this.gait.spin) % 8])
     }
     const step = this.poise(a, f, trick) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
     // The best loot shines through whoever carries it.
@@ -606,7 +606,7 @@ export class Diorama {
     // Thrown back off a rock, head first, and then swaying where it sits.
     if (hero && this.oof !== null) {
       const away = Math.abs(Math.cos(o.facing)) > 0.3 ? Math.sign(Math.cos(o.facing)) : 0.4, sat = this.oof - 0.4
-      f.body.rotation.z = away * (o.z > 0.05 ? Math.min(0.55, this.oof * 3.2) : sat < 0.5 ? 0.16 * Math.exp(-Math.max(0, sat) * 3) + Math.sin(this.clock * 9) * 0.05 : 0)
+      f.body.rotation.z = away * (o.z > 0.05 ? Math.min(0.32, this.oof * 2) : sat < 0.5 ? Math.sin(this.clock * 9) * 0.035 : 0)
     }
     // Head over heels.
     if (hero && this.tumble > 0) { f.body.rotation.z = -this.tumble * Math.PI * 4; f.body.position.y += 0.5 }

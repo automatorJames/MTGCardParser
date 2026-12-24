@@ -1,4 +1,5 @@
-import { BOUND, DRAG, KNEE } from './art/legs.ts'
+import { CLICK, SPLIT, TUCK } from './art/characters.ts'
+import { BOUND, DRAG, GLIDE, KICK, KNEE, SLUMP, STAR, TIPTOE, TWIRL } from './art/legs.ts'
 import type { Gait, Walk } from './gaits.ts'
 import { WALK } from './world/sim.ts'
 
@@ -6,14 +7,14 @@ import { WALK } from './world/sim.ts'
 // Left to themselves they go by the ground covered. Given music they fall on its beat, in the pattern that goes with the
 // tune (gaits.ts), and it is the length of the stride that gives: how fast the player moves is no business of theirs.
 
-/** How much ground a step covers when there is no beat; and in water the first of a pair, and the second. */
-const STRIDE = 0.8, STROKES = [0.6, 1.8] as const
+/** How much ground a step covers when there is no beat, and in water. */
+const STRIDE = 0.8, STROKE = 1.1
 /** How many steps a second suit a full walk to a beat; the beat is halved or doubled to come near it. */
 const LIVELY = 3.5
 /** How soon a step is spoken for, so that it can be heard at the very moment and not a frame late. */
 const AHEAD = 0.035
-/** No two steps come closer than this, in seconds; nor in water the second of a pair to the first, or the next pair to the last. */
-const APART = 0.085, PAIR = 0.18, REST = 0.33
+/** No two steps come closer than this, in seconds, nor any two in water. */
+const APART = 0.085, SLOW = 0.3
 
 /** Where the music is. Everything is counted in half beats from the start of a section, each as long as the swing makes it, so that a whole number is on a beat or on the and of one. */
 export interface Pulse {
@@ -29,8 +30,8 @@ export interface Pulse {
 }
 /** A step to be heard: in how many seconds, how firm it is (0 to 2), which foot, and in what manner of walking. */
 export interface Footfall { wait: number; force: 0 | 1 | 2; left: boolean; gait: Gait }
-/** The body as it is drawn: which picture of the legs, how far off the ground, how far it leans to the left and how far forward, and how far it is to one side. */
-export interface Pose { legs: number; up: number; tilt: number; lean: number; aside: number }
+/** The body as it is drawn: which picture of it, how far off the ground, how far it leans to the left and how far forward, how far it is to one side, and how many eighths of a turn it has spun. */
+export interface Pose { legs: number; up: number; tilt: number; lean: number; aside: number; spin: number }
 
 interface Stroke { wait: number; force: 0 | 1 | 2; same: boolean; left?: boolean }
 
@@ -38,8 +39,10 @@ export class Feet {
   /** Whether a foot came down just now, and what is to be heard of the next one. */
   fell = false
   heard: Footfall | null = null
+  /** In how many seconds a flourish is at its height, when that is to be heard. */
+  flourish: number | null = null
   gait: Gait = 'plain'
-  readonly pose: Pose = { legs: 0, up: 0, tilt: 0, lean: 0, aside: 0 }
+  readonly pose: Pose = { legs: 0, up: 0, tilt: 0, lean: 0, aside: 0, spin: 0 }
   private clock = 0
   private walking = false
   private flew = false
@@ -47,6 +50,8 @@ export class Feet {
   private told = 0
   private toldLeft = false
   private due: { at: number; left: boolean; firm: boolean; same: boolean } | null = null
+  /** The flourish under way or about to be: when it is at its height. */
+  private star: { at: number; heard: boolean } | null = null
   /** Of the step last taken. */
   private was = 0
   private left = false
@@ -58,11 +63,11 @@ export class Feet {
   step(dt: number, speed: number, grounded: boolean, wet: boolean, pulse: Pulse | null) {
     this.clock += dt
     this.fell = false
-    this.heard = null
+    this.heard = this.flourish = null
     if (!grounded || speed < 0.25) {
       this.walking = false
       this.flew = !grounded
-      this.due = null
+      this.due = this.star = null
       this.settle(dt)
       return
     }
@@ -71,6 +76,7 @@ export class Feet {
     const gait: Gait = wet ? 'wade' : pulse?.walk && this.brisk ? pulse.walk.gait : 'plain'
     // In water it is always the left foot that begins.
     if ((gait === 'wade') !== (this.gait === 'wade')) { this.toldLeft = false; this.due = null }
+    if (gait !== this.gait) this.star = null
     this.gait = gait
     if (!this.walking) {
       // The first foot goes down at once, whatever the beat is doing. One come down from a jump has been heard already.
@@ -98,6 +104,7 @@ export class Feet {
         this.heard ??= { wait: Math.max(0, s.wait), force: gait === 'wade' ? 1 : s.force, left, gait }
       }
     }
+    if (this.star && !this.star.heard && this.star.at - this.clock < AHEAD) { this.star.heard = true; this.flourish = Math.max(0, this.star.at - this.clock) }
     this.carry(dt, next, pulse)
   }
 
@@ -106,11 +113,12 @@ export class Feet {
     this.was = at
     this.left = left
     this.firm = firm
+    this.star = null
   }
 
   /** The next step by the ground covered. */
   private byGround(speed: number): Stroke {
-    const far = this.gait === 'wade' ? STROKES[this.toldLeft ? 0 : 1] : STRIDE
+    const far = this.gait === 'wade' ? STROKE : STRIDE
     return { wait: Math.max(0, far - this.gone) / speed, force: this.toldLeft ? 1 : 2, same: false }
   }
 
@@ -118,11 +126,9 @@ export class Feet {
   private toMusic(p: Pulse): Stroke {
     const soonest = Math.max(-0.05, this.told + APART - this.clock)
     if (this.gait === 'wade') {
-      // A pair and a rest: two beats in all, or one where they are slow.
-      const long = p.rate > 80 / 30 ? 4 : 2, left = !this.toldLeft
-      // The second comes a quarter of the way through.
-      const by = left ? long : long / 4, after = Math.max(-0.05, this.told + (left ? REST : PAIR) - this.clock)
-      for (let q = Math.floor(p.at / by) * by; ; q += by) if (p.until(q) > after) return { wait: p.until(q), force: 1, same: false, left }
+      // One to a beat, which is even however the tune swings; or two where the beat is very slow, as no such tune does.
+      const by = p.rate < 72 / 30 ? 1 : 2, after = Math.max(-0.05, this.told + SLOW - this.clock)
+      for (let q = Math.floor(p.at / by) * by; ; q += by) if (p.until(q) > after) return { wait: p.until(q), force: 1, same: false }
     }
     if (this.gait !== 'plain' && p.walk) {
       const { bars } = p.walk, bar = p.meter * 4
@@ -130,6 +136,7 @@ export class Feet {
         const at = ((i % (bar * bars.length)) + bar * bars.length) % (bar * bars.length), c = bars[Math.floor(at / bar)][at % bar]
         if (c === '-' || (c === '.' && p.dark)) continue
         const wait = p.until(i / 2)
+        if (c === '*') { if (wait > 0 && this.clock + wait > this.was + 0.1) this.star ??= { at: this.clock + wait, heard: false }; continue }
         if (wait > soonest) return { wait, force: c === 'X' ? 2 : c === 'x' ? 1 : 0, same: c === '+' }
       }
     }
@@ -146,27 +153,42 @@ export class Feet {
   /** Carries the body from the last step to the next, each gait in its own way. */
   private carry(dt: number, next: { at: number; left: boolean; same: boolean }, pulse: Pulse | null) {
     const long = Math.max(0.05, next.at - this.was), u = Math.max(0, Math.min(1, (this.clock - this.was) / long)), arc = Math.sin(u * Math.PI), side = this.left ? 1 : -1, lead = next.left ? 0 : 1
-    const stride = this.left ? 1 : 3
-    let legs = u < 0.55 ? stride : 0, up = 0, tilt = 0, lean = 0, aside = 0
-    switch (this.gait) {
-      case 'stroll': up = 0.045 * arc; tilt = 0.035 * side; break
+    const stride = this.left ? 1 : 3, p = this.pose, ease = 1 - Math.exp(-16 * dt)
+    let legs = u < 0.55 ? stride : 0, up = 0, tilt = 0, lean = 0, aside = 0, spin = 0
+    // What is to be seen of a gait is in the arms and legs. The body itself is tipped only a very little.
+    if (this.star) {
+      // Half of it is before the height of it, and half after, however long either lasts.
+      const { at } = this.star, now = this.clock, w = now < at ? (0.5 * (now - this.was)) / Math.max(0.05, at - this.was) : 0.5 + (0.5 * (now - at)) / Math.max(0.05, next.at - at), high = Math.sin(Math.max(0, Math.min(1, w)) * Math.PI)
+      switch (this.gait) {
+        // The heels meet on the beat itself.
+        case 'prance': legs = w < 0.12 ? stride : w >= 0.5 && w < 0.82 ? CLICK : SPLIT; up = 0.44 * high; break
+        case 'stroll': legs = w < 0.15 || w > 0.9 ? stride : TUCK; up = 0.32 * high; break
+        case 'skip': legs = w < 0.12 ? stride : w < 0.28 || w > 0.8 ? SPLIT : STAR; up = 0.5 * high; break
+        case 'march': legs = w < 0.2 || w > 0.88 ? KNEE[lead] : KICK; up = 0.03 * high; break
+        case 'sway': legs = w < 0.1 || w > 0.93 ? 0 : TWIRL; up = 0.1 * high; spin = Math.round(8 * Math.max(0, Math.min(1, (w - 0.08) / 0.84))) % 8; break
+        // Little quick steps, too light to be heard.
+        case 'shamble': legs = TIPTOE[Math.floor(now * 11) % 2]; up = 0.03; break
+      }
+    } else switch (this.gait) {
+      case 'stroll': up = 0.045 * arc; tilt = 0.012 * side; break
       // Knees up, back straight.
-      case 'march': legs = u < 0.3 ? stride : KNEE[lead]; up = 0.035 * arc; tilt = 0.015 * side; break
-      // Up and down and from side to side, as on a deck: one roll to two bars.
+      case 'march': legs = u < 0.3 ? stride : KNEE[lead]; up = 0.035 * arc; break
+      // Up and down as on a deck, with an arm out to one side and then the other: one roll to two bars.
       case 'sway': {
         const roll = pulse ? Math.sin((pulse.at / (pulse.meter * 4)) * Math.PI * 2) : side
-        legs = u < 0.7 ? stride : 0; up = 0.1 * arc * Math.min(1, long / 0.4); tilt = 0.13 * roll; aside = -0.1 * roll
+        legs = u < 0.75 ? GLIDE[this.left ? 0 : 1] : 0; up = 0.1 * arc * Math.min(1, long / 0.4); tilt = 0.035 * roll; aside = -0.06 * roll
         break
       }
       // Down on the good leg, and the other hauled after it.
-      case 'shamble': legs = this.firm ? (u < 0.35 ? stride : DRAG) : stride; up = this.firm ? 0 : 0.07 * arc; tilt = this.firm ? 0.05 : -0.05; lean = this.firm ? 0.2 : -0.02; break
-      case 'skip': legs = u < 0.15 ? stride : next.same ? KNEE[this.left ? 1 : 0] : long > 0.18 ? BOUND[lead] : stride; up = Math.min(0.26, long * 0.8) * arc; tilt = 0.09 * side; break
-      case 'prance': legs = u < 0.12 ? 0 : long > 0.4 ? KNEE[lead] : BOUND[lead]; up = Math.min(0.2, long * 0.6) * arc; tilt = 0.06 * side; break
-      case 'wade': up = this.left ? 0 : 0.05 * arc; tilt = 0.08 * side; break
+      case 'shamble': legs = this.firm ? (u < 0.4 ? SLUMP : DRAG) : stride; up = this.firm ? 0 : 0.05 * arc; lean = this.firm ? 0.05 : 0; break
+      case 'skip': legs = u < 0.15 ? stride : next.same ? KNEE[this.left ? 1 : 0] : long > 0.18 ? BOUND[lead] : stride; up = Math.min(0.26, long * 0.8) * arc; tilt = 0.025 * side; break
+      case 'prance': legs = u < 0.12 ? 0 : long > 0.4 ? KNEE[lead] : BOUND[lead]; up = Math.min(0.2, long * 0.6) * arc; tilt = 0.015 * side; break
+      // The arms are held out of the water, one and then the other.
+      case 'wade': legs = u < 0.7 ? GLIDE[this.left ? 0 : 1] : 0; up = 0.03 * arc; tilt = 0.015 * side; break
     }
-    const p = this.pose, ease = 1 - Math.exp(-16 * dt)
     p.legs = legs
     p.up = up
+    p.spin = spin
     p.tilt += (tilt - p.tilt) * ease
     p.lean += (lean - p.lean) * ease
     p.aside += (aside - p.aside) * ease
@@ -175,7 +197,7 @@ export class Feet {
   /** Standing still, or in the air, it straightens up. */
   private settle(dt: number) {
     const p = this.pose, left = Math.exp(-18 * dt)
-    p.legs = 0
+    p.legs = p.spin = 0
     p.up *= left; p.tilt *= left; p.lean *= left; p.aside *= left
   }
 }

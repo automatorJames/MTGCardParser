@@ -55,7 +55,7 @@ test('the first step falls at once and every other one where the pattern has it,
 test('a pattern comes round with the sections of its tune, and is written right', () => {
   for (const [name, w] of Object.entries(WALKS)) {
     const t = (TRACKS as Record<string, Track>)[name]
-    for (const b of w.bars) { assert.equal(b.length, t.meter * 4, `${name}: ${b}`); assert.match(b, /^X[-Xx.+]*$/) }
+    for (const b of w.bars) { assert.equal(b.length, t.meter * 4, `${name}: ${b}`); assert.match(b, /^[X*][-Xx.+*]*$/) }
     for (const v of [t, t.night]) for (const f of v.form) assert.equal(v.parts[f.part].bars % w.bars.length, 0, name)
     assert.ok(beatsOf(t, t.meter) > 0)
   }
@@ -70,17 +70,34 @@ test('the skipper hops twice on each foot, and the shambler always comes down ha
   assert.ok(walk('jig', WALK, 60).highest > 0.15)
 })
 
-test('in water it is always the left and then the right, in pairs, whatever the tune, or with none', () => {
-  for (const name of [...ALL.map(([n]) => n), null]) for (const dark of [false, true]) {
-    const { heard } = walk(name, WALK / 2, 60, { wet: true, dark })
-    assert.ok(heard.length > 14, `${name}: ${heard.length}`)
-    heard.forEach((h, i) => {
-      assert.equal(h.gait, 'wade')
-      assert.equal(h.left, i % 2 === 0, `${name}: out of turn`)
-      if (i > 2 && h.left) assert.ok(h.at - heard[i - 1].at > (heard[i - 1].at - heard[i - 2].at) * 1.3, `${name}: no pairs to be heard`)
-    })
+test('in water it is always the left and then the right, slow and quite even, whatever the tune or with none', () => {
+  for (const name of [...ALL.map(([n]) => n), null]) for (const dark of [false, true]) for (const from of [0.1, 0.37, 0.8]) {
+    const { heard } = walk(name, WALK / 2, 60, { wet: true, dark, from }), apart = heard.slice(2).map((h, i) => h.at - heard[i + 1].at)
+    heard.forEach((h, i) => { assert.equal(h.gait, 'wade'); assert.equal(h.left, i % 2 === 0, `${name}: out of turn`) })
+    assert.ok(Math.max(...apart) - Math.min(...apart) < 0.04, `${name}: from ${Math.min(...apart)} to ${Math.max(...apart)} s`)
+    assert.ok(apart[0] > 0.4 && apart[0] < 0.85, `${name}: ${apart[0]} s`)
     assert.equal(new Set(heard.slice(1).map(h => h.force)).size, 1)
   }
+})
+
+test('each gait has a flourish, at its height just where it is written, between two steps', () => {
+  for (const [name, w] of Object.entries(WALKS)) for (const dark of [false, true]) for (const fps of [30, 144]) {
+    const feet = new Feet(), dt = 1 / fps, bar = w.bars[0].length, seen: number[] = [], legs = new Set<number>(), plain = new Set<number>()
+    for (let t = 0.2; t < 50; t += dt) {
+      const p = pulse(name, t, dark)
+      feet.step(dt, WALK, true, false, p)
+      const six = Math.floor(p.at * 2), here = w.bars[Math.floor(six / bar) % w.bars.length][six % bar]
+      ;(here === '*' ? legs : plain).add(feet.pose.legs)
+      if (feet.flourish !== null) { assert.equal(feet.heard, null); seen.push(pulse(name, t + feet.flourish, dark).at * 2) }
+      assert.ok(Math.abs(feet.pose.tilt) + Math.abs(feet.pose.lean) < 0.08, 'the arms and legs do the talking')
+    }
+    assert.ok(seen.length >= 1, `${name}: ${seen.length}`)
+    for (const s of seen) { assert.ok(Math.abs(s - Math.round(s)) < 1e-6); assert.equal(w.bars[Math.floor(Math.round(s) / bar) % w.bars.length][Math.round(s) % bar], '*') }
+    assert.ok(w.bars.filter(b => b.includes('*')).length <= 2, 'or it is no longer special')
+    assert.ok(legs.size > 0)
+  }
+  const flats = new Feet()
+  for (let t = 0.2; t < 40; t += 1 / 60) { flats.step(1 / 60, WALK, true, false, pulse('flats', t)); assert.equal(flats.flourish, null) }
 })
 
 test('going slowly it is a plain walk; with no beat the ground covered settles it', () => {

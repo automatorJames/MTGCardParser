@@ -10,9 +10,9 @@ export const EFFECTS = {
   road: s => { s.hiss({ from: any(1700, 2300), q: 1.5, long: 0.04, vol: 0.07 }); s.tone({ from: any(150, 180), to: 90, long: 0.05, vol: 0.09 }) },
   boards: s => { s.tone({ from: any(190, 230), to: 120, long: 0.08, vol: 0.16 }); s.hiss({ from: 700, q: 2, long: 0.04, vol: 0.05 }) },
   stone: s => { s.tone({ from: any(420, 520), to: 260, long: 0.05, vol: 0.07 }); s.hiss({ from: 2600, q: 2, long: 0.035, vol: 0.06 }) },
-  // The left foot in water, and the right: always the same two.
-  blorp: s => { s.tone({ from: 165, to: 430, long: 0.13, vol: 0.2, attack: 0.012 }); s.hiss({ from: 480, to: 850, q: 1.4, long: 0.1, vol: 0.16, attack: 0.02 }) },
-  shlup: s => { s.hiss({ from: 650, to: 2100, q: 2.2, long: 0.14, vol: 0.42, attack: 0.045 }); s.tone({ from: 520, to: 230, long: 0.08, vol: 0.13, at: 0.06 }) },
+  // The left foot in water, low, and the right, high: always the same two, and as loud as each other.
+  blorp: s => { s.tone({ from: 125, to: 270, long: 0.14, vol: 0.2, attack: 0.012 }); s.hiss({ from: 420, to: 700, q: 1.4, long: 0.11, vol: 0.2, attack: 0.025 }) },
+  shlup: s => { s.tone({ from: 290, to: 610, long: 0.12, vol: 0.13, attack: 0.012 }); s.hiss({ from: 900, to: 1700, q: 1.6, long: 0.11, vol: 0.26, attack: 0.025 }) },
   jump: s => s.tone({ from: 300, to: 720, long: 0.17, vol: 0.17, attack: 0.01 }),
   land: s => { s.tone({ from: 170, to: 70, long: 0.1, vol: 0.22 }); s.hiss({ from: 700, q: 0.7, long: 0.07, vol: 0.07 }) },
   swing: s => s.hiss({ from: 900, to: 3600, q: 1.8, long: 0.17, vol: 0.2, attack: 0.04 }),
@@ -62,7 +62,12 @@ export const EFFECTS = {
   // Over it, and the heels come together.
   clear: s => { s.bell(note(7), 0.32, 0.055); s.bell(note(12), 0.42, 0.065, 0.055) },
   // Into a rock, and what one says to that.
-  oof: s => { s.tone({ from: 230, to: 85, long: 0.13, vol: 0.34 }); s.hiss({ from: 900, q: 0.8, long: 0.06, vol: 0.16 }); s.tone({ type: 'triangle', from: 400, to: 215, long: 0.17, vol: 0.2, at: 0.05, attack: 0.012 }) },
+  oof: s => {
+    s.tone({ from: 190, to: 75, long: 0.09, vol: 0.2 })
+    // "Oo", the breath knocked out of it, and the lips closing on an "f".
+    s.voice({ from: 245, to: 128, long: 0.21, vol: 0.62, at: 0.02, bands: [[470, 310, 5, 1], [980, 720, 7, 0.55], [2500, 2300, 9, 0.1]] })
+    s.hiss({ from: 5200, to: 3600, q: 0.7, long: 0.12, vol: 0.075, at: 0.19, attack: 0.035 })
+  },
   // Oh, forget it.
   quit: s => { s.tone({ type: 'triangle', from: note(2), to: note(1), long: 0.1, vol: 0.13 }); s.tone({ type: 'triangle', from: note(-2), to: note(-7), long: 0.26, vol: 0.14, at: 0.11 }) },
   tame: s => [0, 4, 7, 9, 12].forEach((n, i) => s.bell(note(n - 5), 1.1, 0.12, i * 0.12)),
@@ -98,4 +103,18 @@ export const TREADS: Partial<Record<Gait, (s: Synth, firm: boolean, left: boolea
   // Clogs.
   skip: (s, firm, left) => s.tone({ from: left ? 540 : 640, to: left ? 400 : 480, long: 0.045, vol: firm ? 0.055 : 0.042 }),
   prance: (s, _, left) => { s.tone({ from: left ? 780 : 920, long: 0.04, vol: 0.035 }); s.hiss({ from: 3400, q: 1.4, long: 0.03, vol: 0.05 }) },
+}
+
+/** And what is heard at the height of its flourish. */
+export const FLOURISHES: Partial<Record<Gait, (s: Synth) => void>> = {
+  // Heel against heel.
+  prance: s => { for (const [f, at] of [[1250, 0], [1620, 0.032]]) s.tone({ from: f, to: f * 0.72, long: 0.035, vol: 0.12, at }); s.hiss({ from: 3200, q: 2, long: 0.025, vol: 0.1 }) },
+  stroll: s => s.tone({ type: 'triangle', from: 620, to: 1040, long: 0.09, vol: 0.075, attack: 0.012 }),
+  // A flam on the drum.
+  march: s => { for (const [vol, at] of [[0.06, 0], [0.13, 0.03]]) s.hiss({ from: 2400, q: 0.7, long: 0.11, vol, at }); s.tone({ type: 'triangle', from: 220, to: 170, long: 0.06, vol: 0.07, at: 0.03 }) },
+  sway: s => s.hiss({ from: 520, to: 1700, q: 1, long: 0.4, vol: 0.12, attack: 0.14 }),
+  // Who's there?
+  shamble: s => { for (const [f, at] of [[622, 0], [659, 0.11]]) s.tone({ type: 'triangle', from: f, long: 0.07, vol: 0.075, at }) },
+  // Hup!
+  skip: s => { s.voice({ from: 260, to: 390, long: 0.1, vol: 0.2, bands: [[620, 520, 5, 1], [1150, 1000, 7, 0.5]] }) },
 }

@@ -2,7 +2,7 @@ import { Ground, landsAround, tileAt } from '../world/area.ts'
 import { type Feet, nudge, type Pulse } from '../feet.ts'
 import { WALKS } from '../gaits.ts'
 import { type Encounter, type Happening, isActor, type Sim, type Speech } from '../world/sim.ts'
-import { type Effect, EFFECTS, mumble, TREADS } from './effects.ts'
+import { type Effect, EFFECTS, FLOURISHES, mumble, TREADS } from './effects.ts'
 import { Clock, halves, swing } from './clock.ts'
 import { Player } from './music.ts'
 import { TOWN, type Track, type TrackName, TRACKS } from './score.ts'
@@ -200,8 +200,11 @@ export class Sound {
       else if (s && 'piece' in s.of && s.of.piece === 'dragon' && den?.dragon.tame && s.text.startsWith('Mm')) mumble(this.from(1.4, 0), s.text, 105)
       else if (s && !isActor(s.of) && s.of.piece !== 'chest' && s.of.piece !== 'cat' && !(s.of.piece === 'dragon')) this.play('read')
     }
-    if (feet.heard && this.ctx.state === 'running') {
-      const { wait, force, left, gait } = feet.heard, later = Math.max(0, wait + (this.seen > performance.now() / 1000 - 0.1 ? this.even - this.ctx.currentTime : 0))
+    if (this.ctx.state !== 'running') return
+    const lag = this.seen > performance.now() / 1000 - 0.1 ? this.even - this.ctx.currentTime : 0
+    if (feet.flourish !== null) FLOURISHES[feet.gait]?.(this.from(0.8, 0, Math.max(0, feet.flourish + lag)))
+    if (feet.heard) {
+      const { wait, force, left, gait } = feet.heard, later = Math.max(0, wait + lag)
       if (gait === 'wade') EFFECTS[left ? 'blorp' : 'shlup'](this.from(0.8, 0, later))
       else {
         // The ground is heard first, and the manner of walking only colors it.
