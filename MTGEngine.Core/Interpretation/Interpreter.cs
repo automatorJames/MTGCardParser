@@ -6096,7 +6096,10 @@ public static class Interpreter
         var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
             && (single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true
                 // "You may play a card from exile with a discovery counter on it this turn" (Lara Croft): likewise, whichever it is then.
-                || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] });
+                || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] }
+                // "You may cast an artifact spell from among them this turn" (Chiss-Goria, Forge Tyrant), "you may cast a creature spell from your
+                // graveyard this turn" (Chainer, Nightmare Adept): which one is said as it's cast.
+                || play.Duration is ThisTurn);
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
