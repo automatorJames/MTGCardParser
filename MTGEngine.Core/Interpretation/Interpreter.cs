@@ -4399,7 +4399,12 @@ public static class Interpreter
 
             case LetVariable let:
             {
-                var value = Quantities.Evaluate(let.Definition, ctx);
+                // "At the beginning of your upkeep, {this} deals x damage to target opponent, where x is … the number of cards in that
+                // player's hand" (Bulwark): the player it targets, not the one whose upkeep it is.
+                var aimedAt = MTGRulesIR.Lowering.NodeWalker.Nodes(let.Definition).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer })
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetOpponent or PlayerKind.TargetPlayer) is { } aim
+                    ? Resolver.Players(aim, ctx) : [];
+                var value = Quantities.Evaluate(let.Definition, aimedAt.Count == 1 ? ctx with { Last = [TargetRef.Of(aimedAt[0])] } : ctx);
                 if (value is null)
                     return Skipped(game, let, "variable definition", ctx);
                 // "-X/-X, where X is 7 minus the number of cards in that hand" (Flunk) with more than seven: 0 (107.1b), unless it sets a power or toughness.
