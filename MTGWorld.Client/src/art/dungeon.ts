@@ -148,7 +148,7 @@ export function gateModel(): Model {
  * apart: the head's own origin is where her neck meets it.
  */
 export function dragonModel(region: number): { body: Model; head: Model; neck: V3 } {
-  const body = new Model(), head = new Model(), r = rng(8), hide = mix(hex(COLOR_ACCENT[region]), [hex('#d9b25a'), hex('#4a86c8'), hex('#6a4f90'), hex('#c9483a'), hex('#4a9a58'), hex('#b070b8'), hex('#9fc0b8'), hex('#c08a3c')][region], 0.65)
+  const body = new Model(), head = new Model(), r = rng(8), hide = mix(hex(COLOR_ACCENT[region]), [hex('#d9b25a'), hex('#4a86c8'), hex('#6a4f90'), hex('#c9483a'), hex('#4a9a58'), hex('#b070b8'), hex('#9fc0b8'), hex('#c08a3c'), hex('#b9c2cc')][region], 0.65)
   const pale = mix(hide, hex('#fff0cc'), 0.62), dark = lit(hide, 0.68), horn = hex('#f0e2bc'), web = mix(hide, hex('#ffb08a'), 0.35)
   // The hoard she lies on.
   body.soft(0, -0.05, 0.1, 4.1, 0.36, 1.75, lit(GOLD, 0.82), r, 0.1)

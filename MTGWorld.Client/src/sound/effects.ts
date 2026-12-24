@@ -1,4 +1,5 @@
 import type { Gait } from '../gaits.ts'
+import type { TrackName } from './score.ts'
 import type { Synth } from './synth.ts'
 
 // What each thing sounds like: small, round and a bit silly.
@@ -8,12 +9,37 @@ const C = 523.25, note = (n: number) => C * 2 ** (n / 12), any = (a: number, b: 
 /** A hop, and the higher the more have gone before it without a pause, up to an octave. */
 export const hop = (s: Synth, chain: number) => { const up = 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, chain)] / 12); s.tone({ from: 300 * up, to: 720 * up, long: 0.17, vol: 0.17 / up ** 0.4, attack: 0.01 }) }
 
-/** A blade with an old game machine in it: a short, round, square-waved blip with a breath of air about it. It speaks softly and stops short, so that many can follow close on one another. */
-export const slash = (s: Synth, f: number) => {
-  s.tone({ type: 'square', from: f, long: 0.11, vol: 0.09, attack: 0.012, soft: 1500, held: true })
-  s.tone({ type: 'triangle', from: f / 2, long: 0.1, vol: 0.055, attack: 0.014, held: true })
-  s.hiss({ from: 600, to: 1500, q: 1.2, long: 0.1, vol: 0.04, attack: 0.04 })
+/** Sounds one note, v times as loud as it is written; over is what else there is in the chord, the next two notes up. */
+type Blade = (s: Synth, f: number, v: number, over: readonly number[]) => void
+/**
+ * A blade with an old game machine in it, and in each land another machine. All are short and soft of edge, so that many
+ * can follow close on one another, and none is bright. The number is what makes them equally loud to the ear, which is
+ * measured (README).
+ */
+export const BLADES: Record<TrackName, [even: number, Blade]> = {
+  // Round and hollow.
+  glade: [0.7, (s, f, v) => { s.tone({ type: 'square', from: f, long: 0.11, vol: 0.09 * v, attack: 0.012, soft: 1500, held: true }); s.tone({ type: 'triangle', from: f / 2, long: 0.1, vol: 0.055 * v, attack: 0.014, held: true }) }],
+  // Tongued twice, as a bugle is.
+  parade: [1.1, (s, f, v) => { for (const [at, long, vol] of [[0, 0.04, 0.07], [0.048, 0.085, 0.09]]) s.tone({ pulse: 0.25, from: f, long, vol: vol * v, attack: 0.01, soft: 1700, held: true, at }) }],
+  // A drop: up to the note, and it wobbles.
+  tide: [0.7, (s, f, v) => { s.tone({ type: 'triangle', from: f * 0.92, to: f, long: 0.045, vol: 0.09 * v, attack: 0.014, held: true }); s.tone({ type: 'triangle', from: f, long: 0.12, vol: 0.13 * v, attack: 0.014, held: true, at: 0.03, waver: [17, 0.018] }) }],
+  // Thin and low, and not quite steady on its feet.
+  tiptoe: [1.33, (s, f, v) => { s.tone({ pulse: 0.125, from: f / 2, to: (f / 2) * 0.975, long: 0.12, vol: 0.12 * v, attack: 0.014, soft: 1300, held: true, waver: [24, 0.012] }) }],
+  // A fuzzy one, with something of a bass.
+  jig: [1.12, (s, f, v) => { s.tone({ type: 'sawtooth', from: f, long: 0.1, vol: 0.09 * v, attack: 0.01, soft: 1200, held: true }); s.tone({ type: 'square', from: f / 2, long: 0.09, vol: 0.05 * v, attack: 0.01, soft: 900, held: true }) }],
+  // It comes back from over the moor.
+  heath: [1, (s, f, v) => { for (const [at, vol] of [[0, 0.12], [0.085, 0.045]]) s.tone({ type: 'triangle', from: f, long: 0.075, vol: vol * v, attack: 0.013, held: true, at }) }],
+  // Two a hair apart, which beat against each other.
+  flats: [0.87, (s, f, v) => { for (const off of [0.994, 1.007]) s.tone({ type: 'square', from: f * off, long: 0.13, vol: 0.06 * v, attack: 0.025, soft: 800, held: true }) }],
+  // A ratchet.
+  clockwork: [1.4, (s, f, v) => { for (let i = 0; i < 3; i++) s.tone({ pulse: 0.25, from: f, long: 0.034, vol: (0.1 - i * 0.022) * v, attack: 0.01, soft: 1500, held: true, at: i * 0.04 }) }],
+  // What a machine with one voice does for a chord: all its notes, one after another.
+  automata: [0.79, (s, f, v, over) => { [f, ...over].forEach((g, i) => s.tone({ pulse: 0.5, from: g, long: 0.04, vol: (0.09 - i * 0.014) * v, attack: 0.01, soft: 1500, held: true, at: i * 0.034 })) }],
+  // Nobody draws one in a town.
+  wander: [0.7, (s, f, v) => BLADES.glade[1](s, f, v, [])],
 }
+/** The player's blow, in the manner of a land. */
+export const slash = (s: Synth, land: TrackName, f: number, over: readonly number[] = []) => { const [even, play] = BLADES[land]; play(s, f, even, over) }
 
 export const EFFECTS = {
   grass: s => s.hiss({ from: any(900, 1300), q: 0.8, long: 0.07, vol: 0.13, attack: 0.012 }),
@@ -25,7 +51,7 @@ export const EFFECTS = {
   shlup: s => { s.tone({ from: 290, to: 610, long: 0.12, vol: 0.13, attack: 0.012 }); s.hiss({ from: 900, to: 1700, q: 1.6, long: 0.11, vol: 0.26, attack: 0.025 }) },
   jump: s => hop(s, 0),
   land: s => { s.tone({ from: 170, to: 70, long: 0.1, vol: 0.22 }); s.hiss({ from: 700, q: 0.7, long: 0.07, vol: 0.07 }) },
-  swing: s => slash(s, C),
+  swing: s => slash(s, 'glade', C),
   // A coconut.
   hit: s => { s.tone({ from: 640, to: 210, long: 0.13, vol: 0.32 }); s.tone({ type: 'square', from: 960, to: 420, long: 0.05, vol: 0.06 }); s.hiss({ from: 1800, long: 0.05, vol: 0.14 }) },
   block: s => { s.tone({ from: 1850, long: 0.22, vol: 0.1 }); s.tone({ from: 2790, long: 0.14, vol: 0.06 }) },
@@ -110,6 +136,8 @@ export const TREADS: Partial<Record<Gait, (s: Synth, firm: boolean, left: boolea
   sway: s => s.hiss({ from: 600, to: 1500, q: 0.9, long: 0.15, vol: 0.075, attack: 0.05 }),
   // A thud, and a scuff.
   shamble: (s, firm) => { if (firm) s.tone({ from: 125, to: 72, long: 0.09, vol: 0.1 }); else s.hiss({ from: 480, to: 1050, q: 1, long: 0.17, vol: 0.15, attack: 0.06 }) },
+  // A tooth of a wheel going by.
+  tick: (s, firm, left) => s.tone({ type: 'triangle', from: left ? 1180 : 980, long: 0.022, vol: firm ? 0.05 : 0.036 }),
   // Clogs.
   skip: (s, firm, left) => s.tone({ from: left ? 540 : 640, to: left ? 400 : 480, long: 0.045, vol: firm ? 0.055 : 0.042 }),
   prance: (s, _, left) => { s.tone({ from: left ? 780 : 920, long: 0.04, vol: 0.035 }); s.hiss({ from: 3400, q: 1.4, long: 0.03, vol: 0.05 }) },
@@ -123,6 +151,8 @@ export const FLOURISHES: Partial<Record<Gait, (s: Synth) => void>> = {
   // A flam on the drum.
   march: s => { for (const [vol, at] of [[0.06, 0], [0.13, 0.03]]) s.hiss({ from: 2400, q: 0.7, long: 0.11, vol, at }); s.tone({ type: 'triangle', from: 220, to: 170, long: 0.06, vol: 0.07, at: 0.03 }) },
   sway: s => s.hiss({ from: 520, to: 1700, q: 1, long: 0.4, vol: 0.12, attack: 0.14 }),
+  // The key.
+  tick: s => { for (let i = 0; i < 5; i++) s.tone({ type: 'triangle', from: 620 * 2 ** (i / 6), long: 0.03, vol: 0.07, at: i * 0.06 }) },
   // Who's there?
   shamble: s => { for (const [f, at] of [[622, 0], [659, 0.11]]) s.tone({ type: 'triangle', from: f, long: 0.07, vol: 0.075, at }) },
   // Hup!

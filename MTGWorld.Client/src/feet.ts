@@ -186,6 +186,8 @@ export class Feet {
         case 'sway': legs = w < 0.1 || w > 0.93 ? 0 : TWIRL; up = 0.1 * high; spin = Math.round(8 * Math.max(0, Math.min(1, (w - 0.08) / 0.84))) % 8; break
         // Little quick steps, too light to be heard.
         case 'shamble': legs = TIPTOE[Math.floor(now * 11) % 2]; up = 0.03; break
+        // Round by quarters, with a stop at each.
+        case 'tick': legs = w < 0.1 || w > 0.93 ? 0 : TWIRL; spin = (Math.floor(Math.max(0, Math.min(0.999, (w - 0.08) / 0.84)) * 5) * 2) % 8; break
       }
     } else switch (this.gait) {
       case 'stroll': up = 0.045 * arc; tilt = 0.012 * side; break
@@ -201,6 +203,8 @@ export class Feet {
       case 'shamble': legs = this.firm ? (u < 0.4 ? SLUMP : DRAG) : stride; up = this.firm ? 0 : 0.05 * arc; lean = this.firm ? 0.05 : 0; break
       case 'skip': legs = u < 0.15 ? stride : next.same ? KNEE[this.left ? 1 : 0] : long > 0.18 ? BOUND[lead] : stride; up = Math.min(0.26, long * 0.8) * arc; tilt = 0.025 * side; break
       case 'prance': legs = u < 0.12 ? 0 : long > 0.4 ? KNEE[lead] : BOUND[lead]; up = Math.min(0.2, long * 0.6) * arc; tilt = 0.015 * side; break
+      // Nothing eases into anything: it is at one stop or at the next.
+      case 'tick': legs = u < 0.5 ? stride : 0; up = u > 0.25 && u < 0.7 ? 0.05 : 0; tilt = u < 0.5 ? 0.03 * side : 0; break
       // The arms are held out of the water, one and then the other.
       case 'wade': legs = u < 0.7 ? GLIDE[this.left ? 0 : 1] : 0; up = 0.03 * arc; tilt = 0.015 * side; break
     }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { type Blaze, Hues, PLAIN } from '../art/hues.ts'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
@@ -113,7 +114,10 @@ const CHUNK = 48
 const SPARK = { reach: 3.6, up: 0.9, day: 4, night: 2.6 }
 
 /** What an ambusher lies in, in each land. */
-const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush']
+const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush', 'husk']
+
+/** How many pixels across the picture of a slash is. */
+const ARC = 50
 
 export class Diorama {
   private readonly renderer: THREE.WebGLRenderer
@@ -133,6 +137,9 @@ export class Diorama {
   private readonly flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   private readonly slash: THREE.Mesh
   private readonly arcs = Array.from({ length: SLASH.frames }, (_, i) => slashTexture(i + 1))
+  /** The same in the colors of the slash under way, painted as it opens. */
+  private readonly hues = new Hues()
+  private readonly blaze = { of: 0, frame: 0, colors: PLAIN, map: texture(new Pixels(ARC, ARC).canvas()) }
   private readonly pops = new Map<number, number>()
   /** Those who have just died, on their way out. */
   private readonly dying: { f: Stand; since: number; x: number; y: number; z: number; way: number; size: number }[] = []
@@ -443,7 +450,7 @@ export class Diorama {
       })
       m.computeBoundingSphere()
       this.note(m, g.at)
-      m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds', 'heather'].includes(g.type)
+      m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds', 'heather', 'wires'].includes(g.type)
       if (g.type === 'lamp') this.kindle(g.at)
       m.userData.shared = true
       this.stage.greenery.add(m)
@@ -565,6 +572,20 @@ export class Diorama {
     this.people.add(f.blob)
     this.folk.set(o.id, f)
     return f
+  }
+
+  /** The slash as far as it has opened: the plain one, or for one that follows in time upon another, in colors of its own. */
+  private colored(frame: number, sim: Sim): THREE.Texture {
+    const b = this.blaze
+    if (b.of !== sim.blows) { b.of = sim.blows; b.frame = 0; b.colors = this.hues.next(sim.streak) }
+    if (b.colors === PLAIN) return this.arcs[frame - 1]
+    if (b.frame !== frame) {
+      b.frame = frame
+      const canvas = b.map.image as HTMLCanvasElement
+      canvas.getContext('2d')!.putImageData(new ImageData(slashPixels(frame, b.colors).data, ARC, ARC), 0, 0)
+      b.map.needsUpdate = true
+    }
+    return b.map
   }
 
   private pose(o: Actor, hero: boolean, reach: boolean, trick = 0, struck = false) {
@@ -794,7 +815,7 @@ export class Diorama {
     this.slash.visible = opened > 0
     if (opened) {
       const m = this.slash.material as THREE.MeshBasicMaterial
-      m.map = this.arcs[opened - 1]
+      m.map = this.colored(opened, sim)
       m.opacity = swung < 0.8 ? 1 : 0.6
       this.slash.position.set(me.x, groundAt(a, me.x, me.y) * STEP + me.z + SLASH.up, me.y)
       this.slash.rotation.y = -sim.swungAt
@@ -942,16 +963,17 @@ function foamTexture(): THREE.Texture {
 }
 
 /** One moment of a sword's sweep, opened by so many jumps, seen from above: a crescent to the right of the middle, bright at its leading edge. */
-function slashTexture(n: number): THREE.Texture {
-  const size = 50, p = new Pixels(size, size), from = -SLASH.half, to = sweptTo(n)
+const slashTexture = (n: number): THREE.Texture => texture(slashPixels(n, PLAIN).canvas())
+function slashPixels(n: number, [edge, mid, inner]: Blaze): Pixels {
+  const size = ARC, p = new Pixels(size, size), from = -SLASH.half, to = sweptTo(n)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x + 0.5 - size / 2, v = y + 0.5 - size / 2, d = Math.hypot(u, v), a = Math.atan2(v, u)
       if (a < from || a > to) continue
       const t = (a - from) / (to - from), thick = 2.5 + 9 * t * Math.sin(Math.min(1, (a + 1.35) / 2.7) * Math.PI)
-      if (d < 23 && d > 23 - thick) p.set(x, y, d > 20.5 || t > 0.8 ? [255, 255, 255] : d > 18 ? [255, 226, 120] : [255, 168, 64])
+      if (d < 23 && d > 23 - thick) p.set(x, y, d > 20.5 || t > 0.8 ? edge : d > 18 ? mid : inner)
     }
-  return texture(p.outline(0.2).canvas())
+  return p.outline(0.2)
 }
 
 /** An upright card standing on its bottom edge, lit as though it faced the sky so both sides look alike. */

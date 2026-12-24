@@ -1,11 +1,11 @@
-import { type Area, Black, Ground, Heath, type House, type Prop, type Site } from './area.ts'
+import { type Area, Black, Colorless, Ground, Heath, type House, type Prop, type Site } from './area.ts'
 import { THINGS } from './people.ts'
 import { hash2, rng } from './rng.ts'
 
 const DOORS = ['Card Shop', 'The Inn', 'Duelists\u2019 Hall', 'Elder\u2019s House', 'Smithy', 'Chapel', 'Cottage', 'Cottage']
 
 /** What stands about a town in each land. */
-const TREES: Prop['type'][] = ['oak', 'palm', 'dead', 'rock', 'pine', 'birch', 'dead', 'pillar']
+const TREES: Prop['type'][] = ['oak', 'palm', 'dead', 'rock', 'pine', 'birch', 'dead', 'pillar', 'mast']
 
 /** The inside of one town at true scale: a square with a well, two streets, and houses with doors. */
 export function makeTown(site: Site): Area {
@@ -74,7 +74,7 @@ export function makeTown(site: Site): Area {
       if (area.houses.some(o => x >= o.x - 1 && x <= o.x + o.w && y >= o.y - 1 && y <= o.y + o.d)) continue
       const t = r()
       if (t < 0.05) put(tree, x + 0.5, y + 0.5, true)
-      else if (t < 0.12) put(site.region === Black ? 'mushroom' : site.region === Heath ? 'heather' : 'flowers', x + 0.5, y + 0.5, false)
+      else if (t < 0.12) put(site.region === Black ? 'mushroom' : site.region === Heath ? 'heather' : site.region === Colorless ? 'wires' : 'flowers', x + 0.5, y + 0.5, false)
       else if (t < 0.2) put('tuft', x + 0.5, y + 0.5, false)
     }
   // The way out can't be walked past.

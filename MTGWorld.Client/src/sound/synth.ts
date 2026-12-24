@@ -1,7 +1,7 @@
 // Every sound in the game is made here, out of plain waves and hiss; there are no recordings. All of it can be written
 // to any audio context, so that it can also be rendered without being heard.
 
-export interface Tone { type?: OscillatorType; from: number; to?: number; long: number; vol: number; attack?: number; at?: number; /** Wavers so many times a second, by so much of the pitch. */ waver?: [number, number]; /** Dulls it above so many hertz. */ soft?: number; /** It is as loud to the end, and then stops, as an old machine would have it, and doesn't die away like a thing that is struck. */ held?: boolean }
+export interface Tone { type?: OscillatorType; /** Instead of a type: a wave that is up for this part of the time and down for the rest, which is thinner the less it is. */ pulse?: number; from: number; to?: number; long: number; vol: number; attack?: number; at?: number; /** Wavers so many times a second, by so much of the pitch. */ waver?: [number, number]; /** Dulls it above so many hertz. */ soft?: number; /** It is as loud to the end, and then stops, as an old machine would have it, and doesn't die away like a thing that is struck. */ held?: boolean }
 export interface Hiss { from: number; to?: number; q?: number; type?: BiquadFilterType; long: number; vol: number; attack?: number; at?: number }
 
 export class Synth {
@@ -42,9 +42,10 @@ export class Synth {
     return g
   }
 
-  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver, soft, held }: Tone, t0 = this.now) {
+  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver, soft, held, pulse }: Tone, t0 = this.now) {
     const t = t0 + at, o = this.ctx.createOscillator()
-    o.type = type
+    if (pulse) o.setPeriodicWave(pulsing(this.ctx, pulse))
+    else o.type = type
     o.frequency.setValueAtTime(from, t)
     if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + long)
     if (waver) {
@@ -108,6 +109,19 @@ export class Synth {
     this.tone({ from: f * 4, long: long * 0.3, vol: vol * 0.22, at }, t0)
     this.tone({ from: f * 6.8, long: 0.06, vol: vol * 0.12, at }, t0)
   }
+}
+
+const pulses = new WeakMap<BaseAudioContext, Map<number, PeriodicWave>>()
+function pulsing(ctx: BaseAudioContext, wide: number): PeriodicWave {
+  let known = pulses.get(ctx)
+  if (!known) pulses.set(ctx, (known = new Map()))
+  let w = known.get(wide)
+  if (!w) {
+    const n = 32, up = new Float32Array(n)
+    for (let k = 1; k < n; k++) up[k] = Math.sin(k * Math.PI * wide) / k
+    known.set(wide, (w = ctx.createPeriodicWave(up, new Float32Array(n))))
+  }
+  return w
 }
 
 function hissing(ctx: BaseAudioContext): AudioBuffer {

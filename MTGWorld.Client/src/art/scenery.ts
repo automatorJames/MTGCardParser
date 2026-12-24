@@ -8,7 +8,7 @@ import { hex, lit, mix, type RGB } from './pixels.ts'
 // cutouts in plants.ts, which they stand in for. A tile is one unit, and each stands on the ground at the origin.
 
 type V3 = [number, number, number]
-const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak', 'birch', 'bones', 'cog', 'pillar', 'stone', 'stump', 'bush', 'grave'])
+const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak', 'birch', 'bones', 'cog', 'pillar', 'stone', 'stump', 'bush', 'grave', 'mast', 'crystal', 'husk', 'nut'])
 export const isSolid = (type: PropType): boolean => SOLID.has(type)
 
 export function solidModel(type: PropType, region: number, variant: number): Model {
@@ -182,6 +182,74 @@ export function solidModel(type: PropType, region: number, variant: number): Mod
       else { m.tube([0, top - 0.02, 0], [0.07, top + 0.24, 0.03], 0.265, 0.1, 6, lit(stone, 1.05), 'plain', turn); m.tube([0.62, 0.12, 0.35], [0.95, 0.12, 0.05], 0.2, 0.2, 8, lit(stone, 0.9)) }
       // What has grown up it since.
       for (let i = 0; i < 4 + variant; i++) { const a = 0.6 + i * 0.5; m.blob(Math.cos(a) * 0.27, 0.1 + i * 0.24, Math.sin(a) * 0.27, 0.15, 0.14, 0.15, lit(mood.leaf, 0.8 + r() * 0.3), r, 0.2) }
+      break
+    }
+    case 'mast': {
+      // What stands here for a tree: a brass pole that carries plates, or wheels, or vanes.
+      const brass = hex('#b98a48'), top = [2.3, 2.05, 2.5][variant], turn = r() * 6
+      m.tube([0, -0.05, 0], [0, 0.1, 0], 0.32, 0.28, 8, lit(brass, 0.65)); m.tube([0, 0.1, 0], [0, 0.18, 0], 0.2, 0.17, 8, lit(brass, 0.85)); m.tube([0, 0.18, 0], [0, top, 0], 0.085, 0.06, 8, brass)
+      const disc = (y: number, far: number, thick: number, sides: number, c: RGB, way: number) => {
+        m.tube([0, y, 0], [0, y + thick, 0], far, far, sides, lit(c, 0.76), 'plain', way); m.tube([0, y + thick, 0], [0, y + thick + 0.02, 0], far, far * 0.86, sides, c, 'plain', way)
+        m.tube([0, y + 0.004, 0], [0, y, 0], 0.01, far, sides, lit(c, 0.45), 'plain', way); m.tube([0, y + thick, 0], [0, y + thick + 0.07, 0], 0.17, 0.14, 8, lit(brass, 1.1))
+      }
+      if (variant === 0) {
+        const c = mood.leaf
+        for (const [i, [y, far]] of [[0.85, 0.74], [1.3, 0.56], [1.72, 0.4], [2.08, 0.25]].entries()) disc(y, far, 0.06, 6, lit(c, 0.92 + i * 0.09), turn + i * 0.52)
+        m.blob(0, top + 0.08, 0, 0.11, 0.11, 0.11, lit(brass, 1.35), r, 0)
+      } else if (variant === 1) {
+        // Two wheels lying flat, that would drive each other if they were nearer.
+        for (const [y, far, teeth, c] of [[1.05, 0.42, 9, hex('#9aa5b2')], [1.75, 0.66, 13, hex('#c0874a')]] as [number, number, number, RGB][]) {
+          disc(y, far, 0.09, teeth * 2, c, turn)
+          for (let i = 0; i < teeth; i++) { const w = turn + (i / teeth) * Math.PI * 2, x = Math.cos(w), z = Math.sin(w); m.tube([x * far * 0.94, y + 0.05, z * far * 0.94], [x * (far + 0.13), y + 0.05, z * (far + 0.13)], 0.085, 0.06, 4, lit(c, 0.92), 'plain', 0.785) }
+        }
+        m.tube([0, top, 0], [0, top + 0.16, 0], 0.1, 0.03, 6, lit(brass, 1.2))
+      } else {
+        // Vanes, for a wind that nobody else feels.
+        const c = hex('#b4bfca')
+        for (let i = 0; i < 4; i++) {
+          const w = turn + i * Math.PI / 2, x = Math.cos(w), z = Math.sin(w), at = (d: number, y: number): V3 => [x * d, y, z * d], f = lit(c, 0.84 + (i % 2) * 0.16)
+          const q = [at(0.09, 0.95), at(0.62, 1.2), at(0.5, 1.95), at(0.07, 2.3)] as const
+          m.quad(q[0], q[1], q[2], q[3], f); m.quad(q[3], q[2], q[1], q[0], lit(f, 0.94)); m.tube(q[1], q[2], 0.028, 0.028, 5, brass); m.tube(q[0], q[1], 0.028, 0.028, 5, brass); m.tube(q[2], q[3], 0.028, 0.028, 5, brass)
+        }
+        m.blob(0, top + 0.06, 0, 0.12, 0.12, 0.12, hex('#d9a14c'), r, 0)
+      }
+      break
+    }
+    case 'crystal': {
+      // It gives a light of its own, so that its faces must be shaded here.
+      const pale = hex(['#a9dcf6', '#c4c6fa', '#bdf0dc'][variant])
+      const shard = (x: number, z: number, lean: number, way: number, tall: number, w: number) => {
+        const dx = Math.cos(way) * lean, dz = Math.sin(way) * lean, at = (a: number, t: number, d: number): V3 => [x + dx * t + Math.cos(a) * d, tall * t - 0.05, z + dz * t + Math.sin(a) * d]
+        for (let i = 0; i < 5; i++) {
+          const a = way + (i / 5) * Math.PI * 2, b = way + ((i + 1) / 5) * Math.PI * 2, f = [0.62, 0.86, 0.98, 0.74, 0.52][i]
+          m.quad(at(b, 0, w * 0.8), at(a, 0, w * 0.8), at(a, 0.72, w), at(b, 0.72, w), lit(pale, f), 'glow'); m.tri(at(b, 0.72, w), at(a, 0.72, w), at(0, 1, 0), lit(pale, Math.min(1, f + 0.12)), 'glow')
+        }
+      }
+      const turn = r() * 6
+      shard(0, 0, 0.12, turn, 1.35 + variant * 0.15, 0.21)
+      for (let i = 0; i < 4; i++) { const a = turn + 0.6 + i * 1.6; shard(Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0.32 + r() * 0.15, a, 0.5 + r() * 0.4, 0.1 + r() * 0.05) }
+      break
+    }
+    case 'husk': {
+      // Somebody large, up to the chest in the ground, who has nodded off.
+      const metal = hex(['#a9b0ba', '#b88a50', '#98a3a6'][variant]), dark = hex('#2a2f3a'), tilt = [0.1, -0.16, 0.2][variant]
+      m.soft(0, 0.08, -0.05, 0.72, 0.4, 0.46, lit(metal, 0.82), r); m.tube([0, 0.36, 0], [tilt * 0.4, 0.56, 0.02], 0.13, 0.13, 8, lit(metal, 0.6))
+      const h: V3 = [tilt, 0.84, 0.06]
+      m.tube([h[0], h[1] - 0.3, h[2]], [h[0], h[1] + 0.08, h[2]], 0.33, 0.37, 10, metal); m.tube([h[0], h[1] + 0.08, h[2]], [h[0], h[1] + 0.14, h[2]], 0.4, 0.4, 10, lit(metal, 0.72))
+      m.tube([h[0], h[1] + 0.14, h[2]], [h[0], h[1] + 0.33, h[2]], 0.36, 0.2, 10, lit(metal, 1.08)); m.tube([h[0], h[1] + 0.33, h[2]], [h[0], h[1] + 0.52, h[2]], 0.035, 0.035, 5, lit(metal, 0.7)); m.blob(h[0], h[1] + 0.55, h[2], 0.07, 0.07, 0.07, hex('#d9a14c'), r, 0)
+      // Eyes on every side it may be seen from, shut to a line.
+      for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) for (const s of [-0.32, 0.32]) { const x = h[0] + Math.cos(a + s) * 0.355, z = h[2] + Math.sin(a + s) * 0.355; m.box(x - 0.055, h[1] - 0.1, z - 0.055, 0.11, 0.05, 0.11, dark) }
+      // One hand, palm up.
+      m.tube([0.62, -0.05, 0.3], [0.74, 0.3, 0.36], 0.1, 0.085, 7, lit(metal, 0.85)); m.box(0.62, 0.29, 0.24, 0.26, 0.08, 0.26, metal); for (let i = 0; i < 3; i++) m.box(0.63 + i * 0.09, 0.36, 0.24, 0.06, 0.13, 0.06, lit(metal, 1.1))
+      for (const [x, z] of [[-0.42, 0.22], [-0.2, 0.38]]) m.blob(x, 0.32, z, 0.13, 0.07, 0.1, lit(mood.leaf, 0.9), r, 0.2)
+      break
+    }
+    case 'nut': {
+      // A nut off something that is best not thought about; and the bolt that went with it.
+      const metal = hex(['#aeb6c1', '#c0914e', '#98a3af'][variant]), turn = r(), tall = 0.3, dark = hex('#3a3440')
+      m.tube([0, -0.03, 0], [0, tall, 0], 0.42, 0.42, 6, lit(metal, 0.82), 'plain', turn); m.tube([0, tall, 0], [0, tall + 0.05, 0], 0.42, 0.35, 6, metal, 'plain', turn); m.tube([0, tall + 0.05, 0], [0, tall + 0.056, 0], 0.35, 0.35, 6, lit(metal, 1.12), 'plain', turn)
+      m.tube([0, tall + 0.056, 0], [0, tall + 0.062, 0], 0.22, 0.22, 10, lit(metal, 0.6)); m.tube([0, tall + 0.062, 0], [0, tall + 0.068, 0], 0.18, 0.18, 10, dark)
+      if (variant === 1) { m.tube([0.36, 0.09, 0.34], [0.62, 0.09, 0.06], 0.075, 0.075, 7, lit(metal, 0.9)); m.tube([0.3, 0.09, 0.4], [0.37, 0.09, 0.33], 0.14, 0.14, 6, lit(metal, 0.75)) }
       break
     }
     default: throw new Error(`${type} is not solid`)

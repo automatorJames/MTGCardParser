@@ -172,13 +172,14 @@ export class Sound {
     return this.synth.at(g, later)
   }
 
-  /** What a blow of the player's sounds, over whatever the music is on by then. */
+  /** What a blow of the player's sounds, in the manner of the land and over whatever the music is on by then. */
   private blow(later: number): (s: Synth) => void {
     const t = this.ctx.currentTime + later + 0.01
-    let chord: string | null = null, most = 0
-    if (this.playing) for (const [name, level] of this.seams.levels) if (level > most) { most = level; chord = this.voice(name).player.chordAt(this.beat.beatAt(t)) }
-    const f = 440 * 2 ** ((this.arpeggio.next(chord ?? 'C', t) - 69) / 12)
-    return s => slash(s, f)
+    let land: TrackName = 'glade', most = 0
+    for (const [name, level] of this.seams.levels) if (level > most) { most = level; land = name }
+    const chord = this.playing && most ? this.voice(land).player.chordAt(this.beat.beatAt(t)) : null
+    const [f, ...over] = this.arpeggio.next(chord ?? 'C', t).map(n => 440 * 2 ** ((n - 69) / 12))
+    return s => slash(s, land, f, over)
   }
 
   /** pulse is what the player's jumps are to keep to, if anything. */

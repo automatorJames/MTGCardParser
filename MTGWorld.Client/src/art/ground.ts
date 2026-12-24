@@ -1,5 +1,5 @@
 import { hash2 } from '../world/rng.ts'
-import { type Area, Black, Ground, inside, Red } from '../world/area.ts'
+import { type Area, Black, Colorless, Ground, inside, Red } from '../world/area.ts'
 import { hex, lit, mix, type RGB } from './pixels.ts'
 import { MOODS, SAND } from './palette.ts'
 
@@ -15,7 +15,7 @@ export interface Tile {
 }
 export const WATER = 9
 
-export const GROUND_VARIANTS = 6
+export const GROUND_VARIANTS = 12
 
 export function tileOf(a: Area, i: number, j: number): Tile {
   const k = j * a.w + i, g = a.ground[k]
@@ -49,7 +49,8 @@ export function groundColor(t: Tile, u: number, v: number, px: number, py: numbe
   let c = n < 0.1 ? shades[0] : n > 0.93 ? shades[2] : mix(shades[1], shades[0], 0.12 * (t.variant % 3))
   // Each land has a grain of its own.
   if (t.kind === Ground.Natural || t.kind === Ground.Road) {
-    if (t.region === Red && hash2(px >> 2, py >> 1, seed) > 0.82) c = lit(shades[0], 0.86)
+    if (t.region === Colorless) c = plating(t, u, v, px, py, n)
+    else if (t.region === Red && hash2(px >> 2, py >> 1, seed) > 0.82) c = lit(shades[0], 0.86)
     else if (t.region === Black && hash2(px >> 2, py >> 1, seed) > 0.86) c = lit(shades[0], 0.8)
     else if (hash2(px >> 1, py, seed + 3) > 0.94) c = lit(shades[1], 1.12)
   }
@@ -65,6 +66,24 @@ export function groundColor(t: Tile, u: number, v: number, px: number, py: numbe
     const on = onRoad(t, u, v, 0.36 + ragged)
     if (on) return n < 0.12 ? lit(mood.road, 0.82) : n > 0.9 ? lit(mood.road, 1.12) : mood.road
   }
+  return c
+}
+
+/** Ground that was laid and not grown: silver plates, riveted, inlaid or split, and in places worn through to whatever is under them. */
+function plating(t: Tile, u: number, v: number, px: number, py: number, n: number): RGB {
+  const [dark, plain, pale] = MOODS[t.region].ground, x = Math.floor(u * 16), y = Math.floor(v * 16), seed = t.variant * 31 + 9
+  const worn = hash2(px >> 1, py >> 1, seed)
+  let c = n > 0.985 ? pale : n < 0.02 ? dark : mix(plain, dark, 0.1 * (t.variant % 3))
+  // Seams, dusted over here and there, with the light along their far side.
+  const split = (t.variant === 1 && x === 8) || (t.variant === 7 && y === 8), seam = x === 0 || y === 0 || split
+  if (seam) return worn > 0.14 ? lit(dark, 0.8) : c
+  if (x === 1 || y === 1 || (t.variant === 1 && x === 9) || (t.variant === 7 && y === 9)) c = mix(c, pale, 0.45)
+  const corner = (x === 3 || x === 13) && (y === 3 || y === 13)
+  if ((t.variant === 2 || t.variant === 8) && corner) return lit(dark, 0.72)
+  // A line of brass that goes somewhere and turns.
+  if (t.variant === 9 && y === 8) return lit(MOODS[t.region].road, 0.9 + n * 0.25)
+  if (t.variant === 3 && ((y === 5 && x > 1 && x < 11) || (x === 10 && y >= 5 && y < 13) || (x >= 9 && x <= 11 && y >= 12 && y <= 14))) return lit(MOODS[t.region].road, 0.9 + n * 0.25)
+  if (t.variant === 5 && Math.hypot(u - 0.52, v - 0.55) < 0.2 + worn * 0.16) return n > 0.8 ? lit(MOODS[t.region].leaf, 0.85) : lit(MOODS[t.region].earth, 0.95 + n * 0.25)
   return c
 }
 

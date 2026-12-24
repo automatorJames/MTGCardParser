@@ -60,7 +60,7 @@ function rollLoot(r: Rng): number {
   return 1
 }
 
-/** Who roams each land. White, blue, black, red, green, then the heath, the flats and the works, where strays from anywhere turn up too. */
+/** Who roams each land. White, blue, black, red, green, then the heath, the flats and the works, where strays from anywhere turn up too; and the land with no color. */
 const ROAMERS: Kind[][] = [
   [
     { look: 'knight', name: 'Errant Knight', pace: [0.96, 1.12], life: [18, 32], poise: 0.4 },
@@ -94,17 +94,23 @@ const ROAMERS: Kind[][] = [
     { look: 'golem', name: 'Rusted Golem', pace: [0.62, 0.9], life: [26, 40], poise: 0.65 },
     { look: 'golem', name: 'Tin Soldier', pace: [1.0, 1.16], life: [8, 14], poise: 0.1 },
   ],
+  [
+    { look: 'myr', name: 'Myr Tinker', pace: [1.0, 1.17], life: [8, 16], poise: 0, jumps: true },
+    { look: 'construct', name: 'Brass Construct', pace: [0.72, 1.0], life: [22, 38], poise: 0.6 },
+  ],
 ]
 
 const AMBUSHERS: { look: Look; name: string }[] = [
   { look: 'wolf', name: 'Grass Stalker' }, { look: 'merfolk', name: 'Reef Lurker' }, { look: 'skeleton', name: 'Grave Riser' },
   { look: 'goblin', name: 'Rubble Rat' }, { look: 'wolf', name: 'Thicket Fang' },
   { look: 'scarecrow', name: 'Heather Lurker' }, { look: 'drifter', name: 'Salt Creeper' }, { look: 'golem', name: 'Scrap Snapper' },
+  { look: 'golem', name: 'Waking Husk' },
 ]
 const GUARDS: { look: Look; name: string }[] = [
   { look: 'knight', name: 'Sunlit Warden' }, { look: 'wizard', name: 'Tidewarden' }, { look: 'skeleton', name: 'Bone Warden' },
   { look: 'brute', name: 'Cinder Warden' }, { look: 'elf', name: 'Rootwarden' },
   { look: 'scarecrow', name: 'Crow Warden' }, { look: 'drifter', name: 'Salt Warden' }, { look: 'golem', name: 'Brass Warden' },
+  { look: 'construct', name: 'Silver Warden' },
 ]
 
 const LEAST_LIFE = 8, MOST_LIFE = 40

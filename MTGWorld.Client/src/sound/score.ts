@@ -6,7 +6,7 @@ export interface Note { at: number; beats: number; pitch: number }
 
 export type Voice = 'musicbox' | 'ocarina' | 'pluck' | 'bells' | 'flute' | 'horn' | 'bassoon' | 'marimba' | 'harp' | 'whistle' | 'glass'
 /** What goes on under the tune: see BACKINGS and KITS in music.ts. */
-export type Backing = 'stroll' | 'march' | 'waltz' | 'tiptoe' | 'dance' | 'folk' | 'hush' | 'glass' | 'clock' | 'lull' | 'watch' | 'ebb' | 'creep' | 'embers' | 'unwound'
+export type Backing = 'stroll' | 'march' | 'waltz' | 'tiptoe' | 'dance' | 'folk' | 'hush' | 'glass' | 'clock' | 'lull' | 'watch' | 'ebb' | 'creep' | 'embers' | 'unwound' | 'engine' | 'idle'
 
 export interface Part {
   bars: number
@@ -458,11 +458,45 @@ const clockwork: Track = {
   },
 }
 
-export const TRACKS = { wander, parade, tide, tiptoe, jig, glade, heath, flats, clockwork } satisfies Record<string, Track>
+/** The land with no color: a machine that hums to itself as it works, in small figures that go round and round. */
+const automata: Track = {
+  tempo: 96, swing: 0.5, meter: 4, backing: 'engine', vol: 1.1,
+  parts: {
+    A: {
+      bars: 8,
+      chords: ['Cmaj7', 'D', 'Bm7', 'Em7', 'Cmaj7', 'D', 'G', 'G'],
+      tune: `E5/.5 G5/.5 B5/.5 E5/.5 G5/.5 B5/.5 G5 | F#5/.5 A5/.5 D6/.5 F#5/.5 A5/.5 D6/.5 A5 | D5/.5 F#5/.5 B5/.5 D5/.5 F#5/.5 B5/.5 F#5 | E5/.5 G5/.5 B5 _ G5/.5 B5/.5
+        | C6/1.5 B5/.5 G5 E5 | D6/1.5 A5/.5 F#5 D5 | B5/.5 D6/.5 G6 D6/.5 B5/.5 G5 | D5 _ G5/.5 B5/.5 _`,
+      second: `G4/2 B4/2 | A4/2 F#4/2 | F#4/2 A4/2 | G4/2 B4/2 | E4/2 G4/2 | F#4/2 A4/2 | B4/2 D5/2 | G4/2 _/2`,
+    },
+    B: {
+      bars: 8,
+      chords: ['Em7', 'A', 'Cmaj7', 'G', 'Am7', 'Bm7', 'Cmaj7', 'D'],
+      tune: `B5/1.5 G5/.5 E5/2 | C#6/1.5 A5/.5 E5/2 | E6/.5 B5/.5 G5 B5 _ | D6/1.5 B5/.5 G5/2 | C6/.5 E6/.5 A5 C6/.5 E6/.5 G5 | D6/.5 F#6/.5 B5 D6/.5 F#6/.5 A5 | E6/1.5 D6/.5 B5 G5 | A5 F#5/.5 A5/.5 D6 _`,
+      second: `E4/2 G4/2 | E4/2 A4/2 | G4/2 E4/2 | D4/2 G4/2 | A4/2 C5/2 | B4/2 D5/2 | C5/2 G4/2 | F#4/2 A4/2`,
+    },
+  },
+  form: [{ part: 'A', tune: 'musicbox', drums: false }, { part: 'B', tune: 'ocarina', second: 'musicbox', drums: true }, { part: 'A', tune: 'marimba', second: 'bells', drums: true }, { part: 'B', tune: 'musicbox', second: 'glass', drums: false }],
+  night: {
+    // Only the pilot light is on.
+    tempo: 78, backing: 'idle', vol: 1.1,
+    parts: {
+      A: {
+        bars: 8, chords: ['Em7', 'Cmaj7', 'Am7', 'Bm7', 'Em7', 'Cmaj7', 'D', 'Em7'],
+        tune: `E5/.5 G5/.5 B5/.5 E5/.5 G5/2 | E5/.5 G5/.5 C6 _/2 | C5/.5 E5/.5 A5/.5 C5/.5 E5/2 | D5 F#5 _/2 | B5/1.5 A5/.5 G5/2 | G5/2 E5/2 | F#5 A5 D5/2 | E5/2 _/2`,
+        second: `_/4 | _/2 G4/2 | _/4 | _/2 A4/2 | _/4 | _/2 G4/2 | _/4 | B4/2 G4/2`,
+      },
+      B: { bars: 8, chords: ['Cmaj7', 'Cmaj7', 'Bm7', 'Bm7', 'Am7', 'Am7', 'Bm7', 'Em7'], tune: `E6/2 B5/2 | G5/3 _ | D6/2 F#5/2 | B5/3 _ | C6/2 A5/2 | E5/3 _ | D5 F#5 A5/2 | G5/2 E5/2` },
+    },
+    form: [{ part: 'A', tune: 'musicbox', drums: false }, { part: 'B', tune: 'glass', drums: true }, { part: 'A', tune: 'ocarina', second: 'glass', drums: true }, { part: 'B', tune: 'musicbox', drums: false }],
+  },
+}
+
+export const TRACKS = { wander, parade, tide, tiptoe, jig, glade, heath, flats, clockwork, automata } satisfies Record<string, Track>
 export type TrackName = keyof typeof TRACKS
 
 /** What is played in each land, in the order of REGIONS. */
-export const LANDS: readonly TrackName[] = ['parade', 'tide', 'tiptoe', 'jig', 'glade', 'heath', 'flats', 'clockwork']
+export const LANDS: readonly TrackName[] = ['parade', 'tide', 'tiptoe', 'jig', 'glade', 'heath', 'flats', 'clockwork', 'automata']
 /** Every town sounds like home. */
 export const TOWN: TrackName = 'wander'
 

@@ -3,7 +3,7 @@ import type { TrackName } from './sound/score.ts'
 // How the player walks to each tune: which strokes of the bar a foot falls on, and in what manner.
 
 /** plain is an ordinary walk, and wade is for water, whatever the tune. How each looks is in Feet, and how it sounds in TREADS. */
-export type Gait = 'plain' | 'stroll' | 'march' | 'sway' | 'shamble' | 'skip' | 'prance' | 'wade'
+export type Gait = 'plain' | 'stroll' | 'march' | 'sway' | 'shamble' | 'skip' | 'prance' | 'tick' | 'wade'
 
 /**
  * A bar to a line, a sixteenth to a letter: X a firm step, x a step, . a light one that is left out by night, + a hop on
@@ -30,5 +30,7 @@ export const WALKS: Partial<Record<TrackName, Walk>> = {
   jig: { gait: 'skip', bars: ['X--+X--+X--+X--+', 'X--+X--+X-x-X-x-', 'X--+X--+X--+X--+', 'X-x-X--+X-x-X---', 'X--+X--+X--+X--+', 'X--+X--+X-x-X-x-', 'X--+X--+X--+X--+', 'X--+X--+X---*-x-'] },
   // Up, and the heels come together on the beat after the last note.
   glade: { gait: 'prance', bars: ['X---x-x-X---x-x-', 'X-x-X-x-X---x-x-', 'X---x-x-X---x-x-', 'X-x-X-x-X-xxX---', 'X---x-x-X---x-x-', 'X-x-X-x-X---x-x-', 'X---x-x-X---x-x-', 'X-x-X-x-X-x-*-x-'] },
+  // As if wound up; and at the end, the key goes round.
+  automata: { gait: 'tick', bars: ['X-x-x-x-X-x-x-x-', 'X-x-x-x-X-x-xxx-', 'X-x-x-x-X-x-x-x-', 'X-x-x-x-X-xxx-x-', 'X-x-x-x-X-x-x-x-', 'X-x-x-x-X-x-xxx-', 'X-x-x-x-X-x-x-x-', 'X-x-x-x-X-x-*-x-'] },
   // No-man's land has no way of walking of its own.
 }

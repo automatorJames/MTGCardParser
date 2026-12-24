@@ -6,9 +6,11 @@ import type { Den } from './dungeon.ts'
 export const White = 0, Blue = 1, Black = 2, Red = 3, Green = 4
 /** No-man's land, which lies between the colors wherever two of them would meet: a moor, salt flats, and what is left of some great machine. */
 export const Heath = 5, Flats = 6, Works = 7
+/** The land in the middle of the map, which has no color. It is a home region like those that do, but no one starts there. */
+export const Colorless = 8
 export const COLORS = 5
-export const REGIONS = ['White lands', 'Blue lands', 'Black lands', 'Red lands', 'Green lands', 'The Long Heath', 'The Pale Flats', 'The Old Works'] as const
-export const isNeutral = (region: number): boolean => region >= COLORS
+export const REGIONS = ['White lands', 'Blue lands', 'Black lands', 'Red lands', 'Green lands', 'The Long Heath', 'The Pale Flats', 'The Old Works', 'Colorless lands'] as const
+export const isNeutral = (region: number): boolean => region >= Heath && region <= Works
 
 export const Ground = { Natural: 0, Road: 1, Bridge: 2, Sand: 3 } as const
 
@@ -25,6 +27,7 @@ export type PropType =
   | 'oak' | 'pine' | 'dead' | 'palm' | 'rock' | 'peak' | 'bush'
   | 'wheat' | 'flowers' | 'reeds' | 'mushroom' | 'grave' | 'tuft'
   | 'heather' | 'birch' | 'bones' | 'cog' | 'pillar' | 'stone' | 'stump'
+  | 'mast' | 'crystal' | 'husk' | 'nut' | 'wires'
   | 'well' | 'stall' | 'lamp' | 'board'
 
 export interface Prop {

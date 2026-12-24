@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { type Area, COLORS, isNeutral, REGIONS, tileAt } from '../src/world/area.ts'
+import { type Area, Colorless, COLORS, isNeutral, REGIONS, tileAt } from '../src/world/area.ts'
 import { makeOverworld } from '../src/world/overworld.ts'
 
 export function reach(a: Area, x: number, y: number): Uint8Array {
@@ -19,10 +19,11 @@ export function checkWorlds(first: number, last: number) {
     const a = makeOverworld(seed)
     const from = a.sites[0], seen = reach(a, from.ex, from.ey)
     for (const s of a.sites) assert.ok(seen[tileAt(a, s.ex, s.ey)], `seed ${seed}: ${s.name} can't be reached`)
-    for (let c = 0; c < 5; c++) {
+    for (const c of [0, 1, 2, 3, 4, Colorless]) {
       assert.equal(a.sites.filter(s => s.kind === 'keep' && s.region === c).length, 1, `seed ${seed}: keeps of ${c}`)
       assert.ok(a.sites.some(s => s.kind === 'town' && s.region === c), `seed ${seed}: no town of ${c}`)
     }
+    assert.equal(a.region[tileAt(a, a.w / 2, a.h / 2)], Colorless, `seed ${seed}: the middle has a color`)
     checkLands(a, seed)
   }
 }
@@ -46,5 +47,5 @@ function checkLands(a: Area, seed: number) {
     }
     most[mine] = Math.max(most[mine], dry)
   }
-  most.forEach((n, c) => assert.ok(n > (c < COLORS ? 5000 : 400), `seed ${seed}: only ${n} tiles of ${REGIONS[c]} in one piece`))
+  most.forEach((n, c) => assert.ok(n > (c < COLORS ? 5000 : c === Colorless ? 3500 : 400), `seed ${seed}: only ${n} tiles of ${REGIONS[c]} in one piece`))
 }

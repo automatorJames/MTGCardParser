@@ -82,12 +82,19 @@ const BACKINGS: Record<Backing, (u: Under) => [number, Do][]> = {
     ...[0, 1].map((b): [number, Do] => [b, (s, t) => { s.hiss({ from: b ? 2300 : 3100, q: 7, long: 0.035, vol: 0.2 }, t); s.tone({ from: b ? 880 : 1180, long: 0.03, vol: 0.028 }, t) }]),
     ...[low + 12, low + 12 + second, over[1], low + 12 + second].map((p, i): [number, Do] => [i * 0.5, (s, t) => s.tone({ type: 'triangle', from: hz(p), long: 0.16, vol: i ? 0.075 : 0.13 }, t)]),
   ],
+  // Two pistons, what they drive, and a breath of steam at the end of each stroke.
+  engine: ({ low, over, second, span }) => [
+    [0, (s, t, beat) => { bass(s, low, t, 0.17, 0.24); pad(s, over, t, span * beat * 0.8, 0.007) }], [2, (s, t) => bass(s, low + second, t, 0.13, 0.22)],
+    ...[0, 2, 1, 2].map((n, i): [number, Do] => [i + 0.5, (s, t) => s.tone({ type: 'triangle', from: hz(over[n]), long: 0.13, vol: 0.055 }, t)]),
+    [3, (s, t) => s.hiss({ from: 1300, to: 600, q: 0.8, long: 0.34, vol: 0.035, attack: 0.07 }, t)],
+  ],
   // And after dark. A slow bass, and a harp that has all night.
   lull: ({ low, over, again }) => [...(again ? [] : [[0, (s, t) => bass(s, low, t, 0.13, 1.7)] as [number, Do]]), ...[0, 1, 2].map((n): [number, Do] => [1 + n, (s, t) => play(s, 'harp', over[again ? 2 - n : n], t, 0, 0.042)])],
   watch: ({ low, over, span }) => [[0, (s, t, beat) => { bass(s, low, t, 0.11, 2.4); pad(s, [low + 12, low + 19], t, span * beat * 0.8, 0.011) }], [2, (s, t) => over.forEach(p => s.tone({ type: 'triangle', from: hz(p), long: 0.9, vol: 0.017, attack: 0.03 }, t))]],
   ebb: ({ low, over, again }) => [[0, (s, t) => bass(s, again ? low + 7 : low, t, 0.12, 1.5)], [1, (s, t) => play(s, 'harp', over[1], t, 0, 0.042)], [2, (s, t) => play(s, 'harp', over[again ? 0 : 2], t, 0, 0.036)]],
   creep: ({ low, over, second }) => [[0, (s, t) => bass(s, low, t, 0.17, 0.2)], [2.5, (s, t) => bass(s, low + second, t, 0.08, 0.16)], [3, (s, t) => s.tone({ type: 'triangle', from: hz(over[1]), long: 0.1, vol: 0.028 }, t)]],
   embers: ({ low, span }) => [[0, (s, t, beat) => { bass(s, low, t, 0.13, 0.8); pad(s, [low + 12, low + 19], t, span * beat * 0.8, 0.012) }], [2, (s, t) => bass(s, low + 7, t, 0.07, 0.4)]],
+  idle: ({ low, over, span }) => [[0, (s, t, beat) => { bass(s, low, t, 0.1, 2.2); pad(s, [low + 12, ...over], t, span * beat, 0.01) }], [2, (s, t) => s.tone({ type: 'triangle', from: hz(over[1]), long: 0.35, vol: 0.04, attack: 0.02 }, t)]],
   unwound: ({ low, over }) => [[0, (s, t) => { s.hiss({ from: 2100, q: 7, long: 0.04, vol: 0.16 }, t); s.tone({ from: 760, long: 0.03, vol: 0.022 }, t); s.tone({ type: 'triangle', from: hz(low + 12), long: 0.4, vol: 0.12 }, t) }], [2, (s, t) => s.tone({ type: 'triangle', from: hz(over[1]), long: 0.3, vol: 0.05 }, t)]],
 }
 
@@ -107,6 +114,8 @@ const KITS: Record<Backing, [number, Do][]> = {
   hush: [[0, (s, t) => s.hiss({ from: 420, to: 760, q: 0.9, long: 3.4, vol: 0.035, attack: 1.5 }, t)]],
   glass: [],
   clock: [[3.5, block(2400, 0.02)], [4, thump(110, 0.1)], [7, block(1500, 0.035)], [7.5, block(2000, 0.03)]],
+  engine: [0, 4].flatMap((b): [number, Do][] => [[b, thump(105, 0.12)], [b + 1, tick(0.02)], [b + 2, thump(140, 0.07)], [b + 3, block(1250, 0.03)], ...(b ? [[b + 3.5, block(1650, 0.025)] as [number, Do]] : [])]),
+  idle: [[0, (s, t) => s.hiss({ from: 260, to: 520, q: 0.8, long: 2.8, vol: 0.028, attack: 1.2 }, t)], [6, block(1250, 0.014)]],
   lull: [[2, cricket(0.011)], [6, cricket(0.014)], [7, cricket(0.008)]],
   // A heart, or a drum a long way off.
   watch: [0, 4].flatMap((b): [number, Do][] => [[b, thump(95, 0.13)], [b + 0.5, thump(85, 0.07)]]),

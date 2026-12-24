@@ -9,6 +9,7 @@ const FIRST = [
   ['Heather', 'Curlew', 'Gorse', 'Lonely', 'Whin', 'Plover', 'Lantern', 'Windy'],
   ['Bleak', 'Glass', 'Dry', 'Pale', 'Far', 'Last', 'Chalk', 'Still'],
   ['Cog', 'Rust', 'Tin', 'Brass', 'Spindle', 'Crank', 'Copper', 'Tinker'],
+  ['Argent', 'Prism', 'Quartz', 'Silver', 'Mirror', 'Zinc', 'Plumb', 'Lens'],
 ]
 const LAST = [
   ['field', 'mere', 'stead', 'ton', 'march', 'dale'],
@@ -19,8 +20,10 @@ const LAST = [
   ['rest', 'halt', 'cross', 'stone', 'end', 'inn'],
   ['well', 'post', 'watch', 'camp', 'halt', 'water'],
   ['yard', 'mill', 'wheel', 'heap', 'gate', 'works'],
+  ['dial', 'vault', 'frame', 'axle', 'span', 'spire'],
 ]
-export const KEEPS = ['The Dawn Citadel', 'The Tidal Spire', 'The Bone Keep', 'The Cinder Hold', 'The Rootwood Hall']
+/** By land; no-man's land has none. */
+export const KEEPS: Partial<Record<number, string>> = { 0: 'The Dawn Citadel', 1: 'The Tidal Spire', 2: 'The Bone Keep', 3: 'The Cinder Hold', 4: 'The Rootwood Hall', 8: 'The Quiet Engine' }
 const DUNGEONS = ['Sunken Vault', 'Whispering Crypt', 'Shattered Mine', 'Drowned Archive', 'Hollow Barrow',
   'Moonless Stair', 'Gilded Tomb', 'Weeping Cave', 'Silent Foundry', 'Tangled Pit', 'Forgotten Cellar', 'Crooked Stair', 'Buried Clock', 'Lampless Hall', 'Echoing Well', 'Old King\u2019s Pantry']
 

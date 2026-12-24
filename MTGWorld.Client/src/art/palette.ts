@@ -27,7 +27,7 @@ const m = (
   light: hex(light), sky: hex(sky), bright, fog: hex(fog), haze, mote: hex(mote), moteFall, motes,
 })
 
-/** Each kind of land has a mood of its own, which the light, the air and the ground all follow. White, blue, black, red, green, then the heath, the flats and the works. */
+/** Each kind of land has a mood of its own, which the light, the air and the ground all follow. White, blue, black, red, green, then the heath, the flats and the works, and the land with no color. */
 export const MOODS: Mood[] = [
   m(['#a9b355', '#c2c767', '#dcd888'], '#a58a55', '#d9c79a', '#4aa3cf', '#8fae45', '#fff1cf', '#cfe4ff', 1.12, '#f3ecd2', 0.12, '#fff7d8', 0.25, 0.5),
   m(['#4f9f8a', '#68b69b', '#8fd0b0'], '#8d8763', '#e0cf9c', '#2b86c9', '#4fae78', '#e6f6ff', '#a9d8ff', 1.05, '#bfe4f2', 0.2, '#e8fbff', 0.1, 0.5),
@@ -37,10 +37,11 @@ export const MOODS: Mood[] = [
   m(['#7d6480', '#957a93', '#b498ad'], '#5a4a52', '#cbb8a0', '#5f7f9c', '#b0609c', '#f6e8f4', '#c3bfe0', 1.03, '#b9a8c4', 0.27, '#f4cbe8', 0.08, 0.6),
   m(['#bdb3a2', '#d2c9b9', '#e7e0d1'], '#a39480', '#a8937a', '#86c2bf', '#a9a67c', '#fff6e6', '#d8e4ea', 1.05, '#e9e2d4', 0.3, '#ffffff', -0.03, 0.35),
   m(['#667060', '#7c866f', '#99a086'], '#5f5548', '#b9a78a', '#4a7f7c', '#7f9a50', '#ffeccb', '#bccac6', 1.0, '#a9af9c', 0.25, '#ffd98a', 0.12, 0.6),
+  m(['#979ca6', '#adb2ba', '#c8ccd0'], '#6d6570', '#c49a5e', '#86a9b8', '#5fa596', '#fff4e2', '#cbd6ea', 1.02, '#c3c6cf', 0.24, '#ffe2a0', -0.06, 0.6),
 ]
 
 export const SAND: [RGB, RGB, RGB] = [hex('#cdb47a'), hex('#e0cb92'), hex('#efe0ae')]
-export const COLOR_ACCENT = ['#f2e6b8', '#4d9fe0', '#8b6fb0', '#e0573a', '#4fae52', '#c58ac0', '#d3c7ae', '#cf9a4c']
+export const COLOR_ACCENT = ['#f2e6b8', '#4d9fe0', '#8b6fb0', '#e0573a', '#4fae52', '#c58ac0', '#d3c7ae', '#cf9a4c', '#cfd5de']
 
 /** What each land builds with. In the order of the moods. */
 export const BUILD = [
@@ -52,4 +53,5 @@ export const BUILD = [
   { wall: hex('#dcd0d2'), roof: hex('#6f5a80'), trim: hex('#54465a'), stone: hex('#a79ca8'), spire: hex('#a85f9a'), glow: hex('#ffe0a8') },
   { wall: hex('#efe7d7'), roof: hex('#6fa39c'), trim: hex('#8a7a66'), stone: hex('#cfc5b2'), spire: hex('#4f8f8c'), glow: hex('#c8fff0') },
   { wall: hex('#b8a283'), roof: hex('#8f5230'), trim: hex('#4f4438'), stone: hex('#8f8a78'), spire: hex('#c9954a'), glow: hex('#ffc870') },
+  { wall: hex('#d3d4d6'), roof: hex('#5f9a90'), trim: hex('#7a5f3f'), stone: hex('#a4a9b3'), spire: hex('#cf9f4c'), glow: hex('#d4f1ff') },
 ]

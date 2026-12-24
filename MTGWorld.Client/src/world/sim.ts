@@ -11,7 +11,7 @@ import { makeTown } from './town.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
 
-export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
+export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'myr' | 'construct' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
 
 /** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. bolt: it has had enough, and is off for good. */
 export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip' | 'bolt' | 'fume' | 'squeeze'
@@ -111,7 +111,7 @@ const LEAP = 6.1
 /** How fast a jump over something carries, beside a walk: a little further than it might, so that what looks as if it can be cleared is. */
 const HOP = 1.18
 /** What looks as though it might be jumped, and can't be. Nobody would try it with a tree. */
-const TOO_BIG = new Set<PropType>(['rock', 'peak', 'bones', 'cog', 'pillar', 'well', 'stall'])
+const TOO_BIG = new Set<PropType>(['rock', 'peak', 'bones', 'cog', 'pillar', 'crystal', 'husk', 'well', 'stall'])
 /** How long the player is about it when they have tried: thrown back, sat there, and up again. */
 export const OOF = 1.05
 /** How high one must be to clear a low obstacle, and how high its top is to stand on. */
@@ -212,7 +212,9 @@ export class Sim {
   private readonly struck = new Map<number, number>()
   /** Which way round the blow goes: 1 is clockwise, as seen from above, and -1 back again; and within how many seconds another has to follow to go back. */
   sweepWay: 1 | -1 = 1
-  private blows = 0
+  /** How many have followed in time upon the first, and how many there have been in all. */
+  streak = 0
+  blows = 0
   private readonly hitBy = new Map<number, number>()
   measure = 0.7
   /** Seconds since the first of a run of blows, each cutting short the one before. */
@@ -451,7 +453,9 @@ export class Sim {
     this.stir()
     // Only one that isn't cut out of another can parry, or hammering away would always do it.
     const fresh = this.sinceSwing >= SLASH.time, foe = fresh ? this.ambusher : null
-    this.sweepWay = this.sinceSwing < this.measure && this.sweepWay === 1 ? -1 : 1
+    const follows = this.sinceSwing < this.measure
+    this.streak = follows ? this.streak + 1 : 0
+    this.sweepWay = follows && this.sweepWay === 1 ? -1 : 1
     this.blows++
     if (fresh) { this.sinceFirst = 0; this.struck.clear(); this.hitBy.clear() }
     this.sinceSwing = 0

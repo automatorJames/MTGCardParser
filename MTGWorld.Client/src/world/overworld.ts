@@ -1,4 +1,4 @@
-import { type Area, Black, Blue, COLORS, Flats, Green, Ground, Heath, Hurdle, isNeutral, type Prop, type PropType, Red, type Site, White, Works, SOLID, WATER, GROWTH } from './area.ts'
+import { type Area, Black, Blue, Colorless, COLORS, Flats, Green, Ground, Heath, Hurdle, isNeutral, type Prop, type PropType, Red, type Site, White, Works, SOLID, WATER, GROWTH } from './area.ts'
 import { dungeonName, KEEPS, shrineName, townName } from './names.ts'
 import { findTiles } from './path.ts'
 import { fbm, hash2, rng } from './rng.ts'
@@ -10,6 +10,8 @@ const SHRINES = 18
 const BARRIERS = 120
 /** How far a home region reaches beyond the lesser patches, and about how wide the land between two colors is, in tiles. */
 const HOME = 62, GAP = 21
+/** And how far the land with no color reaches, which has the middle of the map. */
+const MIDDLE = 46
 /** How far apart the points of the lesser patches lie, and from those of the home regions, and how far the patches reach. */
 const PATCH = { apart: 58, home: 112, reach: 8 }
 
@@ -18,6 +20,7 @@ const LIE = [
   { lakes: 0.76, hills: 6, from: 0.42, top: 2 }, { lakes: 0.6, hills: 5, from: 0.5, top: 2 }, { lakes: 0.655, hills: 5, from: 0.5, top: 2 },
   { lakes: 0.76, hills: 8.5, from: 0.3, top: 4 }, { lakes: 0.76, hills: 5, from: 0.5, top: 2 },
   { lakes: 0.72, hills: 7, from: 0.42, top: 2 }, { lakes: 0.7, hills: 4, from: 0.6, top: 1 }, { lakes: 0.74, hills: 6, from: 0.5, top: 2 },
+  { lakes: 0.71, hills: 6, from: 0.46, top: 2 },
 ]
 
 interface Seed { x: number; y: number; region: number; reach: number }
@@ -33,7 +36,8 @@ export const fullness = (x: number, y: number, seed: number): number => Math.max
 
 /**
  * One continent. Patches of all five colors of land lie on it, as warped cells around scattered points; five of the
- * points reach much further than the rest, and are the home regions, each with its keep. No color ever touches another:
+ * points reach much further than the rest, and are the home regions, each with its keep. In the middle of them lies a sixth,
+ * which has no color. No color ever touches another:
  * between them is no-man's land, of three kinds.
  */
 export function makeOverworld(seed: number): Area {
@@ -51,11 +55,12 @@ export function makeOverworld(seed: number): Area {
     const d = N * (0.285 + r() * 0.035)
     return { x: c + Math.cos(a) * d, y: c + Math.sin(a) * d, region: order[(i + turn) % 5], reach: HOME }
   })
-  // Smaller patches of every color lie further out and in the middle, and among them stretches that are nobody's.
+  homes.push({ x: c, y: c, region: Colorless, reach: MIDDLE })
+  // Smaller patches of every color lie further out, and among them stretches that are nobody's.
   const seeds: Seed[] = [...homes]
   for (let tries = 0; tries < 6000 && seeds.length < 40; tries++) {
     const x = r() * w, y = r() * h
-    if (seeds.every(s => Math.hypot(s.x - x, s.y - y) > (s.reach === HOME ? PATCH.home : PATCH.apart)))
+    if (seeds.every(s => Math.hypot(s.x - x, s.y - y) > (s.reach > PATCH.reach ? PATCH.home : PATCH.apart)))
       seeds.push(r() < 0.45 ? { x, y, region: Heath, reach: 0 } : { x, y, region: Math.floor(r() * COLORS), reach: PATCH.reach })
   }
   // Which kind of no-man's land it is goes by a pattern of its own, in wide patches.
@@ -111,7 +116,7 @@ export function makeOverworld(seed: number): Area {
       ex: i + 0.5, ey: j + half + 0.5, v: r(),
     })
   }
-  for (const s of homes) settle('keep', s.x, s.y, s.region, KEEPS[s.region])
+  for (const s of homes) settle('keep', s.x, s.y, s.region, KEEPS[s.region]!)
   const spots = (count: number, apart: number, wild: number, use: (x: number, y: number, reg: number) => void) => {
     for (let tries = 0, n = 0; tries < 12000 && n < count; tries++) {
       const x = 12 + Math.floor(r() * (w - 24)), y = 12 + Math.floor(r() * (h - 24))
@@ -137,7 +142,7 @@ export function makeOverworld(seed: number): Area {
       break
     }
   }
-  spots(TOWNS - 5, 32, 0.3, (x, y, reg) => settle('town', x, y, reg, townName(r, reg, used)))
+  spots(TOWNS - homes.length, 32, 0.3, (x, y, reg) => settle('town', x, y, reg, townName(r, reg, used)))
   let dungeons = 0
   spots(DUNGEONS, 23, 0.8, (x, y, reg) => settle('dungeon', x, y, reg, dungeonName(dungeons++)))
   let shrines = 0
@@ -192,7 +197,7 @@ export function makeOverworld(seed: number): Area {
   for (let y = 1; y < h - 1; y++)
     for (let x = 1; x < w - 1; x++) {
       const k = y * w + x
-      if (level[k] !== 1 || ground[k] !== Ground.Natural || region[k] === Black || region[k] === Red || region[k] === Flats || region[k] === Works) continue
+      if (level[k] !== 1 || ground[k] !== Ground.Natural || region[k] === Black || region[k] === Red || region[k] === Flats || region[k] === Works || region[k] === Colorless) continue
       const shore = [k - 1, k + 1, k - w, k + w].some(n => level[n] === 0)
       if (shore && (region[k] === Blue || hash2(x >> 2, y >> 2, seed + 9) > 0.45)) ground[k] = Ground.Sand
     }
@@ -301,6 +306,14 @@ export function makeOverworld(seed: number): Area {
           else if (t < (wild > 0.52 ? 0.155 : 0.06)) put('bush', 'low')
           else if (t < (wild > 0.52 ? 0.165 : 0.072)) put('stone', 'low')
           else if (t > 0.76) put('tuft', false)
+          break
+        case Colorless:
+          // Groves of things that were made and not grown, and between them what has been left lying about.
+          if (wild > 0.55 ? t < 0.2 : t < 0.022) put('mast', true)
+          else if (t > 0.4 && t < 0.414) put('crystal', true)
+          else if (t > 0.42 && t < 0.431) put('husk', true)
+          else if (t > 0.44 && t < 0.468) put('nut', 'low')
+          else if (t > 0.8) put('wires', false)
           break
       }
     }

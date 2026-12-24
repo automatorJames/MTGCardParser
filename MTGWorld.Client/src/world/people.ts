@@ -58,6 +58,7 @@ const NAMES = [
   ['Arden', 'Bryn', 'Carrow', 'Dilys', 'Effie', 'Gorsey', 'Hob', 'Innes', 'Lachlan', 'Merrin', 'Nessa', 'Peigi', 'Ronan', 'Skye', 'Tansy', 'Wren'],
   ['Abel', 'Blanche', 'Calder', 'Dune', 'Esker', 'Flora', 'Gale', 'Halite', 'Juniper', 'Lorne', 'Mica', 'Nadir', 'Opal', 'Quill', 'Sandor', 'Zeph'],
   ['Axel', 'Bolton', 'Clement', 'Dottie', 'Etta', 'Ferris', 'Gimble', 'Hinge', 'Ida', 'Knurl', 'Lathe', 'Mabel', 'Otto', 'Piston', 'Rivet', 'Winnie'],
+  ['Ada', 'Beryl', 'Cobb', 'Dara', 'Emmet', 'Flange', 'Gauge', 'Hollis', 'Iris', 'Jory', 'Kelvin', 'Lumen', 'Nickel', 'Pascal', 'Sterling', 'Tess'],
 ]
 
 /** What anyone in a land might say. */
@@ -70,6 +71,7 @@ const OF_THE_LAND = [
   ['Nobody owns the heath. The wind thinks it does.', 'The scarecrows walk at night. By day too, if I\u2019m honest.', '{town} belongs to nobody. That\u2019s why we like it.'],
   ['It\u2019s very flat. That\u2019s all there is to say about it.', 'Those bones? Something big. Something slow. Not any more.', 'You can see visitors coming to {town} a whole day off.'],
   ['We don\u2019t know what the machine was for. We hang our washing on it.', 'Sometimes one of the big wheels turns. Only a little.', 'In {town} everything squeaks. You\u2019ll stop hearing it.'],
+  ['The ground hums at noon. You could set a clock by it. We did.', '{keep} has never been switched on. Nobody will say who checked.', 'Nothing in {town} is any color in particular. It goes with everything.'],
 ]
 const ANYONE = ['Heading out? {next} isn\u2019t far, if nothing eats you.', 'Someone from {next} told me the same story. Hers had more dragons.', 'Lovely day for it. Whatever it is.', 'Oh! You startled me.', 'If something leaps out at you, don\u2019t run. Hit it.', 'Have we met? No? Well, now we have.']
 

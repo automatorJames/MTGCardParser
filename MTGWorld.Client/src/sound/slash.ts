@@ -19,11 +19,12 @@ export class Arpeggio {
   private step = 0
   private last = -Infinity
 
-  /** The next note, over a chord, at a moment in seconds. */
-  next(chord: string, t: number): number {
+  /** The next note, over a chord, at a moment in seconds; and after it the two of the chord that lie next above. */
+  next(chord: string, t: number): [note: number, ...over: number[]] {
     if (t - this.last > REST) this.step = 0
     this.last = t
-    const tones = tonesOf(chord).slice(0, 5), round = tones.length * 2 - 2, i = this.step++ % round
-    return tones[i < tones.length ? i : round - i]
+    const all = tonesOf(chord), tones = all.slice(0, 5), round = tones.length * 2 - 2, i = this.step++ % round
+    const n = i < tones.length ? i : round - i, up = (k: number) => all[k] ?? all[k - readChord(chord).over.length] + 12
+    return [tones[n], up(n + 1), up(n + 2)]
   }
 }

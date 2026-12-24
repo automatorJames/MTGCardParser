@@ -240,6 +240,12 @@ export function townModel(region: number, v: number): Model {
         m.tube([x, 1, z], [x, 1.55, z], 0.32, 0.32, 9, c.spire); m.tube([x, 1.55, z], [x, 1.8, z], 0.36, 0, 9, c.roof); opening(m, x - 0.06, 1.15, z + 0.31, 0.12, 0.2, c.glow)
         break
       }
+      case 8: {
+        // An orrery on a drum, which shows where everything is; or was.
+        m.tube([x, 0, z], [x, 1.05, z], 0.44, 0.4, 10, c.stone, 'brick'); m.tube([x, 1.05, z], [x, 1.13, z], 0.48, 0.48, 10, c.trim); m.tube([x, 1.13, z], [x, 1.4, z], 0.4, 0.16, 10, c.roof); m.tube([x, 1.4, z], [x, 1.62, z], 0.05, 0.05, 6, c.trim)
+        opening(m, x - 0.09, 0.45, z + 0.38, 0.18, 0.3, c.glow); rings(m, x, 1.98, z, 0.56, c.spire); m.blob(x, 1.98, z, 0.17, 0.17, 0.17, hex('#e6b95c'), r, 0)
+        break
+      }
       case 7: {
         // A clock tower, with some of its works outside.
         m.box(x - 0.34, 0, z - 0.34, 0.68, 1.95, 0.68, c.stone, 'brick'); m.box(x - 0.4, 1.95, z - 0.4, 0.8, 0.08, 0.8, c.trim); m.spire(x - 0.36, 2.03, z - 0.36, 0.72, 0.72, 0.7, c.roof)
@@ -263,7 +269,43 @@ export function townModel(region: number, v: number): Model {
   }
 }
 
+/** Three hoops of metal about one middle, each tipped its own way, with a small world on each. */
+function rings(m: Model, x: number, y: number, z: number, far: number, c: RGB) {
+  const n = 18
+  for (const [i, [tip, way]] of [[0.35, 0.3], [1.15, 1.9], [0.8, 4.1]].entries()) {
+    const d = far * (1 - i * 0.18), at = (k: number): V3 => {
+      const a = (k / n) * Math.PI * 2, u = Math.cos(a) * d, v = Math.sin(a) * d
+      return [x + u * Math.cos(way) - v * Math.cos(tip) * Math.sin(way), y + v * Math.sin(tip), z + u * Math.sin(way) + v * Math.cos(tip) * Math.cos(way)]
+    }
+    for (let k = 0; k < n; k++) m.tube(at(k), at(k + 1), far * 0.05, far * 0.05, 5, lit(c, 0.88 + i * 0.12))
+    const q = at(2 + i * 5), s = far * 0.13; m.tube([q[0], q[1] - s, q[2]], q, s * 0.4, s, 7, lit(c, 0.8)); m.tube(q, [q[0], q[1] + s, q[2]], s, s * 0.4, 7, lit(c, 1.2))
+  }
+}
+
+/** The keep of the land with no color: a great engine that has never been started, asleep on its steps. */
+function engineModel(): Model {
+  const m = new Model(), c = BUILD[8], n = 8, turn = Math.PI / 8, brass = c.spire
+  m.tube([0, 0, 0], [0, 0.35, 0], 2.35, 2.3, n, c.stone, 'brick', turn); m.tube([0, 0.35, 0], [0, 0.42, 0], 2.36, 2.36, n, c.trim, 'plain', turn)
+  m.tube([0, 0.42, 0], [0, 1.5, 0], 1.75, 1.65, n, c.wall, 'brick', turn); m.tube([0, 1.5, 0], [0, 1.62, 0], 1.78, 1.78, n, brass, 'plain', turn)
+  m.tube([0, 1.62, 0], [0, 2.7, 0], 1.2, 1.1, n, c.stone, 'brick', turn); m.tube([0, 2.7, 0], [0, 2.82, 0], 1.24, 1.24, n, brass, 'plain', turn); m.tube([0, 2.82, 0], [0, 3.3, 0], 1.12, 0.5, n, c.roof, 'plain', turn)
+  m.tube([0, 3.3, 0], [0, 3.55, 0], 0.3, 0.22, 8, c.trim)
+  // Four stacks at the corners, tied to the middle by pipes.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * 1.72, z = sz * 1.72, tall = sz < 0 ? 3.1 : 2.3
+    m.tube([x, 0, z], [x, tall, z], 0.36, 0.28, 8, lit(c.wall, 0.94), 'brick'); for (const y of [0.7, 1.5, tall]) m.tube([x, y, z], [x, y + 0.09, z], 0.38, 0.38, 8, brass)
+    m.tube([x, tall + 0.09, z], [x, tall + 0.14, z], 0.2, 0.2, 8, c.glow, 'glow'); m.tube([x, 1.95, z], [x * 0.5, 2.25, z * 0.5], 0.1, 0.1, 6, brass)
+  }
+  // What it is all for: hoops about a cold white light.
+  rings(m, 0, 4.55, 0, 1.1, brass); m.tube([0, 4.2, 0], [0, 4.55, 0], 0, 0.28, 6, lit(c.glow, 0.86), 'glow'); m.tube([0, 4.55, 0], [0, 4.95, 0], 0.28, 0, 6, c.glow, 'glow')
+  for (const y of [0.85, 2.0]) for (const u of [-0.75, 0.57]) { const d = y < 1 ? 1.6 : 1.08, w = u * (y < 1 ? 1 : 0.65); opening(m, w, y, d, 0.18, 0.34, c.glow); opening(m, d, y, w, 0.18, 0.34, c.glow, true, true) }
+  // The wheel over the door, and the door.
+  m.tube([0, 1.72, 1.55], [0, 1.72, 1.7], 0.42, 0.42, 12, brass); m.tube([0, 1.72, 1.7], [0, 1.72, 1.71], 0.28, 0.28, 12, c.trim); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; m.tube([Math.cos(a) * 0.4, 1.72 + Math.sin(a) * 0.4, 1.63], [Math.cos(a) * 0.54, 1.72 + Math.sin(a) * 0.54, 1.63], 0.08, 0.06, 4, brass) }
+  m.box(-0.55, 0, 1.5, 1.1, 1.2, 0.72, c.stone, 'brick'); m.box(-0.6, 1.2, 1.46, 1.2, 0.09, 0.8, c.trim); opening(m, -0.42, 0, 2.22, 0.84, 0.95, c.trim, false); opening(m, -0.32, 0, 2.24, 0.64, 0.82, DARK, false)
+  return m
+}
+
 export function keepModel(region: number): Model {
+  if (region === 8) return engineModel()
   const m = new Model(), c = BUILD[region], tall = [0, 0.8, 0.45, -0.25, 0.25][region]
   const tower = (x: number, z: number, h: number) => {
     const w = 0.95
@@ -333,6 +375,10 @@ export function addHurdle(m: Model, region: number, i: number, y: number, j: num
     // A dry stone wall.
     box(0, 0, 0.32, 1, 0.34, 0.36, c.stone, 'brick')
     for (let n = 0; n < 3; n++) box(n / 3 + 0.01, 0.34, 0.3, 0.31, 0.08 + ((v * 7 + n) % 1) * 0.05, 0.4, lit(c.stone, 0.9 + ((v * 5 + n * 0.3) % 1) * 0.2))
+  } else if (region === 8) {
+    // A length of pipe.
+    const p = (along: number): [number, number, number] => (alongX ? [i + along, y + 0.2, j + 0.5] : [i + 0.5, y + 0.2, j + along])
+    m.tube(p(0), p(1), 0.2, 0.2, 9, lit(c.stone, 1.05 + v * 0.1)); for (const at of [0.02, 0.86]) m.tube(p(at), p(at + 0.12), 0.25, 0.25, 9, c.spire)
   } else if (region === 2) {
     // A leaning fence.
     for (let n = 0; n < 4; n++) box(n / 4 + 0.05, 0, 0.4, 0.14, 0.4 + ((v * 9 + n * 0.37) % 1) * 0.16, 0.2, hex('#a99cb3'))
