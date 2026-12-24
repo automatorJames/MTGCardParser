@@ -141,12 +141,16 @@ static class EvaluationCommands
     /// deals; and <c>strongmore=24</c> times those plans that any of four ways to choose picks, where they pick differently: today's judge (the evaluation after the
     /// next turn), half the second judge a turn later, half the policy's value after the next turn with the evaluation a turn later, and what the simple bot's
     /// playouts come to. They pick by the deals from the <c>strongmore</c>th on (<c>picks</c> in the line), which the strong playouts don't use.
+    /// Of the decisions where all four pick the same, only a share is played on so (<c>strongagree=0.5</c>; all by default), and stands for the rest (<c>weight</c> in the line).
     /// </summary>
-    sealed record Strong(Func<int, IDecisionMaker> Player, int Times, int More)
+    sealed record Strong(Func<int, IDecisionMaker> Player, int Times, int More, double Agree)
     {
         public IReadOnlyList<int> Playouts(SearchAgent.StudiedDecision x)
         {
             var picks = Picks(x, More).Distinct().ToList();
+            // (By a draw of the decision's own, the same whenever it's studied.)
+            if (picks.Count == 1 && new Random(x.State.NextObjectId * 7919 + x.State.Turn * 104729 + x.Playouts.Sum(p => p.Count(y => y.Won == true))).NextDouble() >= Agree)
+                return null;
             return Enumerable.Range(0, x.Plans.Count).Select(p => picks.Count > 1 && picks.Contains(p) ? Math.Max(Times, More) : Times).ToList();
         }
 
@@ -192,6 +196,8 @@ static class EvaluationCommands
             strongAt = x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))))),
             strongLeaf = StudyJudge is not { } second ? null : x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(second.WinProbability(s, me))))),
              picks = StudyStrong is null ? null : Strong.Picks(x, StudyStrong.More),
+            weight = x.Strong is null ? 0 : Strong.Picks(x, StudyStrong.More).Distinct().Count() > 1 ? 1 : 1 / StudyStrong.Agree,
+            seconds = new[] { x.Playouts.Sum(plan => plan.Sum(p => p.Seconds)), x.Strong?.Sum(plan => plan.Sum(p => p.Seconds)) ?? 0 }.Select(s => Math.Round(s, 1)), machine = Environment.MachineName,
             searched = searched.Select(s => new object[] { s.Plan, s.Rollouts, Short(s.WinChance) }),
             playouts = x.Playouts.Select(plan => plan.Select((p, deal) => new
             {
@@ -250,10 +256,11 @@ static class EvaluationCommands
         if (Number("strong", 0) is > 0 and var times)
         {
             var (more, rolls) = (Number("strongmore", 24), Number("strongrolls", 8));
+            var agree = options.TryGetValue("strongagree", out var some) ? double.Parse(some, System.Globalization.CultureInfo.InvariantCulture) : 1;
             if (Number("study", 0) <= more)
                 throw new ArgumentException($"study={Number("study", 0)}: the plans are picked by the deals past the first strongmore={more}.");
-            teacher += $",strong={times},more={more},rolls={rolls}";
-            StudyStrong = new(s => SelfPlayCommands.Service(s, serviceDecks.Value, 1, rollouts: rolls), times, more);
+            teacher += $",strong={times},more={more},rolls={rolls}{(agree < 1 ? $",agree={agree.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "")}";
+            StudyStrong = new(s => SelfPlayCommands.Service(s, serviceDecks.Value, 1, rollouts: rolls), times, more, agree);
         }
         if (options.GetValueOrDefault("value") is { } valued)
             StudyValue = PolicyModel.Load(File.Exists(valued) || !Path.IsPathRooted(valued) ? valued : Path.Combine("evals", Path.GetFileName(valued)));

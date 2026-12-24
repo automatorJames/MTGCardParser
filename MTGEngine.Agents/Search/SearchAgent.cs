@@ -1322,8 +1322,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <param name="At">The position at the first decision after this turn, after the next and so on (<see cref="StudyDepth"/>); null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
+    /// <param name="Seconds">What it took, on its thread.</param>
     /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null, double Seconds = 0);
 
     /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
     public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision) =>
@@ -1336,6 +1337,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
             var (plan, deal) = jobs[job];
+            var clock = Stopwatch.StartNew();
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
             var seen = new GameState[StudyDepth];
             var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen), players);
@@ -1349,7 +1351,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 return;
             }
             var over = seen[1] ?? copy.State;
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)));
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)), clock.Elapsed.TotalSeconds);
         });
         return played;
     }
