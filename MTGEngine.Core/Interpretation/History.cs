@@ -33,7 +33,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
     [
-        "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtCombatDamageToYou", "DealtDamage", "DealtDamageToYou",
+        "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "CameUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtCombatDamageToYou", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "PutThereFromTheLibrary", "PutThereFromElsewhere", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
@@ -386,6 +386,9 @@ public static class History
                     "Entered" or "EntersTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.Controller))),
                     "EnteredUnderYourControl" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && x.Controller == you && about(x.Object, Zone.Battlefield)),
+                    // "Unless it came under your control this turn": entered so, or taken from another.
+                    "CameUnderYourControl" => events.Count(x => x is ZoneMoved { To: Zone.Battlefield } came && came.Controller == you && about(came.Object, Zone.Battlefield)
+                        || x is ControlChanged gained && gained.Controller == you && about(gained.Object, Zone.Battlefield)),
                     // "Cards in your graveyard that were put there (from the battlefield) this turn": arrived in the zone they're in now.
                     "PutThere" => events.OfType<ZoneMoved>().Count(x => state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "PutThereFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),

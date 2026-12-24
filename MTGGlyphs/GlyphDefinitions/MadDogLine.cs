@@ -11,7 +11,7 @@ public class MadDogLine : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.PhaseEvent(new("EndStep", "Beginning", You)),
         new Ir.Conditional(
-            new Ir.Not(new Ir.Happened(new Ir.ObjectEvent(ThisCard, ["EnteredUnderYourControl"]), "ThisTurn")),
+            new Ir.Not(new Ir.Happened(new Ir.ObjectEvent(ThisCard, ["CameUnderYourControl"]), "ThisTurn")),
             new Ir.Sacrifice(You, ThisCard)),
         new Ir.Happened(new Ir.ObjectEvent(ThisCard, ["DidntAttack"]), "ThisTurn"));
 }
