@@ -117,8 +117,8 @@ public sealed partial class Game
     }
 
     /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls from <paramref name="source"/>: as below, and not one they have protection from.</summary>
-    public static bool Targetable(GameState state, PlayerId player, PlayerId by, ObjectId? source) =>
-        Targetable(state, player, by) && !(source is { } from && state.Object(from) is { } origin && PlayerProtectedFrom(state, player, origin));
+    public static bool Targetable(GameState state, PlayerId player, PlayerId by, ObjectId? source, bool triggered = false) =>
+        Targetable(state, player, by) && (triggered || !PlayerHas(state, player, Characteristics.TargetedBySpellsOrActivated)) && !(source is { } from && state.Object(from) is { } origin && PlayerProtectedFrom(state, player, origin));
 
     /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls: not with shroud, and with hexproof only their own.</summary>
     public static bool Targetable(GameState state, PlayerId player, PlayerId by) =>

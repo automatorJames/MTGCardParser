@@ -119,6 +119,9 @@ public sealed record Characteristics(
     /// <summary>The action of being targeted, as a "can … as though" names it.</summary>
     public const string TargetedAction = "BeTargeted";
 
+    /// <summary>The restriction of what can't be the target of spells or activated abilities, but can of triggered ones.</summary>
+    public const string TargetedBySpellsOrActivated = "BeTargetedBySpellsOrActivated";
+
     /// <summary>
     /// The restriction word for being targetable despite a keyword by one player's spells and abilities:
     /// "TargetableDespiteHexproof|1" (read by Resolver.Protected).
@@ -1236,6 +1239,9 @@ public sealed record Characteristics(
         if (!spells && !abilities)
             return null;
         var opponents = cantBe.Controller is not null;
+        // "Can't be the targets of spells or activated abilities" (Peace Talks): triggered ones still can.
+        if (spells && !abilities && !opponents && cantBe.By.Contains("ActivatedAbilities"))
+            return TargetedBySpellsOrActivated;
         return spells && abilities ? (opponents ? "BeTargetedByOpponents" : "BeTargeted")
             : (spells ? "BeTargetedBySpells" : "BeTargetedByAbilities") + (opponents ? "OfOpponents" : "");
     }

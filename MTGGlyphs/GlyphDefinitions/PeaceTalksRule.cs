@@ -7,7 +7,7 @@ public class PeaceTalksRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this turn and next turn, creatures can't attack, and players and permanents can't be the targets of spells or activated abilities"];
 
-    // 'activated abilities' written as abilities.
+    // Triggered abilities may still target them.
     public Ir.IrNode Means => new Ir.SpellAbility(
         new Ir.Lasting(
             Steps(
@@ -15,6 +15,6 @@ public class PeaceTalksRule : Glyph, ICardSpecific
                 new Ir.CantBeTargeted(
                     new Ir.Union(
                         [Player(Ir.PlayerKind.Players), new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Permanent]))]),
-                    ["Spells", "Abilities"])),
+                    ["Spells", "ActivatedAbilities"])),
             new Ir.UntilPhase(new("NextTurn", "End"))));
 }

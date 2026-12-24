@@ -4296,7 +4296,7 @@ public static class Interpreter
                     var playerSelectors = cantBe.Objects is Union union ? union.Members.OfType<PlayerSelector>() : cantBe.Objects is PlayerSelector one ? [one] : [];
                     var players = playerSelectors.SelectMany(p => Resolver.Players(p, ctx)).Distinct().ToImmutableList();
                     if (players.Count > 0)
-                        game.Emit(new LifeGainBanned(new LifeGainBan(players, until == -1 ? null : until, Game.PlayerKeyword + "Shroud")));
+                        game.Emit(new LifeGainBanned(new LifeGainBan(players, until == -1 ? null : until, Game.PlayerKeyword + (restriction == Characteristics.TargetedBySpellsOrActivated ? restriction : "Shroud"))));
                 }
                 // "Spells you control can't be countered this turn": the spells cast later this turn too, a rule held for the
                 // player (Game.CantBeCountered), not only for the spells on the stack now.
