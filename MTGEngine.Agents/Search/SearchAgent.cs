@@ -57,6 +57,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Doubled">Nor into two blockers that together kill it and lose at most one worth less (<see cref="CombatPlans.OfferedToTwo"/>), as with <paramref name="Trades"/>.</param>
 /// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
+/// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -111,7 +112,8 @@ public sealed record SearchOptions(
     bool Partial = false,
     bool Hidden = true,
     bool Doubled = true,
-    bool Unhurried = true);
+    bool Unhurried = true,
+    double Explore = 0);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -126,10 +128,13 @@ public sealed class SearchStats
 /// </summary>
 public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null)
 {
-    public string Describe(GameState state, ImmutableList<LegalAction> actions)
+    /// <param name="viewer">With a player, others' face-down cards aren't named.</param>
+    public string Describe(GameState state, ImmutableList<LegalAction> actions, PlayerId? viewer = null)
     {
         // (Face down, by its number: the words are shown and recorded, and an opponent's isn't known.)
-        string Name(ObjectId id) => state.Object(id) is not { } named ? id.ToString() : named.FaceDown && named.Zone == Zone.Battlefield ? $"face-down {id}" : named.Card.Name;
+        string Name(ObjectId id) => state.Object(id) is not { } named ? id.ToString()
+            : named.FaceDown && named.Zone == Zone.Battlefield ? $"face-down {id}"
+            : viewer is { } player && named.FaceDown && named.Controller != player ? "a face-down card" : named.Card.Name;
         var text = actions[Action] switch
         {
             CastSpell cast => $"cast {Name(cast.Card)}",
@@ -193,6 +198,31 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
+
+    /// <summary>Told of each searched decision as it's made (the arena's <c>record=</c>).</summary>
+    public Action<SearchedDecision> OnSearched { get; set; }
+
+    /// <summary>The last search's plans, each with its mean and number of rollouts, in the order they were tried.</summary>
+    List<(Plan Plan, double? Mean, int Rollouts)> _weighed = [];
+
+    /// <summary>Exploring's own luck, so that a game without it is as it was.</summary>
+    readonly Random _exploring = new(Seeds.Combine(options?.Seed ?? 1, 0x5e4c, 0));
+
+    /// <summary>How far below the best a plan may score and still be explored, and the softmax's temperature: a plan .03 worse is played a third as often.</summary>
+    public const double ExploreWithin = 0.1, ExploreTemperature = 0.03;
+
+    /// <summary>Another of the better plans than <paramref name="best"/>, drawn by a softmax of the means; null with none near.</summary>
+    Plan Another(Plan best)
+    {
+        var top = _weighed.Max(x => x.Mean) ?? 0;
+        var near = _weighed.Where(x => x.Mean >= top - ExploreWithin && !ReferenceEquals(x.Plan, best)).ToList();
+        var weights = near.Select(x => Math.Exp((x.Mean.Value - top) / ExploreTemperature)).ToList();
+        var drawn = _exploring.NextDouble() * weights.Sum();
+        for (var i = 0; i < near.Count; i++)
+            if ((drawn -= weights[i]) <= 0 || i == near.Count - 1)
+                return near[i].Plan;
+        return null;
+    }
 
     /// <summary>The plan taken at the last decision, in words: with an attack or blocks, which.</summary>
     public string LastTaken { get; private set; }
@@ -342,7 +372,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
         double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
-            Studied = Study(game, action.Player, action.Options, plans);
+            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions));
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions, Spent);
         var scale = _options.Scaled ? Scale(_means) : 1;
@@ -375,10 +405,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                     best = deploy;
                 else if (HoldPlayouts > 0)
                 {
-                    var playouts = StudyPlayouts;
-                    StudyPlayouts = HoldPlayouts;
-                    Studied = Study(game, action.Player, action.Options, [keep, deploy]);
-                    StudyPlayouts = playouts;
+                    List<Plan> both = [keep, deploy];
+                    Studied = new(state, action.Player, both.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, both, HoldPlayouts, Stats.Decisions));
                     HeldFor?.Invoke(game.State, Studied, kept.Mean - near.Mean);
                 }
             }
@@ -406,6 +434,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             best = wait;
             Stats.Deferred++;
         }
+        // (For recorded games: now and then another of the better plans.)
+        var explored = _options.Explore > 0 && _exploring.NextDouble() < _options.Explore ? Another(best) : null;
+        best = explored ?? best;
+        OnSearched?.Invoke(new(state, action.Player, action.Options, _weighed, _weighed.FindIndex(x => ReferenceEquals(x.Plan, best)),
+            _preferred is { } wanted && _weighed.FindIndex(x => x.Plan.Action == wanted && x.Plan.Attackers is null && x.Plan.Blocks is null) is var place and >= 0 ? place : null, explored is not null));
         LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
@@ -1051,6 +1084,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 }
                 LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)
                     .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
+                _weighed = Enumerable.Range(0, plans.Count).Select(c => (plans[c], counts[c] == 0 ? (double?)null : Mean(c), counts[c])).ToList();
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
                 _all = Enumerable.Range(0, plans.Count).Select(c => (plans[c], Mean(c))).ToList();
@@ -1136,17 +1170,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <param name="At">The position at the first decision after this turn, after the next and after the one after that; null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns);
+    /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
 
-    StudiedDecision Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans)
+    /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision)
     {
-        var played = plans.Select(_ => new StudiedPlayout[StudyPlayouts]).ToList();
-        Parallel.For(0, plans.Count * StudyPlayouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
+        var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
+        Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
-            var (plan, deal) = (job / StudyPlayouts, job % StudyPlayouts);
+            var (plan, deal) = (job / playouts, job % playouts);
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
             var seen = new GameState[3];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - Stats.Decisions, deal), x => new Watching(x, game.State.Turn, seen));
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen));
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -1156,9 +1192,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 played[plan][deal] = new(seen, null, 0);
                 return;
             }
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn);
+            var over = seen[1] ?? copy.State;
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)));
         });
-        return new(game.State, me, plans.Select(p => p.Describe(game.State, actions)).ToList(), played);
+        return played;
     }
 
     /// <summary>
@@ -1230,6 +1267,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var used = new HashSet<ObjectId>();
         return plan.Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Blocker)).ToImmutableList();
     }
+
+    /// <summary>Plays as <paramref name="then"/>, but carries out the plan at the decision asked first, and its attack or block when that is declared this turn.</summary>
+    public static IDecisionMaker Carrying(Plan plan, int turn, IDecisionMaker then) => new Forced(plan, turn, then);
 
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker

@@ -150,10 +150,7 @@ static class EvaluationCommands
     /// <summary>A noted position: with the search's value, whose decision it was (the value is that player's).</summary>
     sealed record Noted(GameState State, int Turn, PlayerId? Decider, double? Value);
 
-    /// <summary>A card of a saved position, short: [name, zone, mine, tapped, creature, power, toughness, damage, counters, loyalty, new, face down, open doors, attached to]; off the battlefield only the first three.</summary>
-    static object[] Row(PositionCards.Entry x) =>
-        x.Zone != 'B' ? [x.Card, x.Zone.ToString(), x.Mine ? 1 : 0]
-            : [x.Card, "B", x.Mine ? 1 : 0, x.Tapped ? 1 : 0, x.Creature ? 1 : 0, x.Power, x.Toughness, x.Damage, x.Counters, x.Loyalty, x.New ? 1 : 0, x.FaceDown ? 1 : 0, x.Doors, x.On];
+    static object[] Row(PositionCards.Entry x) => PositionCards.Row(x);
 
     public static void Check(string rulesPath, IEnumerable<string> settings)
     {

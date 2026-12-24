@@ -69,7 +69,8 @@ public static class PositionFeatures
         return [.. features];
     }
 
-    static int Lands(GameState state, PlayerId player) => state.Battlefield.Count(x => x.Controller == player && x.Card.IsLand);
+    // (A land lying face down is a creature, and no one but its controller knows that it is a land.)
+    static int Lands(GameState state, PlayerId player) => state.Battlefield.Count(x => x.Controller == player && x.Card.IsLand && !x.FaceDown);
 
     static int Untapped(BoardView board, PlayerId player) =>
         board.Permanents(player).Count(x => !x.Object.Tapped && EvaluationTerms.IsManaSource(x.Object, x.Traits));
