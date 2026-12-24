@@ -5800,6 +5800,13 @@ public sealed partial class Game
                 onEntry.Add(letWith with { Effect = new Sequence(with) });
         if (ownOnly)
             return tapped && !untapped;
+        // "Creatures you control enter as a copy of this creature": what its own card says of its entering is the copied card's then.
+        if (CopiedAsItEnters(obj, entering) is { } copiedAs)
+        {
+            onEntry.Clear();
+            tapped = false;
+            onEntry.Add(copiedAs);
+        }
         // "Permanents enter tapped this turn" from a spell: the replacement its card holds for the turn, judged from its caster's side.
         foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
             if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)
@@ -5831,6 +5838,10 @@ public sealed partial class Game
     bool Applies(Selector objects, GameObject source, GameObject obj) =>
         objects switch
         {
+            // "Creatures played by your opponents enter tapped" (Uphill Battle): asked of what enters by how it was cast.
+            ObjectSelector { Filter: { With: { } with } played } cast when with.OfType<CastBy>().FirstOrDefault(x => x is { Relation: "Cast", From: null, During: null }) is { } by =>
+                obj.WasCastWith("Cast") && Resolver.Players(State, by.Player, source.Controller, source.Id).Contains(obj.Controller)
+                    && Applies(cast with { Filter = played with { With = with.Where(x => !ReferenceEquals(x, by)).ToList() } }, source, obj),
             ObjectSelector selector => Filters.Matches(State, selector.Filter, obj, source.Controller, source.Id, selector.Other ? source.Id : null),
             Union union => union.Members.Any(x => Applies(x, source, obj)),
             _ => false,
