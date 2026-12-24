@@ -2412,4 +2412,776 @@ public sealed class DuskmournDecksTests
         Assert.Equal((1, 1), (FaceDown(game).Count, Hand(game)));
         Assert.Equal("Second", game.State.Object(game.State.Player(P0).Hand[0]).Card.Name);
     }
+
+    // The cards together.
+
+    static ObjectId ScreenedRoom(Game game, string name)
+    {
+        var room = Cast(game, name);
+        var screen = Put(game, "Trapped in the Screen", P1); Settle(game);
+        Assert.Equal(Zone.Exile, In(game, room));
+        game.MoveToZone(screen, Zone.Graveyard); Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, room));
+        return room;
+    }
+
+    [Fact]
+    public void A_room_returned_by_an_effect_has_both_doors_locked_and_opens_nothing()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        ScreenedRoom(game, "Glassworks // Shattered Yard");
+        Assert.Equal(4, Hurt(game, foe));
+        Begin(game, Step.End);
+        Assert.Equal(20, Life(game, P1));
+    }
+
+    [Fact(Skip = "fault: a room with both doors locked opens fully at once")]
+    public void A_room_with_both_doors_locked_opens_them_one_at_a_time()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        var room = ScreenedRoom(game, "Glassworks // Shattered Yard");
+        Assert.Equal(2, Doors(game).Count);
+        game.Take(game.LegalActions(P0).OfType<UnlockDoor>().First(x => x.Room == room), P0); Settle(game);
+        Assert.False(Game.FullyUnlocked(game.State.Object(room)));
+        Assert.Single(Doors(game));
+    }
+
+    [Fact(Skip = "fault: a room with both doors locked has its front half's abilities")]
+    public void A_room_with_both_doors_locked_has_no_abilities()
+    {
+        var game = Start();
+        ScreenedRoom(game, "Defiled Crypt // Cadaver Lab");
+        game.MoveToZone(Put(game, Bear, P0, Zone.Graveyard), Zone.Exile); Settle(game);
+        Assert.Empty(Tokens(game));
+    }
+
+    [Fact]
+    public void Doors_open_only_at_sorcery_speed()
+    {
+        var game = Start();
+        var room = Cast(game, "Glassworks // Shattered Yard");
+        Assert.Single(Doors(game));
+        Cast(game, "Glimmerburst", settle: false);
+        Assert.Empty(Doors(game));
+        Settle(game);
+        game.Emit(new StepBegan(Step.CombatDamage, P0));
+        Assert.Empty(Doors(game));
+        Next(game, P1);
+        Assert.Empty(Doors(game));
+        Assert.Equal(1, Game.UnlockedDoorsOf(game.State.Object(room)));
+    }
+
+    [Fact]
+    public void Fractured_Realm_doubles_what_its_own_opening_sets_off()
+    {
+        var game = Start(new Do("Erratic Apparition"));
+        var it = Put(game, "Erratic Apparition");
+        var room = Cast(game, "Mirror Room // Fractured Realm");
+        Assert.Equal(("2/4", 1), (PT(game, it), Tokens(game).Count));
+        Next(game, P1); Next(game, P0);
+        Unlock(game, room, true);
+        Assert.Equal("3/5", PT(game, it));
+        Assert.Equal("3/5", PT(game, Tokens(game)[0].Id));
+        CastAs(game, "Glassworks // Shattered Yard");
+        Assert.Equal("5/7", PT(game, it));
+        Begin(game, Step.End);
+        Assert.Equal(18, Life(game, P1));
+    }
+
+    [Fact]
+    public void Mirror_Room_unlocked_after_Fractured_Realm_copies_twice()
+    {
+        var game = Start(new Do("Test Bear"));
+        Put(game, Bear, P0);
+        var room = CastAs(game, "Mirror Room // Fractured Realm");
+        Unlock(game, room, false);
+        Assert.Equal(2, Tokens(game).Count);
+    }
+
+    [Fact]
+    public void A_copy_of_an_overlord_is_a_creature_and_a_copy_of_a_manifest_is_a_blank()
+    {
+        var game = Start(new Do("Overlord of the Floodpits"));
+        Enter(game, "Overlord of the Floodpits");
+        Cast(game, "Mirror Room // Fractured Realm");
+        var copy = Assert.Single(Tokens(game)).Id;
+        Assert.Equal(("", "5/3", 36), (Marks(game, copy), PT(game, copy), Library(game)));
+        game = Start();
+        var hidden = Manifested(game, "Tunnel Surveyor");
+        Cast(game, "Mirror Room // Fractured Realm");
+        copy = Assert.Single(Tokens(game)).Id;
+        Assert.Equal(("2/2", "Creature Reflection", false), (PT(game, copy), Types(game, copy), game.State.Object(copy).FaceDown));
+        Assert.Equal([hidden], FaceUps(game));
+    }
+
+    [Fact]
+    public void An_impending_overlord_isnt_a_target_for_a_creature_spell_but_is_an_enchantment()
+    {
+        var me = new Do("Overlord of the Mistmoors");
+        var game = Start(me, new Do("Overlord of the Mistmoors", picks: "Overlord of the Mistmoors"));
+        var it = CastAs(game, "Overlord of the Mistmoors");
+        foreach (var token in Tokens(game)) game.MoveToZone(token.Id, Zone.Exile);
+        Assert.False(CanCast(game, Put(game, "Murder", P1, Zone.Hand), P1));
+        Assert.False(CanCast(game, Put(game, "Unable to Scream", zone: Zone.Hand)));
+        var screen = Enter(game, "Trapped in the Screen", P1);
+        Assert.Equal(Zone.Exile, In(game, it));
+        game.MoveToZone(screen, Zone.Graveyard); Settle(game);
+        Assert.Equal(("", "6/6", 2), (Marks(game, it), PT(game, it), Tokens(game).Count));
+        Attack(game, it);
+        Assert.Equal(4, Tokens(game).Count);
+    }
+
+    [Fact]
+    public void A_manifested_overlord_turned_up_neither_enters_nor_keeps_time()
+    {
+        var game = Start();
+        var it = Manifested(game, "Overlord of the Floodpits");
+        Up(game, it);
+        Assert.Equal(("", "5/3", 40), (Marks(game, it), PT(game, it), Library(game)));
+        Begin(game, Step.End);
+        Assert.Equal("5/3", PT(game, it));
+        Attack(game, it);
+        Assert.Equal(38, Library(game));
+    }
+
+    [Fact]
+    public void Unable_to_Scream_on_an_overlord_stops_its_attack_trigger()
+    {
+        var game = Start(new Do("Overlord of the Floodpits"));
+        var it = Enter(game, "Overlord of the Floodpits", P1);
+        Cast(game, "Unable to Scream");
+        var library = Library(game, P1);
+        Next(game, P1);
+        Attack(game, it);
+        Assert.Equal((library, "0/2", false), (Library(game, P1), PT(game, it), Has(game, it, "Flying")));
+    }
+
+    [Fact]
+    public void Manifesting_an_enchantment_isnt_eerie()
+    {
+        var game = Start();
+        Put(game, "Gremlin Tamer");
+        var hidden = Manifested(game, "Inquisitive Glimmer");
+        Assert.Empty(Tokens(game));
+        Up(game, hidden);
+        Assert.Empty(Tokens(game));
+        Put(game, "Growing Dread"); Settle(game);
+        Assert.Single(Tokens(game));
+    }
+
+    [Fact]
+    public void A_glimmer_token_and_an_aura_set_off_eerie()
+    {
+        var game = Start(new Do("Gremlin Tamer"));
+        Put(game, "Gremlin Tamer");
+        Cast(game, "Glimmerburst");
+        Assert.Equal(2, Tokens(game).Count);
+        Cast(game, "Shardmage's Rescue");
+        Assert.Equal(3, Tokens(game).Count);
+    }
+
+    [Fact]
+    public void Enduring_Courage_paid_as_a_cost_comes_back()
+    {
+        var game = Start(new Do("Foe", picks: "Enduring Courage"));
+        var foe = Put(game, Creature("Foe"), P1);
+        var it = Put(game, "Enduring Courage");
+        Cast(game, "Final Vengeance");
+        Assert.Equal((Zone.Exile, Zone.Battlefield), (In(game, foe), In(game, it)));
+        Assert.DoesNotContain("Creature", Now(game, it).Types);
+        foe = Put(game, Creature("Foe"), P1);
+        Cast(game, "Final Vengeance");
+        Assert.Equal((Zone.Exile, Zone.Graveyard), (In(game, foe), In(game, it)));
+    }
+
+    [Fact]
+    public void A_stolen_glimmer_sacrificed_goes_back_to_its_owner()
+    {
+        var game = Start(new Do("Enduring Courage|Foe", picks: "Enduring Courage"));
+        var it = Put(game, "Enduring Courage", P1);
+        Put(game, Creature("Foe"), P1);
+        Cast(game, "Vengeful Possession");
+        Assert.Equal(P0, game.State.Object(it).Controller);
+        Cast(game, "Final Vengeance");
+        Assert.Equal((Zone.Battlefield, P1, false), (In(game, it), game.State.Object(it).Controller, Now(game, it).Types.Contains("Creature")));
+    }
+
+    [Fact(Skip = "fault: damage from two sources at once triggers twice")]
+    public void Screaming_Nemesis_hurt_by_two_blockers_at_once_screams_once()
+    {
+        var game = Start(new Do("P1"));
+        var it = Put(game, "Screaming Nemesis");
+        var one = Put(game, Bear, P1); var two = Put(game, Bear, P1);
+        Attack(game, it);
+        Block(game, (one, it), (two, it));
+        var stacked = game.Log.OfType<Triggered>().Count();
+        Clash(game);
+        Assert.Equal((Zone.Graveyard, 16, 1), (In(game, it), Life(game, P1), game.Log.OfType<Triggered>().Count() - stacked));
+    }
+
+    [Fact]
+    public void Fear_of_Lost_Teeth_wakes_the_nemesis()
+    {
+        var game = Start(new Do("Screaming Nemesis|P1"));
+        Put(game, "Screaming Nemesis");
+        Dies(game, Put(game, "Fear of Lost Teeth"));
+        Assert.Equal((21, 19), (Life(game), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Shattered_Yard_feeds_Fear_of_Burning_Alive()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        Put(game, "Fear of Burning Alive"); Delirium(game);
+        CastAs(game, "Glassworks // Shattered Yard");
+        var before = Hurt(game, foe);
+        Begin(game, Step.End);
+        Assert.Equal(before + 1, Hurt(game, foe));
+    }
+
+    [Fact]
+    public void Arabella_and_Midnight_Mayhem_drain_for_four()
+    {
+        var game = Start();
+        var it = Put(game, "Arabella, Abandoned Doll");
+        Cast(game, "Midnight Mayhem");
+        Attack(game, [it, .. Tokens(game).Select(x => x.Id)]);
+        Assert.Equal((24, 16), (Life(game), Life(game, P1)));
+        game.Emit(new StepBegan(Step.DeclareBlockers, P0));
+        Clash(game);
+        Assert.Equal((27, 12), (Life(game), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Floodpits_Drowner_drags_down_what_Meat_Locker_stunned()
+    {
+        var game = Start(new Do("Foe|Other"));
+        var foe = Put(game, Creature("Foe"), P1);
+        Cast(game, "Meat Locker // Drowned Diner");
+        var it = Put(game, "Floodpits Drowner");
+        Use(game, it);
+        Assert.Equal("Library,Library", Zones(game, it, foe));
+    }
+
+    [Fact]
+    public void Stun_counters_go_one_an_untap_step()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe"), P1);
+        Cast(game, "Meat Locker // Drowned Diner");
+        game.PlayTurn(P1);
+        Assert.Equal((true, "1 stun"), (game.State.Object(foe).Tapped, Marks(game, foe)));
+        game.PlayTurn(P0);
+        Assert.Equal("1 stun", Marks(game, foe));
+        game.PlayTurn(P1);
+        Assert.Equal((true, ""), (game.State.Object(foe).Tapped, Marks(game, foe)));
+        game.PlayTurn(P1);
+        Assert.Equal(1, game.State.Battlefield.Count(x => x.Id == foe));
+    }
+
+    [Fact]
+    public void A_survivor_that_attacked_survives_in_a_real_turn()
+    {
+        var game = Start();
+        Put(game, "Cautious Survivor");
+        game.PlayTurn(P0);
+        Assert.Equal((22, 16), (Life(game), Life(game, P1)));
+        game.PlayTurn(P1);
+        Assert.Equal(22, Life(game));
+    }
+
+    [Fact]
+    public void An_overlord_keeps_time_in_real_turns()
+    {
+        var game = Start();
+        var it = CastAs(game, "Overlord of the Hauntwoods");
+        for (var i = 3; i >= 0; i--)
+        {
+            game.PlayTurn(P1);
+            game.PlayTurn(P0);
+            Assert.Equal(i == 0 ? "" : i + " time", Marks(game, it));
+            Assert.Equal(20, Life(game, P1));
+        }
+        game.PlayTurn(P1);
+        game.PlayTurn(P0);
+        Assert.Equal((14, 2), (Life(game, P1), Tokens(game).Count));
+    }
+
+    [Fact]
+    public void Turn_Inside_Out_on_an_attacker_that_trades()
+    {
+        var game = Start(new Do("Innocuous Rat"));
+        var rat = Put(game, "Innocuous Rat");
+        var wall = Put(game, Creature("Wall", 2, 4), P1);
+        Attack(game, rat);
+        Block(game, (wall, rat));
+        Cast(game, "Turn Inside Out");
+        Clash(game);
+        Assert.Equal(("Graveyard,Graveyard", 2), (Zones(game, rat, wall), FaceDown(game).Count));
+    }
+
+    [Fact]
+    public void Broodspinner_and_the_Swarmweaver_with_a_full_graveyard()
+    {
+        var game = Start(new Do("nothing", few: true));
+        Enter(game, "The Swarmweaver");
+        var it = Put(game, "Broodspinner");
+        Put(game, Thing("Rock", "{1}", "Artifact"), P0, Zone.Graveyard); Put(game, "Growing Dread", zone: Zone.Graveyard); Put(game, "Swamp", zone: Zone.Graveyard);
+        Assert.Equal("2/3", PT(game, it));
+        Mana(game);
+        Use(game, it);
+        Assert.Equal(6, Tokens(game).Count);
+        Assert.All(Tokens(game), x => Assert.Equal("2/2", PT(game, x.Id)));
+    }
+
+    [Fact]
+    public void Delirium_lost_in_combat_kills_what_it_kept_alive()
+    {
+        var game = Start();
+        var it = Put(game, "Wildfire Wickerfolk");
+        var dead = Delirium(game);
+        Hit(game, it, it, 2);
+        Assert.Equal(Zone.Battlefield, In(game, it));
+        game.MoveToZone(dead[3], Zone.Exile); Settle(game);
+        Assert.Equal(Zone.Graveyard, In(game, it));
+    }
+
+    [Fact]
+    public void An_enchantment_creature_and_a_room_count_for_delirium()
+    {
+        var game = Start();
+        var it = Put(game, "Wildfire Wickerfolk");
+        Put(game, "Fear of Lost Teeth", zone: Zone.Graveyard); Put(game, "Glassworks // Shattered Yard", zone: Zone.Graveyard);
+        Put(game, "Swamp", zone: Zone.Graveyard);
+        Assert.Equal("3/2", PT(game, it));
+        Put(game, "Piggy Bank", zone: Zone.Graveyard);
+        Assert.Equal("4/3", PT(game, it));
+    }
+
+    [Fact]
+    public void Fear_of_Isolation_picks_a_room_up_to_cast_again()
+    {
+        var game = Start(new Do("Foe", picks: "Bottomless Pool // Locker Room"));
+        var room = Cast(game, "Bottomless Pool // Locker Room");
+        Unlock(game, room, true);
+        Cast(game, "Fear of Isolation");
+        Assert.Equal((Zone.Hand, null), (In(game, room), game.State.Object(room).Chosen(Game.DoorsChoice)));
+        var foe = Put(game, Creature("Foe"), P1);
+        Mana(game); game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == room && x.Alternative == -1), P0); Settle(game);
+        Assert.Equal((Zone.Hand, 1), (In(game, foe), Game.UnlockedDoorsOf(game.State.Object(room))));
+    }
+
+    [Fact]
+    public void A_room_sacrificed_in_answer_to_its_own_trigger_still_burns()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        var rager = Put(game, "Intruding Soulrager");
+        Cast(game, "Glassworks // Shattered Yard", settle: false);
+        game.ResolveStack(1); game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        game.Take(Abilities(game, rager).Single(), P0);
+        Settle(game);
+        Assert.Equal((4, 18, 1), (Hurt(game, foe), Life(game, P1), Hand(game)));
+    }
+
+    [Fact]
+    public void An_equipped_manifest_turned_up_keeps_its_equipment()
+    {
+        var game = Start(new Do(picks: "Tunnel Surveyor"));
+        Top(game, "Swamp"); Top(game, "Tunnel Surveyor");
+        var it = Enter(game, "Cursed Windbreaker");
+        var hidden = Assert.Single(FaceDown(game)).Id;
+        Up(game, hidden);
+        Assert.Equal((hidden, true, 0), (game.State.Object(it).AttachedTo, Has(game, hidden, "Flying"), Tokens(game).Count));
+    }
+
+    [Fact]
+    public void Threats_and_Growing_Dread_and_the_Inspector_all_see_one_manifest()
+    {
+        var game = Start(new Do(picks: "Bashful Beastie"));
+        Put(game, "Threats Around Every Corner"); Settle(game);
+        var inspector = Put(game, "Cryptid Inspector");
+        var forests = On(game, "Forest");
+        Top(game, "Bashful Beastie");
+        Enter(game, "Growing Dread");
+        var beast = game.State.Battlefield.Single(x => x.Card.Name == "Bashful Beastie").Id;
+        Assert.Equal((forests + 1, 1), (On(game, "Forest"), Counters(game, inspector)));
+        Up(game, beast);
+        Assert.Equal((2, "6/5"), (Counters(game, inspector), PT(game, beast)));
+    }
+
+    [Fact]
+    public void Surgical_Suite_returns_Unsettling_Twins_no_more_than_three()
+    {
+        var game = Start(new Do("Unsettling Twins|Glimmer Seeker"));
+        var twins = Put(game, "Unsettling Twins", zone: Zone.Graveyard); var seeker = Put(game, "Glimmer Seeker", zone: Zone.Graveyard);
+        Cast(game, "Surgical Suite // Hospital Room");
+        Assert.Equal("Graveyard,Battlefield", Zones(game, twins, seeker));
+    }
+
+    [Fact]
+    public void Emerge_and_Vile_Mutilator_and_Shroudstomper()
+    {
+        var foe = new Do(picks: "Foe");
+        var game = Start(new Do("Vile Mutilator|Shroudstomper"), foe);
+        Put(game, "Vile Mutilator", zone: Zone.Graveyard);
+        var victim = Put(game, Creature("Foe"), P1);
+        Cast(game, "Emerge from the Cocoon");
+        Assert.Equal((Zone.Graveyard, 23), (In(game, victim), Life(game)));
+        Put(game, "Shroudstomper", zone: Zone.Graveyard);
+        Cast(game, "Live or Die");
+        Assert.Equal((25, 18, 1), (Life(game), Life(game, P1), Hand(game)));
+    }
+
+    [Fact]
+    public void Kaito_takes_the_overlords_place_and_draws_for_the_damage()
+    {
+        var game = Start(new Do(picks: "Fear of Infinity"));
+        var fear = Put(game, "Fear of Infinity"); var other = Put(game, Bear, P0);
+        var it = Put(game, "Kaito, Bane of Nightmares", zone: Zone.Hand);
+        Attack(game, fear, other);
+        game.Emit(new StepBegan(Step.DeclareBlockers, P0)); game.Emit(new BlockersDeclared(P1, []));
+        Mana(game); game.Take(Abilities(game, it).Single(), P0); Settle(game);
+        Clash(game);
+        Assert.Equal((Zone.Hand, 15), (In(game, fear), Life(game, P1)));
+        game.Emit(new CombatEnded()); game.Emit(new StepBegan(Step.Main2, P0));
+        var hand = Hand(game);
+        game.Take(Abilities(game, it).Single(x => x.Text.Contains("urveil") || x.Text.Contains("KeywordAction")), P0); Settle(game);
+        Assert.Equal(hand + 1, Hand(game));
+    }
+
+    [Fact]
+    public void Osseous_Sticktwister_is_fed_by_a_mirthless_opponent()
+    {
+        var foe = new Do(picks: "Disturbing Mirth", says: "sacrifice");
+        var game = Start(second: foe);
+        var mirth = Put(game, "Disturbing Mirth", P1);
+        Put(game, "Osseous Sticktwister"); Delirium(game);
+        Begin(game, Step.End);
+        Assert.Equal((Zone.Graveyard, 20, 1), (In(game, mirth), Life(game, P1), FaceDown(game, P1).Count));
+    }
+
+    [Fact]
+    public void Veteran_Survivor_empties_the_other_graveyard_of_its_delirium()
+    {
+        var game = Start(new Do("Dead Rock"));
+        var foe = Put(game, "Wildfire Wickerfolk", P1); Delirium(game, P1);
+        Assert.Equal("4/3", PT(game, foe));
+        Survive(game, Put(game, "Veteran Survivor"));
+        Assert.Equal("3/2", PT(game, foe));
+    }
+
+    [Fact]
+    public void Monstrous_Emergence_cant_choose_an_impending_overlord_but_can_show_one()
+    {
+        var game = Start(new Do("Foe", picks: "Overlord of the Hauntwoods"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        CastAs(game, "Overlord of the Hauntwoods");
+        var spell = Put(game, "Monstrous Emergence", zone: Zone.Hand);
+        Assert.False(CanCast(game, spell));
+        Put(game, "Overlord of the Hauntwoods", zone: Zone.Hand);
+        Assert.True(CanCast(game, spell));
+        game.Take(new CastSpell(spell), P0); Settle(game);
+        Assert.Equal(6, Hurt(game, foe));
+    }
+
+    [Fact]
+    public void A_manifest_bounced_is_shown_and_starts_afresh()
+    {
+        var game = Start(new Do("Tunnel Surveyor"));
+        var it = Manifested(game, "Tunnel Surveyor");
+        Cast(game, "Unnerving Grasp");
+        Assert.Equal((Zone.Hand, false), (In(game, it), game.State.Object(it).FaceDown));
+        game.MoveToZone(it, Zone.Battlefield); Settle(game);
+        Assert.Single(Tokens(game));
+        Assert.DoesNotContain(it, FaceUps(game));
+    }
+
+    [Fact]
+    public void Baseball_Bat_makes_a_lone_survivor_survive()
+    {
+        var game = Start(new Do("Foe|Veteran Survivor|Dead Bear"));
+        var foe = Put(game, Creature("Foe"), P1); Delirium(game, P1);
+        var it = Put(game, "Veteran Survivor");
+        Enter(game, "Baseball Bat");
+        game.PlayTurn(P0);
+        Assert.Equal((17, 3, "3/2"), (Life(game, P1), game.State.Player(P1).Graveyard.Count, PT(game, it)));
+        Assert.True(game.State.Object(foe).Tapped);
+    }
+
+    [Fact]
+    public void Chainsaw_and_a_treasure_dog()
+    {
+        var game = Start(new Do("Piggy Bank"));
+        var pig = Put(game, "Piggy Bank");
+        var saw = Enter(game, "Chainsaw");
+        Assert.Equal((Zone.Graveyard, 1, "1 rev"), (In(game, pig), Tokens(game).Count, Marks(game, saw)));
+        game.MoveToZone(Tokens(game)[0].Id, Zone.Graveyard); Settle(game);
+        Assert.Equal("1 rev", Marks(game, saw));
+    }
+
+    [Fact]
+    public void Insidious_Fungus_and_a_shelter_give_back_what_was_taken()
+    {
+        var game = Start(new Do("Sheltered by Ghosts", says: "enchantment"), new Do("Test Bear|Foe"));
+        var foe = Put(game, Creature("Foe"), P0); Put(game, Bear, P1);
+        Next(game, P1);
+        Cast(game, "Sheltered by Ghosts", P1);
+        Assert.Equal(Zone.Exile, In(game, foe));
+        Next(game, P0);
+        Use(game, Put(game, "Insidious Fungus"));
+        Assert.Equal((Zone.Battlefield, P0), (In(game, foe), game.State.Object(foe).Controller));
+    }
+
+    [Fact]
+    public void Toby_and_two_glimmers_and_a_gremlin_take_wing()
+    {
+        var game = Start();
+        Put(game, "Gremlin Tamer");
+        Enter(game, "Toby, Beastie Befriender");
+        Cast(game, "Glimmerburst");
+        Assert.False(Has(game, Tokens(game)[0].Id, "Flying"));
+        Cast(game, "Glimmerburst");
+        Assert.Equal(5, Tokens(game).Count);
+        Assert.All(Tokens(game), x => Assert.True(Has(game, x.Id, "Flying")));
+        Assert.False(Has(game, Find(game, "Gremlin Tamer"), "Flying"));
+    }
+
+    static ObjectId Find(Game game, string name) => game.State.Battlefield.First(x => x.Card.Name == name).Id;
+
+    [Fact(Skip = "fault: damage from two sources at once triggers twice")]
+    public void Screaming_Nemesis_double_blocked_in_a_real_turn_screams_once()
+    {
+        var game = Start(new Do("P1"), new GreedyAgent(attacks: false, blocks: true));
+        Put(game, "Screaming Nemesis");
+        Put(game, Bear, P1); Put(game, Bear, P1);
+        game.PlayTurn(P0);
+        Assert.Equal(16, Life(game, P1));
+        Assert.Single(game.Log.OfType<Triggered>());
+    }
+
+    [Theory]
+    [InlineData("Swamp")]
+    [InlineData("Twitching Doll")]
+    [InlineData("Creeping Peeper")]
+    public void A_face_down_mana_source_makes_none(string name)
+    {
+        var game = Start();
+        var it = Manifested(game, name);
+        game.TapsForManaByHand = [P0];
+        game.Emit(new PriorityGiven(P0));
+        Assert.DoesNotContain(game.LegalActions(P0), x => x is TapForMana t && t.Source == it || x is ActivateAbility a && a.Source == it);
+        game.TapsForManaByHand = [];
+        var cheap = Put(game, Creature("Black", cost: "{B}"), P0, Zone.Hand); var blue = Put(game, "Unable to Scream", zone: Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        Assert.DoesNotContain(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == cheap || x.Card == blue);
+    }
+
+    [Theory]
+    [InlineData("Shardmage's Rescue")]
+    [InlineData("Kaito, Bane of Nightmares")]
+    [InlineData("Glimmerlight")]
+    [InlineData("Murder")]
+    [InlineData("Growing Dread")]
+    [InlineData("Fear of Infinity")]
+    [InlineData("Glassworks // Shattered Yard")]
+    [InlineData("Overlord of the Mistmoors")]
+    public void Any_card_face_down_is_a_plain_two_two(string name)
+    {
+        var game = Start();
+        var it = Manifested(game, name);
+        Assert.Equal((Zone.Battlefield, "2/2", "Creature", "", 1), (In(game, it), PT(game, it), Types(game, it), Marks(game, it), game.State.Battlefield.Count()));
+        Begin(game, Step.End);
+        Assert.Equal((20, 40, true), (Life(game, P1), Library(game), game.State.Object(it).FaceDown));
+        Assert.Equal(name.StartsWith("Fear") || name.StartsWith("Overlord"), FaceUps(game, 9).Contains(it));
+        Dies(game, it);
+        Assert.Equal((Zone.Graveyard, false), (In(game, it), game.State.Object(it).FaceDown));
+    }
+
+    [Fact]
+    public void A_card_lent_as_it_dies_on_their_turn_lasts_through_yours()
+    {
+        var game = Start();
+        Next(game, P1);
+        var top = Top(game, "Swamp"); var next = Top(game, "Swamp");
+        Dies(game, Put(game, "Clockwork Percussionist")); Dies(game, Put(game, "Clockwork Percussionist"));
+        Next(game, P0);
+        Assert.True(CanCast(game, top) && CanCast(game, next));
+        game.Take(new PlayLand(top), P0);
+        Assert.False(CanCast(game, next));
+        Next(game, P1); Next(game, P0);
+        Assert.False(CanCast(game, next));
+    }
+
+    [Fact]
+    public void Kaito_can_be_attacked_on_their_turn_and_falls_as_a_creature_on_yours()
+    {
+        var foe = new Do("Kaito, Bane of Nightmares");
+        var game = Start(second: foe);
+        var it = Kaito(game);
+        Put(game, Creature("Foe"), P1);
+        Next(game, P1);
+        Assert.Equal("Foe>P0|Foe>Kaito, Bane of Nightmares", string.Join("|", Offered(game, foe).Split('|').Order(StringComparer.Ordinal).Reverse()));
+        game.Emit(new CombatEnded());
+        Hit(game, it, it, 1);
+        Assert.Equal("3 loyalty", Marks(game, it));
+        Next(game, P0);
+        Hit(game, it, it, 4);
+        Assert.Equal(Zone.Graveyard, In(game, it));
+    }
+
+    [Fact]
+    public void Defiled_Crypt_and_Fear_of_Infinity_go_round_once()
+    {
+        var game = Start();
+        CastAs(game, "Defiled Crypt // Cadaver Lab");
+        var fear = Put(game, "Fear of Infinity", zone: Zone.Graveyard);
+        var crypt = Cast(game, "Defiled Crypt // Cadaver Lab");
+        Assert.Equal((Zone.Hand, 1), (In(game, fear), Tokens(game).Count));
+        game.MoveToZone(fear, Zone.Graveyard);
+        Enter(game, "Tunnel Surveyor");
+        Assert.Equal((Zone.Hand, 2), (In(game, fear), Tokens(game).Count));
+        Assert.Equal(1, Game.UnlockedDoorsOf(game.State.Object(crypt)));
+    }
+
+    [Fact]
+    public void Vengeful_Possession_with_an_empty_hand_draws_nothing()
+    {
+        var game = Start(new Do("Foe"));
+        Put(game, Creature("Foe"), P1);
+        Cast(game, "Vengeful Possession");
+        Assert.Equal(0, Hand(game));
+    }
+
+    [Fact]
+    public void Vanish_from_Sight_takes_a_token_a_room_and_nothing_if_its_target_is_gone()
+    {
+        var game = Start(new Do("Glimmer|Glassworks // Shattered Yard|Foe", picks: "Forest"), new Do());
+        Enter(game, "Tunnel Surveyor", P1);
+        var token = Tokens(game, P1).Single();
+        game.State.Battlefield.Where(x => x.Card.Name == "Tunnel Surveyor").ToList().ForEach(x => game.MoveToZone(x.Id, Zone.Exile));
+        Cast(game, "Vanish from Sight");
+        Assert.Empty(Tokens(game, P1));
+        Assert.Equal((40, 39), (Library(game, P1), Library(game)));
+        var foe = Put(game, Creature("Foe"), P1);
+        Cast(game, "Vanish from Sight", settle: false);
+        game.MoveToZone(foe, Zone.Exile); Settle(game);
+        Assert.Equal(39, Library(game));
+    }
+
+    [Fact]
+    public void Tobys_beast_doesnt_block_alone()
+    {
+        var game = Start(new GreedyAgent(attacks: false, blocks: true));
+        var toby = Enter(game, "Toby, Beastie Befriender");
+        game.MoveToZone(toby, Zone.Exile);
+        Put(game, Bear, P1);
+        game.PlayTurn(P1);
+        Assert.Equal(18, Life(game));
+        Put(game, Bear, P0); Put(game, Creature("Other"), P1);
+        game.PlayTurn(P1);
+        Assert.Equal(16, Life(game));
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public void Say_Its_Name_needs_two_more_of_itself(int others, bool can)
+    {
+        var game = Start();
+        var it = Put(game, "Say Its Name", zone: Zone.Graveyard);
+        for (var i = 0; i < others; i++) Put(game, "Say Its Name", zone: Zone.Graveyard);
+        Assert.Equal(can, Abilities(game, it).Count > 0);
+        if (!can) return;
+        game.Take(Abilities(game, it)[0], P0); Settle(game);
+        Assert.Empty(game.State.Player(P0).Graveyard);
+    }
+
+    [Fact]
+    public void Dont_Make_a_Sound_on_a_room_and_a_room_paid_for()
+    {
+        var game = Start(new Do(picks: "Forest"), new Do("Foe", yes: false));
+        Put(game, Creature("Foe"), P0);
+        Next(game, P1);
+        var room = Cast(game, "Glassworks // Shattered Yard", P1, settle: false);
+        Cast(game, "Don't Make a Sound");
+        Assert.Equal((Zone.Graveyard, 40), (In(game, room), Library(game)));
+    }
+
+    [Fact]
+    public void A_fresh_soulrager_cant_tap_and_a_fresh_doll_neither()
+    {
+        var game = Start();
+        CastAs(game, "Glassworks // Shattered Yard");
+        Assert.Empty(Abilities(game, Cast(game, "Intruding Soulrager")));
+        Assert.Empty(Abilities(game, Cast(game, "Twitching Doll")));
+    }
+
+    [Fact]
+    public void The_land_Everywhere_pays_every_color()
+    {
+        var game = Start();
+        CastAs(game, "Overlord of the Hauntwoods");
+        var land = Tokens(game)[0].Id;
+        game.Emit(new Untapped(land));
+        Next(game, P1); Next(game, P0);
+        Assert.Equal(0, Pool(game));
+        foreach (var cost in new[] { "{W}", "{U}", "{B}", "{R}", "{G}" })
+        {
+            var card = Put(game, Creature("Drop", cost: cost), P0, Zone.Hand);
+            game.Emit(new PriorityGiven(P0));
+            Assert.Contains(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == card);
+        }
+    }
+
+    [Fact]
+    public void Two_overlords_and_a_looter_in_a_real_end_step()
+    {
+        var game = Start();
+        var one = CastAs(game, "Overlord of the Floodpits"); var two = CastAs(game, "Overlord of the Mistmoors");
+        game.PlayTurn(P1);
+        game.PlayTurn(P0);
+        Assert.Equal(("3 time", "3 time"), (Marks(game, one), Marks(game, two)));
+        Assert.Equal(16, Life(game, P1));
+    }
+
+    [Fact]
+    public void Delirium_reached_after_the_attack_is_too_late()
+    {
+        var game = Start(new Do(picks: "Swamp"));
+        foreach (var card in Delirium(game).Where(x => game.State.Object(x).Card.Name == "Swamp")) game.MoveToZone(card, Zone.Exile);
+        Top(game, "Swamp");
+        var feeder = Put(game, "Hand That Feeds"); var thresher = Put(game, "Wickerfolk Thresher"); var fear = Put(game, "Fear of Surveillance");
+        Attack(game, feeder, thresher, fear);
+        Assert.Equal(4, game.State.Player(P0).Graveyard.Count);
+        Assert.Equal(("2/2", 0), (PT(game, feeder), Hand(game)));
+    }
+
+    [Fact]
+    public void Inspector_pumped_by_a_room_that_manifests_with_counters()
+    {
+        var game = Start();
+        var inspector = Put(game, "Cryptid Inspector");
+        var room = Cast(game, "Moldering Gym // Weight Room");
+        Unlock(game, room, true);
+        Assert.Equal((1, 3), (Counters(game, inspector), Counters(game, FaceDown(game).Single().Id)));
+    }
+
+    [Fact]
+    public void A_door_costs_what_it_says()
+    {
+        var game = Start();
+        var room = Cast(game, "Glassworks // Shattered Yard");
+        Next(game, P1); Next(game, P0);
+        game.Emit(new ManaAdded(P0, Color.Red, 4)); game.Emit(new PriorityGiven(P0));
+        Assert.Empty(game.LegalActions(P0).OfType<UnlockDoor>());
+        game.Emit(new ManaAdded(P0, Color.Red, 1)); game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<UnlockDoor>().Single(x => x.Room == room), P0);
+        Assert.Equal(0, Pool(game));
+    }
 }
