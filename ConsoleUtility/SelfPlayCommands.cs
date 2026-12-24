@@ -6,11 +6,11 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>selfplay rules.jsonl out=folder [decks=dsk] [games=20] [seed=1] [parallel=6] [threads=4] [maxturns=40]</c>: the search
+/// <c>selfplay rules.jsonl out=folder [decks=dsk] [games=20] [seed=1] [parallel=6] [threads=4] [maxturns=40] [without=thrift,pairs]</c>: the search
 /// bot against itself with the duel service's own settings (MTGDuel.Server's BotFactory), each game written to a text
 /// file for reading: the hands and boards, every choice either side had with more than one answer, what the search made
 /// of the candidates, what was chosen, and what then happened. The deck pairs go round the format so that every deck is
-/// played about equally.
+/// played about equally. With <c>without</c>, the switches named (those of <see cref="SearchOptions"/>, and <c>pairs</c> and <c>wards</c>) are off.
 /// </summary>
 static class SelfPlayCommands
 {
@@ -23,6 +23,7 @@ static class SelfPlayCommands
         Directory.CreateDirectory(folder);
         var decks = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).ToList();
         var model = new DeckModel(decks.Select(x => x.Deck).ToList());
+        var without = options.GetValueOrDefault("without", "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var (seed, threads) = (Number("seed", 1), Number("threads", 4));
         var summaries = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
         Parallel.For(0, Number("games", 20), new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Number("parallel", 6), 1, 8) }, g =>
@@ -30,7 +31,7 @@ static class SelfPlayCommands
             // Each deck meets the next, then the one after that, …: ten games play each of ten decks twice.
             var (first, second) = (g % decks.Count, (g + 1 + g / decks.Count) % decks.Count);
             var gameSeed = seed + g;
-            var search = new[] { Service(gameSeed + 7919, model, threads), Service(gameSeed + 2 * 7919, model, threads) };
+            var search = new[] { Service(gameSeed + 7919, model, threads, without), Service(gameSeed + 2 * 7919, model, threads, without) };
             using var writer = new StreamWriter(Path.Combine(folder, $"g{gameSeed:00}.txt"));
             var log = new Log(writer);
             var game = Game.Start([decks[first].Deck, decks[second].Deck], search.Select(x => (IDecisionMaker)new Watched(x, log)).ToArray(), gameSeed, mulligans: true);
@@ -56,8 +57,16 @@ static class SelfPlayCommands
     }
 
     /// <summary>The search bot as the duel service builds it.</summary>
-    public static SearchAgent Service(int seed, DeckModel decks, int threads) =>
-        new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Seed: seed, RolloutPolicy: s => new HeuristicAgent(s), Decks: decks, Parallelism: threads, HoldTricks: true, HoldInstants: true));
+    public static SearchAgent Service(int seed, DeckModel decks, int threads, IReadOnlySet<string> without = null)
+    {
+        bool On(string name) => without?.Contains(name) != true;
+        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, pairs: On("pairs"), cardWards: On("wards"));
+        var options = new SearchOptions(Seed: seed, RolloutPolicy: s => Heuristic(s), Decks: decks, Parallelism: threads, HoldTricks: true, HoldInstants: true, CardWards: On("wards"));
+        // (A new record, so its switches can still be set by name.)
+        foreach (var property in typeof(SearchOptions).GetProperties().Where(x => x.PropertyType == typeof(bool) && !On(x.Name)))
+            property.SetValue(options, false);
+        return new(Heuristic(seed, restrain: true), options);
+    }
 
     sealed class Watched(SearchAgent inner, Log log) : IGameDecisionMaker
     {

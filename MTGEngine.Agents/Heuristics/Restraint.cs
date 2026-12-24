@@ -32,13 +32,21 @@ public static class Restraint
         return most;
     }
 
+    /// <summary>Whether a permanent's ward asks for a card discarded (Spectral Snatcher).</summary>
+    public static bool WardTakesCard(GameState state, GameObject obj) =>
+        Characteristics.AbilitiesOf(state, obj).OfType<TriggeredAbility>().Any(x => x is { Trigger: ObjectEvent { Events: var events }, Effect: UnlessPaid { Payment: PayCost { Cost: ActionCost { Action: Discard } } } } && events.Contains("BecomesTarget"));
+
     /// <summary>
     /// Whether targeting <paramref name="target"/> with <paramref name="source"/> (a spell being cast, or an ability of a
     /// permanent) would leave its ward unpaid: an opponent's warded permanent, with less mana left after the spell than
     /// the ward asks.
     /// </summary>
-    public static bool WardUnaffordable(GameState state, PlayerId me, TargetRef target, ObjectId? source, IrNode slot = null)
+    /// <param name="cards">Also a ward paid by discarding a card, with none left in hand to discard.</param>
+    public static bool WardUnaffordable(GameState state, PlayerId me, TargetRef target, ObjectId? source, IrNode slot = null, bool cards = true)
     {
+        if (cards && target.Object is { } warded && state.Object(warded) is { } guarded && guarded.Controller != me && WardTakesCard(state, guarded)
+            && !state.Player(me).Hand.Any(x => x != source))
+            return true;
         if (target.Object is not { } id || state.Object(id) is not { } obj || obj.Controller == me || WardCost(state, obj) is not { } ward)
             return false;
         var spell = source is { } s && state.Object(s) is { } from
@@ -571,12 +579,7 @@ public static class Restraint
     /// </summary>
     public static bool ArrivesIdle(GameState state, PlayerId me, LegalAction action)
     {
-        var (id, face) = action switch
-        {
-            CastSpell cast when state.Object(cast.Card) is { } spell => (cast.Card, Game.CastsBack(cast.Alternative) && spell.Card.Back is not null ? spell.Card.Back : spell.Card),
-            UnlockDoor door when state.Object(door.Room) is { } room => (door.Room, Game.LockedDoors(room).Where(x => x.Back == door.Back).Select(x => x.Face).FirstOrDefault()),
-            _ => (default, null),
-        };
+        var (id, face) = Arriving(state, action);
         if (face is null || face.IsCreature || face.IsInstant || face.IsSorcery || face.IsLand)
             return false;
         if (state.Object(id) is { Card.IsAura: true } aura)
@@ -584,11 +587,40 @@ public static class Restraint
                 && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))
                 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } held
                     && !(held.Cant("Attack") && held.Cant("Block")) && !WardUnaffordable(state, me, TargetRef.Of(x.Id), id));
-        var arrivals = face.Abilities.OfType<TriggeredAbility>().Where(t => t.Trigger is NamedEvent { Kind: "UnlockThisDoor" }
-            || t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("EntersTheBattlefield")).ToList();
+        var arrivals = Arrivals(face);
         return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true))
             && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
     }
+
+    /// <summary>
+    /// Whether the permanent cast, or the door unlocked, is there to remove something and does no more: an aura that holds down a
+    /// creature (Unable to Scream), or a noncreature whose every arrival takes a target of the opponent's (Trapped in the Screen,
+    /// Glassworks). What it's spent on matters more than having it out.
+    /// </summary>
+    public static bool OnlyRemoves(GameState state, PlayerId me, LegalAction action)
+    {
+        var (id, face) = Arriving(state, action);
+        if (face is null || face.IsCreature || face.IsInstant || face.IsSorcery || face.IsLand)
+            return false;
+        if (state.Object(id) is { Card.IsAura: true } aura)
+            return TargetIntent.AuraPurpose(state, aura, me).Intent == Intent.Harm;
+        return Arrivals(face) is { Count: > 0 } arrivals && arrivals.All(t => NodeWalker.Nodes(t.Effect).OfType<Effect>().All(e => e is Destroy or Exile or DealDamage or GainControl or Sequence)
+            && NodeWalker.Nodes(t.Effect).OfType<ObjectSelector>().Any(s => s.Quantifier == Quantifier.Target && OnBattlefield(s.Filter)));
+    }
+
+    /// <summary>What the action puts on the battlefield, or the face of the room whose door it unlocks.</summary>
+    internal static (ObjectId Id, CardDefinition Face) Arriving(GameState state, LegalAction action) =>
+        action switch
+        {
+            CastSpell cast when state.Object(cast.Card) is { } spell => (cast.Card, Game.CastsBack(cast.Alternative) && spell.Card.Back is not null ? spell.Card.Back : spell.Card),
+            UnlockDoor door when state.Object(door.Room) is { } room => (door.Room, Game.LockedDoors(room).Where(x => x.Back == door.Back).Select(x => x.Face).FirstOrDefault()),
+            _ => (default, null),
+        };
+
+    /// <summary>What a card does as it enters, or as the door is unlocked.</summary>
+    internal static List<TriggeredAbility> Arrivals(CardDefinition face) =>
+        face.Abilities.OfType<TriggeredAbility>().Where(t => t.Trigger is NamedEvent { Kind: "UnlockThisDoor" }
+            || t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("EntersTheBattlefield")).ToList();
 
     /// <summary>Whether the action moves an equipment from one of its own creatures to another.</summary>
     public static bool MovesEquipment(GameState state, PlayerId me, LegalAction action) =>

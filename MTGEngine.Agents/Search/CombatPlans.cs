@@ -161,11 +161,12 @@ public static class CombatPlans
     /// biggest attackers with the least valuable creatures.
     /// </summary>
     /// <param name="more">Also the good blocks one attacker at a time, and two blockers together on an attacker neither kills alone.</param>
-    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true)
+    /// <param name="gangs">Also two blockers that may both die, or three, on an attacker worth it, and a chump block when the attack leaves little life.</param>
+    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true, bool gangs = true)
     {
         if (NamedBlocks(state, me) is not { } named)
             return [];
-        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null).Concat(more ? MoreBlocks(state, me, named.Good) : []));
+        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null).Concat(more ? MoreBlocks(state, me, named.Good) : []).Concat(more && gangs ? GangBlocks(state, me, named.Good) : []));
         // Self-preservation: where some blocks keep the player alive, blocks that let lethal damage through aren't tried;
         // where none do, the most blocks come first, so that when every plan loses alike the tie goes to blocking all it
         // can (a trick, a misjudged attacker or a lifelink blocker may yet save it).
@@ -206,6 +207,53 @@ public static class CombatPlans
                 yield return good.Where(x => x.Attacker == id).ToImmutableList();
     }
 
+    /// <summary>
+    /// Blocks that cost more: on the biggest attackers no single blocker kills and survives, the cheapest two or three that together
+    /// kill it, though it may kill as many as its damage reaches, worth no more than a little over it (a 4/4 let through turn after
+    /// turn by three 2/2s); and, when the attack leaves a quarter of the life or three, the cheapest blocker in front of the
+    /// biggest attacker still unblocked.
+    /// </summary>
+    static IEnumerable<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> GangBlocks(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
+    {
+        var attackers = state.Battlefield.Where(x => x.Attacking && x.Controller != me)
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature)
+            .OrderByDescending(x => x.Traits.Power).ToList();
+        var blockers = state.Battlefield.Where(x => x.Controller == me && !x.Tapped)
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits))
+            .Select(x => (x.Object, x.Traits, Value: EvaluationTerms.CreatureValue(x.Object, x.Traits))).OrderBy(x => x.Value).ToList();
+        foreach (var attacker in attackers.Where(a => !a.Traits.HasKeyword("Indestructible") && !First(a.Traits)
+            && !blockers.Any(b => CanBlock(state, (b.Object, b.Traits), a) && Kills(state, (b.Object, b.Traits), a) && Survives(state, (b.Object, b.Traits), a))).Take(2))
+        {
+            var able = blockers.Where(b => b.Traits.Power > 0 && CanBlock(state, (b.Object, b.Traits), attacker) && !Keywords.ProtectedFrom(state, attacker.Object, attacker.Traits, b.Object)).Take(6).ToList();
+            var need = attacker.Traits.Toughness - attacker.Object.Damage;
+            var worth = 1.25 * EvaluationTerms.CreatureValue(attacker.Object, attacker.Traits);
+            // What it kills of them at worst: the most valuable its damage reaches, one after another.
+            double Lost(IEnumerable<(GameObject Object, Characteristics Traits, double Value)> gang)
+            {
+                var (damage, lost) = (Math.Max(0, attacker.Traits.Power), 0.0);
+                foreach (var b in gang.OrderByDescending(b => b.Value))
+                    if ((attacker.Traits.HasKeyword("Deathtouch") ? 1 : Math.Max(1, b.Traits.Toughness - b.Object.Damage)) is var lethal && lethal <= damage && !b.Traits.HasKeyword("Indestructible"))
+                        (damage, lost) = (damage - lethal, lost + b.Value);
+                return lost;
+            }
+            List<(GameObject Object, Characteristics Traits, double Value)> best = null;
+            foreach (var gang in Enumerable.Range(1, (1 << able.Count) - 1).Where(mask => System.Numerics.BitOperations.PopCount((uint)mask) is 2 or 3)
+                .Select(mask => able.Where((_, i) => (mask & (1 << i)) != 0).ToList())
+                .Where(gang => gang.Count >= Game.FewestBlockers(state, attacker.Object) && gang.Sum(b => (long)BlockDamage(b.Traits)) >= need && Lost(gang) <= worth))
+                if (best is null || Lost(gang) + 0.1 * gang.Count < Lost(best) + 0.1 * best.Count)
+                    best = gang;
+            if (best is null)
+                continue;
+            var together = best.Select(b => (b.Object.Id, attacker.Object.Id)).ToImmutableList();
+            yield return together.AddRange(good.Where(g => g.Attacker != attacker.Object.Id && together.All(p => p.Item1 != g.Blocker)));
+        }
+        var life = state.Player(me).Life;
+        if (life - Through(state, me, good) <= Math.Max(3, life / 4)
+            && attackers.FirstOrDefault(a => good.All(g => g.Attacker != a.Object.Id) && Game.FewestBlockers(state, a.Object) <= 1
+                && blockers.Any(b => CanBlock(state, (b.Object, b.Traits), a) && good.All(g => g.Blocker != b.Object.Id))) is { Object: { } unblocked } open)
+            yield return good.Add((blockers.First(b => CanBlock(state, (b.Object, b.Traits), open) && good.All(g => g.Blocker != b.Object.Id)).Object.Id, unblocked.Id));
+    }
+
     /// <summary>The combat damage the attackers would deal the player with these blocks: the unblocked ones' all, a blocked trampler's past its blocker's toughness.</summary>
     public static int Through(GameState state, PlayerId me, IReadOnlyList<(ObjectId Blocker, ObjectId Attacker)> blocks)
     {
@@ -226,8 +274,35 @@ public static class CombatPlans
     }
 
     /// <summary>The block a sensible player makes without looking ahead: chump blocks when the attack would be lethal, else blocks that survive or trade up.</summary>
-    public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me) =>
-        NamedBlocks(state, me) is { } named ? named.Chump ?? named.Good : [];
+    /// <param name="pairs">Also two blockers together on an attacker left unblocked that they kill, for no more than one of them, worth no more than it.</param>
+    public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me, bool pairs = false) =>
+        NamedBlocks(state, me) is not { } named ? [] : named.Chump ?? (pairs ? Paired(state, me, named.Good) : named.Good);
+
+    static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Paired(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
+    {
+        var free = state.Battlefield.Where(x => x.Controller == me && !x.Tapped && good.All(g => g.Blocker != x.Id))
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && x.Traits.Power > 0 && MayBlock(state, x.Object, x.Traits)).ToList();
+        if (free.Count < 2)
+            return good;
+        foreach (var attacker in state.Battlefield.Where(x => x.Attacking && x.Controller != me && good.All(g => g.Attacker != x.Id))
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Indestructible") && !First(x.Traits) && !x.Traits.HasKeyword("Deathtouch"))
+            .OrderByDescending(x => x.Traits.Power))
+        {
+            var able = free.Where(b => CanBlock(state, b, attacker) && !Keywords.ProtectedFrom(state, attacker.Object, attacker.Traits, b.Object))
+                .Select(b => (Blocker: b, Value: EvaluationTerms.CreatureValue(b.Object, b.Traits))).OrderBy(b => b.Value).ToList();
+            if (able.Count < 2 || Game.FewestBlockers(state, attacker.Object) > 2)
+                continue;
+            var most = EvaluationTerms.CreatureValue(attacker.Object, attacker.Traits);
+            var pair = able.SelectMany((x, i) => able.Skip(i + 1).Select(y => (First: x, Second: y))).FirstOrDefault(p => p.Second.Value <= most
+                && (long)BlockDamage(p.First.Blocker.Traits) + BlockDamage(p.Second.Blocker.Traits) >= attacker.Traits.Toughness - attacker.Object.Damage
+                && attacker.Traits.Power < p.First.Blocker.Traits.Toughness - p.First.Blocker.Object.Damage + p.Second.Blocker.Traits.Toughness - p.Second.Blocker.Object.Damage);
+            if (pair.First.Blocker.Object is not { } one || pair.Second.Blocker.Object is not { } two)
+                continue;
+            good = good.Add((one.Id, attacker.Object.Id)).Add((two.Id, attacker.Object.Id));
+            free.RemoveAll(b => b.Object.Id == one.Id || b.Object.Id == two.Id);
+        }
+        return good;
+    }
 
     static (ImmutableList<(ObjectId, ObjectId)> Good, ImmutableList<(ObjectId, ObjectId)> Kill, ImmutableList<(ObjectId, ObjectId)> Chump)? NamedBlocks(GameState state, PlayerId me)
     {
@@ -304,7 +379,7 @@ public static class CombatPlans
     /// The attack a sensible player makes without looking ahead: everything when it's lethal even if each blocker stops
     /// the biggest attacker it can, else the attackers safe from the blockers (evasive, or tougher than any blocker's power).
     /// </summary>
-    public static ImmutableHashSet<ObjectId> SensibleAttack(GameState state, PlayerId me, IReadOnlyList<ObjectId> candidates)
+    public static ImmutableHashSet<ObjectId> SensibleAttack(GameState state, PlayerId me, IReadOnlyList<ObjectId> candidates, bool pairs = false)
     {
         var exalted = state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).HasKeyword("Exalted"));
         var attackers = candidates.Select(id => state.Object(id)).Where(x => x is not null).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
@@ -340,7 +415,14 @@ public static class CombatPlans
         if (poisonThrough > 0 && poisonThrough >= PoisonLeft(state, me))
             return attackers.Select(x => x.Object.Id).ToImmutableHashSet();
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
-        return attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest).Select(x => x.Object.Id).ToImmutableHashSet();
+        var safe = attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest).ToList();
+        // With two blockers for each attacker they can block, one that the two biggest kill together stays home too.
+        if (pairs && blockers.Count >= 2 && blockers.Count >= 2 * safe.Count(x => !Evasive(x.Traits)))
+        {
+            var two = blockers.Select(b => (long)BlockDamage(b)).OrderByDescending(x => x).Take(2).Sum();
+            safe = safe.Where(x => Evasive(x.Traits) || x.Traits.Toughness > two || x.Traits.HasKeyword("Indestructible")).ToList();
+        }
+        return safe.Select(x => x.Object.Id).ToImmutableHashSet();
     }
 
     /// <summary>
