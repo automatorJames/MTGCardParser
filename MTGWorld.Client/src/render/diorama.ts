@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, blockHeight, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
-import { type Actor, type Happening, type Sim, TRIP } from '../world/sim.ts'
+import { type Actor, type Happening, type Sim, SLASH, STEP, sweptTo, TRIP } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
@@ -18,7 +18,6 @@ import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
-const STEP = 0.5
 const PX = 16
 const LOOKS = [
   { name: 'diorama', pitch: 40, blur: 1, far: 19 },
@@ -69,7 +68,13 @@ function skinTexture(skin: Skin): THREE.Texture {
 }
 
 /** What stands for one actor: its picture, its shape seen through things, and the mark beneath it while it is in the air. */
-interface Stand { body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number }
+interface Stand { body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number; dir: number }
+
+/** The views that make up a full turn, by eighths from facing right and round by the front; the second half of each side is the first mirrored. */
+const TURN: { view: View; left: boolean }[] = [
+  { view: 'side', left: false }, { view: 'quarter', left: false }, { view: 'front', left: false }, { view: 'quarter', left: true },
+  { view: 'side', left: true }, { view: 'away', left: true }, { view: 'back', left: false }, { view: 'away', left: false },
+]
 
 /** What an ambusher lies in, in each land. */
 const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush']
@@ -87,8 +92,10 @@ export class Diorama {
   private readonly blob = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.5 })
   private readonly flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   private readonly slash: THREE.Mesh
-  private readonly arcs = [0, 1, 2, 3].map(slashTexture)
+  private readonly arcs = Array.from({ length: SLASH.frames }, (_, i) => slashTexture(i))
   private readonly pops = new Map<number, number>()
+  /** Those who have just died, on their way out. */
+  private readonly dying: { f: Stand; since: number; x: number; y: number; z: number; way: number; size: number }[] = []
   private readonly stirs = new Map<number, number>()
   private clock = 0
   private shake = 0
@@ -126,7 +133,8 @@ export class Diorama {
     }
     this.card = card()
     this.slash = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.arcs[0], transparent: true, depthWrite: false, side: THREE.DoubleSide }))
-    this.slash.scale.setScalar(3.1)
+    // The picture's sweep is 23 pixels out of 50 from its middle.
+    this.slash.scale.setScalar(SLASH.reach / (23 / 50))
     this.slash.visible = false
     this.scene.add(this.slash)
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
@@ -295,17 +303,23 @@ export class Diorama {
     }
   }
 
-  private person(a: Actor) {
-    const sx = Math.cos(a.facing), sy = Math.sin(a.facing)
-    const view: View = Math.abs(sx) > Math.abs(sy) * 0.9 ? 'side' : sy > 0 ? 'front' : 'back'
-    const left = view === 'side' && sx < 0
+  private person(a: Actor, f: Stand) {
+    const sx = Math.cos(a.facing), sy = Math.sin(a.facing), eight = a.look === 'hero'
+    let view: View = Math.abs(sx) > Math.abs(sy) * 0.9 ? 'side' : sy > 0 ? 'front' : 'back'
+    let left = view === 'side' && sx < 0
+    if (eight) {
+      // It holds a direction until well past the edge of it, or walking along an edge would flicker.
+      const at = a.facing / (Math.PI / 4), off = f.dir < 0 ? 9 : Math.abs(((((at - f.dir) % 8) + 12) % 8) - 4)
+      if (off > 0.62) f.dir = ((Math.round(at) % 8) + 8) % 8
+      ;({ view, left } = TURN[f.dir])
+    }
     const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
     const key = `${a.look}/${a.region}/${view}/${left}/${step}/${shine}`
     let m = this.sprites.get(key)
     if (!m) {
-      const p = paintCharacter(a.look, a.region, view, step), map = texture((left ? p.mirror() : p).canvas())
+      const p = paintCharacter(a.look, a.region, view, step, eight && left), map = texture((left ? p.mirror() : p).canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide })
       m = {
         body: shining(body, shine, true),
@@ -333,7 +347,7 @@ export class Diorama {
       this.people.add(m)
       return m
     }
-    f = { body: make(hero ? 2 : 0), ghost: hero ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock }
+    f = { body: make(hero ? 2 : 0), ghost: hero ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, dir: -1 }
     f.body.castShadow = true
     this.people.add(f.blob)
     this.folk.set(o.id, f)
@@ -351,7 +365,7 @@ export class Diorama {
       f.blob.visible = false
       return
     }
-    const mat = this.person(o)
+    const mat = this.person(o, f)
     f.body.material = mat.body
     // It stretches as it bursts out or leaves the ground, and flattens as it lands or takes a blow.
     const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
@@ -376,12 +390,35 @@ export class Diorama {
     f.blob.scale.setScalar((0.95 - Math.min(0.35, o.z * 0.35)) * o.size)
   }
 
+  /** The dead are thrown on their backs, sink away, and are gone. */
+  private passing() {
+    for (let i = this.dying.length - 1; i >= 0; i--) {
+      const { f, since, x, y, z, way, size } = this.dying[i], t = (this.clock - since) / 0.5
+      if (t >= 1) { this.people.remove(f.body, f.blob); this.dying.splice(i, 1); continue }
+      const fall = Math.min(1, t / 0.4), sink = Math.max(0, (t - 0.55) / 0.45)
+      f.body.rotation.z = way * fall * 1.5
+      f.body.position.set(x + way * -0.5 * fall, blockHeight(this.area, x, y) * STEP + z * (1 - fall) + Math.sin(fall * Math.PI) * 0.3 + 0.12 * size, y)
+      f.body.scale.set((SPRITE_W / PX) * size * (1 - sink), (SPRITE_H / PX) * 1.15 * size * (1 - sink), 1)
+      f.blob.visible = false
+    }
+  }
+
+  /** How steeply the camera looks down, as rise over run. */
+  get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
+
   /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
   react(happenings: readonly Happening[]) {
     for (const h of happenings) {
       if (h.kind === 'pop' || h.kind === 'land' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
       if (h.kind === 'pop') this.shake = 0.3
+      if (h.kind === 'parry') this.shake = 0.35
+      if (h.kind === 'die') {
+        const f = this.folk.get(h.actor.id), a = h.actor
+        if (!f) continue
+        this.folk.delete(a.id)
+        this.dying.push({ f, since: this.clock, x: a.x, y: a.y, z: Math.max(0, a.z), way: Math.cos(a.facing) < 0 ? 1 : -1, size: a.size })
+      }
       if (h.kind === 'hit') this.shake = Math.max(this.shake, 0.14)
     }
   }
@@ -397,18 +434,20 @@ export class Diorama {
     }
     for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
 
+    this.passing()
+
     // The hero leans into a blow.
-    const swung = sim.sinceSwing / 0.2, lean = swung < 1 ? Math.sin(swung * Math.PI) * 0.22 : 0, hero = this.folk.get(me.id)!
-    hero.body.position.x += Math.cos(me.facing) * lean
-    hero.body.position.z += Math.sin(me.facing) * lean
+    const swung = sim.sinceSwing / SLASH.time, swept = sweptTo(sim.sinceSwing), lean = swung < 1 ? Math.sin(swung * Math.PI) * 0.22 : 0, hero = this.folk.get(me.id)!
+    hero.body.position.x += Math.cos(sim.swungAt) * lean
+    hero.body.position.z += Math.sin(sim.swungAt) * lean
     hero.ghost!.position.copy(hero.body.position)
-    this.slash.visible = swung < 1
-    if (swung < 1) {
+    this.slash.visible = swept !== null
+    if (swept !== null) {
       const m = this.slash.material as THREE.MeshBasicMaterial
       m.map = this.arcs[Math.floor(swung * this.arcs.length)]
       m.opacity = swung < 0.75 ? 1 : 0.6
-      this.slash.position.set(me.x, blockHeight(a, me.x, me.y) * STEP + me.z + 0.6, me.y)
-      this.slash.rotation.y = -me.facing
+      this.slash.position.set(me.x, blockHeight(a, me.x, me.y) * STEP + me.z + SLASH.up, me.y)
+      this.slash.rotation.y = -sim.swungAt
     }
 
     const l = LOOKS[this.look]
@@ -474,7 +513,7 @@ function blobTexture(): THREE.Texture {
 
 /** One moment of a sword's sweep, seen from above: a crescent to the right of the middle, bright at its leading edge. */
 function slashTexture(n: number): THREE.Texture {
-  const size = 50, p = new Pixels(size, size), from = -1.3, to = -1.3 + (n + 1) * 0.65
+  const size = 50, p = new Pixels(size, size), from = -SLASH.half, to = sweptTo(((n + 0.5) / SLASH.frames) * SLASH.time)!
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x + 0.5 - size / 2, v = y + 0.5 - size / 2, d = Math.hypot(u, v), a = Math.atan2(v, u)

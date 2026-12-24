@@ -2,26 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Behavior, rollMob, sizeOf } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
-import { type Actor, Sim } from '../src/world/sim.ts'
-
-const DT = 1 / 60
-
-/** The player alone on a flat open field of green land. */
-function field(): Sim {
-  const sim = new Sim(7, 4), a = sim.world
-  a.blocked.fill(0); a.hurdle.fill(0); a.ground.fill(0); a.level.fill(1); a.region.fill(4)
-  a.sites.length = 0
-  sim.actors.length = 0
-  sim.player.x = sim.player.y = sim.player.safeX = sim.player.safeY = 80.5
-  for (let i = 0; i < 150; i++) sim.step(DT, { x: 0, y: 0 })
-  return sim
-}
-const gap = (sim: Sim, a: Actor) => Math.hypot(a.x - sim.player.x, a.y - sim.player.y)
-/** Steps until something is so, and says how long that took, or Infinity. */
-function until(sim: Sim, so: () => boolean, seconds: number, steer: () => { x: number; y: number } = () => ({ x: 0, y: 0 })): number {
-  for (let t = 0; t < seconds; t += DT) { if (so()) return t; sim.step(DT, steer()) }
-  return so() ? seconds : Infinity
-}
+import { DT, field, gap, until } from './field.ts'
 
 test('roaming mobs run at many paces: some a little faster than the player, some far slower', () => {
   const r = rng(1), paces: number[] = []
@@ -52,29 +33,29 @@ test('a faster mob gains on the player and a slower one falls behind', () => {
   }
 })
 
-test('a guard never leaves its post, can be challenged, and is still there afterwards', () => {
+test('a guard never leaves its post, can be challenged, and is gone once beaten', () => {
   const sim = field(), a = sim.spawn('guard', 83.5, 80.5, 5)
   until(sim, () => false, 3)
   assert.deepEqual([a.x, a.y, sim.encounter], [83.5, 80.5, null])
-  until(sim, () => sim.guard === a, 3, () => ({ x: 1, y: 0 }))
-  sim.enter()
-  assert.equal(sim.encounter?.how, 'challenge')
-  sim.dismiss()
-  until(sim, () => false, 1, () => ({ x: 1, y: 0 }))
+  until(sim, () => false, 1.5, () => ({ x: 1, y: 0 }))
   assert.deepEqual([a.x, a.y], [83.5, 80.5])
   assert.ok(gap(sim, a) > 0.6, 'the player walked through it')
+  assert.equal(sim.guard, a)
+  sim.enter()
+  assert.equal(sim.encounter?.how, 'challenge')
+  until(sim, () => !sim.encounter, 1)
+  assert.ok(!sim.actors.includes(a) && !sim.guard)
 })
 
-test('an ambusher lies hidden, then catches a player who runs at once', () => {
-  for (let i = 0; i < 8; i++) {
-    const sim = field(), w = (i / 8) * 6.28
-    const a = sim.spawn('ambush', sim.player.x + Math.cos(w) * 6, sim.player.y + Math.sin(w) * 6, 3)
-    until(sim, () => false, 1)
-    assert.equal(a.mood, 'hidden')
-    until(sim, () => a.mood === 'chase', 3, () => ({ x: Math.cos(w), y: Math.sin(w) }))
-    const caught = until(sim, () => !!sim.encounter, 4, () => ({ x: -Math.cos(w), y: -Math.sin(w) }))
-    assert.ok(caught < 2.5, `took ${caught}s`)
-    assert.equal(sim.encounter?.how, 'ambush')
+test('whoever the player has met is dead when the meeting is over, and no one else is', () => {
+  for (const b of ['roam', 'ambush', 'flee'] as Behavior[]) {
+    const sim = field(), a = sim.spawn(b, sim.player.x + 0.5, sim.player.y, 1), other = sim.spawn('guard', 95, 95, 5)
+    if (b !== 'ambush') a.mood = b === 'flee' ? 'trip' : 'chase'
+    assert.ok(until(sim, () => !!sim.encounter, 2) < 2, b)
+    assert.ok(sim.actors.includes(a))
+    until(sim, () => !sim.encounter, 1)
+    assert.deepEqual(sim.actors, [other])
+    assert.equal(sim.happenings.filter(h => h.kind === 'die').length, 1)
   }
 })
 
@@ -116,7 +97,9 @@ test('the one button strikes a mob in reach before it enters or challenges anyth
   a.traits!.poise = 0
   sim.step(DT, { x: 0, y: 0 })
   sim.act(Math.PI)
+  until(sim, () => a.stun > 0, 0.4)
   assert.ok(!sim.encounter && a.stun > 0)
+  until(sim, () => false, 0.45)
   sim.act()
   assert.equal(sim.encounter?.foe, g)
 })
@@ -125,8 +108,9 @@ test('sent to a guard, the player walks up and challenges it, and goes round one
   const sim = field(), g = sim.spawn('guard', 86.5, 80.5, 5)
   sim.visit(g)
   assert.ok(until(sim, () => sim.encounter?.foe === g, 4) < 4)
-  sim.dismiss()
+  until(sim, () => !sim.encounter, 1)
   sim.player.x = 81.5
+  sim.spawn('guard', 86.5, 80.5, 5)
   sim.walkTo(92.5, 80.5)
   assert.ok(until(sim, () => sim.player.x > 92.3, 5) < 5, `stuck at ${sim.player.x}, ${sim.player.y}`)
   assert.equal(sim.encounter, null)
@@ -149,24 +133,4 @@ test('someone following the cursor goes round a tree rather than stopping at it'
   const sim = field(), k = 80 * sim.world.w + 83
   sim.world.blocked[k] = 1
   assert.ok(until(sim, () => sim.player.x > 86, 3, () => ({ x: 1, y: 0 })) < 3, `stuck at ${sim.player.x}`)
-})
-
-test('a blow throws back and stuns, buys a little time, and destroys nothing', () => {
-  const sim = field(), a = sim.spawn('roam', sim.player.x + 1.1, sim.player.y, 1)
-  a.traits!.poise = 0; a.traits!.pace = 0.9; a.mood = 'chase'
-  sim.swing(0)
-  const at = a.x
-  until(sim, () => false, 0.5)
-  assert.ok(a.x > at + 0.8 && a.stun > 0, `thrown ${a.x - at}`)
-  assert.equal(sim.encounter, null)
-  sim.swing(0)
-  until(sim, () => a.stun <= 0, 3)
-  assert.ok(sim.actors.includes(a))
-  assert.ok(until(sim, () => !!sim.encounter, 6) < 6, 'it never came back')
-})
-
-test('those who stand firm are not moved, and one behind the player is not struck', () => {
-  const sim = field(), firm = sim.spawn('guard', sim.player.x + 1.2, sim.player.y, 5), behind = sim.spawn('roam', sim.player.x - 1.1, sim.player.y, 1)
-  sim.swing(0)
-  assert.deepEqual([firm.kx, firm.stun, behind.stun], [0, 0, 0])
 })

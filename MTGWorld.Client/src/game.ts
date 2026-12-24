@@ -2,14 +2,9 @@ import { Input } from './input.ts'
 import { drawMinimap } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
-import { type Encounter, Sim, type Steer } from './world/sim.ts'
-
-/** follow: the player goes after the cursor, and the left button acts. click: the left button says where to go, or leads while it is held. */
-export type MouseMode = 'follow' | 'click'
-const MODE_KEY = 'overworld.mouse'
+import { type Encounter, Sim, SLASH, type Steer } from './world/sim.ts'
 
 export interface Hud {
-  mode: MouseMode
   place: string
   region: number
   prompt: string | null
@@ -30,7 +25,6 @@ export class Game {
   private readonly overlay: Overlay
   private readonly input: Input
   private readonly watch: ResizeObserver
-  private mode: MouseMode = localStorage.getItem(MODE_KEY) === 'click' ? 'click' : 'follow'
   private raf = 0
   private last = performance.now()
   private version = -1
@@ -50,7 +44,7 @@ export class Game {
     this.input = new Input(this.overlay.canvas)
     this.input.onKey = c => this.key(c)
     this.input.onWheel = by => this.view.zoom(by)
-    this.input.onLeft = () => { if (this.mode === 'follow') this.act(); else this.goToCursor() }
+    this.input.onLeft = () => this.goToCursor()
     this.input.onJump = () => this.sim.jump()
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(host)
@@ -60,8 +54,8 @@ export class Game {
 
   private key(code: string) {
     if (code === 'KeyE') this.sim.enter()
-    else if (code === 'KeyF') this.sim.swing(this.toCursor())
-    else if (code === 'Space') this.toggleMouse()
+    else if (code === 'KeyF') this.sim.swing(this.aim())
+    else if (code === 'Space') this.sim.jump()
     else if (code.startsWith('Shift')) this.act()
     else if (code === 'KeyV') this.onSay(`Camera: ${this.view.variant()}`)
     else if (code === 'Equal' || code === 'NumpadAdd') this.view.zoom(1)
@@ -69,14 +63,13 @@ export class Game {
     this.onKey(code)
   }
 
-  toggleMouse() {
-    this.mode = this.mode === 'follow' ? 'click' : 'follow'
-    localStorage.setItem(MODE_KEY, this.mode)
-    this.sim.stop()
-    this.onSay(this.mode === 'follow' ? 'Mouse: you follow the cursor' : 'Mouse: click to move, or hold to lead')
-  }
+  private act() { this.sim.act(this.aim()) }
 
-  private act() { this.sim.act(this.toCursor()) }
+  /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
+  private aim(): number | undefined {
+    const c = this.input.pointer, at = c && this.view.pick(c.x, c.y), p = this.sim.player
+    return at ? Math.atan2(at.y + SLASH.up / this.view.slope - p.y, at.x - p.x) : undefined
+  }
 
   /** Sends the player to what is under the cursor. Guards stand tall, so they are looked for on the screen, not on the ground. */
   private goToCursor() {
@@ -98,13 +91,11 @@ export class Game {
     return at ? Math.atan2(at.y - p.y, at.x - p.x) : undefined
   }
 
-  /** The player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
+  /** While the left button is held the player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
   private steer(): Steer {
     const still = { x: 0, y: 0 }, c = this.input.pointer, p = this.sim.player
-    if (this.mode === 'click') {
-      if (!this.input.leading) return still
-      this.sim.stop()
-    }
+    if (!this.input.leading) return still
+    this.sim.stop()
     const feet = this.view.project(p.x, p.y, p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
     if (!c || !feet || !head) return still
     // Measured on the screen from the whole of the player, whose head stands well above the ground it covers.
@@ -140,6 +131,7 @@ export class Game {
   private advance(dt: number) {
     const { sim, view } = this
     this.show()
+    sim.slope = view.slope
     sim.step(dt, this.steer())
     this.show()
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
@@ -157,7 +149,7 @@ export class Game {
       if (this.map) drawMinimap(this.map, sim, this.largeMap)
       const n = sim.near
       this.onHud({
-        mode: this.mode, place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
+        place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
         prompt: sim.guard ? `Challenge the ${sim.guard.name}` : n ? (n.kind === 'exit' ? 'Leave town' : n.kind === 'door' ? n.name : `Enter ${n.name}`) : null,
       })
     }

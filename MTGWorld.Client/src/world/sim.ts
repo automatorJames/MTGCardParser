@@ -1,4 +1,4 @@
-import { type Area, Black, Ground, Hurdle, REGIONS, type Site, tileAt } from './area.ts'
+import { type Area, Black, blockHeight, Ground, Hurdle, REGIONS, type Site, tileAt } from './area.ts'
 import { type Behavior, LOOT, rollMob, runningPace, type Traits } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import { findPath, type Point } from './path.ts'
@@ -9,8 +9,8 @@ import { makeTown } from './town.ts'
 
 export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'courier' | 'villager' | 'hero'
 
-/** idle: about its own business. dazed: left behind after a meeting. fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. */
-export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'dazed' | 'hidden' | 'fallen' | 'peek' | 'trip'
+/** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. */
+export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip'
 
 export interface Actor {
   id: number
@@ -56,7 +56,7 @@ export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' 
 const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip'; x: number; y: number; region: number; actor: Actor }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die'; x: number; y: number; region: number; actor: Actor }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
@@ -64,8 +64,22 @@ const LEAP = 6.1
 /** How high one must be to clear a low obstacle, and how high its top is to stand on. */
 const CLEARS = 0.2
 export const LEDGE = 0.4
-const REACH = 1.15
+/** How near in height a mob must be to take hold of the player. */
+const HOLD = 0.55
 const SWING_EVERY = 0.42
+/** How high one level of ground is, in tiles. */
+export const STEP = 0.5
+/** The sweep of a blow, which is drawn just as it strikes: how far it reaches, how wide to each side, how high, how long it takes, and in how many jumps. */
+export const SLASH = { reach: 1.43, inner: 0.4, half: 1.3, up: 0.6, time: 0.2, frames: 4 }
+/** How far round the sweep has come at a time since its start, from -half to half, or null when it is over. */
+export function sweptTo(since: number): number | null {
+  if (since >= SLASH.time) return null
+  return -SLASH.half + ((Math.floor((since / SLASH.time) * SLASH.frames) + 1) / SLASH.frames) * SLASH.half * 2
+}
+/** What of a mob counts as struck when the slash is seen to touch it, for one of the player's size: its body, without what it holds or wears on its head. */
+const BODY = { half: 0.36, tall: 1.6, deep: 0.6 }
+/** How hard an ambusher springs. Until it comes down on the player, about half a second, it can be parried. */
+const SPRING = LEAP * 1.05
 /** How long a courier takes over a fall, of which the last part is getting up. */
 export const TRIP = 1.15
 
@@ -100,6 +114,11 @@ export class Sim {
   version = 0
   /** Seconds since the player last swung. */
   sinceSwing = 9
+  /** Which way the blow went, and whom it has already struck. */
+  swungAt = 0
+  private readonly struck = new Set<number>()
+  /** How steeply the world is seen, as rise over run, so that what looks struck is struck. */
+  slope = 0.84
   private mobs: Actor[] = []
   private town: Site | null = null
   private grace = 2
@@ -226,21 +245,42 @@ export class Sim {
     this.happen('jump', p)
   }
 
-  /** Strikes at everything in front of the player. It wounds nothing: it throws back and stuns, and only for a while. */
+  /** The ambusher now springing at the player, which can be parried, if there is one. */
+  get ambusher(): Actor | null {
+    const p = this.player
+    return this.actors.find(a => a.traits?.behavior === 'ambush' && a.mood === 'chase' && Math.hypot(a.x - p.x, a.y - p.y) < 4.5) ?? null
+  }
+
+  /** Strikes at what is in front of the player. It wounds nothing: it throws back and stuns, and only for a while. But an ambusher is met in its leap, wherever it comes from, and that is the end of it. */
   swing(toward?: number) {
     const p = this.player
     if (this.encounter || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
     this.sinceSwing = 0
+    this.struck.clear()
+    const foe = this.ambusher
+    if (foe) toward = Math.atan2(foe.y - p.y, foe.x - p.x)
     if (toward !== undefined) p.facing = toward
+    this.swungAt = p.facing
     this.happen('swing', p)
+    if (foe) {
+      this.happen('parry', foe)
+      this.kill(foe)
+      this.freeze = 0.12
+      this.grace = Math.max(this.grace, 0.8)
+    }
+  }
+
+  /** Strikes whoever the slash is touching at this moment of its sweep, once each. */
+  private sweep() {
+    const to = sweptTo(this.sinceSwing)
+    if (to === null) return
+    const p = this.player
     for (const a of this.actors) {
-      if (!a.traits || a.mood === 'hidden') continue
-      const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy)
-      if (d > REACH + a.size * 0.3 || Math.abs(a.z - p.z) > 0.9) continue
-      if (d > 0.3 && Math.abs(turnTo(p.facing, Math.atan2(dy, dx))) > 1.35) continue
+      if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || this.struck.has(a.id) || !this.slashed(a, to)) continue
+      this.struck.add(a.id)
       const give = 1 - a.traits.poise
       if (give <= 0 || a.numb > 0) { this.happen('block', a); continue }
-      const away = d > 0.01 ? Math.atan2(dy, dx) : p.facing
+      const dx = a.x - p.x, dy = a.y - p.y, away = Math.hypot(dx, dy) > 0.01 ? Math.atan2(dy, dx) : this.swungAt
       a.kx = Math.cos(away) * (5 + give * 7)
       a.ky = Math.sin(away) * (5 + give * 7)
       a.stun = 0.5 + give * 1.3
@@ -251,11 +291,42 @@ export class Sim {
     }
   }
 
+  /**
+   * Whether the slash, so far round, is seen to touch a mob. Mobs are drawn as upright cards and the slash lies flat, so
+   * this carries each point of the slash along the line of sight to the mob's card, and asks whether it falls on its body.
+   */
+  private slashed(a: Actor, to: number): boolean {
+    const p = this.player, dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy)
+    if (d > 4) return false
+    const half = BODY.half * a.size, tall = BODY.tall * a.size, deep = 0.2 + BODY.deep * a.size
+    // A tall mob standing behind the player covers the slash on the screen, but isn't struck by it.
+    if (d > 0.3 && Math.abs(turnTo(this.swungAt, Math.atan2(dy, dx))) > SLASH.half + Math.asin(Math.min(1, half / d))) return false
+    const up = (blockHeight(this.area, p.x, p.y) - blockHeight(this.area, a.x, a.y)) * STEP + p.z - a.z + SLASH.up
+    for (let r = SLASH.inner; r <= SLASH.reach + 0.001; r += (SLASH.reach - SLASH.inner) / 6)
+      for (let w = -SLASH.half; w <= to + 0.001; w += SLASH.half / 10) {
+        const x = Math.cos(this.swungAt + w) * r, y = Math.sin(this.swungAt + w) * r, at = up + (dy - y) * this.slope
+        // Heads far in front of the slash cross it on the screen too, but no one takes that for a touch.
+        if (Math.abs(x - dx) < half && Math.abs(dy - y) < deep && at > 0 && at < tall) return true
+      }
+    return false
+  }
+
+  /** Ends a mob for good. */
+  private kill(a: Actor) {
+    this.happen('die', a)
+    for (const from of new Set([this.mobs, this.actors])) {
+      const i = from.indexOf(a)
+      if (i >= 0) from.splice(i, 1)
+    }
+    if (this.guard === a) this.guard = null
+    if (this.errand === a) this.stop()
+  }
+
   /** The one button for doing things: it strikes at a mob within reach, or else enters or challenges what is near, or else strikes. */
   act(toward?: number) {
     const p = this.player
-    const threatened = this.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < REACH + a.size * 0.3)
-    if (!threatened && (this.guard || this.near)) this.enter()
+    const threatened = this.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < SLASH.reach + a.size * 0.3)
+    if (!threatened && !this.ambusher && (this.guard || this.near)) this.enter()
     else this.swing(toward)
   }
 
@@ -309,34 +380,13 @@ export class Sim {
     this.version++
   }
 
-  /** Ends a meeting. A guard stays, a courier is gone to somewhere else, and the rest are left standing for a while. */
+  /** Ends a meeting. Until there are duels, the player is taken to have won it, and the mob is no more. */
   dismiss() {
     if (!this.encounter) return
-    const f = this.encounter.foe
-    this.grace = 2.5
+    const foe = this.encounter.foe
     this.encounter = null
-    if (f.traits!.behavior === 'guard') return
-    if (f.traits!.behavior === 'flee') { this.relocate(f); return }
-    f.mood = 'dazed'
-    f.timer = 5
-    f.running = 0
-  }
-
-  private relocate(a: Actor) {
-    const t = rollMob('flee', a.region, a.traits!.strength, this.random)
-    a.traits = t
-    a.name = t.name
-    a.size = t.size
-    const { w, h, blocked, hurdle } = this.world
-    for (let i = 0; i < 4000; i++) {
-      const x = Math.floor(this.random() * w), y = Math.floor(this.random() * h), k = y * w + x
-      if (blocked[k] || hurdle[k] || !this.reached[k] || Math.hypot(x - this.player.x, y - this.player.y) < 35) continue
-      a.x = a.hx = a.tx = a.safeX = x + 0.5
-      a.y = a.hy = a.ty = a.safeY = y + 0.5
-      break
-    }
-    a.mood = 'idle'
-    a.vx = a.vy = a.kx = a.ky = a.z = a.vz = a.stun = a.running = 0
+    this.grace = 2.5
+    this.kill(foe)
   }
 
   private happen(kind: Happening['kind'], actor: Actor) {
@@ -354,6 +404,9 @@ export class Sim {
     this.grace -= dt
     this.sinceSwing += dt
     this.stepPlayer(dt, steer)
+    // The body stays with the blow while it lasts, whichever way the feet go.
+    if (this.sinceSwing < SLASH.time) this.player.facing = this.swungAt
+    this.sweep()
     for (const a of this.actors) {
       this.stepActor(a, dt)
       if (this.encounter) return
@@ -430,14 +483,10 @@ export class Sim {
         if (toPlayer < 7 && a.timer < 0) { a.timer = 1.6 + this.random() * 2.2; this.happen('rustle', a) }
         if (wary && a.numb <= 0 && toPlayer < t.sight) {
           a.mood = 'chase'
-          a.vz = LEAP * 0.9
+          a.vz = SPRING
           a.facing = Math.atan2(p.y - a.y, p.x - a.x)
           this.happen('pop', a)
         }
-        return
-      case 'dazed':
-        this.drive(a, 0, 0, dt, 10)
-        if (a.timer < 0) { a.mood = 'home'; a.timer = 6 }
         return
       case 'notice':
         // A short pause of surprise gives the player a moment to see it coming.
@@ -449,7 +498,8 @@ export class Sim {
         const lost = t.behavior === 'ambush' ? 14 : 9
         if (toPlayer > lost || Math.hypot(a.hx - a.x, a.hy - a.y) > lost + 8) { a.mood = 'home'; a.timer = 5; return }
         if (this.touch(a, toPlayer)) return
-        this.run(a, p.x - a.x, p.y - a.y, dt)
+        if (t.behavior === 'ambush' && !this.grounded(a)) this.spring(a, dt)
+        else this.run(a, p.x - a.x, p.y - a.y, dt)
         return
       }
       case 'flee': {
@@ -498,9 +548,17 @@ export class Sim {
     this.stroll(a, dt, 1.6)
   }
 
+  /** In its leap an ambusher bears down so as to land on the player, and not to hang over them. */
+  private spring(a: Actor, dt: number) {
+    const p = this.player, dx = p.x - a.x, dy = p.y - a.y, d = Math.max(0.01, Math.hypot(dx, dy))
+    const left = (a.vz + Math.sqrt(Math.max(0, a.vz * a.vz + 2 * GRAVITY * (a.z - HOLD)))) / GRAVITY
+    const pace = Math.min(a.traits!.pace * WALK, d / Math.max(0.06, left))
+    this.drive(a, (dx / d) * pace, (dy / d) * pace, dt, 14)
+  }
+
   /** Whether a mob has hold of the player; if so, they meet. */
   private touch(a: Actor, toPlayer: number): boolean {
-    if (this.grace > 0 || toPlayer > 0.36 + a.size * 0.26 || Math.abs(a.z - this.player.z) > 0.55) return false
+    if (this.grace > 0 || toPlayer > 0.36 + a.size * 0.26 || Math.abs(a.z - this.player.z) > HOLD) return false
     const b = a.traits!.behavior
     this.meet(a, b === 'flee' ? 'loot' : b === 'ambush' ? 'ambush' : 'caught')
     return true

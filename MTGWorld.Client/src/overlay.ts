@@ -14,6 +14,8 @@ export class Overlay {
   readonly canvas = document.createElement('canvas')
   private readonly g = this.canvas.getContext('2d')!
   private bits: Bit[] = []
+  /** Words that rise from where something happened. */
+  private cries: { text: string; x: number; y: number; age: number }[] = []
   private last = 0
   private clock = 0
 
@@ -33,6 +35,8 @@ export class Overlay {
     for (const h of happenings) {
       switch (h.kind) {
         case 'jump': this.burst(h.x, h.y, 4, DUST, 1.2, 0.6); break
+        case 'die': this.burst(h.x, h.y, 16, DUST, 2.6, 2.6, 6); break
+        case 'parry': this.burst(h.x, h.y, 26, SPARK, 6, 4, 6); this.cries.push({ text: 'Parried!', x: h.x, y: h.y, age: 0 }); break
         case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 7, DUST, 2.2, 0.8); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
@@ -91,7 +95,6 @@ export class Overlay {
       else if (a.mood === 'notice') this.text('!', at.x, at.y - 9 - Math.sin(Math.max(0, a.timer) * 7) * 8, 28, 1, '#ff5a3c')
       // Two marks mean it is faster than the player.
       else if (a.mood === 'chase') this.text(t.pace > 1 ? '!!' : '!', at.x, at.y - 9, 24, 1, '#ff5a3c')
-      else if (a.mood === 'dazed') this.text('\u2026', at.x, at.y - 9, 20, 0.9)
       if (t.behavior === 'flee') {
         g.globalAlpha = 1
         if (a.mood === 'peek') this.sweat(at.x, at.y, view.project(a.x, a.y, a.z))
@@ -112,6 +115,28 @@ export class Overlay {
       }
       g.globalAlpha = 1
     }
+    this.cue(sim, view)
+    this.cries = this.cries.filter(c => (c.age += dt) < 0.9)
+    for (const c of this.cries) {
+      const at = view.project(c.x, c.y, 1.6 + c.age)
+      if (at) this.text(c.text, at.x, at.y, 26, Math.min(1, (0.9 - c.age) * 3), '#ffe08a')
+    }
+  }
+
+  /** The key to press while an ambusher is in the air, over the player's head. */
+  private cue(sim: Sim, view: Diorama) {
+    const p = sim.player, at = sim.ambusher && !sim.encounter ? view.project(p.x, p.y, p.z + 2.5) : null
+    if (!at) return
+    const { g } = this, w = 66, h = 28, x = Math.round(at.x - w / 2), y = Math.round(at.y - h / 2)
+    g.fillStyle = '#1d1426'
+    g.fillRect(x - 3, y - 3, w + 6, h + 9)
+    g.fillStyle = '#c9b98a'
+    g.fillRect(x, y, w, h + 3)
+    g.fillStyle = '#fff6dc'
+    g.fillRect(x, y, w, h)
+    g.fillStyle = '#b3261a'
+    g.font = '700 19px Georgia, serif'
+    g.fillText('Shift!', at.x, y + 20)
   }
 
   private glint(x: number, y: number, r: number, color = '#fff3b0') {

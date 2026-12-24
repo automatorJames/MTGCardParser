@@ -7,7 +7,7 @@ import { pick, type Rng } from './rng.ts'
 /**
  * roam: wanders, and gives chase to whoever comes near.
  * guard: stands at its post and never leaves it; it fights when challenged.
- * ambush: lies hidden until someone is close, then is too fast to get away from.
+ * ambush: lies hidden until someone is close, then springs, too fast to get away from; but it can be parried in its leap.
  * flee: carries something worth having, and runs from the player; but it is nervous, and looks back, and trips.
  */
 export type Behavior = 'roam' | 'guard' | 'ambush' | 'flee'
@@ -118,7 +118,7 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
       return mob({ look: k.look, name: k.name, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps })
     }
     case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
-    case 'ambush': return mob({ ...AMBUSHERS[region], life: Math.round(between(r, [12, 24])), pace: between(r, [2.1, 2.5]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
+    case 'ambush': return mob({ ...AMBUSHERS[region], life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
     case 'flee': {
       const carries = loot || rollLoot(r), l = LOOT[carries]
       return mob({ look: 'courier', name: l.courier, life: Math.round(between(r, [8, 12])), pace: l.pace + between(r, [-0.01, 0.01]), poise: 0, sight: 7, wind: between(r, [11, 15]), loot: carries })

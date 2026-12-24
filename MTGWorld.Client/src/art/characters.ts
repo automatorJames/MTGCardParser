@@ -3,7 +3,8 @@ import { hex, lit, Pixels, type RGB } from './pixels.ts'
 
 // Small pixel people, painted once for each look, view and step of the walk.
 
-export type View = 'front' | 'back' | 'side'
+/** quarter and away are the views between: turned half towards the viewer, and half from them. All but front and back face right. */
+export type View = 'front' | 'quarter' | 'side' | 'away' | 'back'
 export const SPRITE_W = 20
 export const SPRITE_H = 27
 
@@ -47,8 +48,8 @@ const HEROES: Build[] = [
   b('#a9714a', '#4a2f1c', '#3f8a40', '#d9e08a', '#5d4527', 'hood', { cape: hex('#2a5c30'), hold: 'bow' }),
 ]
 
-/** Paints one frame. The walk has four steps: stand, left, stand, right. The side view faces right. */
-export function paintCharacter(look: Look, region: number, view: View, step: number, turn = 0): Pixels {
+/** Paints one frame. The walk has four steps: stand, left, stand, right. far puts what is held in the hand away from the viewer, for a picture that is to be mirrored. */
+export function paintCharacter(look: Look, region: number, view: View, step: number, far = false): Pixels {
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
   const c = look === 'hero' ? HEROES[region] : BUILDS[look]
@@ -60,10 +61,14 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   const hip = foot - legLen
   const top = hip - torso + bob
   const headTop = top - 7
-  const back = view === 'back', side = view === 'side'
+  const back = view === 'back' || view === 'away', side = view === 'side'
+  // Half turned: the chest, the face and what is worn shift towards where the body points.
+  const half = view === 'quarter' || view === 'away', turn = half ? 1 : 0
+  const bw = side ? 6 : 8 + wide * 2
   const shade = (f: RGB, right = 1.0) => (x: number) => (x > cx + 1 ? lit(f, 0.78 * right) : x < cx - 2 ? lit(f, 1.12) : f)
 
-  if (c.cape && !back) p.rect(cx - 5 - wide, top + 1, side ? 5 : 10 + wide * 2, torso + 3, lit(c.cape, 0.8))
+  if (c.cape && !back) p.rect(cx - 5 - wide, top + 1, side ? 5 : half ? 8 + wide : 10 + wide * 2, torso + 3, lit(c.cape, 0.8))
+  if (far) weapon()
   if (c.robe) {
     p.rect(cx - 3, hip - 1, 6, legLen, shade(c.body))
     p.rect(cx - 4, foot - 2, 8, 1, c.trim)
@@ -72,11 +77,15 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   } else if (side) {
     p.rect(cx - 2 - swing * 2, hip, 3, legLen - (swing > 0 ? 1 : 0), lit(c.legs, 0.72))
     p.rect(cx - 1 + swing * 2, hip, 3, legLen - (swing < 0 ? 1 : 0), c.legs)
+  } else if (half) {
+    // The legs both stride along the way it goes and pass each other.
+    const lift = view === 'away' ? -1 : 1
+    p.rect(cx - 3 - wide - (swing < 0 ? 1 : 0), hip, 3 + wide, legLen - (swing * lift > 0 ? 2 : 0), c.legs)
+    p.rect(cx + (swing > 0 ? 1 : 0), hip, 3 + wide, legLen - (swing * lift < 0 ? 2 : 0), lit(c.legs, 0.8))
   } else {
     p.rect(cx - 3 - wide, hip, 3 + wide, legLen - (swing > 0 ? 2 : 0), c.legs)
     p.rect(cx, hip, 3 + wide, legLen - (swing < 0 ? 2 : 0), lit(c.legs, 0.8))
   }
-  const bw = side ? 6 : 8 + wide * 2
   p.rect(cx - bw / 2, top, bw, torso, shade(c.body))
   p.rect(cx - bw / 2, hip - 2 + bob, bw, 1, c.trim)
   if (!side && !back) p.rect(cx - 1 + turn, top, 2, 2, c.trim)
@@ -89,10 +98,10 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   }
   if (side) arm(cx - 1 - swing * 2, 0, 1.1)
   else { arm(cx - bw / 2 - 1, swing, 1.05); arm(cx + bw / 2 - 1, -swing, 0.75) }
-  if (c.cape && back) p.rect(cx - 4 - wide, top, 8 + wide * 2, torso + 3 - bob, shade(c.cape))
+  if (c.cape && back) p.rect(cx - 4 - wide - turn, top, 8 + wide * 2 - turn, torso + 3 - bob, shade(c.cape))
 
   // The head, eight across.
-  const hx = cx - 4 + (side ? 1 : 0), hy = headTop
+  const hx = cx - 4 + (side || half ? 1 : 0), hy = headTop
   p.rect(hx + 1, hy, 6, 8, c.skin)
   p.rect(hx, hy + 1, 8, 6, c.skin)
   p.rect(hx + 6, hy + 1, 2, 6, lit(c.skin, 0.84))
@@ -100,13 +109,15 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     p.rect(hx + 1, hy - 1, 6, 1, lit(f, 1.15))
     p.rect(hx, hy, 8, depth, f)
     p.rect(hx + 6, hy, 2, depth, lit(f, 0.8))
-    if (back) { p.rect(hx, hy, 8, 6, f); p.rect(hx + 6, hy, 2, 6, lit(f, 0.8)) }
+    // From half behind, a cheek still shows at the edge.
+    if (back) { p.rect(hx, hy, half ? 6 : 8, 6, f); if (half) p.rect(hx + 6, hy, 2, 3, lit(f, 0.8)); else p.rect(hx + 6, hy, 2, 6, lit(f, 0.8)) }
     if (side) p.rect(hx, hy, 3, 6, f)
+    if (view === 'quarter') p.rect(hx, hy, 2, 5, f)
   }
   switch (c.head) {
     case 'hair': cover(2, c.hair); if (!side && !back) { p.rect(hx, hy + 2, 1, 2, c.hair); p.rect(hx + 7, hy + 2, 1, 2, lit(c.hair, 0.8)) } break
     case 'helm': cover(3, c.hair); p.rect(cx - 1 + turn, hy - 3, 2, 3, c.trim); if (!back) p.rect(hx + (side ? 5 : 1), hy + 3, side ? 3 : 6, 2, hex('#22222e')); break
-    case 'hood': cover(2, c.cape ?? c.body); if (!back) { p.rect(hx, hy, side ? 3 : 1, 8, c.cape ?? c.body); if (!side) p.rect(hx + 7, hy, 1, 8, lit(c.cape ?? c.body, 0.75)) } break
+    case 'hood': cover(2, c.cape ?? c.body); if (!back) { p.rect(hx, hy, side ? 3 : half ? 2 : 1, 8, c.cape ?? c.body); if (!side) p.rect(hx + 7, hy, 1, 8, lit(c.cape ?? c.body, 0.75)) } break
     case 'hat': cover(1, c.hair); p.rect(hx - 1, hy, 10, 1, c.trim); p.poly([[hx + 1, hy], [hx + 7, hy], [hx + 3, hy - 6]], c.hair); break
     case 'fin': cover(1, c.hair); p.rect(cx - 1, hy - 3, side ? 4 : 2, 4, c.trim); break
     case 'ears': cover(c.short ? 0 : 2, c.hair); p.rect(hx - 2, hy + 2, 2, 2, c.skin); p.rect(hx - 3, hy + 1, 1, 2, c.skin); if (!side) { p.rect(hx + 8, hy + 2, 2, 2, lit(c.skin, 0.84)); p.rect(hx + 10, hy + 1, 1, 2, lit(c.skin, 0.84)) } break
@@ -117,19 +128,25 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     const ey = hy + 4, big = c.head === 'skull' ? 2 : 1
     if (c.head === 'helm') { p.set(cx - 2 + turn, hy + 3, hex('#ffffff')); p.set(cx + 1 + turn, hy + 3, hex('#ffffff')) }
     else if (side) p.rect(hx + 6, ey, big, 2, eye)
-    else { p.rect(cx - 2 + turn, ey, big, 2, eye); p.rect(cx + 1 + turn, ey, big, 2, eye) }
+    else { p.rect(cx - 2 + turn * 2, ey, big, 2, eye); p.rect(cx + 1 + turn * 2, ey, big, 2, eye) }
   }
 
-  const gx = side ? cx + 3 + swing * 2 : cx - bw / 2 - 2, gy = top + torso - 1 + (side ? 0 : swing)
-  const steel = hex('#dfe6f0'), wood = hex('#8a5f38')
-  switch (c.hold) {
-    case 'sword': p.rect(gx, gy - 8, 1, 8, steel); p.rect(gx - 1, gy - 1, 3, 1, c.trim); p.rect(gx, gy, 1, 2, wood); break
-    case 'staff': p.rect(gx, gy - 9, 1, 14, wood); p.rect(gx - 1, gy - 11, 3, 3, c.trim); break
-    case 'trident': p.rect(gx, gy - 9, 1, 14, wood); p.rect(gx - 1, gy - 11, 1, 3, steel); p.rect(gx + 1, gy - 11, 1, 3, steel); p.rect(gx, gy - 12, 1, 4, steel); break
-    case 'club': p.rect(gx, gy - 3, 1, 4, wood); p.rect(gx - 1, gy - 8, 3, 5, lit(wood, 0.8)); break
-    case 'bow': p.line(gx, gy - 7, gx - 2, gy - 3, wood); p.line(gx - 2, gy - 3, gx, gy + 2, wood); p.line(gx, gy - 6, gx, gy + 1, hex('#e8e0cc')); break
-  }
+  if (!far) weapon()
   return p.outline()
+
+  // Held in the right hand, wherever that is seen from here.
+  function weapon() {
+    const right = back !== far
+    const gx = side ? cx + 3 + swing * 2 : right ? cx + bw / 2 + 1 : cx - bw / 2 - 2, gy = top + torso - 1 + (side ? 0 : right ? -swing : swing)
+    const steel = hex('#dfe6f0'), wood = hex('#8a5f38')
+    switch (c.hold) {
+      case 'sword': p.rect(gx, gy - 8, 1, 8, steel); p.rect(gx - 1, gy - 1, 3, 1, c.trim); p.rect(gx, gy, 1, 2, wood); break
+      case 'staff': p.rect(gx, gy - 9, 1, 14, wood); p.rect(gx - 1, gy - 11, 3, 3, c.trim); break
+      case 'trident': p.rect(gx, gy - 9, 1, 14, wood); p.rect(gx - 1, gy - 11, 1, 3, steel); p.rect(gx + 1, gy - 11, 1, 3, steel); p.rect(gx, gy - 12, 1, 4, steel); break
+      case 'club': p.rect(gx, gy - 3, 1, 4, wood); p.rect(gx - 1, gy - 8, 3, 5, lit(wood, 0.8)); break
+      case 'bow': p.line(gx, gy - 7, gx - 2, gy - 3, wood); p.line(gx - 2, gy - 3, gx, gy + 2, wood); p.line(gx, gy - 6, gx, gy + 1, hex('#e8e0cc')); break
+    }
+  }
 }
 
 function paintWolf(p: Pixels, view: View, step: number): Pixels {
