@@ -309,7 +309,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
             {
                 // The ends and up to three numbers between them.
                 var span = number.Max - number.Min;
-                return Enumerable.Range(0, Math.Min(span, 4) + 1).Select(i => number.Min + (int)Math.Round(span * i / (double)Math.Min(span, 4))).Distinct()
+                return Enumerable.Range(0, Math.Min(span, 4) + 1).Select(i => number.Min + (int)Math.Round(span * i / (double)Math.Min(span, 4))).Concat(number.Suggested is { } even ? [even] : []).Distinct()
                     .Select(x => new Move($"number {x}", new DecisionResponse(Number: x))).ToList();
             }
             default:

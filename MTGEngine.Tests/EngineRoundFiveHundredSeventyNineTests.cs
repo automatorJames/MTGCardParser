@@ -87,7 +87,7 @@ public sealed class EngineRoundFiveHundredSeventyNineTests
         public DecisionResponse Decide(GameState state, Decision decision) => decision switch
         {
             ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Where(x => x.IsObject && Picks.Contains(x.Object.Value))),
-            ChooseNumber number => new DecisionResponse(Number: Math.Min(number.Max, 4)),
+            ChooseNumber number => new DecisionResponse(Number: number.Suggested ?? Math.Min(number.Max, 4)),
             YesNo => new DecisionResponse(Yes: true),
             ChooseAction => DecisionResponse.Pass,
             _ => new EagerAgent().Decide(state, decision),

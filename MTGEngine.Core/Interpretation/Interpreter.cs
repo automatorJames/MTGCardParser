@@ -1168,12 +1168,14 @@ public static class Interpreter
                         game.Skip(portion.Amount, "amount not evaluable");
                         continue;
                     }
-                    // "Divided as you choose among one, two, or three targets": as evenly as it goes, the first ones getting the remainder.
+                    // "Divided as you choose among one, two, or three targets": as was said as it was put on the stack.
+                    // ("Divided as its controller chooses among any number of those wolves": any of them may get none.)
                     // ("Divided evenly, rounded down" (Fireball): as much to each, and nothing of the remainder.)
                     var shares = damage.Divided == "EvenlyRoundedDown" && targets.Count > 0
                         ? targets.Select(_ => amount.Value / targets.Count).ToList()
                         : damage.Divided is not null && targets.Count > 0
-                        ? targets.Select((_, n) => amount.Value / targets.Count + (n < amount.Value % targets.Count ? 1 : 0)).ToList()
+                        ? (damage.Divided == "AsItsControllerChooses" && source is { } divider && game.State.Object(divider) is { } dividing
+                            ? game.Divide(dividing.Controller, amount.Value, targets, source, least: 0) : game.SharesOf(ctx.Controller, amount.Value, targets, ctx.Source))
                         : targets.Select(_ => amount.Value).ToList();
                     for (var n = 0; n < targets.Count; n++)
                     {
@@ -2158,9 +2160,8 @@ public static class Interpreter
                 var picked = game.Decide(new ChooseTargets(ctx.Controller, "Distribute counters among", candidates, 1, candidates.Count)).Targets?.Where(candidates.Contains).Distinct().Select(x => x.Object.Value).ToList() ?? [];
                 if (picked.Count == 0)
                     picked = [candidates[0].Object.Value];
-                var share = picked.ToDictionary(x => x, _ => 0);
-                for (var i = 0; i < total; i++)
-                    share[picked[i % picked.Count]]++;
+                var given = game.Divide(ctx.Controller, total, picked.Select(TargetRef.Of).ToList(), ctx.Source);
+                var share = picked.Select((x, i) => (x, given[i])).ToDictionary(x => x.x, x => x.Item2);
                 foreach (var (id, count) in share.Where(x => x.Value > 0))
                     game.Emit(new CountersChanged(id, spreadKind, count));
                 return ctx with { Affected = share.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total };
@@ -2174,8 +2175,12 @@ public static class Interpreter
                     return ctx;
                 var each = targets.ToDictionary(x => x, _ => 0);
                 // "Randomly distribute x -0/-1 counters": at least one each, the others as they fall.
-                for (var i = 0; i < total; i++)
-                    each[targets[distribute.Range == "AtRandom" && i >= targets.Count ? game.Rng.Next(targets.Count) : i % targets.Count]]++;
+                if (distribute.Range == "AtRandom")
+                    for (var i = 0; i < total; i++)
+                        each[targets[i >= targets.Count ? game.Rng.Next(targets.Count) : i]]++;
+                else
+                    foreach (var (id, share) in targets.Zip(game.SharesOf(ctx.Controller, total, targets.Select(TargetRef.Of).ToList(), ctx.Source)))
+                        each[id] = share;
                 foreach (var (id, count) in each.Where(x => x.Value > 0))
                     game.Emit(new CountersChanged(id, kind, count));
                 return ctx with { Affected = each.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total, DistributedCounts = each };

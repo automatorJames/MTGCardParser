@@ -3194,7 +3194,7 @@ public sealed partial class Game
             if (change != 0)
                 AsCost(() => { Emit(new CountersChanged(source, "loyalty", change)); return true; });
             var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, loyaltyX, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
-            Emit(new AbilityActivated(loyaltyItem));
+            Emit(new AbilityActivated(WithShares(loyaltyItem)));
             return;
         }
 
@@ -3563,6 +3563,7 @@ public sealed partial class Game
     /// <summary>
     /// Targets for each slot, chosen by <paramref name="player"/>; null when a required slot has no legal target. A
     /// triggered ability's targets are judged with what set it off: <paramref name="about"/> ("target creature that
+        item = WithShares(item);
     /// player controls") and <paramref name="amount"/> ("up to that many target permanents").
     /// </summary>
     /// <param name="xChosen">Whether <paramref name="x"/> is an x that was chosen (0 among them): it sizes "x target creatures".</param>
@@ -5289,6 +5290,7 @@ public sealed partial class Game
                                 var targetRef = TargetRef.OfAbility(item.Id);
                                 var watcherItem = new StackItem(State.NextStackId, watcher.Controller, watcher.Id, StackKind.Triggered, [watcherAbility.Effect],
                                     ImmutableList<TargetRef>.Empty, 0,
+                item = WithShares(item);
                                     Description: $"{watcher.Card.Name} trigger", Subject: targetRef,
                                     Bindings: ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty.Add(ActivatedAbilityBinding, [targetRef]));
                                 Emit(new Triggered(watcherItem));
