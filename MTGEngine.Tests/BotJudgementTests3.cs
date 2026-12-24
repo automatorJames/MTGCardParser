@@ -401,6 +401,8 @@ public sealed class BotJudgementTests3
         Assert.True(Worths.Extra(Named("Arabella, Abandoned Doll")) > 0.5);
         Assert.True(Worths.Extra(Named("Ragged Playmate")) < 0);
         Assert.Equal(0, Worths.Extra(Named("Grizzly Bears")));
+        // What was learned only corrects: deathtouch isn't worth less than its body for the simple bot's playing it badly.
+        Assert.True(Worths.Extra(Named("Flesh Burrower")) >= 0);
         var game = Board(null, null, "Forest", 1, ("Arabella, Abandoned Doll", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
         double Worth(ObjectId id) => Spending.Worth(game.State, game.State.Object(id), standing: true, learned: true);
         Assert.True(Worth(The(game, "Arabella, Abandoned Doll")) > Worth(The(game, "Grizzly Bears")));
