@@ -26,4 +26,9 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The search bot's learned judge (BotFactory.Learned), when there is one. -->
+    <Content Include="..\bot-models\judge.json" Link="judge.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\bot-models\judge.json')" />
+  </ItemGroup>
+
 </Project>

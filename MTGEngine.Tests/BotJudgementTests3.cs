@@ -632,6 +632,77 @@ public sealed class BotJudgementTests3
         Assert.False(Same());
     }
 
+    /// <summary>Attacks with everything, and does nothing else.</summary>
+    sealed class AttacksWithAll : IDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAttackers attackers ? DecisionResponse.Of(attackers.Candidates) : _rest.Decide(state, decision);
+    }
+
+    // "Fear of Infinity, Glimmer" was weighed twice, once for each of two Glimmers; so are blocks by two alike, or of two alike.
+    [Fact]
+    public void Attacks_and_blocks_that_differ_only_in_which_of_two_alike_are_one()
+    {
+        List<string> Tried(bool mirrors, bool attacking, params (string, PlayerId, Zone)[] cards)
+        {
+            var said = new List<string>();
+            var game = Board(new Searched(Bot(1, x => x with { Mirrors = mirrors }), said), new AttacksWithAll(), "Forest", 1, cards);
+            game.PlayTurn(attacking ? P0 : P1);
+            return said;
+        }
+        (string, PlayerId, Zone)[] Creatures(string[] mine, string[] theirs) => [.. mine.Select(x => (x, P0, Zone.Battlefield)), .. theirs.Select(x => (x, P1, Zone.Battlefield))];
+        var attacks = Creatures(["Hill Giant", "Hill Giant", "Craw Wurm"], ["Wall of Stone"]);
+        var (with, without) = (Tried(true, true, attacks), Tried(false, true, attacks));
+        Assert.Equal((6, 6), (with.Count, with.Distinct().Count()));
+        Assert.Equal((8, 6), (without.Count, without.Distinct().Count()));
+        // Two alike blocking two alike: neither, one, each one, or both one (which reads as each one does).
+        var blocks = Creatures(["Hill Giant", "Hill Giant"], ["Hill Giant", "Hill Giant"]);
+        (with, without) = (Tried(true, false, blocks), Tried(false, false, blocks));
+        Assert.Equal((4, 6), (with.Count, without.Count));
+        Assert.Equal(without.Distinct(), with.Distinct());
+    }
+
+    // Passing within .02 of a creature that can wait for the second main phase is taken, but only if it lasted to the last round.
+    [Fact]
+    public void Passing_lasts_to_the_final_round_in_its_own_main_phase()
+    {
+        int Lasted(bool staying) => Count(12, seed =>
+        {
+            var bot = Bot(seed, x => x with { Staying = staying, Rollouts = 24 });
+            var last = false;
+            var game = Board(new First(bot, () => last = bot.LastSearch.Any(x => x.Plan == "pass" && x.Rollouts == bot.LastSearch.Max(y => y.Rollouts))), null, "Forest", 3,
+                ("Grizzly Bears", P0, Zone.Hand), ("Glimmer Seeker", P0, Zone.Hand), ("Cynical Loner", P0, Zone.Hand), ("Ragged Playmate", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield));
+            foreach (var land in new[] { "Plains", "Swamp" })
+                Put(game, Cards.Basic(land), P0);
+            // (No land drawn: with one to play passing isn't weighed.)
+            game.MoveToZone(Put(game, Named("Craw Wurm"), P0, Zone.Hand), Zone.Library, position: 0);
+            game.PlayTurn(P0);
+            return last;
+        });
+        var (with, without) = (Lasted(true), Lasted(false));
+        Assert.True(with == 12 && without < 12, $"{with} against {without}");
+    }
+
+    /// <summary>Tells when the bot has made its first search.</summary>
+    sealed class First(SearchAgent bot, Action searched) : IGameDecisionMaker
+    {
+        bool _done;
+
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var response = bot.Decide(game, decision);
+            if (!_done && bot.LastSearch.Count > 0)
+            {
+                _done = true;
+                searched();
+            }
+            return response;
+        }
+    }
+
     /// <summary>Notes the plans of the first search the bot makes.</summary>
     sealed class Searched(SearchAgent bot, List<string> said) : IGameDecisionMaker
     {

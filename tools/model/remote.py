@@ -3,6 +3,7 @@
     python -I -X utf8 remote.py setup WORKER VENV            the Python and packages of VENV as a bundle, once a worker
     python -I -X utf8 remote.py run WORKER OUTDIR SCRIPT [args...]   runs SCRIPT there, its output here, its files into OUTDIR
     python -I -X utf8 remote.py jobs WORKER
+    python -I -X utf8 remote.py stop WORKER JOB WORD         ends a job of our own, if WORD is among its arguments
 
 Arguments naming a local file or folder are sent along and replaced by their place there; `name=PATH` ones too. What the
 script writes goes into the folder an argument `out:NAME` stands for, and comes back as it ends; the folder is the same
@@ -157,13 +158,22 @@ def run(name, outdir, script, args):
                 if s['state'] != 'done': print(s['state'], s['exitCode'], s['error'], file=sys.stderr)
                 return s['exitCode'] or 0
             if not moved: time.sleep(2)
-    except KeyboardInterrupt:  # (Left to end by itself there: stopping a worker's job is the user's to allow.)
+    except KeyboardInterrupt:  # (It goes on there; `stop` ends it.)
         print(f'job {job} goes on at {name}', file=sys.stderr); raise
+
+
+def stop(name, job, word):
+    """Ends one of our own jobs. `word` has to be among its arguments: a guard against ending the wrong one."""
+    at = worker(name); it = next((x for x in call(at, 'GET', '/api/jobs') if x['id'] == job), None)
+    if not it or it['state'] != 'running': raise SystemExit(f'{name} runs no job {job}')
+    if word not in json.dumps(it): raise SystemExit(f'job {job} says nothing of {word}: left alone')
+    call(at, 'DELETE', f'/api/jobs/{job}'); print(f'stopped {job} at {name}, begun {it["started"]}')
 
 
 if __name__ == '__main__':
     what, *rest = sys.argv[1:] or ['']
     if what == 'setup': setup(*rest)
     elif what == 'run': sys.exit(run(rest[0], rest[1], rest[2], rest[3:]))
+    elif what == 'stop': stop(*rest)
     elif what == 'jobs': print(json.dumps(call(worker(rest[0]), 'GET', '/api/jobs'), indent=1)[:3000])
     else: print(__doc__)

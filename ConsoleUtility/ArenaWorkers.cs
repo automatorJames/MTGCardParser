@@ -531,7 +531,8 @@ static class ArenaWorkers
 
     /// <summary>
     /// <c>workers [keys=1] [update=1]</c>: each worker's build, cores and jobs; with <c>update=1</c>, the idle ones running
-    /// another build than the current one (published again first if its sources changed) are updated.
+    /// another build than the current one (published again first if its sources changed) are updated. <c>stop=ID,ID</c>: ends those jobs, those of a run
+    /// that was stopped itself (its <c>events.jsonl</c> names them): a worker plays a job on whether or not anyone still asks after it.
     /// </summary>
     public static void Status(IEnumerable<string> settings)
     {
@@ -549,6 +550,12 @@ static class ArenaWorkers
                 var version = answer.GetProperty("version").GetString();
                 var running = answer.GetProperty("running").GetInt32();
                 var stale = current is { } c && version != c.Version;
+                foreach (var job in options.GetValueOrDefault("stop", "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    using var stopped = await http.DeleteAsync($"api/jobs/{Uri.EscapeDataString(job)}");
+                    if (stopped.IsSuccessStatusCode)
+                        Console.WriteLine($"{x.Key}: job {job} ended");
+                }
                 Console.WriteLine($"{x.Key}: build {version}{(stale ? " (not current)" : "")}, {answer.GetProperty("cores").GetInt32()} cores, {running} job(s) running, {answer.GetProperty("bundles").GetInt32()} bundle(s)");
                 if (update && stale)
                     if (running > 0)
@@ -711,8 +718,10 @@ static class ArenaWorkers
             foreach (var path in Directory.EnumerateFiles("decks", "*", SearchOption.AllDirectories))
                 files.Add((Path.GetRelativePath(".", path).Replace('\\', '/'), path));
         foreach (var spec in agents)
-            foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && x[0] == "eval"))
-                if (File.Exists(setting[1]))
+            foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && (x[0] is "eval" or "leaf" or "policy" or "policyjudge") && !x[1].StartsWith("long:")))
+                if (!File.Exists(setting[1]))
+                    throw new FileNotFoundException($"{setting[0]}={setting[1]}: no such file to send to the workers.");
+                else
                     // A full path can't be the same on another box: it goes in evals/ by its name, where ArenaCommands looks when the path isn't there.
                     files.Add((Path.IsPathRooted(setting[1]) ? "evals/" + Path.GetFileName(setting[1]) : setting[1].Replace('\\', '/'), setting[1]));
         files = files.DistinctBy(x => x.Entry).OrderBy(x => x.Entry, StringComparer.Ordinal).ToList();
