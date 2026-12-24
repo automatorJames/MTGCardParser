@@ -4044,7 +4044,7 @@ public sealed partial class Game
         var way = ManaPayment.WayPaid(State, player, cost, usable);
         var remaining = way is null ? null
             : kept is not null && Without(usable, kept).Pay(way.SnowAsGeneric) is { } fresh ? With(fresh, kept)
-            : usable.Pay(way.SnowAsGeneric);
+            : ManaPayment.ForCost(State, player, usable, way).Pay(way.SnowAsGeneric) is { } unspent ? With(unspent, Without(usable, ManaPayment.ForCost(State, player, usable, way))) : null;
         if (remaining is null)
             return false;
         LastLifeForMana = way.Life;

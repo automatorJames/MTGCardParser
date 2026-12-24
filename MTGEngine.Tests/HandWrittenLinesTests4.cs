@@ -597,11 +597,13 @@ public sealed class HandWrittenLinesTests4
         Assert.Equal(hand + 1, Hand(game));
     }
 
-    [Theory(Skip = "fault: generic costs")]
+    [Theory]
     [InlineData("{W}{U}{B}{R}{G}", true)]
     [InlineData("{3}", false)]
     [InlineData("{1}{G}", false)]
     [InlineData("{G}", true)]
+    [InlineData("{2/W}", true)]
+    [InlineData("{W}{W}", false)]
     public void Jegantha_pays_no_generic_mana(string cost, bool castable)
     {
         var game = Start();
@@ -2117,4 +2119,34 @@ public sealed class HandWrittenLinesTests4
         Use(game, it); Mana(game); Assert.NotEmpty(Abilities(game, other));
         Next(game, P0); Begin(game, Step.Upkeep); Settle(game); game.Emit(new StepBegan(Step.Main1, P0)); Mana(game); Assert.Empty(Abilities(game, other));
     }
+
+    [Theory]
+    [InlineData("{2}{G}{W}", 2, true)]
+    [InlineData("{2}{G}{W}", 1, false)]
+    public void Jegantha_and_lands_pay_together(string cost, int forests, bool castable)
+    {
+        var game = Start();
+        Put(game, "Jegantha, the Wellspring"); for (var i = 0; i < forests; i++) Put(game, "Forest");
+        var it = Put(game, Creature("It", cost: cost), P0, Zone.Hand); game.Emit(new PriorityGiven(P0));
+        Assert.Equal(castable, game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == it));
+        if (!castable) return;
+        CastIt(game, it); Assert.Equal(Zone.Battlefield, In(game, it));
+        // What is left of Jegantha's mana still pays no generic cost.
+        var stone = Put(game, "Mind Stone", P0, Zone.Hand); var elf = Put(game, Creature("Elf", cost: "{B}{R}"), P0, Zone.Hand); game.Emit(new PriorityGiven(P0));
+        Assert.Equal((false, true), (game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == stone), game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == elf)));
+        CastIt(game, elf); Assert.Equal((Zone.Battlefield, 1), (In(game, elf), game.P0().RestrictedList.Sum(x => x.Amount)));
+    }
+
+    [Fact]
+    public void Storyweave_favors_all_that_enter_together()
+    {
+        var game = Start(new Do(says: "lore"));
+        Put(game, "Urza's Saga"); foreach (var x in new[] { "A", "B", "C" }) Put(game, Creature(x, 1, 1) with { Types = ["Creature", "Enchantment"], Colors = [Color.Red] }, P0, Zone.Graveyard);
+        CastIt(game, Storied(game)); var balthor = Put(game, "Balthor the Defiled"); Settle(game); Use(game, balthor);
+        var ids = game.State.Battlefield.Where(x => x.Card.Name is "A" or "B" or "C").Select(x => Counters(game, x.Id)).ToList();
+        Assert.Equal([2, 2, 2], ids);
+        var late = Put(game, Creature("D") with { Types = ["Creature", "Enchantment"] }, P0, Zone.Hand); game.MoveToZone(late, Zone.Battlefield); Settle(game); Assert.Equal(0, Counters(game, late));
+    }
+
+    static ObjectId Storied(Game game) { var it = Put(game, "Storyweave", P0, Zone.Hand); Mana(game); return it; }
 }
