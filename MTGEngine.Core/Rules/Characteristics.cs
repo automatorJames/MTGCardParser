@@ -106,6 +106,8 @@ public sealed record Characteristics(
             ("Attack", "Haste") => "AttackAsThoughHaste",
             ("Activate", "Haste") => "ActivateAsThoughHaste",
             ("Block", "Shadow") => "BlockShadow",
+            // "Can block creatures with landwalk abilities as though they didn't have those abilities" (Street Savvy).
+            ("Block", "Landwalk") => "BlockLandwalk",
             // "Tapped creatures you control can block as though they were untapped."
             ("Block", "Untapped") => "BlockTapped",
             ("BeBlocked", { } walk) when walk.EndsWith("walk") => "Landwalk",
