@@ -866,7 +866,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var untap = choice.Prompt.EndsWith(" to untap", StringComparison.Ordinal);
         var good = choice.Candidates.Where(c => c.Object is { } id && state.Object(id) is { } obj
                 && (untap ? obj.Controller == choice.Player && obj.Tapped : obj.Controller != choice.Player && !obj.Tapped))
-            .OrderByDescending(c => state.Object(c.Object.Value) is { } obj ? (obj.Card.IsLand == untap ? 10 : 0) + obj.ManaValue : 0)
+            .OrderByDescending(c => state.Object(c.Object.Value) is { } obj ? obj.FaceDown ? untap ? 0 : 10 : (obj.Card.IsLand == untap ? 10 : 0) + obj.ManaValue : 0)
             .Take(choice.Max).ToList();
         return [.. good, .. choice.Candidates.Except(good).Take(Math.Max(0, choice.Min - good.Count))];
     }
