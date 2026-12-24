@@ -56,6 +56,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Hidden">The evaluation counts a face-down creature for some of what it can be turned up to (<see cref="Standing.Hidden"/>).</param>
 /// <param name="Doubled">Nor into two blockers that together kill it and lose at most one worth less (<see cref="CombatPlans.OfferedToTwo"/>), as with <paramref name="Trades"/>.</param>
 /// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
+/// <param name="Valued">A creature's worth as a target for removal, and against the ones to expect, is the learned one of its card where that is known (<see cref="Worths"/>), not only its body's.</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
@@ -111,7 +112,8 @@ public sealed record SearchOptions(
     bool Partial = false,
     bool Hidden = true,
     bool Doubled = true,
-    bool Unhurried = true);
+    bool Unhurried = true,
+    bool Valued = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -340,7 +342,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
-        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held) : 0;
+        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held, _options.Valued) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
             Studied = Study(game, action.Player, action.Options, plans);
         var clock = Stopwatch.StartNew();
@@ -706,6 +708,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         ranked.RemoveAll(x => ForNothing(prompt, x.Target));
         if (ranked.Count == 0)
             return [];
+        if (_options.Valued)
+            ranked = Worths.Ranked(probe.State, prompt, ranked);
         if (_options.Held)
             ranked = Standing.HeldLast(probe.State, prompt, ranked);
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried

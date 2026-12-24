@@ -378,4 +378,33 @@ public sealed class BotJudgementTests3
             return response;
         }
     }
+
+    // The user's report: Monstrous Emergence went to Ragged Playmate, a 2/2, and Arabella, a 1/3 whose every attack drains, lived.
+    [Fact]
+    public void Removal_goes_to_the_creature_worth_more_than_its_body()
+    {
+        int Taken(bool valued) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Valued = valued }), null, "Forest", 3, ("Monstrous Emergence", P0, Zone.Hand), ("Hill Giant", P0, Zone.Battlefield), ("Arabella, Abandoned Doll", P1, Zone.Battlefield), ("Ragged Playmate", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Arabella, Abandoned Doll");
+        });
+        var (with, without) = (Taken(true), Taken(false));
+        Assert.True(with > without && with >= 6, $"{with} against {without}");
+    }
+
+    // Known by its card, and only where the card and its abilities are there to know it by.
+    [Fact]
+    public void What_a_creature_is_worth_over_its_body_is_known_by_its_card()
+    {
+        Assert.True(Worths.Extra(Named("Arabella, Abandoned Doll")) > 0.5);
+        Assert.True(Worths.Extra(Named("Ragged Playmate")) < 0);
+        Assert.Equal(0, Worths.Extra(Named("Grizzly Bears")));
+        var game = Board(null, null, "Forest", 1, ("Arabella, Abandoned Doll", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        double Worth(ObjectId id) => Spending.Worth(game.State, game.State.Object(id), standing: true, learned: true);
+        Assert.True(Worth(The(game, "Arabella, Abandoned Doll")) > Worth(The(game, "Grizzly Bears")));
+        var hidden = Manifested(game, "Arabella, Abandoned Doll", P1);
+        Assert.Equal(Spending.Worth(game.State, game.State.Object(hidden), standing: true), Worth(hidden));
+    }
 }
