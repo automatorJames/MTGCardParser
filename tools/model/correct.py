@@ -1,6 +1,8 @@
-"""correct.py MODEL.pt OUT.pt DECISIONS.jsonl[.gz] [more …] [luck=0.27] [few=]: a policy put right by a few decisions of a better teacher (a strong player's playouts), where
+"""correct.py MODEL.pt OUT.pt DECISIONS.jsonl[.gz] [more …] [judge=hand] [luck=0.27] [few=]: a policy put right by a few decisions of a better teacher (a strong player's playouts), where
 teaching it anew would only make it remember them. DECISIONS: recorded lines (COMMON's form) whose options have `mean` and `n`, how often the better player won and of how many
 playouts (luck=: how far one is off, beyond what a decision's plans share by being played on the same deals: 0.27 for games played to the end, as measured on 1,177 decisions); a line's `weight` counts it so often.
+judge=NAME, or several joined by +: lines that keep each playout (`playouts`: the judges' words where it stopped, or who won) are taught by the mean of these judges' words, or by `won`; the luck
+is then measured on them. A decision where the plans were not played on the same deals is left out.
 What the network makes of an option stays as it is; learned are only how far its answer is to be believed (one number) and a small correction read off the same 128 numbers,
 held back (ridge) as strongly as serves games it hasn't seen best. Both go into the network's last layer: OUT.pt is a policy like any other, and the engine needs nothing new.
 Told, on games not learned from (a tenth of the games at a time): follows, gains, off for the policy as it is, only scaled, and corrected; few=100,300: the same from so many decisions."""
@@ -20,30 +22,53 @@ from policyexport import one
 HELD = (1e1, 1e2, 1e3, 1e4, 1e5, 1e6)
 
 
+def judged(x, judges):
+    """The options' means from the playouts kept one by one: what the judges said of each where it stopped, or the end where it came to that."""
+    kept = [{e["deal"]: e for e in o.get("playouts") or []} for o in x["options"]]
+    word = lambda e: e["won"] if e["won"] is not None and (judges == ["won"] or e.get(judges[0]) is None) else None if any(e.get(j) is None for j in judges) else sum(e[j] for j in judges) / len(judges)
+    words = [{d: word(e) for d, e in k.items() if word(e) is not None} for k in kept]
+    same = sorted(set.intersection(*map(set, words))) if words else []
+    if len(same) < 2 or len(words) < 2:
+        return False
+    for o, w in zip(x["options"], words):
+        o["words"] = [w[d] for d in same]
+        o["mean"], o["n"] = float(np.mean(o["words"])), len(same)
+    return True
+
+
 def main():
     paths = [a for a in sys.argv[3:] if "=" not in a]
     opts = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
-    luck = float(opts.get("luck", 0.27))
+    luck, judges = float(opts.get("luck", 0.27)), [j for j in opts.get("judge", "").split("+") if j]
     net = policy.restore(sys.argv[1]).eval()
     seen = []
     net.finish.register_forward_hook(lambda _, __, out: seen.append(out.detach().numpy().astype(float)))
-    parts, games = [], []
+    parts, games, lines = [], [], []
     for path in paths:
         with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
             for line in f:
                 x = json.loads(line)
-                ok = [i for i, o in enumerate(x["options"]) if o.get("mean") is not None and o.get("n")]
-                if len(ok) < 2:
+                if judges and not judged(x, judges):
                     continue
-                seen.clear()
-                says = np.array(one(net, line)[1])[ok] / 4
-                n, mean = np.array([x["options"][i]["n"] for i in ok], float), np.array([x["options"][i]["mean"] for i in ok], float)
-                w = n / n.sum()
-                about = lambda v: v - (w[:, None] * v).sum(0) if v.ndim == 2 else v - w @ v
-                # (Each decision counts by how sure its label is, beside how far plans differ at all: 7 points.)
-                sure = x.get("weight", 1) / (0.07**2 + luck**2 / n.mean())
-                parts.append((about(says), about(seen[0][ok]) / 4, about(mean), luck**2 * (1 / n).sum() * (1 - 1 / len(n)), sure * 0.07**2))
-                games.append(decisions.deal(x["game"]))
+                lines.append(x)
+    if judges:
+        tables = [np.array([o["words"] for o in x["options"]]) for x in lines]
+        apart = [t - t.mean(0) - t.mean(1)[:, None] + t.mean() for t in tables]
+        luck = float(np.sqrt(sum((a**2).sum() for a in apart) / max(1, sum((a.shape[0] - 1) * (a.shape[1] - 1) for a in apart))))
+        print(f"taught by {'+'.join(judges)}: the luck of one playout {luck:.3f}")
+    for x in lines:
+        ok = [i for i, o in enumerate(x["options"]) if o.get("mean") is not None and o.get("n")]
+        if len(ok) < 2:
+            continue
+        seen.clear()
+        says = np.array(one(net, json.dumps(x))[1])[ok] / 4
+        n, mean = np.array([x["options"][i]["n"] for i in ok], float), np.array([x["options"][i]["mean"] for i in ok], float)
+        w = n / n.sum()
+        about = lambda v: v - (w[:, None] * v).sum(0) if v.ndim == 2 else v - w @ v
+        # (Each decision counts by how sure its label is, beside how far plans differ at all: 7 points.)
+        sure = x.get("weight", 1) / (0.07**2 + luck**2 / n.mean())
+        parts.append((about(says), about(seen[0][ok]) / 4, about(mean), luck**2 * (1 / n).sum() * (1 - 1 / len(n)), sure * 0.07**2))
+        games.append(decisions.deal(x["game"]))
     _, game = np.unique(games, return_inverse=True)
     count, wide = game.max() + 1, parts[0][1].shape[1]
     # What each decision adds to the sums a ridge is solved from: the answer first, then the numbers behind it.
