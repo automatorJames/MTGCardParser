@@ -1,4 +1,4 @@
-"""correct.py MODEL.pt OUT.pt DECISIONS.jsonl[.gz] [more …] [judge=hand] [luck=0.27] [few=] [look=]: a policy put right by a few decisions of a better teacher (a strong player's playouts), where
+"""correct.py MODEL.pt OUT.pt DECISIONS.jsonl[.gz] [more …] [judge=hand] [luck=0.27] [few=] [look=] [choose=]: a policy put right by a few decisions of a better teacher (a strong player's playouts), where
 teaching it anew would only make it remember them. DECISIONS: recorded lines (COMMON's form) whose options have `mean` and `n`, how often the better player won and of how many
 playouts (luck=: how far one is off, beyond what a decision's plans share by being played on the same deals: 0.27 for games played to the end, as measured on 1,177 decisions); a line's `weight` counts it so often.
 judge=NAME, or several joined by +: lines that keep each playout (`playouts`: the judges' words where it stopped, or who won) are taught by the mean of these judges' words, or by `won`; the luck
@@ -6,7 +6,9 @@ is then measured on them. A decision where the plans were not played on the same
 What the network makes of an option stays as it is; learned are only how far its answer is to be believed (one number) and a small correction read off the same 128 numbers,
 damped (ridge) as strongly as serves games it hasn't seen best. Both go into the network's last layer: OUT.pt is a policy like any other, and the engine needs nothing new.
 Told, on games not learned from (a tenth of the games at a time): follows, gains, off for the policy as it is, only scaled, and corrected; few=100,300: the same from so many decisions.
-look=1: the deals kept back (decisions.held) teach nothing here, and at the end the corrected policy is told beside the one it came from on them alone (look=only: OUT.pt is there already, however it was taught): points of the better player's word told, drawn by deal."""
+look=1: the deals kept back (decisions.held) teach nothing here, and at the end the corrected policy is told beside the one it came from on them alone (look=only: OUT.pt is there already, however it was taught): points of the better player's word told, drawn by deal.
+choose=1 (or only): the same on the two tenths of the other deals that policy.py doesn't learn from (the files in the order decisions.py was given them): there a correction is held against a whole
+network taught on the same decisions, before either is looked at on the deals kept back."""
 import gzip
 import json
 import os
@@ -55,7 +57,7 @@ def told_apart(before, after, lines):
     a, b = (f(s[drawn].sum(1)) for s in sums)
     p, same = [f(s.sum(0)) for s in sums], np.sum(same, 0)
     r = lambda v: "%.2f to %.2f" % tuple(np.percentile(v, [2.5, 97.5]))
-    print(f"kept back: {len(lines):,} decisions of {count} deals; points told: before {p[0]:.2f} ({r(a)}), after {p[1]:.2f} ({r(b)}); more {p[1] - p[0]:+.2f} ({r(b - a)}); alike {same[0] / np.sqrt(same[1] * same[2]):.2f}")
+    print(f"on {len(lines):,} decisions of {count} deals apart; points told: before {p[0]:.2f} ({r(a)}), after {p[1]:.2f} ({r(b)}); more {p[1] - p[0]:+.2f} ({r(b - a)}); alike {same[0] / np.sqrt(same[1] * same[2]):.2f}")
 
 
 def main():
@@ -65,18 +67,22 @@ def main():
     net = policy.restore(sys.argv[1]).eval()
     seen = []
     net.finish.register_forward_hook(lambda _, __, out: seen.append(out.detach().numpy().astype(float)))
-    parts, games, lines, look, apart = [], [], [], opts.get("look", "0") != "0", []
+    parts, games, lines, look, choose, apart, deals = [], [], [], opts.get("look", "0") != "0", opts.get("choose", "0") != "0", [], {}
     for path in paths:
         with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
             for line in f:
                 x = json.loads(line)
-                if look and decisions.held(x["game"]):
-                    (apart if not judges or judged(x, judges) else []).append(x)
+                back = (look or choose) and decisions.held(x["game"])
+                # (The tenth a deal is in, as policy.folds has it.)
+                tenth = 0 if back or not choose else deals.setdefault(decisions.deal(x["game"]), len(deals)) * 2654435761 % 2**32 % 10
+                if back or tenth >= 8:
+                    if back == look and (not judges or judged(x, judges)):
+                        apart.append(x)
                     continue
                 if judges and not judged(x, judges):
                     continue
                 lines.append(x)
-    if opts.get("look") == "only":
+    if "only" in (opts.get("look"), opts.get("choose")):
         return told_apart(sys.argv[1], sys.argv[2], apart)
     if judges:
         tables = [np.array([o["words"] for o in x["options"]]) for x in lines]
@@ -146,7 +152,7 @@ def main():
             state[k] = w[0] * state[k]
     policy.save(net, sys.argv[2])
     torch.save(torch.load(sys.argv[2], weights_only=False) | {"state": state}, sys.argv[2])
-    if look:
+    if look or choose:
         told_apart(sys.argv[1], sys.argv[2], apart)
 
 

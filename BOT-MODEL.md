@@ -142,7 +142,7 @@ Written on 24 December 2026 at 13:49, before the first game of it was recorded.
 - **Stop** if the whole interval lies below 0.2.
 - **Otherwise** record one hour more and look once more, with everything kept back until then; stop unless it then says go on. There is no third look.
 - **If it stops:** strong play to the end for its two hours, then a match with the corrected policy if its gain is above 0, else the comparison of the search bot's mends.
-- The look judges the whole network, taught on from `e-words` (rate 1e-4, judge=0,0,1,0). Decided before the recording started, by a test on an invented teacher: of what a network could learn of it, the whole network got about 80% and 63% (two teachers), a correction of the last layer 49% and 43%.
+- Two policies are made from the four fifths: the whole network taught on from `e-words` (rate 1e-4, judge=0,0,1,0), and a correction of its last layer. The one that tells more on the two tenths of those four fifths neither learns from (`correct.py … choose=only`) is the one looked at; the other isn't looked at. Decided before the recording started, by a test on two invented teachers: with a whole night's decisions the whole network gets more (80% and 63% of what a network could learn, the last layer 49% and 43%), with only the look's 8,300 it got more of the one (64% against 46%) and less of the other (19% against 39%).
 - "Go on" says that the correction can be learned, not that it plays better: the label and the measure come from the same judge. Nothing goes live before the strong ends or a match have said so.
 
 ## Notes of 23 December 2026: outside data and other projects
