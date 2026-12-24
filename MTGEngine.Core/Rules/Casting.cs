@@ -582,7 +582,8 @@ public sealed partial class Game
         // Targets are chosen after the optional costs are decided (601.2b–c): "for each time this spell was kicked" counts them.
         CastingOptions = options.ToImmutable();
         ImmutableList<TargetRef> targets;
-        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true, cancelable: _takingAction); }
+        var affordable = waivable is null && !options.Contains("FaceDown") ? AffordableTargets(obj, player, slots, mana, x, free) : null;
+        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, allowed: affordable is null ? null : affordable.Contains, flagbearers: true, cancelable: _takingAction); }
         finally { CastingOptions = null; }
         if (targets is null)
             return;
@@ -815,6 +816,34 @@ public sealed partial class Game
             targets[slot.Selector] = candidates;
         }
         return targets;
+    }
+
+    /// <summary>
+    /// The targets a spell with a single one can be paid for, where they differ in what it costs: "this spell costs {3} less to cast if it
+    /// targets a tapped creature" (Seized from Slumber), "spells your opponents cast that target this creature cost {2} more". One it
+    /// can't be paid for would undo the cast. Null where any will do, or none would.
+    /// </summary>
+    HashSet<TargetRef> AffordableTargets(GameObject obj, PlayerId player, List<TargetSlot> slots, ManaCost mana, int x, bool free)
+    {
+        if (slots is not [{ Count: 1, UpTo: false } slot])
+            return null;
+        var candidates = TargetSlots.Candidates(slot, this, player, obj.Id, x);
+        if (candidates.Count < 2)
+            return null;
+        // (Most spells cost the same whatever they target: one payment tried for each cost there is.)
+        var payable = new Dictionary<string, bool>();
+        var able = candidates.Where(target =>
+        {
+            var at = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance) { [slot.Selector] = [target] };
+            var cost = CostToCast(obj, player, mana, at, manaCostUnpaid: free);
+            var life = StandingAdditionalLife(obj, player, at);
+            var key = $"{cost} {life}";
+            if (!payable.TryGetValue(key, out var can))
+                payable[key] = can = (life == 0 || !CantPayLifeAsCost(player) && State.Player(player).Life >= life)
+                    && ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, cost), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
+            return can;
+        }).ToHashSet();
+        return able.Count == 0 || able.Count == candidates.Count ? null : able;
     }
 
     /// <summary>A mana cost paid with mana of any type: the same amount, all generic.</summary>

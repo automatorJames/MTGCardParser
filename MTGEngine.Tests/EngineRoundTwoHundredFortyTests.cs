@@ -194,12 +194,14 @@ public sealed class EngineRoundTwoHundredFortyTests
     public void ASpellThatCantPayIcefallRegentsTaxIsNotCast()
     {
         var game = Started();
-        Put(game, Cards.Named("Icefall Regent"), 1);
+        var regent = Put(game, Cards.Named("Icefall Regent"), 1);
         Lands(game, "Mountain", 2);
         var shock = Put(game, Cards.Named("Shock"), 0, Zone.Hand);
         Settle(game);
+        // The Regent, {2} more to target, isn't among the targets offered with two lands; a player is, for {R}.
         Cast(game, shock);
-        Assert.Equal(Zone.Hand, game.State.Object(shock).Zone);
+        Assert.DoesNotContain(game.Log.OfType<SpellCast>(), x => x.Item.Targets.Contains(TargetRef.Of(regent)));
+        Assert.Equal((0, 1), (game.State.Object(regent).Damage, game.Log.OfType<SpellCast>().Count()));
     }
 
     [Fact]
