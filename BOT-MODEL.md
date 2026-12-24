@@ -104,6 +104,8 @@ quantize.
 
 ## Decisions needed before starting
 
+**Settled on 23 December 2026: which decks.** The first training is on Duskmourn (DSK) draft decks: the ten in `decks/dsk`, one per color pair, chosen from what good drafters really played (`tools/draftdecks`). The user knows the format well and will play against the bot, for game records by a good human and to judge its play. The deck guesser then has ten lists to choose from, a natural start.
+
 - Whether a GPU is available for training, and whether a Python training stack is acceptable.
 - The first format (suggested: the DSK decks).
 - How much worker-fleet time to give to self-play.

@@ -24,7 +24,7 @@ static class AbilityCheck
         var cards = File.ReadLines(rulesPath)
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Select(IrJson.Deserialize<CardRules>)
-            .Where(card => card.AllLines.All(line => line.EngineClosed && !line.Abilities.SelectMany(InterpreterSupport.Unsupported).Any()))
+            .Where(card => InterpretReport.BlockersOf(card).Count == 0)
             .Select(CardDefinition.From)
             .Where(x => x.IsPermanentCard && x.Types.Count > 0)
             .Where((_, i) => i % Math.Max(1, every) == 0)

@@ -31,7 +31,7 @@ static class NetDecks
             if (string.IsNullOrWhiteSpace(line))
                 continue;
             var rules = IrJson.Deserialize<CardRules>(line);
-            var runnable = rules.AllLines.All(x => x.EngineClosed && !x.Abilities.SelectMany(InterpreterSupport.Unsupported).Any());
+            var runnable = InterpretReport.BlockersOf(rules).Count == 0;
             foreach (var key in Keys(rules.Name))
                 known.TryAdd(key, (rules, runnable));
         }

@@ -106,7 +106,7 @@ static class CastCheck
         var cards = File.ReadLines(rulesPath)
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Select(IrJson.Deserialize<CardRules>)
-            .Where(card => card.AllLines.All(line => line.EngineClosed && !line.Abilities.SelectMany(InterpreterSupport.Unsupported).Any()))
+            .Where(card => InterpretReport.BlockersOf(card).Count == 0)
             .Select(CardDefinition.From)
             .Where(x => !x.IsLand && x.Types.Count > 0)
             .Where(x => policy != "lastmode" || x.Abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is ModalEffect)))
