@@ -1686,6 +1686,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
+            // A person's seat may tap lands by hand (Game.TapsForManaByHand); a bot playing it on, in an audit, would tap and untap them for ever.
+            if (options[i] is TapForMana or UndoManaTap)
+                continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0 || plusLoyalty) && options[i] is PassPriority)
                 continue;
             if (landFinders.Count > 0 && !landFinders.Contains(i))
