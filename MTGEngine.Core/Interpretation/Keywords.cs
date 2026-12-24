@@ -56,6 +56,8 @@ public static class Keywords
     /// <summary>What a protection's quality is named under in a keyword set: "ProtectionFromRed", "ProtectionFromArtifacts".</summary>
     public const string ProtectionFrom = "ProtectionFrom";
 
+    const string PermanentsWith = "PermanentsWith", CountersOnThem = "CountersOnThem";
+
     /// <summary>A quality that names one subtype exactly, as a choice made in play gives it ("ProtectionFromType:Elf").</summary>
     public const string OfType = "Type:";
 
@@ -96,8 +98,12 @@ public static class Keywords
             "TheCardTypesOfTheExiledCard" => holder is not null && ExileLinks.Of(state, holder.Id).Select(x => state.Object(x.Card))
                 .Where(x => x is { Zone: Zone.Exile }).SelectMany(x => x.Card.Types).Any(theirs.Types.Contains),
             "SorcerySpells" => theirs.Types.Contains("Sorcery"),
-            _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.Subtypes.Contains(quality[OfType.Length..]),
+            _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.IsOfNamedType(quality[OfType.Length..]),
             _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
+            // "From permanents with corruption counters on them" (Geyadrone Dihada).
+            _ when quality.StartsWith(PermanentsWith, StringComparison.Ordinal) && quality.EndsWith(CountersOnThem, StringComparison.Ordinal) =>
+                source.Zone == Zone.Battlefield && quality[PermanentsWith.Length..^CountersOnThem.Length] is var kindOf
+                && source.CounterMap.Any(x => x.Value > 0 && x.Key.Equals(kindOf, StringComparison.OrdinalIgnoreCase)),
             // "Protection from each mana value other than the chosen number" (Haktos the Unscarred).
             "EachManaValueOtherThanTheChosenNumber" => int.TryParse(holder?.Chosen("Number"), out var spared) && source.ManaValue != spared,
             // "From each mana value of the chosen quality": odd or even, as chosen for the permanent that has it.
@@ -107,15 +113,23 @@ public static class Keywords
             _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrLess", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrLess".Length], out var most) => source.ManaValue <= most,
             // "From non-Human creatures", "from non-Spirit creatures".
             _ when quality.StartsWith("Non", StringComparison.Ordinal) && quality.EndsWith("Creatures", StringComparison.Ordinal) && quality.Length > 12 =>
-                theirs.IsCreature && quality[3..^9] is var excluded && !theirs.Subtypes.Contains(excluded) && !theirs.Types.Contains(excluded) && theirs.Supertypes?.Contains(excluded) != true,
+                theirs.IsCreature && quality[3..^9] is var excluded && !Kin(theirs, excluded) && !theirs.Types.Contains(excluded) && theirs.Supertypes?.Contains(excluded) != true,
             // "From legendary creatures", "from God creatures".
             _ when quality.EndsWith("Creatures", StringComparison.Ordinal) && quality.Length > 9 =>
-                theirs.IsCreature && quality[..^9] is var sort && (theirs.Subtypes.Contains(sort) || theirs.Supertypes?.Contains(sort) == true || theirs.Types.Contains(sort)),
+                theirs.IsCreature && quality[..^9] is var sort && (Kin(theirs, sort) || theirs.Supertypes?.Contains(sort) == true || theirs.Types.Contains(sort)),
             // "From zombies" is a zombie's, "from faeries" a faerie's, "from mercenaries" a mercenary's: either reading of "-ies"; "from snow" is a supertype.
-            _ => Singular(quality) is var kind && (theirs.Types.Contains(kind) || theirs.Subtypes.Contains(kind))
-                || quality.EndsWith("ies") && theirs.Subtypes.Contains(quality[..^1])
+            _ => Singular(quality) is var kind && (theirs.Types.Contains(kind) || Kin(theirs, kind))
+                || quality.EndsWith("ies") && Kin(theirs, quality[..^1])
                 || theirs.Supertypes?.Contains(quality) == true,
         };
+
+    /// <summary>The words a quality may be that name no creature type: what is every creature type (changeling) is none of these for it.</summary>
+    static readonly ImmutableHashSet<string> _noCreatureType =
+        ["Artifact", "Creature", "Enchantment", "Instant", "Land", "Planeswalker", "Sorcery", "Battle", "Kindred", "Snow", "Legendary", "Basic", "World", "Token"];
+
+    /// <summary>Whether it is of the subtype a quality names, a changeling of every creature type.</summary>
+    static bool Kin(Characteristics theirs, string type) =>
+        theirs.Subtypes.Contains(type) || !_noCreatureType.Contains(type) && type.Skip(1).All(char.IsLower) && theirs.IsOfNamedType(type);
 
     /// <summary>
     /// A protection keyword's names as an effect gives them, the choices it leaves made now: "the color of your choice",

@@ -1120,7 +1120,9 @@ public static class Reducer
                     return state;
                 // "For as long as you control this creature" ends as control of it is lost, and doesn't begin again once it's regained.
                 bool Ended(TemporaryEffect x) => x.While is Controls { Objects: Self, Negated: false } && x.WhileSource == control.Object && x.WhileController != control.Controller;
-                var underTheirs = state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true });
+                // (Echo asks whoever a permanent came under the control of since their last upkeep, 702.30a: paid by another before, it's owed again.)
+                var underTheirs = state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true,
+                    Counters = controlled.Controller != control.Controller && controlled.CountersOf("echo-paid") > 0 ? controlled.CounterMap.Remove("echo-paid") : controlled.Counters });
                 return state.Temporary.Any(Ended) ? underTheirs with { Temporary = underTheirs.Temporary.RemoveAll(Ended) } : underTheirs;
             }
 

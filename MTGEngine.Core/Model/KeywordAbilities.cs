@@ -199,6 +199,19 @@ public static class KeywordAbilities
         IrJson.Deserialize<Ability>("""{"$kind":"TriggeredAbility","Trigger":{"$kind":"ObjectEvent","Subject":{"$kind":"Self"},"Events":["EntersTheBattlefield"]},"Effect":{"$kind":"Draw","Player":{"$kind":"PlayerSelector","Kind":"You"},"Count":{"$kind":"Fixed","Value":1}},"If":{"$kind":"CompareCount","Count":{"$kind":"Variable","Name":"X"},"Comparison":"GreaterOrEqual","Threshold":{"$kind":"Fixed","Value":5}}}"""),
     ];
 
+    /// <summary>
+    /// Vanishing's two triggers (702.63a): each upkeep a time counter comes off, and "when the last time counter is removed from this
+    /// permanent, sacrifice it", whatever removed it (Clockspinning, time travel).
+    /// </summary>
+    static IEnumerable<Ability> Vanishing()
+    {
+        yield return new TriggeredAbility(new PhaseEvent(new PhaseRef("Upkeep", Whose: You)),
+            new RemoveCounters(new Self(), new CounterSpec("time", new Fixed(1))),
+            new HasCountersCondition(new Self(), new CounterSpec("time", null)));
+        yield return new TriggeredAbility(new NamedEvent("LastCounterRemoved"), new Sacrifice(You, new Self()),
+            new HasCountersCondition(new Self(), new CounterSpec("time", null), Negated: true));
+    }
+
     static IEnumerable<Ability> Of(KeywordInstance keyword, bool spell, IReadOnlyList<Ability> following)
     {
         var name = CardDefinition.Normalize(keyword.Keyword);
@@ -333,7 +346,9 @@ public static class KeywordAbilities
             // battlefield, that card returns to the battlefield under its owner's control."
             case "Champion":
             {
-                var another = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Permanent), nameof(ObjectKind))], Qualifiers: [TypeQualifier(keyword.Parameter ?? "creature")], Controller: new Controlled(You)), Other: true);
+                var another = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Permanent), nameof(ObjectKind))], Controller: new Controlled(You),
+                    // "Champion a goblin or shaman" (Lightning Crafter): either.
+                    With: [new QualifierChoice([.. (keyword.Parameter ?? "creature").Split(" or ").Select(TypeQualifier)])]), Other: true);
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]),
                     new UnlessPaid(new Sacrifice(You, new Self()), new PayCost(new ActionCost(new Exile(another)))));
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["LeavesTheBattlefield"]),
@@ -495,7 +510,7 @@ public static class KeywordAbilities
             // Melee: whenever it attacks, +1/+1 until end of turn for each opponent you attacked this combat. With one opponent,
             // +1/+1 when it attacks a player (not when only a planeswalker is attacked).
             case "Melee":
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["AttacksAPlayer"]), new Pump(new Self(), new Fixed(1), new Fixed(1), Duration: EndOfTurn));
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Pump(new Self(), new Fixed(1), new Fixed(1), PerEach: new Special("PlayersYouAttackedThisCombat"), Duration: EndOfTurn));
                 break;
             // Dethrone: whenever it attacks the player with the most life or tied for most life, a +1/+1 counter on it. With two
             // players, the defending player has at least as much life as you.
@@ -520,7 +535,9 @@ public static class KeywordAbilities
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new Pump(new Self(), new Fixed(amount), new Fixed(amount), PerEach: new BlockersBeyondFirst(), Duration: EndOfTurn));
                 break;
             case "Bloodthirst":
-                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(null, new CounterSpec("+1/+1", new Fixed(amount)))],
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(null, new CounterSpec("+1/+1", keyword.Amount is null or Fixed ? new Fixed(amount)
+                        // "Bloodthirst x": the total damage your opponents have been dealt this turn (702.54b).
+                        : new DamageOrLifeTotal("Damage", "Dealt", new PlayerSelector(PlayerKind.YourOpponents), "ThisTurn")))],
                     If: new Happened(new PlayerAction(new PlayerSelector(PlayerKind.AnyOpponent), "WasDealtDamage"), "ThisTurn")));
                 break;
             case "Ward" when keyword.Cost is { } cost:
@@ -551,23 +568,13 @@ public static class KeywordAbilities
             // Vanishing N: enters with N time counters; each upkeep one comes off, and when the last does it's sacrificed.
             case "Vanishing" when keyword.Amount is Fixed { Value: > 0 }:
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("time", new Fixed(amount)))]));
-                yield return new TriggeredAbility(
-                    new PhaseEvent(new PhaseRef("Upkeep", Whose: You)),
-                    new Sequence([
-                        new RemoveCounters(new Self(), new CounterSpec("time", new Fixed(1))),
-                        new Conditional(new HasCountersCondition(new Self(), new CounterSpec("time", null), Negated: true), new Sacrifice(You, new Self())),
-                    ]),
-                    new HasCountersCondition(new Self(), new CounterSpec("time", null)));
+                foreach (var ticking in Vanishing())
+                    yield return ticking;
                 break;
             // Vanishing with no number: the counters come from another ability ("enters with a time counter on it for each Island you control").
             case "Vanishing" when keyword.Amount is null:
-                yield return new TriggeredAbility(
-                    new PhaseEvent(new PhaseRef("Upkeep", Whose: You)),
-                    new Sequence([
-                        new RemoveCounters(new Self(), new CounterSpec("time", new Fixed(1))),
-                        new Conditional(new HasCountersCondition(new Self(), new CounterSpec("time", null), Negated: true), new Sacrifice(You, new Self())),
-                    ]),
-                    new HasCountersCondition(new Self(), new CounterSpec("time", null)));
+                foreach (var ticking in Vanishing())
+                    yield return ticking;
                 break;
             // Fading N: enters with N fade counters; each upkeep one comes off, or it's sacrificed if none can.
             case "Fading" when keyword.Amount is Fixed { Value: > 0 }:
@@ -778,9 +785,10 @@ public static class KeywordAbilities
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new LoseLife(new PlayerSelector(PlayerKind.DefendingPlayer), new Fixed(amount)));
                 break;
             // Annihilator N: whenever it attacks, defending player sacrifices N permanents.
-            case "Annihilator" when keyword.Amount is Fixed:
+            // ("Annihilator x, where x is the number of +1/+1 counters on it": counted as it resolves.)
+            case "Annihilator" when keyword.Amount is not null:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Sacrifice(new PlayerSelector(PlayerKind.DefendingPlayer),
-                    new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Permanent", "CardType")]), new Fixed(amount))));
+                    new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Permanent", "CardType")]), keyword.Amount is Fixed ? new Fixed(amount) : keyword.Amount)));
                 break;
             // Outlast {cost}: {cost}, {T}: a +1/+1 counter on it, as a sorcery.
             case "Outlast" when keyword.Cost is { } cost:

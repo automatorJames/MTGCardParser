@@ -73,6 +73,10 @@ public sealed partial class Game
 
     static readonly Cost _jumpStartCost = new ActionCost(new Discard(new PlayerSelector(PlayerKind.You), new Fixed(1)));
 
+    /// <summary>"A creature that shares a creature type with it" of prowl: a changeling, dealing the damage or cast, is of every type.</summary>
+    static bool SharesProwlType(CardDefinition card, Characteristics dealer) =>
+        card.Subtypes.Any(dealer.IsOfNamedType) || card.Keywords.Contains("Changeling") && (dealer.HasKeyword("Changeling") || dealer.Subtypes.Count > 0);
+
     /// <summary>Sneak's other cost: returning an unblocked attacker you control to its owner's hand.</summary>
     static readonly Cost _sneakReturn = new ActionCost(new ChangeZone(
         new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Unblocked", Vocabulary: "CombatState")], Controller: new Controlled(new PlayerSelector(PlayerKind.You)))),
@@ -88,9 +92,9 @@ public sealed partial class Game
             SurgeCast => State.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Controller == player),
             SpectacleCast => State.ThisTurnEventList.OfType<LifeChanged>().Any(x => x.Delta < 0 && x.Player != player),
             ProwlCast => card is not null && State.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsPlayer && x.Source is { } dealer
-                && (State.Object(dealer) ?? State.LastKnownOf(dealer)) is { } by && by.Controller == player && card.Subtypes.Any(Characteristics.Of(State, by).Subtypes.Contains)),
+                && (State.Object(dealer) ?? State.LastKnownOf(dealer)) is { } by && by.Controller == player && SharesProwlType(card, Characteristics.Of(State, by))),
             FreerunningCast => State.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsPlayer && x.Source is { } runner
-                && (State.Object(runner) ?? State.LastKnownOf(runner)) is { } by && by.Controller == player && Characteristics.Of(State, by).Subtypes.Contains("Assassin")),
+                && (State.Object(runner) ?? State.LastKnownOf(runner)) is { } by && by.Controller == player && Characteristics.Of(State, by).IsOfNamedType("Assassin")),
             _ => true,
         };
 

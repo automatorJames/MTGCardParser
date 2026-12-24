@@ -396,7 +396,7 @@ public static class Filters
                     && Matches(state, goaded, obj, x.Source.Controller, x.Source.Id, ctx: EffectContext.Snapshot(state, x.Source.Controller, x.Source.Id))),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             // One that has left the battlefield: as it last was there, what was attached to it since fallen off.
-            "Modified" => obj.Chosen(ModifiedAsItLeft) == "true" || obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or Game.DamageRemovalShield)) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
+            "Modified" => obj.Chosen(ModifiedAsItLeft) == "true" || obj.CountersInAll > 0 || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,
         };
     }
@@ -1026,11 +1026,11 @@ public static class Filters
                 return obj.Zone == Zone.Stack && (ctx is not null ? Resolver.Players(cast.Player, ctx) : Resolver.Players(state, cast.Player, you, source)).Contains(obj.Controller);
             // "Creatures with no counters on them".
             case WithCounters { Counters.Count: Fixed { Value: 0 } } none:
-                return none.Counters.Kind is { } noneOf ? obj.CountersOf(noneOf) == 0 : !obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield" or Game.DamageRemovalShield));
+                return none.Counters.Kind is { } noneOf ? obj.CountersOf(noneOf) == 0 : obj.CountersInAll == 0;
             case WithCounters counters:
                 return counters.Counters.Kind is { } kind
                     ? (counters.Counters.Count is Fixed count ? obj.CountersOf(kind) >= count.Value : obj.CountersOf(kind) > 0)
-                    : obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield" or Game.DamageRemovalShield));
+                    : obj.CountersInAll > 0;
             case ChosenBy:
                 return true;
             // "If it targets one or more other permanents you control, … one of those permanents" (Orvar): the targets it was cast with.
@@ -1159,7 +1159,7 @@ public static class Filters
             case OfChosen { Characteristic: "OfTheColorOfYourChoice" } when ctx?.Game is { } chooser:
                 return chooser.ProcessChoice("Color", ctx) is { } chosenColorName && Colors.OfName(chosenColorName) is { } chosenColor && traits.Colors.Contains(chosenColor);
             case OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" } when ctx?.Game is { } game:
-                return game.ProcessChoice("CreatureType", ctx) is { } type && traits.Subtypes.Contains(type);
+                return game.ProcessChoice("CreatureType", ctx) is { } type && traits.IsOfNamedType(type);
             // "Creatures that aren't of the chosen type": the predicate negated.
             case OfChosen chosen:
                 // A source sacrificed to pay for the ability ("sacrifice this enchantment, reveal the creature type you chose") chose as it last was.

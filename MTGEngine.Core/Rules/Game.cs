@@ -5864,6 +5864,9 @@ public sealed partial class Game
         if (!ownOnly && obj.Zone == Zone.Stack)
             foreach (var _ in State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State) && x.Keywords?.Contains("Sunburst") == true))
                 onEntry.Add(new PutCounters(new Self(), new CounterSpec("sunburst", new ColorsSpentToCast())));
+        // "It gains bloodthirst 3", of the spell (Bloodlord of Vaasgoth): what the keyword says of its entering.
+        var givenAsSpell = ownOnly || obj.Zone != Zone.Stack ? [] : State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State) && x.Keywords?.Contains("Bloodthirst") == true)
+            .SelectMany(x => x.Abilities ?? []).OfType<ReplacementAbility>().ToList();
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
         var untapped = false;
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
@@ -5948,7 +5951,7 @@ public sealed partial class Game
             }
         }
 
-        foreach (var replacement in obj.Card.Abilities.OfType<ReplacementAbility>())
+        foreach (var replacement in obj.Card.Abilities.OfType<ReplacementAbility>().Concat(givenAsSpell))
             Consider(replacement, entering);
         // "As this land enters, choose a basic land type. Then you may pay 2 life. If you don't, it enters tapped": the payment
         // stated as a line of its own, offered as the land enters.

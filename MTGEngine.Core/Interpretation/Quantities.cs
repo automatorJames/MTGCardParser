@@ -176,7 +176,7 @@ public static class Quantities
                 // (Of a token that died, which has ceased to exist: as it last was.)
                 if (holders.Count == 0 && on is Self && ctx.Source is { } ceased && ctx.State.LastKnownOf(ceased) is not null)
                     holders = [ceased];
-                int Count(GameObject x) => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield" && c.Key != Game.DamageRemovalShield).Sum(c => c.Value) : x.CountersOf(kind);
+                int Count(GameObject x) => kind is null ? x.CountersInAll : x.CountersOf(kind);
                 // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield. A card that has
                 // counters where it is now ("the number of voyage counters on it", exiled) was given them there: those.
                 return holders.Select(id => ctx.State.Object(id) is { } live && (live.Zone == Zone.Battlefield || Count(live) > 0) ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
@@ -964,7 +964,7 @@ public static class Quantities
                     "PlaneswalkerTypes" => objects.Where(x => Characteristics.Of(ctx.State, x).Types.Contains("Planeswalker")).SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Distinct().Count(),
                     "PermanentTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Where(_permanentTypes.Contains).Distinct().Count(),
                     // "Three or more different kinds of counters among creatures you control."
-                    "CounterKinds" or "CounterKind" => objects.SelectMany(x => (x.Counters ?? ImmutableDictionary<string, int>.Empty).Where(c => c.Value > 0).Select(c => c.Key)).Distinct().Count(),
+                    "CounterKinds" or "CounterKind" => objects.SelectMany(x => (x.Counters ?? ImmutableDictionary<string, int>.Empty).Where(c => c.Value > 0 && !Game.IsMarkerCounter(c.Key)).Select(c => c.Key)).Distinct().Count(),
                     _ => null,
                 };
             }
@@ -1021,7 +1021,7 @@ public static class Conditions
             holders = [TargetRef.Of(ceased)];
         return holders.Where(x => x.IsObject).Select(x => x.Object.Value)
             .Select(id => state.Object(id) is { Zone: Zone.Battlefield } still ? still : state.LastKnownOf(id) ?? state.Object(id))
-            .Sum(x => x is null ? 0 : had.Counters.Kind is { } kind ? x.CountersOf(kind) : x.CounterMap.Values.Sum());
+            .Sum(x => x is null ? 0 : had.Counters.Kind is { } kind ? x.CountersOf(kind) : x.CountersInAll);
     }
 
     static readonly string[] _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
@@ -1197,6 +1197,9 @@ public static class Conditions
                 var how = cast.How == "Foretell" ? "Foretold" : cast.How == "AdditionalCostPaid" ? "AdditionalCost" : cast.How;
                 return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how)) != cast.Negated;
             }
+            // "If you search your library this way" (Unlucky Cabbage Merchant), of the player and not of a permanent.
+            case WasAffectedThisWay { Object: PlayerSelector searcher, Action: "SearchesLibrary" }:
+                return History.Evaluate(new Happened(new PlayerAction(searcher, "SearchedLibrary"), "ThisWay"), ctx);
             case WasAffectedThisWay affected:
             {
                 // "When you reveal a creature card this way": what the reveal revealed, whatever the steps since did with the cards.
@@ -1526,7 +1529,7 @@ public static class Conditions
                     if (holder.IsObject && (counters.Tense == "Had" ? obj is not { Zone: Zone.Battlefield } : counters.Holder is Self && obj is { Zone: Zone.Graveyard or Zone.Hand or Zone.Library }) && state.LastKnownOf(holder.Object.Value) is { } known)
                         obj = known;
                     var amount = counters.Counters.Kind is not { } kind
-                        ? holder.IsObject ? obj?.CounterMap.Values.Sum() ?? 0 : state.Player(holder.Player.Value).Poison
+                        ? holder.IsObject ? obj?.CountersInAll ?? 0 : state.Player(holder.Player.Value).Poison
                         : holder.IsObject ? obj?.CountersOf(kind) ?? 0 : state.Player(holder.Player.Value).CountersOf(kind);
                     // "Fewer than three" (Runaway Steam-Kin), "exactly four" (Ayara's Oathsworn), and suffix bounds.
                     var comparison = (counters.Counters.Prefix, counters.Counters.Bound) switch
