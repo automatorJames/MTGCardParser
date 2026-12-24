@@ -23,6 +23,17 @@ public class AtraxaGrandUnifierLine : Glyph, ICardSpecific
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Count,
                         new(
+                            [new("Kindred", Vocabulary: "CardType")],
+                            With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference("#9", "the revealed cards"))],
+                            Zone: new("Library", You)),
+                        1),
+                    new("Hand", You)),
+                You),
+            new Ir.Optional(
+                new Ir.ChangeZone(
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.Count,
+                        new(
                             [CardType.Artifact],
                             With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference("#9", "the revealed cards"))],
                             Zone: new("Library", You)),

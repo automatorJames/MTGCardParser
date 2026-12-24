@@ -186,8 +186,15 @@ public sealed partial class Game
             "Toughness" => stats.Toughness is Fixed,
             _ => stats.Power is Fixed || stats.Toughness is Fixed,
         };
-        if (card.Abilities.Any(x => x is StaticAbility { Effect: SetStats { Objects: null or Self } set } && Defines(set.Which)))
-            card = card with { Abilities = card.Abilities.Where(x => x is not StaticAbility { Effect: SetStats { Objects: null or Self } set } || !Defines(set.Which)).ToImmutableList() };
+        bool DefinesIt(Effect effect) => effect is SetStats { Objects: null or Self } set && Defines(set.Which);
+        // (Tarmogoyf's says power and toughness apart, Aven Trailblazer's stands under an ability word.)
+        Ability Without(Ability ability) => CardDefinition.Unwrap(ability) is StaticAbility { Effect: var effect } own
+            ? DefinesIt(effect) ? null
+                : effect is Sequence { Steps: var steps } && steps.Any(DefinesIt) ? steps.Where(x => !DefinesIt(x)).ToList() is { Count: > 0 } left ? own with { Effect = left.Count == 1 ? left[0] : new Sequence(left) } : null
+                : ability
+            : ability;
+        if (card.Abilities.Any(x => Without(x) != x))
+            card = card with { Abilities = card.Abilities.Select(Without).Where(x => x is not null).ToImmutableList() };
         if (stats.Power is Fixed { Value: var power })
             card = card with { Power = power, PrintedPower = power.ToString() };
         if (stats.Toughness is Fixed { Value: var toughness })

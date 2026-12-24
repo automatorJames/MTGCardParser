@@ -7,14 +7,16 @@ public class MeddleRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["if target spell has only one target and that target is a creature, change that spell's target to another creature"];
 
-    // Change the target of target spell with a single creature target to another creature.
+    // Any spell may be the target; its target is changed only if it's a single creature.
     public Ir.IrNode Means => new Ir.SpellAbility(
-        new Ir.ChangeTargets(
-            new Ir.ObjectSelector(
-                Ir.Quantifier.Target,
-                new(
+        Steps(
+            new Ir.ChooseEffect(You, From: [new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Spell]), Binding: "#1")]),
+            new Ir.Conditional(
+                new Ir.IsKind(
+                    new Ir.Reference("#1", "that spell"),
                     [Ir.ObjectKind.Spell],
-                    With: [new Ir.Targeting(new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature])), "OnlyASingle")]),
-                Binding: "#1"),
-            new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature]))));
+                    Qualified: new(With: [new Ir.Targeting(new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature])), "OnlyASingle")])),
+                new Ir.ChangeTargets(
+                    new Ir.Reference("#1", "that spell"),
+                    new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature]))))));
 }

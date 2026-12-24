@@ -1256,7 +1256,7 @@ public sealed record Characteristics(
         {
             null => [],
             Pump { Duration: null } => [effect],
-            SharesKeywords or WhileElsewhere => [effect],
+            SharesKeywords { Duration: null } or WhileElsewhere => [effect],
             CombatRestriction { Duration: null } => [effect],
             MustCombat { Period: null or "EachCombat" } => [effect],
             CantBeTargeted { Duration: null } => [effect],

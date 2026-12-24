@@ -106,6 +106,7 @@ public sealed partial class Game
                 : definition == typeof(HashSet<>) ? nameof(CopySet)
                 : definition == typeof(Dictionary<,>) ? nameof(CopyDictionary)
                 : definition == typeof(Queue<>) ? nameof(CopyQueue)
+                : definition == typeof(Stack<>) ? nameof(CopyStack)
                 : null;
             if (name is not null)
                 return typeof(Game).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(type.GetGenericArguments()).CreateDelegate<Func<object, object>>();
@@ -124,4 +125,7 @@ public sealed partial class Game
         new Dictionary<TKey, TValue>((Dictionary<TKey, TValue>)dictionary, ((Dictionary<TKey, TValue>)dictionary).Comparer);
 
     static object CopyQueue<T>(object queue) => new Queue<T>((Queue<T>)queue);
+
+    /// <summary>(A stack lists its newest first, and is made with the last listed on top.)</summary>
+    static object CopyStack<T>(object stack) => new Stack<T>(((Stack<T>)stack).Reverse());
 }

@@ -7,7 +7,7 @@ public class MemoriesReturningLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["reveal the top five cards of your library. put one of them into your hand. then choose an opponent. they put one on the bottom of your library. then you put one into your hand. then they put one on the bottom of your library. put the other into your hand"];
 
-    // Alternate picks off the top five: yours to hand, theirs to the bottom.
+    // Alternate picks off the top five: yours to hand, theirs to the bottom (which with fewer than five is among the top ones still).
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.Reveal(
@@ -63,7 +63,8 @@ public class MemoriesReturningLine : Glyph, ICardSpecific
                                     new Ir.ObjectSelector(
                                         Ir.Quantifier.Count,
                                         new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
-                                        3))]),
+                                        3)),
+                                new Ir.NotAmong(new Ir.Reference("#b", "that card"))]),
                         1,
                         Binding: "#c")]),
             new Ir.ChangeZone(new Ir.Reference("#c", "that card"), new("Hand", You)),
@@ -80,14 +81,19 @@ public class MemoriesReturningLine : Glyph, ICardSpecific
                                     new Ir.ObjectSelector(
                                         Ir.Quantifier.Count,
                                         new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
-                                        2))]),
+                                        2)),
+                                new Ir.NotAmong(new Ir.Reference("#b", "that card"))]),
                         1,
                         Binding: "#d")]),
             new Ir.ChangeZone(new Ir.Reference("#d", "that card"), new("Library", You, "Bottom")),
             new Ir.ChangeZone(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,
-                    new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
+                    new(
+                        [Ir.ObjectKind.Card],
+                        [Ir.Position.Top],
+                        With: [new Ir.NotAmong(new Ir.Reference("#b", "that card")), new Ir.NotAmong(new Ir.Reference("#d", "that card"))],
+                        Zone: new("Library", You)),
                     1),
                 new("Hand", You))));
 }

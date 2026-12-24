@@ -413,7 +413,7 @@ public sealed class ValidatorZoneTests
         var vivien = Put(game, Cards.Named("Vivien, Monsters' Advocate"), P0);
         game.Emit(new CountersChanged(vivien, "loyalty", 9));
 
-        Activate(game, vivien, "Sequence");
+        Activate(game, vivien, "surveil");
 
         Assert.Contains(Tokens(game), x => x.Card.Name == "Cadet");
         Assert.Single(game.State.Player(P0).Graveyard);

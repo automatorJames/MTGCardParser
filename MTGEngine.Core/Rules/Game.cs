@@ -35,7 +35,10 @@ public sealed partial class Game
     public IReadOnlyList<GameEvent> Log => _log;
     public GameRandom Rng { get; }
     public int Seed { get; }
-    public Queue<PlayerId> ExtraTurns { get; } = new();
+    public Stack<PlayerId> ExtraTurns { get; } = new();
+
+    /// <summary>Whose turn comes once the extra turns are over: the one who was next when the first of them began (500.7).</summary>
+    PlayerId? _afterExtraTurns;
 
     /// <summary>Turns each player will skip ("skip your next turn"), the next ones first.</summary>
     public Dictionary<PlayerId, int> TurnsToSkip { get; } = new();
@@ -627,14 +630,21 @@ public sealed partial class Game
             }
 
             var extra = ExtraTurns.Count > 0;
-            var next = extra ? ExtraTurns.Dequeue()
-                : _restartStarter is { } restarter ? restarter
-                : State.Turn == 0 ? new PlayerId(0)
-                : State.NextInTurnOrder(State.ActivePlayer);
+            // An extra turn comes directly after this one, the newest first, and the turns then go on from where they were: one
+            // taken after the other player's turn (Final Fortune cast in it) doesn't cost the player their own.
+            var due = _restartStarter ?? _afterExtraTurns ?? (State.Turn == 0 ? new PlayerId(0) : State.NextInTurnOrder(State.ActivePlayer));
+            var next = extra ? ExtraTurns.Pop() : due;
+            _afterExtraTurns = extra ? due : null;
             // "If a player would begin an extra turn, that player skips that turn instead."
             if (extra && ExtraTurnSkipped(next))
             {
                 Emit(new ChoiceMade(next, "skip turn", "extra"));
+                continue;
+            }
+            // "Skip your next turn", and it's an extra one: that turn is gone, and those due come as they would.
+            if (extra && TurnsToSkip.GetValueOrDefault(next) > 0)
+            {
+                TurnsToSkip[next]--;
                 continue;
             }
             // "Skip your next turn": the turn goes to the next player instead (one skip per turn passed over).
@@ -642,7 +652,6 @@ public sealed partial class Game
             {
                 TurnsToSkip[next]--;
                 next = State.NextInTurnOrder(next);
-                extra = false;
             }
             _restartStarter = null;
             PlayTurn(next, extra);
@@ -764,6 +773,7 @@ public sealed partial class Game
             Draw(player, handSize);
         OpeningHands();
         ExtraTurns.Clear();
+        _afterExtraTurns = null;
         TurnsToSkip.Clear();
         _pending.Clear();
         _restartStarter = starter;
@@ -4781,6 +4791,13 @@ public sealed partial class Game
                     || enchanted.Zone == Zone.Battlefield && Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
+                    changed = true;
+                }
+                // 704.5p: a permanent that's attached and is no longer an aura, equipment or fortification (a rock once Bludgeon Brawl
+                // has gone, a treasure once Gemcutter Buccaneer has) becomes unattached.
+                if (obj.AttachedTo is not null && !card.IsAura && !card.IsEquipment && !card.IsFortification && !traits.Subtypes.Overlaps(["Aura", "Equipment", "Fortification"]))
+                {
+                    Emit(new Attached(obj.Id, null));
                     changed = true;
                 }
                 if ((card.IsEquipment || card.IsFortification) && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)

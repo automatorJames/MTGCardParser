@@ -22,5 +22,6 @@ public class LuciusTheEternalLine : Glyph, ICardSpecific
                             Binding: "#2")]),
                 new Ir.Delayed(
                     new Ir.ObjectEvent(new Ir.Reference("#2", "that creature"), ["LeavesTheBattlefield"]),
-                    new Ir.ChangeZone(ThisCard, new("Battlefield"))))));
+                    // "Return this card from exile": it stays where it is if it has gone elsewhere since.
+                    new Ir.Conditional(new Ir.IsInZone(ThisCard, new("Exile")), new Ir.ChangeZone(ThisCard, new("Battlefield")))))));
 }

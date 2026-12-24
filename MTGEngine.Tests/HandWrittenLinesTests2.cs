@@ -705,7 +705,7 @@ public sealed class HandWrittenLinesTests2
         var rock = Put(game, Thing("Rock", "{1}", "Artifact"), P0); game.Emit(new Tapped(rock));
         Cast(game, "Savor the Moment");
         Assert.Equal(P0, Assert.Single(game.ExtraTurns));
-        game.ExtraTurns.Dequeue(); game.PlayTurn(P0, true); Assert.True(game.State.Object(rock).Tapped);
+        game.ExtraTurns.Pop(); game.PlayTurn(P0, true); Assert.True(game.State.Object(rock).Tapped);
         game.PlayTurn(P1); game.PlayTurn(P0); Assert.False(game.State.Object(rock).Tapped);
     }
 

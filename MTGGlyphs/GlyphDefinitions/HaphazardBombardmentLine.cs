@@ -12,7 +12,11 @@ public class HaphazardBombardmentLine : Glyph, ICardSpecific
         new Ir.Destroy(
             new Ir.ObjectSelector(
                 Ir.Quantifier.Count,
-                new([Ir.ObjectKind.Permanent], Controller: new(You, Negated: true), With: [new Ir.WithCounters(new("aim", null))]),
+                // (One with indestructible is never the one picked, as its ruling says.)
+                new(
+                    [Ir.ObjectKind.Permanent],
+                    Controller: new(You, Negated: true),
+                    With: [new Ir.WithCounters(new("aim", null)), new Ir.HasKeywords(["Indestructible"], true)]),
                 1),
             "AtRandom"),
         new Ir.CompareCount(

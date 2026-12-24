@@ -383,12 +383,16 @@ public static class KeywordAbilities
                     new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Warrior"], Colors: ["Red"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true, Attacking: true,
                         Abilities: [new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", Next: true)), new Sacrifice(You, new Self()))]), keyword.Amount is Fixed ? new Fixed(amount) : keyword.Amount));
                 break;
-            // Enlist: as this creature attacks, you may tap a nonattacking creature you control; when you do, add its power to this creature's until end of turn.
+            // Enlist: as this creature attacks, you may tap a nonattacking creature you control without summoning sickness (702.154a: untapped, and
+            // hasty or yours since the turn began); when you do, add its power to this creature's until end of turn.
             case "Enlist":
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Optional(new Sequence([
-                    new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", true, "CombatState")], Controller: new Controlled(You)), Other: true)),
-                    new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn()),
-                    new KeywordAction([new KeywordInstance("Enlisted")])]), You));
+                    new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", true, "CombatState"), new Qualifier("Untapped", false, "TapState")], Controller: new Controlled(You),
+                        With: [new QualifierChoice([new Qualifier("Haste", false, "Keyword"), new Qualifier("ControlledSinceYourLastTurnBegan", false, "History")])]), Other: true)),
+                    // (With none to tap, nothing is enlisted.)
+                    new Conditional(new ThereAre(new ObjectSelector(Quantifier.Those, new ObjectFilter())), new Sequence([
+                        new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn()),
+                        new KeywordAction([new KeywordInstance("Enlisted")])]))]), You));
                 break;
             // Afterlife N: when this creature dies, create N 1/1 white and black Spirit creature tokens with flying.
             // Exploit: when this creature enters, you may sacrifice a creature (KeywordActions; "when this creature exploits a creature" triggers on the sacrifice).

@@ -13,6 +13,15 @@ public class GrimeGorgerLine : Glyph, ICardSpecific
             new Ir.Exile(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,
+                    new(
+                        [Ir.ObjectKind.Card],
+                        [new("Kindred", Vocabulary: "CardType")],
+                        Zone: new("Graveyard", Player(Ir.PlayerKind.DefendingPlayer))),
+                    1,
+                    true)),
+            new Ir.Exile(
+                new Ir.ObjectSelector(
+                    Ir.Quantifier.Count,
                     new([Ir.ObjectKind.Card], [CardType.Artifact], Zone: new("Graveyard", Player(Ir.PlayerKind.DefendingPlayer))),
                     1,
                     true)),

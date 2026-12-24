@@ -802,8 +802,9 @@ public sealed record DestructionRemovesDamage(Selector Objects) : Effect;
 /// <summary>
 /// "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for fear, first strike, …":
 /// the objects have each of <see cref="Keywords"/> any of <see cref="From"/> has ("Landwalk" and "Protection" for any of their kind).
+/// With a <see cref="Duration"/> it's done once: they gain what is there now, for so long (Concerted Effort).
 /// </summary>
-public sealed record SharesKeywords(Selector Objects, Selector From, IReadOnlyList<string> Keywords) : Effect;
+public sealed record SharesKeywords(Selector Objects, Selector From, IReadOnlyList<string> Keywords, Duration Duration = null) : Effect;
 
 /// <summary>"Each spell that would cost less than three mana to cast costs three mana to cast": the generic part makes up the difference.</summary>
 public sealed record SpellCostFloor(Quantity Minimum) : Effect;
