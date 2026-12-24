@@ -165,8 +165,6 @@ public sealed class HandWrittenLinesTests1
     {
         var player = game.State.Object(attackers[0]).Controller;
         game.Emit(new StepBegan(Step.DeclareAttackers, player));
-        foreach (var attacker in attackers)
-            game.Emit(new Tapped(attacker));
         game.Emit(new AttackersDeclared(player, [.. attackers], attackers.ToImmutableDictionary(x => x, _ => TargetRef.Of(player == P0 ? P1 : P0))));
         Settle(game);
     }
@@ -345,7 +343,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(damage, Hurt(game, foe));
     }
 
-    [Fact(Skip = "fault: targets with different mana values")]
+    [Fact]
     public void Agadeems_Awakening_returns_one_of_each_mana_value_up_to_X()
     {
         var game = Start(new Do("One|Uno|Two|Three|Four", number: 3));
@@ -850,7 +848,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(1, Hand(game));
     }
 
-    [Fact(Skip = "fault: Verity Circle, an attacker tapped later")]
+    [Fact]
     public void Verity_Circle_draws_for_an_attacker_tapped_later()
     {
         var game = Start();
@@ -1112,7 +1110,7 @@ public sealed class HandWrittenLinesTests1
         if (tokens > 0) { Tap(game, Tokens(game)[0].Id, Color.Green); Assert.Equal(1, game.P0().Pool.Of(Color.Green)); }
     }
 
-    [Theory(Skip = "fault: tokens that are snow")]
+    [Theory]
     [InlineData("Replicating Ring")]
     [InlineData("Svella, Ice Shaper")]
     public void The_token_is_snow(string name)
@@ -1198,7 +1196,7 @@ public sealed class HandWrittenLinesTests1
     [InlineData("stays", 18)]
     [InlineData("attacks", 20)]
     [InlineData("enters", 20)]
-    [InlineData("stolen", 20, Skip = "fault: came under your control this turn")]
+    [InlineData("stolen", 20)]
     public void Erg_Raiders_wants_to_fight(string how, int life)
     {
         var game = Start(new Do("Erg Raiders"));
@@ -1292,7 +1290,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal([a, b], (says == "top" ? library.Take(2) : library.TakeLast(2)).OrderBy(x => x.Value));
     }
 
-    [Fact(Skip = "fault: choices that read alike")]
+    [Fact]
     public void Dream_Caches_choices_can_be_told_apart()
     {
         var agent = new Do(); var game = Start(agent);
@@ -1423,15 +1421,15 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal((0, 1, 1), (On(game, "Fodder"), Hand(game), Tokens(game).Count));
     }
 
-    [Fact(Skip = "fault: a spell of the chosen name")]
+    [Fact]
     public void Conjurers_Ban_bans_the_chosen_name()
     {
         var game = Start(new Do(says: "Lightning Bolt"));
-        Cast(game, "Conjurer's Ban");
+        Put(game, "Lightning Bolt", P1, Zone.Graveyard); Cast(game, "Conjurer's Ban");
         Assert.False(CanCast(game, Put(game, "Lightning Bolt", P1, Zone.Hand), P1));
     }
 
-    [Fact(Skip = "fault: a spell of the chosen name")]
+    [Fact]
     public void Academic_Probation_names_a_card()
     {
         var game = Start(new Do(says: "Lightning Bolt"), new Do("P0"));
@@ -1698,7 +1696,7 @@ public sealed class HandWrittenLinesTests1
         Assert.False(T(theirs));
     }
 
-    [Theory(Skip = "fault: Errant, a spell that was cast")]
+    [Theory]
     [InlineData(true, 11)]
     [InlineData(false, 14)]
     public void Errant_copies_a_spell_that_wasnt_cast(bool use, int life)
@@ -1709,7 +1707,7 @@ public sealed class HandWrittenLinesTests1
         Enter(game, "Sea Gate Stormcaller");
         Cast(game, "Lightning Bolt", settle: false);
         Mana(game); Assert.Empty(Abilities(game, it));
-        game.CheckStateAndTriggers(); game.ResolveStack(); game.CheckStateAndTriggers();
+        game.CheckStateAndTriggers(); game.ResolveStack(1); game.CheckStateAndTriggers();
         if (use) { var ability = Abilities(game, it).Single(); game.Take(ability, P0); }
         Settle(game);
         Assert.Equal(life, Life(game, P1));
@@ -1739,7 +1737,7 @@ public sealed class HandWrittenLinesTests1
         Tap(game, it.Id, Color.Blue); Assert.Equal(1, game.P0().Pool.Of(Color.Blue));
     }
 
-    [Theory(Skip = "fault: divided evenly, rounded down")]
+    [Theory]
     [InlineData(7, 2)]
     [InlineData(2, 0)]
     public void Dwarven_Catapult_rounds_down(int x, int each)
@@ -1820,7 +1818,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal((2, 2, 0, 20, 18), (Hurt(game, a), Hurt(game, b), Hurt(game, mine), Life(game), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: a choice held for a while lasts for good")]
+    [Theory]
     [InlineData("#0", "1/1", "Frog")]
     [InlineData("#1", "4/4", "Octopus")]
     public void Mercurial_Transformation_makes_a_Frog_or_an_Octopus(string says, string pt, string type)
@@ -1903,7 +1901,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(may, CanCast(game, it));
     }
 
-    [Fact(Skip = "fault: divided evenly, rounded down")]
+    [Fact]
     public void Fireball_divides_rounding_down()
     {
         var game = Start(new Do("A|B|C", number: 7));
@@ -2128,7 +2126,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal((19, 2), (Life(game), Hurt(game, mine)));
     }
 
-    [Fact(Skip = "fault: others enter as a copy")]
+    [Fact]
     public void Infinite_Reflection_makes_them_all_alike()
     {
         var game = Start(new Do("Big"));
@@ -2141,7 +2139,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(("5/5", "5/5"), (PT(game, small), PT(game, late)));
     }
 
-    [Fact(Skip = "fault: others enter as a copy")]
+    [Fact]
     public void Essence_of_the_Wild_copies_likewise()
     {
         var game = Start();
@@ -2149,7 +2147,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal("6/6", PT(game, Cast(game, Creature("Late", 1, 1))));
     }
 
-    [Fact(Skip = "fault: a spell that wasn't cast")]
+    [Fact]
     public void Wash_Away_uncleaved_wants_a_spell_not_cast_from_the_hand()
     {
         var game = Start(new Do("It"));
@@ -2184,7 +2182,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal((1, 1, 0), (On(game, "Ulamog's Crusher"), On(game, "Artisan of Kozilek"), On(game, "Grizzly Bears")));
     }
 
-    [Fact(Skip = "fault: Uphill Battle, never tapped")]
+    [Fact]
     public void Uphill_Battle_slows_the_creatures_they_cast()
     {
         var game = Start();
@@ -2376,7 +2374,7 @@ public sealed class HandWrittenLinesTests1
         Assert.True(In(game, it) == Zone.Battlefield && PT(game, mine) == "7/7", PT(game, mine) + string.Join("\n", agent.Asked));
     }
 
-    [Fact(Skip = "fault: craft with one or more takes all")]
+    [Fact]
     public void Crafting_with_one_or_more_exiles_what_you_choose()
     {
         var game = Start(new Do(picks: "Dino", few: true));
@@ -2898,7 +2896,7 @@ public sealed class HandWrittenLinesTests1
 
     [Theory]
     [InlineData(1)]
-    [InlineData(2, Skip = "fault: X when turned face up")]
+    [InlineData(2)]
     public void Aurelias_Vindicator_exiles_up_to_X_in_all(int x)
     {
         var agent = new Do("Foe|Dead", number: x); var game = Start(agent);
@@ -2909,7 +2907,7 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(x, Hand(game, P1));
     }
 
-    [Fact(Skip = "fault: X when turned face up")]
+    [Fact]
     public void Warbreak_Trumpeter_is_turned_up_for_X()
     {
         var game = Start(new Do(number: 2)); var it = Put(game, "Warbreak Trumpeter");
@@ -3067,4 +3065,74 @@ public sealed class HandWrittenLinesTests1
         Assert.DoesNotContain(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == it);
     }
 
+
+    // Cards that share a mended fault with one played above.
+
+    [Fact]
+    public void Bane_of_the_Living_is_turned_up_for_X()
+    {
+        var game = Start(new Do(number: 2)); var it = Put(game, "Bane of the Living"); var foe = Put(game, Creature("Foe", 3, 3), P1);
+        game.Emit(new TurnedFace(it, true)); Mana(game); game.Emit(new PriorityGiven(P0)); game.Take(new TurnFaceUp(it), P0); Settle(game);
+        Assert.Equal(("2/1", "1/1", 16), (PT(game, it), PT(game, foe), Pool(game)));
+    }
+
+    [Fact]
+    public void Argivian_Avenger_loses_the_keyword_with_the_turn()
+    {
+        var game = Start(new Do(says: "Deathtouch")); var it = Put(game, "Argivian Avenger"); var was = PT(game, it);
+        Use(game, it);
+        Assert.True(Has(game, it, "Deathtouch")); Assert.NotEqual(was, PT(game, it));
+        Next(game, P1); Assert.Equal((false, was), (Has(game, it, "Deathtouch"), PT(game, it)));
+    }
+
+    [Fact]
+    public void Behold_the_Sinister_Six_wants_six_names()
+    {
+        var game = Start(new Do("Ann|Bob|Cyd"));
+        var ids = new[] { "Ann", "Ann", "Bob", "Cyd" }.Select(x => Put(game, Creature(x), P0, Zone.Graveyard)).ToArray();
+        Cast(game, "Behold the Sinister Six!");
+        Assert.Equal((1, 1, 1), (On(game, "Ann"), On(game, "Bob"), On(game, "Cyd")));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    public void Venser_adds_counters_to_what_wasnt_cast_from_the_hand(bool cast, int counters)
+    {
+        var game = Start(); Put(game, "Venser, Visionary Traveler");
+        if (cast) Cast(game, Bear); else { Put(game, Bear, P0); Settle(game); }
+        Assert.Equal(counters, Counters(game, game.State.Battlefield.Single(x => x.Card.Name == "Test Bear").Id));
+    }
+
+    [Theory]
+    [InlineData(false, Zone.Graveyard)]
+    [InlineData(true, Zone.Battlefield)]
+    public void Mad_Dog_stays_the_turn_it_is_taken(bool taken, Zone ends)
+    {
+        var game = Start(); var it = Put(game, "Mad Dog", taken ? P1 : P0);
+        Next(game, P0);
+        if (taken) game.Emit(new ControlChanged(it, P0));
+        Begin(game, Step.End);
+        Assert.Equal(ends, In(game, it));
+    }
+
+    [Fact]
+    public void Altar_of_the_Wretched_is_crafted_with_the_creatures_chosen()
+    {
+        var game = Start(new Do(picks: "Dino", few: true, no: "Sacrifice"));
+        var it = Enter(game, "Altar of the Wretched // Wretched Bonemass"); var mine = Put(game, Creature("Mine", 1, 1), P0); var dino = Put(game, Creature("Dino", 7, 7), P0, Zone.Graveyard);
+        Use(game, it, "craft");
+        Assert.Equal(("Battlefield,Exile", "7/7"), (Zones(game, mine, dino), PT(game, it)));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public void Rhoda_grows_when_a_foe_is_tapped_but_not_to_attack(bool attacks, int counters)
+    {
+        var game = Start(); var it = Put(game, "Rhoda, Geist Avenger"); var foe = Put(game, Creature("Foe"), P1);
+        Next(game, P1);
+        if (attacks) Attack(game, foe); else { game.Emit(new Tapped(foe)); Settle(game); }
+        Assert.Equal((counters, true), (Counters(game, it), game.State.Object(foe).Tapped));
+    }
 }
