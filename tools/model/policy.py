@@ -8,7 +8,8 @@ The learned player (policynet.py), from any of three kinds of games at once, a b
   leaves  positions a rollout ends in (leaves.py cache): who wins, by the differences between the plans of a decision on the same deal
 The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). An epoch is one pass over
 the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
-large a part of the games only, the test staying the same). All numbers with 95% intervals over deals."""
+large a part of the games only, the test staying the same).
+judge= weighs what a recording holds of each option: the hand-made and the learned judge after the next turn, and both one turn later. All numbers with 95% intervals over deals."""
 import os
 import sys
 import time
@@ -23,7 +24,7 @@ from policynet import Data, PolicyNet, centered
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 # How far one rollout is off, and how far the options of a decision truly differ (standard deviations, chance of winning; measured on the studied decisions).
-JUDGED, ENDED = (0.045, 0.067), (0.273, 0.082)
+JUDGED, MIXED, ENDED = (0.045, 0.067), (0.059, 0.067), (0.273, 0.082)
 
 
 def folds(data):
@@ -94,6 +95,16 @@ class Quick:
 class Games(Quick):
     def __init__(self, data, opts):
         super().__init__(data, opts, "games")
+        v = data.rows["value"]
+        self.luck = JUDGED
+        if v.shape[1] == 6:
+            # The judges' words (hand-made and learned, after the next turn and one turn later) as one, where a recording has all that are asked for.
+            weight = torch.tensor([float(w) for w in opts.get("judge", "0,.5,.5,0").split(",")], device=v.device)
+            use = weight > 0
+            mixed = (v[:, 2:][:, use] * weight[use]).sum(1) / weight[use].sum()
+            if not mixed.isnan().all():
+                self.luck = MIXED
+            data.rows["value"] = torch.stack([v[:, 0], v[:, 1], torch.where(mixed.isnan(), v[:, 2], mixed)], 1)
         self.weights = [float(opts.get("vw", 0.2)), float(opts.get("pw", 1)), float(opts.get("pw", 1)), float(opts.get("pe", 0.1))]
 
     def losses(self, net, rows):
@@ -102,7 +113,7 @@ class Games(Quick):
         ended, n, judged = b["value"].unbind(1)
         count, owner = len(rows), b["owner"]
         worth, guess = worth.float(), guess.float()
-        return [F.binary_cross_entropy_with_logits(wins.float(), b["won"]), differ(guess, judged, n, owner, count, *JUDGED), order(guess, judged, n, owner, count), differ(worth, ended, n, owner, count, *ENDED)]
+        return [F.binary_cross_entropy_with_logits(wins.float(), b["won"]), differ(guess, judged, n, owner, count, *self.luck), order(guess, judged, n, owner, count), differ(worth, ended, n, owner, count, *ENDED)]
 
 
 class Leaf:
@@ -224,8 +235,8 @@ def report_policy(name, score, mean, owner, games, off=""):
     print(f"{name:<40}{'%.2f (%.2f - %.2f)' % tuple(100 * x for x in band(gain, games)):>24}{off}", flush=True)
 
 
-def report(net, source):
-    data, test = source.data, source.test
+def report(net, source, test=None):
+    data, test = source.data, source.test if test is None else test
     wins, options = answers(net, data, test)
     head = data.head[test].numpy()
     report_value(f"who wins ({source.what})", wins, data.won[test].numpy(), head[:, 0])
@@ -236,7 +247,7 @@ def report(net, source):
     first = np.cumsum(np.bincount(owner, minlength=len(test))) - np.bincount(owner, minlength=len(test))
     place = np.arange(len(owner)) - first[owner]
     t = lambda x: torch.from_numpy(x)
-    for what, says, mean, (noise, spread) in (("by the hand-made evaluation", guess, judged, JUDGED), ("played to the end", worth, ended, ENDED)):
+    for what, says, mean, (noise, spread) in (("as judged after a turn or two", guess, judged, getattr(source, "luck", JUDGED)), ("played to the end", worth, ended, ENDED)):
         if np.isnan(mean).all():
             continue
         aim, trust, known = labels(t(mean), t(n), t(owner), len(test), noise, spread)
@@ -306,6 +317,10 @@ def main():
         for s in sources:
             if s.what != "leaves":  # (leaves.py test)
                 report(net, s)
+            if s.what == "games":
+                # (The same on what it learned from: alike and poor means the network is too small or doesn't see enough, better there means too few games.)
+                print("on decisions it learned from:")
+                report(net, s, s.learn[torch.randperm(len(s.learn))[:20000]])
 
 
 if __name__ == "__main__":

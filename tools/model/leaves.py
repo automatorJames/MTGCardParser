@@ -40,7 +40,7 @@ def cache(folder, files):
                                 for d, y in enumerate(plan):
                                     won, over = 0.5 if y["won"] is None else y["won"], y["cards"] is None
                                     put({"turn": b["turn"] + 2} | y, d, p, game, won, won if over else y["at"][1], over, fold)
-                        else:
+                        elif b["won"] is not None:  # (Rollouts that weren't played on tell nothing about who wins.)
                             if (b["game"], b["d"]) != last:
                                 number, last = number + 1, (b["game"], b["d"])
                             game = games.setdefault(decisions.deal(b["game"]), len(games))

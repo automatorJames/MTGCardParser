@@ -27,7 +27,8 @@ UNKNOWN_STEP = 12
 SEARCHED = {"Main1", "BeginCombat", "DeclareAttackers", "DeclareBlockers", "Main2", "End"}
 WIDTHS = {"cards": 16, "stack": 3, "stacklinks": 2, "options": 7, "links": 4}
 # Per decision: head = deal (two games, the players swapped: they stay together), number, player, turn, step, own turn (2 unknown), chosen (by the search: -1 where it was varied on purpose), prior (-1 unknown); per option: value = the share won where
-# it was played to the end (a study; else unknown), playouts or rollouts, what the hand-made evaluation made of it after the next turn.
+# it was played to the end (a study; else unknown), playouts or rollouts, what the hand-made evaluation
+# made of it after the next turn, what the learned one did, and both one turn later.
 small = lambda v, most=8: min(max(int(v), -1), most - 2) + 1
 
 
@@ -57,13 +58,13 @@ def read(x, name):
     for n, (card, mine, what, targets) in enumerate(items[-STACK:]):
         stack.append([name(card), int(mine), int(what == "spell")])
         stacklinks += [[n, t] for t in targets]
-    options, links, value, study = [], [], [], x.get("source_kind") == "study"
+    options, links, value, study = [], [], [], x.get("source_kind") in ("study", "short")
     for n, o in enumerate(x.get("options") or []):
         attack, block = o.get("attack"), o.get("block")
         options.append([KIND.get(o["kind"], 5), name(o["card"]) if o["card"] else 0, source_of(o, x["cards"]), small(-1 if o.get("ability") is None else o["ability"]), small(-1 if o.get("mode") is None else o["mode"]), int(attack is not None), int(block is not None)])
         links += [[n, 0, t, -9] for t in o.get("targets") or []] + [[n, 1, t, -9] for t in attack or []] + [[n, 2, a, b] for a, b in block or []]
         mean = np.nan if o.get("mean") is None else o["mean"]
-        value.append([mean, o.get("n") or 0, np.nan if o.get("leaf") is None else o["leaf"]] if study else [np.nan, o.get("n") or 0, mean])
+        value.append([mean, o.get("n") or 0, np.nan if o.get("leaf") is None else o["leaf"], *(np.nan if o.get(k) is None else o[k] for k in ("value", "leaf2", "value2"))] if study else [np.nan, o.get("n") or 0, mean] + [np.nan] * 3)
     return cards, stack, stacklinks, options, links, value
 
 
@@ -99,7 +100,7 @@ def chunk(lines):
         feats.append(x["features"] + x["rich"])
         won.append(x["won"])
     out = {k: np.array(rows[k], np.int16).reshape(-1, w) for k, w in WIDTHS.items()}
-    return names, out, {k: np.array(v, np.int32) for k, v in ends.items()}, np.array(head, np.int32).reshape(-1, 8), np.array(feats, np.float32), np.array(won, np.float32), np.array(value, np.float32).reshape(-1, 3), games
+    return names, out, {k: np.array(v, np.int32) for k, v in ends.items()}, np.array(head, np.int32).reshape(-1, 8), np.array(feats, np.float32), np.array(won, np.float32), np.array(value, np.float32).reshape(-1, 6), games
 
 
 def pieces(paths, size=1500):
