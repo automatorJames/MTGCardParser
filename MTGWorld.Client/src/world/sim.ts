@@ -89,8 +89,8 @@ export const TRIP = 1.15
 
 /** A road is quicker, but only for those who follow it: they must have gone so far along it first, and it takes hold over so much more. */
 const ROAD = { pace: 1.22, after: 1.5, over: 0.7 }
-/** How long after a blow it can still be flicked round to the rear, how long the spin takes, how long the player may take to bring the cursor back, and what is left of their pace meanwhile. */
-const FLICK = { window: 0.28, turn: 0.07, spin: 0.3, back: 0.7, pace: 0.45, after: 0.9 }
+/** How long after a blow it can still be flicked round to the rear, how long the turn to the rear and the whole spin take, and what is left of the player's pace meanwhile. */
+const FLICK = { window: 0.45, turn: 0.07, spin: 0.3, pace: 0.45 }
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
 
@@ -98,8 +98,6 @@ export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
   x: number
   y: number
-  /** Whether they have let go altogether, rather than having the cursor close by. */
-  released?: boolean
 }
 
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -134,7 +132,7 @@ export class Sim {
   private ranTo = 0
   private flickLeft = 0
   private spun = false
-  /** Seconds since the player spun, while they still run on by themselves; Infinity when they don't. */
+  /** Seconds since the player began to spin, which they run on through by themselves; Infinity when they don't. */
   private carried = Infinity
   /** How far off a thing is sure to be out of sight. */
   horizon = 15
@@ -494,12 +492,10 @@ export class Sim {
     if (p.mood === 'fallen') { this.climbOut(p, dt); return }
     let { x, y } = steer, slowed = 1
     if (this.carried < Infinity) {
-      // The cursor is behind the player now, which isn't meant as a wish to turn back: they run on until it is brought round.
       this.carried += dt
-      const ahead = x * Math.cos(this.ranTo) + y * Math.sin(this.ranTo) > 0.2
-      if (this.carried > FLICK.back || (this.carried > FLICK.spin && (ahead || steer.released))) this.carried = Infinity
+      if (this.carried > FLICK.spin) this.carried = Infinity
       else {
-        slowed = this.carried < FLICK.spin ? FLICK.pace : FLICK.after
+        slowed = FLICK.pace
         if (this.path.length) x = y = 0
         else { x = Math.cos(this.ranTo); y = Math.sin(this.ranTo) }
       }

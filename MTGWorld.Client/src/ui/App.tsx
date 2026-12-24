@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLOR_ACCENT } from '../art/palette.ts'
 import { Game, type Hud } from '../game.ts'
+import { SettingsPanel } from './SettingsPanel.tsx'
 
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
 const params = new URLSearchParams(location.search)
@@ -9,6 +10,7 @@ const saved = Number(params.get('color') ?? localStorage.getItem('overworld.colo
 
 export function App() {
   const [playing, setPlaying] = useState(params.has('play'))
+  const [tuning, setTuning] = useState(false)
   const [color, setColor] = useState(saved >= 0 && saved < 5 ? saved : 4)
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
   if (playing) return <Play color={color} onLeave={() => setPlaying(false)} />
@@ -25,11 +27,15 @@ export function App() {
           <button key={name} role="radio" aria-checked={i === color} style={{ '--c': COLOR_ACCENT[i] } as React.CSSProperties} onClick={() => setColor(i)}>{name}</button>
         ))}
       </div>
-      <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
+      <div className="start">
+        <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
+        <button onClick={() => setTuning(true)}>Settings</button>
+      </div>
+      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       <dl className="keys">
         <dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd>
         <dt>Attack, enter</dt><dd>Right button, towards the cursor. Press it as an ambusher springs to parry</dd>
-        <dt>Strike behind</dt><dd>While running, attack and at once flick the cursor back the other way</dd>
+        <dt>Strike behind</dt><dd>While running, attack and whip the cursor across to your other side and back, fast</dd>
         <dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps</dd>
         <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
       </dl>
@@ -44,6 +50,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
   const [hud, setHud] = useState<Hud | null>(null)
   const [large, setLarge] = useState(false)
   const [help, setHelp] = useState(true)
+  const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
 
   useEffect(() => {
@@ -70,6 +77,8 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
     return () => clearTimeout(t)
   }, [said])
 
+  // The world waits while one looks at the settings, and shows each change as it is made.
+  useEffect(() => { game.current?.hold(tuning) }, [tuning])
   const foe = hud?.encounter?.foe
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
@@ -77,12 +86,14 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       {hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}
       <nav className="bar">
         <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
+        <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
       <canvas ref={map} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
+      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">
-          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, <b>flick back</b> to strike behind · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, <b>whip</b> the cursor behind you and back to strike there · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
       {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}

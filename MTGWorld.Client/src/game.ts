@@ -2,6 +2,9 @@ import { Input } from './input.ts'
 import { drawMinimap } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
+import { Pacer } from './pacer.ts'
+import { settings } from './settings.ts'
+import { WHIP, Whip } from './whip.ts'
 import { type Encounter, Sim, SLASH, type Steer } from './world/sim.ts'
 
 export interface Hud {
@@ -25,7 +28,12 @@ export class Game {
   private readonly overlay: Overlay
   private readonly input: Input
   private readonly watch: ResizeObserver
-  private pressed: { x: number; y: number; steer: Steer } | null = null
+  /** The hand's try at striking behind after a blow, and where the player was headed as it began. */
+  private whip: { hand: Whip; steer: Steer } | null = null
+  private readonly pacer = new Pacer()
+  private readonly unheard: () => void
+  /** Holds the world still, while it goes on being drawn. */
+  private held = false
   private raf = 0
   private last = performance.now()
   private version = -1
@@ -47,10 +55,26 @@ export class Game {
     this.input.onWheel = by => this.view.zoom(by)
     this.input.onLeft = () => this.goToCursor()
     this.input.onRight = () => this.act()
+    this.unheard = settings.subscribe(() => this.apply())
+    this.apply()
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(host)
     this.resize()
     this.raf = requestAnimationFrame(this.loop)
+  }
+
+  private apply() {
+    const s = settings.get()
+    this.view.apply(s)
+    this.overlay.particles = s.particles
+    this.pacer.cap = s.cap
+  }
+
+  /** Holds the world still and stops listening to the player, or goes on. */
+  hold(on: boolean) {
+    this.held = on
+    this.input.enabled = !on
+    if (on) { this.sim.stop(); this.whip = null }
   }
 
   private key(code: string) {
@@ -65,21 +89,31 @@ export class Game {
   }
 
   private act() {
-    // Where the cursor was and where the player was headed, in case a flick follows.
-    this.pressed = this.input.pointer && { ...this.input.pointer, steer: this.steer() }
+    const steer = this.steer()
     this.sim.act(this.aim())
+    this.input.trail = []
+    this.whip = this.sim.flickable === null ? null : { hand: new Whip(performance.now() / 1000), steer }
   }
 
-  /** Watches for the cursor being thrown back against the way the player runs, just after a blow. Until it is clear whether it was, they run on as they were. */
-  private flicking(): Steer | null {
-    const run = this.sim.flickable, from = this.pressed, c = this.input.pointer, p = this.sim.player
-    if (run === null || !from || !c) return null
+  /** Follows the cursor through a try at striking behind. While it is away from the front the player runs on as they were, until the try fails; then they go after it, wherever it has got to. */
+  private whipping(): Steer | null {
+    const run = this.sim.flickable, w = this.whip, p = this.sim.player
+    if (run === null || !w) return null
     const a = this.view.project(p.x, p.y, p.z), b = this.view.project(p.x + Math.cos(run), p.y + Math.sin(run), p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
     if (!a || !b || !head) return null
-    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = c.x - from.x, dy = c.y - from.y
-    const back = -(dx * (b.x - a.x) + dy * (b.y - a.y)) / l
-    if (back > (a.y - head.y) * 0.6 && back > Math.hypot(dx, dy) * 0.7) this.sim.flick()
-    return back > 10 ? from.steer : null
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, tall = Math.max(1, a.y - head.y)
+    const mid = (a.y + head.y) / 2
+    let ahead = Infinity
+    const take = (c: { x: number; y: number }, at: number) => {
+      const dx = (c.x - a.x) / tall, dy = (c.y - mid) / tall
+      ahead = dx * ux + dy * uy
+      return w.hand.sample(ahead, dx * uy - dy * ux, at)
+    }
+    for (const c of this.input.trail.splice(0)) if (take(c, c.at) === 'done') break
+    if (w.hand.state !== 'done' && this.input.pointer) take(this.input.pointer, performance.now() / 1000)
+    if (w.hand.state === 'done') this.sim.flick()
+    if (w.hand.state === 'done' || w.hand.state === 'failed') { this.whip = null; return null }
+    return ahead < WHIP.home ? w.steer : null
   }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
@@ -111,7 +145,7 @@ export class Game {
   /** While the left button is held the player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
   private steer(): Steer {
     const still = { x: 0, y: 0 }, c = this.input.pointer, p = this.sim.player
-    if (!this.input.leading) return { ...still, released: true }
+    if (!this.input.leading) return still
     this.sim.stop()
     const feet = this.view.project(p.x, p.y, p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
     if (!c || !feet || !head) return still
@@ -131,6 +165,7 @@ export class Game {
 
   private readonly loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop)
+    if (!this.pacer.ready(now)) return
     const dt = Math.min(0.05, (now - this.last) / 1000)
     this.last = now
     this.advance(dt)
@@ -150,7 +185,7 @@ export class Game {
     this.show()
     sim.slope = view.slope
     sim.horizon = 15 * Math.max(1, view.distance)
-    sim.step(dt, this.flicking() ?? this.steer())
+    if (!this.held) sim.step(dt, this.whipping() ?? this.steer())
     this.show()
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
     if (sim.happenings.length) {
@@ -176,6 +211,7 @@ export class Game {
   dispose() {
     cancelAnimationFrame(this.raf)
     this.watch.disconnect()
+    this.unheard()
     this.input.dispose()
     this.view.dispose()
     this.overlay.dispose()

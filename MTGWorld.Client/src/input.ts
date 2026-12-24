@@ -5,6 +5,10 @@ export class Input {
   private since = 0
   /** Where the cursor is over the world, or null while it is elsewhere. */
   pointer: { x: number; y: number } | null = null
+  /** Everywhere the cursor has been since the game last looked, which it empties: a fast hand passes through more places than there are frames. */
+  trail: { x: number; y: number; at: number }[] = []
+  /** Whether the game is listening at all. */
+  enabled = true
   onKey: (code: string) => void = () => {}
   onLeft: () => void = () => {}
   onRight: () => void = () => {}
@@ -13,12 +17,17 @@ export class Input {
   constructor(on: HTMLElement) {
     const signal = this.stop.signal
     addEventListener('keydown', e => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'Space') e.preventDefault()
       if (!e.repeat) this.onKey(e.code)
     }, { signal })
     const at = (e: MouseEvent) => { this.pointer = { x: e.offsetX, y: e.offsetY } }
-    on.addEventListener('pointermove', at, { signal })
+    on.addEventListener('pointermove', e => {
+      at(e)
+      const left = e.clientX - e.offsetX, top = e.clientY - e.offsetY, all = e.getCoalescedEvents?.() ?? []
+      for (const m of all.length ? all : [e]) this.trail.push({ x: m.clientX - left, y: m.clientY - top, at: m.timeStamp / 1000 })
+      if (this.trail.length > 400) this.trail.splice(0, 200)
+    }, { signal })
     on.addEventListener('pointerleave', () => { this.pointer = null }, { signal })
     addEventListener('blur', () => { this.pointer = null; this.held = false }, { signal })
     addEventListener('mouseup', e => { if (e.button === 0) this.held = false }, { signal })
@@ -27,6 +36,7 @@ export class Input {
       // Or the middle button would start the browser scrolling.
       e.preventDefault()
       at(e)
+      if (!this.enabled) return
       if (e.button === 0) { this.held = true; this.since = performance.now(); this.onLeft() }
       else if (e.button === 2) this.onRight()
     }, { signal })

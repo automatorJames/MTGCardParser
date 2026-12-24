@@ -14,6 +14,8 @@ export class Overlay {
   readonly canvas = document.createElement('canvas')
   private readonly g = this.canvas.getContext('2d')!
   private bits: Bit[] = []
+  /** Whether dust, leaves and sparks are shown. */
+  particles = true
   /** Words that rise from where something happened. */
   private cries: { text: string; x: number; y: number; age: number }[] = []
   private last = 0
@@ -25,6 +27,7 @@ export class Overlay {
   }
 
   private burst(x: number, y: number, n: number, color: RGB, speed: number, lift: number, size = 5) {
+    if (!this.particles) return
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, s = speed * (0.4 + Math.random() * 0.6)
       this.bits.push({ x, y, up: 0.15, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vup: lift * (0.4 + Math.random() * 0.8), age: 0, life: 0.35 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color })
@@ -56,7 +59,7 @@ export class Overlay {
     g.clearRect(0, 0, this.canvas.width, this.canvas.height)
 
     if (me.stride - this.last > 0.55 || me.stride < this.last) {
-      if (me.stride > this.last) this.bits.push({ x: me.x - Math.cos(me.facing) * 0.15, y: me.y - Math.sin(me.facing) * 0.15, up: 0.05, vx: 0, vy: 0, vup: 0.4, age: 0, life: 0.45, size: 5, color: DUST })
+      if (this.particles && me.stride > this.last) this.bits.push({ x: me.x - Math.cos(me.facing) * 0.15, y: me.y - Math.sin(me.facing) * 0.15, up: 0.05, vx: 0, vy: 0, vup: 0.4, age: 0, life: 0.45, size: 5, color: DUST })
       this.last = me.stride
     }
     this.bits = this.bits.filter(p => (p.age += dt) < p.life)

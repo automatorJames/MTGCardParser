@@ -13,6 +13,7 @@ import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, typ
 import { MOODS } from '../art/palette.ts'
 import { lit, Pixels, type RGB } from '../art/pixels.ts'
 import { plant, variantOf } from '../art/plants.ts'
+import type { Settings } from '../settings.ts'
 import { MoodBlend } from './mood.ts'
 import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
 
@@ -112,6 +113,7 @@ export class Diorama {
   private look = 0
   private near = 1
   private pitch = LOOKS[0].pitch
+  private focus = true
   private w = 1
   private h = 1
   private readonly eye = new THREE.Vector3()
@@ -493,10 +495,24 @@ export class Diorama {
     this.fog.near = d * (1.25 - m.haze * 0.9)
     this.fog.far = d * (3.4 - m.haze * 2.2)
     this.scene.background = haze
-    this.lens.uniforms.amount.value = l.blur
+    this.lens.uniforms.amount.value = this.focus ? l.blur : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
     this.water?.tick(dt)
     this.composer.render(dt)
+  }
+
+  /** Leaves out what the player has chosen to do without. */
+  apply(s: Settings) {
+    this.focus = s.focus
+    this.bloom.enabled = s.bloom
+    this.air.sun.castShadow = s.shadows
+    this.air.points.visible = s.motes
+    const samples = s.smooth ? 4 : 0
+    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose() }
+    if (this.renderer.getPixelRatio() !== s.resolution) {
+      this.renderer.setPixelRatio(s.resolution)
+      this.composer.setPixelRatio(s.resolution)
+    }
   }
 
   resize(w: number, h: number) {

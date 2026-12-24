@@ -133,12 +133,12 @@ test('a blow flicked back strikes one close behind, and the player runs on, slow
     }
     return { sim, a, went: from - p.x, faced, hit: sim.happenings.some(h => h.kind === 'hit' && h.actor === a) }
   }
-  const back = (_: Sim, t: number) => ({ x: t > 0.1 && t < 0.6 ? 1 : -1, y: 0 })
-  const plain = run(() => ({ x: -1, y: 0 }), null), flicked = run(back, 0.15), turned = run(back, null)
+  const on = () => ({ x: -1, y: 0 })
+  const plain = run(on, null), flicked = run(on, 0.35), turned = run((_, t) => ({ x: t > 0.1 && t < 0.5 ? 1 : -1, y: 0 }), null)
   assert.ok(!plain.hit && flicked.hit)
-  assert.ok(flicked.went < plain.went - 0.2 && flicked.went > turned.went + 1.5, `on ${plain.went}, flicked ${flicked.went}, turned ${turned.went}`)
+  assert.ok(flicked.went < plain.went - 0.2 && flicked.went > turned.went + 1, `on ${plain.went}, flicked ${flicked.went}, turned ${turned.went}`)
   // Round to the rear, and facing the way it runs again well before the end.
-  assert.ok(Math.max(...flicked.faced) > 0.99 && flicked.faced.at(-1)! < -0.99 && flicked.faced[30] < -0.9)
+  assert.ok(Math.max(...flicked.faced) > 0.99 && flicked.faced.at(-1)! < -0.99 && flicked.faced[42] < -0.9)
 })
 
 test('a blow can be flicked only at once, and only by one who is running', () => {
@@ -146,7 +146,7 @@ test('a blow can be flicked only at once, and only by one who is running', () =>
   until(late, () => false, 0.6, () => ({ x: -1, y: 0 }))
   late.swing(Math.PI)
   assert.ok(late.flickable !== null)
-  until(late, () => false, 0.35, () => ({ x: -1, y: 0 }))
+  until(late, () => false, 0.5, () => ({ x: -1, y: 0 }))
   assert.equal(late.flickable, null)
   late.flick()
   assert.ok(Math.cos(late.swungAt) < -0.99)

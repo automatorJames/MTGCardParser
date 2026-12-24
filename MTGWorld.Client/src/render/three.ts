@@ -136,6 +136,7 @@ export class Air {
     this.sun.target.position.set(Math.round(at.x / s) * s, 0, Math.round(at.z / s) * s)
     this.sun.position.copy(this.sun.target.position).add(this.from)
     ;(this.points.material as THREE.PointsMaterial).color.copy(color(m.mote))
+    if (!this.points.visible) return
     const p = this.points.geometry.getAttribute('position') as THREE.BufferAttribute, q = this.seeds, box = 24, tall = 7
     const shown = Math.floor(p.count * m.motes * this.share)
     for (let i = 0; i < p.count; i++) {

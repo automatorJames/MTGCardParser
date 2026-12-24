@@ -41,3 +41,18 @@ kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; c
 .meet h2 { margin: 0; font-weight: 400; font-size: 28px; }
 .meet .pips { color: #ff8a5a; letter-spacing: .25em; margin: 8px 0; }
 .meet .life { margin: 0; color: #ffd98a; }
+
+.start { display: flex; gap: 10px; align-items: center; }
+.start button:not(.go) { background: #251d30; border: 1px solid #55465f; border-radius: 5px; padding: 12px 20px; font-size: 18px; }
+.settings { position: fixed; z-index: 5; width: min(330px, calc(100vw - 28px)); background: #241b30f7; border: 1px solid #a48b5f; border-radius: 6px; padding: 16px 20px 18px; box-shadow: 0 10px 40px #000a; font-size: 16px; }
+.play .settings { top: 62px; left: 14px; }
+.menu .settings { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.settings h2 { margin: 0; font-weight: 400; font-size: 22px; }
+.settings p { margin: 4px 0 12px; color: #cfc3b4; font-size: 14px; }
+.settings label { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
+.settings input { width: 17px; height: 17px; margin: 0; accent-color: #ffd98a; }
+.settings .pick { justify-content: space-between; }
+.settings select { font: inherit; font-size: 15px; background: #17131f; color: inherit; border: 1px solid #55465f; border-radius: 4px; padding: 5px 7px; }
+.settings .row { display: flex; gap: 7px; margin-top: 14px; }
+.settings .row button { flex: 1; font-size: 14px; background: #17131f; border: 1px solid #55465f; border-radius: 4px; padding: 8px 4px; }
+.settings .row .done { background: #6a4f86; border-color: #ffd98a; }

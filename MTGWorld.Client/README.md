@@ -21,7 +21,7 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 |---|---|
 | Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
 | Attack; enter or challenge what one stands before | Right button, towards the cursor (or Shift). A mob within reach is struck first. |
-| Strike behind | While running, attack and at once throw the cursor back the other way: the player spins about, strikes, and runs on, a little slowed. They keep going by themselves for a moment while the cursor is brought round again (`FLICK` in `sim.ts`) |
+| Strike behind | While running, attack and whip the cursor right across the player to the far side and back to the front, within 0.42 seconds (`WHIP` in `src/whip.ts`): the player spins about, strikes, and runs on, a little slowed. It is meant to be hard; a try that falls short is a plain blow, and the player goes after the cursor wherever it has got to |
 | Jump | Space |
 
 F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
@@ -71,6 +71,10 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 ## Light
 
 Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lamps, runes, the fire in cracks, and couriers with rare or mythic loot.
+
+## Settings
+
+The Settings button, on the menu and in play, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once.
 
 ## How it is put together
 

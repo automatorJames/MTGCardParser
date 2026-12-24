@@ -1,0 +1,45 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
+
+// The costliest first.
+const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes'), string][] = [
+  ['shadows', 'Shadows'],
+  ['smooth', 'Smooth edges'],
+  ['focus', 'Soft focus at the edges'],
+  ['bloom', 'Glow around lights'],
+  ['particles', 'Dust, leaves and sparks'],
+  ['motes', 'Specks drifting in the air'],
+]
+
+export function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const s = useSyncExternalStore(settings.subscribe, settings.get)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [onClose])
+  return (
+    <section className="settings" role="dialog" aria-label="Settings">
+      <h2>Settings</h2>
+      <p>Turn things off if the game runs slowly or the fan spins up.</p>
+      {EFFECTS.map(([key, label]) => (
+        <label key={key}><input type="checkbox" checked={s[key]} onChange={e => settings.set({ [key]: e.target.checked })} />{label}</label>
+      ))}
+      <label className="pick">Resolution
+        <select value={s.resolution} onChange={e => settings.set({ resolution: Number(e.target.value) as Settings['resolution'] })}>
+          <option value={1}>Full</option><option value={0.75}>Three quarters</option><option value={0.5}>Half</option>
+        </select>
+      </label>
+      <label className="pick">Frame rate
+        <select value={s.cap} onChange={e => settings.set({ cap: Number(e.target.value) as Settings['cap'] })}>
+          <option value={0}>As fast as the screen</option><option value={60}>At most 60</option><option value={30}>At most 30</option>
+        </select>
+      </label>
+      <div className="row">
+        <button onClick={() => settings.set(FINEST)}>Best looking</button>
+        <button onClick={() => settings.set(LIGHTEST)}>Fastest</button>
+        <button className="done" autoFocus onClick={onClose}>Done</button>
+      </div>
+    </section>
+  )
+}
