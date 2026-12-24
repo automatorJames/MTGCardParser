@@ -1,5 +1,5 @@
 """policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
-          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [gbatch=] [seed=1] [share=1] [tests=1]
+          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [gbatch=] [seed=1] [share=1] [blur=0] [tests=1]
 The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
   quick   positions of many quick games (decisions.py … positions=): who wins
   games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
@@ -106,6 +106,15 @@ class Games(Quick):
             if not mixed.isnan().all():
                 self.luck = MIXED
             data.rows["value"] = torch.stack([v[:, 0], v[:, 1], torch.where(mixed.isnan(), v[:, 2], mixed)], 1)
+        blur = float(opts.get("blur", 0))
+        if blur > 0:
+            # (As if each option had been judged on fewer deals: more luck in the labels it learns from, the same each time; those it is tested by stay as they are.)
+            learns = torch.zeros(len(data), dtype=torch.bool)
+            learns[self.learn] = True
+            count = data.at["options"][:, 1].cpu()
+            of = torch.repeat_interleave(torch.arange(len(data)), count)
+            assert (data.at["options"][:, 0].cpu() == torch.cumsum(count, 0) - count).all()
+            data.rows["value"][:, 2] += (blur * torch.randn(len(of), generator=torch.Generator().manual_seed(int(opts.get("seed", 1)))) * learns[of]).to(data.rows["value"])
         self.weights = [float(opts.get("vw", 0.2)), float(opts.get("pw", 1)), float(opts.get("pw", 1)), float(opts.get("pe", 0.1))]
 
     def losses(self, net, rows):
