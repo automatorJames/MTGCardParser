@@ -5709,7 +5709,8 @@ public sealed partial class Game
 
     Effect CountedBy(Effect effect, GameObject source, GameObject entering = null)
     {
-        if (effect is PutCounters { Counters.Count: CountOf count } put
+        // ("… equal to this creature's power" (Master Biomancer): the holder's own, not the power of the one entering.)
+        if (effect is PutCounters { Counters.Count: CountOf or CharacteristicOf { Of: Self } } put && put.Counters.Count is var count
             && Quantities.Evaluate(count, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } counted)
             return put with { Counters = put.Counters with { Count = new Fixed(counted) } };
         // "Each other angel you control enters with an additional +1/+1 counter on it for each angel you already control" (Giada,
