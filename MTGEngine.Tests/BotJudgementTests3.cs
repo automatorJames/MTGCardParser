@@ -407,4 +407,22 @@ public sealed class BotJudgementTests3
         var hidden = Manifested(game, "Arabella, Abandoned Doll", P1);
         Assert.Equal(Spending.Worth(game.State, game.State.Object(hidden), standing: true), Worth(hidden));
     }
+
+    // Three 2/2s against four at home and 5 life were "dead in one turn", and any trade better than staying home.
+    [Fact]
+    public void A_clock_that_counts_blockers_doesnt_run_on_a_stalled_board()
+    {
+        double Clock(bool through, string[] mine, string[] theirs)
+        {
+            var game = Board(null, null, "Forest", 1, [.. mine.Select(x => (x, P0, Zone.Battlefield)), .. theirs.Select(x => (x, P1, Zone.Battlefield))]);
+            game.Emit(new LifeChanged(P0, -15, "test"));
+            var term = BoardEvaluator.Default.Terms.First(x => x.Name == "Clock");
+            return term.Value(new BoardView(game.State, through: through), P1);
+        }
+        string[] three = ["Grizzly Bears", "Grizzly Bears", "Grizzly Bears"];
+        Assert.Equal(2, Clock(false, [.. three, "Grizzly Bears"], three));
+        Assert.Equal(0, Clock(true, [.. three, "Grizzly Bears"], three));
+        Assert.True(Clock(true, ["Grizzly Bears"], three) > 0);
+        Assert.True(Clock(true, three, ["Air Elemental"]) > 0);
+    }
 }

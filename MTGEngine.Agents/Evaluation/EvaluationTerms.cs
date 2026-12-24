@@ -109,15 +109,23 @@ public static class EvaluationTerms
     }
 
     /// <summary>2 / turns to kill: the player's attacking power (creatures that can attack) against the opponents' lowest life.</summary>
+    /// <summary>
+    /// What is left of the clock's weight where it counts only what gets past the blockers. Of 1,201 decisions with every plan played to the
+    /// end, a clock of 1 so counted orders the plans best (.705 against .675 with the plain one of 3.68; no clock at all, .701).
+    /// </summary>
+    const double ThroughShare = 1 / 3.68;
+
     static double ClockValue(BoardView board, PlayerId player)
     {
         var opponents = board.Opponents(player);
         if (opponents.Count == 0)
             return 0;
         var life = opponents.Min(x => Math.Max(1, board.State.Player(x).Life));
-        var power = board.Creatures(player)
-            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && board.Share(x) >= Standing.HeldDown)
-            .Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
+        var attackers = board.Creatures(player)
+            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && board.Share(x) >= Standing.HeldDown);
+        if (board.Through)
+            return board.Reaching(player, opponents.MinBy(x => board.State.Player(x).Life), attackers) is > 0 and var reaching ? ThroughShare * 2 / Math.Ceiling(life / reaching) : 0;
+        var power = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
         if (power == 0)
             return 0;
         var turns = Math.Ceiling(life / (double)power);

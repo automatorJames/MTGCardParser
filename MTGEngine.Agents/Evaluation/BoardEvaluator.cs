@@ -76,9 +76,12 @@ public sealed class BoardEvaluator
     /// <summary>Whether a face-down creature counts for some of what it can be turned up to (<see cref="Standing.Hidden"/>).</summary>
     public bool Hidden { get; private init; }
 
+    /// <summary>Whether the clock counts only the power no blocker can stop, and for less (<see cref="BoardView.Reaching"/>).</summary>
+    public bool Through { get; private init; }
+
     /// <summary>This evaluator seeing them, or not. A learned model's numbers were made without either, and stay as they are.</summary>
-    public BoardEvaluator Seeing(bool held, bool exiled, bool hidden = false) =>
-        Learned is not null || Cards is not null || held == Held && exiled == Exiled && hidden == Hidden ? this : new(Terms, Weights, Scale, RoleWeights) { Held = held, Exiled = exiled, Hidden = hidden };
+    public BoardEvaluator Seeing(bool held, bool exiled, bool hidden = false, bool through = false) =>
+        Learned is not null || Cards is not null || held == Held && exiled == Exiled && hidden == Hidden && through == Through ? this : new(Terms, Weights, Scale, RoleWeights) { Held = held, Exiled = exiled, Hidden = hidden, Through = through };
 
     /// <summary>The same terms with some weights changed.</summary>
     public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null,
@@ -121,7 +124,7 @@ public sealed class BoardEvaluator
             return Scale * Learned.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)]);
         if (Cards is not null)
             return Scale * Cards.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)], PositionCards.Of(state, player));
-        var board = new BoardView(state, Held, Exiled, Hidden);
+        var board = new BoardView(state, Held, Exiled, Hidden, Through);
         var opponents = board.Opponents(player);
         var score = 0.0;
         var role = RoleWeights.Count == 0 ? 0 : Matchup.Role(state, player);
@@ -147,7 +150,7 @@ public sealed class BoardEvaluator
     /// <summary>Each term's value for the player and (averaged) for the opponents, and what it adds to the score: for reading why a position scores as it does.</summary>
     public IReadOnlyList<(string Term, double Mine, double Theirs, double Contribution)> Explain(GameState state, PlayerId player)
     {
-        var board = new BoardView(state, Held, Exiled, Hidden);
+        var board = new BoardView(state, Held, Exiled, Hidden, Through);
         var opponents = board.Opponents(player);
         return Terms.Select(term =>
         {
@@ -190,7 +193,8 @@ public sealed record EvaluationTerm(string Name, double Weight, Func<BoardView, 
 /// <param name="held">Creatures held down are taken for what they are still worth.</param>
 /// <param name="hidden">Face-down creatures count for some of what they can be turned up to.</param>
 /// <param name="exiled">Cards a player may play from exile count as cards.</param>
-public sealed class BoardView(GameState state, bool held = false, bool exiled = false, bool hidden = false)
+/// <param name="through">The clock counts what gets past the blockers.</param>
+public sealed class BoardView(GameState state, bool held = false, bool exiled = false, bool hidden = false, bool through = false)
 {
     public GameState State { get; } = state;
 
@@ -220,6 +224,36 @@ public sealed class BoardView(GameState state, bool held = false, bool exiled = 
         if (!_permanents.TryGetValue(player, out var list))
             _permanents[player] = list = State.Battlefield.Where(x => x.Controller == player).Select(x => (x, Characteristics.Of(State, x))).ToList();
         return list;
+    }
+
+    /// <summary>Whether the clock counts what gets past the blockers.</summary>
+    public bool Through => through;
+
+    /// <summary>
+    /// The power of the attackers left when each creature of the opponent's that can block stops the strongest it can: more attackers than
+    /// blockers, evasion, and part of a trampler's. What is tapped will have untapped by the player's next attack, but for the defender's
+    /// creatures when that attack comes first.
+    /// </summary>
+    public double Reaching(PlayerId player, PlayerId defender, IEnumerable<(GameObject Object, Characteristics Traits)> attackers)
+    {
+        var next = State.ActivePlayer != player;
+        var blockers = Creatures(defender).Where(x => !(next && x.Object.Tapped) && !x.Traits.Cant("Block") && Share(x) >= Standing.HeldDown).ToList();
+        var fliers = blockers.Count(x => x.Traits.HasKeyword("Flying") || x.Traits.HasKeyword("Reach"));
+        var ground = blockers.Count - fliers;
+        var reaching = 0.0;
+        foreach (var (power, traits) in attackers.Select(x => (Power: Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1), x.Traits)).OrderByDescending(x => x.Power))
+        {
+            var need = traits.HasKeyword("Menace") ? 2 : 1;
+            if (traits.HasKeyword("Unblockable") || traits.HasKeyword("CantBeBlocked") || traits.Cant("BeBlocked") || (traits.HasKeyword("Flying") ? fliers : fliers + ground) < need)
+            {
+                reaching += power;
+                continue;
+            }
+            var walkers = traits.HasKeyword("Flying") ? 0 : Math.Min(ground, need);
+            (ground, fliers) = (ground - walkers, fliers - (need - walkers));
+            reaching += traits.HasKeyword("Trample") ? 0.4 * power : 0;
+        }
+        return reaching;
     }
 
     public IEnumerable<(GameObject Object, Characteristics Traits)> Creatures(PlayerId player) => Permanents(player).Where(x => x.Traits.IsCreature);
