@@ -1068,6 +1068,7 @@ public static class Interpreter
             {
                 // One effect's damage is dealt at once: one damage event (Game.DamageEvent).
                 using var damageEvent = game.DamageEvent();
+                var beforeDamage = game.Log.Count;
                 // (Only this damage's excess goes elsewhere, not that of damage dealt while it is.)
                 var redirecting = game.ExcessToController;
                 game.ExcessToController = false;
@@ -1197,7 +1198,8 @@ public static class Interpreter
                 }
                 if (together is { Count: > 0 })
                     game.DealDamageAtOnce(together, combat: false);
-                return ctx with { LastAmount = total, Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
+                // ("Each player dealt damage this way", "the damage dealt this way": what was dealt, not what was prevented, and doubled where it was.)
+                return ctx with { LastAmount = total == 0 ? 0 : game.Log.Skip(beforeDamage).OfType<DamageDealt>().Sum(x => x.Amount), Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
             }
 
             case Draw draw:
