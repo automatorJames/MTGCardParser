@@ -21,6 +21,10 @@ namespace ConsoleUtility;
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
 /// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>animate=0</c>: it animates creature lands only at random; <c>ramp=0</c>: it never activates a mana ability payment doesn't use (Lotus Petal, Gaea's Cradle); <c>reanimate=0</c>: it casts Exhume with nothing to return; <c>read=0</c>: the search knows the opponent's decklist, a cheat (by default it guesses their deck from the format's playable lists and the cards it has seen; with no lists for the format, it knows it); <c>threads</c>: how many of a search's rollouts run at once (all the cores by default); <c>extra</c>: the heuristic
 /// agent's chance of attacking with a creature its plan leaves out).
+/// What a search may be given beside that, off by default: <c>leaf</c> (a second judge where a rollout ends, a model's file) and its share <c>leafweight</c> (0.5);
+/// <c>policy</c> (a learned policy's file, or <c>long:64:2:0.04</c>, a stand-in: 64 rollouts a plan two turns on, with noise of 0.04), <c>policyweight</c> (the rollouts its word
+/// counts for, 8), <c>policycut</c> (plans it puts that far below its best get no rollouts), <c>valueweight</c> (its value's share where a rollout ends), <c>policyrolls=1</c> (it plays the rollouts),
+/// <c>rollouts=0</c> (it alone chooses); <c>lines=1</c> (before combat each play is judged with the best attack to follow it).
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
 /// <c>scaled</c>, <c>timely</c>, <c>unforced</c>, <c>thrift</c>, <c>gangs</c>, <c>fuller</c> (see <see cref="SearchOptions"/>), <c>discards</c> (what the heuristic
@@ -56,6 +60,7 @@ static class ArenaCommands
 
         var arenaExplore = options.TryGetValue("explore", out var exploring) ? double.Parse(exploring, System.Globalization.CultureInfo.InvariantCulture) : 0;
         var evaluators = new Dictionary<string, BoardEvaluator>();
+        var policies = new Dictionary<string, IPolicy>();
         // The decks a search guesses the opponent's from: the format's playable lists (none: it knows the opponent's).
         var deckModel = new Lazy<DeckModel>(() =>
             Text("decks", "") is { Length: > 0 } format && Directory.Exists("decks")
@@ -116,6 +121,13 @@ static class ArenaCommands
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Explore = Real("explore", arenaExplore),
+                Leaf = own.TryGetValue("leaf", out var leaf) ? Evaluator(leaf) : null,
+                LeafWeight = Real("leafweight", 0.5),
+                Policy = own.TryGetValue("policy", out var policy) ? Policy(policy) : null,
+                PolicyWeight = Real("policyweight", 8),
+                PolicyCut = Real("policycut", 0),
+                ValueWeight = Real("valueweight", 0),
+                Lines = Whole("lines", 0) != 0,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
             var (iterations, explore, opponentLevels) = (Whole("iterations", options?.Rollouts ?? 0), Real("explore", 0.5), Whole("opplevels", 1) != 0);
@@ -123,7 +135,8 @@ static class ArenaCommands
             {
                 "random" => s => new RandomAgent(s),
                 "heuristic" => s => Heuristic(s),
-                "search" => s => new SearchAgent(Own(s), options with { Seed = s, RolloutPolicy = Heuristic }),
+                "search" => s => new SearchAgent(Own(s), options with { Seed = s, RolloutPolicy = Whole("policyrolls", 0) != 0 && options.Policy is LearnedPolicy
+                    ? r => new SearchAgent(Heuristic(r), options with { Seed = r, RolloutPolicy = Heuristic, Rollouts = 0, Parallelism = 1, Lines = false, Leaf = null, Explore = 0 }) : Heuristic }),
                 "search-random" => s => new SearchAgent(new RandomAgent(s), options with { Seed = s }),
                 "tree" => s => new TreeSearchAgent(Heuristic(s), new TreeSearchOptions(
                     Iterations: iterations, Horizon: options.Horizon, Exploration: explore, OpponentLevels: opponentLevels,
@@ -147,6 +160,7 @@ static class ArenaCommands
                     (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
                     shown["explore"] = options.Explore;
+                    (shown["leaf"], shown["leafweight"], shown["policy"], shown["policyweight"], shown["policycut"], shown["valueweight"], shown["policyrolls"], shown["lines"]) = (own.GetValueOrDefault("leaf") ?? "none", options.LeafWeight, own.GetValueOrDefault("policy") ?? "none", options.PolicyWeight, options.PolicyCut, options.ValueWeight, Whole("policyrolls", 0) != 0, options.Lines);
                     (shown["pairs"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("wards", 1) != 0);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
                 }
@@ -174,6 +188,15 @@ static class ArenaCommands
         {
             lock (evaluators)
                 return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path))));
+        }
+
+        // A model's file, or long:ROLLOUTS:HORIZON:NOISE, the stand-in that searches long.
+        IPolicy Policy(string spec)
+        {
+            if (spec.Split(':') is ["long", var many, var far, var noise])
+                return new LongSearchPolicy(int.Parse(many), int.Parse(far), double.Parse(noise, System.Globalization.CultureInfo.InvariantCulture));
+            lock (evaluators)
+                return policies.TryGetValue(spec, out var known) ? known : policies[spec] = new LearnedPolicy(PolicyModel.Load(File.Exists(spec) || !Path.IsPathRooted(spec) ? spec : Path.Combine("evals", Path.GetFileName(spec))));
         }
 
         var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs, options.GetValueOrDefault("deck"));

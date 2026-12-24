@@ -690,7 +690,7 @@ static class ArenaWorkers
             foreach (var path in Directory.EnumerateFiles("decks", "*", SearchOption.AllDirectories))
                 files.Add((Path.GetRelativePath(".", path).Replace('\\', '/'), path));
         foreach (var spec in agents)
-            foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && x[0] == "eval"))
+            foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && (x[0] is "eval" or "leaf" or "policy") && !x[1].StartsWith("long:")))
                 if (File.Exists(setting[1]))
                     // A full path can't be the same on another box: it goes in evals/ by its name, where ArenaCommands looks when the path isn't there.
                     files.Add((Path.IsPathRooted(setting[1]) ? "evals/" + Path.GetFileName(setting[1]) : setting[1].Replace('\\', '/'), setting[1]));
