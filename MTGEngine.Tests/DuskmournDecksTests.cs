@@ -3524,4 +3524,27 @@ public sealed class DuskmournDecksTests
         Dies(game, it);
         Assert.Equal("Graveyard,Exile,Hand,Hand", Zones(game, it, fodder, foe, other));
     }
+
+    // "This token can't attack or block alone": with no other creature able to, it isn't offered at all.
+    [Theory]
+    [InlineData(false, false, "", "")]
+    [InlineData(true, false, "Beast>A", "Beast>P1|Friend>P1")]
+    [InlineData(true, true, "", "Beast>P1|Friend>P1")]
+    public void Tobys_beast_is_offered_only_with_another(bool friend, bool menace, string blocks, string attacks)
+    {
+        var me = new Do(); var foe = new Do();
+        var game = Start(me, foe);
+        var toby = Enter(game, "Toby, Beastie Befriender");
+        game.MoveToZone(toby, Zone.Exile);
+        if (friend) Put(game, Creature("Friend"), P0);
+        string Said(string x) => string.Join("|", x.Split('|').Where(y => y != "").Select(y => y.Replace("Beast Token", "Beast")).Order());
+        Assert.Equal(attacks, Said(Offered(game, me)));
+        game.Emit(new CombatEnded());
+        Next(game, P1);
+        var attacker = Put(game, menace ? Quick("A", "Menace") : Creature("A"), P1);
+        foreach (var x in game.State.Battlefield.Where(x => x.Controller == P0).ToList()) game.Emit(new Untapped(x.Id));
+        if (menace) foreach (var x in game.State.Battlefield.Where(x => x.Card.Name == "Friend").ToList()) game.Emit(new Tapped(x.Id));
+        Offered(game, foe);
+        Assert.Equal(blocks == "" ? "" : "Beast>A|Friend>A", Said(Offered(game, me, blocks: true)));
+    }
 }

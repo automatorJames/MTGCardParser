@@ -35,6 +35,9 @@ public sealed partial class Game
         // able"), attacking, attacks that one: nothing else is offered for it (the player was offered, and silently overruled).
         var told = legal;
         legal = legal.Where(x => MustAttack(x.id, told) is not { } named || named == default || named == x.at).ToImmutableList();
+        // "Can't attack or block alone" (Toby's Beast): with no other creature able to attack, it isn't offered.
+        if (legal.Select(x => x.id).Distinct().ToList() is [var lone] && CantAlone("Attack", lone))
+            return;
         var response = Decide(new ChooseAttackers(State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn && x.Attackers)?.Chooser ?? active, candidates, defenders, legal));
         // A creature named with what it attacks attacks that, where it may; a pairing it may not is refused, and it stays home.
         var targets = new Dictionary<ObjectId, TargetRef>();
@@ -91,7 +94,7 @@ public sealed partial class Game
         if (attackers.Count > 1 && attackers.Where(AttacksOnlyAlone).ToList() is { Count: > 0 } loners)
             attackers = loners.Contains(attackers[0]) ? [attackers[0]] : attackers.RemoveAll(loners.Contains);
         // "Can't attack alone."
-        if (attackers.Count == 1 && Characteristics.Of(State, State.Object(attackers[0])).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
+        if (attackers.Count == 1 && CantAlone("Attack", attackers[0]))
             attackers = [];
         // "Creatures can't attack you unless their controller pays {2} for each": paid now, or they stay home.
         attackers = AfterAttackTaxes(attackers, active, targets);
@@ -238,6 +241,9 @@ public sealed partial class Game
         foreach (var attacker in attackers.Where(a => Characteristics.Of(State, a).HasKeyword("Menace")))
             if (legal.Count(x => x.Attacker == attacker.Id) < 2)
                 legal.RemoveAll(x => x.Attacker == attacker.Id);
+        // "This creature can't attack or block alone" (Toby's Beast): with no other creature able to block, its blocks aren't offered either.
+        if (legal.Select(x => x.Blocker).Distinct().ToList() is [var lone] && CantAlone("Block", lone))
+            legal.Clear();
 
         if (attackers.Count == 0)
             return;
@@ -360,16 +366,16 @@ public sealed partial class Game
                     chosen.RemoveAll(x => x.Attacker == attacker.Id && chosen.Where(y => y.Attacker == attacker.Id).Skip(most).Contains(x));
             }
 
-        // "Can't block alone."
-        if (chosen.Count == 1 && Characteristics.Of(State, State.Object(chosen[0].Blocker)).Rules.Any(r => r.Cant == "Block" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
-            chosen.Clear();
-
         SettleBlockers(chosen, defender);
 
         // Menace: an attacker blocked by exactly one creature isn't blocked.
         foreach (var attacker in attackers)
             if (Characteristics.Of(State, attacker).HasKeyword("Menace") && chosen.Count(x => x.Attacker == attacker.Id) == 1)
                 chosen.RemoveAll(x => x.Attacker == attacker.Id);
+
+        // "Can't block alone": the only creature left blocking, however many it blocks.
+        if (chosen.Select(x => x.Blocker).Distinct().ToList() is [var single] && CantAlone("Block", single))
+            chosen.Clear();
 
         // "Can't block … unless you pay {1}", "can't be blocked unless defending player pays {3} for each creature blocking it".
         chosen = AfterBlockTaxes(chosen, defender);
@@ -617,6 +623,10 @@ public sealed partial class Game
     /// that attacks "if a creature you control attacks" or "if this creature attacks, all creatures you control" joins; judged
     /// against the set provisionally declared, again after each change, until nothing changes (or once per candidate).
     /// </summary>
+    /// <summary>"This creature can't attack alone", "… can't block alone".</summary>
+    bool CantAlone(string verb, ObjectId id) =>
+        Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == verb && r.Modifiers?.Contains("Alone") == true && RuleHolds(r));
+
     /// <summary>"This creature can only attack alone."</summary>
     bool AttacksOnlyAlone(ObjectId id) =>
         Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("OnlyAlone") == true && RuleHolds(r));
