@@ -225,6 +225,7 @@ public static class ViewProjector
             AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null,
             Limits: obj.Zone == Zone.Battlefield && traits is not null ? Limits(state, obj, traits) : null,
             LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
+            Active: obj.Zone == Zone.Hand || obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 
@@ -268,6 +269,30 @@ public static class ViewProjector
         }
         var labels = _limitLabels.Where(x => codes.Contains(x.Code)).Select(x => x.Label).Distinct().ToList();
         return labels.Count > 0 ? labels : null;
+    }
+
+    /// <summary>The card's ability words that name a state (delirium, threshold, raid) and hold now for who has it; null for none.</summary>
+    static List<string> Active(GameState state, GameObject obj, CardDefinition card)
+    {
+        List<string> active = null;
+        foreach (var (word, holds) in card.States)
+            try
+            {
+                if (Conditions.Evaluate(holds, EffectContext.Snapshot(state, obj.Controller, obj.Id)) == true)
+                    (active ??= []).Add(Spoken(word));
+            }
+            catch (Exception)
+            {
+                // A view never stops the game: a condition that can't be judged here just isn't marked.
+            }
+        return active;
+    }
+
+    /// <summary>"PackTactics" as it reads: "Pack tactics"; "Descend4": "Descend 4".</summary>
+    static string Spoken(string word)
+    {
+        var spaced = System.Text.RegularExpressions.Regex.Replace(word, "(?<=[a-z])(?=[A-Z0-9])", " ");
+        return spaced[..1] + spaced[1..].ToLowerInvariant();
     }
 
     static List<string> Order(IEnumerable<string> values) => values?.Order(StringComparer.Ordinal).ToList() ?? [];

@@ -7,7 +7,7 @@
 Arguments naming a local file or folder are sent along and replaced by their place there; `name=PATH` ones too. What the
 script writes goes into the folder an argument `out:NAME` stands for, and comes back as it ends; the folder is the same
 for the same OUTDIR, so a script that saves its state goes on when run again. Files and folders of 20 MB and more are sent
-once and kept there until they change. A run stopped here (Ctrl+C) is stopped there. Worker addresses and keys: %LOCALAPPDATA%/MTGBotWorker/keys.json and the arenas' own.
+once and kept there until they change. A run stopped here goes on there to its end. Worker addresses and keys: %LOCALAPPDATA%/MTGBotWorker/keys.json and the arenas' own.
 """
 import base64, hashlib, io, json, os, sys, time, urllib.error, urllib.request, zipfile
 
@@ -157,8 +157,8 @@ def run(name, outdir, script, args):
                 if s['state'] != 'done': print(s['state'], s['exitCode'], s['error'], file=sys.stderr)
                 return s['exitCode'] or 0
             if not moved: time.sleep(2)
-    except KeyboardInterrupt:
-        call(at, 'DELETE', f'/api/jobs/{job}'); raise
+    except KeyboardInterrupt:  # (Left to end by itself there: stopping a worker's job is the user's to allow.)
+        print(f'job {job} goes on at {name}', file=sys.stderr); raise
 
 
 if __name__ == '__main__':
