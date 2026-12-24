@@ -1932,12 +1932,12 @@ public sealed partial class Game
     /// <summary>
     /// Whether a keyword's cost for casting <paramref name="obj"/> from where it is can be paid: a mana cost as the spell
     /// would cost with what changes it ("spells you cast from your graveyard cost {1} less"), with the mana that may be
-    /// spent on it.
+    /// spent on it; so is one of no mana, or of mana beside something else, that others make cost more ("flashback—sacrifice a
+    /// creature" under Sphere of Resistance: {1} and the creature).
     /// </summary>
     bool KeywordCastPayable(Cost cost, GameObject obj, PlayerId player) =>
-        KeywordAbilities.CostOf(cost) is PayMana symbols
-            ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
-            : AdditionalPayable(cost, player, obj.Id, 0);
+        BesidesManaPayable(cost, player, obj.Id)
+        && ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaIn(KeywordAbilities.CostOf(cost)).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
 
     /// <summary>
     /// The parts of a keyword's cost other than mana ("escape—{3}{g}, exile four other cards"): the mana is judged with what the spell
