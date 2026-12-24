@@ -7,7 +7,7 @@ public class TheEaglesAreComingLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["choose target creature you own. if this spell was kicked, instead choose any number of target creatures you own. return each chosen creature to your hand. at the beginning of the next upkeep, create a 4/4 white bird soldier creature token with flying for each creature returned to your hand this way"];
 
-    // Creatures you own bounced, a 4/4 flying bird for each at the next upkeep.
+    // Creatures you own bounced, a 4/4 flying bird for each returned, tokens among them, at the next upkeep.
     public Ir.IrNode Means => new Ir.SpellAbility(
         new Ir.Conditional(
             new Ir.WasCastWith(ThisCard, "Kicked"),
@@ -23,13 +23,7 @@ public class TheEaglesAreComingLine : Glyph, ICardSpecific
                     new Ir.PhaseEvent(new("Upkeep", "Beginning", Next: true)),
                     new Ir.CreateTokens(
                         new Ir.TokenSpec(["Creature"], ["Bird", "Soldier"], ["White"], 4, 4, Keywords: [new("Flying")]),
-                        new Ir.CountOf(
-                            new Ir.ObjectSelector(
-                                Ir.Quantifier.All,
-                                new(
-                                    [Ir.ObjectKind.Card],
-                                    With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference("#2", "each chosen creature"))],
-                                    Zone: new("Hand", You))))))),
+                        new Ir.CountOf(new Ir.ObjectSelector(Ir.Quantifier.Those, new([CardType.Creature], [Ir.AffectedThisWay.ReturnedThisWay])))))),
             Steps(
                 new Ir.ChangeZone(
                     new Ir.ObjectSelector(
@@ -41,11 +35,5 @@ public class TheEaglesAreComingLine : Glyph, ICardSpecific
                     new Ir.PhaseEvent(new("Upkeep", "Beginning", Next: true)),
                     new Ir.CreateTokens(
                         new Ir.TokenSpec(["Creature"], ["Bird", "Soldier"], ["White"], 4, 4, Keywords: [new("Flying")]),
-                        new Ir.CountOf(
-                            new Ir.ObjectSelector(
-                                Ir.Quantifier.All,
-                                new(
-                                    [Ir.ObjectKind.Card],
-                                    With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference("#1", "each chosen creature"))],
-                                    Zone: new("Hand", You)))))))));
+                        new Ir.CountOf(new Ir.ObjectSelector(Ir.Quantifier.Those, new([CardType.Creature], [Ir.AffectedThisWay.ReturnedThisWay]))))))));
 }

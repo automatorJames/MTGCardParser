@@ -110,12 +110,18 @@ public static class Interpreter
     /// </summary>
     static bool OfTheSacrifice(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } && said.Any(q => q.Quality == "SacrificedThisWay");
 
-    static bool PutThereThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality == "PutIntoAGraveyardThisWay");
+    static bool PutThereThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality is "PutIntoAGraveyardThisWay");
+
+    /// <summary>"For each creature returned to your hand this way": what a step before moved, tokens among them, wherever it is by then.</summary>
+    static bool ReturnedThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality == "ReturnedThisWay");
 
     /// <summary>The number put into a graveyard "this way" as it is now, in what happens later; what puts them there itself later counts its own then (Glimpse the Impossible).</summary>
     static Effect AsManyAsWerePut(Effect later, EffectContext ctx) =>
         MTGRulesIR.Lowering.NodeWalker.Nodes(later) is var nodes && nodes.Any(PutThereThisWay) && !nodes.Any(x => x is ChangeZone or Mill or MTGRulesIR.Model.Destroy or MTGRulesIR.Model.Sacrifice)
-            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => PutThereThisWay(node) ? new Fixed(Quantities.Evaluate((Quantity)node, ctx) ?? 0) : node) : later;
+            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => PutThereThisWay(node) ? new Fixed(Quantities.Evaluate((Quantity)node, ctx) ?? 0) : node)
+        // The number returned "this way", fixed as they are: they may be cast again, or be tokens and gone, by the time it's used (The Eagles Are Coming!).
+        : nodes.Any(ReturnedThisWay) && (ctx.Affected ?? ctx.Last) is { } returned
+            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => ReturnedThisWay(node) ? new Fixed(returned.Count) : node) : later;
 
     /// <summary>The binding under which a step's result is kept for a later "… this way" of its verb.</summary>
     internal static string ThisWayKey(string quality) => "#this-way:" + quality;
@@ -5282,6 +5288,9 @@ public static class Interpreter
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfTheSacrifice))
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) ? new PinnedObjects(Resolver.Objects((Selector)node, ctx)) : node);
                 // "Whenever a creature attacks this turn, it gets +1/+0 for each creature card put into your graveyard this way" (Song of Blood): as many as there were.
+                // (Fixed as a number, it's about none of them, and doesn't go when they do.)
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(ReturnedThisWay))
+                    subject = null;
                 later = AsManyAsWerePut(later, ctx);
                 // "Target player draws a card at the beginning of the next turn's upkeep": the player targeted now is the
                 // one the trigger is about then ("that player"); with no target, nothing is set up.
