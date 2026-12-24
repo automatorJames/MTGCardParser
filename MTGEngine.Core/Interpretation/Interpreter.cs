@@ -6911,6 +6911,9 @@ public static class Interpreter
 
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {
+        // "You may remove a +1/+1 counter from each of two creatures you control" (Dyadrine) with one that has any.
+        RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: var needed }, UpTo: false } countered } =>
+            Resolver.Objects(countered with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count < needed,
         // "You may put a card of that type from among the revealed cards into your hand" (Atraxa, Grand Unifier) with none of that
         // type revealed: nothing to ask.
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } with } pick }
