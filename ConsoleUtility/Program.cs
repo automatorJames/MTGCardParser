@@ -146,6 +146,11 @@ internal class Program
                 VanillaCards.Write(GlobalSettings.Current, args[1]);
                 break;
 
+            // selfplay rules.jsonl out=folder [decks=dsk] [games=20] [seed=1]: the search bot with the duel service's settings against itself, each game a text file to read.
+            case "selfplay":
+                SelfPlayCommands.Run(args[1], args.Skip(2));
+                break;
+
             // searchtrace rules.jsonl [decks=premodern] [seed=1] [maxturns=40]: one game of search against heuristic, printing each searched decision with its candidates.
             case "searchtrace":
                 TraceCommands.SearchTrace(args[1], args.Skip(2));

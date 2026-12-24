@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -174,6 +174,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return DecisionResponse.Choose(FreeWay(options, spell));
         if (ramp && mainPhase && Ramp(state, me, options) is { } mana)
             return Activate(state, options, mana);
+        // Nothing to cast: a locked door of a room, the costliest first, where opening it does something.
+        if (doors && mainPhase && Enumerable.Range(0, options.Count).Where(i => options[i] is UnlockDoor && !Restraint.ArrivesIdle(state, me, options[i]))
+                .OrderByDescending(i => options[i] is UnlockDoor door && state.Object(door.Room) is { } room ? Game.LockedDoors(room).Where(x => x.Back == door.Back).Sum(x => x.Face.ManaCost.ManaValue) : 0).ToList() is [var opening, ..])
+            return DecisionResponse.Choose(opening);
         if (!castByRole)
         {
             // The first version: the costliest spell on its own main phase, any castable spell now and then otherwise.
@@ -648,12 +652,34 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities
         && action.Index >= 0 && action.Index < abilities.Count && MTGRulesIR.Lowering.NodeWalker.Nodes(abilities[action.Index]).Any(n => n is AddMana);
 
+    /// <summary>
+    /// What a card in hand is worth keeping when something must be discarded: a land while its lands in play and in hand are no
+    /// more than its hand asks for (four at least, six at most) and next to nothing past that; a spell by its cost, one it
+    /// couldn't cast for turns yet least; removal more than its cost says (Withering Torment and Betrayer's Bargain went, with
+    /// a third land and lesser creatures in hand).
+    /// </summary>
+    static double Keeping(GameState state, PlayerId me, CardDefinition card)
+    {
+        var hand = state.Player(me).Hand.Select(state.Object).Where(x => x is not null).Select(x => x.Card).ToList();
+        var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
+        var coming = lands + hand.Count(x => x.IsLand);
+        if (card.IsLand)
+            return coming <= Math.Clamp(hand.Where(x => !x.IsLand).Select(x => x.ManaCost.ManaValue).DefaultIfEmpty(0).Max(), 4, 6) ? 1.9 : 0.2;
+        var cost = card.ManaCost.ManaValue;
+        if (cost > coming + 2)
+            return 0.3;
+        return 1 + 0.1 * cost + (CardRoles.Of(card) switch { Role.Removal => CardRoles.Reach(card) >= 4 ? 0.5 : 0.3, Role.Sweeper => 0.3, _ => 0 });
+    }
+
     IEnumerable<TargetRef> Targets(GameState state, ChooseTargets targets)
     {
         // Delve: the payment's own picks, offered first (cards that work from the graveyard kept).
         if (targets.Prompt == Game.DelvePrompt)
             return targets.Candidates.Take(targets.Max).ToList();
         var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers);
+        if (wiseDiscards && targets.Prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase)
+            && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Hand } held && held.Owner == targets.Player))
+            score = x => -Keeping(state, targets.Player, state.Object(x.Object.Value).Card);
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();

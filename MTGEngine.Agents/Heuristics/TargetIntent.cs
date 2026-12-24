@@ -243,8 +243,11 @@ public static class TargetIntent
             // "Target player creates a Treasure token" (Prismari Command, whose Treasure Search gave its opponent), "investigates".
             CreateTokens => new(Intent.Help),
             // "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing):
-            // cards back for a player's own library, the player's own.
-            ShuffleInto => new(Intent.Help),
+            // cards back for a player's own library, the player's own. A permanent shuffled away ("the owner of target artifact or
+            // enchantment shuffles it into their library", Cathartic Parting; "shuffle this creature and target creature with a stun
+            // counter on it into their owners' libraries", Floodpits Drowner) is removed: read as a help, the first was never cast
+            // at anything of the opponent's, and the second took its own creature.
+            ShuffleInto => new(slot is ObjectSelector { Filter.Zone: null or { Zone: "Battlefield" } } ? Intent.Harm : Intent.Help),
             // "Target player …": as what that player does.
             PlayerDoes { Effect: { } done } when Classify(done, slot) is { Intent: not Intent.Unknown } doing => doing,
             // "Becomes a Horror enchantment creature in addition to its other types": what it was, and more.

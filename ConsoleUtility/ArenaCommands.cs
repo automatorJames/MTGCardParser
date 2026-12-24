@@ -21,6 +21,9 @@ namespace ConsoleUtility;
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
 /// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>animate=0</c>: it animates creature lands only at random; <c>ramp=0</c>: it never activates a mana ability payment doesn't use (Lotus Petal, Gaea's Cradle); <c>reanimate=0</c>: it casts Exhume with nothing to return; <c>read=0</c>: the search knows the opponent's decklist, a cheat (by default it guesses their deck from the format's playable lists and the cards it has seen; with no lists for the format, it knows it); <c>threads</c>: how many of a search's rollouts run at once (all the cores by default); <c>extra</c>: the heuristic
 /// agent's chance of attacking with a creature its plan leaves out).
+/// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
+/// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
+/// (see <see cref="SearchOptions"/>) and <c>discards</c> (what the heuristic agent discards).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
@@ -65,7 +68,9 @@ static class ArenaCommands
             var (fetch, animate, ramp, reanimate, tricks) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0, Whole("tricks", 0) != 0);
             var (names, discard, scaling, mullColors) = (Whole("names", 1) != 0, Whole("discard", 1) != 0, Whole("scaling", 1) != 0, Whole("mullcolors", 0) != 0);
             var curve = Whole("curve", 0) != 0;
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0);
+            // The agent's own decisions, held back from what a sensible player wouldn't do (restrain=1, as the duel service's bot), not its rollouts'.
+            HeuristicAgent Own(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, restrain: Whole("restrain", 0) != 0, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0);
             var searching = kind is "search" or "search-random" or "tree";
             var options = !searching ? null : search with
             {
@@ -81,6 +86,15 @@ static class ArenaCommands
                 HoldTricks = Whole("holdtricks", search.HoldTricks ? 1 : 0) != 0,
                 KeepPrior = Whole("keepprior", search.KeepPrior ? 1 : 0) != 0,
                 SaveTricks = Whole("savetricks", 1) != 0,
+                HoldInstants = Whole("holdinstants", search.HoldInstants ? 1 : 0) != 0,
+                Subsets = Whole("subsets", 1) != 0,
+                Declare = Whole("declare", 1) != 0,
+                MoreBlocks = Whole("moreblocks", 1) != 0,
+                Patient = Whole("patient", 1) != 0,
+                HoldMana = Whole("holdmana", 1) != 0,
+                Doors = Whole("doors", 1) != 0,
+                EquipOnce = Whole("equiponce", 1) != 0,
+                Careful = Whole("careful", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
@@ -90,7 +104,7 @@ static class ArenaCommands
             {
                 "random" => s => new RandomAgent(s),
                 "heuristic" => s => Heuristic(s),
-                "search" => s => new SearchAgent(Heuristic(s), options with { Seed = s, RolloutPolicy = Heuristic }),
+                "search" => s => new SearchAgent(Own(s), options with { Seed = s, RolloutPolicy = Heuristic }),
                 "search-random" => s => new SearchAgent(new RandomAgent(s), options with { Seed = s }),
                 "tree" => s => new TreeSearchAgent(Heuristic(s), new TreeSearchOptions(
                     Iterations: iterations, Horizon: options.Horizon, Exploration: explore, OpponentLevels: opponentLevels,
@@ -110,7 +124,10 @@ static class ArenaCommands
                 shown["targets"] = options.TargetOptions;
                 shown["combat"] = options.Combat;
                 if (kind != "tree")
+                {
+                    (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
+                }
                 shown["eval"] = own.GetValueOrDefault("eval") ?? "standard";
                 shown["read"] = options.Decks is null ? "knows the opponent's list (cheat)" : "guesses the opponent's deck";
                 shown["threads"] = options.Parallelism?.ToString() ?? "all cores";
@@ -121,6 +138,8 @@ static class ArenaCommands
                 (shown["roles"], shown["lands"], shown["abilityroles"], shown["mulligan"]) = (roles, lands, abilityRoles, mulligan);
                 (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"], shown["removalworth"], shown["tricks"], shown["names"], shown["discard"], shown["scaling"], shown["mullcolors"], shown["curve"]) = (fetch, animate, ramp, reanimate, worth, tricks, names, discard, scaling, mullColors, curve);
             }
+            if (kind is "heuristic" or "search" or "tree")
+                (shown["doors"], shown["discards"]) = (Whole("doors", 1) != 0, Whole("discards", 1) != 0);
             // Which were set rather than left at their defaults: this agent's own, or the arena's for every agent.
             shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();
             return (create, shown);

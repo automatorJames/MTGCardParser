@@ -64,7 +64,7 @@ public static class Restraint
     /// "destroy target nonbasic land", with only basics across the table: it could only target itself). Targets of
     /// unknown effect, "up to", off the battlefield, or in a modal spell aren't judged.
     /// </summary>
-    public static bool Wasted(GameState state, PlayerId me, ObjectId source, IEnumerable<IrNode> roots, bool spendsItself = false)
+    public static bool Wasted(GameState state, PlayerId me, ObjectId source, IEnumerable<IrNode> roots, bool spendsItself = false, bool upTo = false)
     {
         foreach (var root in roots)
         {
@@ -72,7 +72,7 @@ public static class Restraint
             // alone, found no planeswalker and kept the search from casting it.)
             if (NodeWalker.Nodes(root).Any(x => x is ChooseModes or ChooseOption or ModalEffect))
                 continue;
-            foreach (var slot in NodeWalker.Nodes(root).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, UpTo: false } && OnBattlefield(x.Filter)))
+            foreach (var slot in NodeWalker.Nodes(root).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target } && (upTo || !x.UpTo) && OnBattlefield(x.Filter)))
             {
                 var asked = new ChooseTargets(me, "Choose a target", [], 1, 1, source, slot);
                 var purpose = TargetIntent.Of(state, asked);
@@ -535,10 +535,11 @@ public static class Restraint
     /// in the game): an instant that does nothing lasting, with no fight for it to change and nothing aimed at its creatures. It's kept
     /// for a fight, unless its damage could win the game now, or a creature of its own answers to being targeted or to the cast.
     /// </summary>
-    public static bool SpendsTrick(GameState state, PlayerId me, LegalAction action)
+    public static bool SpendsTrick(GameState state, PlayerId me, LegalAction action, bool overOwn = false)
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Zone: Zone.Hand, Card: { IsInstant: true } card } || !OnlyForAFight(card)
-            || !state.StackIsEmpty || UnderThreat(state, me))
+            // (With overOwn, its own spells and triggers waiting to resolve are no reason to cast one.)
+            || (overOwn ? state.Stack.Any(x => x.Controller != me) : !state.StackIsEmpty) || UnderThreat(state, me))
             return false;
         // (A card it would discard at the end of the turn is better cast.)
         if (state.Step == Step.End && state.ActivePlayer == me && state.Player(me).Hand.Count > 7)
@@ -560,6 +561,39 @@ public static class Restraint
             more += hitting.Max() + more;
         return !state.Players.Any(x => x.Id != me && x.Life <= hitting.Sum() + more);
     }
+
+    /// <summary>
+    /// Whether a permanent cast now, or a room's door unlocked now, would have nothing to do as it arrives: a noncreature whose
+    /// "when this enters" or "when you unlock this door" has no target worth it (Glassworks's 4 damage and Chainsaw's 3 with no
+    /// creature of the opponent's, Meat Locker tapping its own, Baseball Bat with no creature to hold it), or an aura that holds
+    /// down a creature with none of the opponent's left that isn't held already or warded past its mana. It keeps till there is
+    /// one. Not while its player has something that watches enchantments or rooms.
+    /// </summary>
+    public static bool ArrivesIdle(GameState state, PlayerId me, LegalAction action)
+    {
+        var (id, face) = action switch
+        {
+            CastSpell cast when state.Object(cast.Card) is { } spell => (cast.Card, Game.CastsBack(cast.Alternative) && spell.Card.Back is not null ? spell.Card.Back : spell.Card),
+            UnlockDoor door when state.Object(door.Room) is { } room => (door.Room, Game.LockedDoors(room).Where(x => x.Back == door.Back).Select(x => x.Face).FirstOrDefault()),
+            _ => (default, null),
+        };
+        if (face is null || face.IsCreature || face.IsInstant || face.IsSorcery || face.IsLand)
+            return false;
+        if (state.Object(id) is { Card.IsAura: true } aura)
+            return TargetIntent.AuraPurpose(state, aura, me).Intent == Intent.Harm
+                && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))
+                && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } held
+                    && !(held.Cant("Attack") && held.Cant("Block")) && !WardUnaffordable(state, me, TargetRef.Of(x.Id), id));
+        var arrivals = face.Abilities.OfType<TriggeredAbility>().Where(t => t.Trigger is NamedEvent { Kind: "UnlockThisDoor" }
+            || t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("EntersTheBattlefield")).ToList();
+        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true))
+            && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
+    }
+
+    /// <summary>Whether the action moves an equipment from one of its own creatures to another.</summary>
+    public static bool MovesEquipment(GameState state, PlayerId me, LegalAction action) =>
+        action is ActivateAbility a && state.Object(a.Source) is { AttachedTo: { } host } source && state.Object(host)?.Controller == me
+        && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(a.Index) is ActivatedAbility { Effect: Attach { Attachment: Self } };
 
     /// <summary>Whether all a spell does is boost creatures for the turn (what it does as one dies this turn included).</summary>
     static bool OnlyForAFight(CardDefinition card) =>
@@ -1277,7 +1311,9 @@ public static class Restraint
             if (ability.Trigger is not ObjectEvent { Subject: Self, Events: var events } || !events.Contains("EntersTheBattlefield"))
                 continue;
             foreach (var bounce in NodeWalker.Nodes(ability.Effect).OfType<ChangeZone>())
-                if (bounce is { To.Zone: "Hand", Objects: ObjectSelector { Quantifier: Quantifier.Any, Other: false, Filter: { } filter } }
+                // (Not a card from the graveyard: "return an enchantment card from your graveyard to your hand" found none on the
+                // battlefield, and Ghostly Dancers was never cast.)
+                if (bounce is { To.Zone: "Hand", Objects: ObjectSelector { Quantifier: Quantifier.Any, Other: false, Filter: { Zone: null or { Zone: "Battlefield" } } filter } }
                     && !state.Battlefield.Any(x => x.Controller == me && Filters.Matches(state, filter, x, me, spell.Id)))
                     return true;
         }
