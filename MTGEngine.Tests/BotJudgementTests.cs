@@ -104,7 +104,8 @@ public sealed class BotJudgementTests
     {
         int Attacked(bool declare) => Enumerable.Range(1, 20).Count(seed =>
         {
-            var game = Board(Bot(seed, x => x with { Declare = declare }), null, "Forest", 0, [.. Enumerable.Repeat(("Grizzly Bears", P0, Zone.Battlefield), 4), .. Enumerable.Repeat(("Grizzly Bears", P1, Zone.Battlefield), 3)]);
+            // (Partial off: two of the four attacking is a plan of its own.)
+            var game = Board(Bot(seed, x => x with { Declare = declare, Partial = false }), null, "Forest", 0, [.. Enumerable.Repeat(("Grizzly Bears", P0, Zone.Battlefield), 4), .. Enumerable.Repeat(("Grizzly Bears", P1, Zone.Battlefield), 3)]);
             game.Emit(new LifeChanged(P0, -15, "test"));
             var start = game.Log.Count;
             game.PlayTurn(P0);

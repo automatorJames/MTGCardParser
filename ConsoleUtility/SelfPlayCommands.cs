@@ -60,7 +60,7 @@ static class SelfPlayCommands
     public static SearchAgent Service(int seed, DeckModel decks, int threads, IReadOnlySet<string> without = null)
     {
         bool On(string name) => without?.Contains(name) != true;
-        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, cardWards: On("wards"));
+        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, cardWards: On("wards"), picks: On("picks"));
         var options = new SearchOptions(Seed: seed, RolloutPolicy: s => Heuristic(s), Decks: decks, Parallelism: threads, HoldTricks: true, HoldInstants: true, CardWards: On("wards"));
         // (A new record, so its switches can still be set by name.)
         foreach (var property in typeof(SearchOptions).GetProperties().Where(x => x.PropertyType == typeof(bool) && !On(x.Name)))

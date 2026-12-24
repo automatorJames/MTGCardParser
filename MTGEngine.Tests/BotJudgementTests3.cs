@@ -1,0 +1,237 @@
+using System.Collections.Immutable;
+using MTGEngine.Agents.Evaluation;
+using MTGEngine.Agents.Heuristics;
+using MTGEngine.Agents.Search;
+using MTGRulesIR.Model;
+
+namespace MTGEngine.Tests;
+
+/// <summary>
+/// A third reading of the Search bot's games against itself with the Duskmourn draft decks, those of red, green and white first:
+/// what it got wrong, as it plays now and, with the switch off, as it did.
+/// </summary>
+public sealed class BotJudgementTests3
+{
+    static readonly PlayerId P0 = new(0), P1 = new(1);
+
+    static CardDefinition Named(string name) => name is "Forest" or "Plains" or "Island" or "Swamp" or "Mountain" ? Cards.Basic(name) : Cards.Named(name);
+
+    static ObjectId Put(Game game, CardDefinition card, PlayerId owner, Zone zone = Zone.Battlefield)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, owner, owner, Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, owner);
+        return id;
+    }
+
+    /// <summary>The duel service's bot, with fewer rollouts.</summary>
+    static SearchAgent Bot(int seed, Func<SearchOptions, SearchOptions> with = null)
+    {
+        var options = new SearchOptions(Rollouts: 8, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true);
+        return new SearchAgent(new HeuristicAgent(seed, restrain: true), with?.Invoke(options) ?? options);
+    }
+
+    /// <summary>A game with empty hands, the first player's third turn, its creatures able to attack.</summary>
+    static Game Board(IDecisionMaker first, IDecisionMaker second, string land, int lands, params (string Card, PlayerId Owner, Zone Zone)[] cards)
+    {
+        var deck = Cards.DeckOf("A", (Cards.Basic(land), 40));
+        var game = GameExtensions.Started(deck, deck, first ?? new PassiveAgent(), second ?? new PassiveAgent(), 0);
+        foreach (var player in new[] { P0, P1 })
+            foreach (var card in game.State.Player(player).Hand.ToList())
+                game.MoveToZone(card, Zone.Library);
+        foreach (var _ in Enumerable.Range(0, lands))
+            Put(game, Cards.Basic(land), P0);
+        foreach (var (card, owner, zone) in cards)
+            Put(game, Named(card), owner, zone);
+        game.Emit(new TurnBegan(3, P0));
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Emit(new SummoningSicknessCleared(P1));
+        return game;
+    }
+
+    static ObjectId The(Game game, string name) => game.State.Objects.Values.Single(x => x.Card.Name.StartsWith(name)).Id;
+
+    static int Count(int seeds, Func<int, bool> happens) => Enumerable.Range(1, seeds).AsParallel().WithDegreeOfParallelism(6).Count(happens);
+
+    /// <summary>The creatures the first player's spells were aimed at, from there on.</summary>
+    static List<string> Aimed(Game game, int from) =>
+        game.Log.Skip(from).OfType<SpellCast>().Where(x => x.Item.Controller == P0).SelectMany(x => x.Item.Targets).Select(x => game.State.Object(x.Object.Value).Card.Name).ToList();
+
+    /// <summary>Craw Wurm held down by the first player's Stay Hidden, Stay Silent, and a Hill Giant that isn't.</summary>
+    static Game Held(IDecisionMaker bot, params (string, PlayerId, Zone)[] more)
+    {
+        var game = Board(bot, null, "Island", 4, [("Craw Wurm", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), .. more]);
+        var aura = Put(game, Named("Stay Hidden, Stay Silent"), P0);
+        game.Emit(new Attached(aura, The(game, "Craw Wurm")));
+        game.Emit(new Tapped(The(game, "Craw Wurm")));
+        return game;
+    }
+
+    // Vanish from Sight and Unable to Scream went to a creature Stay Hidden, Stay Silent held down already (three games of the first
+    // ten read), which the evaluation took for as good as any, the damage it would never deal included.
+    [Theory]
+    [InlineData("Unable to Scream"), InlineData("Vanish from Sight")]
+    public void Removal_goes_to_a_creature_that_isnt_held_down(string removal)
+    {
+        int Taken(bool held) => Count(10, seed =>
+        {
+            var game = Held(Bot(seed, x => x with { Held = held }), (removal, P0, Zone.Hand));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Hill Giant");
+        });
+        Assert.Equal(10, Taken(true));
+        Assert.Equal(0, Taken(false));
+    }
+
+    // Patchwork Beastie can't attack or block until there is delirium: four removal spells of the first set of games went to it early on.
+    [Fact]
+    public void Removal_isnt_spent_on_a_creature_that_can_do_nothing_yet()
+    {
+        int Wasted(bool held) => Count(10, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Held = held }), null, "Island", 3, ("Unable to Scream", P0, Zone.Hand), ("Patchwork Beastie", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Patchwork Beastie");
+        });
+        Assert.Equal(0, Wasted(true));
+        Assert.True(Wasted(false) > 0);
+    }
+
+    [Fact]
+    public void What_a_creature_held_down_is_still_worth()
+    {
+        double Share(Game game, string name) => Standing.Share(game.State, game.State.Object(The(game, name)), Characteristics.Of(game.State, game.State.Object(The(game, name))));
+        var held = Held(null);
+        Assert.Equal(0.15, Share(held, "Craw Wurm"));
+        Assert.Equal(1, Share(held, "Hill Giant"));
+        // Merely tapped, all of it; stunned, less for longer.
+        held.Emit(new Tapped(The(held, "Hill Giant")));
+        Assert.Equal(1, Share(held, "Hill Giant"));
+        held.Emit(new CountersChanged(The(held, "Hill Giant"), "stun", 2));
+        Assert.Equal(0.55, Share(held, "Hill Giant"), 6);
+        // With delirium Patchwork Beastie is all it says it is.
+        var beastie = Board(null, null, "Forest", 1, ("Patchwork Beastie", P1, Zone.Battlefield));
+        Assert.Equal(0.35, Share(beastie, "Patchwork"));
+        foreach (var card in new[] { "Forest", "Grizzly Bears", "Lightning Bolt", "Unable to Scream" })
+            Put(beastie, Named(card), P1, Zone.Graveyard);
+        Assert.Equal(1, Share(beastie, "Patchwork"));
+        // A learned model's numbers stay as they were made: only the standard evaluation is told.
+        Assert.True(BoardEvaluator.Default.Seeing(true, true) is { Held: true, Exiled: true });
+        Assert.False(BoardEvaluator.Default.Held);
+    }
+
+    // Painter's Studio, "exile the top two cards of your library. You may play them until the end of your next turn", was passed over
+    // turn after turn by a deck short of cards: in exile they counted for nothing.
+    [Fact]
+    public void Cards_it_may_play_from_exile_count_as_cards()
+    {
+        int Opened(bool exiled) => Count(10, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Exiled = exiled }), null, "Mountain", 3, ("Painter's Studio // Defaced Gallery", P0, Zone.Hand), ("Ragged Playmate", P0, Zone.Hand));
+            foreach (var _ in Enumerable.Range(0, 60))
+                Put(game, Named("Raging Goblin"), P0, Zone.Library);
+            game.PlayTurn(P0);
+            return game.State.PermissionList.Any(x => x.Player == P0);
+        });
+        var (with, without) = (Opened(true), Opened(false));
+        Assert.True(with > without, $"{with} against {without}");
+    }
+
+    /// <summary>Attacks with everything, and leaves the rest to the bot.</summary>
+    sealed class Attacks(SearchAgent bot) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision) => decision switch
+        {
+            ChooseAttackers attackers => HeuristicAgent.AtPlaneswalkers(game.State, attackers, attackers.Candidates.ToList()),
+            ChooseAction { Paying: null } choose when game.State.Step < Step.DeclareBlockers => DecisionResponse.Choose(choose.Options.FindIndex(x => x is PassPriority)),
+            _ => bot.Decide(game, decision),
+        };
+    }
+
+    /// <summary>Blocks the first attacker with the first creature it can.</summary>
+    sealed class BlocksFirst : IDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseBlockers { LegalBlocks: [var block, ..] }
+            ? new DecisionResponse(Blocks: [block]) : _rest.Decide(state, decision);
+    }
+
+    // Shrewd Storyteller, face down and blocked by a 2/2, would have won its fight turned up (.697 against .682 for passing) and wasn't:
+    // the fallback, which seldom turns anything up, had its pass preferred within a margin.
+    [Fact]
+    public void A_creature_is_turned_up_to_win_its_fight()
+    {
+        int TurnedUp(bool reveals) => Count(20, seed =>
+        {
+            var game = Board(new Attacks(Bot(seed, x => x with { Reveals = reveals })), new BlocksFirst(), "Forest", 2, ("Plains", P0, Zone.Battlefield), ("Plains", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            var hidden = Put(game, Named("Shrewd Storyteller"), P0);
+            game.Emit(new SummoningSicknessCleared(P0));
+            game.Emit(new ChoiceRecorded(hidden, "Manifested", "true"));
+            game.Emit(new TurnedFace(hidden, FaceDown: true));
+            game.PlayTurn(P0);
+            return game.State.Object(hidden) is { Zone: Zone.Battlefield, FaceDown: false };
+        });
+        var (with, without) = (TurnedUp(true), TurnedUp(false));
+        Assert.True(with >= 18 && with >= without, $"{with} against {without}");
+    }
+
+    // Five attackers against three blockers: all of them or none was the choice. With partial, some of them are tried too.
+    [Fact]
+    public void Some_of_many_attackers_is_an_attack()
+    {
+        var game = Board(null, null, "Forest", 1, ("Craw Wurm", P0, Zone.Battlefield), ("Hill Giant", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield),
+            ("Grizzly Bears", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        Assert.All(CombatPlans.Attacks(game.State, P0), x => Assert.True(x.Count is 0 or 1 or 2 or 5));
+        var partial = CombatPlans.Attacks(game.State, P0, partial: true);
+        Assert.Contains(partial, x => x.Count is 3 or 4);
+        Assert.True(partial.Count <= 8);
+    }
+
+    // Two Baseball Bats' triggers tapped the same blocker, and the other blocked.
+    [Fact]
+    public void Two_triggers_tap_two_blockers()
+    {
+        var game = Board(new Attacks(Bot(1)), null, "Forest", 1, ("Hill Giant", P0, Zone.Battlefield), ("Craw Wurm", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        foreach (var _ in Enumerable.Range(0, 2))
+            game.Emit(new Attached(Put(game, Named("Baseball Bat"), P0), game.State.Objects.Values.Single(x => x.Card.Name == "Hill Giant").Id));
+        game.PlayTurn(P0);
+        Assert.True(game.State.Object(The(game, "Craw Wurm")).Tapped && game.State.Object(The(game, "Grizzly Bears")).Tapped);
+    }
+
+    // Winter's Intervention (2 damage) was kept turn after turn with a face-down 2/2 to kill, which was turned up a 5/4 and won: only
+    // the 2/2 had counted. What it hides counts for some of what it will be, once the mana is there.
+    [Fact]
+    public void A_face_down_creature_is_more_than_a_vanilla_2_2()
+    {
+        double Unseen(string card, int lands)
+        {
+            var game = Board(null, null, "Forest", lands);
+            var hidden = Put(game, Named(card), P0);
+            game.Emit(new ChoiceRecorded(hidden, "Manifested", "true"));
+            game.Emit(new TurnedFace(hidden, FaceDown: true));
+            return Standing.Hidden(game.State, game.State.Object(hidden));
+        }
+        Assert.True(Unseen("Craw Wurm", 6) > Unseen("Craw Wurm", 4));
+        Assert.True(Unseen("Craw Wurm", 4) > 0);
+        Assert.Equal(0, Unseen("Craw Wurm", 2));
+        Assert.Equal(0, Unseen("Raging Goblin", 6));
+        Assert.Equal(0, Unseen("Forest", 6));
+    }
+
+    // Commune with Evil (one of the top four cards into the hand) took a Swamp over Ghostly Dancers with three lands in play and one in hand.
+    [Theory]
+    [InlineData(true, 1, "Hill Giant"), InlineData(false, 1, "Swamp"), InlineData(true, 0, "Swamp")]
+    public void A_spell_is_picked_over_a_fifth_land(bool picks, int landsInHand, string taken)
+    {
+        var game = Board(new HeuristicAgent(1, restrain: true, picks: picks), null, "Swamp", 3, [("Grizzly Bears", P0, Zone.Hand), .. Enumerable.Repeat(("Swamp", P0, Zone.Hand), landsInHand)]);
+        ObjectId[] top = [Put(game, Named("Swamp"), P0, Zone.Library), Put(game, Named("Hill Giant"), P0, Zone.Library)];
+        var chosen = new HeuristicAgent(1, restrain: true, picks: picks).Decide(game.State, new ChooseTargets(P0, "Choose 1 to put into your hand", [.. top.Select(x => TargetRef.Of(x))], 1, 1));
+        Assert.Equal(taken, game.State.Object(chosen.Targets.Single().Object.Value).Card.Name);
+    }
+}

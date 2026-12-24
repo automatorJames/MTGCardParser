@@ -42,6 +42,11 @@ namespace MTGEngine.Agents.Search;
 /// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
 /// <param name="Later">In its first main phase, with a creature that can attack, a permanent that changes nothing about this turn's combat waits for the second.</param>
 /// <param name="Trades">A creature isn't attacked with into a blocker worth less that kills it (<see cref="CombatPlans.OfferedForLess"/>) unless that's clearly better.</param>
+/// <param name="Held">The evaluation takes a creature that stays tapped, is stunned, or can neither attack nor block for the little it's still worth, and harm aimed at one goes last among a card's targets (<see cref="Standing.Share"/>).</param>
+/// <param name="Exiled">The evaluation counts a card exiled that its player may still play as a card (<see cref="Standing.Playable"/>).</param>
+/// <param name="Reveals">Turning up a creature that is fighting isn't given up for the fallback's pass within a margin.</param>
+/// <param name="Hidden">The evaluation counts a face-down creature for some of what it can be turned up to (<see cref="Standing.Hidden"/>).</param>
+/// <param name="Partial">With four attackers or more, attacks by some of them are plans too.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -81,7 +86,12 @@ public sealed record SearchOptions(
     bool CardWards = true,
     bool Already = true,
     bool Later = true,
-    bool Trades = true);
+    bool Trades = true,
+    bool Held = true,
+    bool Exiled = true,
+    bool Reveals = true,
+    bool Partial = true,
+    bool Hidden = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -138,7 +148,7 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
-    readonly BoardEvaluator _evaluator = options?.Evaluator ?? BoardEvaluator.Default;
+    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden);
     readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
 
     /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>
@@ -299,7 +309,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
-        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks) : 0;
+        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
             Studied = Study(game, action.Player, action.Options, plans);
         var clock = Stopwatch.StartNew();
@@ -308,7 +318,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (_options.PriorMargin > 0 && best.Attackers is null && best.Blocks is null
             && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
             && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
-            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 ? 0 : _options.PriorMargin * scale))
+            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 || _options.Reveals && RevealsFighter(state, action.Options[best.Action]) ? 0 : _options.PriorMargin * scale))
         {
             best = prior;
             Stats.PriorChoices++;
@@ -378,6 +388,15 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     public static double Scale(double chance) => Math.Max(0.1, 4 * Math.Clamp(chance, 0, 1) * (1 - Math.Clamp(chance, 0, 1)));
 
     /// <summary>
+    /// Whether the action turns up a creature that is blocking or blocked: the fight is settled, what the rollouts make of it is no
+    /// guess, and the fallback, which seldom turns anything up, has no reason of its own to pass (Shrewd Storyteller, face down and
+    /// blocked by a 2/2, would have won its fight as a 3/3: .697 against .682, and it traded).
+    /// </summary>
+    static bool RevealsFighter(GameState state, LegalAction action) =>
+        action is TurnFaceUp { Permanent: var id } && state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Object(id) is { } hidden
+        && (hidden.Blocking is not null || hidden.Attacking && state.Battlefield.Any(x => x.Blocking is not null && x.Controller != hidden.Controller));
+
+    /// <summary>
     /// The fallback's choice at a stop that isn't searched, but no spell with <see cref="SearchOptions.Timely"/>: it knows a spell by its
     /// role alone (Vanish from Sight cast at its own draw step, Shardmage's Rescue with nothing aimed at anything), and the next stop
     /// searched can still cast it. Except a card it would discard at the end of this turn.
@@ -437,7 +456,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// </summary>
     List<ImmutableHashSet<ObjectId>> AttackPlans(GameState state, PlayerId me)
     {
-        var attacks = CombatPlans.Attacks(state, me, _options.Subsets);
+        var attacks = CombatPlans.Attacks(state, me, _options.Subsets, _options.Partial);
         return _options.Declare && attacks.Count > 1 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature)
             && attacks.MaxBy(x => x.Count) is var all && !all.Any(x => state.Object(x) is { } o && Characteristics.AbilitiesOf(state, o).OfType<MTGRulesIR.Model.ActivatedAbility>().Any(a => a.Costs.Any(c => c is MTGRulesIR.Model.TapSelf)))
             ? [all] : attacks;
@@ -595,6 +614,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only, _options.CardWards)) ? [] : [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards);
+        if (_options.Held)
+            ranked = Standing.HeldLast(probe.State, prompt, ranked);
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))

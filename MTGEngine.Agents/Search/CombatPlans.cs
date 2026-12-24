@@ -17,7 +17,8 @@ public static class CombatPlans
 
     /// <summary>Attack plans for <paramref name="me"/>: none, all, those safe from the blockers, the evasive ones, and every subset of up to three attackers.</summary>
     /// <param name="subsets">Off, as it was while each subset was read only after the loop had ended, every one of them empty.</param>
-    public static List<ImmutableHashSet<ObjectId>> Attacks(GameState state, PlayerId me, bool subsets = true)
+    /// <param name="partial">With four attackers or more, some of them too (<see cref="Partial"/>).</param>
+    public static List<ImmutableHashSet<ObjectId>> Attacks(GameState state, PlayerId me, bool subsets = true, bool partial = false)
     {
         var exalted = state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).HasKeyword("Exalted"));
         var attackers = state.Battlefield
@@ -82,6 +83,8 @@ public static class CombatPlans
                 var chosen = mask;
                 plans.Add(attackers.Where((_, i) => (chosen & (1 << i)) != 0).Select(x => x.Object.Id));
             }
+        else if (partial && attackers.Count > 3)
+            plans.AddRange(Partial(state, me, attackers.Select(x => x.Object).ToList()));
         // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
         // and kill it, it attacks in every plan, the animation's mana not wasted.
         var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
@@ -149,6 +152,21 @@ public static class CombatPlans
         return state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Any(b => b.Traits.IsCreature && MayBlock(state, b.Object, b.Traits) && CanBlock(state, b, (obj, traits)) && Kills(state, b, (obj, traits))
                 && EvaluationTerms.CreatureValue(b.Object, b.Traits) < worth - 0.05);
+    }
+
+    /// <summary>
+    /// Attacks by some of four creatures or more, too many to try each subset: those no lesser blocker kills, all but the two best
+    /// at blocking, the strongest half, and the strongest alone. (Five attackers against three blockers: all of them or none was
+    /// the choice, and none it was, turn after turn.)
+    /// </summary>
+    static IEnumerable<IEnumerable<ObjectId>> Partial(GameState state, PlayerId me, IReadOnlyList<GameObject> attackers)
+    {
+        var strongest = attackers.OrderByDescending(x => Characteristics.Of(state, x).Power).ThenByDescending(x => Characteristics.Of(state, x).Toughness).ThenBy(x => x.Id.Value).Select(x => x.Id).ToList();
+        var guards = attackers.OrderByDescending(x => Characteristics.Of(state, x) is var t && t.HasKeyword("Vigilance") ? -1 : t.Toughness).ThenBy(x => Characteristics.Of(state, x).Power).ThenBy(x => x.Id.Value).Take(2).Select(x => x.Id).ToHashSet();
+        yield return attackers.Select(x => x.Id).Where(x => !OfferedForLess(state, me, x));
+        yield return strongest.Where(x => !guards.Contains(x));
+        yield return strongest.Take((strongest.Count + 1) / 2);
+        yield return strongest.Take(1);
     }
 
     static bool HasDiesTrigger(Characteristics traits) =>
@@ -441,8 +459,11 @@ public static class CombatPlans
     /// "can't block unless …" whose condition holds now ("unless you control more creatures than attacking player", the
     /// attacking player being the active one). Rules that name which attackers, or read the attack itself, aren't judged.
     /// </summary>
-    public static bool MayBlock(GameState state, GameObject creature, Characteristics traits) =>
-        !traits.Cant("Block") && !traits.Rules.Any(r => r.Cant == "Block" && r.By is null && r.Modifiers is not { Count: > 0 } && r.If is { } condition
+    public static bool MayBlock(GameState state, GameObject creature, Characteristics traits) => May(state, creature, traits, "Block");
+
+    /// <summary>As <see cref="MayBlock"/>, for "Attack" too: "can't attack or block unless there are four or more card types among cards in your graveyard".</summary>
+    public static bool May(GameState state, GameObject creature, Characteristics traits, string action) =>
+        !traits.Cant(action) && !traits.Rules.Any(r => r.Cant == action && r.By is null && r.Modifiers is not { Count: > 0 } && r.If is { } condition
             && !MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Happened>().Any()
             && Conditions.Evaluate(condition, EffectContext.Snapshot(state, r.Controller, r.Source) with { Subject = TargetRef.Of(creature.Id), Last = [TargetRef.Of(creature.Id)] }) == true);
 

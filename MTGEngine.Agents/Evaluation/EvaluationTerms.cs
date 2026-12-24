@@ -18,13 +18,13 @@ public static class EvaluationTerms
             "Life against the starting life (zero at the start, negative below it), with diminishing returns: about 0.1 card a point at 20, 0.6 at 5. Losing the game is handled apart. Measured from the start so that weighing one side more weighs that side's losses more."),
         new("Poison", 1, (board, p) => -PoisonCost(board.State.Player(p).Poison),
             "Poison counters, worse as they near ten."),
-        new("Hand", 0.77, (board, p) => HandValue(board.State.Player(p).Hand.Count),
+        new("Hand", 0.77, (board, p) => HandValue(board.State.Player(p).Hand.Count) + board.Playable(p),
             "Cards in hand, the unit of the scale; past seven each counts half (they'll be discarded or sit uncast)."),
         new("Library", 2.75, (board, p) => -DeckingCost(board.State.Player(p).Library.Count),
             "Running out of cards to draw: nothing until fewer than five are left."),
         new("ManaSources", 1.16, (board, p) => ManaValue(board.Permanents(p).Count(x => IsManaSource(x.Object, x.Traits))),
             "Lands and other permanents that make mana, with diminishing returns past six."),
-        new("Creatures", 1, (board, p) => board.Creatures(p).Sum(x => CreatureValue(x.Object, x.Traits)),
+        new("Creatures", 1, (board, p) => board.Creatures(p).Sum(x => (CreatureValue(x.Object, x.Traits) + board.Unseen(x.Object)) * board.Share(x)),
             "Each creature by its current power and toughness, its keywords (evasion counting with its power) and its other abilities."),
         new("Planeswalkers", 0.57, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
             "Each planeswalker, more with more loyalty."),
@@ -116,7 +116,7 @@ public static class EvaluationTerms
             return 0;
         var life = opponents.Min(x => Math.Max(1, board.State.Player(x).Life));
         var power = board.Creatures(player)
-            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack"))
+            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && board.Share(x) >= Standing.HeldDown)
             .Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
         if (power == 0)
             return 0;
