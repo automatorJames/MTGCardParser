@@ -219,6 +219,23 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         Assert.DoesNotContain(store.All(), x => x.Id == match.Id);
     }
 
+    // The user's report: a new game hung on "Waiting for Search". The bot kept its hand while the screen was being sent where the game was.
+    [Fact]
+    public async Task A_prompt_that_comes_while_a_screen_joins_isnt_lost()
+    {
+        PromptView pending = null, shown = null;
+        var asked = new PromptView(1, 0, "mulligan", "Keep this opening hand?");
+        await MTGDuel.Server.Hubs.DuelHub.CatchUp(() => (null, pending, []), (what, sent, _) =>
+        {
+            if (what == "prompt" && pending is null)
+                shown = pending = asked;  // The game asks, and its prompt is there before this older one.
+            if (what == "prompt")
+                shown = (PromptView)sent;
+            return Task.CompletedTask;
+        });
+        Assert.Same(asked, shown);
+    }
+
     [Fact]
     public void A_match_is_over_when_nobody_has_been_at_it_for_a_while()
     {
