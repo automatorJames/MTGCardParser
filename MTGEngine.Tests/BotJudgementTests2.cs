@@ -60,7 +60,7 @@ public sealed class BotJudgementTests2
 
     static List<string> Casts(Game game, int from) => game.Log.Skip(from).OfType<SpellCast>().Where(x => x.Item.Controller == P0).Select(x => game.State.Object(x.Item.Spell.Value)?.Card.Name).ToList();
 
-    static int Count(int seeds, Func<int, bool> happens) => Enumerable.Range(1, seeds).Count(happens);
+    static int Count(int seeds, Func<int, bool> happens) => Enumerable.Range(1, seeds).AsParallel().WithDegreeOfParallelism(8).Count(happens);
 
     // Glimmerburst (draw two cards) held in answer to a discard at .003 against .001 and discarded: a fixed margin of .02 decided,
     // which is most of what's left to win or lose there.
