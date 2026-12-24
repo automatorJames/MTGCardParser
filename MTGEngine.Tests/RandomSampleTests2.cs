@@ -683,7 +683,7 @@ public sealed class RandomSampleTests2
         Assert.Equal((Zone.Graveyard, Zone.Exile, 20), (In(game, it), In(game, hammer), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: that player's hand")]
+    [Theory]
     [InlineData(4, 1, 17)]
     [InlineData(1, 4, 20)]
     public void Bulwark_deals_the_difference_of_the_hands(int mine, int theirs, int life)
@@ -694,7 +694,7 @@ public sealed class RandomSampleTests2
         Begin(game, Step.Upkeep, P1); Assert.Equal(life, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: poisonous")]
+    [Fact]
     public void Virulent_Sliver_poisons_by_each_Sliver()
     {
         var game = Start();
@@ -728,7 +728,7 @@ public sealed class RandomSampleTests2
         Cast(game, "Shock", P1); Cast(game, Bear); Assert.Equal(1, Hand(game));
     }
 
-    [Fact(Skip = "fault: a flip declined")]
+    [Fact]
     public void Chaotic_Goo_may_flip_each_upkeep()
     {
         var me = new Do(); var game = Start(me);
@@ -1126,7 +1126,7 @@ public sealed class RandomSampleTests2
         var it = Cast(game, "Vampire Charmseeker"); Assert.Equal((Zone.Hand, 1, 0, true), (In(game, shock), Hand(game, P1), Hand(game), Has(game, it, "Flying")));
     }
 
-    [Theory(Skip = "fault: assist")]
+    [Theory(Skip = "fault: assist, which the engine leaves out with two players")]
     [InlineData(6)]
     [InlineData(2)]
     public void Vampire_Charmseeker_is_paid_for_together(int theirs)
@@ -1528,7 +1528,7 @@ public sealed class RandomSampleTests2
         var game = Start(new Do("Test Bear")); var it = Put(game, "Pseudodragon Familiar"); var bear = Put(game, Bear, P1); Use(game, it); Assert.Equal((true, true), (Has(game, bear, "Flying"), Has(game, it, "Flying"))); Next(game, P1); Assert.False(Has(game, bear, "Flying"));
     }
 
-    [Fact(Skip = "fault: limits after a cost reduction")]
+    [Fact]
     public void Quest_for_the_Necropolis_is_cheaper_by_its_counters()
     {
         var game = Start(new Do("Serra Angel")); var it = Put(game, "Quest for the Necropolis"); Tapped2(game, Enter(game, "Forest")); Enter(game, "Forest", P1); Assert.Equal(1, Counters(game, it, "quest")); var angel = Put(game, "Serra Angel", P1, Zone.Graveyard);
@@ -1625,6 +1625,56 @@ public sealed class RandomSampleTests2
     {
         var game = Start(new Do(says: "sacrifice")); var it = Cast(game, "Crypt Lurker"); Assert.Equal((Zone.Graveyard, 1), (In(game, it), Hand(game)));
         game = Start(); var renewal = Put(game, "Angelic Renewal"); Cast(game, "Saradoc, Master of Buckland"); Dies(game, Tokens(game).Single().Id); Assert.Equal((Zone.Graveyard, 0), (In(game, renewal), Tokens(game).Count));
+    }
+
+    [Fact]
+    public void Snake_Cult_Initiation_gives_three_poison_counters()
+    {
+        var game = Start(); var bear = Put(game, Bear); Dress(game, "Snake Cult Initiation", bear); Hit(game, bear, P1, 2); Assert.Equal((3, 18), (game.P1().Poison, Life(game, P1)));
+        Hit(game, bear, P1, 2, false); Assert.Equal(3, game.P1().Poison);
+    }
+
+    [Fact]
+    public void Goblin_Bomb_isnt_defused_by_a_flip_declined()
+    {
+        var me = new Do(); var game = Start(me); var it = Put(game, "Goblin Bomb"); Count(game, it, "fuse", 2); me.Refuse = true;
+        foreach (var before in new[] { true, false }) { game.WonLastFlip = before; Begin(game, Step.Upkeep); Assert.Equal(2, Counters(game, it, "fuse")); }
+        me.Refuse = false; Begin(game, Step.Upkeep); Assert.Equal(game.WonLastFlip ? 3 : 1, Counters(game, it, "fuse"));
+    }
+
+    [Fact]
+    public void Breeches_flips_nothing_for_an_artifact_kept()
+    {
+        var game = Start(new Do("P1", yes: false)); Put(game, "Breeches, the Blastmaker"); Put(game, "Sol Ring"); Cast(game, "Shock"); game.WonLastFlip = false; Cast(game, "Divination"); Assert.Equal((18, 2, 1), (Life(game, P1), Hand(game), On(game, "Sol Ring")));
+    }
+
+    [Theory]
+    [InlineData("Exploding Barrel")]
+    [InlineData("The Lonely Mountain")]
+    [InlineData("Quest for the Necropolis")]
+    [InlineData("Zombie Boa")]
+    public void Only_as_a_sorcery_is_heeded_after_another_sentence(string name)
+    {
+        var game = Start(); var it = Put(game, name); game.Emit(new Untapped(it)); Put(game, Bear, P1); Put(game, Bear, P1, Zone.Graveyard); Mana(game);
+        int Offered() => Abilities(game, it).Count(x => x.Text.Contains("as a sorcery", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1, Offered()); game.Emit(new StepBegan(Step.Upkeep, P0)); Mana(game); Assert.Equal(0, Offered());
+    }
+
+    [Theory]
+    [InlineData("Kami of Jealous Thirst", 5)]
+    [InlineData("Radha's Firebrand", 5)]
+    [InlineData("Leather Armor", 0)]
+    public void Once_each_turn_is_heeded_after_another_sentence(string name, int lands)
+    {
+        var game = Start(new Do("Test Bear")); var it = Put(game, name); Put(game, Bear); for (var i = 0; i < lands; i++) Put(game, "Forest"); Use(game, it); Mana(game); Assert.False(Can(game, it)); Next(game, P1); Next(game, P0); Mana(game); Assert.True(Can(game, it));
+    }
+
+    [Fact]
+    public void Slivers_have_frenzy_and_absorb()
+    {
+        var game = Start(); Put(game, "Frenzy Sliver"); var a = Put(game, Creature("A", 3, 9, "Sliver")); var b = Put(game, Creature("B", 3, 9, "Sliver")); var wall = Put(game, Creature("Wall", 0, 9), P1);
+        Attack(game, a, b); Block(game, (wall, b)); Assert.Equal(("4/9", "3/9"), (PT(game, a), PT(game, b))); Next(game, P1); Assert.Equal("3/9", PT(game, a));
+        Put(game, "Lymph Sliver"); Hit(game, wall, a, 3); Assert.Equal(2, Hurt(game, a)); Hit(game, wall, a, 1); Hit(game, a, wall, 3); Assert.Equal((2, 3), (Hurt(game, a), Hurt(game, wall))); Put(game, "Lymph Sliver"); Hit(game, wall, a, 3); Assert.Equal(3, Hurt(game, a));
     }
 
 }
