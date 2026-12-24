@@ -115,7 +115,7 @@ public sealed class LearnedPolicy(PolicyModel model) : IPolicy
     public (double Value, double[] Options) Evaluate(SearchAgent search, Game game, PlayerId player, IReadOnlyList<Plan> plans, ImmutableList<LegalAction> actions) =>
         model.Evaluate(game.State, player, plans, actions);
 
-    public double Value(GameState state, PlayerId player) => model.Evaluate(state, player, [], []).Value;
+    public double Value(GameState state, PlayerId player) => model.Value(state, player);
 }
 
 /// <summary>A stand-in for a trained model: each plan's mean over many rollouts of a longer horizon, made worse by noise of the given standard deviation.</summary>
@@ -902,7 +902,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var counts = new int[plans.Count];
         var remaining = Enumerable.Range(0, plans.Count).ToList();
         // What the policy makes of the plans: only the differences count, set on the level of the first round's rollouts.
-        var says = _options.Policy?.Evaluate(this, game, me, plans, actions).Options;
+        // (Not asked where its word counts for nothing: a model used for its value alone.)
+        var says = _options is { PolicyWeight: 0, PolicyCut: 0, Rollouts: > 0 } ? null : _options.Policy?.Evaluate(this, game, me, plans, actions).Options;
         var (saysLevel, level) = (says?.Average() ?? 0, (double?)null);
         if (says is not null && _options.Rollouts <= 0)
         {

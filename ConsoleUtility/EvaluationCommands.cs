@@ -126,9 +126,11 @@ static class EvaluationCommands
         }
     }
 
-    /// <summary>How many turns' ends a study keeps (<c>depth=6</c>), and a model that judges each beside the standard evaluation (<c>leaf=model.json</c>).</summary>
+    /// <summary>How many turns' ends a study keeps (<c>depth=6</c>), and a model that judges each beside the standard evaluation (<c>leaf=model.json</c>). Deeper than 3, a playout has <c>later</c> too: the positions two and three turns on, as it has the one after the next turn.</summary>
     static int StudyDepth = 3;
     static BoardEvaluator StudyJudge;
+    /// <summary>A learned policy whose value of each is kept too (<c>value=model.json</c>).</summary>
+    static PolicyModel StudyValue;
 
     /// <summary>
     /// A studied decision as a line: its plans, what the search made of them, and for each plan's playouts who won, after how many turns,
@@ -146,6 +148,8 @@ static class EvaluationCommands
             playouts = x.Playouts.Select(plan => plan.Select(p => new
             {
                 won = p.Won is { } won ? won ? 1 : 0 : (int?)null, turns = p.Turns, at = p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))),
+                later = StudyDepth <= 3 ? null : p.At.Skip(2).Take(2).Select(s => s is null ? null : new { features = BoardEvaluator.Default.Features(s, me).Select(Short), rich = PositionFeatures.Of(s, me).Select(Short), cards = PositionCards.Of(s, me).Select(PositionCards.Row) }),
+                value = StudyValue is not { } valuing ? null : p.At.Select(s => s is null ? (double?)null : Short(valuing.Value(s, me))),
                 leaf = StudyJudge is not { } judge ? null : p.At.Select(s => s is null ? (double?)null : Short(judge.WinProbability(s, me))),
                 features = p.At[1] is { } f ? BoardEvaluator.Default.Features(f, me).Select(Short) : null, rich = p.At[1] is { } r ? PositionFeatures.Of(r, me).Select(Short) : null,
                 cards = p.At[1] is { } c ? PositionCards.Of(c, me).Select(Row) : null,
@@ -193,6 +197,8 @@ static class EvaluationCommands
         // study=48 (with agent=service and dump): of a tenth of the searched decisions (studyshare=10, in hundredths) each plan is played to the
         // end that many times (SearchAgent.StudiedDecision); the dump is those decisions, a line each.
         StudyDepth = Math.Max(2, Number("depth", 3));
+        if (options.GetValueOrDefault("value") is { } valued)
+            StudyValue = PolicyModel.Load(File.Exists(valued) || !Path.IsPathRooted(valued) ? valued : Path.Combine("evals", Path.GetFileName(valued)));
         if (options.GetValueOrDefault("leaf") is { } leaf)
             StudyJudge = BoardEvaluator.Default.WithJson(File.ReadAllText(File.Exists(leaf) || !Path.IsPathRooted(leaf) ? leaf : Path.Combine("evals", Path.GetFileName(leaf))));
         var (study, studyShare) = (Number("study", 0), Number("studyshare", 10) / 100.0);
@@ -261,7 +267,7 @@ static class EvaluationCommands
             // workers=1: this machine and every bot worker play batches from one queue (parallel=0 leaves this one out).
             var queue = new ArenaWorkers.GameQueue(games);
             var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose" or "why")).ToList();
-            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [options.TryGetValue("leaf", out var judging) ? $"{agent},leaf={judging}" : agent], (line, machine) =>
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
             {
                 if (!line.StartsWith("FIT ") || System.Text.Json.JsonSerializer.Deserialize<FitGame>(line[4..], Json) is not { } result)
                     return null;

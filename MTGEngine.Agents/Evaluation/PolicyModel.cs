@@ -28,6 +28,9 @@ public sealed class PolicyModel
 
     public IReadOnlyList<string> Features { get; }
 
+    /// <summary>Whether it was trained on games with this card.</summary>
+    public bool Knows(string card) => _names.ContainsKey(card);
+
     sealed record File(string Kind, int Width, string[] Cards, string[] Features, Dictionary<string, string> Tensors);
 
     sealed record Layer(Norm Before, Dense Query, Dense KeyValue, Dense Join, Norm Between, Dense Up, Dense Down);
