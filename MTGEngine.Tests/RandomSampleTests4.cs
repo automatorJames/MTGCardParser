@@ -522,7 +522,7 @@ public sealed class RandomSampleTests4
         Begin(game, Step.End, P1); Assert.Equal(1, Counters(game, it)); Begin(game, Step.End); Assert.Equal(1 + more, Counters(game, it));
     }
 
-    [Fact(Skip = "fault: exiled with its delve")]
+    [Fact]
     public void Ethereal_Forager_gives_back_what_it_delved()
     {
         var me = new Do("Shock|Opt", picks: "Shock|Opt|Test Bear"); var game = Start(me); var shock = Put(game, "Shock", P0, Zone.Graveyard); var opt = Put(game, "Opt", P0, Zone.Graveyard); var bear = Put(game, Bear, P0, Zone.Graveyard);
@@ -950,7 +950,7 @@ public sealed class RandomSampleTests4
         var game = Start(); var it = Put(game, "First Sliver's Chosen"); var other = Put(game, Creature("Sliver", type: "Sliver")); Put(game, Creature("Theirs", type: "Sliver"), P1); var bear = Put(game, Bear); Attack(game, bear); Assert.Equal("4/4", PT(game, bear)); game.Emit(new CombatEnded()); Next(game, P0); Attack(game, bear, it); Assert.Equal(("2/2", "3/3", "2/2"), (PT(game, bear), PT(game, it), PT(game, other)));
     }
 
-    [Fact(Skip = "fault: modular given as it enters")]
+    [Fact]
     public void Blaster_gives_modular_to_the_others()
     {
         var game = Start(new Do("Friend")); var it = Put(game, "Blaster, Combat DJ // Blaster, Morale Booster"); Assert.Equal("3/3", PT(game, it)); var bot = Put(game, Art(Creature("Bot", 1, 1))); Settle(game); var copter = Cast(game, "Smuggler's Copter"); var friend = Put(game, Art(Creature("Friend", 1, 1)) with { IsToken = true }); var bear = Cast(game, Bear);
@@ -1001,7 +1001,7 @@ public sealed class RandomSampleTests4
 
     [Theory]
     [InlineData("Meal", true)]
-    [InlineData("Loathsome Curator", true, Skip = "fault: exploits itself")]
+    [InlineData("Loathsome Curator", true)]
     [InlineData("", false)]
     public void Loathsome_Curator_kills_for_a_creature(string eaten, bool kills)
     {
@@ -1418,20 +1418,20 @@ public sealed class RandomSampleTests4
         var game = Start(null, new Do()); Put(game, Creature("Tall", 1, 3)); Put(game, Creature("Theirs", 1, 9), P1); var held = Put(game, Creature("Held"), P0, Zone.Hand); Put(game, "Shock", P0, Zone.Hand); var late = Top(game, Creature("Late")); var it = Put(game, "Last March of the Ents", P0, Zone.Hand); game.Emit(new ManaAdded(P0, Color.Green, 8)); CastIt(game, it, settle: false); Cast(game, "Counterspell", P1); Assert.Equal(("Battlefield,Battlefield", "Forest|Forest|Shock"), (Zones(game, held, late), Held(game)));
     }
 
-    [Fact(Skip = "fault: color indicator")]
+    [Fact]
     public void Summoners_Pact_is_green()
     {
         Assert.Equal([Color.Green], Cards.Named("Summoner's Pact").Colors);
     }
 
     [Theory]
-    [InlineData("Silumgar Butcher", Skip = "fault: exploits itself")]
+    [InlineData("Silumgar Butcher")]
     public void A_creature_that_exploits_itself_has_exploited(string name)
     {
         var game = Start(new Do("Foe", picks: name)); var foe = Put(game, Creature("Foe", 1, 1), P1); Cast(game, name); Assert.Equal(Zone.Graveyard, In(game, foe));
     }
 
-    [Fact(Skip = "fault: tapped as it last was")]
+    [Fact]
     public void House_Cartographer_gone_in_response_was_tapped()
     {
         var game = Start(); Top(game, "Taiga"); var it = Put(game, "House Cartographer"); game.Emit(new Tapped(it)); game.Emit(new StepBegan(Step.Main2, P0)); game.CheckStateAndTriggers(); game.MoveToZone(it, Zone.Graveyard); Settle(game); Assert.Equal("Taiga", Held(game));
@@ -1466,5 +1466,91 @@ public sealed class RandomSampleTests4
     public void Thief_of_Existence_countered_has_still_exiled()
     {
         var game = Start(new Do("Sol Ring")); var ring = Put(game, "Sol Ring", P1); game.Emit(new ManaAdded(P0, null, 4)); var it = Cast(game, "Thief of Existence", settle: false); game.CheckStateAndTriggers(); game.MoveToZone(it, Zone.Graveyard); Settle(game); Assert.Equal((Zone.Exile, 0), (In(game, ring), Hand(game, P1)));
+    }
+
+    [Fact]
+    public void Murktide_Regent_is_as_large_as_what_it_delved()
+    {
+        var game = Start(); foreach (var card in new[] { "Shock", "Opt", "Forest", "Divination" }) Put(game, card, P0, Zone.Graveyard); Put(game, "Shock", P0, Zone.Exile); var it = Put(game, "Murktide Regent", P0, Zone.Hand); game.Emit(new ManaAdded(P0, Color.Blue, 3)); CastIt(game, it); Assert.Equal((3, "6/6"), (Counters(game, it), PT(game, it)));
+        Blink(game, it); Assert.Equal((0, Zone.Battlefield), (Counters(game, it), In(game, it)));
+    }
+
+    [Fact]
+    public void Ethereal_Forager_forgets_its_delve_once_it_has_left()
+    {
+        var game = Start(new Do(picks: "Shock")); var shock = Put(game, "Shock", P0, Zone.Graveyard); var it = Put(game, "Ethereal Forager", P0, Zone.Hand); game.Emit(new ManaAdded(P0, Color.Blue, 5)); CastIt(game, it); Assert.Equal(Zone.Exile, In(game, shock)); Blink(game, it); Attack(game, it); Assert.Equal(Zone.Exile, In(game, shock));
+    }
+
+    [Theory]
+    [InlineData("counter", 1, false)]
+    [InlineData("haste", 0, true)]
+    public void Riot_given_by_another_is_chosen_as_a_creature_enters(string says, int counters, bool haste)
+    {
+        foreach (var name in new[] { "Rhythm of the Wild", "Uncivil Unrest", "Spider-Punk" })
+        {
+            var game = Start(new Do(says: says), new Do(says: "counter")); Put(game, name); game.Emit(new StepBegan(Step.Main1, P0)); var it = Cast(game, Creature("New", type: "Spider")); Assert.Equal((counters, haste), (Counters(game, it), Has(game, it, "Haste"))); Next(game, P1); Assert.Equal(haste, Has(game, it, "Haste"));
+            var theirs = Cast(game, Creature("Theirs", type: "Spider"), P1); Assert.Equal((0, false), (Counters(game, theirs), Has(game, theirs, "Haste"))); if (name != "Spider-Punk") Assert.Equal(0, Counters(game, Put(game, Creature("Token", type: "Spider") with { IsToken = true })));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Tesak_unleashes_other_dogs(bool yes)
+    {
+        var game = Start(new Do(yes: yes)); Put(game, "Tesak, Judith's Hellhound"); var it = Cast(game, Creature("Pup", type: "Dog")); var cat = Cast(game, Creature("Kit", type: "Cat")); Assert.Equal((yes ? 1 : 0, 0, yes, yes), (Counters(game, it), Counters(game, cat), Has(game, it, "Haste"), Now(game, it).Cant("Block")));
+    }
+
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 0)]
+    public void Twins_of_Discord_give_bloodthirst(bool hurt, int counters)
+    {
+        var game = Start(); var it = Put(game, "Twins of Discord"); if (hurt) Hit(game, it, P1, 1, false); Assert.Equal((counters, 0), (Counters(game, Cast(game, "Ornithopter")), Counters(game, Cast(game, Bear))));
+    }
+
+    [Fact]
+    public void Blaster_gives_nothing_to_what_enters_with_him_or_is_copied()
+    {
+        var game = Start(); var bot = Put(game, Art(Creature("Bot", 1, 1))); var it = Put(game, "Blaster, Combat DJ // Blaster, Morale Booster"); Assert.Equal(0, Counters(game, bot)); game.Emit(new StepBegan(Step.Main1, P0)); var down = CastAs(game, "Echo Tracer", -3); Assert.Equal((0, 0), (Counters(game, down), Counters(game, it))); var theirs = Put(game, Art(Creature("Theirs", 1, 1)), P1); Assert.Equal(0, Counters(game, theirs)); Assert.Equal(4, Counters(game, Cast(game, "Arcbound Crusher")) + Counters(game, Cast(game, "Arcbound Worker")));
+    }
+
+    [Fact]
+    public void Colonel_Autumn_has_others_exploit_and_counts_herself()
+    {
+        var me = new Do(picks: "Colonel Autumn"); var game = Start(me); var bear = Put(game, Bear); var it = Cast(game, "Colonel Autumn"); Assert.Equal((Zone.Graveyard, 1), (In(game, it), Counters(game, bear)));
+        me = new Do(picks: "Test Bear"); game = Start(me); Put(game, Bear); me.Refuse = true; it = Cast(game, "Colonel Autumn"); me.Refuse = false; var hero = Cast(game, Legend(Creature("Hero"))); Assert.Equal((1, 1, 0), (Counters(game, it), Counters(game, hero), On(game, "Test Bear")));
+    }
+
+    [Theory]
+    [InlineData("Skull Skaab", false, 1)]
+    [InlineData("Skull Skaab", true, 0)]
+    public void Skull_Skaab_exploits_itself(string name, bool token, int zombies)
+    {
+        var game = Start(new Do(picks: name)); if (token) Put(game, Named(name) with { IsToken = true }); else Cast(game, name); Settle(game); Assert.Equal((zombies, 0), (Tokens(game).Count(x => x.Card.Name != name), On(game, name)));
+    }
+
+    [Fact]
+    public void An_exploiter_gone_before_its_exploit_resolves_gets_nothing()
+    {
+        var game = Start(new Do("Foe", picks: "Meal")); Put(game, Creature("Meal")); var foe = Put(game, Creature("Foe", 1, 1), P1); var it = Cast(game, "Silumgar Butcher", settle: false); game.ResolveStack(1); game.CheckStateAndTriggers(); game.MoveToZone(it, Zone.Hand); Settle(game); Assert.Equal(Zone.Battlefield, In(game, foe));
+    }
+
+    [Theory]
+    [InlineData("Cautious Survivor", true, 22)]
+    [InlineData("Nim Abomination", false, 17)]
+    [InlineData("Nim Abomination", true, 20)]
+    public void Tapped_or_not_is_judged_as_it_last_was(string name, bool tapped, int life)
+    {
+        foreach (var token in new[] { false, true })
+        {
+            var game = Start(); var it = Put(game, Named(name) with { IsToken = token }); if (tapped) game.Emit(new Tapped(it)); game.Emit(new StepBegan(name[0] == 'C' ? Step.Main2 : Step.End, P0)); game.CheckStateAndTriggers(); game.MoveToZone(it, Zone.Graveyard); Settle(game); Assert.Equal(life, Life(game));
+        }
+    }
+
+    [Fact]
+    public void Pacts_have_their_colors()
+    {
+        Assert.Equal((Color.Blue, Color.White), (Cards.Named("Pact of Negation").Colors.Single(), Cards.Named("Intervention Pact").Colors.Single()));
     }
 }
