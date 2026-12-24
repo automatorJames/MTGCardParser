@@ -129,6 +129,8 @@ public sealed partial class Game
         foreach (var lasting in state.Temporary.Where(x => x.Target == card.Id && x.KeywordCosts is not null && x.ActiveIn(state)))
             foreach (var keyword in lasting.KeywordCosts)
                 yield return CostedFor(keyword, card.Card);
+        if (!state.Answers.GrantsInZones(state))
+            yield break;
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             // "During your turn, each lesson card in your graveyard has flashback {1}": only in that turn.
             if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Zone: { } zone } filter } } pump

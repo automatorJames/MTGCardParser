@@ -21,7 +21,7 @@ public static class HiddenInformation
 {
     public static GameState Redeal(GameState state, PlayerId viewer, Random rng, Func<PlayerId, int, Random, IReadOnlyList<CardDefinition>> deal = null)
     {
-        var objects = state.Objects.ToBuilder();
+        var objects = state.Objects;
         foreach (var player in state.Players)
         {
             var hidden = (player.Id == viewer ? player.Library : player.Hand.AddRange(player.Library))
@@ -48,10 +48,10 @@ public static class HiddenInformation
                     (cards[i], cards[j]) = (cards[j], cards[i]);
                 }
             for (var i = 0; i < hidden.Count; i++)
-                objects[hidden[i]] = objects[hidden[i]] with { Card = cards[i].Card, OriginalCard = cards[i].OriginalCard, FrontFace = cards[i].FrontFace };
+                objects = objects.SetItem(hidden[i], objects[hidden[i]] with { Card = cards[i].Card, OriginalCard = cards[i].OriginalCard, FrontFace = cards[i].FrontFace });
         }
         // An opponent's sideboard is hidden too: the viewer doesn't know it, so it's left out.
         var outside = state.Outside?.Where(x => x.Value.Owner == viewer).ToImmutableDictionary();
-        return state with { Objects = objects.ToImmutable(), Outside = outside };
+        return state with { Objects = objects, Outside = outside };
     }
 }

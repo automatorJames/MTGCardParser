@@ -424,7 +424,7 @@ public static class ManaPayment
 
     /// <summary>Whether any change to what permanents tapped for mana produce is in force: a permanent's static ability, or one an effect gave or holds for a time.</summary>
     static bool AnyProductionChange(GameState state) =>
-        state.Battlefield.Any(x => Game.PrintedAbilities(x).Any(a => a is StaticAbility { Effect: ManaProductionChange }))
+        state.Battlefield.Any(x => Game.IsRoom(x) ? Game.PrintedAbilities(x).Any(a => a is StaticAbility { Effect: ManaProductionChange }) : CardFacts.Of(x.Card).ChangesMana)
         || state.Temporary.Any(x => x.Abilities is { Count: > 0 } && x.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }));
 
     /// <summary>
@@ -534,7 +534,7 @@ public static class ManaPayment
             sources.AddRange(known);
         var changing = known is null && AnyProductionChange(state);
         // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
-        var manaTriggers = known is null && (state.Battlefield.Any(x => Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)))
+        var manaTriggers = known is null && (state.Battlefield.Any(x => Game.IsRoom(x) ? Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)) : CardFacts.Of(x.Card).AddsMana)
             || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect))));
         foreach (var obj in known is not null ? [] : state.Battlefield.Where(x => (x.Controller == player || piracy && Characteristics.Of(state, x).Types.Contains("Land")) && !x.Tapped))
         {
@@ -812,16 +812,19 @@ public static class ManaPayment
     /// </summary>
     static int WaterbendIn(Purpose purpose)
     {
-        static IEnumerable<PayMana> Bent(Cost cost) => cost switch
-        {
-            KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana mana } } => [mana],
-            CompoundCost { Parts: { } parts } => parts.SelectMany(Bent),
-            _ => [],
-        };
         if (purpose is { Activating: { } holder, Ability: { } effect })
             return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
-        return purpose?.Spell is { } spell ? Game.AdditionalCostsOf(spell.Card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic) : 0;
+        return purpose?.Spell is { } spell ? CardFacts.Of(spell.Card).Waterbent : 0;
     }
+
+    static IEnumerable<PayMana> Bent(Cost cost) => cost switch
+    {
+        KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana mana } } => [mana],
+        CompoundCost { Parts: { } parts } => parts.SelectMany(Bent),
+        _ => [],
+    };
+
+    internal static int WaterbentBy(CardDefinition card) => Game.AdditionalCostsOf(card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic);
 
     /// <summary>The damage a permanent's "whenever this becomes tapped, it deals n damage to you" deals (City of Brass).</summary>
     static int TapPainOf(Characteristics traits) =>

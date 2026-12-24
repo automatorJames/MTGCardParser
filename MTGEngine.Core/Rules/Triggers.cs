@@ -69,7 +69,7 @@ public static class Triggers
     public static bool WorksWhileSuspended(TriggeredAbility ability) =>
         (bool)_whileSuspended.GetValue(ability, x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node => node is IsInZone { Object: Self, Place: { Zone: "Exile", State: "Suspended" } }));
 
-    static bool HasSuspendedTriggers(CardDefinition card) =>
+    internal static bool HasSuspendedTriggers(CardDefinition card) =>
         (bool)_suspendedCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksWhileSuspended));
 
     /// <summary>The triggered abilities that <paramref name="evt"/> sets off, given the state just after it (and the state just before, for leaves-the-battlefield triggers).</summary>
@@ -172,7 +172,7 @@ public static class Triggers
         HashSet<ObjectId> exiledCards = [];
         foreach (var player in after.Players)
             foreach (var card in player.ZoneList(Zone.Exile).Select(after.Object))
-                if (card is not null && !sources.Any(x => x.Id == card.Id) && !Characteristics.Of(after, card).LostAbilities)
+                if (card is not null && CardFacts.Of(card.Card).TriggersInExile && !sources.Any(x => x.Id == card.Id) && !Characteristics.Of(after, card).LostAbilities)
                 {
                     if (HasSuspendedTriggers(card.Card) && Game.IsSuspended(after, card))
                     {
