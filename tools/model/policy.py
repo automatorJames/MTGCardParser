@@ -1,15 +1,15 @@
 """policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
-          [width=128] [layers=3] [across=1] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
+          [width=128] [layers=3] [across=1] [joint=0] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
 The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
   quick   positions of many quick games (decisions.py … positions=): who wins
   games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
           thinks after the next turn (exact, but it is off itself); a study's are games played to the end (true, but one playout is mostly luck).
           The first teach a guess, the second what to add to it.
   leaves  positions a rollout ends in (leaves.py cache): who wins, by the differences between the plans of a decision on the same deal
-The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). An epoch is one pass over
+The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). keep=last keeps the last weights, not the best (to see how far it can fit). An epoch is one pass over
 the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
 large a part of the games only, the test staying the same).
-judge= weighs what a recording holds of each option: the hand-made and the learned judge after the next turn, and both one turn later. All numbers with 95% intervals over deals."""
+judge= weighs what a recording holds of each option: the hand-made and the learned judge after the next turn, and both one turn later (in thirds: all but the first). All numbers with 95% intervals over deals."""
 import os
 import sys
 import time
@@ -24,7 +24,7 @@ from policynet import Data, PolicyNet, centered
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 # How far one rollout is off, and how far the options of a decision truly differ (standard deviations, chance of winning; measured on the studied decisions).
-JUDGED, MIXED, ENDED = (0.045, 0.067), (0.059, 0.067), (0.273, 0.082)
+JUDGED, MIXED, ENDED = (0.045, 0.067), (0.065, 0.067), (0.273, 0.082)
 
 
 def folds(data):
@@ -99,7 +99,7 @@ class Games(Quick):
         self.luck = JUDGED
         if v.shape[1] == 6:
             # The judges' words (hand-made and learned, after the next turn and one turn later) as one, where a recording has all that are asked for.
-            weight = torch.tensor([float(w) for w in opts.get("judge", "0,.5,.5,0").split(",")], device=v.device)
+            weight = torch.tensor([float(w) for w in opts.get("judge", "0,1,1,1").split(",")], device=v.device)
             use = weight > 0
             mixed = (v[:, 2:][:, use] * weight[use]).sum(1) / weight[use].sum()
             if not mixed.isnan().all():
@@ -179,7 +179,7 @@ def fit(net, sources, steps, rate, opts):
                     score += sum(w * m for w, m in zip(s.weights, means))
                     told.append(s.what + " " + " ".join(f"{m:.4f}" for m in means))
             print(f"  step {step:>6}: {score:.4f} = {'; '.join(told)}   {time.time() - began:.0f} s", flush=True)
-            if score < best:
+            if score < best or opts.get("keep") == "last":
                 best, kept = score, {k: t.detach().clone() for k, t in net.state_dict().items()}
             net.train()
         opt.zero_grad(set_to_none=True)
@@ -301,10 +301,14 @@ def main():
             grown.load_state_dict(state)
             net = grown
         names = net.names
+        if num("joint", 0) and not len(net.joint):
+            grown = PolicyNet(net.names, net.mean, net.std, **net.shape | {"joint": num("joint", 0)})
+            grown.load_state_dict(net.state_dict(), strict=False)
+            net = grown
     else:
         first = Data(sum(folders.values(), [])[0], dev, names, "cpu")
         some = first.rows["feats"][torch.randperm(len(first))[:200000]].float()
-        net = PolicyNet(names, some.mean(0), some.std(0).clamp_min(1e-2), num("width", 128), num("layers", 3), num("across", 1), num("drop", 0.1))
+        net = PolicyNet(names, some.mean(0), some.std(0).clamp_min(1e-2), num("width", 128), num("layers", 3), num("across", 1), num("drop", 0.1), joint=num("joint", 0))
     net.to(dev)
     place = opts.get("rows", dev)
     sources = [Quick(Data(f, dev, names, place), opts) for f in folders["quick"]] + [Games(Data(f, dev, names, place), opts) for f in folders["games"]] + [Leaf(f, names, opts) for f in folders["leaves"]]

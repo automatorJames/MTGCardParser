@@ -95,10 +95,10 @@ class Attend(nn.Module):
 
 
 class PolicyNet(nn.Module):
-    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03):
+    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03, joint=0):
         super().__init__()
         self.names, self.width, self.forget = names, width, forget
-        self.shape = {"width": width, "layers": layers, "across": across}
+        self.shape = {"width": width, "layers": layers, "across": across} | ({"joint": joint} if joint else {})
         self.register_buffer("mean", mean), self.register_buffer("std", std), self.register_buffer("scale", torch.tensor(SCALE))
         self.card = nn.Embedding(len(names), width)  # 0: a card it doesn't know
         self.zone = nn.Embedding(8, width)  # zone and whose
@@ -116,6 +116,11 @@ class PolicyNet(nn.Module):
         self.source, self.target, self.attacker = (nn.Linear(width, width, bias=False) for _ in range(3))
         self.pair = nn.Linear(2 * width, width)
         self.across = nn.ModuleList(Attend(width, drop, True) for _ in range(across))
+        # joint: the position is read again for each option, with what the option does marked on its cards, so that they are weighed against each other.
+        self.joint = nn.ModuleList(Attend(width, drop) for _ in range(joint))
+        if joint:
+            self.marks, self.opposite = nn.Embedding(5, width), nn.Linear(width, width, bias=False)  # target, attacker, blocker, blocked, source
+            nn.init.normal_(self.marks.weight, std=0.1)
         self.finish = nn.LayerNorm(width)
         # An option's worth: what the hand-made evaluation would make of it, as far as that can be trusted, and what is to be added to that.
         self.guess, self.worth, self.trust = nn.Linear(width, 1), nn.Linear(width, 1), 0.84
@@ -174,6 +179,21 @@ class PolicyNet(nn.Module):
         y = y.index_add(0, which, what.to(y.dtype))
         for layer in self.across:
             y = layer(y[:, None], there[owner], x[owner])[:, 0]
+        if len(self.joint):
+            z, front = x[owner], x.shape[1] - b["cards"].shape[1]
+            mark = lambda which, at, what: z.index_put((which, front + at), what.to(z.dtype), accumulate=True)
+            for r, place in ((0, a), (1, a), (2, a), (3, c)):
+                on = (role == min(r, 2)) & (place >= 0)
+                z = mark(which[on], place[on], self.marks.weight[r].expand(int(on.sum()), -1))
+            on = (role == 2) & (a >= 0) & (c >= 0)
+            z = mark(which[on], a[on], self.opposite(second[on]))
+            z = mark(which[on], c[on], self.opposite(first[on]))
+            on = (o[:, 2] >= 0).nonzero()[:, 0]
+            z = mark(on, o[on, 2], self.marks.weight[4].expand(len(on), -1))
+            z, all_there = torch.cat([y[:, None].to(z.dtype), z], 1), torch.cat([torch.ones_like(there[owner][:, :1]), there[owner]], 1)
+            for layer in self.joint:
+                z = layer(z, all_there)
+            y = z[:, 0]
         y = self.finish(y)
         guess = self.guess(y)[:, 0]
         return wins, self.trust * guess + self.worth(y)[:, 0], guess
