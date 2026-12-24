@@ -35,6 +35,11 @@ public sealed partial class Game
         // able"), attacking, attacks that one: nothing else is offered for it (the player was offered, and silently overruled).
         var told = legal;
         legal = legal.Where(x => MustAttack(x.id, told) is not { } named || named == default || named == x.at).ToImmutableList();
+        // A tax that can't be paid for the creature by itself ("can't attack you unless their controller pays {2}"): not offered either.
+        if (CombatTaxes("Attack").Any())
+            legal = legal.Where(x => TaxPayable(x.id, active, x.at)).ToImmutableList();
+        if (legal.IsEmpty)
+            return;
         // "Can't attack or block alone" (Toby's Beast): with no other creature able to attack, it isn't offered.
         if (legal.Select(x => x.id).Distinct().ToList() is [var lone] && CantAlone("Attack", lone))
             return;
@@ -236,6 +241,8 @@ public sealed partial class Game
             }
         }
 
+        if (legal.Count > 0 && CombatTaxes("Block").Concat(CombatTaxes("BeBlocked")).Any())
+            legal.RemoveAll(x => !TaxPayable(x.Blocker, defender, null, x.Attacker));
         // Menace: an attacker only one creature could block can't be blocked at all, so blocking it isn't offered (a lone
         // Shard Phoenix offered against Sawblade Skinripper, then dropped).
         foreach (var attacker in attackers.Where(a => Characteristics.Of(State, a).HasKeyword("Menace")))
