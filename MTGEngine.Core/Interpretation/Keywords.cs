@@ -14,7 +14,7 @@ public static class Keywords
         // Expanded into abilities (see KeywordAbilities).
         "Equip", "Fortify", "AuraSwap", "Cycling", "Typecycling", "Unearth", "Craft", "Champion", "Hideaway", "Reconfigure", "BattleCry", "ForMirrodin", "Mobilize", "Enlist", "Afterlife", "Provoke", "Increment", "Training", "Amplify", "Recover", "Devour", "Tribute", "LevelUp", "Crew", "Prowess", "Exalted", "Flanking", "Bushido", "Bloodthirst", "Ward", "Echo", "CumulativeUpkeep", "Vanishing", "Fading", "Soulshift", "Fabricate", "Backup", "StartYourEngines", "Renown", "Sunburst", "Learn", "Ninjutsu",
         "Scavenge", "Embalm", "Eternalize", "Encore", "Transmute", "Transfigure", "Modular", "Unleash", "Mentor", "Evolve", "Extort", "Clash", "Rampage",
-        "Saddle", "Station", "Riot", "Afflict", "Annihilator", "Outlast", "Decayed", "Reinforce", "Ingest", "Graft", "Incubate", "Earthbend",
+        "Saddle", "Station", "Riot", "Afflict", "Annihilator", "Outlast", "Decayed", "Reinforce", "Ingest", "Poisonous", "Frenzy", "Absorb", "Graft", "Incubate", "Earthbend",
         "Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt",
         // Read where they apply.
         "Protection", "Devoid", "Changeling", "Wither", "Toxic", "Persist", "Undying", "TotemArmor", "Phasing",

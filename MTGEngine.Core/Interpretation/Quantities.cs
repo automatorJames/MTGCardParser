@@ -1779,9 +1779,9 @@ public static class Conditions
             case OutcomeCondition { Result: "GuessedRight" }:
                 return ctx.Game?.GuessedRight;
             case OutcomeCondition { Result: "WonFlip" or "Won" }:
-                return ctx.Game?.WonLastFlip;
+                return ctx.Game is null ? null : ctx.Game is { WonLastFlip: true, NoFlip: false };
             case OutcomeCondition { Result: "LostFlip" or "Lost" }:
-                return ctx.Game is null ? null : !ctx.Game.WonLastFlip;
+                return ctx.Game is null ? null : ctx.Game is { WonLastFlip: false, NoFlip: false };
             case DieResult roll:
                 return ctx.Game is { } rolled ? rolled.LastDieRoll >= roll.Low && rolled.LastDieRoll <= roll.High : null;
             case OutcomeCondition:

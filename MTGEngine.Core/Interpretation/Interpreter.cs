@@ -687,6 +687,7 @@ public static class Interpreter
                 {
                     game.LastOptionalTaken = false;
                     game.LastOptionalTaker = null;
+                    game.NoFlip |= FlipsCoin(optional.Effect);
                     // "May put a creature card from among them onto the battlefield, then puts the rest into their graveyard": declined,
                     // the rest is all of them.
                     if (optional.Effect is ChangeZone { Objects: ObjectSelector { Filter.With: { } among } }
@@ -772,6 +773,8 @@ public static class Interpreter
                     return ctx;
                 }
                 game.LastConditionHeld = holds.Value;
+                // ("You may sacrifice an artifact. If you do, flip a coin. When you lose the flip, …", Breeches, the Blastmaker: not sacrificed, not flipped.)
+                game.NoFlip |= !holds.Value && FlipsCoin(conditional.Then);
                 // "If you sacrificed one or more permanents this turn, this creature deals that much damage" (Sawblade
                 // Skinripper): "that much" is how many.
                 if (holds.Value && conditional.If is Happened { Event: PlayerAction } && game.LastHappenedCount is { } happened)
@@ -4410,7 +4413,12 @@ public static class Interpreter
 
             case LetVariable let:
             {
-                var value = Quantities.Evaluate(let.Definition, ctx);
+                // "At the beginning of your upkeep, {this} deals x damage to target opponent, where x is … the number of cards in that
+                // player's hand" (Bulwark): the player it targets, not the one whose upkeep it is.
+                var aimedAt = MTGRulesIR.Lowering.NodeWalker.Nodes(let.Definition).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer })
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetOpponent or PlayerKind.TargetPlayer) is { } aim
+                    ? Resolver.Players(aim, ctx) : [];
+                var value = Quantities.Evaluate(let.Definition, aimedAt.Count == 1 ? ctx with { Last = [TargetRef.Of(aimedAt[0])] } : ctx);
                 if (value is null)
                     return Skipped(game, let, "variable definition", ctx);
                 // "-X/-X, where X is 7 minus the number of cards in that hand" (Flunk) with more than seven: 0 (107.1b), unless it sets a power or toughness.
@@ -7245,6 +7253,8 @@ public static class Interpreter
         var into = to.Zone switch { nameof(Zone.Hand) => "into your hand", nameof(Zone.Battlefield) => "onto the battlefield", nameof(Zone.Graveyard) => "into your graveyard", _ => $"into {to.Zone.ToLowerInvariant()}" };
         return $"You may put {article} {name} card from among {among} {into}?";
     }
+
+    static bool FlipsCoin(Effect effect) => effect is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(x => x is FlipCoin);
 
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {

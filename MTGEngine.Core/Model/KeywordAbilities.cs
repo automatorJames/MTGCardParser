@@ -798,6 +798,19 @@ public static class KeywordAbilities
                 yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis(Cycling: false)],
                     new PutCounters(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])), new CounterSpec("+1/+1", keyword.Amount is Variable ? new Variable("X") : new Fixed(amount)))));
                 break;
+            // Poisonous N: whenever it deals combat damage to a player, that player gets N poison counters (702.70a).
+            case "Poisonous" when keyword.Amount is Fixed:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["DealsCombatDamageToAPlayer"]), new PutCounters(new Reference(null, "that player"), new CounterSpec("poison", new Fixed(amount))));
+                break;
+            // Frenzy N: whenever it attacks and isn't blocked, it gets +N/+0 until end of turn (702.68a).
+            case "Frenzy" when keyword.Amount is Fixed:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["AttacksAndIsntBlocked"]), new Pump(new Self(), new Fixed(amount), new Fixed(0), Duration: new UntilPhase(new PhaseRef("EndOfTurn"))));
+                break;
+            // Absorb N: if a source would deal damage to it, prevent N of that damage (702.64a).
+            case "Absorb" when keyword.Amount is Fixed:
+                yield return new ReplacementAbility(new Replacement(new WouldHappen(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Source", nameof(ObjectKind))])),
+                    new DealDamage(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Source", nameof(ObjectKind))])), [new DamagePortion(null, new Self())])), new PreventDamage(new Fixed(amount))));
+                break;
             // Ingest: whenever it deals combat damage to a player, that player exiles the top card of their library.
             case "Ingest":
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["DealsCombatDamageToAPlayer"]), new Exile(new ObjectSelector(Quantifier.Count,
