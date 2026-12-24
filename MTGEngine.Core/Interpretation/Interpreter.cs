@@ -3808,6 +3808,9 @@ public static class Interpreter
             case CopySpell copy:
             {
                 var spells = copy.Spell is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Spell, ctx);
+                // "You may copy the spell countered this way" (Psychic Rebuttal), copied before it's gone: none where it can't be countered.
+                if (copy.Spell is Reference { Text: "the spell countered this way" } && !spells.Any(x => game.Counterable(x, ctx.Source)))
+                    return ctx with { Affected = [] };
                 // (What the copy is of where nothing was named: the spell that set the trigger off, a spell, not a card.)
                 var named = copy.Spell is not Self && spells.Count > 0;
                 // ("All other abilities you control" with none there is none, not the spell.)

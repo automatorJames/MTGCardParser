@@ -903,6 +903,10 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>Whether a spell on the stack can be countered by what <paramref name="counterer"/> does.</summary>
+    internal bool Counterable(ObjectId spell, ObjectId? counterer) =>
+        State.Object(spell) is { Zone: Zone.Stack } obj && !CantBeCountered(obj, counterer is { } by ? State.Object(by) : null) && !Characteristics.Of(State, obj).Cant("BeCountered");
+
     bool CantBeCountered(GameObject spell, GameObject counterer = null)
     {
         static IReadOnlyList<string> OwnRule(Ability ability) =>
