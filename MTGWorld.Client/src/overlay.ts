@@ -33,7 +33,6 @@ export class Overlay {
     for (const h of happenings) {
       switch (h.kind) {
         case 'jump': this.burst(h.x, h.y, 4, DUST, 1.2, 0.6); break
-        case 'dash': this.burst(h.x, h.y, 9, DUST, 2, 1); break
         case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 7, DUST, 2.2, 0.8); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
@@ -67,8 +66,11 @@ export class Overlay {
       g.fillRect(Math.round(at.x - s / 2), Math.round(at.y - s / 2), s, s)
     }
 
-    if (sim.isDashing && Math.random() < dt * 30) this.burst(me.x, me.y, 1, DUST, 0.6, 0.8, 6)
-    this.dashBar(sim, view)
+    const goal = sim.path[sim.path.length - 1]
+    if (goal) {
+      const at = view.project(goal.x, goal.y, 0.02), r = 9 + Math.sin(this.clock * 7) * 2
+      if (at) { g.strokeStyle = 'rgba(255,240,190,.9)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(at.x, at.y, r * 1.4, r * 0.8, 0, 0, 7); g.stroke() }
+    }
 
     g.textAlign = 'center'
     for (const s of sim.area.sites) {
@@ -127,19 +129,6 @@ export class Overlay {
       const p = (this.clock * 3 + i * 0.25) % 1, side = i % 2 ? 1 : -1
       g.fillRect(Math.round(x + side * tall * (0.22 + p * 0.22)), Math.round(y + tall * (0.3 - p * 0.18 + (i > 1 ? 0.1 : 0))), 4, 6)
     }
-  }
-
-  /** What is left of a dash, under the player's feet; nothing at all once there is a whole one again. */
-  private dashBar(sim: Sim, view: Diorama) {
-    const full = sim.dashCharge, p = sim.player
-    if (full >= 1 && !sim.isDashing) return
-    const at = view.project(p.x, p.y, 0)
-    if (!at) return
-    const { g } = this, w = 54, x = Math.round(at.x - w / 2), y = Math.round(at.y + 10)
-    g.fillStyle = 'rgba(20,12,28,.85)'
-    g.fillRect(x - 2, y - 2, w + 4, 9)
-    g.fillStyle = sim.isDashing ? '#ffd98a' : '#6fb7e8'
-    g.fillRect(x, y, Math.round(w * full), 5)
   }
 
   private stars(x: number, y: number, size: number) {

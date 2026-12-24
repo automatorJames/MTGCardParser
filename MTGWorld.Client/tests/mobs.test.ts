@@ -101,23 +101,6 @@ test('a courier outruns a walk, the more so the better its loot, but its nerves 
   assert.ok(peeks >= 15 && trips >= 10, `${peeks} peeks and ${trips} trips`)
 })
 
-test('a dash is a little faster, does not last, and must be waited for', () => {
-  const far = (dash: boolean) => { const sim = field(), x = sim.player.x; if (dash) sim.dash(); until(sim, () => false, 1.4, () => ({ x: 1, y: 0 })); return sim.player.x - x }
-  const gain = far(true) / far(false)
-  assert.ok(gain > 1.15 && gain < 1.35, `gain ${gain}`)
-  const sim = field()
-  assert.equal(sim.dashCharge, 1)
-  sim.dash()
-  until(sim, () => false, 1.6)
-  assert.ok(!sim.isDashing && sim.dashCharge < 0.1)
-  sim.dash()
-  assert.ok(!sim.isDashing, 'dashed again at once')
-  const wait = until(sim, () => sim.dashCharge === 1, 10)
-  assert.ok(wait > 5 && wait < 7, `refilled in ${wait}`)
-  sim.dash()
-  assert.ok(sim.isDashing)
-})
-
 test('a meeting is over by itself in half a second', () => {
   const sim = field(), a = sim.spawn('guard', sim.player.x + 1, sim.player.y, 5)
   sim.step(DT, { x: 0, y: 0 })
@@ -136,6 +119,30 @@ test('the one button strikes a mob in reach before it enters or challenges anyth
   assert.ok(!sim.encounter && a.stun > 0)
   sim.act()
   assert.equal(sim.encounter?.foe, g)
+})
+
+test('sent to a guard, the player walks up and challenges it, and goes round one on the way elsewhere', () => {
+  const sim = field(), g = sim.spawn('guard', 86.5, 80.5, 5)
+  sim.visit(g)
+  assert.ok(until(sim, () => sim.encounter?.foe === g, 4) < 4)
+  sim.dismiss()
+  sim.player.x = 81.5
+  sim.walkTo(92.5, 80.5)
+  assert.ok(until(sim, () => sim.player.x > 92.3, 5) < 5, `stuck at ${sim.player.x}, ${sim.player.y}`)
+  assert.equal(sim.encounter, null)
+})
+
+test('steering by hand calls off a walk, and so does stopping', () => {
+  for (const off of ['steer', 'stop']) {
+    const sim = field()
+    sim.walkTo(95, 80.5)
+    until(sim, () => false, 0.3)
+    if (off === 'stop') sim.stop(); else sim.step(DT, { x: 0, y: 1 })
+    until(sim, () => false, 0.5)
+    const x = sim.player.x
+    until(sim, () => false, 0.5)
+    assert.ok(!sim.path.length && Math.abs(sim.player.x - x) < 0.01)
+  }
 })
 
 test('someone following the cursor goes round a tree rather than stopping at it', () => {

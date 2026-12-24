@@ -4,7 +4,12 @@ import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { type Encounter, Sim, type Steer } from './world/sim.ts'
 
+/** follow: the player goes after the cursor, and the left button acts. click: the left button says where to go, or leads while it is held. */
+export type MouseMode = 'follow' | 'click'
+const MODE_KEY = 'overworld.mouse'
+
 export interface Hud {
+  mode: MouseMode
   place: string
   region: number
   prompt: string | null
@@ -25,6 +30,7 @@ export class Game {
   private readonly overlay: Overlay
   private readonly input: Input
   private readonly watch: ResizeObserver
+  private mode: MouseMode = localStorage.getItem(MODE_KEY) === 'click' ? 'click' : 'follow'
   private raf = 0
   private last = performance.now()
   private version = -1
@@ -44,9 +50,8 @@ export class Game {
     this.input = new Input(this.overlay.canvas)
     this.input.onKey = c => this.key(c)
     this.input.onWheel = by => this.view.zoom(by)
-    this.input.onAct = () => this.sim.act(this.toCursor())
+    this.input.onLeft = () => { if (this.mode === 'follow') this.act(); else this.goToCursor() }
     this.input.onJump = () => this.sim.jump()
-    this.input.onDash = () => this.sim.dash()
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(host)
     this.resize()
@@ -56,12 +61,35 @@ export class Game {
   private key(code: string) {
     if (code === 'KeyE') this.sim.enter()
     else if (code === 'KeyF') this.sim.swing(this.toCursor())
-    else if (code === 'Space') this.sim.jump()
-    else if (code.startsWith('Shift')) this.sim.dash()
+    else if (code === 'Space') this.toggleMouse()
+    else if (code.startsWith('Shift')) this.act()
     else if (code === 'KeyV') this.onSay(`Camera: ${this.view.variant()}`)
     else if (code === 'Equal' || code === 'NumpadAdd') this.view.zoom(1)
     else if (code === 'Minus' || code === 'NumpadSubtract') this.view.zoom(-1)
     this.onKey(code)
+  }
+
+  toggleMouse() {
+    this.mode = this.mode === 'follow' ? 'click' : 'follow'
+    localStorage.setItem(MODE_KEY, this.mode)
+    this.sim.stop()
+    this.onSay(this.mode === 'follow' ? 'Mouse: you follow the cursor' : 'Mouse: click to move, or hold to lead')
+  }
+
+  private act() { this.sim.act(this.toCursor()) }
+
+  /** Sends the player to what is under the cursor. Guards stand tall, so they are looked for on the screen, not on the ground. */
+  private goToCursor() {
+    const c = this.input.pointer, { sim, view } = this
+    if (!c) return
+    const guard = sim.actors.find(a => {
+      if (a.traits?.behavior !== 'guard') return false
+      const feet = view.project(a.x, a.y, 0), head = view.project(a.x, a.y, 1.8 * a.size)
+      return !!feet && !!head && c.y < feet.y && c.y > head.y && Math.abs(c.x - feet.x) < (feet.y - head.y) * 0.32
+    })
+    const at = view.pick(c.x, c.y)
+    if (guard) sim.visit(guard)
+    else if (at) sim.walkTo(at.x, at.y)
   }
 
   /** The direction in the world from the player to the cursor. */
@@ -73,6 +101,10 @@ export class Game {
   /** The player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
   private steer(): Steer {
     const still = { x: 0, y: 0 }, c = this.input.pointer, p = this.sim.player
+    if (this.mode === 'click') {
+      if (!this.input.leading) return still
+      this.sim.stop()
+    }
     const feet = this.view.project(p.x, p.y, p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
     if (!c || !feet || !head) return still
     // Measured on the screen from the whole of the player, whose head stands well above the ground it covers.
@@ -125,7 +157,7 @@ export class Game {
       if (this.map) drawMinimap(this.map, sim, this.largeMap)
       const n = sim.near
       this.onHud({
-        place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
+        mode: this.mode, place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
         prompt: sim.guard ? `Challenge the ${sim.guard.name}` : n ? (n.kind === 'exit' ? 'Leave town' : n.kind === 'door' ? n.name : `Enter ${n.name}`) : null,
       })
     }

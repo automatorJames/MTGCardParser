@@ -1,15 +1,13 @@
-/**
- * The mouse. The player follows the cursor, so there is nothing to hold down: left acts, right jumps, middle dashes.
- * A few keys do the same, for a hand without a middle button.
- */
+/** The mouse, which the game gives its meaning to, and the keys. */
 export class Input {
   private readonly stop = new AbortController()
+  private held = false
+  private since = 0
   /** Where the cursor is over the world, or null while it is elsewhere. */
   pointer: { x: number; y: number } | null = null
   onKey: (code: string) => void = () => {}
-  onAct: () => void = () => {}
+  onLeft: () => void = () => {}
   onJump: () => void = () => {}
-  onDash: () => void = () => {}
   onWheel: (by: number) => void = () => {}
 
   constructor(on: HTMLElement) {
@@ -22,20 +20,23 @@ export class Input {
     const at = (e: MouseEvent) => { this.pointer = { x: e.offsetX, y: e.offsetY } }
     on.addEventListener('pointermove', at, { signal })
     on.addEventListener('pointerleave', () => { this.pointer = null }, { signal })
-    addEventListener('blur', () => { this.pointer = null }, { signal })
+    addEventListener('blur', () => { this.pointer = null; this.held = false }, { signal })
+    addEventListener('mouseup', e => { if (e.button === 0) this.held = false }, { signal })
     // Mouse events rather than pointer events, which leave out a button pressed while another is down.
     on.addEventListener('mousedown', e => {
       // Or the middle button would start the browser scrolling.
       e.preventDefault()
       at(e)
-      if (e.button === 0) this.onAct()
-      else if (e.button === 1) this.onDash()
+      if (e.button === 0) { this.held = true; this.since = performance.now(); this.onLeft() }
       else if (e.button === 2) this.onJump()
     }, { signal })
     on.addEventListener('contextmenu', e => e.preventDefault(), { signal })
     on.addEventListener('auxclick', e => e.preventDefault(), { signal })
     on.addEventListener('wheel', e => { e.preventDefault(); this.onWheel(-Math.sign(e.deltaY)) }, { signal, passive: false })
   }
+
+  /** The left button has been down long enough to mean "this way" rather than "to there". */
+  get leading(): boolean { return this.held && performance.now() - this.since > 220 }
 
   dispose() { this.stop.abort() }
 }

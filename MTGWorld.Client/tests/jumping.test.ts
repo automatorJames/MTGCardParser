@@ -26,7 +26,7 @@ test('worlds have barriers of both sorts, each with clear road before and after'
   }
 })
 
-test('every barrier stops a walker and lets a jumper over', () => {
+test('every barrier stops a walker, lets a jumper over, and is crossed unaided by one sent with a click', () => {
   const sim = new Sim(7, 0), p = sim.player, { w } = sim.world
   sim.actors.length = 0
   for (const { k, dx, dy } of barriers(sim)) for (const way of [1, -1]) {
@@ -40,6 +40,10 @@ test('every barrier stops a walker and lets a jumper over', () => {
     place()
     for (let t = 0; t < 1; t += DT) { if (past() > -0.95 && past() < -0.6) sim.jump(); sim.step(DT, { x: ux, y: uy }) }
     assert.ok(past() > 0.5 && p.z < 0.9, `${name}: jumped only to ${past()}`)
+    place()
+    sim.walkTo(cx + ux * 1.4, cy + uy * 1.4)
+    for (let t = 0; t < 4 && past() < 1.2; t += DT) sim.step(DT, { x: 0, y: 0 })
+    assert.ok(past() > 1, `${name}: a click got only to ${past()}`)
   }
 })
 

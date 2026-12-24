@@ -24,10 +24,9 @@ export function App() {
       </div>
       <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
       <dl className="keys">
-        <dt>Move</dt><dd>You follow the cursor; no need to hold anything</dd>
-        <dt>Left button</dt><dd>Strike, or enter and challenge what you stand before</dd>
-        <dt>Right button</dt><dd>Jump over logs, walls and gaps</dd>
-        <dt>Middle button</dt><dd>Dash: a little faster for a moment, then it has to refill</dd>
+        <dt>Move</dt><dd>You follow the cursor. Space changes to clicking where to go, or holding the left button to lead</dd>
+        <dt>Attack, enter</dt><dd>Shift; also the left button while following the cursor</dd>
+        <dt>Jump</dt><dd>Right button, over logs, walls and gaps</dd>
         <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
       </dl>
     </main>
@@ -74,15 +73,16 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       {hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}
       <nav className="bar">
         <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
+        <button onClick={e => { e.currentTarget.blur(); game.current?.toggleMouse() }}><kbd>Space</kbd>{hud?.mode === 'click' ? 'Click to move' : 'Follow cursor'}</button>
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
       <canvas ref={map} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
       {help && (
         <div className="help">
-          Move the <b>cursor</b> to walk · <b>Left</b> strike or enter · <b>Right</b> jump · <b>Middle</b> dash · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+          {hud?.mode === 'click' ? <><b>Click</b> or <b>hold left</b> to walk · <b>Shift</b> attack or enter</> : <>Move the <b>cursor</b> to walk · <b>Left</b> or <b>Shift</b> attack or enter</>} · <b>Right</b> jump · <b>Space</b> mouse mode · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
-      {hud?.prompt && !foe && <div className="prompt"><kbd>Left-click</kbd>{hud.prompt}</div>}
+      {hud?.prompt && !foe && <div className="prompt"><kbd>{hud.mode === 'click' ? 'Shift' : 'Left-click'}</kbd>{hud.prompt}</div>}
       {said && <div className="said" key={said.n}>{said.text}</div>}
       {foe?.traits && (
         <div className="meet" role="status">

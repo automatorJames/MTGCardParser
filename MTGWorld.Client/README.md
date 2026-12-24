@@ -17,15 +17,15 @@ It needs no server. `?play&color=0..4&seed=N` skips the menu (colors are in the 
 
 The game is played with the mouse. Walking by keyboard or gamepad was taken out on purpose, to get the mouse right first; it is to come back.
 
-| | Mouse | Key that does the same |
-|---|---|---|
-| Walk | The player follows the cursor: slower near it, and not at all under it | |
-| Strike; enter or challenge what one stands before | Left button. A mob within reach is struck first. | F strikes, E enters |
-| Jump | Right button | Space |
-| Dash | Middle button | Shift |
-| Zoom, camera, map, help, menu | Wheel | V, M, H, Esc |
+Space changes between two ways of using the mouse, and the choice is remembered:
 
-A dash is a quarter faster than a walk for a second and a half, and takes six to refill; the bar under the player's feet is there only until it has.
+| | Follow the cursor | Click to move |
+|---|---|---|
+| Walk | The player follows the cursor: slower near it, and not at all under it | Left click walks to a spot, jumping what lies in the way, and enters the place or challenges the guard clicked on; holding the button leads the player by the cursor |
+| Attack; enter or challenge what one stands before | Left button or Shift. A mob within reach is struck first. | Shift |
+| Jump | Right button | Right button |
+
+F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
 
 ## Mobs
 
@@ -56,7 +56,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 | Mood | Each color's land has its own |
 | Size | A mob's size goes with its starting life total |
 | Melee | Buys time to get away; it never destroys |
-| Controls | The mouse alone for now, with nothing to hold down |
+| Controls | The mouse alone for now, following the cursor or clicking to move |
 | Bloom | Only from lights and special things, never from a character for being pale |
 | Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`) |
 | Audience, devices | The user and friends; desktop browsers |
