@@ -359,6 +359,7 @@ static class EvaluationCommands
             });
         else
         {
+            // (A study's games take from one minute to twenty: in batches of only as many as are played at once, most cores wait for the slowest. rounds=6: six times as many.)
             // workers=1: this machine and every bot worker play batches from one queue (parallel=0 leaves this one out).
             var queue = new ArenaWorkers.GameQueue(games);
             foreach (var g in studied?.Before.Keys ?? [])
@@ -371,7 +372,7 @@ static class EvaluationCommands
                 if (queue.Finish(result.Game))
                     Record(result, machine);
                 return result.Game;
-            }, Rounds: study > 0 ? 1 : agent is "search" or "service" ? 2 : 60), Math.Max(0, here), queue, CancellationToken.None).Wait();
+            }, Rounds: study > 0 ? Number("rounds", 6) : agent is "search" or "service" ? 2 : 60), Math.Max(0, here), queue, CancellationToken.None).Wait();
             // Every box gave up: the rest are played here.
             Parallel.For(0, games, g =>
             {
