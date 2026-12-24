@@ -127,6 +127,37 @@ public sealed class SearchPolicyTests
         Assert.Equal(plain.LastSearch, nothing.LastSearch);
     }
 
+    // The same player on both sides in the strong playouts: the same deals and luck, so the same games.
+    [Fact]
+    public void A_studys_strong_playouts_are_of_the_same_deals()
+    {
+        var bot = Bot(3, x => x);
+        bot.StudyPlayouts = 6;
+        bot.StrongPlayer = s => new HeuristicAgent(s);
+        bot.StrongPlayouts = x => [.. x.Plans.Select((_, i) => i == 0 ? 5 : 3)];
+        SearchAgent.StudiedDecision first = null;
+        var game = Board(new Watch(bot, () => first ??= bot.Studied), "Mountain", 4, ("Hill Giant", P0, Zone.Hand), ("Raging Goblin", P0, Zone.Hand));
+        game.PlayTurn(P0);
+        Assert.NotNull(first);
+        Assert.Equal(first.Plans.Count, first.Kinds.Count);
+        Assert.Contains("creature", first.Kinds);
+        Assert.Equal(first.Plans.Select((_, i) => i == 0 ? 5 : 3), first.Strong.Select(x => x.Count));
+        for (var plan = 0; plan < first.Plans.Count; plan++)
+            Assert.Equal(first.Playouts[plan].Take(first.Strong[plan].Count).Select(x => (x.Won, x.Turns, x.Leaf)), first.Strong[plan].Select(x => (x.Won, x.Turns, x.Leaf)));
+    }
+
+    sealed class Watch(SearchAgent inner, Action after) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var response = inner.Decide(game, decision);
+            after();
+            return response;
+        }
+    }
+
     /// <summary>At its first main phase's choice of an action, shows the game.</summary>
     sealed class AtMain(Action<Game, ChooseAction> see) : IGameDecisionMaker
     {

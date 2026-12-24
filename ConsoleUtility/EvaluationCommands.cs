@@ -109,6 +109,8 @@ static class EvaluationCommands
             {
                 studying.StudyDepth = StudyDepth;
                 (studying.StudyPlayouts, studying.Studied) = (_drawn.NextDouble() < share ? study : 0, null);
+                if (StudyStrong is { } strong)
+                    (studying.StrongPlayer, studying.StrongPlayouts) = (strong.Player, strong.Playouts);
                 var chosen = studying.Decide(game, decision);
                 if (studying.Studied is { } studied)
                     studies.Add(Studied(seed, name, teacher, studied, studying.LastSearch));
@@ -135,6 +137,42 @@ static class EvaluationCommands
     static PolicyModel StudyValue;
 
     /// <summary>
+    /// <c>strong=8</c>: every plan of a studied decision is played on so many times by the search bot on both sides too (<c>strongrolls=8</c> rollouts), on the study's first
+    /// deals; and <c>strongmore=24</c> times those plans that any of four ways to choose picks, where they pick differently: today's judge (the evaluation after the
+    /// next turn), half the second judge a turn later, half the policy's value after the next turn with the evaluation a turn later, and what the simple bot's
+    /// playouts come to. They pick by the deals from the <c>strongmore</c>th on (<c>picks</c> in the line), which the strong playouts don't use.
+    /// </summary>
+    sealed record Strong(Func<int, IDecisionMaker> Player, int Times, int More)
+    {
+        public IReadOnlyList<int> Playouts(SearchAgent.StudiedDecision x)
+        {
+            var picks = Picks(x, More).Distinct().ToList();
+            return Enumerable.Range(0, x.Plans.Count).Select(p => picks.Count > 1 && picks.Contains(p) ? Math.Max(Times, More) : Times).ToList();
+        }
+
+        /// <summary>The plan each of the four picks.</summary>
+        public static List<int> Picks(SearchAgent.StudiedDecision x, int from)
+        {
+            int Best(Func<SearchAgent.StudiedPlayout, double> worth)
+            {
+                var means = x.Playouts.Select(plan => plan.Skip(from).Average(worth)).ToList();
+                return means.IndexOf(means.Max());
+            }
+            double Won(SearchAgent.StudiedPlayout p) => p.Won is { } won ? won ? 1 : 0 : 0.5;
+            double At(SearchAgent.StudiedPlayout p, int turn, Func<GameState, double> judge) => p.At[turn] is { } s ? judge(s) : Won(p);
+            double Hand(GameState s) => BoardEvaluator.Default.WinProbability(s, x.Player);
+            return
+            [
+                Best(p => At(p, 1, Hand)),
+                Best(p => At(p, 2, s => (Hand(s) + (StudyJudge?.WinProbability(s, x.Player) ?? Hand(s))) / 2)),
+                Best(p => (At(p, 1, s => StudyValue?.Value(s, x.Player) ?? Hand(s)) + At(p, 2, Hand)) / 2),
+                Best(Won),
+            ];
+        }
+    }
+    static Strong StudyStrong;
+
+    /// <summary>
     /// A studied decision as a line: its plans, what the search made of them, and for each plan's playouts who won, after how many turns,
     /// what the standard evaluation gave the player at the first decision after this turn, the next and the one after that (null once the
     /// game was over), and the position after the next turn, where a search's rollout ends, as a dump has positions.
@@ -147,7 +185,13 @@ static class EvaluationCommands
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             game, player = me.Value, won = 0.5, turns = 0, teacher, decks = new[] { "", "" },
-            study = seed, whole = Math.Min(StudyWhole, x.Playouts[0].Count), turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans,
+            study = seed, whole = Math.Min(StudyWhole, x.Playouts[0].Count), turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans, kinds = x.Kinds,
+            // Each plan's strong playouts, by deal: 1 won, 0 lost, null neither.
+            strong = x.Strong?.Select(plan => plan.Select(p => p.Won is { } won ? won ? 1 : 0 : (int?)null)), strongTurns = x.Strong?.Select(plan => plan.Select(p => p.Turns)),
+            // (And what the evaluation and the second judge make of them at each turn's end: less luck in that than in who won.)
+            strongAt = x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))))),
+            strongLeaf = StudyJudge is not { } second ? null : x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(second.WinProbability(s, me))))),
+             picks = StudyStrong is null ? null : Strong.Picks(x, StudyStrong.More),
             searched = searched.Select(s => new object[] { s.Plan, s.Rollouts, Short(s.WinChance) }),
             playouts = x.Playouts.Select(plan => plan.Select((p, deal) => new
             {
@@ -203,6 +247,14 @@ static class EvaluationCommands
         StudyDepth = Math.Max(2, Number("depth", 3));
         StudyWhole = Number("whole", int.MaxValue);
         var teacher = $"study={Number("study", 0)},share={Number("studyshare", 10)},depth={StudyDepth},whole={options.GetValueOrDefault("whole", "all")},agent={agent},leaf={Path.GetFileName(options.GetValueOrDefault("leaf", ""))},value={Path.GetFileName(options.GetValueOrDefault("value", ""))}";
+        if (Number("strong", 0) is > 0 and var times)
+        {
+            var (more, rolls) = (Number("strongmore", 24), Number("strongrolls", 8));
+            if (Number("study", 0) <= more)
+                throw new ArgumentException($"study={Number("study", 0)}: the plans are picked by the deals past the first strongmore={more}.");
+            teacher += $",strong={times},more={more},rolls={rolls}";
+            StudyStrong = new(s => SelfPlayCommands.Service(s, serviceDecks.Value, 1, rollouts: rolls), times, more);
+        }
         if (options.GetValueOrDefault("value") is { } valued)
             StudyValue = PolicyModel.Load(File.Exists(valued) || !Path.IsPathRooted(valued) ? valued : Path.Combine("evals", Path.GetFileName(valued)));
         if (options.GetValueOrDefault("leaf") is { } leaf)

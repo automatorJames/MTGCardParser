@@ -421,7 +421,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
         double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
-            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions));
+        {
+            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions), plans.Select(p => Kind(state, action.Player, action.Options, p)).ToList());
+            if (StrongPlayouts?.Invoke(Studied) is { } times)
+                Studied = Studied with { Strong = PlayedToTheEnd(game, action.Player, action.Options, plans, times, Stats.Decisions, StrongPlayer) };
+        }
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions, Spent);
         var scale = _options.Scaled ? Scale(_means) : 1;
@@ -1250,20 +1254,28 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         : [plan, .. AttackPlans(after, me).Where(x => x.Count > 0).OrderByDescending(x => x.Count).Take(MostLines - 1).Select(x => plan with { Attackers = x })];
 
     /// <summary>The game with the hidden cards dealt again and the plan to be carried out, both sides the rollouts' players.</summary>
-    Game CopyFor(Game game, PlayerId me, Plan plan, int seed, Func<IDecisionMaker, IDecisionMaker> watched = null)
+    /// <param name="players">Who plays both sides, from a seed; null for the rollouts' player.</param>
+    Game CopyFor(Game game, PlayerId me, Plan plan, int seed, Func<IDecisionMaker, IDecisionMaker> watched = null, Func<int, IDecisionMaker> players = null)
     {
+        players ??= _policy;
         var decks = _options.Decks;
         var state = _options.Redeal
             ? HiddenInformation.Redeal(game.State, me, new Random(seed), decks is null ? null : (opponent, count, rng) => decks.Deal(game.State, me, opponent, count, rng))
             : null;
         var agents = game.State.Players
-            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, _policy(seed ^ 0x5bd1e995)) : _policy(seed + 7919 * (p.Id.Value + 1)))
+            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, players(seed ^ 0x5bd1e995)) : players(seed + 7919 * (p.Id.Value + 1)))
             .Select(x => watched is null ? x : watched(x)).ToList();
         return game.Copy(agents, seed: seed, state: state);
     }
 
     /// <summary>With more than 0, the next searched decision's plans are each played to the end of the game this many times as well (see <see cref="Studied"/>), unless there are more than eight; it changes no choice.</summary>
     public int StudyPlayouts { get; set; }
+
+    /// <summary>With both, a studied decision's plans are played to the end by <see cref="StrongPlayer"/> on both sides too, as often as this says of each plan once the rollouts' player has been through them: on the first of the same deals.</summary>
+    public Func<StudiedDecision, IReadOnlyList<int>> StrongPlayouts { get; set; }
+
+    /// <summary>The better player of <see cref="StrongPlayouts"/>, from a seed.</summary>
+    public Func<int, IDecisionMaker> StrongPlayer { get; set; }
 
     /// <summary>After how many turns' ends a studied playout's position is kept.</summary>
     public int StudyDepth { get; set; } = 3;
@@ -1282,7 +1294,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// A search's choice, its horizon and its judge can be held against that, where a match of hundreds of games tells little.
     /// </summary>
     /// <param name="Playouts">For each plan, each deal's playout.</param>
-    public sealed record StudiedDecision(GameState State, PlayerId Player, IReadOnlyList<string> Plans, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Playouts);
+    /// <param name="Kinds">What kind of plan each is: pass, land, creature, removal, spell, ability, attack, no attack, block, no block.</param>
+    /// <param name="Strong">For each plan, the playouts by <see cref="StrongPlayer"/>, the first on the first deal of <paramref name="Playouts"/> and so on.</param>
+    public sealed record StudiedDecision(GameState State, PlayerId Player, IReadOnlyList<string> Plans, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Playouts, IReadOnlyList<string> Kinds = null, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Strong = null);
+
+    static string Kind(GameState state, PlayerId me, ImmutableList<LegalAction> actions, Plan plan) => plan switch
+    {
+        { Attackers: { } attack } => attack.Count > 0 ? "attack" : "no attack",
+        { Blocks: { } blocks } => blocks.Count > 0 ? "block" : "no block",
+        _ => actions[plan.Action] switch
+        {
+            PassPriority => "pass",
+            PlayLand => "land",
+            CastSpell cast when state.Object(cast.Card) is { } card => plan.Targets is { } targets && targets.Any(t => t.IsObject && state.Object(t.Object.Value) is { Zone: Zone.Battlefield } hit && hit.Controller != me) ? "removal" : card.Card.IsCreature ? "creature" : "spell",
+            CastSpell => "spell",
+            _ => "ability",
+        },
+    };
 
     /// <param name="At">The position at the first decision after this turn, after the next and so on (<see cref="StudyDepth"/>); null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
@@ -1290,15 +1318,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
 
     /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
-    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision)
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision) =>
+        PlayedToTheEnd(game, me, actions, plans, plans.Select(_ => playouts).ToList(), decision, null);
+
+    IReadOnlyList<IReadOnlyList<StudiedPlayout>> PlayedToTheEnd(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, IReadOnlyList<int> times, int decision, Func<int, IDecisionMaker> players)
     {
-        var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
-        Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
+        var played = times.Select(n => new StudiedPlayout[n]).ToList();
+        var jobs = times.SelectMany((n, plan) => Enumerable.Range(0, n).Select(deal => (Plan: plan, Deal: deal))).ToList();
+        Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
-            var (plan, deal) = (job / playouts, job % playouts);
+            var (plan, deal) = jobs[job];
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
             var seen = new GameState[StudyDepth];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen));
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen), players);
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -1348,13 +1380,24 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     }
 
     /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends.</summary>
-    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen) : IDecisionMaker
+    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen) : IGameDecisionMaker
     {
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            See(game.State);
+            return inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision);
+        }
+
         public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            See(state);
+            return inner.Decide(state, decision);
+        }
+
+        void See(GameState state)
         {
             if (state.Turn - from - 1 is var past and >= 0 && past < seen.Length)
                 seen[past] ??= state;
-            return inner.Decide(state, decision);
         }
     }
 
