@@ -47,11 +47,16 @@ namespace ConsoleUtility;
 /// Pair p is dealt by seed + p: keep the seeds of runs further apart than their pairs. With <c>explore=0.1</c>, a player plays another of its better plans
 /// at one searched decision in ten (<see cref="SearchOptions.Explore"/>; <c>explore</c> in an agent's own settings is for it alone), marked <c>explored</c>.
 /// </para>
+/// <para>
+/// With <c>parted=40</c>, B's bot is asked at every choice of A's too, with the same deals and luck; where it would have done something else, both plays are
+/// played to the end so many times on fresh deals by simple players, and <c>partedstrong=4</c> times by <c>strongbot=search,rollouts=8</c> (<see cref="PartedChoices"/>).
+/// The games go as they do without it. <c>only=0-7,12</c> plays only those games of the run.
+/// </para>
 /// </summary>
 static class ArenaCommands
 {
     /// <summary>The arena's own settings, those of an agent aside (which Configure asks for one by one: <see cref="AskedSettings"/>).</summary>
-    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why"];
+    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why", "parted", "partedstrong", "strongbot", "only"];
 
     /// <summary>An agent's settings, with which of them were asked for: one that never was is a name nobody knows.</summary>
     sealed class AskedSettings(IEnumerable<string> given)
@@ -275,7 +280,10 @@ static class ArenaCommands
             var aFirst = g % 2 == 0;
             var agentA = Make(a, pairSeed * 2 + 1);
             var agentB = Make(b, pairSeed * 2 + 2);
-            IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
+            // (A copy with nothing remembered at each choice, so what B's would do follows from the position alone.)
+            var parting = Number("parted", 0) is > 0 and var playouts && agentA is SearchAgent asked && agentB is SearchAgent
+                ? new PartedChoices(asked, () => (SearchAgent)Make(b, pairSeed * 2 + 1), playouts, Number("partedstrong", 0), s => Make(Text("strongbot", "search,rollouts=8") + ",threads=1", s)) : null;
+            IDecisionMaker[] agents = aFirst ? [(IDecisionMaker)parting ?? agentA, agentB] : [agentB, (IDecisionMaker)parting ?? agentA];
             var seatA = new PlayerId(aFirst ? 0 : 1);
             // The decisions searched, with who decided: the states are kept as they were, and written out at the end, when it's known who won.
             var searchedDecisions = new List<SearchedDecision>();
@@ -311,8 +319,9 @@ static class ArenaCommands
             if (searchedDecisions.Count > 0 && error is null)
                 record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
                     game.State.Winner is not { } winner ? 0.5 : winner == x.Player ? 1 : 0, game.State.Turn, Teacher(x.Player == seatA ? a : b)) + "\n")), packed: true);
-            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0, SearchedByA: Of(agentA)?.Searched ?? 0, SecondsOfA: Of(agentA)?.Seconds ?? 0);
+            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0, SearchedByA: Of(agentA)?.Searched ?? 0, SecondsOfA: Of(agentA)?.Seconds ?? 0, Parted: parting?.Found);
         }
+        var parted = new List<(int Pair, PartedChoice Choice)>();
 
         GameRecordFile records = null;
         var (playing, recordingTook) = (0.0, 0.0);
@@ -329,6 +338,12 @@ static class ArenaCommands
             lock (played)
                 (playing, recordingTook, searchedByA, secondsOfA) = (playing + result.Wall, recordingTook + result.Recording, searchedByA + result.SearchedByA, secondsOfA + result.SecondsOfA);
             played[g] = (result.Outcome, result.Turn, new SearchStats { Searched = result.Searched, Seconds = result.Seconds, Rollouts = result.Rollouts, FailedRollouts = result.FailedRollouts });
+            foreach (var choice in result.Parted ?? [])
+            {
+                lock (parted)
+                    parted.Add((g / 2, choice));
+                RunLog.Current?.Event("parted", new { game = g, result.Outcome, choice });
+            }
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
             Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}) on {machine}: {result.Outcome} on turn {result.Turn}");
             RunLog.Current?.Event("game", new { result.Game, result.Outcome, result.Turn, result.Searched, result.Seconds, result.Rollouts, result.FailedRollouts, result.Error, result.Wall, machine, deck = deckPairs[g / 2][g % 2].PlayerName, opponentDeck = deckPairs[g / 2][1 - g % 2].PlayerName, first = g % 2 == 0 });
@@ -371,6 +386,13 @@ static class ArenaCommands
             Parallel.ForEach(chosen, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) },
                 g => Console.WriteLine(ArenaWorkers.Line(Play(g))));
             return;
+        }
+
+        if (Text("only", null) is { } wanted)
+        {
+            var kept = ArenaWorkers.ParseGames(wanted).ToHashSet();
+            foreach (var g in Enumerable.Range(0, pairs * 2).Where(g => !kept.Contains(g)))
+                queue.Skip(g);
         }
 
         if (Text("against", null) is { } against)
@@ -497,7 +519,7 @@ static class ArenaCommands
         var (low, high) = Wilson(wins, decided);
         Say($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
         if (unfinished > 0)
-            Say(control is not null
+            Say(options.ContainsKey("only") ? $"  Only the games asked for: {unfinished} pairs not played." : control is not null
                 ? $"  Stopped early: {stoppedAt} games changed from the control settled it at 99%; {unfinished} pairs not played or not finished."
                 : $"  Stopped early: {stoppedAt} pairs one side took settled it at 99%; {unfinished} pairs not played or not finished.");
         Say($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
@@ -511,6 +533,8 @@ static class ArenaCommands
         var (searchedByB, secondsOfB) = (played.Sum(x => x.Stats?.Searched ?? 0) - searchedByA, played.Sum(x => x.Stats?.Seconds ?? 0) - secondsOfA);
         if (searchedByA > 0 && searchedByB > 0)
             Say($"  A took {secondsOfA / searchedByA * 1000:N0} ms a searched decision ({searchedByA:N0}), B {secondsOfB / searchedByB * 1000:N0} ms ({searchedByB:N0}).");
+        if (Number("parted", 0) > 0)
+            PartedChoices.Tell(parted, searchedByA, Say);
         if (records is not null)
             Say($"  Recorded {records.Games} games{(records.Before.Count > 0 ? $" beside the {records.Before.Count} there" : "")} in {Text("record", null)}, {records.Bytes / 1024.0 / Math.Max(1, records.Games):N0} KB a game; writing them out took {recordingTook / Math.Max(0.1, playing):P2} of the games' time.");
         if (byDeck.Count <= 60)
@@ -582,4 +606,4 @@ static class ArenaCommands
 
 /// <summary>One arena game's result, as a worker reports it.</summary>
 /// <param name="Lines">With <c>record</c>, the game's searched decisions (<see cref="DecisionRecord"/>), packed.</param>
-sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0, int SearchedByA = 0, double SecondsOfA = 0);
+sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0, int SearchedByA = 0, double SecondsOfA = 0, IReadOnlyList<PartedChoice> Parted = null);
