@@ -894,8 +894,19 @@ public static class Interpreter
                 game.HoldCostChange(change, changeUntil == -1 ? null : changeUntil, ctx);
                 return ctx;
 
+            // "Until end of turn, you may look at face-down creatures you don't control any time" (Lumbering Laundry): the rule, held for the
+            // turn by the card that gave it (Game.RevealStandingCards), and not a yes or no.
+            case Lasting { Effect: Optional { Effect: LookAt { AnyTime: true } looking } } lookingFor:
+                if (ctx.Source is not { } shower || UntilTurn(lookingFor.Duration, state, ctx.Controller) is not { } shownUntil)
+                    return Skipped(game, looking, "look duration", ctx);
+                // ("The top card of their library", of the opponent chosen as it began (Xanathar): the only one there is.)
+                var heldLook = (LookAt)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(looking, node => node is PlayerSelector { Kind: PlayerKind.ThatPlayer or PlayerKind.TargetOpponent } ? new PlayerSelector(PlayerKind.YourOpponents) : node);
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(shower, 0, 0, [], shownUntil == -1 ? null : shownUntil, Abilities: [new StaticAbility(heldLook)], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             // "Until end of turn, you may activate loyalty abilities of Jace planeswalkers you control on any player's turn any time
             // you could cast an instant": the rule, held for the turn by the spell's card (Game.ActivatesAnyTime).
+
             case Lasting { Effect: Optional { Effect: ActivateAnyTime anyTime } } lasting when Game.AnyTimeRead(anyTime) && ctx.Source is { } rulesCard && UntilTurn(lasting.Duration, state, ctx.Controller) is { } anyTimeUntil:
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(rulesCard, 0, 0, [], anyTimeUntil == -1 ? null : anyTimeUntil, Abilities: [new StaticAbility(anyTime)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
@@ -2635,7 +2646,8 @@ public static class Interpreter
                     return Skipped(game, aspect, "aspect", ctx);
                 // "Return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)" (Enduring
                 // Innocence): the card the step before put back is the "it" that changes, though its creature left.
-                var returned = !ctx.SelfStillPresent && ctx.Source is { } back && game.State.Object(back) is { Zone: Zone.Battlefield };
+                // (One another effect had put back before is a new object, and stays what it is: rule 400.7.)
+                var returned = !ctx.SelfStillPresent && ctx.Source is { } back && game.State.Object(back) is { Zone: Zone.Battlefield } && game.MovedWhileResolving(back);
                 var objects = aspect.Objects is null or Self && !ctx.SelfStillPresent && !returned ? []
                     : aspect.Objects is null or Self && returned ? [ctx.Source.Value]
                     : aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
@@ -6312,6 +6324,8 @@ public static class Interpreter
             // player plays; not a yes or no asked as the effect resolves, whose no would lose it.
             case Optional { Effect: PlayCard or RiddenPlay or MayPlayFrom { Free: false } or RiddenPlayFrom { Play.Free: false } } mayPlay when duration is not null:
                 return WithDuration(mayPlay.Effect, duration);
+            case Optional { Effect: LookAt { AnyTime: true } } looking when duration is not null:
+                return new Lasting(looking, duration);
             case Optional optional:
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
@@ -7303,6 +7317,9 @@ public static class Interpreter
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) or nameof(Zone.Exile) } pick } =>
             Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
+        // "You may sacrifice a permanent other than that creature or this equipment" (Saw) with no other there.
+        Sacrifice { Player: null or PlayerSelector { Kind: PlayerKind.You }, Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, UpTo: false } given } =>
+            !Resolver.Objects(given with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Any(id => ctx.State.Object(id)?.Controller == chooser),
         // "You may cast any number of the copies without paying their mana costs" (Bloodthirsty Adversary) with no copy made,
         // its cost paid no times: nothing to cast (the "may" was asked anyway, a second question after declining to pay).
         PlayCard { Duration: null, Card: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } amongCopies } cards }

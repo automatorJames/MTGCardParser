@@ -66,7 +66,7 @@ public sealed record LandPlayed(PlayerId Player, ObjectId Land, Zone From = Zone
 public sealed record SpellCast(StackItem Item) : GameEvent;
 public sealed record AbilityActivated(StackItem Item, bool HasTapCost = false, bool InGraveyard = false) : GameEvent;
 /// <summary>Hidden cards were shown: to <paramref name="To"/> only ("look at"), or to every player.</summary>
-/// <param name="By">The permanent whose standing rule revealed them ("reveal the first card you draw each turn"), for "whenever you reveal … this way".</param>
+/// <param name="By">The permanent whose standing rule revealed them ("reveal the first card you draw each turn"), for "whenever you reveal … this way"; or lets <paramref name="To"/> look any time.</param>
 public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null, ObjectId? By = null) : GameEvent;
 /// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
 public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex, bool HasTapCost = false) : GameEvent;
@@ -626,7 +626,7 @@ public static class Reducer
             {
                 var next = state;
                 foreach (var id in revealed.Objects)
-                    if (next.Object(id) is { Zone: Zone.Hand or Zone.Library } shown)
+                    if (next.Object(id) is { Zone: Zone.Hand or Zone.Library } or { FaceDown: true } && next.Object(id) is { } shown)
                         next = next.WithObject(shown with { KnownTo = revealed.To is { } to ? (shown.KnownTo ?? []).Add(to) : [.. state.PlayerIds] });
                 return next;
             }
