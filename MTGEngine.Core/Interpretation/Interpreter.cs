@@ -2398,7 +2398,8 @@ public static class Interpreter
                 var moved = 0;
                 // "When this creature dies, … put this creature's counters on that token": one that has left has the counters it
                 // last had, put on the other without being taken from anything.
-                var holders = from.Where(x => !to.Contains(x) || from.Count > 1)
+                // (Copied, not moved, its own counters are put on itself too: Denry Klin sees himself enter.)
+                var holders = from.Where(x => move.Copy || !to.Contains(x) || from.Count > 1)
                     .Select(x => game.State.Object(x) is { Zone: Zone.Battlefield } live ? (Holder: live, Live: true) : (Holder: game.State.LastKnownOf(x), Live: false))
                     .Where(x => x.Holder is not null).ToList();
                 foreach (var (holder, live) in holders)
@@ -2408,7 +2409,7 @@ public static class Interpreter
                         // "A counter of each kind not on Goldberry": one of every kind the other has none of.
                         if (move.Counters.Count is Special { Kind: "OneOfEachKindNotThere" })
                             amount = game.State.Object(to[0]) is { } receiver && receiver.CountersOf(kind) == 0 ? 1 : 0;
-                        if (amount <= 0 || to[0] == holder.Id)
+                        if (amount <= 0 || to[0] == holder.Id && !move.Copy)
                             continue;
                         // "Any number" includes leaving counters on the source (Scrounging Bandar).
                         if (move.Counters.Count is Special { Kind: "AnyNumber" })
