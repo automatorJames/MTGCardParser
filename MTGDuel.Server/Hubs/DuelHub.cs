@@ -215,16 +215,35 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
         await Groups.AddToGroupAsync(Context.ConnectionId, match.Id);
         await Groups.AddToGroupAsync(Context.ConnectionId, $"{match.Id}:{seat}");
         await Clients.Caller.SendAsync("status", match.Status());
-        var (view, prompt, lines) = match.Snapshot(seat);
-        if (lines.Count > 0)
-            await Clients.Caller.SendAsync("log", lines);
-        if (view is not null)
-            await Clients.Caller.SendAsync("view", view);
-        await Clients.Caller.SendAsync("prompt", prompt);
+        await CatchUp(() => match.Snapshot(seat), Clients.Caller.SendAsync);
         if (match.Human(seat) is { } human)
             await Clients.Caller.SendAsync("stops", human.Stops.Settings);
         if (assistants.Existing(match.Id, seat) is { } assistant)
             await Clients.Caller.SendAsync("assistant", assistant.State());
+    }
+
+    /// <summary>
+    /// Sends a joining screen where the game is, and again whatever changed meanwhile: the game goes on as this is sent, and a prompt that came
+    /// first was wiped by the older "nothing asked" sent after it (a new game hung on "Waiting for Search", its mulligan never shown).
+    /// </summary>
+    public static async Task CatchUp(Func<(SeatView View, PromptView Prompt, IReadOnlyList<LogLine> Lines)> snapshot, Func<string, object, CancellationToken, Task> send)
+    {
+        var (view, prompt, lines) = snapshot();
+        if (lines.Count > 0)
+            await send("log", lines, default);
+        if (view is not null)
+            await send("view", view, default);
+        await send("prompt", prompt, default);
+        while (true)
+        {
+            var (viewNow, promptNow, _) = snapshot();
+            if (ReferenceEquals(viewNow, view) && ReferenceEquals(promptNow, prompt))
+                return;
+            if (!ReferenceEquals(viewNow, view))
+                await send("view", viewNow, default);
+            await send("prompt", promptNow, default);
+            (view, prompt) = (viewNow, promptNow);
+        }
     }
 
     /// <summary>The screen of a seat closed (another page opened): the match goes on for a while, in case it's come back to.</summary>
