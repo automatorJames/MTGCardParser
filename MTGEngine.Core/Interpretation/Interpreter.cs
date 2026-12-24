@@ -4305,10 +4305,12 @@ public static class Interpreter
                     return Skipped(game, cantBe, "duration", ctx);
                 List<Selector> about = cantBe.Objects is Union { Members: var parts } ? [.. parts] : [cantBe.Objects];
                 if (until != -1 && !by.Contains("Countered") && ctx.Source is { } ruling)
-                    foreach (var general in about.OfType<ObjectSelector>().Where(IsRuleAboutAny).ToList())
+                    foreach (var named in about.OfType<ObjectSelector>().ToList())
                     {
+                        if (RuleAboutAny(named, ctx) is not { } general)
+                            continue;
                         game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(ruling, 0, 0, [], until, Abilities: [new StaticAbility(cantBe with { Objects = general, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
-                        about.Remove(general);
+                        about.Remove(named);
                     }
                 foreach (var id in about.SelectMany(x => Resolver.Objects(x, ctx)).Distinct())
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
@@ -4919,9 +4921,9 @@ public static class Interpreter
                         game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, CombatRules: rules), effect, ctx)));
                     return ctx;
                 }
-                if (until != -1 && restriction.Objects is ObjectSelector general && IsRuleAboutAny(general) && ctx.Source is { } stated)
+                if (until != -1 && restriction.Objects is ObjectSelector named && RuleAboutAny(named, ctx) is { } general && ctx.Source is { } stated)
                 {
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(stated, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(stated, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Objects = general, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
                     return ctx;
                 }
                 foreach (var id in objects)
@@ -6930,13 +6932,42 @@ public static class Interpreter
     /// <summary>
     /// Whether a rule made for a time about <paramref name="objects"/> is about whatever fits as it's applied: "creatures without
     /// flying can't block this turn" changes no characteristic and no controller, so it holds for a creature that comes later too
-    /// (611.2c). Only where the words need nothing of the effect that made it - kinds, colors, keywords, power, whose they are.
+    /// (611.2c). Only where the words need nothing of the effect that made it - kinds, colors, keywords, power, whose they are,
+    /// the quality chosen for its source (Twins of Discord).
     /// </summary>
     static bool IsRuleAboutAny(ObjectSelector objects) =>
-        objects is { Quantifier: Quantifier.All, Count: null, Other: false, Filter: { Zone: null } filter }
+        objects is { Quantifier: Quantifier.All or Quantifier.Each, Count: null, Other: false, Filter: { Zone: null } filter }
         && (filter.Qualifiers ?? []).All(q => q.Vocabulary is "CardType" or "ManaColor" or "CreatureType" or "Supertype" or "Colorfulness")
         && filter.Controller is null or { Player: PlayerSelector { Kind: PlayerKind.You or PlayerKind.YourOpponents or PlayerKind.EachOpponent or PlayerKind.AnyOpponent, Of: null, Where: null }, Relation: "Control" }
-        && (filter.With ?? []).All(w => w is HasKeywords or CharacteristicBound { Value: Fixed });
+        && (filter.With ?? []).All(w => w is HasKeywords or CharacteristicBound { Value: Fixed } or CharacteristicCompared or OfChosen { Characteristic: "OfTheChosenQuality" } or Related { Relation: Relation.OtherThan, To: PinnedTargets });
+
+    /// <summary>
+    /// The same with what the effect names settled as it resolves: "creatures target player controls can't block this turn" (Ember
+    /// Gale) is about one player's creatures, "other creatures can't attack this turn" (Intimidation Bolt) about all but those left
+    /// out now, "power less than or equal to the number of …" (Rumbling Ruin) about a number. Null where it isn't such a rule.
+    /// </summary>
+    static ObjectSelector RuleAboutAny(ObjectSelector objects, EffectContext ctx)
+    {
+        if (IsRuleAboutAny(objects))
+            return objects;
+        if (objects is not { Quantifier: Quantifier.All or Quantifier.Each, Count: null, Filter: { Zone: null } filter })
+            return null;
+        if (filter.Controller is { Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.ThatPlayer } or Reference, Relation: "Control" } theirs)
+        {
+            if (Resolver.Players(theirs.Player, ctx) is not [var one])
+                return null;
+            filter = filter with { Controller = theirs with { Player = new PlayerSelector(one == ctx.Controller ? PlayerKind.You : PlayerKind.EachOpponent) } };
+        }
+        if (filter.With?.Any(x => x is CharacteristicBound { Value: not Fixed }) == true)
+            filter = filter with { With = filter.With.Select(x => x is CharacteristicBound { Value: not Fixed } bound && Quantities.Evaluate(bound.Value, ctx) is { } now ? bound with { Value = new Fixed(now) } : x).ToList() };
+        if (objects.Other)
+        {
+            var bound = Resolver.Objects(objects, ctx);
+            var spared = Resolver.Objects(objects with { Other = false }, ctx).Except(bound).Select(TargetRef.Of).ToImmutableList();
+            filter = filter with { With = [.. filter.With ?? [], new Related(Relation.OtherThan, new PinnedTargets(spared))] };
+        }
+        return objects with { Filter = filter, Other = false } is var settled && IsRuleAboutAny(settled) ? settled : null;
+    }
 
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {
