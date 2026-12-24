@@ -16,6 +16,8 @@ public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
 public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false, PlayerId? EffectOf = null, bool KeepsCounters = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
+/// <summary>A graveyard's cards put in another order ("reorder your graveyard at random").</summary>
+public sealed record GraveyardReordered(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 /// <summary>A library shuffled, and whose spell or ability had it done, if one did.</summary>
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order, PlayerId? EffectOf = null) : GameEvent;
 /// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
@@ -590,6 +592,10 @@ public static class Reducer
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 return next with { Objects = next.Objects.Remove(obj.Id) };
             }
+
+            case GraveyardReordered reordered:
+                return state.WithPlayer(state.Player(reordered.Player) with { Graveyard = reordered.Order });
+
             case EmptyLibraryDrawChecked checkedDraw:
                 return state.WithPlayer(state.Player(checkedDraw.Player) with { DrewFromEmptyLibrary = false });
 

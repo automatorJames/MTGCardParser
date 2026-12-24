@@ -12,15 +12,11 @@ public class RiverSongsDiaryLine : Glyph, ICardSpecific
         Steps(
             new Ir.ChooseEffect(
                 You,
+                ["RandomObject"],
                 From: [
                     new Ir.ObjectSelector(
-                        Ir.Quantifier.Count,
-                        new(
-                            [Ir.ObjectKind.Card],
-                            [Ir.Manner.AtRandom],
-                            With: [new Ir.Related(Ir.Relation.ExiledWith, ThisCard)],
-                            Zone: new("Exile")),
-                        1,
+                        Ir.Quantifier.Any,
+                        new([Ir.ObjectKind.Card], With: [new Ir.Related(Ir.Relation.ExiledWith, ThisCard)], Zone: new("Exile")),
                         Binding: "#1")]),
             new Ir.Optional(new Ir.PlayCard(You, new Ir.Reference("#1", "it"), Free: true), You)),
         new Ir.CompareCount(

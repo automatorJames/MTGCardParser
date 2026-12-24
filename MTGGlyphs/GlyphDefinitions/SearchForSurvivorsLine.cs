@@ -7,16 +7,14 @@ public class SearchForSurvivorsLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["reorder your graveyard at random. an opponent chooses a card at random in your graveyard. if it's a creature card, put it onto the battlefield. otherwise, exile it"];
 
-    // Literals SearchForSurvivorsRule, SearchForSurvivorsRule2; reordering the graveyard is not represented.
+    // The graveyard shuffled, then a card of it by lot.
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
+            new Ir.ReorderGraveyardAtRandom(You),
             new Ir.ChooseEffect(
                 Player(Ir.PlayerKind.AnyOpponent),
-                From: [
-                    new Ir.ObjectSelector(
-                        Ir.Quantifier.Count,
-                        new([Ir.ObjectKind.Card], [Ir.Manner.AtRandom], Zone: new("Graveyard", You)),
-                        1)]),
+                ["RandomObject"],
+                From: [new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Card], Zone: new("Graveyard", You)))]),
             new Ir.Conditional(
                 new Ir.IsKind(
                     new Ir.ObjectSelector(Ir.Quantifier.Those, new(Qualifiers: [Ir.Provenance.Chosen])),

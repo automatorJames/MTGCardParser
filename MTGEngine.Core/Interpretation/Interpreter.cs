@@ -1363,6 +1363,11 @@ public static class Interpreter
                 return ctx;
             }
 
+            case ReorderGraveyardAtRandom reorder:
+                foreach (var whose in Resolver.Players(reorder.Player, ctx))
+                    game.Emit(new GraveyardReordered(whose, state.Player(whose).Graveyard.OrderBy(_ => game.Rng.Next()).ToImmutableList()));
+                return ctx;
+
             case NoteManaType:
                 if (ctx.Source is { } manaNoter && ctx.SpentColors is { Count: > 0 } spentTypes)
                     game.Emit(new ChoiceRecorded(manaNoter, "Color", spentTypes.First().ToString()));
