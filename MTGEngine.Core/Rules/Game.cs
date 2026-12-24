@@ -3907,8 +3907,10 @@ public sealed partial class Game
         // "Double the amount of each type of unspent mana you have": the mana in the pool before tapping is kept if the mana tapped pays.
         var kept = ManaPayment.PaysFromSources(purpose) || ManaPayment.CantSpendMana(purpose) ? ManaPayment.Usable(State, player, purpose) : null;
 
+        var at = -1;
         foreach (var (source, color) in plan)
         {
+            at++;
             // A filter (Skycloud Expanse): its cost from the mana the sources before it made, the kind spent being one
             // that leaves the cost payable.
             if (source.Filter)
@@ -3926,7 +3928,16 @@ public sealed partial class Game
                 }
                 if (have.Pay(source.Input) is { } plainly)
                     ways.Add(plainly);
-                if (ways.OrderBy(w => Plus(w, outputs).Pay(cost) is null ? 1 : 0).FirstOrDefault() is not { } left)
+                // With more to come: what the sources after it make, and what the filters among them take, counted in (two Heap Gates for
+                // {2}{U}{U}{U} from one blue: the first spent the blue).
+                var (coming, taking) = (outputs, cost);
+                foreach (var (later, made) in plan.Skip(at + 1).Where(p => !p.Source.Delve))
+                {
+                    coming = later.Own(made).Aggregate(coming, (p, m) => m is { } c ? p.Add(c) : p.AddColorless());
+                    if (later.Filter)
+                        taking = taking.Plus(later.Input);
+                }
+                if (ways.OrderBy(w => Plus(w, coming).Pay(taking) is null ? 1 : 0).FirstOrDefault() is not { } left)
                     return false;
                 Emit(new ManaPaid(player, left));
                 if (source.Untapped)
