@@ -1005,6 +1005,10 @@ public static class Filters
                     : obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield" or Game.DamageRemovalShield));
             case ChosenBy:
                 return true;
+            // "If it targets one or more other permanents you control, … one of those permanents" (Orvar): the targets it was cast with.
+            case TargetedBy by:
+                return ctx is not null && Resolver.Objects(by.Spell, ctx).Any(id =>
+                    (state.Stack.LastOrDefault(x => x.Spell == id) ?? state.ThisTurnEventList.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == id)?.Item)?.Targets.Any(t => t.Object == obj.Id) == true);
             case Targeting targeting:
             {
                 var item = state.Stack.LastOrDefault(x => x.Spell == obj.Id) ?? state.Stack.LastOrDefault(x => x.Spell is null && x.Source == obj.Id);
@@ -1023,7 +1027,7 @@ public static class Filters
                     // "That targets you or a permanent you control".
                     Union union => union.Members.Any(member => Is(target, member)),
                     Self => target.Object == source,
-                    ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, ctx: ctx),
+                    ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, selector.Other ? source : null, ctx: ctx),
                     PlayerSelector { Kind: PlayerKind.You } => target.Player == you,
                     PlayerSelector => target.IsPlayer,
                     _ => false,

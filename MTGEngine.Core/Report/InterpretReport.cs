@@ -223,7 +223,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _predicates =
     [
         typeof(HasKeywords), typeof(HasStats), typeof(CharacteristicBound), typeof(CharacteristicCompared), typeof(HasExtreme), typeof(Distinct), typeof(Related), typeof(ActedOn), typeof(CastFrom), typeof(QualifierChoice), typeof(QualifiedKind), typeof(Compared), typeof(CastDuring),
-        typeof(CastBy), typeof(PairedWith), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(NotAmong), typeof(WhereThereIsOne), typeof(Targeting), typeof(SharesCharacteristic), typeof(ShareAspect), typeof(SharedController), typeof(OwnedByController), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword), typeof(ManaCostHas),
+        typeof(CastBy), typeof(PairedWith), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(NotAmong), typeof(WhereThereIsOne), typeof(Targeting), typeof(TargetedBy), typeof(SharesCharacteristic), typeof(ShareAspect), typeof(SharedController), typeof(OwnedByController), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword), typeof(ManaCostHas),
     ];
 
     static readonly HashSet<Type> _durations =
