@@ -366,7 +366,9 @@ public static class History
                     "BlockedOrWasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && (others is null || others.Contains(b.Blocker))
                         || about(b.Blocker, Zone.Battlefield) && (others is null || others.Contains(b.Attacker)))),
                     // "If this creature was cast this turn", "if you haven't cast the card".
-                    "Cast" => events.OfType<SpellCast>().Count(x => x.Item.Spell is { } spell && about(spell, Zone.Stack)),
+                    // (One that has left the battlefield since and come back wasn't cast: Rock Jockey.)
+                    "Cast" => events.OfType<SpellCast>().Count(x => x.Item.Spell is { } spell && about(spell, Zone.Stack)
+                        && (objectEvent.Subject is not Self || state.Object(spell) is not { Zone: Zone.Battlefield } there || there.WasCastWith("Cast"))),
                     // "If a creature spell you cast this turn was countered by a spell or ability an opponent controlled": the spell
                     // as it was cast, whose caster is the one "under the control of", and who countered it the one "by".
                     "Countered" => events.OfType<Countered>().Count(x => events.OfType<SpellCast>().FirstOrDefault(c => c.Item.Id == x.StackId) is { Item: { Spell: { } spell } cast }
