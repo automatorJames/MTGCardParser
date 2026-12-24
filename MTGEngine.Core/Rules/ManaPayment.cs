@@ -765,11 +765,36 @@ public static class ManaPayment
                     sources.Add(new Source(card, [null], Delve: true));
         }
 
+        // "While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}."
+        if (WaterbendIn(purpose) is > 0 and var bends)
+            sources.AddRange(state.Battlefield.Where(x => x.Controller == player && !x.Tapped && sources.All(s => s.Id != x.Id))
+                .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature || x.Traits.Types.Contains("Artifact"))
+                .OrderBy(x => x.Traits.IsCreature ? 1 : 0).ThenBy(x => x.Traits.Keywords.Contains("Flying") || x.Traits.Keywords.Contains("Reach") ? 1 : 0).ThenBy(x => x.Traits.Power + x.Traits.Toughness)
+                .Where(x => !(purpose.TapsItself && purpose.Activating?.Id == x.Object.Id)).Take(bends).Select(x => new Source(x.Object.Id, [null], Convoke: true)));
+
         // "{1}, {T}: tap target land" (Rishadan Port): a permanent tapped to activate the ability can't also be tapped for
         // its mana.
         if (purpose is { TapsItself: true, Activating: { } tapping })
             sources.RemoveAll(x => x.Id == tapping.Id);
         return sources.ToImmutableList();
+    }
+
+    /// <summary>
+    /// How much of what is paid for is a waterbend cost, which tapped artifacts and creatures help pay: all of an ability's mana,
+    /// and of a spell what "as an additional cost to cast this spell, waterbend {5}" says ({x}, and "you may waterbend", aren't told
+    /// apart from the rest of the spell's cost, so they're paid in mana).
+    /// </summary>
+    static int WaterbendIn(Purpose purpose)
+    {
+        static IEnumerable<PayMana> Bent(Cost cost) => cost switch
+        {
+            KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana mana } } => [mana],
+            CompoundCost { Parts: { } parts } => parts.SelectMany(Bent),
+            _ => [],
+        };
+        if (purpose is { Activating: { } holder, Ability: { } effect })
+            return holder.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ActivatedAbility>().Any(a => ReferenceEquals(a.Effect, effect) && a.Costs.SelectMany(Bent).Any()) ? int.MaxValue : 0;
+        return purpose?.Spell is { } spell ? Game.AdditionalCostsOf(spell.Card).SelectMany(Bent).Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).WithX(0).Generic) : 0;
     }
 
     /// <summary>The damage a permanent's "whenever this becomes tapped, it deals n damage to you" deals (City of Brass).</summary>

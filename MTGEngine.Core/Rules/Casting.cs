@@ -1236,7 +1236,7 @@ public sealed partial class Game
     public static bool EvidenceOfTargets(Effect action) =>
         action is KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: TotalOf { Of: Reference { Text: "the permanents this spell targets" }, Characteristic: "ManaValue" } }] };
 
-    static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
+    internal static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);
 
     /// <summary>
@@ -1937,7 +1937,8 @@ public sealed partial class Game
         switch (KeywordAbilities.CostOf(cost))
         {
             case PayMana symbols:
-                return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)));
+                // (Waterbend {5}: what is tapped to help pays for it as part of this spell.)
+                return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)), purpose: cost is KeywordCost { Keyword.Keyword: "Waterbend" } && State.Object(spell) is { } bent ? new ManaPayment.Purpose(Spell: bent) : null);
             // Paying 0 life is always possible ("3 life more for each target", with none chosen).
             case PayLife life:
                 return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLifeAsCost(player);
