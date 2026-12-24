@@ -106,6 +106,18 @@ public sealed partial class Game
             foreach (var id in cards)
             {
                 var obj = State.Object(id);
+                // "You may play that card without paying its mana cost" (Windbrisk Heights, Djinn of Wishes) with a land: played, on the
+                // player's own turn with a land play left; where the words are "cast", never.
+                if (obj is { Card.IsLand: true, Zone: not (Zone.Battlefield or Zone.Stack) } && play.CastOnly != true && play.Card is not Self)
+                {
+                    if (State.ActivePlayer != player || State.Player(player).LandsPlayedThisTurn >= LandPlays(player) || Forbidden(player, obj)
+                        || !(must || FreeCastAgreed && cards.Count == 1 || Decide(new YesNo(player, $"Play {obj.Card.Name}?")).Yes))
+                        continue;
+                    Take(new PlayLand(id), player);
+                    if (oneOf)
+                        break;
+                    continue;
+                }
                 if (obj is null || obj.Card.IsLand || obj.Zone is Zone.Battlefield or Zone.Stack)
                     continue;
                 // Unable: no legal targets, or a rule that forbids casting it ("can't cast creature spells").
@@ -890,6 +902,10 @@ public sealed partial class Game
         }
         return false;
     }
+
+    /// <summary>Whether a spell on the stack can be countered by what <paramref name="counterer"/> does.</summary>
+    internal bool Counterable(ObjectId spell, ObjectId? counterer) =>
+        State.Object(spell) is { Zone: Zone.Stack } obj && !CantBeCountered(obj, counterer is { } by ? State.Object(by) : null) && !Characteristics.Of(State, obj).Cant("BeCountered");
 
     bool CantBeCountered(GameObject spell, GameObject counterer = null)
     {

@@ -581,7 +581,7 @@ public sealed class HandWrittenLinesTests12
         Assert.Equal(1, Counters(game, kaima));
     }
 
-    [Fact(Skip = "fault: a bar on regeneration said after a destruction (being mended elsewhere)")]
+    [Fact]
     public void Corrosion_destroys_your_free_artifacts_too_and_nothing_regenerates()
     {
         var game = Start();

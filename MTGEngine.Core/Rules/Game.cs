@@ -492,6 +492,18 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>How many events of a kind have come since the trigger now resolving, of <paramref name="source"/>, went on the stack; none where that isn't what resolves.</summary>
+    internal int SinceItTriggered(ObjectId? source, Func<GameEvent, bool> counts)
+    {
+        var since = 0;
+        for (var i = _resolvingItem < 0 ? -1 : _log.Count - 1; i >= 0 && _log[i] is not TurnBegan; i--)
+            if (_log[i] is Triggered { Item: var item } && item.Id == _resolvingItem)
+                return item.Source == source ? since : 0;
+            else if (counts(_log[i]))
+                since++;
+        return 0;
+    }
+
     /// <summary>What the item now resolving has exiled so far, in order ("puts all cards they exiled this way onto the battlefield").</summary>
     internal List<ObjectId> ExiledWhileResolving()
     {
@@ -2008,6 +2020,9 @@ public sealed partial class Game
         // "An opponent chooses one —": the opponent chooses the mode (two players: the one opponent).
         var modeChooser = modal.Chooser is PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.TargetOpponent } && State.OpponentsOf(player).Select(x => (PlayerId?)x).FirstOrDefault() is { } other ? other : player;
         var options = modal.Texts is { } printed && printed.Count == modal.Modes.Count ? printed : modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
+        // Several orders of the same things, or a word for each, in one sentence (Rite of Ruin, Phyrexian Splicer): each said by what it does.
+        if (options.Distinct().Count() < options.Count)
+            options = ChoiceWords.Clear(options, [.. modal.Modes.Select(m => m.Effect)], options[0], true);
         // "You may choose the same mode more than once": resolve in printed order with independent targets per choice.
         List<Effect> RepeatedSteps(List<int> picks) => picks.Order().GroupBy(m => m)
             .SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1, m + 1).Effect)).ToList();
@@ -2498,7 +2513,8 @@ public sealed partial class Game
         for (var i = 0; i < flat.Count; i++)
             if (flat[i] is PayManaCostOf { Of: ObjectSelector named } && source is not null
                 && Resolver.Objects(named, EffectContext.Snapshot(State, player, source.Id)).Select(State.Object).FirstOrDefault(x => x is not null) is { } owner)
-                flat[i] = new PayMana([(owner.Card.ManaCost with { X = 0 }).ToString()]);
+                // (Of what has no mana cost, a token say, one that can't be paid: 118.6.)
+                flat[i] = new PayMana([owner.Card.NoManaCost || owner.FaceDown ? "{1000000}" : (owner.Card.ManaCost with { X = 0 }).ToString()]);
             // "Equip {x}, where x is that artifact's mana value": that much generic mana, as the source is now.
             else if (flat[i] is PayGenericMana generic && source is not null)
                 flat[i] = new PayMana([$"{{{Math.Max(0, Quantities.Evaluate(generic.Amount, EffectContext.Snapshot(State, player, source.Id)) ?? 0)}}}"]);
@@ -5335,7 +5351,8 @@ public sealed partial class Game
                     // (As it was on the battlefield when the event happened, if it has left since: Kaldra Compleat's victim, dead by now.)
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
                         ? trigger.SubjectZoneChanges >= 0 && subject.Zone != Zone.Battlefield ? trigger.SubjectZoneChanges : subject.ZoneChangeCount : -1,
-                    SourceZoneChanges: trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
+                    // (A trigger set up by what was on the battlefield is no business of the new object it is once it has left and come back: 400.7, Stangg.)
+                    SourceZoneChanges: trigger.Delayed is { SourceZoneChanges: >= 0 and var setUp } && trigger.Source.Zone == Zone.Battlefield ? setUp : trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
                 item = WithShares(item);
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
