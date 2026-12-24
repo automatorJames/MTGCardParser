@@ -552,7 +552,24 @@ public sealed record CardDefinition(
     {
         // "• Put a +1/+1 counter on Riku. It gains trample until end of turn.": on a permanent the sentence after the mode's first is
         // an effect line, and the mode's all the same.
-        if (line.Abilities is not [Mode mode, _, ..] || !line.Abilities.Skip(1).All(x => x is SpellAbility or EffectLine))
+        if (line.Abilities is not [Mode mode, _, ..])
+            return line;
+        // "• Create two tokens that are copies of …. They gain haste. At the beginning of the next end step, sacrifice them." (Venser,
+        // Fervent Forger): the haste is given by the mode to the tokens it made, and the sacrifice set up by it. Each had been an
+        // ability of Venser's own, about nothing.
+        if (line.Abilities.Any(x => x is StaticAbility or TriggeredAbility) && line.Abilities.Skip(1).All(x => x is SpellAbility or EffectLine
+            or StaticAbility { While: null, Effect: Pump { Objects: Reference { Text: "they" or "it" }, Duration: null } }
+            or TriggeredAbility { If: null, Trigger: PhaseEvent { At.Next: true } }))
+            line = line with
+            {
+                Abilities = [mode, .. line.Abilities.Skip(1).Select(x => x switch
+                {
+                    StaticAbility { Effect: Pump given } => new EffectLine(given with { Objects = new ObjectSelector(Quantifier.Those, new ObjectFilter()) }),
+                    TriggeredAbility later => new EffectLine(new Delayed(later.Trigger, later.Effect)),
+                    _ => x,
+                })],
+            };
+        if (!line.Abilities.Skip(1).All(x => x is SpellAbility or EffectLine))
             return line;
         // "• Earthbend 3. (Target land you control becomes …. Put three +1/+1 counters on it. …)": the mode's reminder isn't done again
         // (Bumi got the land's counters as well as his own).
