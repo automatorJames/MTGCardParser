@@ -143,7 +143,8 @@ public sealed partial class Lowerer
             }], ZoneOwner: g.Whose == G.Whose.Any ? null : PlayerOf(g.Whose)));
 
         Rule<G.PhaseTrigger>((g, ctx) =>
-            LowerAs<Effect>(g.Effect, ctx) is var effect ? new TriggeredAbility(PlayersOwn(PhaseEventOf(g.When, ctx), effect, ctx.TextOf(g.When)), effect) : null);
+            // (The step first: the player it names is "that player" in what is done.)
+            PhaseEventOf(g.When, ctx) is var when && LowerAs<Effect>(g.Effect, ctx) is var effect ? new TriggeredAbility(PlayersOwn(when, effect, ctx.TextOf(g.When)), effect) : null);
 
         Rule<G.SpellCastTrigger>((g, ctx) =>
             new TriggeredAbility(
