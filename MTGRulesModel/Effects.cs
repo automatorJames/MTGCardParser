@@ -941,7 +941,7 @@ public sealed record ControlPlayer(Selector Player, string Period, Selector By =
 /// "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once": a
 /// second activation each turn for the abilities named; with a <paramref name="Duration"/>, for this turn only.
 /// </summary>
-public sealed record ActivateTwice(Selector Abilities, Duration Duration = null) : Effect;
+public sealed record ActivateTwice(Selector Abilities, Duration Duration = null, bool OneMore = false) : Effect;
 
 /// <summary>
 /// A change to what a permanent tapped for mana produces. "If a land is tapped for mana, it produces {b} instead of any

@@ -2778,16 +2778,18 @@ public sealed partial class Game
         }
 
         var extra = 0;
+        // "One of its loyalty abilities once this turn as though none … have been activated" (The Chain Veil): one more for each time it was said.
+        var more = 0;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(State))
-            if (effect is ActivateTwice rule && Fits(rule, holder, holder.Controller))
+            if (effect is ActivateTwice { OneMore: false } rule && Fits(rule, holder, holder.Controller))
                 extra++;
         foreach (var held in State.Temporary)
             if (held.Standing && held.Abilities is { Count: > 0 } && held.ActiveIn(State) && State.Object(held.Target) is { } holder)
                 foreach (var ability in held.Abilities.OfType<StaticAbility>())
                     if (ability.Effect is ActivateTwice rule && Fits(rule, holder, held.WhileController ?? holder.Controller))
-                        extra++;
+                        _ = rule.OneMore ? more++ : extra++;
         // "Twice rather than once" (Loyalty / Boast) caps at 2; "an additional time" (PowerUp) adds per instance.
-        return kind == "PowerUp" ? 1 + extra : (extra > 0 ? 2 : 1);
+        return kind == "PowerUp" ? 1 + extra : (extra > 0 ? 2 : 1) + more;
     }
 
     /// <summary>How many times <paramref name="player"/> may activate loyalty abilities of <paramref name="source"/> each turn: once, or twice under a rule that says so.</summary>
