@@ -1,3 +1,4 @@
+import { cardTypes, graveyardCount } from '../graveyard'
 import { pointedAt, raised } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
@@ -235,7 +236,7 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
   const open = () => actions.openZone({ player: player.id, zone })
   const label = zone === 'Graveyard' ? 'Graveyard' : 'Exile'
   return (
-    <div className="bf-graveyard" style={{ width }} onClick={open} title={`${player.name} · ${label} (${cards.length})`}>
+    <div className="bf-graveyard" style={{ width }} onClick={open} title={`${player.name} · ${label} (${cards.length})${zone === 'Graveyard' && cards.length > 0 ? `\nCard types: ${cardTypes(cards).join(', ')}` : ''}`}>
       <div className="bf-graveyard-label">{label}</div>
       <div className="bf-graveyard-stack">
         {cards.length === 0 ? <div className="bf-graveyard-empty" style={{ height }}>{label}</div> : cards.map((o, i) => {
@@ -251,7 +252,7 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
             </div>
           )
         })}
-        {cards.length > 1 ? <div className="bf-graveyard-count">{cards.length}</div> : null}
+        {zone === 'Graveyard' ? cards.length > 0 && <div className="bf-graveyard-count">{graveyardCount(cards)}</div> : cards.length > 1 && <div className="bf-graveyard-count">{cards.length}</div>}
       </div>
     </div>
   )

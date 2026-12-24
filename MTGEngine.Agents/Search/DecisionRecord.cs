@@ -24,27 +24,70 @@ public static class DecisionRecord
 
     /// <summary>The line of a decision.</summary>
     /// <param name="won">1 when the player won the game, 0 when they lost, 0.5 for a draw.</param>
-    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher)
+    /// <param name="kind">Where the options' means come from when not from a search ("study": plans played to the end).</param>
+    /// <param name="leaves">For each option of a study, what the hand-made evaluation made of its playouts after the next turn.</param>
+    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher, string kind = null, IReadOnlyList<double?> leaves = null)
     {
         var input = PolicyInput.Of(x.State, x.Player, x.Options.Select(o => o.Plan).ToList(), x.Actions);
         var line = new Dictionary<string, object>
         {
             ["v"] = 1, ["game"] = game, ["d"] = number, ["player"] = x.Player.Value, ["decks"] = new[] { own, theirs }, ["turn"] = input.Turn, ["step"] = input.Step.ToString(), ["own"] = input.Own,
-            ["stack"] = input.Stack.Select(s => s.Card),
-            ["onstack"] = input.Stack.Select(s => new object[] { s.Card, s.Mine ? 1 : 0, s.Spell ? "spell" : "ability", s.Targets }),
-            ["combat"] = input.Combat.Select(c => new object[] { c.Attacker, c.Blockers }),
-            ["features"] = input.Features.Select(Short), ["rich"] = input.Rich.Select(Short), ["cards"] = input.Cards.Select(PositionCards.Row),
-            ["options"] = input.Options.Zip(x.Options, (o, searched) => new
-            {
-                kind = o.Kind, card = o.Card, source = o.Source, ability = o.Ability, targets = o.Targets, attack = o.Attack, block = o.Block, mode = o.Mode,
-                text = searched.Plan.Describe(x.State, x.Actions, x.Player), mean = searched.Mean is { } mean ? Math.Round(mean, 4) : (double?)null, n = searched.Rollouts,
-            }),
-            ["chosen"] = x.Chosen, ["prior"] = x.Prior, ["won"] = won, ["turns"] = turns, ["teacher"] = teacher,
         };
+        Position(line, input);
+        line["options"] = input.Options.Select((o, i) =>
+        {
+            var option = new Dictionary<string, object>
+            {
+                ["kind"] = o.Kind, ["card"] = o.Card, ["source"] = o.Source, ["ability"] = o.Ability, ["targets"] = o.Targets, ["attack"] = o.Attack, ["block"] = o.Block, ["mode"] = o.Mode,
+                ["text"] = x.Options[i].Plan.Describe(x.State, x.Actions, x.Player), ["mean"] = Rounded(x.Options[i].Mean), ["n"] = x.Options[i].Rollouts,
+            };
+            if (leaves is not null)
+                option["leaf"] = Rounded(leaves[i]);
+            return option;
+        });
+        foreach (var (key, value) in new Dictionary<string, object>
+        {
+            ["chosen"] = x.Chosen, ["prior"] = x.Prior, ["won"] = won, ["turns"] = turns, ["teacher"] = teacher,
+        })
+            line[key] = value;
+        if (kind is not null)
+            line["source_kind"] = kind;
         if (x.Explored)
             line["explored"] = true;
         return JsonSerializer.Serialize(line, _json);
     }
+
+    /// <summary>
+    /// Where a studied plan's playout stood after the next turn, as a line for training a judge of positions: the position from <paramref name="player"/>'s side,
+    /// whether they won that playout, and the decision (<paramref name="number"/> of the game), plan and deal it came from; a deal is the same cards and luck for every plan of the decision.
+    /// </summary>
+    /// <param name="state">The position; null when the game was over by then: the line says only who won.</param>
+    /// <param name="hand">What the hand-made evaluation made of it.</param>
+    public static string Leaf(GameState state, PlayerId player, string game, int number, int plan, int deal, double won, double hand)
+    {
+        var line = new Dictionary<string, object> { ["v"] = 1, ["game"] = game, ["d"] = number, ["plan"] = plan, ["deal"] = deal, ["player"] = player.Value, ["won"] = won, ["hand"] = Rounded(hand) };
+        if (state is null || state.Over)
+            line["over"] = true;
+        else
+        {
+            var input = PolicyInput.Of(state, player, [], []);
+            (line["turn"], line["step"], line["own"]) = (input.Turn, input.Step.ToString(), input.Own);
+            Position(line, input);
+        }
+        return JsonSerializer.Serialize(line, _json);
+    }
+
+    static void Position(Dictionary<string, object> line, PolicyInput input)
+    {
+        line["stack"] = input.Stack.Select(s => s.Card);
+        line["onstack"] = input.Stack.Select(s => new object[] { s.Card, s.Mine ? 1 : 0, s.Spell ? "spell" : "ability", s.Targets });
+        line["combat"] = input.Combat.Select(c => new object[] { c.Attacker, c.Blockers });
+        line["features"] = input.Features.Select(Short);
+        line["rich"] = input.Rich.Select(Short);
+        line["cards"] = input.Cards.Select(PositionCards.Row);
+    }
+
+    static double? Rounded(double? mean) => mean is { } value ? Math.Round(value, 4) : null;
 
     // (A model's single precision tells no more apart.)
     static double Short(double x) => Math.Round(x, 6);

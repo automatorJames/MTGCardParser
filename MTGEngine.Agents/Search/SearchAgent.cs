@@ -42,6 +42,21 @@ namespace MTGEngine.Agents.Search;
 /// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
 /// <param name="Later">In its first main phase, with a creature that can attack, a permanent that changes nothing about this turn's combat waits for the second.</param>
 /// <param name="Trades">A creature isn't attacked with into a blocker worth less that kills it (<see cref="CombatPlans.OfferedForLess"/>) unless that's clearly better.</param>
+/// <param name="WiseLands">Of its lands that only make mana, the one <see cref="Heuristics.LandChoice"/> thinks best is the only one weighed: rollouts score them alike and chose by luck.</param>
+/// <param name="Second">A plan dropped while the plans were halved whose mean is above the winner's at the end is played out as often as the winner before the choice.</param>
+/// <param name="Safer">What <paramref name="Trades"/> weighs an attack against may be one dropped while the plans were halved.</param>
+/// <param name="Pinned">An aura that takes everything from a creature (Unable to Scream) isn't put on one that has nothing left (<see cref="Heuristics.Restraint.NothingLeft"/>).</param>
+/// <param name="Gives">A target that has already all the spell or ability would give it isn't one to try, nor is the action with no other (<see cref="Heuristics.TargetIntent.GivesNothing"/>).</param>
+/// <param name="Open">Of two plays that score the same, the one that keeps more open: a door is unlocked after combat, not before it, unless that's better.</param>
+/// <param name="Used">Mana kept for an instant or a counterspell that most rollouts go on to cast counts for nearly what they say, not only when far better than a permanent now; a counterspell with nothing to counter yet is held for too.</param>
+/// <param name="Returns">A room's door that returns a card from the graveyard (Cadaver Lab) keeps till there's one to return, as one that removes something does (<see cref="Patient"/>).</param>
+/// <param name="Held">The evaluation takes a creature that stays tapped, is stunned, or can neither attack nor block for the little it's still worth, and harm aimed at one goes last among a card's targets (<see cref="Standing.Share"/>).</param>
+/// <param name="Exiled">The evaluation counts a card exiled that its player may still play as a card (<see cref="Standing.Playable"/>).</param>
+/// <param name="Reveals">Turning up a creature that is fighting isn't given up for the fallback's pass within a margin.</param>
+/// <param name="Hidden">The evaluation counts a face-down creature for some of what it can be turned up to (<see cref="Standing.Hidden"/>).</param>
+/// <param name="Doubled">Nor into two blockers that together kill it and lose at most one worth less (<see cref="CombatPlans.OfferedToTwo"/>), as with <paramref name="Trades"/>.</param>
+/// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
+/// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 /// <param name="Leaf">A second judge of where a rollout ends (a model that reads the cards), mixed with <paramref name="Evaluator"/>; null for none.</param>
@@ -90,6 +105,21 @@ public sealed record SearchOptions(
     bool Already = true,
     bool Later = true,
     bool Trades = true,
+    bool WiseLands = true,
+    bool Second = false,
+    bool Safer = true,
+    bool Pinned = true,
+    bool Returns = true,
+    bool Gives = true,
+    bool Open = true,
+    bool Used = true,
+    bool Held = true,
+    bool Exiled = true,
+    bool Reveals = true,
+    bool Partial = false,
+    bool Hidden = true,
+    bool Doubled = true,
+    bool Unhurried = true,
     double Explore = 0,
     BoardEvaluator Leaf = null,
     double LeafWeight = 0.5,
@@ -148,7 +178,10 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
     /// <param name="viewer">With a player, others' face-down cards aren't named.</param>
     public string Describe(GameState state, ImmutableList<LegalAction> actions, PlayerId? viewer = null)
     {
-        string Name(ObjectId id) => state.Object(id) is not { } o ? id.ToString() : viewer is { } player && o.FaceDown && o.Controller != player ? "a face-down card" : o.Card.Name;
+        // (Face down, by its number: the words are shown and recorded, and an opponent's isn't known.)
+        string Name(ObjectId id) => state.Object(id) is not { } named ? id.ToString()
+            : named.FaceDown && named.Zone == Zone.Battlefield ? $"face-down {id}"
+            : viewer is { } player && named.FaceDown && named.Controller != player ? "a face-down card" : named.Card.Name;
         var text = actions[Action] switch
         {
             CastSpell cast => $"cast {Name(cast.Card)}",
@@ -188,7 +221,7 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
-    readonly BoardEvaluator _evaluator = options?.Evaluator ?? BoardEvaluator.Default;
+    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden);
     readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
 
     /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>
@@ -206,6 +239,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The last search's final-round candidates and their means, for the prior.</summary>
     List<(Plan Plan, double Mean)> _means = [];
+
+    /// <summary>Every plan of the last search with its mean, those dropped on the way too (over fewer rollouts).</summary>
+    List<(Plan Plan, double Mean)> _all = [];
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
@@ -340,7 +376,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // casting takes the mana of an instant it holds. Doors: a room's door it can unlock isn't left locked either.)
         var last = state.ActivePlayer == action.Player && state.Step == Step.Main2 && state.StackIsEmpty;
         var crowded = _options.Patient && last && state.Player(action.Player).Hand.Count > 7;
-        bool Idle(Plan p) => _options.Patient && !crowded && Heuristics.Restraint.ArrivesIdle(state, action.Player, action.Options[p.Action]);
+        bool Idle(Plan p) => _options.Patient && !crowded && Heuristics.Restraint.ArrivesIdle(state, action.Player, action.Options[p.Action], _options.Returns);
         bool Deploys(Plan p) => action.Options[p.Action] is CastSpell { Card: var cast } && state.Object(cast) is { Card: { IsLand: false, IsInstant: false, IsSorcery: false } permanent }
                 && !permanent.Keywords.Contains("Flash") && !Heuristics.Restraint.FindsNothing(state, action.Player, action.Options[p.Action]) && !Idle(p)
                 && !(_options.Unforced && !crowded && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action]))
@@ -348,7 +384,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var weighed = false;
         if (last && plans.Any(Deploys))
         {
-            weighed = _options.HoldMana && TakesInstantsMana(state, action, plans.Where(Deploys).Select(p => action.Options[p.Action]));
+            weighed = _options.HoldMana && TakesInstantsMana(state, action, _options.Used, plans.Where(Deploys).Select(p => action.Options[p.Action]));
             if (!weighed)
                 plans.RemoveAll(p => action.Options[p.Action] is PassPriority);
         }
@@ -371,28 +407,36 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             && action.Options.FindIndex(x => x is PassPriority) is var toPass and >= 0 && AttackPlans(state, action.Player).Any(x => x.Count > 0)
             && plans.RemoveAll(p => NothingForCombat(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
             plans.Insert(0, new Plan(toPass));
+        // Unhurried: nor is what could be done as well later, with the mana free and the opponent guessing till then (Spineseeker Centipede
+        // turned up in its first main phase, and then Oblivious Bookworm attacked alone).
+        if (_options.Unhurried && state.ActivePlayer == action.Player && state.StackIsEmpty && (state.IsMainPhase || state.Step == Step.BeginCombat)
+            && action.Options.FindIndex(x => x is PassPriority) is var toWait and >= 0
+            && plans.RemoveAll(p => p.Attackers is null && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
+            && !(last && plans.Any(Deploys)))
+            plans.Insert(0, new Plan(toWait));
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
-        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks) : 0;
+        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
-            Studied = Study(game, action.Player, action.Options, plans);
+            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions));
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions, Spent);
         var scale = _options.Scaled ? Scale(_means) : 1;
         if (_options.PriorMargin > 0 && best.Attackers is null && best.Blocks is null
             && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
             && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
-            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 ? 0 : _options.PriorMargin * scale))
+            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 || _options.Reveals && RevealsFighter(state, action.Options[best.Action])
+                || _options.Unhurried && state.Step == Step.End && action.Options[best.Action] is TurnFaceUp ? 0 : _options.PriorMargin * scale))
         {
             best = prior;
             Stats.PriorChoices++;
         }
         // Trades: a creature is attacked with into a blocker worth less that kills it, theirs to take or leave, only when that's clearly
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
-        if (_options.Trades && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
-            && sent.Where(x => CombatPlans.OfferedForLess(state, action.Player, x)).ToList() is { Count: > 0 } offered
-            && _means.Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
+        if ((_options.Trades || _options.Doubled) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
+            && sent.Where(x => _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
+            && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - TradeMargin * scale)
             best = safer;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
@@ -403,7 +447,16 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 best = keep;
             else if (weighed && best == keep && _means.Where(x => Deploys(x.Plan)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } deploy } near
                 && near.Mean >= kept.Mean - HoldingMargin * scale)
-                best = deploy;
+            {
+                if (!_options.Used || near.Mean >= kept.Mean - UsedMargin * scale || !HoldIsUsed(game, action, keep))
+                    best = deploy;
+                else if (HoldPlayouts > 0)
+                {
+                    List<Plan> both = [keep, deploy];
+                    Studied = new(state, action.Player, both.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, both, HoldPlayouts, Stats.Decisions));
+                    HeldFor?.Invoke(game.State, Studied, kept.Mean - near.Mean);
+                }
+            }
         }
         // Every plan scored a loss, its own main phase, the opponent's next attack lethal: the plan that leaves the least of that
         // attack to take, as the board stands after it (Search at 7 life against five 2/2 fliers cast a morph and kept Vindicate
@@ -417,8 +470,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // a trick or the look of one and showing the opponent nothing before blocks (Patched Plaything cast before attacking
         // for nothing). The second main phase casts it (above). One that changes the board scores clearly higher and is cast.
         if (state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty && best.Attackers is null
-            && action.Options[best.Action] is CastSpell deferrable && CastFace(state, deferrable) is { IsLand: false, IsInstant: false, IsSorcery: false } permanent
-            && !permanent.Keywords.Contains("Haste") && !permanent.Keywords.Contains("Flash")
+            // (Open: a door as well. After passing here the rollouts' player opens it in the second main phase each time, so the two
+            // scored the same to the last digit, and the fallback opened it with Get Out and Twist Reality in hand.)
+            && (_options.Open && action.Options[best.Action] is UnlockDoor
+                || action.Options[best.Action] is CastSpell deferrable && CastFace(state, deferrable) is { IsLand: false, IsInstant: false, IsSorcery: false } permanent
+                    && !permanent.Keywords.Contains("Haste") && !permanent.Keywords.Contains("Flash"))
             && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } wait } passing
             && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02) * scale)
         {
@@ -458,6 +514,15 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     public static double Scale(double chance) => Math.Max(0.1, 4 * Math.Clamp(chance, 0, 1) * (1 - Math.Clamp(chance, 0, 1)));
 
     /// <summary>
+    /// Whether the action turns up a creature that is blocking or blocked: the fight is settled, what the rollouts make of it is no
+    /// guess, and the fallback, which seldom turns anything up, has no reason of its own to pass (Shrewd Storyteller, face down and
+    /// blocked by a 2/2, would have won its fight as a 3/3: .697 against .682, and it traded).
+    /// </summary>
+    static bool RevealsFighter(GameState state, LegalAction action) =>
+        action is TurnFaceUp { Permanent: var id } && state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Object(id) is { } hidden
+        && (hidden.Blocking is not null || hidden.Attacking && state.Battlefield.Any(x => x.Blocking is not null && x.Controller != hidden.Controller));
+
+    /// <summary>
     /// The fallback's choice at a stop that isn't searched, but no spell with <see cref="SearchOptions.Timely"/>: it knows a spell by its
     /// role alone (Vanish from Sight cast at its own draw step, Shardmage's Rescue with nothing aimed at anything), and the next stop
     /// searched can still cast it. Except a card it would discard at the end of this turn.
@@ -465,7 +530,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     DecisionResponse Unsearched(GameState state, ChooseAction action)
     {
         var response = fallback.Decide(state, action);
-        if (!_options.Timely || action.Options.ElementAtOrDefault(response.Index) is not CastSpell
+        if (!(_options.Timely && action.Options.ElementAtOrDefault(response.Index) is CastSpell || _options.Unhurried && action.Options.ElementAtOrDefault(response.Index) is TurnFaceUp)
             || state.ActivePlayer == action.Player && state.Step == Step.End && state.Player(action.Player).Hand.Count > 7)
             return response;
         return action.Options.FindIndex(x => x is PassPriority) is var pass and >= 0 ? DecisionResponse.Choose(pass) : response;
@@ -480,6 +545,42 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// too little (with less, a two-drop stayed in hand on turns 6 and 8 for a Murder that wasn't cast either).
     /// </summary>
     const double HoldingMargin = 0.15;
+
+    /// <summary>The same with <see cref="SearchOptions.Used"/>, where what is held is cast in most rollouts (Twist Reality at the opponent's next spell, 59 of 64): 42% for holding it against 30% for unlocking Defiled Crypt went to the door.</summary>
+    const double UsedMargin = 0.03;
+
+    /// <summary>Whether in at least half of the rollouts that pass, an instant or a card with flash held in hand is cast on the opponent's turn.</summary>
+    bool HoldIsUsed(Game game, ChooseAction action, Plan pass)
+    {
+        var held = game.State.Player(action.Player).Hand.Select(game.State.Object).Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash"))).Select(x => x.Id).ToHashSet();
+        const int Deals = 16;
+        var used = new bool[Deals];
+        Parallel.For(0, Deals, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, i =>
+        {
+            try
+            {
+                CopyFor(game, action.Player, pass, Seed(Stats.Decisions, i), x => new Casting(x, action.Player, held, () => used[i] = true))
+                    .Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn + _options.Horizon, pastSkips: _options.PastSkips);
+            }
+            catch (Exception)
+            {
+            }
+        });
+        return used.Count(x => x) * 2 >= Deals;
+    }
+
+    /// <summary>Plays as the inner agent and says when it casts one of the cards on another player's turn.</summary>
+    sealed class Casting(IDecisionMaker inner, PlayerId me, HashSet<ObjectId> cards, Action cast) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            var response = inner.Decide(state, decision);
+            if (state.ActivePlayer != me && decision is ChooseAction { Paying: null } choose && choose.Player == me && response.Index >= 0 && response.Index < choose.Options.Count
+                && choose.Options[response.Index] is CastSpell { Card: var card } && cards.Contains(card))
+                cast();
+            return response;
+        }
+    }
 
     /// <summary>The equipment it has moved from creature to creature this turn (see <see cref="SearchOptions.EquipOnce"/>).</summary>
     (int Turn, ImmutableHashSet<ObjectId> Equipment) _moved = (-1, []);
@@ -498,10 +599,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     }
 
     /// <summary>Whether casting (or unlocking) any of these leaves too little mana for an instant or flash card it could cast now.</summary>
-    static bool TakesInstantsMana(GameState state, ChooseAction action, IEnumerable<LegalAction> deploys)
+    static bool TakesInstantsMana(GameState state, ChooseAction action, bool counters, IEnumerable<LegalAction> deploys)
     {
         var mana = Heuristics.Restraint.ManaAvailable(state, action.Player);
         var instants = action.Options.OfType<CastSpell>().Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Hand } && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")))
+            // (A counterspell isn't among the options with nothing to counter: Don't Make a Sound was never held for.)
+            .Concat(!counters ? [] : state.Player(action.Player).Hand.Select(state.Object).Where(x => x is not null && (x.Card.IsInstant && Heuristics.CardRoles.Of(x.Card) == Heuristics.Role.Counter || Heuristics.CardRoles.AnswersTheStack(x.Card))
+                && x.Card.ManaCost.ManaValue <= mana))
             .Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(-1).Min();
         return instants >= 0 && deploys.Any(x => mana - DeployCost(state, x) < instants);
     }
@@ -517,7 +621,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// </summary>
     List<ImmutableHashSet<ObjectId>> AttackPlans(GameState state, PlayerId me)
     {
-        var attacks = CombatPlans.Attacks(state, me, _options.Subsets);
+        var attacks = CombatPlans.Attacks(state, me, _options.Subsets, _options.Partial);
         return _options.Declare && attacks.Count > 1 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature)
             && attacks.MaxBy(x => x.Count) is var all && !all.Any(x => state.Object(x) is { } o && Characteristics.AbilitiesOf(state, o).OfType<MTGRulesIR.Model.ActivatedAbility>().Any(a => a.Costs.Any(c => c is MTGRulesIR.Model.TapSelf)))
             ? [all] : attacks;
@@ -672,9 +776,18 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 || _options.Careful && must.Source is { } aura && probe.State.Object(aura) is { Card.IsAura: true, Zone: not Zone.Battlefield })
             && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
+        bool ForNothing(ChooseTargets asked, TargetRef x) => _options.Pinned && Heuristics.Restraint.NothingLeft(probe.State, asked.Source, x)
+            || _options.Gives && (Heuristics.TargetIntent.GivesNothing(probe.State, asked, x) || Heuristics.TargetIntent.AlreadyAttachedTo(probe.State, asked, x));
+        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } wanted && wanted.Candidates.All(x => ForNothing(wanted, x)))
+            return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only, _options.CardWards)) ? [] : [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards);
+        ranked.RemoveAll(x => ForNothing(prompt, x.Target));
+        if (ranked.Count == 0)
+            return [];
+        if (_options.Held)
+            ranked = Standing.HeldLast(probe.State, prompt, ranked);
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
@@ -741,7 +854,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var (id, face) = actions[plan.Action] is CastSpell or UnlockDoor ? Heuristics.Restraint.Arriving(state, actions[plan.Action]) : (default, null);
         if (face is null || face.IsInstant || face.IsSorcery || face.IsLand || !face.Abilities.All(x => Quiet(x, face)))
             return false;
-        if (Settle(game, me, plan) is not { } after)
+        if (After(game, me, plan) is not { } after)
             return false;
         static string Seen(GameState s, GameObject x)
         {
@@ -754,8 +867,44 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             && !after.Battlefield.Any(x => (x.Id == id || state.Object(x.Id) is not { Zone: Zone.Battlefield }) && CanJoin(x));
     }
 
-    /// <summary>The game once the plan's action has resolved, no one answering it; null if the copy failed.</summary>
-    static GameState Settle(Game game, PlayerId me, Plan plan)
+    /// <summary>
+    /// Whether the plan is something it could do at any time that changes nothing about the position yet (see <see cref="SearchOptions.Unhurried"/>):
+    /// a flash creature, a creature turned up that attacks no better for it, or an ability of a permanent after which every creature is as it
+    /// was and no life, card, mana or land came of it (what it makes, a creature that can't attack yet, is as good at the end of the opponent's turn).
+    /// </summary>
+    static bool ChangesNothingYet(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
+    {
+        var state = game.State;
+        switch (actions[plan.Action])
+        {
+            case CastSpell cast:
+                return state.Player(me).Hand.Count <= 7 && state.Object(cast.Card) is { } card && card.Card.Keywords.Contains("Flash") && NothingForCombat(game, me, actions, plan);
+            case TurnFaceUp { Permanent: var id }:
+                return state.Object(id) is { } hidden && hidden.Card.Abilities.All(x => (x is MTGRulesIR.Model.LabeledAbility labeled ? labeled.Ability : x) is MTGRulesIR.Model.StaticAbility || Quiet(x, hidden.Card))
+                    && After(game, me, plan) is { } turned
+                    && LeavesTheRest(state, turned, me, id) && turned.Object(id) is { Zone: Zone.Battlefield } shown && !AttacksBetter(state, hidden, turned, shown);
+            case ActivateAbility { Source: var from, Index: var index }:
+                return state.Object(from) is { Zone: Zone.Battlefield } source && Characteristics.AbilitiesOf(state, source) is var abilities
+                    && abilities.ElementAtOrDefault(index) is MTGRulesIR.Model.ActivatedAbility && abilities.ElementAtOrDefault(index + 1) is not MTGRulesIR.Model.ActivationLimits
+                    && After(game, me, plan) is { } after && LeavesTheRest(state, after, me, default) && after.PermissionList.Count == state.PermissionList.Count && after.Temporary.Count == state.Temporary.Count
+                    && after.Player(me).Pool.Total <= state.Player(me).Pool.Total;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Whether a creature that could attack this turn does it better turned up: stronger, or harder to block.</summary>
+    static bool AttacksBetter(GameState before, GameObject hidden, GameState after, GameObject shown)
+    {
+        if (before.Step is not (Step.Main1 or Step.BeginCombat) || shown.Tapped || Characteristics.Of(after, shown) is not { IsCreature: true } traits || traits.Cant("Attack") || shown.EnteredThisTurn && !traits.HasKeyword("Haste"))
+            return false;
+        var down = Characteristics.Of(before, hidden);
+        return traits.Power > down.Power || Game.FewestBlockers(after, shown) > Game.FewestBlockers(before, hidden) || traits.Cant("BeBlocked") && !down.Cant("BeBlocked")
+            || traits.Keywords.Any(k => k is not ("Defender" or "Reach" or "Flash" or "Ward") && !down.HasKeyword(k));
+    }
+
+    /// <summary>The position once the plan is carried out on a copy and what it put on the stack has resolved; null if it can't be told.</summary>
+    static GameState After(Game game, PlayerId me, Plan plan)
     {
         var settled = new Settled();
         try
@@ -771,6 +920,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             return null;
         }
         return settled.State;
+    }
+
+    /// <summary>Whether all but one permanent is as it was: no life or card came or went, and nothing new but creatures that can't attack this turn.</summary>
+    static bool LeavesTheRest(GameState state, GameState after, PlayerId me, ObjectId but)
+    {
+        static string Seen(GameState s, GameObject x)
+        {
+            var traits = Characteristics.Of(s, x);
+            return $"{x.Controller.Value} {x.FaceDown} {traits.IsCreature} {(traits.IsCreature ? $"{x.Tapped} {traits.Power}/{traits.Toughness} {x.Damage} {traits.Cant("Attack")} {traits.Cant("Block")} {traits.Cant("BeBlocked")} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))}" : "")} {string.Join(",", (x.Counters ?? ImmutableDictionary<string, int>.Empty).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}{c.Value}"))}";
+        }
+        return state.Players.All(p => after.Player(p.Id).Life == p.Life && after.Player(p.Id).Hand.Count == p.Hand.Count)
+            && state.Battlefield.All(x => x.Id == but || after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(state, x) == Seen(after, now))
+            && after.Battlefield.All(x => state.Object(x.Id) is { Zone: Zone.Battlefield } || x.Controller == me && Characteristics.Of(after, x) is { IsCreature: true } traits && !traits.HasKeyword("Haste"));
     }
 
     /// <summary>An ability with no word about attacks, or about anything another permanent or spell of this turn would have of it.</summary>
@@ -911,25 +1073,21 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             remaining = [.. remaining.OrderByDescending(Said).ThenBy(c => c)];
             LastSearch = remaining.Select(c => (plans[c].Describe(game.State, actions), 0, Said(c))).ToList();
             _weighed = Enumerable.Range(0, plans.Count).Select(c => (plans[c], (double?)Said(c), 0)).ToList();
-            _means = remaining.Select(c => (plans[c], Said(c))).ToList();
+            _all = _means = remaining.Select(c => (plans[c], Said(c))).ToList();
             return plans[remaining[0]];
         }
         if (says is not null && _options.PolicyCut > 0)
             remaining.RemoveAll(c => says[c] < says.Max() - _options.PolicyCut && !(_options.KeepPrior && plans[c].Action == _preferred));
-        var played = _options.Lines ? BestLines(game, me, plans, remaining, decision, through) : plans;
+        var carried = _options.Lines ? BestLines(game, me, plans, remaining, decision, through) : plans;
         var rounds = (int)Math.Ceiling(Math.Log2(remaining.Count));
         var fuller = _options.Fuller && plans.Count >= 5;
         var next = 0;
-        while (true)
+        var played = new int[plans.Count];
+        void Play((int Candidate, int Rollout)[] jobs)
         {
-            // (Fuller: after two rollouts Cathartic Parting on a lifelinker, .381, was dropped for a card drawn at .277. Replayed over
-            // decisions with 64 rollouts a plan, two a round lost .41 points of win chance a decision of five plans or more, four .33,
-            // for a seventh more rollouts over all decisions; three, .36.)
-            var each = Math.Max(fuller ? 4 : 2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
-            var jobs = remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray();
             var results = new double?[jobs.Length];
             Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount },
-                i => results[i] = Rollout(game, me, played[jobs[i].Candidate], Seed(decision, jobs[i].Rollout), through));
+                i => results[i] = Rollout(game, me, carried[jobs[i].Candidate], Seed(decision, jobs[i].Rollout), through));
             for (var i = 0; i < jobs.Length; i++)
             {
                 Stats.Rollouts++;
@@ -941,7 +1099,17 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 total[jobs[i].Candidate] += value;
                 counts[jobs[i].Candidate]++;
             }
+        }
+        while (true)
+        {
+            // (Fuller: after two rollouts Cathartic Parting on a lifelinker, .381, was dropped for a card drawn at .277. Replayed over
+            // decisions with 64 rollouts a plan, two a round lost .41 points of win chance a decision of five plans or more, four .33,
+            // for a seventh more rollouts over all decisions; three, .36.)
+            var each = Math.Max(fuller ? 4 : 2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
+            Play(remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray());
             next += each;
+            foreach (var c in remaining)
+                played[c] = next;
             var even = Scale(counts.Select((n, c) => n == 0 ? 0 : total[c] / n).Max());
             var scale = _options.Scaled ? even : 1;
             if (says is not null)
@@ -956,11 +1124,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             // The fallback's choice, kept, makes a third.
             if (remaining.Count <= 2 || remaining.Count == 3 && Prior(remaining[2]) == 0 || counts.Sum() >= _options.Rollouts * 2)
             {
+                // Second: the winner's mean fell as it was played on, below what a plan dropped early stood at (Withering Torment for a
+                // face-down Centipede, .41, with the Overlord of the Hauntwoods it had passed over at .49): such a plan is played on the
+                // same deals as the winner and weighed again, two at most.
+                for (var seconds = 0; _options.Second && seconds < 2; seconds++)
+                {
+                    if (Enumerable.Range(0, plans.Count).Where(c => !remaining.Contains(c) && Mean(c) > Mean(remaining[0])).OrderByDescending(Mean).Cast<int?>().FirstOrDefault() is not { } again)
+                        break;
+                    Play(Enumerable.Range(played[again], next - played[again]).Select(j => (again, j)).ToArray());
+                    played[again] = next;
+                    remaining = [.. remaining.Append(again).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)];
+                }
                 LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)
                     .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
                 _weighed = Enumerable.Range(0, plans.Count).Select(c => (plans[c], counts[c] == 0 ? (double?)null : Mean(c), counts[c])).ToList();
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
+                _all = Enumerable.Range(0, plans.Count).Select(c => (plans[c], Mean(c))).ToList();
                 return plans[remaining[0]];
             }
             var halved = remaining.Take((remaining.Count + 1) / 2).ToList();
@@ -968,6 +1148,17 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 halved.Add(remaining[prior]);
             remaining = halved;
         }
+    }
+
+    /// <summary>Takes out every land that only makes mana (<see cref="Heuristics.LandChoice.Plain"/>) but the best of them (see <see cref="SearchOptions.WiseLands"/>).</summary>
+    static void BestLandOnly(GameState state, ImmutableList<LegalAction> options, List<int> candidates)
+    {
+        var lands = candidates.Where(i => options[i] is PlayLand play && state.Object(play.Card) is { } land && Heuristics.LandChoice.Plain(land.Card)).ToList();
+        if (lands.Count < 2)
+            return;
+        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true);
+        var best = lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
+        candidates.RemoveAll(i => i != best && lands.Contains(i));
     }
 
     /// <summary>
@@ -1048,7 +1239,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The plan with the attacks that may follow it this turn: left to the rollouts' player first, then those of <see cref="CombatPlans.Attacks"/> as the board stands once it has resolved, the largest first.</summary>
     public List<Plan> AttackLines(Game game, PlayerId me, Plan plan) =>
-        Settle(game, me, plan) is not { } after ? [plan]
+        After(game, me, plan) is not { } after ? [plan]
         : [plan, .. AttackPlans(after, me).Where(x => x.Count > 0).OrderByDescending(x => x.Count).Take(MostLines - 1).Select(x => plan with { Attackers = x })];
 
     /// <summary>The game with the hidden cards dealt again and the plan to be carried out, both sides the rollouts' players.</summary>
@@ -1070,6 +1261,12 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>After how many turns' ends a studied playout's position is kept.</summary>
     public int StudyDepth { get; set; } = 3;
 
+    /// <summary>With more than 0, wherever <see cref="SearchOptions.Used"/> keeps the mana that would have gone on a permanent, both are played to the end of the game this many times and <see cref="HeldFor"/> is told; it changes no choice.</summary>
+    public int HoldPlayouts { get; set; }
+
+    /// <summary>The position, what passing and the permanent came to, and by how much the search had passing ahead.</summary>
+    public Action<GameState, StudiedDecision, double> HeldFor { get; set; }
+
     /// <summary>What the last studied decision's plans came to.</summary>
     public StudiedDecision Studied { get; set; }
 
@@ -1082,17 +1279,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <param name="At">The position at the first decision after this turn, after the next and so on (<see cref="StudyDepth"/>); null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns);
+    /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
 
-    StudiedDecision Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans)
+    /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision)
     {
-        var played = plans.Select(_ => new StudiedPlayout[StudyPlayouts]).ToList();
-        Parallel.For(0, plans.Count * StudyPlayouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
+        var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
+        Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
-            var (plan, deal) = (job / StudyPlayouts, job % StudyPlayouts);
+            var (plan, deal) = (job / playouts, job % playouts);
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
             var seen = new GameState[StudyDepth];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - Stats.Decisions, deal), x => new Watching(x, game.State.Turn, seen));
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen));
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -1102,9 +1301,43 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 played[plan][deal] = new(seen, null, 0);
                 return;
             }
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn);
+            var over = seen[1] ?? copy.State;
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)));
         });
-        return new(game.State, me, plans.Select(p => p.Describe(game.State, actions)).ToList(), played);
+        return played;
+    }
+
+    /// <summary>
+    /// What the rollouts' player does with a plan, for reading a score: of <paramref name="rollouts"/> on the deals of a search, in how many
+    /// the player of <paramref name="choose"/> did each thing afterwards, by the turn and step ("+1 DeclareAttackers cast Get Out").
+    /// </summary>
+    public IReadOnlyList<(string Did, int Rollouts)> Trace(Game game, ChooseAction choose, Plan plan, int rollouts)
+    {
+        var did = new HashSet<string>[rollouts];
+        Parallel.For(0, rollouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, i =>
+        {
+            did[i] = [];
+            try
+            {
+                CopyFor(game, choose.Player, plan, Seed(Stats.Decisions, i), x => new Tracing(x, choose.Player, game.State.Turn, did[i]))
+                    .Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn + _options.Horizon, pastSkips: _options.PastSkips);
+            }
+            catch (Exception)
+            {
+            }
+        });
+        return did.SelectMany(x => x).GroupBy(x => x).Select(x => (x.Key, x.Count())).OrderByDescending(x => x.Item2).ToList();
+    }
+
+    sealed class Tracing(IDecisionMaker inner, PlayerId me, int from, HashSet<string> did) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            var response = inner.Decide(state, decision);
+            if (decision is ChooseAction { Paying: null } choose && choose.Player == me && response.Index >= 0 && response.Index < choose.Options.Count && choose.Options[response.Index] is not PassPriority)
+                did.Add($"+{state.Turn - from} {state.Step} {new Plan(response.Index).Describe(state, choose.Options)}{(state.StackIsEmpty ? "" : " in answer")}");
+            return response;
+        }
     }
 
     /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends.</summary>
@@ -1143,6 +1376,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var used = new HashSet<ObjectId>();
         return plan.Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Blocker)).ToImmutableList();
     }
+
+    /// <summary>Plays as <paramref name="then"/>, but carries out the plan at the decision asked first, and its attack or block when that is declared this turn.</summary>
+    public static IDecisionMaker Carrying(Plan plan, int turn, IDecisionMaker then) => new Forced(plan, turn, then);
 
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IGameDecisionMaker
@@ -1294,6 +1530,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);
         }
+        if (_options.WiseLands)
+            BestLandOnly(state, options, distinct);
         if (distinct.Count <= _options.MaxCandidates)
             return distinct;
         return distinct

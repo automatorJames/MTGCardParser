@@ -1,16 +1,19 @@
 using MTGDuel.Server.Bots;
 using MTGDuel.Server.Decks;
 using MTGDuel.Server.Logs;
+using MTGEngine.Agents;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
 
 namespace MTGDuel.Server.Audit;
 
 /// <summary>
-/// <c>MTGDuel.Server rethink LOG turn=9 [seeds=10] [bot=search] [step=Main2] [--Duel:Setting=value ...]</c>: a saved game (a report's copy of its log
+/// <c>MTGDuel.Server rethink LOG turn=9 [seeds=10] [bot=search] [step=Main2] [trace=64] [onward=1 [holds=400]] [--Duel:Setting=value ...]</c>: a saved game (a report's copy of its log
 /// too) played again up to a turn, and there each choice of an action the bot made put to today's bot, with as many seeds:
 /// what it did then, what it does now and what its search made of the candidates. A misplay reported by a player is mended when
-/// this no longer shows it.
+/// this no longer shows it. With <c>trace</c>, what the rollouts' player goes on to do with each candidate;
+/// with <c>onward</c>, the rest of the turn as the bot plays it from there, and with
+/// <c>holds</c>, mana it keeps for an instant and the permanent it would have cast played to the end that many times each.
 /// </summary>
 public static class RethinkCommand
 {
@@ -28,6 +31,24 @@ public static class RethinkCommand
         var decks = Bots.BotFactory.LikelyDecks(catalog, null, bot.Cards);
         Console.WriteLine($"{bot.Name} ({bot.Bot}) with {bot.DeckId}, guessing among {decks.Count} decks");
         var (turn, seeds, step) = (Number("turn", 0), Number("seeds", 10), options.GetValueOrDefault("step"));
+        IDecisionMaker Bot(int seed) => Bots.BotFactory.Create(new BotSpec(options.GetValueOrDefault("bot", "search")), seed, decks);
+        IDecisionMaker Holding(IDecisionMaker bot)
+        {
+            if (bot is SearchAgent search && Number("holds", 0) is > 0 and var playouts)
+                (search.HoldPlayouts, search.HeldFor) = (playouts, (_, studied, _) => Console.WriteLine($"  played to the end {playouts} times each: {string.Join(", ", studied.Plans.Zip(studied.Playouts, (plan, played) => $"{plan} won {played.Count(x => x.Won == true)}"))}"));
+            return bot;
+        }
+        void Trace(Game game, ChooseAction choose)
+        {
+            if (Number("trace", 0) is not (> 0 and var rollouts) || Bot(7919) is not SearchAgent tracing)
+                return;
+            foreach (var plan in tracing.Plans(game, choose))
+            {
+                Console.WriteLine($"    after {plan.Describe(game.State, choose.Options)}:");
+                foreach (var (did, count) in tracing.Trace(game, choose, plan, rollouts).Take(14))
+                    Console.WriteLine($"      {count}/{rollouts}  {did}");
+            }
+        }
         try
         {
             replay.Run(catalog, (game, index, decision) =>
@@ -39,7 +60,7 @@ public static class RethinkCommand
                 string Named(int i) => i >= 0 && i < choose.Options.Count ? new Plan(i).Describe(game.State, choose.Options) : "?";
                 var asked = Enumerable.Range(1, seeds).Select(seed =>
                 {
-                    var agent = Bots.BotFactory.Create(new BotSpec(options.GetValueOrDefault("bot", "search")), seed * 7919, decks);
+                    var agent = Bot(seed * 7919);
                     var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
                     var search = agent as SearchAgent;
                     return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? []);
@@ -50,11 +71,42 @@ public static class RethinkCommand
                 Console.WriteLine($"decision {index}, turn {turn} {game.State.Step}: then {Named(replay.Answers[index].Response.Index)}; now {string.Join(", ", asked.GroupBy(x => x.Choice).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
                 foreach (var plan in asked.SelectMany(x => x.Search).GroupBy(x => x.Plan).OrderByDescending(x => x.Average(y => y.WinChance)))
                     Console.WriteLine($"    {plan.Average(x => x.WinChance):P1}  {plan.Average(x => x.Rollouts),5:F1} rollouts  best {asked.Count(x => x.Search.Count > 0 && x.Search[0].Plan == plan.Key),2}  {plan.Key}");
+                Trace(game, choose);
+                if (Number("onward", 0) > 0)
+                    try
+                    {
+                        // (The other player does nothing: only what the bot goes on to do with its own turn is looked at.)
+                        var onward = game.Copy(game.State.Players.Select(p => p.Id == choose.Player ? new Onward(Holding(Bot(7919)), Trace) : (IDecisionMaker)new PassiveAgent()).ToList(), seed: 1);
+                        onward.Continue(maxTurns: int.MaxValue, throughTurn: turn);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
             });
         }
         catch (OperationCanceledException)
         {
         }
         return 0;
+    }
+
+    /// <summary>Plays a bot's turn on from a decision and prints each action it searches for.</summary>
+    sealed class Onward(IDecisionMaker bot, Action<Game, ChooseAction> trace) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var before = (bot as SearchAgent)?.LastSearch;
+            var response = bot is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : bot.Decide(game.State, decision);
+            if (decision is ChooseAction { Paying: null } choose && bot is SearchAgent { LastSearch: { Count: > 0 } search } searching && !ReferenceEquals(before, search))
+            {
+                Console.WriteLine($"  onward, {game.State.Step}: {searching.LastTaken}");
+                foreach (var plan in search)
+                    Console.WriteLine($"    {plan.WinChance:P1}  {plan.Rollouts,5} rollouts  {plan.Plan}");
+                trace(game, choose);
+            }
+            return response;
+        }
     }
 }

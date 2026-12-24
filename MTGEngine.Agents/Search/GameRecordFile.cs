@@ -2,15 +2,15 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
-namespace ConsoleUtility;
+namespace MTGEngine.Agents.Search;
 
 /// <summary>
-/// The file an arena records its games in (<c>record=FILE</c>): the lines of <see cref="MTGEngine.Agents.Search.DecisionRecord"/>, a game's
+/// The file an arena records its games in (<c>record=FILE</c>): the lines of <see cref="DecisionRecord"/>, a game's
 /// together, written when the game ends. A name ending in <c>.gz</c> is packed, each game a gzip member of its own (any gzip reader
 /// takes them for one text). A run given a file that has games in it goes on with it: those games aren't played again, and a game cut off
 /// at the end, by a run stopped while writing, is taken out first.
 /// </summary>
-sealed class GameRecordFile : IDisposable
+public sealed class GameRecordFile : IDisposable
 {
     readonly FileStream _file;
     readonly bool _packed;
@@ -108,7 +108,9 @@ sealed class GameRecordFile : IDisposable
     {
         using var json = JsonDocument.Parse(line);
         var x = json.RootElement;
-        return new(x.GetProperty("player").GetInt32(), x.GetProperty("won").GetDouble(), x.GetProperty("turns").GetInt32(), x.GetProperty("teacher").GetString(), x.GetProperty("decks")[0].GetString(), x.GetProperty("decks")[1].GetString());
+        // (A leaf says less.)
+        string Text(string name, int? at = null) => x.TryGetProperty(name, out var value) ? (at is { } i ? value[i] : value).GetString() : null;
+        return new(x.GetProperty("player").GetInt32(), x.GetProperty("won").GetDouble(), x.TryGetProperty("turns", out var turns) ? turns.GetInt32() : 0, Text("teacher"), Text("decks", 0), Text("decks", 1));
     }
 
     /// <summary>The game a line is of, "1-23".</summary>

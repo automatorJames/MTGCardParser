@@ -64,6 +64,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
       <div className={`${classes} frame-colorless face-down`} style={{ width, ['--w' as string]: `${width}px` }} {...events}>
         <div className="card-back-inner" />
         <Stats object={object} face={undefined} />
+        <Gained object={object} face={undefined} />
         <Badges object={object} />
         {object.sick ? <Sick /> : null}
       </div>
@@ -196,10 +197,10 @@ function Badges({ object }: { object: ObjectView }) {
 
 /**
  * The keywords a permanent has that its printed text doesn't give it (indestructible from Hardened Escort, flying from
- * an aura): marked on the card, as its changed power and toughness are.
+ * an aura): marked on the card, as its changed power and toughness are. A face-down one has none of what is printed on it.
  */
 function Gained({ object, face }: { object: ObjectView; face: CardFace | undefined }) {
-  const gained = gainedKeywords(object.keywords, face?.oracleText, object.zone)
+  const gained = gainedKeywords(object.keywords, object.faceDown ? '' : face?.oracleText, object.zone)
   if (gained.length === 0) return null
   return (
     <div className="card-gained" title={`Has now: ${gained.join(', ')}`}>

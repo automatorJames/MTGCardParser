@@ -1236,7 +1236,10 @@ public sealed partial class Game
     internal const string BecomeUntapped = "BecomeUntapped";
 
     /// <summary>Whether a permanent stays tapped in the untap step or, with <paramref name="never"/>, whatever would untap it.</summary>
-    bool DoesntUntap(GameObject obj, bool never = false) =>
+    bool DoesntUntap(GameObject obj, bool never = false) => StaysTapped(State, obj, never);
+
+    /// <summary>As <see cref="DoesntUntap"/>, for a position alone: an agent judging what a tapped creature is still worth.</summary>
+    public static bool StaysTapped(GameState State, GameObject obj, bool never = false) =>
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && (!never || x.Restrictions?.Contains(BecomeUntapped) == true) && x.ActiveIn(State))
         || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap held && (!never || held.Never == true) && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
             && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
