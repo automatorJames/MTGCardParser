@@ -40,7 +40,9 @@ public static class ReplacementRiders
             // tapped" (Edgar, Master Machinist), "you may cast this card from your graveyard. If you do, it enters with …" (Worldheart
             // Phoenix): held beside the standing permission likewise.
             if (EffectOf(current[i]) is { } onEntry && EntryRiderOf(onEntry) is { } entryRider
-                && current.Take(i).LastOrDefault(x => x is not ActivationLimits) is { } allows && EffectOf(allows) is MayPlayFrom or Optional { Effect: MayPlayFrom })
+                && current.Take(i).LastOrDefault(x => x is not ActivationLimits) is { } allows
+                // (Under a condition too: "you may cast this card from your graveyard if a non-zombie creature died this turn", Undead Sprinter.)
+                && EffectOf(allows) is MayPlayFrom or Optional { Effect: MayPlayFrom } or Conditional { Then: Optional { Effect: MayPlayFrom }, Else: null })
             {
                 list ??= current.ToList();
                 list[i] = new RiddenAbility(allows, entryRider);
