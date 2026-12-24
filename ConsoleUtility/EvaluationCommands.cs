@@ -36,7 +36,7 @@ static class EvaluationCommands
     /// game's outcome there if it's over. Everything the evaluators score is worked out from these, so positions can be
     /// played anywhere and sent back (a box in the pool prints them, ArenaWorkers).
     /// </summary>
-    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null, double? Value = null);
+    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null, double? Value = null, List<PositionCards.Entry> Cards = null);
 
     /// <summary>One game's part: whether it threw, whether someone won, and the positions (none unless someone won).</summary>
     sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions);
@@ -82,6 +82,11 @@ static class EvaluationCommands
     /// <summary>A noted position: with the search's value, whose decision it was (the value is that player's).</summary>
     sealed record Noted(GameState State, int Turn, PlayerId? Decider, double? Value);
 
+    /// <summary>A card of a saved position, short: [name, zone, mine, tapped, creature, power, toughness, damage, counters, loyalty, new, face down, open doors, attached to]; off the battlefield only the first three.</summary>
+    static object[] Row(PositionCards.Entry x) =>
+        x.Zone != 'B' ? [x.Card, x.Zone.ToString(), x.Mine ? 1 : 0]
+            : [x.Card, "B", x.Mine ? 1 : 0, x.Tapped ? 1 : 0, x.Creature ? 1 : 0, x.Power, x.Toughness, x.Damage, x.Counters, x.Loyalty, x.New ? 1 : 0, x.FaceDown ? 1 : 0, x.Doors, x.On];
+
     public static void Check(string rulesPath, IEnumerable<string> settings)
     {
         settings = settings.ToList();
@@ -105,6 +110,8 @@ static class EvaluationCommands
         var standard = BoardEvaluator.Default;
         // dump=positions.jsonl: every position with the standard features and PositionFeatures, for evaltrain.
         var dump = options.ContainsKey("dump");
+        // cards=1 (with dump): the cards in each position too, as the player sees it (PositionCards).
+        var cards = dump && Number("cards", 0) != 0;
         // every=1 (with agent=search): every searched decision is a position, labelled with the search's value too.
         var every = Number("every", 0) != 0;
 
@@ -128,7 +135,7 @@ static class EvaluationCommands
                 foreach (var player in state.Players)
                     positions.Add(new Position(g, turn, player.Id.Value, player.Id == winner, standard.Features(state, player.Id),
                         Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id), dump ? PositionFeatures.Of(state, player.Id) : null,
-                        value is { } v ? (player.Id == decider ? v : 1 - v) : null));
+                        value is { } v ? (player.Id == decider ? v : 1 - v) : null, cards ? PositionCards.Of(state, player.Id) : null));
             return new FitGame(g, false, true, positions);
         }
 
@@ -252,7 +259,7 @@ static class EvaluationCommands
             using var writer = new StreamWriter(dumpPath);
             writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
             foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
-                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value }, Json));
+                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value, cards = x.Cards?.Select(Row) }, Json));
             Console.WriteLine($"Positions saved to {dumpPath}.");
         }
         if (options.GetValueOrDefault("out") is { } path)

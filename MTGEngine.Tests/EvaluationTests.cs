@@ -45,6 +45,25 @@ public sealed class EvaluationTests
     }
 
     [Fact]
+    public void TheCardsOfAPositionLeaveOutWhatThePlayerCantSee()
+    {
+        var game = Board(mine: Cards.Vanilla("Wolf", "{1}{G}", 2, 2));
+        Play(game, Me, "Wolf");
+        Play(game, Them, "Bear", 2);
+        var hidden = game.State.Battlefield.First(x => x.Controller == Them).Id;
+        game.Emit(new TurnedFace(hidden, FaceDown: true));
+        var mine = PositionCards.Of(game.State, Me);
+        var theirs = PositionCards.Of(game.State, Them);
+        // Its owner knows the face-down card; the other player sees only that there is one.
+        Assert.Equal(["?", "Bear"], mine.Where(x => x is { Zone: 'B', Mine: false }).Select(x => x.Card).Order(StringComparer.Ordinal));
+        Assert.Equal(["Bear", "Bear"], theirs.Where(x => x is { Zone: 'B', Mine: true }).Select(x => x.Card));
+        // Nobody's hand but one's own.
+        Assert.DoesNotContain(mine, x => x is { Zone: 'H', Mine: false });
+        Assert.Equal(game.State.Player(Me).Hand.Count, mine.Count(x => x.Zone == 'H'));
+        Assert.DoesNotContain(theirs, x => x is { Zone: 'H', Mine: false });
+    }
+
+    [Fact]
     public void MoreLifeIsBetterAndALifePointMattersMoreWhenLow()
     {
         var game = Board();
