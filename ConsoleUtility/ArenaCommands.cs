@@ -172,15 +172,21 @@ static class ArenaCommands
                 ValueWeight = Real("valueweight", 0),
                 LeafAt = Whole("leafat", 0),
                 Lines = Whole("lines", 0) != 0,
+                Strong = Whole("closedeals", 0) is > 0 and var deals ? new StrongChoice(deals, Real("closewithin", 0.02), Whole("closeplans", 3), Whole("closeturns", 2), Real("closeweight", 1), Real("closeseconds", 0), own.TryGetValue("closejudge", out var also) ? Evaluator(also) : null) : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
+            var strongRolls = searching && options.Strong is not null ? Whole("closerolls", 8) : 0;
             var (iterations, explore, opponentLevels) = (Whole("iterations", options?.Rollouts ?? 0), Real("explore", 0.5), Whole("opplevels", 1) != 0);
             Func<int, IDecisionMaker> create = kind switch
             {
                 "random" => s => new RandomAgent(s),
                 "heuristic" => s => Heuristic(s),
                 "search" => s => new SearchAgent(Own(s), options with { Seed = s, RolloutPolicy = Whole("policyrolls", 0) != 0 && options.Policy is LearnedPolicy
-                    ? r => new SearchAgent(Heuristic(r), options with { Seed = r, RolloutPolicy = Heuristic, Rollouts = 0, Parallelism = 1, Lines = false, Leaf = null, Explore = 0 }) : Heuristic }),
+                    ? r => new SearchAgent(Heuristic(r), options with { Seed = r, RolloutPolicy = Heuristic, Rollouts = 0, Parallelism = 1, Lines = false, Leaf = null, Explore = 0, Strong = null }) : Heuristic })
+                {
+                    // (Those who play a close choice out: this bot on few rollouts, who takes its own as they come. One thread each, as many of them play at once.)
+                    StrongPlayer = options.Strong is null ? null : r => new SearchAgent(Own(r), options with { Seed = r, RolloutPolicy = Heuristic, Rollouts = strongRolls, Parallelism = Whole("closethreads", 1), Explore = 0, Strong = null }),
+                },
                 "search-random" => s => new SearchAgent(new RandomAgent(s), options with { Seed = s }),
                 "tree" => s => new TreeSearchAgent(Heuristic(s), new TreeSearchOptions(
                     Iterations: iterations, Horizon: options.Horizon, Exploration: explore, OpponentLevels: opponentLevels,
@@ -205,6 +211,7 @@ static class ArenaCommands
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["clean"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Clean, options.Fuller);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["valued"], shown["through"], shown["dwindling"], shown["dear"], shown["ganged"], shown["twins"], shown["level"], shown["mirrors"], shown["spared"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, options.Valued, options.Through, options.Dwindling, options.Dear, options.Ganged, options.Twins, options.Level, options.Mirrors, Whole("spared", 1) != 0, Whole("picks", 1) != 0);
                     shown["explore"] = options.Explore;
+                    shown["close"] = options.Strong is { } played ? $"{played.Deals} deals, within {played.Within}, {played.Plans} plans, {played.Turns} turns, weight {played.Weight}, {strongRolls} rollouts, {played.Seconds} s, {own.GetValueOrDefault("closejudge") ?? "no second judge"}" : "off";
                     shown["policyjudge"] = own.GetValueOrDefault("policyjudge") ?? "none";
                     (shown["leaf"], shown["leafweight"], shown["policy"], shown["policyweight"], shown["policycut"], shown["valueweight"], shown["policyrolls"], shown["lines"], shown["leafat"]) = (own.GetValueOrDefault("leaf") ?? "none", options.LeafWeight, own.GetValueOrDefault("policy") ?? "none", options.PolicyWeight, options.PolicyCut, options.ValueWeight, Whole("policyrolls", 0) != 0, options.Lines, options.LeafAt);
                     (shown["pairs"], shown["people"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("people", 0) != 0, Whole("wards", 1) != 0);
