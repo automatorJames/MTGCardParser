@@ -176,6 +176,11 @@ internal class Program
                 ProfileCommands.Check(args[1], args.Skip(2));
                 break;
 
+            // policycheck model.json examples.jsonl: the same of a learned player written by tools/model/policyexport.py, on the examples it wrote beside it.
+            case "policycheck":
+                ModelCheck.Policy(args[1], args[2]);
+                return;
+
             // modelcheck model.json positions.jsonl: whether the engine reads a judge written by tools/model/export.py as it was trained (its examples are of that file), and how long an answer takes.
             case "modelcheck":
                 ModelCheck.Run(args[1], args[2]);
