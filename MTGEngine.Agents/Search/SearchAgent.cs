@@ -432,7 +432,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held, _options.Valued, _options.Dear) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
         {
-            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions), plans.Select(p => Kind(state, action.Player, action.Options, p)).ToList());
+            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions), plans.Select(p => Kind(state, action.Player, action.Options, p)).ToList(),
+                Says: StudyPolicy?.Evaluate(this, game, action.Player, plans, action.Options).Options);
             if (StrongPlayouts?.Invoke(Studied) is { } times)
                 Studied = Studied with { Strong = PlayedToTheEnd(game, action.Player, action.Options, plans, times, Stats.Decisions, StrongPlayer) };
         }
@@ -1287,6 +1288,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>With both, a studied decision's plans are played to the end by <see cref="StrongPlayer"/> on both sides too, as often as this says of each plan once the rollouts' player has been through them: on the first of the same deals.</summary>
     public Func<StudiedDecision, IReadOnlyList<int>> StrongPlayouts { get; set; }
 
+    /// <summary>A policy asked about each studied decision (<see cref="StudiedDecision.Says"/>), to hold against what its plans come to; it changes no choice.</summary>
+    public IPolicy StudyPolicy { get; set; }
+
     /// <summary>The better player of <see cref="StrongPlayouts"/>, from a seed.</summary>
     public Func<int, IDecisionMaker> StrongPlayer { get; set; }
 
@@ -1309,7 +1313,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <param name="Playouts">For each plan, each deal's playout.</param>
     /// <param name="Kinds">What kind of plan each is: pass, land, creature, removal, spell, ability, attack, no attack, block, no block.</param>
     /// <param name="Strong">For each plan, the playouts by <see cref="StrongPlayer"/>, the first on the first deal of <paramref name="Playouts"/> and so on.</param>
-    public sealed record StudiedDecision(GameState State, PlayerId Player, IReadOnlyList<string> Plans, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Playouts, IReadOnlyList<string> Kinds = null, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Strong = null);
+    /// <param name="Says">What <see cref="StudyPolicy"/> made of each plan.</param>
+    public sealed record StudiedDecision(GameState State, PlayerId Player, IReadOnlyList<string> Plans, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Playouts, IReadOnlyList<string> Kinds = null, IReadOnlyList<IReadOnlyList<StudiedPlayout>> Strong = null, IReadOnlyList<double> Says = null);
 
     static string Kind(GameState state, PlayerId me, ImmutableList<LegalAction> actions, Plan plan) => plan switch
     {

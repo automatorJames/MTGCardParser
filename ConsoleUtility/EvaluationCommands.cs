@@ -109,6 +109,8 @@ static class EvaluationCommands
             {
                 studying.StudyDepth = StudyDepth;
                 (studying.StudyPlayouts, studying.Studied) = (_drawn.NextDouble() < share ? study : 0, null);
+                if (StudyAsked is { } asked)
+                    studying.StudyPolicy ??= new LearnedPolicy(asked);
                 if (StudyStrong is { } strong)
                     (studying.StrongPlayer, studying.StrongPlayouts) = (strong.Player, strong.Playouts);
                 var chosen = studying.Decide(game, decision);
@@ -137,6 +139,8 @@ static class EvaluationCommands
     static PolicyModel StudyValue;
     /// <summary>And another's (<c>also=model.json</c>), to hold two trainings against each other on the same playouts.</summary>
     static PolicyModel StudyAlso;
+    /// <summary>A policy asked what it makes of each plan (<c>asked=model.json</c>).</summary>
+    static PolicyModel StudyAsked;
 
     /// <summary>
     /// <c>strong=8</c>: every plan of a studied decision is played on so many times by the search bot on both sides too (<c>strongrolls=8</c> rollouts), on the study's first
@@ -191,7 +195,7 @@ static class EvaluationCommands
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             game, player = me.Value, won = 0.5, turns = 0, teacher, decks = new[] { "", "" },
-            study = seed, whole = Math.Min(StudyWhole, x.Playouts[0].Count), turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans, kinds = x.Kinds,
+            study = seed, whole = Math.Min(StudyWhole, x.Playouts[0].Count), turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans, kinds = x.Kinds, says = x.Says?.Select(Short),
             // Each plan's strong playouts, by deal: 1 won, 0 lost, null neither.
             strong = x.Strong?.Select(plan => plan.Select(p => p.Won is { } won ? won ? 1 : 0 : (int?)null)), strongTurns = x.Strong?.Select(plan => plan.Select(p => p.Turns)),
             // (And what the evaluation and the second judge make of them at each turn's end: less luck in that than in who won.)
@@ -272,6 +276,11 @@ static class EvaluationCommands
         {
             StudyAlso = Values(also);
             teacher += $",also={Path.GetFileName(also)}";
+        }
+        if (options.GetValueOrDefault("asked") is { } asked)
+        {
+            StudyAsked = Values(asked);
+            teacher += $",asked={Path.GetFileName(asked)}";
         }
         if (options.GetValueOrDefault("leaf") is { } leaf)
             StudyJudge = BoardEvaluator.Default.WithJson(File.ReadAllText(File.Exists(leaf) || !Path.IsPathRooted(leaf) ? leaf : Path.Combine("evals", Path.GetFileName(leaf))));
@@ -355,7 +364,7 @@ static class EvaluationCommands
             foreach (var g in studied?.Before.Keys ?? [])
                 queue.Skip(g);
             var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose" or "why")).ToList();
-            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy"), ("also", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy"), ("also", "policy"), ("asked", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
             {
                 if (!line.StartsWith("FIT ") || System.Text.Json.JsonSerializer.Deserialize<FitGame>(line[4..], Json) is not { } result)
                     return null;

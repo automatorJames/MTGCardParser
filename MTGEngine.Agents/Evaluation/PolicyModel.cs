@@ -24,12 +24,16 @@ public sealed class PolicyModel
     readonly float[] _mean, _std, _card, _zone, _step, _stacked, _places, _kind, _ability, _mode, _says;
     readonly Dense _state1, _state2, _host, _blocked, _board, _aimed, _wins, _source, _target, _attacker, _pair, _worth;
     readonly Norm _after, _finish;
+    readonly Dense _heard, _straight;
     readonly Layer[] _body, _across;
 
     public IReadOnlyList<string> Features { get; }
 
     /// <summary>Whether it was trained on games with this card.</summary>
     public bool Knows(string card) => _names.ContainsKey(card);
+
+    /// <summary>Whether it goes by what the judges say of the position each plan leaves behind (<see cref="PolicyInput.Option.Words"/>). Without them it still answers, but it knows less.</summary>
+    public bool Hears => _heard is not null;
 
     sealed record File(string Kind, int Width, string[] Cards, string[] Features, Dictionary<string, string> Tensors);
 
@@ -66,6 +70,8 @@ public sealed class PolicyModel
         (_state1, _state2, _host, _blocked, _board, _aimed) = (Dense("state.0"), Dense("state.2"), Dense("host"), Dense("blocked"), Dense("board"), Dense("aimed"));
         (_after, _wins, _source, _target, _attacker, _pair, _finish, _worth) = (Norm("after"), Dense("wins"), Dense("source"), Dense("target"), Dense("attacker"), Dense("pair"), Norm("finish"), Dense("worth"));
         (_body, _across) = (Layers("body"), Layers("across"));
+        if (file.Tensors.ContainsKey("heard.weight"))
+            (_heard, _straight) = (Dense("heard"), new(Read("straight.weight"), null, 1));
         if (_mean.Length != Features.Count || _card.Length != file.Cards.Length * _width || _width % Heads != 0 || _body.Length == 0 || _across.Length == 0)
             throw new FormatException("the model's parts don't fit together");
     }
@@ -181,6 +187,16 @@ public sealed class PolicyModel
         rows[((1 + stack) * width)..].CopyTo(linked);
         var both = scratch.Take(2 * width);
         var paired = scratch.Take(width);
+        // (What was said of a plan, in tenths of a chance against the mean of the plans it was said of.)
+        var said = new float[_heard is null ? 0 : input.Options.Count * 3];
+        for (var word = 0; word < 2 && said.Length > 0; word++)
+        {
+            var mean = input.Options.Where(x => x.Words is not null).Select(x => x.Words[word]).DefaultIfEmpty().Average();
+            for (var n = 0; n < input.Options.Count; n++)
+                if (input.Options[n].Words is { } words)
+                    (said[3 * n + word], said[3 * n + 2]) = ((float)(words[word] - mean) * 10, 1);
+        }
+        Span<float> heard = stackalloc float[3];
         for (var n = 0; n < input.Options.Count; n++)
         {
             var option = input.Options[n];
@@ -205,6 +221,9 @@ public sealed class PolicyModel
                 Gelu(paired);
                 Add(row, paired);
             }
+            for (var i = 0; i < 3 && said.Length > 0; i++)
+                heard[i] = Math.Clamp(said[3 * n + i], -6, 6);
+            _heard?.AddTo(heard, row);
         }
         foreach (var layer in _across)
             Attend(layer, options, rows, scratch);
@@ -214,6 +233,7 @@ public sealed class PolicyModel
             var row = options.Slice(n * width, width);
             _finish.Apply(row);
             _worth.Apply(row, worth.AsSpan(n, 1));
+            _straight?.AddTo(said.AsSpan(3 * n, 2), worth.AsSpan(n, 1));
         }
         return (wins, worth);
     }
