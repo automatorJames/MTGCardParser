@@ -958,37 +958,54 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
 
     /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
-    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision)
+    /// <param name="horizon">The positions to keep: at the first decision after each of so many turns past this one, the game's end standing for those it never came to (0: three, and none for those).</param>
+    /// <param name="whole">False: played no further than the last of those, the very positions a whole playout goes through in a quarter of the time or so.</param>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true)
     {
         var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
         Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
             var (plan, deal) = (job / playouts, job % playouts);
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
-            var seen = new GameState[3];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen));
+            var seen = new GameState[Math.Max(3, horizon + 1)];
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon));
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
+            }
+            catch (HorizonReached)
+            {
             }
             catch (Exception)
             {
                 played[plan][deal] = new(seen, null, 0);
                 return;
             }
+            // (A turn that went by with nothing to decide is told by the next.)
+            for (var i = horizon; i > 0; i--)
+                seen[i] ??= i == horizon ? copy.State : seen[i + 1];
             var over = seen[1] ?? copy.State;
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)));
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me));
         });
         return played;
     }
 
-    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends.</summary>
-    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen) : IDecisionMaker
+    /// <summary>What a playout that got to <paramref name="end"/> is worth by the evaluation, or by <paramref name="judge"/> (<see cref="Outcome"/>).</summary>
+    public double Judged(GameState end, int fromTurn, PlayerId me, Func<GameState, PlayerId, double> judge = null) => Outcome(end, fromTurn, me, end.Over && end.Winner is not null ? 0 : (judge ?? _evaluator.WinProbability)(end, me));
+
+    /// <summary>A playout that was to go no further.</summary>
+    sealed class HorizonReached : Exception;
+
+    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>.</summary>
+    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision)
         {
-            if (state.Turn - from - 1 is var past and >= 0 && past < seen.Length)
+            var past = state.Turn - from - 1;
+            if (past >= 0 && past < seen.Length)
                 seen[past] ??= state;
+            if (past >= last)
+                throw new HorizonReached();
             return inner.Decide(state, decision);
         }
     }

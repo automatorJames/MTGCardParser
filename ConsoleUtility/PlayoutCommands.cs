@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MTGEngine.Agents;
+using MTGEngine.Agents.Evaluation;
 using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
@@ -17,6 +18,11 @@ namespace ConsoleUtility;
 /// <c>share</c> is how many of the decisions in main phases and in answer to spells are studied, <c>combat</c> how many of the attacks and blocks, which are few: with every one of them they are about a third of all. Half the time the game goes on with
 /// the plan that did best, else with any; and now and then (<c>random</c>) any plan is played at another decision too. The files go on where they end, as the arena's do.
 /// </para>
+/// <para>
+/// <c>short=1</c>: no plan is played further than a rollout goes, to the first decision after the next turn, and the one after it (<c>horizon=1</c>: not that): many more decisions in the
+/// time, each told only what the judges make of it (<c>"source_kind":"short"</c>, no mean; <c>leaf</c> by the hand-made evaluation). Then <c>study</c> is 1, <c>share</c> 0.25
+/// and every position is kept (<c>leafshare=1</c>) unless they're given. In either form, <c>horizon=2</c> tells of the turn after the next one too (<c>leaf2</c>; in the second file, <c>after</c>), and <c>judge=MODEL.json</c> has a learned judge's word on the same positions beside it (<c>value</c>, <c>value2</c>: <see cref="PolicyModel.Value"/>).
+/// </para>
 /// </summary>
 static class PlayoutCommands
 {
@@ -25,7 +31,7 @@ static class PlayoutCommands
     static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     /// <summary>The simple bot, which studies some of its decisions before it makes them.</summary>
-    sealed class Student(HeuristicAgent simple, SearchAgent search, Random drawn, int study, double share, double combat, double random, List<StudiedChoice> studied) : IGameDecisionMaker
+    sealed class Student(HeuristicAgent simple, SearchAgent search, Random drawn, int study, int horizon, bool whole, PolicyModel judge, double share, double combat, double random, List<StudiedChoice> studied) : IGameDecisionMaker
     {
         /// <summary>Carries out the plan the game goes on with.</summary>
         IDecisionMaker _carrying;
@@ -58,13 +64,17 @@ static class PlayoutCommands
             {
                 var clock = Stopwatch.StartNew();
                 var prior = simple.Decide(state, decision).Index;
-                var playouts = search.Study(game, choose.Player, choose.Options, plans, study, studied.Count);
+                var playouts = search.Study(game, choose.Player, choose.Options, plans, study, studied.Count, horizon, whole);
                 var means = playouts.Select(x => x.Any(p => p.Leaf is not null) ? x.Where(p => p.Leaf is not null).Average(Worth) : (double?)null).ToList();
+                // What the judges make of each position the playouts were seen to the end of: after the next turn, and as far as a short one goes.
+                var judged = playouts.Select(plan => plan.Select(p => p.Leaf is null ? null : Enumerable.Range(1, horizon).Select(turn => new Word(search.Judged(p.At[turn], state.Turn, choose.Player), judge is null ? null : search.Judged(p.At[turn], state.Turn, choose.Player, judge.Value))).ToList()).ToList()).ToList();
+                if (!whole)
+                    means = judged.Select(plan => plan.Any(x => x is not null) ? plan.Where(x => x is not null).Average(x => x[^1].Value is { } value ? (x[^1].Hand + value) / 2 : x[^1].Hand) : (double?)null).ToList();
                 var best = means.Max() is { } top ? Enumerable.Range(0, plans.Count).Where(i => means[i] == top).ToList() : [];
                 var at = best.Count > 0 && drawn.Next(2) == 0 ? best[drawn.Next(best.Count)] : drawn.Next(plans.Count);
                 chosen = plans[at];
-                studied.Add(new(new(state, choose.Player, choose.Options, plans.Select((p, i) => (p, means[i], playouts[i].Count(x => x.Leaf is not null))).ToList(), at,
-                    plans.FindIndex(p => p.Action == prior && p.Attackers is null && p.Blocks is null) is var found and >= 0 ? found : null, false), playouts));
+                studied.Add(new(new(state, choose.Player, choose.Options, plans.Select((p, i) => (p, whole ? means[i] : null, playouts[i].Count(x => x.Leaf is not null))).ToList(), at,
+                    plans.FindIndex(p => p.Action == prior && p.Attackers is null && p.Blocks is null) is var found and >= 0 ? found : null, false), playouts, judged));
                 Seconds += clock.Elapsed.TotalSeconds;
             }
             else
@@ -77,7 +87,11 @@ static class PlayoutCommands
     /// <summary>1 for a playout won, 0 for one lost, a half for one no one had won by turn 40.</summary>
     static double Worth(SearchAgent.StudiedPlayout x) => x.Won is { } won ? won ? 1 : 0 : 0.5;
 
-    sealed record StudiedChoice(SearchedDecision Decision, IReadOnlyList<IReadOnlyList<SearchAgent.StudiedPlayout>> Playouts);
+    /// <summary>What the hand-made evaluation and a learned judge make of a position.</summary>
+    sealed record Word(double Hand, double? Value);
+
+    /// <param name="Judged">For each plan and deal, the judges' words after the next turn and those after it; null for a playout that failed.</param>
+    sealed record StudiedChoice(SearchedDecision Decision, IReadOnlyList<IReadOnlyList<SearchAgent.StudiedPlayout>> Playouts, IReadOnlyList<IReadOnlyList<IReadOnlyList<Word>>> Judged);
 
     public static void Run(string rulesPath, IEnumerable<string> settings)
     {
@@ -85,10 +99,14 @@ static class PlayoutCommands
         var options = settings.Select(x => x.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0], x => x[1]);
         int Number(string key, int fallback) => options.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
         double Real(string key, double fallback) => options.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
-        var (format, games, seed, study) = (options.GetValueOrDefault("decks", "dsk"), Number("games", 1000), Number("seed", 1), Number("study", 2));
-        var (share, combat, leafShare, random) = (Real("share", 0.08), Real("combat", 1), Real("leafshare", 0.5), Real("random", 0.05));
+        var (format, games, seed, study) = (options.GetValueOrDefault("decks", "dsk"), Number("games", 1000), Number("seed", 1), Number("study", options.GetValueOrDefault("short", "0") != "0" ? 1 : 2));
+        var (whole, horizon) = (options.GetValueOrDefault("short", "0") == "0", Math.Max(1, Number("horizon", options.GetValueOrDefault("short", "0") == "0" ? 1 : 2)));
+        var (share, combat, leafShare, random) = (Real("share", whole ? 0.08 : 0.25), Real("combat", 1), Real("leafshare", whole ? 0.5 : 1), Real("random", 0.05));
+        // (On another box it is in evals/, by its name.)
+        var judgeFile = options.GetValueOrDefault("judge");
+        var judge = judgeFile is null ? null : PolicyModel.Load(File.Exists(judgeFile) || !Path.IsPathRooted(judgeFile) ? judgeFile : Path.Combine("evals", Path.GetFileName(judgeFile)));
         var wantsLeaves = options.GetValueOrDefault("leaves", "") is not ("" or "0");
-        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(whole ? "" : ",short")}{(whole && horizon == 1 ? "" : $",horizon={horizon}")}{(judge is null ? "" : $",judge={Path.GetFileName(judgeFile)}")}";
         var lists = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList();
         var model = new DeckModel(lists);
         var decks = ArenaCommands.DeckPairs(rulesPath, format, true, seed, games);
@@ -98,7 +116,7 @@ static class PlayoutCommands
             var own = seed + g;
             var studied = new List<StudiedChoice>();
             Student Make(int s) => new(new HeuristicAgent(s), new SearchAgent(new HeuristicAgent(s), new SearchOptions(Seed: s, Parallelism: 1, RolloutPolicy: r => new HeuristicAgent(r), HoldTricks: true, HoldInstants: true, Decks: model)),
-                new Random(s ^ 0x3c6ef372), study, share, combat, random, studied);
+                new Random(s ^ 0x3c6ef372), study, horizon, whole, judge, share, combat, random, studied);
             Student[] players = [Make(own), Make(own + 500_000_000)];
             var clock = Stopwatch.StartNew();
             var game = Game.Start(decks[g], players, own, mulligans: true);
@@ -113,21 +131,37 @@ static class PlayoutCommands
             var leaves = new System.Text.StringBuilder();
             var drawn = new Random(own ^ 0x1b873593);
             var lines = new System.Text.StringBuilder();
-            foreach (var ((decision, playouts), d) in studied.Select((x, d) => (x, d)))
+            foreach (var ((decision, playouts, judged), d) in studied.Select((x, d) => (x, d)))
             {
                 var me = decision.Player;
                 var name = $"{seed}-{g}";
                 lines.Append(DecisionRecord.Line(decision, name, d, decks[g][me.Value].PlayerName, decks[g][1 - me.Value].PlayerName, game.State.Winner is not { } winner ? 0.5 : winner == me ? 1 : 0, game.State.Turn, teacher,
-                    kind: "study", leaves: playouts.Select(x => x.Any(p => p.Leaf is not null) ? x.Where(p => p.Leaf is not null).Average(p => p.Leaf) : null).ToList())).Append('\n');
+                    kind: whole ? "study" : "short", words: judged.Select(Words).ToList())).Append('\n');
                 if (wantsLeaves)
                     // (Whole deals, every plan of the decision: they are to be held against each other.)
                     for (var deal = 0; deal < study; deal++)
                         if (drawn.NextDouble() < leafShare && playouts.All(x => x[deal].Leaf is not null))
                             for (var plan = 0; plan < playouts.Count; plan++)
-                                leaves.Append(DecisionRecord.Leaf(playouts[plan][deal].At[1], me, name, d, plan, deal, Worth(playouts[plan][deal]), playouts[plan][deal].Leaf.Value)).Append('\n');
+                                for (var turn = 1; turn <= horizon; turn++)
+                                {
+                                    var (playout, word) = (playouts[plan][deal], judged[plan][deal][turn - 1]);
+                                    leaves.Append(DecisionRecord.Leaf(playout.At[turn], me, name, d, plan, deal, !whole && !playout.At[turn].Over ? null : Worth(playout), word.Hand, word.Value, whole && horizon == 1 ? null : turn)).Append('\n');
+                                }
             }
             return new(g, studied.Count, studied.Sum(x => x.Playouts.Sum(p => p.Count)), clock.Elapsed.TotalSeconds, players.Sum(x => x.Seconds),
                 lines.Length > 0 ? GameRecordFile.Pack(lines.ToString(), packed: true) : null, leaves.Length > 0 ? GameRecordFile.Pack(leaves.ToString(), packed: true) : null);
+        }
+
+        // The judges' words on a plan, each the mean of its deals.
+        IReadOnlyList<(string, double?)> Words(IReadOnlyList<IReadOnlyList<Word>> deals)
+        {
+            var played = deals.Where(x => x is not null).ToList();
+            return Enumerable.Range(0, horizon).SelectMany(at =>
+            {
+                var name = at == 0 ? "" : $"{at + 1}";
+                (string, double?)[] words = [("leaf" + name, played.Count > 0 ? played.Average(x => x[at].Hand) : null), ("value" + name, played.Count > 0 ? played.Average(x => x[at].Value) : null)];
+                return judge is null ? words[..1] : words;
+            }).ToList();
         }
 
         // play=0-7,12: a box's share (ArenaWorkers), a line for each game.
@@ -149,7 +183,7 @@ static class PlayoutCommands
         if (records.Before.Count > 0)
             Console.Error.WriteLine($"Going on with {options["record"]}: {records.Before.Count} games there.");
         var here = Number("parallel", Math.Max(1, Environment.ProcessorCount / 2));
-        RunLog.Start("playouts", new { why = options.GetValueOrDefault("why"), games, seed, study, share, combat, leafShare, random, decks = format, parallel = here, workers = options.GetValueOrDefault("workers", "0"), settings = options });
+        RunLog.Start("playouts", new { why = options.GetValueOrDefault("why"), games, seed, study, horizon, whole, judge = judgeFile, share, combat, leafShare, random, decks = format, parallel = here, workers = options.GetValueOrDefault("workers", "0"), settings = options });
         var clock = Stopwatch.StartNew();
         var (done, decisions, playouts, seconds, studying) = (0, 0L, 0L, 0.0, 0.0);
         var errors = new Dictionary<string, int>();
@@ -188,7 +222,7 @@ static class PlayoutCommands
         else
         {
             var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "record" or "leaves" or "play" or "why")).Concat(wantsLeaves ? ["leaves=1"] : []).ToList();
-            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("playouts", "play", passed, [], (line, _) =>
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("playouts", "play", passed, judge is null ? [] : [$"playouts,eval={judgeFile}"], (line, _) =>
             {
                 if (!line.StartsWith("PLAYED ") || System.Text.Json.JsonSerializer.Deserialize<Played>(line[7..], Json) is not { } result)
                     return null;

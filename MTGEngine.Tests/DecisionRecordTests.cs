@@ -221,6 +221,32 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         }
     }
 
+    // A plan played only as far as the judges look goes through the very positions that one played to its end does.
+    [Fact]
+    public void A_short_playout_is_the_beginning_of_a_whole_one()
+    {
+        var (asked, positions, over) = (0, 0, 0);
+        Play("r-w-aggro", "g-u-manifest-dread", 6, look: (game, made) =>
+        {
+            if (asked++ % 8 != 0)
+                return;
+            var bot = Bot(5, decks: new DeckModel([Draft("r-w-aggro"), Draft("g-u-manifest-dread")]));
+            var plans = made.Options.Select(x => x.Plan).ToList();
+            var (whole, brief) = (bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2), bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2, whole: false));
+            for (var plan = 0; plan < plans.Count; plan++)
+                for (var turn = 1; turn <= 2; turn++)
+                {
+                    string Told(SearchAgent.StudiedPlayout x) => DecisionRecord.Leaf(x.At[turn], made.Player, "1-0", 0, plan, 0, null, bot.Judged(x.At[turn], made.State.Turn, made.Player));
+                    Assert.Equal(Told(whole[plan][0]), Told(brief[plan][0]));
+                    Assert.Equal(whole[plan][0].Leaf, brief[plan][0].Leaf);
+                    positions++;
+                    over += brief[plan][0].At[turn].Over ? 1 : 0;
+                }
+        });
+        output.WriteLine($"{positions} positions, {over} of them the game's end");
+        Assert.True(positions > 20);
+    }
+
     // A run killed anywhere in its writing: whatever the file ends on, the games before are kept, the one cut off is played again, and the
     // file is then as if nothing had happened.
     [Theory]
@@ -228,7 +254,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
     public void A_recording_goes_on_where_it_ends(string kind)
     {
         var path = Path.Combine(Path.GetTempPath(), $"recording-{Guid.NewGuid():N}{kind}");
-        string Lines(int game) => string.Concat(Enumerable.Range(0, 3 + game % 2).Select(d => $$"""{"v":1,"game":"5-{{game}}","d":{{d}},"player":{{game % 2}},"decks":["é","b"],"won":{{game % 2}},"turns":{{9 + game}},"teacher":"t","text":"{{new string((char)('a' + d), 20)}}"}""" + "\n"));
+        string Lines(int game) => string.Concat(Enumerable.Range(0, 3 + game % 2).Select(d => $$"""{"v":1,"game":"5-{{game}}","d":{{d}},"player":{{game % 2}},"decks":["é","b"],"won":{{(d == 0 ? "null" : game % 2)}},"turns":{{9 + game}},"teacher":"t","text":"{{new string((char)('a' + d), 20)}}"}""" + "\n"));
         List<int> Write(params int[] games)
         {
             using var file = new GameRecordFile(path, 5);

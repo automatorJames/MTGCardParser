@@ -62,9 +62,19 @@ def show(x):
         print("  combat: " + "; ".join(f"{name(a)}{' blocked by ' + ', '.join(map(name, b)) if b else ''}" for a, b in x["combat"]))
     for i, o in enumerate(x["options"]):
         marks = ["played" + (" (explored)" if x.get("explored") else "")] * (i == x["chosen"]) + ["the simple bot's"] * (i == x["prior"])
-        mean = "failed" if o["mean"] is None else f"{o['mean']:.3f}"
+        mean = "failed" if worth(o) is None else f"{worth(o):.3f}"
+        mean += "".join(f" {k} {o[k]:.3f}" for k in ("leaf", "value", "leaf2", "value2") if o.get(k) is not None)
         places = [f"from {o['source']}"] * (o["source"] >= 0) + [f"at {', '.join(map(name, o['targets']))}"] * bool(o["targets"]) + [f"attack {', '.join(map(name, o['attack'] or [])) or 'none'}"] * (o["attack"] is not None) + ["block " + (", ".join(f"{name(a)} with {name(b)}" for b, a in o["block"] or []) or "none")] * (o["block"] is not None)
         print(f"  {mean} of {o['n']:3} {o['text']} [{' '.join([o['kind'], *places])}]{'  <- ' + ', '.join(marks) if marks else ''}")
+
+
+def worth(o):
+    """What was made of an option: its mean, or where it was played no further than the judges look (short), their words at the last turn they saw."""
+    if o["mean"] is not None:
+        return o["mean"]
+    last = max((k[4:] for k in o if k.startswith("leaf") and o[k] is not None), default=None)
+    words = [] if last is None else [o[k + last] for k in ("leaf", "value") if o.get(k + last) is not None]
+    return sum(words) / len(words) if words else None
 
 
 def main():
@@ -104,8 +114,9 @@ def main():
             decisions += 1
             options += len(x["options"])
             spread[min(len(x["options"]), 12)] += 1
-            top = max((o["mean"] for o in x["options"] if o["mean"] is not None), default=0)
-            best += x["options"][x["chosen"]]["mean"] == top
+            top = max((worth(o) for o in x["options"] if worth(o) is not None), default=0)
+            # (The words are rounded: a tie can look like less.)
+            best += abs((worth(x["options"][x["chosen"]]) or 0) - top) < 1e-3
             known += x["prior"] is not None
             prior += x["prior"] == x["chosen"]
             explored += bool(x.get("explored"))
