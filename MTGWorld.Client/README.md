@@ -39,7 +39,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
 
-**A pursuit** is never even: a roamer presses on, surges, flags and surges again (`GAITS` and `nextGait` in `mobs.ts`), which shows in how it leans, in dust and in sweat; `!!` over it means it is gaining just now. It goes round what lies in the way (`pursue` in `sim.ts`) and doesn't turn for home while it is close behind. The speeds are set so that a player who only runs is caught more often than not, about six times in ten on real maps; a blow, water or a slow kind of mob is what saves them. A test holds it between 55 and 85 percent on open ground.
+**A pursuit** is never even: a roamer presses on, surges, flags and surges again (`GAITS` and `nextGait` in `mobs.ts`), which shows in how it leans, in dust and in sweat; `!!` over it means it is gaining just now. It goes round what lies in the way (`pursue` in `sim.ts`) and doesn't turn for home while it is close behind. The speeds are set so that a player who only runs is caught more often than not, about two times in three on real maps; a blow, water or a slow kind of mob is what saves them. A test holds it between 55 and 85 percent on open ground.
 
 **Roads** are quicker, but only for one who has followed one for a tile and a half; crossing it changes nothing (`ROAD` in `sim.ts`). It is the same for mobs.
 
@@ -67,6 +67,12 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 
 Every door in a town leads into the same cottage for now (`src/world/room.ts`: what stands in it, where, and what there is to say of it). It is drawn like a doll's house, open at the front: the models are in `src/art/cottage.ts`, and the fire, the cat, the lid of the chest and the daylight in `src/render/interior.ts`. The chest opens and closes, and stays as it was left; there is a card in it, which can't be taken until there is somewhere to keep one. Leaving puts the player back in the street as it was.
 
+## The map
+
+The overworld is 288 tiles square (`src/world/overworld.ts`), a minute or so from side to side at a walk. Each color has one great stretch of land with its keep, and a few small patches elsewhere. No two colors ever touch, which a test holds over thirty worlds: wherever they would, no-man's land lies between, about seventeen tiles wide and much wider in places. There are three kinds, each with its own ground, light, plants, towns, folk, mobs and music: the Long Heath (heather and birches), the Pale Flats (salt, and the bones of something enormous) and the Old Works (pillars, and the wheels of some great machine). Strays from every color turn up there too. A land is a number, in the order of `REGIONS`; what is an array by land has an entry for each of the eight.
+
+The ground is drawn in squares of 48 tiles, and the overworld and the last town are kept in memory once built, so that going in and out is quick (`Stage` in `diorama.ts`).
+
 ## Dungeons
 
 Every dungeon has the same plan for now, drawn as text in `src/world/dungeon.ts` and built in the stone of its own land (`src/art/dungeon.ts`, `src/render/cavern.ts`). Its guard has to be beaten first. It is dark: the player has a lantern, and torches catch as they come by. Three cold braziers, two behind holes in the floor, are lit by striking them, and the third opens the gate. Pots break.
@@ -77,7 +83,9 @@ Beyond the gate a dragon is asleep on her gold, but lightly. While she snores on
 
 Everything is made in code, with no recordings: `src/sound/synth.ts` has the voices, `effects.ts` what each thing sounds like, `sound.ts` what is heard when. The names of the effects are those of the simulation's happenings, so a new one of either needs only the other.
 
-Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays what in which order. There is one track. A track for each land is one more entry in `TRACKS` and a line in `trackFor`. Indoors the music is muffled, and at the dragon's door it all but stops, as her snoring is what one has to listen to.
+Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays what in which order. Each land has its own, the towns share one (`wander`), and `music.ts` has the instruments, the ways of accompanying and the drums. A track says how loud it is (`vol`), which is set from measurements so that all sound about as loud. The tests hold every tune to its bars and its long notes to their chords.
+
+Where one land gives way to another, so does the music (`src/sound/seams.ts`): once most of the ground about the player has belonged to the new land for a moment, the old track fades out over four seconds and the new one comes up under it. Walking along a seam changes nothing. A track that is come back to takes up from the start of the section it left off in. The three tracks of no-man's land are sparse on purpose, as they lie between all the others. Indoors the music is muffled, and at the dragon's door it all but stops, as her snoring is what one has to listen to.
 
 ## Decisions
 
@@ -87,7 +95,7 @@ Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays wh
 | Scale | Hybrid: an abstract overworld where a town is a landmark, and a true-scale scene inside each town |
 | Time | Real time: mobs roam and give chase whether or not you move |
 | Walking | Free in every direction |
-| Geography | Patches of the five colors' land spread naturally over one continent; each color also has one large home region with its keep |
+| Geography | One continent; each color has one large home region with its keep and a few small patches, and no-man's land of three neutral kinds lies between any two colors |
 | Mood | Each color's land has its own |
 | Size | A mob's size goes with its starting life total; guards, who all have a lot of it, are drawn smaller than that (`GUARD_SIZE`) |
 | Striking behind | By pointing there while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |

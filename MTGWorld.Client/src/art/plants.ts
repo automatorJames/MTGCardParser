@@ -60,7 +60,7 @@ function paint(type: PropType, region: number, variant: number): Sprite {
     }
     case 'dead': {
       const p = make(32, 38), lean = variant - 1
-      const wood = region === 2 ? hex('#5d5160') : hex('#6b4b3c')
+      const wood = hex(region === 2 ? '#5d5160' : region === 6 ? '#bfb29c' : '#6b4b3c')
       p.poly([[13, 36], [20, 36], [17 + lean, 16], [15 + lean, 16]], x => lit(wood, x > 16 ? 0.7 : 1.05))
       const limb = (x: number, y: number, a: number, len: number, w: number) => {
         const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len
@@ -83,7 +83,7 @@ function paint(type: PropType, region: number, variant: number): Sprite {
       return done(p)
     }
     case 'rock': {
-      const p = make(22, 18), stone = region === 3 ? hex('#9a5a45') : region === 1 ? hex('#8c9aa3') : hex('#8f8c86')
+      const p = make(22, 18), stone = region === 3 ? hex('#9a5a45') : region === 1 ? hex('#8c9aa3') : region === 6 ? hex('#c9bda9') : hex('#8f8c86')
       const t = 3 + variant
       p.poly([[2, 16], [4, 8], [9, t], [15, t + 1], [19, 9], [20, 16]], (x, y) => (y < 9 - (x - 10) * 0.5 ? lit(stone, 1.15) : x > 12 ? lit(stone, 0.66) : lit(stone, 0.9)))
       return done(p)
@@ -105,6 +105,42 @@ function paint(type: PropType, region: number, variant: number): Sprite {
       if (variant === 1) for (let i = 0; i < 5; i++) p.set(4 + r() * 10, 4 + r() * 7, hex('#d8424a'))
       return done(p)
     }
+    case 'heather': {
+      const p = make(18, 14)
+      for (let i = 0; i < 9; i++) {
+        const x = 1 + i * 2, t = 2 + Math.floor(r() * 4), bloom = lit(hex(['#c46fb0', '#a85fae', '#d88cc0'][Math.floor(r() * 3)]), 0.9 + r() * 0.25)
+        p.rect(x, t + 5, 1, 8 - t, hex('#5f6a48')); p.rect(x, t, 1, 6, bloom); p.set(x + 1, t + 2, lit(bloom, 1.3)); p.set(x + 1, t + 5, lit(bloom, 0.8))
+      }
+      return { pixels: p, ax: 9, ay: 12 }
+    }
+    case 'birch': {
+      const p = make(28, 42), leaf = hex(['#c9cf72', '#d8c45e', '#b3c678'][variant])
+      p.rect(12, 16, 4, 24, (x, y) => ((y * 5 + x) % 9 === 0 ? hex('#4a4148') : lit(hex('#ece6dc'), x > 14 ? 0.78 : 1)))
+      clump(p, 9, 16, 6, 6, leaf); clump(p, 19, 15, 6, 6, leaf); clump(p, 14, 9, 7, 8, leaf)
+      return done(p)
+    }
+    case 'bones': {
+      const p = make(34, 22), bone = hex('#efe6d0')
+      for (let i = 0; i < 4; i++) for (let t = 0; t < 1; t += 0.03) p.rect(4 + i * 8 + Math.sin(t * 2.6) * 5, 20 - t * (15 - Math.abs(i - 1.5) * 2), 2, 2, lit(bone, 0.72 + t * 0.4))
+      p.rect(2, 19, 30, 2, lit(bone, 0.8))
+      return done(p)
+    }
+    case 'cog': {
+      const p = make(30, 22), metal = hex(['#b8743a', '#a8894a', '#8f6a4a'][variant])
+      p.poly([[0, 21], [30, 21], [30, 0], [0, 0]], (x, y) => {
+        const dx = x - 14.5, dy = y - 17, d = Math.hypot(dx, dy), tooth = Math.sin(Math.atan2(dy, dx) * 10) > 0 ? 14 : 11.5
+        return d > tooth || (d < 6 && d > 2.5) ? null : lit(metal, 0.8 - (dx + dy) * 0.018)
+      })
+      return done(p)
+    }
+    case 'pillar': {
+      const tall = [14, 23, 32][variant], p = make(18, tall + 8), stone = hex('#a9a592')
+      p.rect(2, tall + 3, 14, 4, x => lit(stone, x > 10 ? 0.65 : 0.88))
+      p.rect(4, 3, 10, tall, (x, y) => lit(stone, (x > 10 ? 0.72 : x < 6 ? 1.12 : 0.98) * (y % 6 === 0 ? 0.85 : 1)))
+      if (variant === 2) p.rect(2, 2, 14, 3, lit(stone, 1.1)); else p.poly([[4, 3], [9, 0], [10, 4]], stone)
+      for (let i = 0; i < 14; i++) p.rect(3 + r() * 5, 6 + r() * tall, 2, 2, lit(mood.leaf, 0.7 + r() * 0.5))
+      return done(p)
+    }
     case 'wheat': {
       const p = make(18, 16)
       for (let i = 0; i < 9; i++) {
@@ -115,7 +151,7 @@ function paint(type: PropType, region: number, variant: number): Sprite {
     }
     case 'flowers': {
       const p = make(14, 9)
-      const petals = [['#ffffff', '#ffe066', '#ffb3c7'], ['#ff9fc0', '#ffffff', '#ffd166'], ['#9a7fd0', '#7fd0a0', '#c0c0d0'], ['#ffb347', '#ff704d', '#ffe066'], ['#ffffff', '#c79bff', '#ffd166']][region]
+      const petals = [['#ffffff', '#ffe066', '#ffb3c7'], ['#ff9fc0', '#ffffff', '#ffd166'], ['#9a7fd0', '#7fd0a0', '#c0c0d0'], ['#ffb347', '#ff704d', '#ffe066'], ['#ffffff', '#c79bff', '#ffd166'], ['#ffffff', '#ffd6f0', '#ffe066'], ['#ffffff', '#ffe9b0', '#bfe8e0'], ['#ff9a5a', '#ffe066', '#ffffff']][region]
       for (let i = 0; i < 5; i++) {
         const x = 1 + Math.floor(r() * 11), y = 2 + Math.floor(r() * 4)
         p.rect(x, y, 1, 8 - y, lit(mood.leaf, 0.8)); p.rect(x - 1, y, 3, 1, hex(petals[variant])); p.rect(x, y - 1, 1, 3, hex(petals[variant])); p.set(x, y, hex('#e8a020'))

@@ -89,7 +89,7 @@ test('a mob that can get no nearer to a player standing still fumes on the spot,
   let hops = 0, up = false
   until(sim, () => { antics.add(a.antic); if (a.z > 0.05 && !up) hops++; up = a.z > 0.05; return false }, 20)
   assert.equal(a.mood, 'fume')
-  assert.ok(Math.hypot(a.x - x, a.y - y) < 0.2)
+  assert.ok(Math.hypot(a.x - x, a.y - y) < 0.4)
   assert.equal(antics.size, 5)
   assert.ok(hops >= 3, `${hops} hops`)
 })

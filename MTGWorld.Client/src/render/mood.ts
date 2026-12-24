@@ -1,4 +1,4 @@
-import { type Area, inside } from '../world/area.ts'
+import { type Area, landsAround } from '../world/area.ts'
 import { MOODS, type Mood } from '../art/palette.ts'
 import { mix, type RGB } from '../art/pixels.ts'
 
@@ -14,25 +14,17 @@ export const underground = (region: number): ReturnType<MoodBlend['update']> => 
 
 /** The mood of the land around the player, which drifts from one to the next as they walk. */
 export class MoodBlend {
-  private readonly weight = [0, 0, 0, 0, 0]
+  private readonly weight = MOODS.map(() => 0)
   private fresh = true
 
   update(a: Area, x: number, y: number, dt: number): Pick<Mood, 'light' | 'sky' | 'bright' | 'fog' | 'haze' | 'mote' | 'moteFall' | 'motes'> {
-    const now = [0, 0, 0, 0, 0]
-    let n = 0
-    for (let v = -6; v <= 6; v += 2)
-      for (let u = -6; u <= 6; u += 2) {
-        const i = Math.floor(x + u), j = Math.floor(y + v)
-        if (!inside(a, i, j)) continue
-        now[a.region[j * a.w + i]]++
-        n++
-      }
+    const now = landsAround(a, x, y)
     const t = this.fresh ? 1 : 1 - Math.exp(-dt * 1.4)
     this.fresh = false
     let color: { light: RGB; sky: RGB; fog: RGB; mote: RGB } | null = null
     let bright = 0, haze = 0, fall = 0, motes = 0, sum = 0
-    for (let r = 0; r < 5; r++) {
-      const w = (this.weight[r] += (now[r] / Math.max(1, n) - this.weight[r]) * t)
+    for (let r = 0; r < MOODS.length; r++) {
+      const w = (this.weight[r] += (now[r] - this.weight[r]) * t)
       if (w < 0.001) continue
       const m = MOODS[r]
       sum += w

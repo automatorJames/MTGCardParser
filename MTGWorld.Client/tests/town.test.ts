@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { paintCharacter } from '../src/art/characters.ts'
 import { type Actor, isActor, Sim } from '../src/world/sim.ts'
-import { DT, field, gap, until } from './field.ts'
+import { DT, field, gap, until, worldSeven } from './field.ts'
 
 const still = { x: 0, y: 0 }
 /** A player who has just come into the nth town. */
 function inTown(n = 0): Sim {
-  const sim = new Sim(7, 4), site = sim.world.sites.filter(s => s.kind === 'town')[n]
+  const sim = new Sim(7, 4, worldSeven()), site = sim.world.sites.filter(s => s.kind === 'town')[n]
   sim.actors = []
   sim.player.x = site.ex; sim.player.y = site.ey
   sim.step(DT, still)
@@ -102,7 +102,7 @@ test('a town can be left from anywhere in it', () => {
 
 test('the people of a town are the same each time, and no two share a name or a look, in any town', () => {
   const look = (a: Actor) => Buffer.from(paintCharacter('villager', a.region, 'front', 0, false, false, a.variant).data).toString('base64')
-  const towns = new Sim(7, 4).world.sites.filter(s => s.kind === 'town').length
+  const towns = new Sim(7, 4, worldSeven()).world.sites.filter(s => s.kind === 'town').length
   for (let n = 0; n < towns; n++) {
     const all = inTown(n).actors
     assert.equal(new Set(all.map(a => a.name)).size, 12)

@@ -8,7 +8,7 @@ import { hex, lit, mix, type RGB } from './pixels.ts'
 // cutouts in plants.ts, which they stand in for. A tile is one unit, and each stands on the ground at the origin.
 
 type V3 = [number, number, number]
-const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak'])
+const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak', 'birch', 'bones', 'cog', 'pillar'])
 export const isSolid = (type: PropType): boolean => SOLID.has(type)
 
 export function solidModel(type: PropType, region: number, variant: number): Model {
@@ -45,7 +45,7 @@ export function solidModel(type: PropType, region: number, variant: number): Mod
       break
     }
     case 'dead': {
-      const wood = region === 2 ? hex('#6a5d6e') : hex('#7a5644')
+      const wood = hex(region === 2 ? '#6a5d6e' : region === 6 ? '#cbbfaa' : '#7a5644')
       const limb = (from: V3, a: number, up: number, len: number, w: number) => {
         const to: V3 = [from[0] + Math.cos(a) * Math.cos(up) * len, from[1] + Math.sin(up) * len, from[2] + Math.sin(a) * Math.cos(up) * len]
         m.tube(from, to, w, w * 0.6, 5, lit(wood, 0.9 + r() * 0.2))
@@ -78,8 +78,8 @@ export function solidModel(type: PropType, region: number, variant: number): Mod
       break
     }
     case 'rock': {
-      const stone = region === 3 ? hex('#9a5a45') : region === 1 ? hex('#8c9aa3') : hex('#8f8c86')
-      const moss = region === 4 || region === 0 ? mix(stone, mood.leaf, 0.55) : undefined
+      const stone = region === 3 ? hex('#9a5a45') : region === 1 ? hex('#8c9aa3') : region === 6 ? hex('#c9bda9') : hex('#8f8c86')
+      const moss = region === 4 || region === 0 ? mix(stone, mood.leaf, 0.55) : region === 5 ? mix(stone, mood.leaf, 0.35) : undefined
       m.soft(0, 0.2, 0, 0.68, 0.6 + variant * 0.09, 0.6, stone, r, 0.34, moss, 60); m.soft(0.42, 0.08, 0.26, 0.36, 0.32, 0.33, lit(stone, 0.9), r, 0.34, undefined, 60)
       break
     }
@@ -87,6 +87,64 @@ export function solidModel(type: PropType, region: number, variant: number): Mod
       const stone = hex('#8a4c3e'), cap = hex('#ffd9b0')
       crag(m, 0, 0, 1.12, 2.7 + variant * 0.35, 9, stone, cap, r)
       crag(m, 0.62, 0.42, 0.62, 1.25 + r() * 0.4, 7, lit(stone, 0.94), null, r); crag(m, -0.66, 0.3, 0.55, 0.95 + r() * 0.4, 7, lit(stone, 1.05), null, r)
+      break
+    }
+    case 'birch': {
+      const white = hex('#ece6dc'), leaf = hex(['#c9cf72', '#d8c45e', '#b3c678'][variant]), lean = (variant - 1) * 0.16, n = 6
+      const at = (i: number): V3 => [lean * (i / n) ** 2, (i / n) * 1.9 - 0.05, 0]
+      for (let i = 0; i < n; i++) {
+        m.tube(at(i), at(i + 1), 0.11 - i * 0.008, 0.102 - i * 0.008, 6, lit(white, 0.92 + (i % 2) * 0.08))
+        // The dark marks on its bark, to one side or the other.
+        const [x, y] = at(i + 0.4), a = r() * 6; m.box(x + Math.cos(a) * 0.075 - 0.045, y, Math.sin(a) * 0.075 - 0.045, 0.09, 0.05, 0.09, hex('#4a4148'))
+      }
+      m.tube([lean * 0.5, 1.2, 0], [lean + 0.3, 1.7, 0.1], 0.05, 0.03, 5, white); m.tube([lean * 0.4, 1.05, 0], [lean - 0.3, 1.6, -0.08], 0.05, 0.03, 5, white)
+      const turn = r() * 6
+      for (let i = 0; i < 4; i++) { const a = turn + i * 1.57, d = 0.34; m.blob(lean + Math.cos(a) * d, 1.72 + r() * 0.2, Math.sin(a) * d, 0.31, 0.36, 0.31, lit(leaf, 0.86 + r() * 0.14), r, 0.14) }
+      m.blob(lean, 2.2, 0, 0.4, 0.5, 0.4, lit(leaf, 1.08), r, 0.14)
+      break
+    }
+    case 'bones': {
+      // The ribs of something enormous, sunk to its back in the salt.
+      const bone = hex('#efe6d0'), pairs = 3 + (variant % 2)
+      for (let i = 0; i < pairs; i++) {
+        const x = (i - (pairs - 1) / 2) * 0.42, big = 1 - Math.abs(i - (pairs - 1) / 2) * 0.16
+        for (const s of [-1, 1]) {
+          if (variant === 2 && i === 0 && s < 0) { m.tube([x, -0.05, -0.42 * big], [x, 0.4, -0.55 * big], 0.075, 0.05, 5, lit(bone, 0.9)); continue }
+          const at = (t: number): V3 => [x + t * 0.1, Math.sin(t * 2.2) * 1.05 * big, s * Math.cos(t * 1.75 - 0.45) * 0.62 * big]
+          for (let k = 0; k < 5; k++) m.tube(at(k / 5), at((k + 1) / 5), 0.085 - k * 0.011, 0.074 - k * 0.011, 5, lit(bone, 0.88 + k * 0.05))
+        }
+      }
+      for (let i = 0; i < pairs + 2; i++) m.box((i - (pairs + 1) / 2) * 0.36 - 0.1, -0.02, -0.08, 0.2, 0.13, 0.16, lit(bone, 0.9 + (i % 2) * 0.1))
+      break
+    }
+    case 'cog': {
+      // A great wheel, half in the ground.
+      const metal = hex(['#b8743a', '#a8894a', '#8f6a4a'][variant]), far = [0.78, 0.62, 0.92][variant], up = far * 0.35, tilt = 0.12, teeth = 10
+      const at = (a: number, d: number, z: number): V3 => [Math.cos(a) * d, up + Math.sin(a) * d, z + Math.sin(a) * d * tilt]
+      for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * Math.PI * 2, b = ((i + 1) / teeth) * Math.PI * 2, c = lit(metal, 0.86 + r() * 0.2)
+        for (const s of [1, -1]) {
+          const z = s * 0.1, f = [at(a, far * 0.42, z), at(a, far * 0.84, z), at(b, far * 0.84, z), at(b, far * 0.42, z)] as const
+          if (s > 0) m.quad(f[0], f[1], f[2], f[3], c); else m.quad(f[3], f[2], f[1], f[0], c)
+        }
+        m.quad(at(a, far * 0.84, 0.1), at(a, far * 0.84, -0.1), at(b, far * 0.84, -0.1), at(b, far * 0.84, 0.1), lit(c, 1.12))
+        m.quad(at(b, far * 0.42, 0.1), at(b, far * 0.42, -0.1), at(a, far * 0.42, -0.1), at(a, far * 0.42, 0.1), lit(c, 0.7))
+        m.tube(at((a + b) / 2, far * 0.8, 0), at((a + b) / 2, far * 1.04, 0), 0.13, 0.1, 4, lit(c, 1.05), 'plain', 0.785)
+      }
+      for (const a of [0.4, 2.5, 4.6]) m.tube(at(a, 0.06, 0), at(a, far * 0.5, 0), 0.055, 0.055, 4, lit(metal, 0.8))
+      m.tube(at(0, 0, -0.16), at(0, 0, 0.16), 0.13, 0.13, 8, lit(metal, 1.15)); m.tube(at(0, 0, 0.16), at(0, 0, 0.17), 0.13, 0, 8, lit(metal, 0.7))
+      m.blob(far * 0.7, 0, 0.14, 0.24, 0.16, 0.22, lit(mood.leaf, 0.9), r, 0.2)
+      break
+    }
+    case 'pillar': {
+      const stone = hex('#a9a592'), tall = [0.7, 1.35, 2][variant], n = 4 + variant * 2, turn = r()
+      m.box(-0.42, -0.05, -0.42, 0.84, 0.2, 0.84, lit(stone, 0.85)); m.tube([0, 0.15, 0], [0, 0.24, 0], 0.36, 0.32, 8, stone, 'plain', turn)
+      for (let i = 0; i < n; i++) m.tube([0, 0.24 + (i / n) * tall, 0], [0, 0.24 + ((i + 1) / n) * tall, 0], 0.27 + (i % 2) * 0.012, 0.265, 8, lit(stone, 0.92 + (i % 2) * 0.09), 'plain', turn)
+      const top = 0.24 + tall
+      if (variant === 2) { m.box(-0.36, top, -0.36, 0.72, 0.14, 0.72, lit(stone, 1.04)); m.box(-0.42, top + 0.14, -0.42, 0.84, 0.12, 0.84, lit(stone, 0.95)) }
+      else { m.tube([0, top - 0.02, 0], [0.07, top + 0.24, 0.03], 0.265, 0.1, 6, lit(stone, 1.05), 'plain', turn); m.tube([0.62, 0.12, 0.35], [0.95, 0.12, 0.05], 0.2, 0.2, 8, lit(stone, 0.9)) }
+      // What has grown up it since.
+      for (let i = 0; i < 4 + variant; i++) { const a = 0.6 + i * 0.5; m.blob(Math.cos(a) * 0.27, 0.1 + i * 0.24, Math.sin(a) * 0.27, 0.15, 0.14, 0.15, lit(mood.leaf, 0.8 + r() * 0.3), r, 0.2) }
       break
     }
     default: throw new Error(`${type} is not solid`)

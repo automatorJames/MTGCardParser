@@ -85,8 +85,27 @@ const TURN: { view: View; left: boolean }[] = [
   { view: 'side', left: true }, { view: 'away', left: true }, { view: 'back', left: false }, { view: 'away', left: false },
 ]
 
+/** Everything built for one area. The overworld and the town last visited are kept, as building them takes a while. */
+interface Stage {
+  area: Area
+  /** Whether its trees were made solid. */
+  solid: boolean
+  ground: THREE.Group
+  greenery: THREE.Group
+  cliffs: THREE.BufferGeometry[]
+  /** The buildings, by what one does there. */
+  built: THREE.Mesh[]
+  /** Where each tree and rock is drawn, by its tile. */
+  planted: Map<number, { mesh: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>
+  water: Water | null
+}
+const stageFor = (area: Area, solid: boolean): Stage => ({ area, solid, ground: new THREE.Group(), greenery: new THREE.Group(), cliffs: [], built: [], planted: new Map(), water: null })
+
+/** The ground is made in squares this many tiles wide, so that only those in view need be drawn. */
+const CHUNK = 48
+
 /** What an ambusher lies in, in each land. */
-const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush']
+const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush']
 
 export class Diorama {
   private readonly renderer: THREE.WebGLRenderer
@@ -95,12 +114,11 @@ export class Diorama {
   private readonly composer: EffectComposer
   private readonly lens = new ShaderPass(Lens)
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0)
-  private readonly ground = new THREE.Group()
+  private stage!: Stage
+  private readonly stages: Stage[] = []
   private readonly people = new THREE.Group()
-  private readonly greenery = new THREE.Group()
   private solid = true
-  /** Where each tree and rock is drawn, by its tile, and those now being shaken. */
-  private readonly planted = new Map<number, { mesh: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>()
+  /** The trees now being shaken, by their tiles. */
   private readonly shaken = new Map<number, number>()
   private readonly folk = new Map<number, Stand>()
   private readonly blob = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.5 })
@@ -121,7 +139,6 @@ export class Diorama {
   private readonly plants = new Map<string, THREE.Material>()
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
-  private water: Water | null = null
   private interior: Interior | null = null
   private cavern: Cavern | null = null
   private sooty = false
@@ -139,8 +156,6 @@ export class Diorama {
   private readonly wash = new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
   private readonly washed = new THREE.Group()
   private readonly rings = new Map<string, THREE.Material>()
-  /** The buildings, by what one does there. */
-  private readonly built: THREE.Mesh[] = []
   private readonly ray = new THREE.Raycaster()
   private pitch = LOOKS[0].pitch
   private focus = true
@@ -155,7 +170,7 @@ export class Diorama {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     host.appendChild(this.renderer.domElement)
-    this.scene.add(this.ground, this.people, this.greenery)
+    this.scene.add(this.people)
     this.scene.fog = this.fog
     this.air = new Air(this.scene, new THREE.Vector3(-13, 22, 15), 26, 0.09)
     this.skins = {
@@ -187,33 +202,41 @@ export class Diorama {
     this.area = area
     this.fresh = true
     this.mood.reset()
-    clear(this.ground)
-    for (const g of this.cliffs.splice(0)) g.dispose()
+    this.settle()
+    if (this.stage) this.scene.remove(this.stage.ground, this.stage.greenery)
     this.people.clear()
     this.folk.clear()
-    this.built.length = 0
     this.marked = null
-    this.water = null
     for (const inside of [this.interior, this.cavern]) if (inside) { this.scene.remove(inside.group); inside.dispose() }
     this.interior = this.cavern = null
-    if (area.kind === 'room' || area.kind === 'dungeon') {
-      clear(this.greenery)
-      this.planted.clear()
-      this.shaken.clear()
-      const inside = area.den ? (this.cavern = new Cavern(area, this.skins)) : (this.interior = new Interior(area, this.skins))
-      this.scene.add(inside.group)
-      this.built.push(...inside.built)
+    const known = this.stages.find(o => o.area === area)
+    if (known) {
+      this.stage = known
+      this.scene.add(known.ground, known.greenery)
+      if (known.solid !== this.solid) this.plant()
       return
     }
+    this.stage = stageFor(area, this.solid)
+    if (area.kind === 'room' || area.kind === 'dungeon') {
+      const inside = area.den ? (this.cavern = new Cavern(area, this.skins)) : (this.interior = new Interior(area, this.skins))
+      this.scene.add(inside.group)
+      this.stage.built.push(...inside.built)
+      return
+    }
+    // One of each kind is enough to keep.
+    const old = this.stages.findIndex(o => o.area.kind === area.kind)
+    if (old >= 0) this.strike(this.stages.splice(old, 1)[0])
+    this.stages.push(this.stage)
+    this.scene.add(this.stage.ground, this.stage.greenery)
     this.terrain()
     if (area.kind === 'world') {
-      this.water = new Water(area, SURFACE, PX)
-      this.ground.add(this.water.mesh)
+      this.stage.water = new Water(area, SURFACE, PX)
+      this.stage.ground.add(this.stage.water.mesh)
     } else {
       const apron = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: color(MOODS[area.region[0]].ground[0]) }))
       apron.rotation.x = -Math.PI / 2
       apron.position.set(area.w / 2, STEP - 0.05, area.h / 2)
-      this.ground.add(apron)
+      this.stage.ground.add(apron)
     }
     const place = (key: string, make: () => Model, x: number, y: number, site: Site) => {
       let parts = this.models.get(key)
@@ -224,8 +247,8 @@ export class Diorama {
         m.castShadow = m.receiveShadow = p.skin !== 'glow'
         m.userData.shared = true
         m.userData.site = site
-        this.ground.add(m)
-        this.built.push(m)
+        this.stage.ground.add(m)
+        this.stage.built.push(m)
       }
     }
     for (const s of area.sites) {
@@ -238,14 +261,16 @@ export class Diorama {
     this.plant()
   }
 
-  /** The whole map as one picture, sixteen pixels to a tile, laid over stepped blocks. */
+  /** Takes an area apart that won't be shown again. */
+  private strike(o: Stage) {
+    clear(o.ground)
+    clear(o.greenery)
+    for (const g of o.cliffs) g.dispose()
+  }
+
+  /** The ground as pictures, sixteen pixels to a tile, laid over stepped blocks. */
   private terrain() {
-    const a = this.area
-    const canvas = document.createElement('canvas')
-    canvas.width = a.w * PX
-    canvas.height = a.h * PX
-    const g = canvas.getContext('2d')!
-    const done = new Map<string, HTMLCanvasElement>()
+    const a = this.area, done = new Map<string, HTMLCanvasElement>()
     const tile = (t: Tile) => {
       const key = `${t.region}/${t.kind}/${t.mask}/${t.variant}`
       let c = done.get(key)
@@ -256,10 +281,19 @@ export class Diorama {
       }
       return c
     }
+    for (let y = 0; y < a.h; y += CHUNK) for (let x = 0; x < a.w; x += CHUNK) this.chunk(tile, x, y, Math.min(CHUNK, a.w - x), Math.min(CHUNK, a.h - y))
+  }
+
+  private chunk(tile: (t: Tile) => HTMLCanvasElement, x0: number, y0: number, w: number, h: number) {
+    const a = this.area, canvas = document.createElement('canvas')
+    canvas.width = w * PX
+    canvas.height = h * PX
+    const g = canvas.getContext('2d')!
+    g.translate(-x0 * PX, -y0 * PX)
     const pos: number[] = [], nor: number[] = [], uv: number[] = []
     const cliff = new Model()
-    for (let j = 0; j < a.h; j++)
-      for (let i = 0; i < a.w; i++) {
+    for (let j = y0; j < y0 + h; j++)
+      for (let i = x0; i < x0 + w; i++) {
         const t = tileOf(a, i, j)
         g.drawImage(tile(t), i * PX, j * PX)
         if (t.kind === WATER) continue
@@ -269,7 +303,7 @@ export class Diorama {
         if (hurdle) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
         const lv = bridge ? 1 : a.level[j * a.w + i], y = lv * STEP
         for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
-          pos.push(i + u, y, j + v); nor.push(0, 1, 0); uv.push((i + u) / a.w, 1 - (j + v) / a.h)
+          pos.push(i + u, y, j + v); nor.push(0, 1, 0); uv.push((i + u - x0) / w, 1 - (j + v - y0) / h)
         }
         const mood = MOODS[t.region], earth = bridge ? ([140, 100, 62] as RGB) : lit(mood.earth, 0.95 + hash2(i, j) * 0.12)
         const side = (di: number, dj: number, p: [number, number], q: [number, number]) => {
@@ -285,6 +319,7 @@ export class Diorama {
         side(-1, 0, [i, j], [i, j + 1])
         side(0, -1, [i + 1, j], [i, j])
       }
+    if (!pos.length) return
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
@@ -294,16 +329,15 @@ export class Diorama {
     material.addEventListener('dispose', () => map.dispose())
     const top = new THREE.Mesh(geo, material)
     top.receiveShadow = true
-    this.ground.add(top)
+    this.stage.ground.add(top)
     for (const p of cliff.build()) {
       const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
       m.receiveShadow = m.castShadow = true
-      this.ground.add(m)
+      this.stage.ground.add(m)
       m.userData.shared = true
-      this.cliffs.push(p.geometry)
+      this.stage.cliffs.push(p.geometry)
     }
   }
-  private readonly cliffs: THREE.BufferGeometry[] = []
 
   /** Marks where the ground rises, which must be plain to see from every side, as the face itself is hidden from most: a dark rim with light behind it along the top, and shade at the foot. */
   private edges(g: CanvasRenderingContext2D, i: number, j: number) {
@@ -348,9 +382,10 @@ export class Diorama {
 
   private plant() {
     const a = this.area
-    clear(this.greenery)
-    this.planted.clear()
-    this.shaken.clear()
+    this.settle()
+    clear(this.stage.greenery)
+    this.stage.planted.clear()
+    this.stage.solid = this.solid
     const groups = new Map<string, { type: PropType; region: number; variant: number; at: { x: number; y: number; v: number }[] }>()
     for (const p of a.props) {
       const variant = variantOf(p.v), key = `${Math.floor(p.x / 32)},${Math.floor(p.y / 32)}/${p.type}/${p.region}/${variant}`
@@ -367,7 +402,7 @@ export class Diorama {
         this.note(m, g.at)
         m.castShadow = m.receiveShadow = true
         m.userData.shared = true
-        this.greenery.add(m)
+        this.stage.greenery.add(m)
         continue
       }
       const s = plant(g.type, g.region, g.variant)
@@ -382,9 +417,9 @@ export class Diorama {
       })
       m.computeBoundingSphere()
       this.note(m, g.at)
-      m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds'].includes(g.type)
+      m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds', 'heather'].includes(g.type)
       m.userData.shared = true
-      this.greenery.add(m)
+      this.stage.greenery.add(m)
     }
   }
 
@@ -433,14 +468,20 @@ export class Diorama {
       if (!this.area.blocked[k]) return
       const base = new THREE.Matrix4()
       mesh.getMatrixAt(i, base)
-      this.planted.set(k, { mesh, i, base })
+      this.stage.planted.set(k, { mesh, i, base })
     })
+  }
+
+  /** Sets upright whatever was still swaying. */
+  private settle() {
+    for (const k of this.shaken.keys()) { const { mesh, i, base } = this.stage.planted.get(k)!; mesh.setMatrixAt(i, base); mesh.instanceMatrix.needsUpdate = true }
+    this.shaken.clear()
   }
 
   /** Sways whatever someone is forcing their way through. */
   private sway() {
     for (const [k, since] of this.shaken) {
-      const t = this.clock - since, { mesh, i, base } = this.planted.get(k)!, over = t > 0.6
+      const t = this.clock - since, { mesh, i, base } = this.stage.planted.get(k)!, over = t > 0.6
       const m = base.clone()
       if (!over) {
         const at = new THREE.Vector3().setFromMatrixPosition(base)
@@ -584,7 +625,7 @@ export class Diorama {
     this.marked = it
     this.washed.clear()
     if (!it || isActor(it)) return
-    for (const m of this.built) {
+    for (const m of this.stage.built) {
       if (m.userData.site !== it) continue
       const over = new THREE.Mesh(m.geometry, this.wash)
       over.userData.of = m
@@ -615,7 +656,7 @@ export class Diorama {
   /** The building under a point on the screen, and how far south the point on it lies. */
   over(px: number, py: number): { site: Site; y: number } | null {
     this.ray.setFromCamera(new THREE.Vector2((px / this.w) * 2 - 1, 1 - (py / this.h) * 2), this.camera)
-    const hit = this.ray.intersectObjects(this.built, false)[0]
+    const hit = this.ray.intersectObjects(this.stage.built, false)[0]
     return hit ? { site: hit.object.userData.site as Site, y: hit.point.z } : null
   }
 
@@ -629,7 +670,7 @@ export class Diorama {
       if (h.kind === 'gate') this.shake = 0.5
       if (h.kind === 'wriggle') {
         const k = tileAt(this.area, h.x, h.y)
-        if (this.planted.has(k) && !this.shaken.has(k)) this.shaken.set(k, this.clock)
+        if (this.stage.planted.has(k) && !this.shaken.has(k)) this.shaken.set(k, this.clock)
       }
       if (h.kind === 'parry') this.shake = 0.35
       if (h.kind === 'die') {
@@ -718,7 +759,7 @@ export class Diorama {
     this.scene.background = haze
     this.lens.uniforms.amount.value = this.focus ? l.blur * (this.interior || this.cavern ? 0.55 : 1) : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
-    this.water?.tick(dt)
+    this.stage.water?.tick(dt)
     this.composer.render(dt)
   }
 
@@ -727,7 +768,7 @@ export class Diorama {
     this.focus = s.focus
     if (this.solid !== s.solid) {
       this.solid = s.solid
-      if (this.area) this.plant()
+      if (this.area && !this.interior && !this.cavern) this.plant()
     }
     this.bloom.enabled = s.bloom
     this.air.sun.castShadow = s.shadows
@@ -757,8 +798,7 @@ export class Diorama {
   variant() { this.look = (this.look + 1) % LOOKS.length; return LOOKS[this.look].name }
 
   dispose() {
-    clear(this.ground)
-    for (const g of this.cliffs) g.dispose()
+    for (const o of this.stages) this.strike(o)
     this.composer.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()

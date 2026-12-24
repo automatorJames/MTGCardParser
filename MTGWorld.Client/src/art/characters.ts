@@ -48,6 +48,9 @@ const BUILDS: Record<Exclude<Look, 'wolf' | 'hero' | 'villager'>, Build> = {
   goblin: b('#7fae4a', '#7fae4a', '#a34a2c', '#e0a040', '#5a3a2c', 'ears', { hold: 'club', short: 5 }),
   brute: b('#b0643f', '#3a2320', '#6b4030', '#d9a05a', '#4a2f28', 'bald', { hold: 'club', wide: 2 }),
   elf: b('#e9c49a', '#d8b45a', '#3f7d45', '#c9d98a', '#5a4a30', 'ears', { hold: 'bow', cape: hex('#2f5f38') }),
+  golem: b('#b3a78f', '#7c725f', '#9a8f79', '#e0a23a', '#6f6757', 'bald', { wide: 2 }),
+  scarecrow: b('#dcbc7c', '#7a5530', '#8a6a44', '#d9a83a', '#6a5230', 'hat', { hold: 'staff' }),
+  drifter: b('#c98f63', '#5f5670', '#75698a', '#d8c8a8', '#4f4658', 'hood', { hold: 'staff', cape: hex('#8f82a0') }),
   courier: b('#e3b58c', '#d9a83a', '#e2b33c', '#fff3b0', '#8a5f2e', 'hood', { cape: hex('#f0c84a') }),
 }
 
@@ -64,7 +67,7 @@ const HAIR = ['#2a211f', '#4a2f1c', '#6a4630', '#8f5a2c', '#b58442', '#d8b45a', 
 const GREY = ['#c9c6cc', '#e6e2dc', '#9a97a0']
 const CLOTH = ['#9a6f48', '#7a8a4a', '#4f7a8a', '#8a4a4f', '#b08a3a', '#5f5a86', '#c8b48a', '#3f6a58', '#a8623a', '#6d6470', '#b9728a', '#46567a']
 /** What each land likes to wear. */
-const LOCAL = [['#efe6c8', '#d9a83a', '#c7d3e0'], ['#2f73c0', '#6fb6d0', '#2b3f66'], ['#4a3a5e', '#2f2a3a', '#7a5a86'], ['#b8391f', '#d9743a', '#5a3028'], ['#3f8a40', '#7aa04a', '#5d4527']]
+const LOCAL = [['#efe6c8', '#d9a83a', '#c7d3e0'], ['#2f73c0', '#6fb6d0', '#2b3f66'], ['#4a3a5e', '#2f2a3a', '#7a5a86'], ['#b8391f', '#d9743a', '#5a3028'], ['#3f8a40', '#7aa04a', '#5d4527'], ['#a85f9a', '#6f5a80', '#c8b8c8'], ['#efe7d7', '#6fa39c', '#b8a488'], ['#c9954a', '#8f5230', '#5f6a60']]
 const LEGS = ['#5b5148', '#3f3a45', '#6b5238', '#46506a', '#77694f']
 
 const folk = new Map<string, Build>()
@@ -178,7 +181,7 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     case 'skull': case 'bald': if (c.hair !== c.skin && c.head === 'bald') p.rect(hx + 2, hy - 1, 4, 1, c.hair); break
   }
   if (!back) {
-    const eye = look === 'zombie' || look === 'goblin' ? hex('#ffe066') : hex('#20182a')
+    const eye = look === 'golem' ? hex('#8ff0e0') : look === 'zombie' || look === 'goblin' ? hex('#ffe066') : hex('#20182a')
     const ey = hy + 4, big = c.head === 'skull' ? 2 : 1
     if (c.head === 'helm') { p.set(cx - 2 + turn, hy + 3, hex('#ffffff')); p.set(cx + 1 + turn, hy + 3, hex('#ffffff')) }
     else if (side) p.rect(hx + 6, ey, big, 2, eye)

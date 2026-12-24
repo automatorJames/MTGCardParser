@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Ground, groundAt } from '../src/world/area.ts'
 import { Sim, WALK } from '../src/world/sim.ts'
-import { DT, field, until } from './field.ts'
+import { DT, field, until, worldSeven } from './field.ts'
 
 const east = () => ({ x: 1, y: 0 })
 const speed = (sim: Sim) => Math.hypot(sim.player.vx, sim.player.vy)
@@ -61,7 +61,7 @@ test('one steps down from a rise without stopping, and can walk along below it',
 })
 
 test('feet are never under the ground, and never rise but by jumping', () => {
-  const sim = new Sim(7, 3), p = sim.player
+  const sim = new Sim(7, 3, worldSeven()), p = sim.player
   sim.actors.length = 0
   let was = groundAt(sim.area, p.x, p.y) * 0.5, rises = 0
   for (let i = 0; i < 60 * 60; i++) {

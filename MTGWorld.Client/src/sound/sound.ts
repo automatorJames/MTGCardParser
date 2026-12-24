@@ -1,12 +1,13 @@
-import { Ground, tileAt } from '../world/area.ts'
+import { Ground, landsAround, tileAt } from '../world/area.ts'
 import { type Encounter, type Happening, isActor, type Sim, type Speech } from '../world/sim.ts'
 import { type Effect, EFFECTS, mumble } from './effects.ts'
 import { Player } from './music.ts'
-import { type TrackName, TRACKS, trackFor } from './score.ts'
+import { TOWN, type TrackName, TRACKS } from './score.ts'
+import { loudness, Seams } from './seams.ts'
 import { room, Synth } from './synth.ts'
 
 // Listens to the world and makes its noises: what happened, who is speaking, how the player walks, and the music, which
-// sounds as though from outside when one is within doors.
+// changes with the land and sounds as though from outside when one is within doors.
 
 /** What there is to hear of a happening, where that isn't an effect of the same name. */
 const HEARD: Partial<Record<Happening['kind'], Effect | null>> = { splash: null }
@@ -23,11 +24,13 @@ export class Sound {
   private readonly echo: GainNode
   private readonly synth: Synth
   private readonly tune: Synth
-  private readonly players = new Map<TrackName, Player>()
+  /** Each track that has been heard, with a volume of its own so that one can fade under another. */
+  private readonly players = new Map<TrackName, { player: Player; synth: Synth; gain: GainNode }>()
+  private readonly seams = new Seams()
+  private clock = 0
   private readonly timer: number
   private readonly stop = new AbortController()
   private readonly last = new Map<Effect, number>()
-  private track: TrackName = 'wander'
   private playing = true
   private stride = 0
   private speech: Speech | null = null
@@ -79,10 +82,29 @@ export class Sound {
 
   private keepPlaying() {
     if (this.ctx.state !== 'running') return
-    if (!this.playing) { this.players.clear(); return }
-    let p = this.players.get(this.track)
-    if (!p) this.players.set(this.track, (p = new Player(TRACKS[this.track])))
-    p.upTo(this.tune, this.ctx.currentTime + 0.25)
+    for (const [name, p] of this.players) if (!this.playing || !this.seams.levels.has(name)) p.player.rest()
+    if (this.playing) for (const name of this.seams.levels.keys()) { const { player, synth } = this.voice(name); player.upTo(synth, this.ctx.currentTime + 0.25) }
+  }
+
+  private voice(name: TrackName) {
+    let p = this.players.get(name)
+    if (!p) {
+      const gain = this.ctx.createGain()
+      gain.gain.value = 0
+      gain.connect(this.tune.out)
+      this.players.set(name, (p = { player: new Player(TRACKS[name]), synth: this.tune.at(gain), gain }))
+    }
+    return p
+  }
+
+  /** Fades each track up or down by where the player is. */
+  private mix(sim: Sim) {
+    const t = this.ctx.currentTime, dt = Math.min(0.5, t - this.clock), { kind } = sim.area
+    this.clock = t
+    if (dt <= 0) return
+    this.seams.step(dt, landsAround(sim.area, sim.player.x, sim.player.y), kind === 'town' || kind === 'room' ? TOWN : undefined)
+    for (const [name, level] of this.seams.levels) this.voice(name).gain.gain.setTargetAtTime(loudness(level) * TRACKS[name].vol, t, 0.05)
+    for (const [name, p] of this.players) if (!this.seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, 0.05)
   }
 
   private play(name: Effect, vol = 1, pan = 0) {
@@ -118,7 +140,7 @@ export class Sound {
 
   frame(sim: Sim) {
     if (this.version !== sim.version) this.enter(sim)
-    this.track = trackFor(sim.regionHere)
+    this.mix(sim)
     const den = sim.area.den, t = this.ctx.currentTime
     if (den) {
       // Her snoring is what one has to listen to, so the music leaves off at her door.

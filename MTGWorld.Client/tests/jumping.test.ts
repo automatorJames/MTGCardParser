@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gapAt, Ground, Hurdle } from '../src/world/area.ts'
 import { Sim } from '../src/world/sim.ts'
+import { worldSeven } from './field.ts'
 
 const DT = 1 / 60
 
@@ -27,7 +28,7 @@ test('worlds have barriers of both sorts, each with clear road before and after'
 })
 
 test('every barrier stops a walker, lets a jumper over, and is crossed unaided by one sent with a click', () => {
-  const sim = new Sim(7, 0), p = sim.player, { w } = sim.world
+  const sim = new Sim(7, 0, worldSeven()), p = sim.player, { w } = sim.world
   sim.actors.length = 0
   for (const { k, dx, dy } of barriers(sim)) for (const way of [1, -1]) {
     const cx = (k % w) + 0.5, cy = ((k / w) | 0) + 0.5, ux = dx * way, uy = dy * way
@@ -51,9 +52,9 @@ test('every barrier stops a walker, lets a jumper over, and is crossed unaided b
 })
 
 test('who falls into a pit is set back where they jumped from', () => {
-  const sim = new Sim(7, 0), p = sim.player, a = sim.world
+  const sim = new Sim(7, 0, worldSeven()), p = sim.player, a = sim.world
   sim.actors.length = 0
-  a.blocked.fill(0); a.hurdle.fill(0); a.ground.fill(0); a.region.fill(3)
+  a.blocked.fill(0); a.hurdle.fill(0); a.ground.fill(0); a.level.fill(1); a.region.fill(3)
   for (let y = 78; y < 83; y++) for (let x = 82; x < 86; x++) a.hurdle[y * a.w + x] = Hurdle.Pit
   p.x = 81; p.y = 80.5
   sim.step(DT, { x: 0, y: 0 })

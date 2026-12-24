@@ -218,6 +218,39 @@ export function townModel(region: number, v: number): Model {
         m.tube([x - 0.3, 0.7, z - 0.1], [x - 0.3, 1.3, z - 0.1], 0.13, 0.1, 7, lit(c.stone, 0.95), 'brick')
         break
       }
+      case 5: {
+        // A windmill.
+        m.tube([x, 0, z], [x, 1.75, z], 0.42, 0.27, 8, c.wall); m.tube([x, 1.75, z], [x, 2.15, z], 0.32, 0, 8, c.roof); m.tube([x, 0.9, z], [x, 0.96, z], 0.4, 0.4, 8, c.trim)
+        opening(m, x - 0.08, 1.2, z + 0.31, 0.16, 0.22, c.glow)
+        const hub: V3 = [x, 1.78, z + 0.42]; m.tube([x, 1.78, z + 0.2], hub, 0.06, 0.06, 6, c.trim)
+        for (let i = 0; i < 4; i++) {
+          const a = 0.5 + i * 1.571, u = Math.cos(a), w = Math.sin(a), at = (d: number, s: number): V3 => [x + u * d - w * s, 1.78 + w * d + u * s, z + 0.4]
+          m.tube(at(0, 0), at(0.98, 0), 0.028, 0.02, 4, c.trim)
+          for (const back of [false, true]) { const q = [at(0.2, 0.02), at(0.95, 0.02), at(0.95, 0.24), at(0.2, 0.2)] as const; if (back) m.quad(q[3], q[2], q[1], q[0], hex('#f3e6ee')); else m.quad(q[0], q[1], q[2], q[3], i % 2 ? hex('#f3e6ee') : lit(c.spire, 1.15)) }
+        }
+        break
+      }
+      case 6: {
+        // The ribs of something enormous, which the town has moved into, and a cistern on legs.
+        for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+          const X = -1.2 + i * 0.8, big = 1 - Math.abs(i - 1.5) * 0.12, at = (t: number): V3 => [X + 0.12 * t, Math.sin(t * 1.75) * 2.35 * big, z + s * Math.cos(t * 1.62) * 1.15 * big]
+          for (let k = 0; k < 6; k++) m.tube(at(k / 6), at((k + 1) / 6), 0.095 - k * 0.008, 0.087 - k * 0.008, 6, lit(hex('#f3ead4'), 0.86 + k * 0.03))
+        }
+        for (const [u, w] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) m.box(x + u - 0.03, 0, z + w - 0.03, 0.06, 1, 0.06, c.trim)
+        m.tube([x, 1, z], [x, 1.55, z], 0.32, 0.32, 9, c.spire); m.tube([x, 1.55, z], [x, 1.8, z], 0.36, 0, 9, c.roof); opening(m, x - 0.06, 1.15, z + 0.31, 0.12, 0.2, c.glow)
+        break
+      }
+      case 7: {
+        // A clock tower, with some of its works outside.
+        m.box(x - 0.34, 0, z - 0.34, 0.68, 1.95, 0.68, c.stone, 'brick'); m.box(x - 0.4, 1.95, z - 0.4, 0.8, 0.08, 0.8, c.trim); m.spire(x - 0.36, 2.03, z - 0.36, 0.72, 0.72, 0.7, c.roof)
+        m.tube([x, 1.5, z + 0.33], [x, 1.5, z + 0.38], 0.27, 0.27, 12, c.trim); m.tube([x, 1.5, z + 0.38], [x, 1.5, z + 0.385], 0.22, 0.22, 12, c.glow, 'glow'); m.tube([x, 1.5, z + 0.385], [x, 1.5, z + 0.39], 0.22, 0, 12, c.glow, 'glow')
+        m.box(x - 0.015, 1.5, z + 0.39, 0.03, 0.17, 0.02, c.trim); m.box(x, 1.485, z + 0.39, 0.12, 0.03, 0.02, c.trim)
+        for (const [u, y, f] of [[0.5, 0.75, 0.34], [0.62, 1.28, 0.22]]) {
+          m.tube([x + u, y, z + 0.24], [x + u, y, z + 0.34], f, f, 12, c.spire); m.tube([x + u, y, z + 0.34], [x + u, y, z + 0.345], f, 0, 12, lit(c.spire, 0.85)); m.tube([x + u, y, z + 0.3], [x + u, y, z + 0.4], 0.07, 0.07, 8, c.trim)
+          for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; m.tube([x + u + Math.cos(a) * f * 0.95, y + Math.sin(a) * f * 0.95, z + 0.29], [x + u + Math.cos(a) * f * 1.2, y + Math.sin(a) * f * 1.2, z + 0.29], 0.055, 0.045, 4, lit(c.spire, 0.95)) }
+        }
+        break
+      }
       default: {
         // A great tree that people live in.
         const bark = hex('#6b4a30'), leaf = hex('#4f9a48')
@@ -296,7 +329,7 @@ export function addHurdle(m: Model, region: number, i: number, y: number, j: num
   const box = (along: number, up: number, across: number, w: number, h: number, d: number, c: RGB, skin?: Skin) =>
     alongX ? m.box(i + along, y + up, j + across, w, h, d, c, skin) : m.box(i + across, y + up, j + along, d, h, w, c, skin)
   const c = BUILD[region]
-  if (region === 0) {
+  if (region === 0 || region === 7) {
     // A dry stone wall.
     box(0, 0, 0.32, 1, 0.34, 0.36, c.stone, 'brick')
     for (let n = 0; n < 3; n++) box(n / 3 + 0.01, 0.34, 0.3, 0.31, 0.08 + ((v * 7 + n) % 1) * 0.05, 0.4, lit(c.stone, 0.9 + ((v * 5 + n * 0.3) % 1) * 0.2))
@@ -306,11 +339,11 @@ export function addHurdle(m: Model, region: number, i: number, y: number, j: num
     box(0, 0.2, 0.38, 1, 0.1, 0.24, hex('#8a7d95'))
   } else {
     // A fallen trunk.
-    const bark = hex(region === 1 ? '#c2ab88' : '#7d5a38'), end = lit(bark, 1.3)
+    const bark = hex(region === 1 ? '#c2ab88' : region === 5 ? '#ddd5ca' : region === 6 ? '#d8cbb2' : '#7d5a38'), end = lit(bark, 1.3)
     const p = (along: number): [number, number, number] => (alongX ? [i + along, y + 0.2, j + 0.5] : [i + 0.5, y + 0.2, j + along])
     m.tube(p(0), p(1), 0.23, 0.23, 7, lit(bark, 0.92 + v * 0.16))
     m.tube(p(0.99), p(1.005), 0.235, 0.2, 7, end)
     m.tube(p(0.01), p(-0.005), 0.235, 0.2, 7, end)
-    if (v > 0.6) box(0.4, 0.36, 0.4, 0.2, 0.1, 0.16, hex('#5f9a48'))
+    if (v > 0.6 && region !== 6) box(0.4, 0.36, 0.4, 0.2, 0.1, 0.16, hex('#5f9a48'))
   }
 }

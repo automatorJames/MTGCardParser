@@ -3,13 +3,13 @@ import { test } from 'node:test'
 import { Hurdle, tileAt } from '../src/world/area.ts'
 import { TIPTOE } from '../src/world/dungeon.ts'
 import { Sim, WALK } from '../src/world/sim.ts'
-import { DT, until } from './field.ts'
+import { DT, until, worldSeven } from './field.ts'
 import { walk } from './walker.ts'
 
 const still = { x: 0, y: 0 }
 /** The player just inside a dungeon, whose guard has been seen to. */
 function below(n = 0, alone = true): Sim {
-  const sim = new Sim(7, 4), site = sim.world.sites.filter(s => s.kind === 'dungeon')[n]
+  const sim = new Sim(7, 4, worldSeven()), site = sim.world.sites.filter(s => s.kind === 'dungeon')[n]
   sim.actors.length = 0
   Object.assign(sim.player, { x: site.ex, y: site.ey })
   sim.step(DT, still); sim.enter()

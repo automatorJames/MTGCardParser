@@ -88,7 +88,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
         <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
-      <canvas ref={map} hidden={hud?.indoors} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
+      <canvas ref={map} hidden={hud?.indoors} className={large ? 'map large' : 'map'} width={large ? 1000 : 200} height={large ? 1000 : 200} />
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">

@@ -11,13 +11,16 @@ interface Costs {
 
 const DIRS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, 1, -1, -1, 1, -1, -1]
 
+/** Kept from one search to the next, as a map's worth of it is a lot to throw away. No search begins within another. */
+let scratch = { g: new Float32Array(0), from: new Int32Array(0), done: new Uint8Array(0) }
+
 /** A* over the tiles. Where the goal can't be reached, the way to the nearest tile that can. */
 export function findTiles(a: Area, start: number, goal: number, c: Costs): number[] {
   const { w, h } = a
   const gx = goal % w, gy = (goal / w) | 0
-  const g = new Float32Array(w * h).fill(Infinity)
-  const from = new Int32Array(w * h).fill(-1)
-  const done = new Uint8Array(w * h)
+  if (scratch.g.length !== w * h) scratch = { g: new Float32Array(w * h), from: new Int32Array(w * h), done: new Uint8Array(w * h) }
+  const { g, from, done } = scratch
+  g.fill(Infinity); from.fill(-1); done.fill(0)
   const heap: number[] = [], key: number[] = []
   const push = (k: number, f: number) => {
     let i = heap.length

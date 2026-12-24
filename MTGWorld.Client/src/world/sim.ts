@@ -10,7 +10,7 @@ import { makeTown } from './town.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
 
-export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'courier' | 'villager' | 'hero'
+export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
 
 /** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. bolt: it has had enough, and is off for good. */
 export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip' | 'bolt' | 'fume' | 'squeeze'
@@ -216,9 +216,9 @@ export class Sim {
   private nextId = 0
   private readonly random = rng(99)
 
-  constructor(seed: number, color: number) {
+  constructor(seed: number, color: number, world = makeOverworld(seed)) {
     this.color = color
-    this.world = makeOverworld(seed)
+    this.world = world
     this.area = this.world
     const keep = this.world.sites.find(s => s.kind === 'keep' && s.region === color)!
     const home = this.world.sites
@@ -257,7 +257,7 @@ export class Sim {
       return Math.max(1, Math.min(5, 1 + Math.floor(far * 3.2 + this.random() * 1.6)))
     }
     const scatter = (behavior: Behavior, count: number, apart: number, away: number, fits: (x: number, y: number) => boolean = () => true) => {
-      for (let tries = 0, n = 0; tries < 9000 && n < count; tries++) {
+      for (let tries = 0, n = 0; tries < 30000 && n < count; tries++) {
         const x = Math.floor(this.random() * w), y = Math.floor(this.random() * h), k = y * w + x
         if (blocked[k] || hurdle[k] || !this.reached[k] || !fits(x, y)) continue
         if (Math.hypot(x - this.player.x, y - this.player.y) < away) continue
@@ -279,9 +279,10 @@ export class Sim {
       for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (ground[(y + v) * w + x + u] === Ground.Road) return true
       return false
     }
-    scatter('ambush', 16, 9, 14, byRoad)
-    scatter('flee', 5, 12, 18)
-    scatter('roam', 85, 6, 9)
+    const many = (w * h) / 31000
+    scatter('ambush', Math.round(16 * many), 9, 14, byRoad)
+    scatter('flee', Math.round(5 * many), 12, 18)
+    scatter('roam', Math.round(85 * many), 6, 9)
   }
 
   private flood(): Uint8Array {
@@ -304,7 +305,7 @@ export class Sim {
   get calm(): boolean { return this.area.kind === 'town' || this.area.kind === 'room' }
 
   get placeName(): string {
-    return this.area.kind !== 'world' ? this.area.name : `${REGIONS[this.regionHere]} lands`
+    return this.area.kind !== 'world' ? this.area.name : REGIONS[this.regionHere]
   }
 
   /** Sends the player walking to a point; to a place's entrance, and in, if the point is on that place. */
@@ -727,6 +728,8 @@ export class Sim {
     if (this.area.den) this.stepDen(this.area.den, dt)
     if (this.speech && ((this.speech.left -= dt) <= 0 || Math.hypot(this.speech.of.x - this.player.x, this.speech.of.y - this.player.y) > ((!isActor(this.speech.of) && this.speech.of.reach) || 0) + 4.5)) this.speech = null
     for (const a of [...this.actors]) {
+      // Far out of sight, whoever is only passing the time can do without.
+      if (a.mood === 'idle' && Math.abs(a.x - this.player.x) + Math.abs(a.y - this.player.y) > 70) continue
       this.stepActor(a, dt)
       if (this.encounter) return
     }

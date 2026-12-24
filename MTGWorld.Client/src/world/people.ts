@@ -55,6 +55,9 @@ const NAMES = [
   ['Ansgar', 'Bramble', 'Corvina', 'Drusk', 'Edda', 'Grisel', 'Hesper', 'Ivo', 'Lorn', 'Morwen', 'Nettle', 'Osric', 'Ravenna', 'Sable', 'Thessaly', 'Yorick'],
   ['Asha', 'Brannoc', 'Cinder', 'Dagna', 'Emberly', 'Farrow', 'Garnet', 'Hask', 'Jarl', 'Kessa', 'Magda', 'Orrin', 'Ruska', 'Sorrel', 'Torvald', 'Vesna'],
   ['Aspen', 'Briony', 'Cedric', 'Dell', 'Eamon', 'Fennel', 'Gwill', 'Hazel', 'Ivy', 'Linden', 'Maren', 'Nolan', 'Oakley', 'Rowan', 'Sylvie', 'Tamsin'],
+  ['Arden', 'Bryn', 'Carrow', 'Dilys', 'Effie', 'Gorsey', 'Hob', 'Innes', 'Lachlan', 'Merrin', 'Nessa', 'Peigi', 'Ronan', 'Skye', 'Tansy', 'Wren'],
+  ['Abel', 'Blanche', 'Calder', 'Dune', 'Esker', 'Flora', 'Gale', 'Halite', 'Juniper', 'Lorne', 'Mica', 'Nadir', 'Opal', 'Quill', 'Sandor', 'Zeph'],
+  ['Axel', 'Bolton', 'Clement', 'Dottie', 'Etta', 'Ferris', 'Gimble', 'Hinge', 'Ida', 'Knurl', 'Lathe', 'Mabel', 'Otto', 'Piston', 'Rivet', 'Winnie'],
 ]
 
 /** What anyone in a land might say. */
@@ -64,6 +67,9 @@ const OF_THE_LAND = [
   ['Don\u2019t mind the glow. It\u2019s only the mushrooms. Mostly.', 'Nobody goes to {keep}. Well, nobody comes back from it.', '{town} is lovely in the dark. That\u2019s lucky.'],
   ['Mind the cracks. Some of them go all the way down.', 'You can feel {keep} through your boots when it rumbles.', '{town} was built on a slope. Then on another slope.'],
   ['The trees were here first. We try to be polite about it.', '{keep} wasn\u2019t built, you know. It grew.', 'You\u2019ll find {town} hard to leave. The paths move.'],
+  ['Nobody owns the heath. The wind thinks it does.', 'The scarecrows walk at night. By day too, if I\u2019m honest.', '{town} belongs to nobody. That\u2019s why we like it.'],
+  ['It\u2019s very flat. That\u2019s all there is to say about it.', 'Those bones? Something big. Something slow. Not any more.', 'You can see visitors coming to {town} a whole day off.'],
+  ['We don\u2019t know what the machine was for. We hang our washing on it.', 'Sometimes one of the big wheels turns. Only a little.', 'In {town} everything squeaks. You\u2019ll stop hearing it.'],
 ]
 const ANYONE = ['Heading out? {next} isn\u2019t far, if nothing eats you.', 'Someone from {next} told me the same story. Hers had more dragons.', 'Lovely day for it. Whatever it is.', 'Oh! You startled me.', 'If something leaps out at you, don\u2019t run. Hit it.', 'Have we met? No? Well, now we have.']
 
@@ -81,7 +87,7 @@ export const tradeOf = (variant: number): Trade => TRADES[Math.floor(variant / 1
 export function townsfolk(r: Rng, region: number, town: string, next: string, count: number): Person[] {
   const names = [...NAMES[region]], people: Person[] = []
   let trades: number[] = []
-  const keep = KEEPS[region]
+  const keep = KEEPS[region] ?? ''
   const say = (s: string) => s.replace('{town}', town).replace('{next}', next).replace(/^\{keep\}/, keep).replace('{keep}', keep.replace('The ', 'the '))
   while (people.length < count && names.length) {
     if (!trades.length) trades = TRADES.map((_, i) => i)

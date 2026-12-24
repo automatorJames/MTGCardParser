@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Sim } from '../src/world/sim.ts'
-import { DT, until } from './field.ts'
+import { DT, until, worldSeven } from './field.ts'
 
 const still = { x: 0, y: 0 }
 function inTown(n = 0): Sim {
-  const sim = new Sim(7, 4), site = sim.world.sites.filter(s => s.kind === 'town')[n]
+  const sim = new Sim(7, 4, worldSeven()), site = sim.world.sites.filter(s => s.kind === 'town')[n]
   sim.actors = []
   Object.assign(sim.player, { x: site.ex, y: site.ey })
   sim.step(DT, still); sim.enter()

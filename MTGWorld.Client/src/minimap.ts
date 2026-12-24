@@ -42,15 +42,19 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean)
     g.fillStyle = fill; g.fill()
     g.strokeStyle = '#1d1426'; g.lineWidth = 1.5; g.stroke()
   }
-  for (const t of a.sites) {
+  const named: [number, number, number][] = []
+  for (const t of [...a.sites].sort((p, q) => Number(q.kind === 'keep') - Number(p.kind === 'keep'))) {
     if (t.kind === 'keep') dot(t.x, t.y, large ? 8 : 7, COLOR_ACCENT[t.region], true)
     else if (t.kind === 'town') dot(t.x, t.y, large ? 5 : 4, '#fff3cf', true)
     else if (t.kind === 'dungeon') dot(t.x, t.y, large ? 4 : 3.5, '#3a2b48', true)
     else if (t.kind === 'shrine') dot(t.x, t.y, large ? 4 : 3.5, '#c8c2d8')
     if (large && (t.kind === 'keep' || t.kind === 'town') && a.kind === 'world') {
       const u = (t.x - ox) * s, v = (t.y - oy) * s
-      g.font = `600 ${t.kind === 'keep' ? 14 : 12}px Georgia, serif`
-      g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#1d1426'; g.strokeText(t.name, u, v - 10); g.fillStyle = '#fff6dc'; g.fillText(t.name, u, v - 10)
+      g.font = `600 ${t.kind === 'keep' ? 19 : 16}px Georgia, serif`
+      const half = g.measureText(t.name).width / 2 + 3
+      if (named.some(([x, y, o]) => Math.abs(x - u) < half + o && Math.abs(y - v) < 20)) continue
+      named.push([u, v, half])
+      g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#1d1426'; g.strokeText(t.name, u, v - 12); g.fillStyle = '#fff6dc'; g.fillText(t.name, u, v - 12)
     }
   }
   // Those lying in wait aren't given away here.

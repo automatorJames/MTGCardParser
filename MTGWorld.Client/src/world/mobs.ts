@@ -1,4 +1,5 @@
 import type { Look } from './sim.ts'
+import { COLORS, isNeutral } from './area.ts'
 import { pick, type Rng } from './rng.ts'
 
 // What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
@@ -59,15 +60,15 @@ function rollLoot(r: Rng): number {
   return 1
 }
 
-/** Who roams each land. White, blue, black, red, green. */
+/** Who roams each land. White, blue, black, red, green, then the heath, the flats and the works, where strays from anywhere turn up too. */
 const ROAMERS: Kind[][] = [
   [
     { look: 'knight', name: 'Errant Knight', pace: [0.96, 1.12], life: [18, 32], poise: 0.4 },
-    { look: 'cleric', name: 'Sun Cleric', pace: [0.82, 1.02], life: [14, 26], poise: 0.1 },
+    { look: 'cleric', name: 'Sun Cleric', pace: [0.9, 1.08], life: [14, 26], poise: 0.1 },
   ],
   [
     { look: 'merfolk', name: 'Merfolk Raider', pace: [0.98, 1.16], life: [14, 24], poise: 0.15 },
-    { look: 'wizard', name: 'Tide Mage', pace: [0.78, 1.0], life: [10, 22], poise: 0 },
+    { look: 'wizard', name: 'Tide Mage', pace: [0.88, 1.07], life: [10, 22], poise: 0 },
   ],
   [
     { look: 'skeleton', name: 'Bone Duelist', pace: [0.96, 1.14], life: [10, 20], poise: 0 },
@@ -81,15 +82,29 @@ const ROAMERS: Kind[][] = [
     { look: 'elf', name: 'Elvish Ranger', pace: [1.0, 1.16], life: [12, 22], poise: 0.1, jumps: true },
     { look: 'wolf', name: 'Dire Wolf', pace: [1.07, 1.2], life: [10, 26], poise: 0.15, jumps: true },
   ],
+  [
+    { look: 'scarecrow', name: 'Walking Scarecrow', pace: [0.94, 1.14], life: [10, 22], poise: 0 },
+    { look: 'drifter', name: 'Moor Drifter', pace: [0.98, 1.14], life: [14, 26], poise: 0.15, jumps: true },
+  ],
+  [
+    { look: 'drifter', name: 'Salt Nomad', pace: [1.0, 1.16], life: [14, 26], poise: 0.15, jumps: true },
+    { look: 'golem', name: 'Chalk Golem', pace: [0.9, 1.08], life: [22, 36], poise: 0.65 },
+  ],
+  [
+    { look: 'golem', name: 'Rusted Golem', pace: [0.62, 0.9], life: [26, 40], poise: 0.65 },
+    { look: 'golem', name: 'Tin Soldier', pace: [1.0, 1.16], life: [8, 14], poise: 0.1 },
+  ],
 ]
 
 const AMBUSHERS: { look: Look; name: string }[] = [
   { look: 'wolf', name: 'Grass Stalker' }, { look: 'merfolk', name: 'Reef Lurker' }, { look: 'skeleton', name: 'Grave Riser' },
   { look: 'goblin', name: 'Rubble Rat' }, { look: 'wolf', name: 'Thicket Fang' },
+  { look: 'scarecrow', name: 'Heather Lurker' }, { look: 'drifter', name: 'Salt Creeper' }, { look: 'golem', name: 'Scrap Snapper' },
 ]
 const GUARDS: { look: Look; name: string }[] = [
   { look: 'knight', name: 'Sunlit Warden' }, { look: 'wizard', name: 'Tidewarden' }, { look: 'skeleton', name: 'Bone Warden' },
   { look: 'brute', name: 'Cinder Warden' }, { look: 'elf', name: 'Rootwarden' },
+  { look: 'scarecrow', name: 'Crow Warden' }, { look: 'drifter', name: 'Salt Warden' }, { look: 'golem', name: 'Brass Warden' },
 ]
 
 const LEAST_LIFE = 8, MOST_LIFE = 40
@@ -113,7 +128,7 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
     ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
   switch (behavior) {
     case 'roam': {
-      const k = pick(r, ROAMERS[region])
+      const k = pick(r, ROAMERS[isNeutral(region) && r() < 0.35 ? Math.floor(r() * COLORS) : region])
       // The strong ones tend to the top of their kind's range of life.
       const lean = Math.min(1, Math.max(0, r() * 0.7 + (strength - 1) * 0.1))
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))

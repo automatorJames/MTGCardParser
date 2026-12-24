@@ -6,6 +6,7 @@ import { Sim } from '../src/world/sim.ts'
 import { makeTown } from '../src/world/town.ts'
 import { walk } from './walker.ts'
 import { reach } from './worlds.ts'
+import { worldSeven } from './field.ts'
 
 test('every door in a town, and the way out, can be walked to', () => {
   for (const s of makeOverworld(7).sites.filter(o => o.kind === 'town')) {
@@ -16,7 +17,7 @@ test('every door in a town, and the way out, can be walked to', () => {
 
 test('the player walks from the first town to the next, enters it, and walks out again', () => {
   for (let color = 0; color < 5; color++) {
-    const sim = new Sim(7, color), p = sim.player
+    const sim = new Sim(7, color, worldSeven()), p = sim.player
     const next = sim.world.sites.filter(s => s.kind === 'town').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[1]
     assert.ok(walk(sim, next.ex, next.ey, () => sim.near === next && !sim.encounter), `color ${color}: stuck at ${p.x.toFixed(1)}, ${p.y.toFixed(1)} on the way to ${next.name}`)
     sim.enter()
@@ -27,7 +28,7 @@ test('the player walks from the first town to the next, enters it, and walks out
 
 test('one click on a town walks the player there and in, and one on the way out walks them out', () => {
   for (let color = 0; color < 5; color++) {
-    const sim = new Sim(7, color), p = sim.player
+    const sim = new Sim(7, color, worldSeven()), p = sim.player
     sim.actors = sim.actors.filter(a => a.traits!.behavior === 'guard')
     const next = sim.world.sites.filter(s => s.kind === 'town').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[1]
     const run = (kind: string) => { for (let i = 0; i < 60 * 60 && sim.area.kind !== kind; i++) sim.step(1 / 60, { x: 0, y: 0 }); assert.equal(sim.area.kind, kind, `color ${color}: at ${p.x}, ${p.y}`) }

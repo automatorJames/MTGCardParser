@@ -3,9 +3,12 @@ import type { Den } from './dungeon.ts'
 // The data every renderer draws: an overworld or a town is the same kind of Area, a grid of tiles with things on it.
 // x runs east and y runs south, one unit to a tile; tile (i, j) covers i..i+1, j..j+1.
 
-export const REGIONS = ['white', 'blue', 'black', 'red', 'green'] as const
-export type RegionName = (typeof REGIONS)[number]
 export const White = 0, Blue = 1, Black = 2, Red = 3, Green = 4
+/** No-man's land, which lies between the colors wherever two of them would meet: a moor, salt flats, and what is left of some great machine. */
+export const Heath = 5, Flats = 6, Works = 7
+export const COLORS = 5
+export const REGIONS = ['White lands', 'Blue lands', 'Black lands', 'Red lands', 'Green lands', 'The Long Heath', 'The Pale Flats', 'The Old Works'] as const
+export const isNeutral = (region: number): boolean => region >= COLORS
 
 export const Ground = { Natural: 0, Road: 1, Bridge: 2, Sand: 3 } as const
 
@@ -20,6 +23,7 @@ export const SOLID = 1, WATER = 2, GROWTH = 3
 export type PropType =
   | 'oak' | 'pine' | 'dead' | 'palm' | 'rock' | 'peak' | 'bush'
   | 'wheat' | 'flowers' | 'reeds' | 'mushroom' | 'grave' | 'tuft'
+  | 'heather' | 'birch' | 'bones' | 'cog' | 'pillar'
   | 'well' | 'stall' | 'lamp' | 'board'
 
 export interface Prop {
@@ -95,6 +99,20 @@ export const tileAt = (a: Area, x: number, y: number): number => {
 }
 
 export const inside = (a: Area, i: number, j: number): boolean => i >= 0 && j >= 0 && i < a.w && j < a.h
+
+/** How much of the ground about a point belongs to each land, as shares of one. */
+export function landsAround(a: Area, x: number, y: number, reach = 6): number[] {
+  const shares: number[] = new Array(REGIONS.length).fill(0)
+  let n = 0
+  for (let v = -reach; v <= reach; v += 2)
+    for (let u = -reach; u <= reach; u += 2) {
+      const i = Math.floor(x + u), j = Math.floor(y + v)
+      if (!inside(a, i, j)) continue
+      shares[a.region[j * a.w + i]]++
+      n++
+    }
+  return shares.map(s => s / Math.max(1, n))
+}
 
 export const levelAt = (a: Area, i: number, j: number): number => (inside(a, i, j) ? a.level[j * a.w + i] : 0)
 

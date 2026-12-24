@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { type Area, tileAt } from '../src/world/area.ts'
+import { type Area, COLORS, isNeutral, REGIONS, tileAt } from '../src/world/area.ts'
 import { makeOverworld } from '../src/world/overworld.ts'
 
 export function reach(a: Area, x: number, y: number): Uint8Array {
@@ -23,5 +23,28 @@ export function checkWorlds(first: number, last: number) {
       assert.equal(a.sites.filter(s => s.kind === 'keep' && s.region === c).length, 1, `seed ${seed}: keeps of ${c}`)
       assert.ok(a.sites.some(s => s.kind === 'town' && s.region === c), `seed ${seed}: no town of ${c}`)
     }
+    checkLands(a, seed)
   }
+}
+
+/** Every color has one great stretch of land, there is some of each kind of no-man's land, and no two colors touch. */
+function checkLands(a: Area, seed: number) {
+  const seen = new Uint8Array(a.w * a.h), most = REGIONS.map(() => 0)
+  for (let k = 0; k < seen.length; k++) {
+    if (seen[k]) continue
+    const mine = a.region[k], todo = [k]
+    let dry = 0
+    seen[k] = 1
+    while (todo.length) {
+      const n = todo.pop()!, x = n % a.w
+      if (a.level[n]) dry++
+      for (const o of [x ? n - 1 : -1, x < a.w - 1 ? n + 1 : -1, n - a.w, n + a.w]) {
+        if (o < 0 || o >= seen.length) continue
+        if (a.region[o] === mine) { if (!seen[o]) { seen[o] = 1; todo.push(o) } }
+        else assert.ok(isNeutral(mine) || isNeutral(a.region[o]), `seed ${seed}: ${REGIONS[mine]} touch ${REGIONS[a.region[o]]} at ${n % a.w}, ${(n / a.w) | 0}`)
+      }
+    }
+    most[mine] = Math.max(most[mine], dry)
+  }
+  most.forEach((n, c) => assert.ok(n > (c < COLORS ? 1500 : 250), `seed ${seed}: only ${n} tiles of ${REGIONS[c]} in one piece`))
 }
