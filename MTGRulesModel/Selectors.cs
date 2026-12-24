@@ -230,6 +230,7 @@ public enum PlayerKind
     Monarch,
 }
 
+/// <param name="UpTo">"Up to one target player": none may be chosen.</param>
 public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null, Condition Where = null, bool? UpTo = null) : Selector;
 
 /// <summary>

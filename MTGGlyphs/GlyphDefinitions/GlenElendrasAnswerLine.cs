@@ -18,7 +18,7 @@ public class GlenElendrasAnswerLine : Glyph, ICardSpecific
                             new([Ir.ObjectKind.Spell], Controller: new(Player(Ir.PlayerKind.YourOpponents)))),
                         new Ir.ObjectSelector(
                             Ir.Quantifier.All,
-                            new([Ir.ObjectKind.Ability], Controller: new(Player(Ir.PlayerKind.YourOpponents))))])),
+                            new([StackAbilityKind.ActivatedOrTriggeredAbility], Controller: new(Player(Ir.PlayerKind.YourOpponents))))])),
             new Ir.CreateTokens(
                 new Ir.TokenSpec(["Creature"], ["Faerie"], ["Blue", "Black"], 1, 1, Keywords: [new("Flying")]),
                 new Ir.CountOf(

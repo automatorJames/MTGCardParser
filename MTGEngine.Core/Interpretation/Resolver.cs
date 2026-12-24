@@ -131,6 +131,9 @@ public sealed record EffectContext(
         foreach (var slot in slots)
             if (slot.Binding is { } binding && bySelector.TryGetValue(slot.Selector, out var chosen))
                 bindings[binding] = chosen;
+            // "Goad up to one target creature … equal to that creature's power" with none chosen: no creature, not what the trigger is about.
+            else if (slot is { UpTo: true, Binding: { } none } && item.TargetCounts?.Count == slots.Count)
+                bindings.TryAdd(none, []);
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
@@ -388,8 +391,9 @@ public static class Resolver
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
             case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true:
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
-            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary == "StackAbilityKind") == true:
-                return ctx.Game.StackAbilities(filter, ctx).Select(x => x.Id).ToImmutableList();
+            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(Game.IsStackAbility) == true:
+                // "Copy all other activated and triggered abilities you control": not the one resolving (Ulalek copied itself).
+                return ctx.Game.StackAbilities(filter, ctx).Where(x => !((ObjectSelector)selector).Other || x.Id != ctx.Game.ResolvingItem).Select(x => x.Id).ToImmutableList();
             // "Counter that spell or ability": the ability that set the trigger off.
             case ObjectSelector { Quantifier: Quantifier.Those }:
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
@@ -419,7 +423,7 @@ public static class Resolver
             }
             // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
             case Creator:
-                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
+                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy.Split('@')[0], out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // Fixed as the effect that set it up resolved (Interpreter.Pinned).
@@ -1265,7 +1269,7 @@ public static class TargetSlots
                         // "Any number of target artifact cards from target player's graveyard": the player is chosen first, the
                         // cards from among theirs.
                         if (objects.Filter?.Zone?.Owner is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } owner && Fresh(owner, owner.Binding))
-                            yield return new TargetSlot(owner, owner.Binding, false, 1);
+                            yield return new TargetSlot(owner, owner.Binding, owner.UpTo == true, 1);
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
