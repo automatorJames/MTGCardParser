@@ -510,7 +510,8 @@ static class ArenaWorkers
 
     /// <summary>
     /// <c>workers [keys=1] [update=1]</c>: each worker's build, cores and jobs; with <c>update=1</c>, the idle ones running
-    /// another build than the current one (published again first if its sources changed) are updated.
+    /// another build than the current one (published again first if its sources changed) are updated. <c>stop=ID,ID</c>: ends those jobs, those of a run
+    /// that was stopped itself (its <c>events.jsonl</c> names them): a worker plays a job on whether or not anyone still asks after it.
     /// </summary>
     public static void Status(IEnumerable<string> settings)
     {
@@ -528,6 +529,12 @@ static class ArenaWorkers
                 var version = answer.GetProperty("version").GetString();
                 var running = answer.GetProperty("running").GetInt32();
                 var stale = current is { } c && version != c.Version;
+                foreach (var job in options.GetValueOrDefault("stop", "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    using var stopped = await http.DeleteAsync($"api/jobs/{Uri.EscapeDataString(job)}");
+                    if (stopped.IsSuccessStatusCode)
+                        Console.WriteLine($"{x.Key}: job {job} ended");
+                }
                 Console.WriteLine($"{x.Key}: build {version}{(stale ? " (not current)" : "")}, {answer.GetProperty("cores").GetInt32()} cores, {running} job(s) running, {answer.GetProperty("bundles").GetInt32()} bundle(s)");
                 if (update && stale)
                     if (running > 0)
