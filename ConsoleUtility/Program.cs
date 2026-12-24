@@ -176,6 +176,12 @@ internal class Program
                 ArenaCommands.Run(args[1], args.Skip(2));
                 break;
 
+            // compared FILE: what an arena's compare=FILE holds so far, setting by setting.
+            case "compared":
+                foreach (var line in MTGEngine.Agents.Search.ComparedChoices.Summary(File.ReadLines(args[1])))
+                    Console.WriteLine(line);
+                break;
+
             // profilecheck rules.jsonl [decks=premodern]: each tournament deck's profile (what its cards do, and the kind of deck that makes it) beside its archetype.
             case "profilecheck":
                 ProfileCommands.Check(args[1], args.Skip(2));

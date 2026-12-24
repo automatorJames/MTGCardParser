@@ -721,46 +721,6 @@ public sealed class BotJudgementTests3
         Assert.Equal(without.Distinct(), with.Distinct());
     }
 
-    // Passing within .02 of a creature that can wait for the second main phase is taken, but only if it lasted to the last round.
-    [Fact]
-    public void Passing_lasts_to_the_final_round_in_its_own_main_phase()
-    {
-        int Lasted(bool staying) => Count(12, seed =>
-        {
-            var bot = Bot(seed, x => x with { Staying = staying, Rollouts = 24 });
-            var last = false;
-            var game = Board(new First(bot, () => last = bot.LastSearch.Any(x => x.Plan == "pass" && x.Rollouts == bot.LastSearch.Max(y => y.Rollouts))), null, "Forest", 3,
-                ("Grizzly Bears", P0, Zone.Hand), ("Glimmer Seeker", P0, Zone.Hand), ("Cynical Loner", P0, Zone.Hand), ("Ragged Playmate", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield));
-            foreach (var land in new[] { "Plains", "Swamp" })
-                Put(game, Cards.Basic(land), P0);
-            // (No land drawn: with one to play passing isn't weighed.)
-            game.MoveToZone(Put(game, Named("Craw Wurm"), P0, Zone.Hand), Zone.Library, position: 0);
-            game.PlayTurn(P0);
-            return last;
-        });
-        var (with, without) = (Lasted(true), Lasted(false));
-        Assert.True(with == 12 && without < 12, $"{with} against {without}");
-    }
-
-    /// <summary>Tells when the bot has made its first search.</summary>
-    sealed class First(SearchAgent bot, Action searched) : IGameDecisionMaker
-    {
-        bool _done;
-
-        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
-
-        public DecisionResponse Decide(Game game, Decision decision)
-        {
-            var response = bot.Decide(game, decision);
-            if (!_done && bot.LastSearch.Count > 0)
-            {
-                _done = true;
-                searched();
-            }
-            return response;
-        }
-    }
-
     /// <summary>Notes the plans of the first search the bot makes.</summary>
     sealed class Searched(SearchAgent bot, List<string> said) : IGameDecisionMaker
     {
