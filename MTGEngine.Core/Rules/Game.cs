@@ -527,6 +527,14 @@ public sealed partial class Game
     {
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
+        // Nothing to choose isn't asked: a discard from an empty hand, none of two cards, an X that can only be 1.
+        switch (decision)
+        {
+            case ChooseTargets nothing when nothing.Candidates.Count == 0 || nothing.Max <= 0:
+                return DecisionResponse.Of(Array.Empty<TargetRef>());
+            case ChooseNumber only when only.Max <= only.Min:
+                return new DecisionResponse(Number: only.Min);
+        }
         // "You control target player during that player's next turn": whoever controls the player decides for them.
         var decider = State.DecidingFor(decision.Player);
         // Asked to choose among particular cards in a library or another player's hand (a search, a scry or surveil,

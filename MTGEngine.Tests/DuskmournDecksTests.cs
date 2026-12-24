@@ -3661,4 +3661,18 @@ public sealed class DuskmournDecksTests
         Settle(game);
         Assert.Empty(game.Skips);
     }
+
+    [Fact]
+    public void Nothing_to_choose_isnt_asked()
+    {
+        var me = new Do();
+        var game = Start(me);
+        var bear = TargetRef.Of(Put(game, Bear, P0));
+        Assert.Empty(game.Decide(new ChooseTargets(P0, "Discard", [], 1, 1)).Targets);
+        Assert.Empty(game.Decide(new ChooseTargets(P0, "Discard", [bear], 0, 0)).Targets);
+        Assert.Equal(1, game.Decide(new ChooseNumber(P0, "Choose X", 1, 1)).Number);
+        Assert.Empty(me.Asked);
+        Assert.Equal([bear], game.Decide(new ChooseTargets(P0, "Discard", [bear], 1, 1)).Targets);
+        Assert.Single(me.Asked);
+    }
 }
