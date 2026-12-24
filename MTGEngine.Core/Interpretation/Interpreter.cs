@@ -5426,7 +5426,9 @@ public static class Interpreter
                         // The zones are the searcher's; "search target player's library", "search its controller's graveyard, hand, and library" are searched by you.
                         var searched = search.Zones switch
                         {
-                            "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
+                            "LibraryAndOrGraveyard" or "LibraryAndGraveyard" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
+                            "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)).Concat(state.OutsideOf(searcher)),
+                            "LibraryAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.OutsideOf(searcher)),
                             "HandAndOrLibrary" => state.InZone(Zone.Hand, searcher).Concat(state.InZone(Zone.Library, searcher)),
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
