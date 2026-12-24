@@ -760,6 +760,9 @@ public static class Filters
                 return (obj.Card.Layout == CardLayout.Adventure) != adventure.Negated;
             // "With flying or reach", "with deathtouch, hexproof, reach, or trample": any of them; "without flying or
             // islandwalk": none of them. No card asks for all of several.
+            // "An aura card with enchant creature": its enchant ability, and that one exactly ("enchant creature you control" is another).
+            case HasKeywords { Keywords: ["Enchant creature"] } enchants:
+                return obj.Card.Abilities.Any(x => x is EnchantAbility { Target: ObjectSelector { Filter: { Kinds: [{ Value: "Creature" }], Controller: null, Zone: null, Qualifiers: null or { Count: 0 }, With: null or { Count: 0 } } } }) != enchants.Negated;
             case HasKeywords has:
                 return has.Keywords.Any(traits.HasKeyword) != has.Negated;
             // "A spell cast during an opponent's turn", "a blue spell cast during your turn": judged from the caster's own-turn record,
