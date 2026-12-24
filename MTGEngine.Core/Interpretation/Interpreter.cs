@@ -944,7 +944,7 @@ public static class Interpreter
             // able", "during target opponent's next turn, creatures that player controls attack {this} if able", "up to one
             // target creature an opponent controls attacks Gideon during its controller's next turn if able", "target creature an
             // opponent controls attacks you this turn if able".
-            case Lasting { Effect: MustCombat { Actions: var actions } must, Duration: var lasted } when actions.Count > 0 && actions.All(x => x is "Attack" or "AttackThis" or "AttackYou"):
+            case Lasting { Effect: MustCombat { Actions: var actions } must, Duration: var lasted } when actions.Count > 0 && actions.All(x => x is "Attack" or "AttackThis" or "AttackYou" or "AttackAPlayer"):
             {
                 // "During its controller's next turn": through the next turn of the player whose creatures they are (they attack
                 // on no other turn); any other duration, as it reads ("until your next turn").
@@ -985,7 +985,8 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(attacksThis
                         ? temporary with { CombatRules = [new CombatRule(Game.MustAttackSource, null, null, null, null, named.Id, ctx.Controller)], WhileSource = named.Id, WhileSourceZoneChanges = named.ZoneChangeCount }
                         : requiredPlayer is { } playerToAttack ? temporary with { CombatRules = [new CombatRule(Game.MustAttackController, null, null, null, null, ctx.Source ?? default, playerToAttack)] }
-                        : temporary with { Restrictions = ["MustAttack"] }));
+                        // "Attacks a player each combat if able": whichever player its controller may have it attack, not a planeswalker.
+                        : temporary with { Restrictions = [actions.Contains("AttackAPlayer") ? Game.MustAttackAPlayer : "MustAttack"] }));
                 }
                 return held.Count > 0 ? ctx with { Last = held.Select(TargetRef.Of).ToImmutableList() } : ctx;
             }
