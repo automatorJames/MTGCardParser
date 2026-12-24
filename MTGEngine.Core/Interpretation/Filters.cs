@@ -391,6 +391,8 @@ public static class Filters
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Goaded" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Goaded") == true && x.ActiveIn(state))
                 || state is not null && Characteristics.ActiveStatics(state).Any(x => x.Effect is MustCombat { Goaded: true, Objects: ObjectSelector { Filter: { } goaded } named } && !(named.Other && x.Source.Id == obj.Id)
+                    // "Enchanted creature … is goaded": the one this aura is on, not whatever is enchanted.
+                    && (named.Quantifier != Quantifier.Attached || x.Source.AttachedTo == obj.Id)
                     && Matches(state, goaded, obj, x.Source.Controller, x.Source.Id, ctx: EffectContext.Snapshot(state, x.Source.Controller, x.Source.Id))),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             // One that has left the battlefield: as it last was there, what was attached to it since fallen off.

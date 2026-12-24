@@ -176,13 +176,12 @@ public sealed partial class Lowerer
             new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString(),
                 // "Choose an opponent at random. {this} attacks that player this combat if able": the player, and not a planeswalker of theirs.
                 Defender: g.ThatPlayer == true ? new PlayerSelector(PlayerKind.ThatPlayer) : g.You ? new PlayerSelector(PlayerKind.You) : null));
-        // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none).
+        // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none), and is a goaded creature.
         Rule<G.IsGoaded>((g, ctx) => g.RestOfGame == true
             // "The tokens are goaded for the rest of the game": goaded now, for good.
             ? (IrNode)new KeywordAction([new KeywordInstance("Goad", Parameter: "RestOfGame")], Objects: ctx.Subject ?? new Self())
             // "Creatures your opponents control with power less than baeloth's power are goaded": for as long as it says so.
-            : ctx.TextOf(g)?.StartsWith("are") == true ? new MustCombat(ctx.Subject ?? new Self(), ["Attack"], Goaded: true)
-            : new MustCombat(ctx.Subject ?? new Self(), ["Attack"], null));
+            : new MustCombat(ctx.Subject ?? new Self(), ["Attack"], Goaded: true));
         Rule<G.CanAttackAsThough>((g, ctx) =>
             new CanAsThough(
                 ctx.Subject ?? new Self(),
