@@ -1,0 +1,179 @@
+"""The learned player: who wins from a position, and what each of a decision's options is worth (MTGEngine.Agents PolicyModel carries out the same).
+The position's cards, its stack and its numbers are read together by a few layers of attention; the options are then laid beside what came of it,
+each built from its kind, its card, its targets, attackers and blockers, looking at the position but not at each other. Used by policy.py."""
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+import decisions
+
+THEIR_LANDS = 21  # the summary number LandsInHand.theirs
+HEADS, SCALE = 4, (1, 1, 0.25, 0.25, 0.25, 0.25, 0.25, 1, 1, 0.5, 1)  # tapped … doors, attacking
+
+
+class Data:
+    """A folder of decisions.py, its arrays on the graphics card when they fit (a batch is then put together there, at no cost)."""
+
+    def __init__(self, folder, dev, names=None, rows_on=None):
+        arrays, self.names = decisions.load(folder)
+        self.dev, on = dev, rows_on or dev
+        self.head, self.won = torch.from_numpy(arrays["head"].copy()), torch.from_numpy(arrays["won"].copy())
+        # (Cards the model has no vector of are the unknown one, 0; the names of another folder are found by what they're called.)
+        look = torch.arange(len(self.names), dtype=torch.int16)
+        if names is not None:
+            at = {n: i for i, n in enumerate(names)}
+            look = torch.tensor([at.get(n, 0) for n in self.names], dtype=torch.int16)
+        self.rows = {}
+        for k in list(decisions.WIDTHS) + ["feats", "value"]:
+            if len(arrays[k]) == 0:
+                self.rows[k] = torch.zeros(tuple(arrays[k].shape), dtype=torch.float32 if k == "value" else torch.int16, device=on)
+                continue
+            t = torch.from_numpy(arrays[k].copy() if on == "cpu" else arrays[k]).to(on)
+            if k in ("cards", "stack", "options"):
+                column = 1 if k == "options" else 0
+                t[:, column] = look.to(on)[t[:, column].int()]
+            self.rows[k] = t
+        # (The lands in the opponent's hand, which older files tell: a player doesn't know them, and today's recordings have 0.)
+        self.rows["feats"][:, THEIR_LANDS] = 0
+        self.at = {k: torch.from_numpy(arrays[k + "_at"].copy()).to(on) for k in decisions.WIDTHS}
+        self.on = on
+
+    def __len__(self):
+        return len(self.head)
+
+    def ragged(self, key, which):
+        """The rows of the decisions chosen, and of each which decision (in the batch) and which place it has."""
+        at = self.at[key][which]
+        count = at[:, 1]
+        owner = torch.repeat_interleave(torch.arange(len(which), device=self.on), count)
+        first = torch.cumsum(count, 0) - count
+        place = torch.arange(len(owner), device=self.on) - first[owner]
+        flat = at[owner, 0] + place
+        return self.rows[key][flat].to(self.dev, torch.long), owner.to(self.dev), place.to(self.dev), flat
+
+    def batch(self, which):
+        w = which.to(self.on)
+        n = len(which)
+        out = {"head": self.head[which].to(self.dev).long(), "won": self.won[which].to(self.dev), "feats": self.rows["feats"][w].to(self.dev).float()}
+        rows, owner, place, _ = self.ragged("cards", w)
+        cards = torch.zeros((n, int(place.max()) + 1 if len(place) else 1, 16), dtype=torch.long, device=self.dev)
+        cards[owner, place] = rows
+        rows, owner, place, _ = self.ragged("stack", w)
+        stack = torch.zeros((n, int(place.max()) + 1 if len(place) else 0, 4), dtype=torch.long, device=self.dev)
+        if len(rows):
+            stack[owner, place, :3], stack[owner, place, 3] = rows, 1
+        rows, owner, _, _ = self.ragged("stacklinks", w)
+        out |= {"cards": cards, "stack": stack, "stacklinks": (owner, rows[:, 0], rows[:, 1])}
+        rows, owner, place, flat = self.ragged("options", w)
+        first = torch.zeros(n, dtype=torch.long, device=self.dev)
+        counts = self.at["options"][w][:, 1].to(self.dev)
+        first = torch.cumsum(counts, 0) - counts
+        links, whose, _, _ = self.ragged("links", w)
+        out |= {"options": rows, "owner": owner, "place": place, "value": self.rows["value"][flat].to(self.dev), "links": torch.cat([first[whose, None] + links[:, :1], links[:, 1:]], 1), "whose": whose}
+        return out
+
+
+class Attend(nn.Module):
+    """Attention and a thought: `x` looks at `to` (itself when not given)."""
+
+    def __init__(self, width, drop, across=False):
+        super().__init__()
+        self.before, self.between, self.across = nn.LayerNorm(width), nn.LayerNorm(width), across
+        self.query, self.keyvalue, self.join = nn.Linear(width, width), nn.Linear(width, 2 * width), nn.Linear(width, width)
+        self.up, self.down, self.drop = nn.Linear(width, 2 * width), nn.Linear(2 * width, width), drop
+
+    def forward(self, x, there, to=None):
+        """there: (batch, looked at), or for options (options, looked at) with `to` the keys and values of each option's own position."""
+        normed = self.before(x)
+        split = lambda t: t.unflatten(-1, (HEADS, -1)).transpose(-3, -2)
+        q = split(self.query(normed))
+        k, v = (split(t) for t in self.keyvalue(normed if to is None else to).chunk(2, -1))
+        drop = self.drop if self.training else 0
+        out = F.scaled_dot_product_attention(q, k, v, attn_mask=there[:, None, None], dropout_p=drop)
+        x = x + F.dropout(self.join(out.transpose(-3, -2).flatten(-2)), drop, self.training)
+        return x + F.dropout(self.down(F.dropout(F.gelu(self.up(self.between(x))), drop, self.training)), drop, self.training)
+
+
+class PolicyNet(nn.Module):
+    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03):
+        super().__init__()
+        self.names, self.width, self.forget = names, width, forget
+        self.shape = {"width": width, "layers": layers, "across": across}
+        self.register_buffer("mean", mean), self.register_buffer("std", std), self.register_buffer("scale", torch.tensor(SCALE))
+        self.card = nn.Embedding(len(names), width)  # 0: a card it doesn't know
+        self.zone = nn.Embedding(8, width)  # zone and whose
+        self.state = nn.Sequential(nn.Linear(11, width), nn.GELU(), nn.Linear(width, width))
+        self.host, self.blocked = nn.Linear(width, width, bias=False), nn.Linear(width, width, bias=False)
+        self.board = nn.Linear(len(mean), width)
+        self.step = nn.Embedding(13 * 3, width)  # step and whose turn
+        self.stacked, self.aimed = nn.Embedding(4, width), nn.Linear(width, width, bias=False)
+        self.places = nn.Embedding(3, width)  # what a target is that isn't a card: the player, the opponent, something else
+        self.body = nn.ModuleList(Attend(width, drop) for _ in range(layers))
+        self.after = nn.LayerNorm(width)
+        self.wins = nn.Linear(width, 1)
+        self.kind, self.ability, self.mode = nn.Embedding(6, width), nn.Embedding(8, width), nn.Embedding(8, width)
+        self.says = nn.Embedding(4, width)  # whether it says how to attack, how to block
+        self.source, self.target, self.attacker = (nn.Linear(width, width, bias=False) for _ in range(3))
+        self.pair = nn.Linear(2 * width, width)
+        self.across = nn.ModuleList(Attend(width, drop, True) for _ in range(across))
+        self.finish = nn.LayerNorm(width)
+        self.worth = nn.Linear(width, 1)
+        for e in (self.card, self.zone, self.step, self.stacked, self.places, self.kind, self.ability, self.mode, self.says):
+            nn.init.normal_(e.weight, std=0.1)
+        for z in (self.host, self.blocked, self.aimed):
+            nn.init.zeros_(z.weight)
+
+    def named(self, card):
+        if self.training and self.forget > 0:
+            card = torch.where(torch.rand(card.shape, device=card.device) < self.forget, 0, card)
+        return self.card(card)
+
+    def position(self, b):
+        """The position's tokens (its numbers, the stack, the cards), which of them are there, and the vectors links point at: cards, then player, opponent, other."""
+        cards, stack = b["cards"], b["stack"]
+        n, most = cards.shape[:2]
+        there = (cards != 0).any(-1)
+        x = self.named(cards[:, :, 0]) + self.zone(cards[:, :, 1] * 2 + cards[:, :, 2]) + self.state((torch.cat([cards[:, :, 3:13], cards[:, :, 14:15]], -1).float() * self.scale).clamp(-6, 6))
+        plain = torch.cat([x, self.places.weight.expand(n, -1, -1).to(x.dtype)], 1)
+        spots = lambda p: torch.where(p >= 0, torch.where(p < most, p, most + 2), most - 1 - p.clamp(min=-3))
+        rows = torch.arange(n, device=x.device)[:, None]
+        on, blocks = cards[:, :, 13], cards[:, :, 15]
+        x = x + self.host(plain[rows, spots(on)]) * (there & (on >= 0) & (cards[:, :, 1] == 0))[..., None] + self.blocked(plain[rows, spots(blocks)]) * (there & (blocks >= 0))[..., None]
+        head = b["head"]
+        top = self.board(((b["feats"] - self.mean) / self.std).clamp(-8, 8)) + self.step(head[:, 4] * 3 + head[:, 5])
+        s = self.named(stack[:, :, 0]) + self.stacked(stack[:, :, 1] * 2 + stack[:, :, 2])
+        if stack.shape[1]:
+            owner, which, target = b["stacklinks"]
+            s = s.index_put((owner, which), self.aimed(plain[owner, spots(target)]).to(s.dtype), accumulate=True)
+        x = torch.cat([top[:, None], s, x], 1)
+        there = torch.cat([torch.ones_like(there[:, :1]), stack[:, :, 3] > 0, there], 1)
+        for layer in self.body:
+            x = layer(x, there)
+        x = self.after(x)
+        links = torch.cat([x[:, 1 + stack.shape[1]:], plain[:, most:]], 1)
+        return x, there, links, spots
+
+    def forward(self, b, options=True):
+        """The log-odds that the player wins, and each option's worth (log-odds too; only the differences within a decision say anything)."""
+        x, there, links, spots = self.position(b)
+        wins = self.wins(x[:, 0])[:, 0]
+        if not options or not len(b["options"]):
+            return wins, None
+        o, owner = b["options"], b["owner"]
+        y = self.kind(o[:, 0]) + self.named(o[:, 1]) + self.ability(o[:, 3]) + self.mode(o[:, 4]) + self.says(o[:, 5] * 2 + o[:, 6])
+        y = y + self.source(links[owner, spots(o[:, 2])]) * (o[:, 2] >= 0)[:, None]
+        which, role, a, c = b["links"].unbind(1)
+        first, second = links[b["whose"], spots(a)], links[b["whose"], spots(c.clamp(min=-3))]
+        what = self.target(first) * (role == 0)[:, None] + self.attacker(first) * (role == 1)[:, None] + F.gelu(self.pair(torch.cat([first, second], -1))) * (role == 2)[:, None]
+        y = y.index_add(0, which, what.to(y.dtype))
+        for layer in self.across:
+            y = layer(y[:, None], there[owner], x[owner])[:, 0]
+        return wins, self.worth(self.finish(y))[:, 0]
+
+
+def centered(v, owner, count, weight=None):
+    """Less the (weighted) mean of its decision."""
+    w = torch.ones_like(v) if weight is None else weight
+    total = torch.zeros(count, device=v.device).index_add(0, owner, w)
+    mean = torch.zeros(count, device=v.device).index_add(0, owner, v.float() * w) / total.clamp(min=1e-9)
+    return v - mean[owner]

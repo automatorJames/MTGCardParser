@@ -32,6 +32,32 @@ static class ModelCheck
         Console.WriteLine($"{positions.Count} positions, {positions.Average(x => x.Cards.Count):F0} cards each: the largest difference is {worst:F5} (log-odds); {clock.Elapsed.TotalMilliseconds / Times / positions.Count:F2} ms an answer");
     }
 
+    public static void Policy(string modelPath, string examplesPath)
+    {
+        var model = PolicyModel.Load(modelPath);
+        var (worst, inputs) = (0.0, new List<PolicyInput>());
+        foreach (var line in File.ReadLines(examplesPath))
+        {
+            var x = JsonNode.Parse(line)!;
+            inputs.Add(PolicyInput.FromJson(line));
+            var (wins, worth) = model.Raw(inputs[^1]);
+            worst = Math.Max(worst, Math.Abs(wins - x["wins"]!.GetValue<double>()));
+            foreach (var (mine, theirs) in worth.Zip(x["worth"]!.AsArray()))
+                worst = Math.Max(worst, Math.Abs(mine - theirs!.GetValue<double>()));
+        }
+        // (Asked until the runtime has settled on its fastest code, then timed.)
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed.TotalSeconds < 3)
+            foreach (var x in inputs)
+                model.Evaluate(x);
+        clock.Restart();
+        var asked = 0;
+        for (; clock.Elapsed.TotalSeconds < 3; asked += inputs.Count)
+            foreach (var x in inputs)
+                model.Evaluate(x);
+        Console.WriteLine($"{inputs.Count} decisions, {inputs.Average(x => x.Cards.Count):F0} cards and {inputs.Average(x => x.Options.Count):F1} options each: the largest difference is {worst:F6} (log-odds); {clock.Elapsed.TotalMilliseconds / asked:F3} ms a decision on one core");
+    }
+
     /// <summary>A card as evalcheck saves it.</summary>
     static PositionCards.Entry Entry(JsonArray x)
     {
