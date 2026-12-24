@@ -24,6 +24,15 @@ namespace MTGEngine.Agents.Search;
 /// <param name="HoldInstants">Instants aren't candidates in its own main phases with the stack empty: one cast then could as well be cast at the start of combat (a blocker removed), in the opponent's turn, or in answer to something, and holding it keeps the opponent guessing. Rollouts too short to see that value let the search cast removal and tricks at the first chance.</param>
 /// <param name="LandDrop">With a land to play, passing isn't a candidate (as with <paramref name="Prune"/>, which also leaves out lone mana abilities): rollouts too short to see a land's worth let the search pass with lands in hand, turn after turn.</param>
 /// <param name="PastSkips">When a rollout reaches its horizon with a "skip your next turn" still waiting (Meditate), play one more turn, so the skipped turn's cost is seen and not only the cards drawn.</param>
+/// <param name="SaveTricks">A combat trick isn't spent for a little damage (<see cref="Heuristics.Restraint.SpendsTrick"/>).</param>
+/// <param name="Subsets">With up to three attackers, every subset is an attack plan (they were meant to be, and were all empty).</param>
+/// <param name="Declare">Its attack is always a plan of its own, never the fallback's with its random extra attacker; and with no creature of the opponent's out, everything attacks.</param>
+/// <param name="MoreBlocks">Block plans also with one attacker blocked, and with two blockers on one attacker.</param>
+/// <param name="Patient">In its second main phase a permanent with nothing to do as it arrives may wait for something.</param>
+/// <param name="HoldMana">In its second main phase keeping the mana of an instant it holds is weighed against casting a permanent, and chosen when much better.</param>
+/// <param name="Doors">In its second main phase a room's door it can unlock isn't passed over, as a permanent it can cast isn't.</param>
+/// <param name="EquipOnce">Equipment moves between its creatures once a turn at most, and not after combat.</param>
+/// <param name="Careful">Not tried: an aura that can only go on its own or a warded creature, a spell's damage that kills nothing, a counterspell's other mode on its own turn, an instant in answer to its own trigger.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
     int Horizon = 1,
@@ -44,7 +53,15 @@ public sealed record SearchOptions(
     bool KeepPrior = false,
     bool HoldInstants = false,
     bool LandDrop = true,
-    bool SaveTricks = true);
+    bool SaveTricks = true,
+    bool Subsets = true,
+    bool Declare = true,
+    bool MoreBlocks = true,
+    bool Patient = true,
+    bool HoldMana = true,
+    bool Doors = true,
+    bool EquipOnce = true,
+    bool Careful = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -196,10 +213,16 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         Stats.Decisions++;
         if (_options.KeyStops && !KeyStop(state, action.Player))
             return fallback.Decide(state, decision);
+        // How it attacks is settled here, at the start of its combat: when there's one way at most, that one, not the fallback's
+        // (which now and then sends one attacker more, for its rollouts' sake: Cryptid Inspector went into a deathtouch blocker).
+        if (_options.Declare && _options.Combat && state.ActivePlayer == action.Player && state.Step == Step.BeginCombat && state.StackIsEmpty)
+            _attackPlan = AttackPlans(state, action.Player) is { Count: <= 1 } only ? (state.Turn, only.Count == 1 ? only[0] : []) : null;
         _preferred = _options.HoldTricks || _options.KeepPrior ? fallback.Decide(state, decision).Index : null;
         var plans = Plans(game, action);
+        if (plans.Count == 0)
+            return action.Options.FindIndex(x => x is PassPriority) is var nothing and >= 0 ? DecisionResponse.Choose(nothing) : fallback.Decide(state, decision);
         if (plans.Count == 1)
-            return DecisionResponse.Choose(plans[0].Action);
+            return Take(state, action, plans[0]);
         // An action that wins on its own (Seal of Fire at an opponent on 2): taken, whatever the rollouts would make of
         // passing, which against a random opponent wins too, only later.
         if (plans.FirstOrDefault(p => WinsNow(game, action, p)) is { } winning)
@@ -212,12 +235,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             plans.RemoveAll(p => Heuristics.Restraint.SacrificesLands(state, action.Options[p.Action]));
         // Its own second main phase, the last chance this turn: a permanent it can cast isn't kept in hand with the mana
         // open (Jackal Pup, Mogg Fanatic and Cursed Scroll held turn after turn, passing scored level with casting).
-        if (state.ActivePlayer == action.Player && state.Step == Step.Main2 && state.StackIsEmpty
-            && plans.Any(p => action.Options[p.Action] is CastSpell { Card: var cast } && state.Object(cast) is { Card: { IsLand: false, IsInstant: false, IsSorcery: false } permanent }
-                && !permanent.Keywords.Contains("Flash") && !Heuristics.Restraint.FindsNothing(state, action.Player, action.Options[p.Action])))
-            plans.RemoveAll(p => action.Options[p.Action] is PassPriority);
+        // (Patient: not one that would arrive with nothing to do, which waits for a target. HoldMana: passing is weighed too when
+        // casting takes the mana of an instant it holds. Doors: a room's door it can unlock isn't left locked either.)
+        var last = state.ActivePlayer == action.Player && state.Step == Step.Main2 && state.StackIsEmpty;
+        var crowded = _options.Patient && last && state.Player(action.Player).Hand.Count > 7;
+        bool Idle(Plan p) => _options.Patient && !crowded && Heuristics.Restraint.ArrivesIdle(state, action.Player, action.Options[p.Action]);
+        bool Deploys(Plan p) => action.Options[p.Action] is CastSpell { Card: var cast } && state.Object(cast) is { Card: { IsLand: false, IsInstant: false, IsSorcery: false } permanent }
+                && !permanent.Keywords.Contains("Flash") && !Heuristics.Restraint.FindsNothing(state, action.Player, action.Options[p.Action]) && !Idle(p)
+            || _options.Doors && action.Options[p.Action] is UnlockDoor && !Idle(p);
+        var weighed = false;
+        if (last && plans.Any(Deploys))
+        {
+            weighed = _options.HoldMana && TakesInstantsMana(state, action, plans.Where(Deploys).Select(p => action.Options[p.Action]));
+            if (!weighed)
+                plans.RemoveAll(p => action.Options[p.Action] is PassPriority);
+        }
         if (plans.Count == 1)
-            return DecisionResponse.Choose(plans[0].Action);
+            return Take(state, action, plans[0]);
 
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions);
@@ -228,6 +262,16 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         {
             best = prior;
             Stats.PriorChoices++;
+        }
+        // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
+        // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.
+        if ((last || state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty) && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } keep } kept)
+        {
+            if (Idle(best) && kept.Mean >= _means.Max(x => x.Mean) - PatientMargin)
+                best = keep;
+            else if (weighed && best == keep && _means.Where(x => Deploys(x.Plan)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } deploy } near
+                && near.Mean >= kept.Mean - HoldingMargin)
+                best = deploy;
         }
         // Every plan scored a loss, its own main phase, the opponent's next attack lethal: the plan that leaves the least of that
         // attack to take, as the board stands after it (Search at 7 life against five 2/2 fliers cast a morph and kept Vindicate
@@ -264,7 +308,57 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             _blockPlan = (state.Turn, best.Blocks);
             Stats.BlockPlans++;
         }
-        return DecisionResponse.Choose(best.Action);
+        return Take(state, action, best);
+    }
+
+    /// <summary>How much better, as a chance of winning, casting a permanent that arrives idle must score than keeping it.</summary>
+    const double PatientMargin = 0.03;
+
+    /// <summary>
+    /// How much better keeping an instant's mana must score than casting a permanent: much, for rollouts value a board built up
+    /// too little (with less, a two-drop stayed in hand on turns 6 and 8 for a Murder that wasn't cast either).
+    /// </summary>
+    const double HoldingMargin = 0.15;
+
+    /// <summary>The equipment it has moved from creature to creature this turn (see <see cref="SearchOptions.EquipOnce"/>).</summary>
+    (int Turn, ImmutableHashSet<ObjectId> Equipment) _moved = (-1, []);
+
+    DecisionResponse Take(GameState state, ChooseAction action, Plan plan)
+    {
+        if (action.Options[plan.Action] is ActivateAbility { Source: var source } && Heuristics.Restraint.MovesEquipment(state, action.Player, action.Options[plan.Action]))
+            _moved = (state.Turn, _moved.Turn == state.Turn ? _moved.Equipment.Add(source) : [source]);
+        // (The one attack or block left once those that lose to the swing back are taken out is what it declares, not the fallback's.)
+        if (_options.Declare && plan.Attackers is not null)
+            _attackPlan = (state.Turn, plan.Attackers);
+        if (_options.Declare && plan.Blocks is not null)
+            _blockPlan = (state.Turn, plan.Blocks);
+        return DecisionResponse.Choose(plan.Action);
+    }
+
+    /// <summary>Whether casting (or unlocking) any of these leaves too little mana for an instant or flash card it could cast now.</summary>
+    static bool TakesInstantsMana(GameState state, ChooseAction action, IEnumerable<LegalAction> deploys)
+    {
+        var mana = Heuristics.Restraint.ManaAvailable(state, action.Player);
+        var instants = action.Options.OfType<CastSpell>().Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Hand } && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")))
+            .Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(-1).Min();
+        return instants >= 0 && deploys.Any(x => mana - DeployCost(state, x) < instants);
+    }
+
+    static int DeployCost(GameState state, LegalAction action) =>
+        action is UnlockDoor door ? state.Object(door.Room) is { } room ? Game.LockedDoors(room).Where(x => x.Back == door.Back).Select(x => x.Face.ManaCost.ManaValue).FirstOrDefault() : 0
+        : action is CastSpell cast ? CastFace(state, cast)?.ManaCost.ManaValue ?? 0 : 0;
+
+    /// <summary>
+    /// The attacks to try. With <see cref="SearchOptions.Declare"/>, everything when the opponent has no creature at all: nothing
+    /// can block, and nothing of theirs is there to swing back (two 2/2s stayed home against an empty board, passing scored a
+    /// hair better).
+    /// </summary>
+    List<ImmutableHashSet<ObjectId>> AttackPlans(GameState state, PlayerId me)
+    {
+        var attacks = CombatPlans.Attacks(state, me, _options.Subsets);
+        return _options.Declare && attacks.Count > 1 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature)
+            && attacks.MaxBy(x => x.Count) is var all && !all.Any(x => state.Object(x) is { } o && Characteristics.AbilitiesOf(state, o).OfType<MTGRulesIR.Model.ActivatedAbility>().Any(a => a.Costs.Any(c => c is MTGRulesIR.Model.TapSelf)))
+            ? [all] : attacks;
     }
 
     /// <summary>
@@ -290,7 +384,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var pass = choose.Options.FindIndex(x => x is PassPriority);
         if (pass < 0)
             return plans;
-        if (state.ActivePlayer == me && state.Step == Step.BeginCombat && CombatPlans.Attacks(state, me) is { Count: > 1 } attacks)
+        if (state.ActivePlayer == me && state.Step == Step.BeginCombat && AttackPlans(state, me) is { Count: > 1 } attacks)
         {
             // Not an attack that taps the blockers needed against a lethal swing back, while another plan keeps them, unless
             // it could win now (Search sent both Baleful Strix at a Jace at 7 life against Griselbrand).
@@ -302,7 +396,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
         }
-        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me) is { Count: > 1 } blocks)
+        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks) is { Count: > 1 } blocks)
         {
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));
@@ -392,6 +486,17 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return best < 4 ? ranked : ranked.Where(x => x.Score >= best / 3).ToList();
     }
 
+    /// <summary>
+    /// Whether an instant or sorcery's fixed damage would only be dealt to creatures that survive it, with no blocks made that it
+    /// could decide. Only a spell that does nothing else (but gain life): one that also draws, stuns or keeps it from blocking may do.
+    /// </summary>
+    static bool NoKill(GameState state, ChooseTargets prompt, List<(TargetRef Target, double Score)> ranked) =>
+        prompt is { Min: > 0, Source: { } source } && state.Object(source) is { Card: var card } && (card.IsInstant || card.IsSorcery)
+        && state.Step != Step.DeclareBlockers && ranked.Count > 0
+        && Heuristics.TargetIntent.Of(state, prompt) is { Intent: Heuristics.Intent.Harm, Damage: > 0 and var damage }
+        && ranked.All(x => x.Target.Object is { } id && state.Object(id) is { } hit && Characteristics.Of(state, hit) is { IsCreature: true } traits && traits.Toughness - hit.Damage > damage)
+        && card.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().Select(x => x.Effect).All(x => (x is MTGRulesIR.Model.Sequence all ? all.Steps : [x]).All(e => e is MTGRulesIR.Model.DealDamage or MTGRulesIR.Model.GainLife));
+
     /// <summary>One candidate for each of the likeliest targets the probe found, or the action alone when it found no choice of target.</summary>
     List<Plan> WithTargets(int action, Probe probe)
     {
@@ -400,16 +505,22 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             return [];
         // Every target it must take would only hurt it (its own creature bounced for nothing, a pump for the opponent's): not a candidate.
         if (probe.Found is { Candidates.Count: > 0, Min: > 0, Prompt: "Choose a target" } must && Heuristics.TargetIntent.Of(probe.State, must).Intent != Heuristics.Intent.Unknown
-            && Heuristics.TargetIntent.Alone(probe.State, must) && HeuristicAgent.Rank(probe.State, must).All(x => x.Score < 0))
+            && (Heuristics.TargetIntent.Alone(probe.State, must)
+                // (An aura spell has only the one: Stay Hidden, Stay Silent went on its own creature, the opponent's warded.)
+                || _options.Careful && must.Source is { } aura && probe.State.Object(aura) is { Card.IsAura: true, Zone: not Zone.Battlefield })
+            && HeuristicAgent.Rank(probe.State, must).All(x => x.Score < 0))
             return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
-            return [new Plan(action)];
+            return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only)) ? [] : [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt);
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
             ranked = ranked.Where(x => x.Score >= 0).ToList();
         ranked = Killing(probe.State, prompt, ranked);
+        // Damage from a spell that kills none of them, outside a fight: not a candidate (2 damage at an attacking 3/3).
+        if (_options.Careful && NoKill(probe.State, prompt, ranked))
+            return [];
         ranked = FarBehind(probe.State, prompt, ranked);
         return ranked.Take(_options.TargetOptions).Select(first =>
         {
@@ -700,7 +811,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     public List<int> Candidates(GameState state, ImmutableList<LegalAction> options)
     {
         var holdTricks = _options.HoldTricks && state.Step != Step.DeclareBlockers && !Heuristics.Restraint.UnderThreat(state, state.Priority);
-        var holdInstants = _options.HoldInstants && state.StackIsEmpty && state.IsMainPhase && state.Priority == state.ActivePlayer;
+        var holdInstants = _options.HoldInstants && (_options.Careful ? state.Stack.All(x => x.Controller == state.Priority && x.Kind != StackKind.Spell) : state.StackIsEmpty) && state.IsMainPhase && state.Priority == state.ActivePlayer;
         var seen = new HashSet<string>();
         var distinct = new List<int>();
         // Playing a land on its own main phase is all but always right, and its worth shows only past the horizon, where
@@ -763,7 +874,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 || Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, options[i]) || Heuristics.Restraint.SpellWasted(state, state.Priority, options[i])
                 || Heuristics.Restraint.SpendsLifeSaver(state, state.Priority, options[i]) || Heuristics.Restraint.SpendsCombatAnswer(state, state.Priority, options[i]))
                 continue;
-            if (_options.SaveTricks && Heuristics.Restraint.SpendsTrick(state, state.Priority, options[i]))
+            if (_options.SaveTricks && !lethalMainPump.Contains(i) && Heuristics.Restraint.SpendsTrick(state, state.Priority, options[i], _options.Careful))
                 continue;
             // A card it would discard at cleanup is better cast: at its own end step with more cards than it may keep, passing isn't a candidate when a spell is.
             if (discarding && options[i] is PassPriority)
@@ -774,12 +885,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             // (Not a ritual: its mana is for the sorcery-speed spells only the main phase allows. Search held Dark Ritual with one
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
-            if (holdInstants && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
+            // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
+            // search divided by zero.)
+            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
                 continue;
             if (holdAnswers && options[i] is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card))
+                continue;
+            // A counterspell with another mode ("or manifest dread", Twist Reality): on its own turn with nothing to answer it's kept
+            // for the opponent's, whose end step still has the other mode.
+            if (_options.Careful && holdAnswers && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
+                continue;
+            // Equipment goes from one creature to another once a turn, and not after combat (Glimmerlight, moved seven times in a
+            // turn for the mana of the Murder in hand).
+            if (_options.EquipOnce && Heuristics.Restraint.MovesEquipment(state, state.Priority, options[i])
+                && (state.Step == Step.Main2 || _moved.Turn == state.Turn && _moved.Equipment.Contains(((ActivateAbility)options[i]).Source)))
                 continue;
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);

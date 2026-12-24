@@ -16,7 +16,8 @@ public static class CombatPlans
     const int MaxPlans = 8;
 
     /// <summary>Attack plans for <paramref name="me"/>: none, all, those safe from the blockers, the evasive ones, and every subset of up to three attackers.</summary>
-    public static List<ImmutableHashSet<ObjectId>> Attacks(GameState state, PlayerId me)
+    /// <param name="subsets">Off, as it was while each subset was read only after the loop had ended, every one of them empty.</param>
+    public static List<ImmutableHashSet<ObjectId>> Attacks(GameState state, PlayerId me, bool subsets = true)
     {
         var exalted = state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).HasKeyword("Exalted"));
         var attackers = state.Battlefield
@@ -75,9 +76,12 @@ public static class CombatPlans
             attackers.Where(x => Evasive(x) || x.Traits.Toughness > biggest).Select(x => x.Object.Id),
             attackers.Where(x => Evasive(x)).Select(x => x.Object.Id),
         ];
-        if (attackers.Count <= 3)
+        if (subsets && attackers.Count <= 3)
             for (var mask = 1; mask < 1 << attackers.Count; mask++)
-                plans.Add(attackers.Where((_, i) => (mask & (1 << i)) != 0).Select(x => x.Object.Id));
+            {
+                var chosen = mask;
+                plans.Add(attackers.Where((_, i) => (chosen & (1 << i)) != 0).Select(x => x.Object.Id));
+            }
         // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
         // and kill it, it attacks in every plan, the animation's mana not wasted.
         var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
@@ -156,17 +160,50 @@ public static class CombatPlans
     /// a block that kills each attacker it can; and, when the attack would otherwise be lethal, chump blocks on the
     /// biggest attackers with the least valuable creatures.
     /// </summary>
-    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me)
+    /// <param name="more">Also the good blocks one attacker at a time, and two blockers together on an attacker neither kills alone.</param>
+    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true)
     {
         if (NamedBlocks(state, me) is not { } named)
             return [];
-        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null));
+        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null).Concat(more ? MoreBlocks(state, me, named.Good) : []));
         // Self-preservation: where some blocks keep the player alive, blocks that let lethal damage through aren't tried;
         // where none do, the most blocks come first, so that when every plan loses alike the tie goes to blocking all it
         // can (a trick, a misjudged attacker or a lifelink blocker may yet save it).
         var life = state.Player(me).Life;
         var living = plans.Where(x => Through(state, me, x) < life).ToList();
         return living.Count > 0 ? living : plans.OrderByDescending(x => x.Count).ToList();
+    }
+
+    /// <summary>
+    /// The good blocks taken apart, each attacker's alone (blocking a 1/1 with a 4/4 is free, though blocking its companion too
+    /// isn't), and for the two biggest attackers no single blocker kills, the cheapest pair that together does and loses at most
+    /// one of the two, with the good blocks the others can still make (a 5/3 blocked by two 2/2s).
+    /// </summary>
+    static IEnumerable<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> MoreBlocks(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
+    {
+        var attackers = state.Battlefield.Where(x => x.Attacking && x.Controller != me)
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature)
+            .OrderByDescending(x => x.Traits.Power).ToList();
+        var blockers = state.Battlefield.Where(x => x.Controller == me && !x.Tapped)
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits)).ToList();
+        double Worth((GameObject Object, Characteristics Traits) x) => EvaluationTerms.CreatureValue(x.Object, x.Traits);
+        foreach (var attacker in attackers.Where(a => Game.FewestBlockers(state, a.Object) <= 2 && !a.Traits.HasKeyword("Indestructible") && !First(a.Traits)
+            && !blockers.Any(b => CanBlock(state, b, a) && Kills(state, b, a) && Survives(state, b, a))).Take(2))
+        {
+            var able = blockers.Where(b => CanBlock(state, b, attacker) && !Keywords.ProtectedFrom(state, attacker.Object, attacker.Traits, b.Object)).ToList();
+            var pairs = able.SelectMany((x, i) => able.Skip(i + 1).Select(y => (First: x, Second: y)))
+                .Where(p => (long)BlockDamage(p.First.Traits) + BlockDamage(p.Second.Traits) >= attacker.Traits.Toughness - attacker.Object.Damage
+                    && !attacker.Traits.HasKeyword("Deathtouch") && attacker.Traits.Power < p.First.Traits.Toughness - p.First.Object.Damage + p.Second.Traits.Toughness - p.Second.Object.Damage)
+                .OrderBy(p => Worth(p.First) + Worth(p.Second)).ToList();
+            if (pairs.Count == 0)
+                continue;
+            var pair = ImmutableList.Create((pairs[0].First.Object.Id, attacker.Object.Id), (pairs[0].Second.Object.Id, attacker.Object.Id));
+            yield return pair.AddRange(good.Where(g => g.Attacker != attacker.Object.Id && pair.All(p => p.Item1 != g.Blocker)));
+        }
+        var blocked = good.Select(x => x.Attacker).Distinct().ToList();
+        if (blocked.Count > 1)
+            foreach (var id in blocked.Take(3))
+                yield return good.Where(x => x.Attacker == id).ToImmutableList();
     }
 
     /// <summary>The combat damage the attackers would deal the player with these blocks: the unblocked ones' all, a blocked trampler's past its blocker's toughness.</summary>
