@@ -336,6 +336,9 @@ internal sealed class StateAnswers
     public (Effect Effect, Selector Objects, GameObject Source)[] Statics, PlainStatics;
     public (Effect Effect, GameObject Source)[] Active;
 
+    /// <summary>The abilities of permanents that say what may not be played, or as though it had flash (Game.RestrictionsOn).</summary>
+    public (GameObject Source, StaticAbility Ability)[] Restricting;
+
     sealed class SameObject : IEqualityComparer<(GameObject Object, bool WithStatics)>
     {
         public static readonly SameObject Instance = new();
