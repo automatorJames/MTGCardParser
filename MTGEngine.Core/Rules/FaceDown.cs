@@ -147,11 +147,24 @@ public sealed partial class Game
         if (obj is not { FaceDown: true } || CantBeTurnedFaceUp(obj))
             return;
         var keyword = FaceUpKeyword(obj.Card);
+        var paidX = 0;
         if (pay)
         {
-            if (FaceUpMana(obj) is not { } cost || !Pay(obj.Controller, cost, purpose: new ManaPayment.Purpose(Activating: obj, Special: ManaPayment.TurnFaceUp)))
+            if (FaceUpMana(obj) is not { } cost)
+                return;
+            // "Disguise {x}{3}{w}", "when this creature is turned face up, exile up to x other target creatures": x is chosen as the
+            // cost is paid, and kept as a spell's is.
+            if (cost.X > 0)
+            {
+                var most = ManaPayment.MaxX(State, obj.Controller, cost, new ManaPayment.Purpose(Activating: obj, Special: ManaPayment.TurnFaceUp));
+                paidX = most > 0 ? Math.Clamp(Decide(new ChooseNumber(obj.Controller, "Choose X", 0, most, obj.Id)).Number, 0, most) : 0;
+                cost = cost.WithX(paidX);
+            }
+            if (!Pay(obj.Controller, cost, purpose: new ManaPayment.Purpose(Activating: obj, Special: ManaPayment.TurnFaceUp)))
                 return;
         }
+        if (paidX != obj.XPaid && keyword is { Cost: PayMana { Symbols: { } symbols } } && ManaCost.Parse(string.Concat(symbols)).X > 0)
+            Emit(new ChoiceRecorded(id, GameObject.PaidX, paidX.ToString()));
         Emit(new TurnedFace(id, FaceDown: false));
         if (keyword is not null && CardDefinition.Normalize(keyword.Keyword) == "Megamorph")
             Emit(new CountersChanged(id, "+1/+1", 1));
