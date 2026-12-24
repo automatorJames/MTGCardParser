@@ -174,7 +174,7 @@ public Ir.IrNode Means => new Ir.Destroy(
   been wrong before.
 - Order by use: cards in the deck library first.
 
-**Measured (23 December 2026):** 210 cards drawn at random from all 31,932, each judged from its text before its record was read and then played: 11 were wrong, 5% (95% interval 3% to 9%), 7 of them (3%) in ordinary play. Every fault was in the engine, none in a record. So the hand-written lines the deck library plays are done (9% to 14% of those had been wrong), and the next rounds go through the words of the records and ask of each whether the engine acts on it (`RandomSampleTests1` and `2`, `EngineWordsTests1` and `2`). Draw a new sample afterwards to see whether the rate has fallen.
+**Measured (23 December 2026):** 210 cards drawn at random from all 31,932, each judged from its text before its record was read and then played: 11 were wrong, 5% (95% interval 3% to 9%), 7 of them (3%) in ordinary play. Every fault was in the engine, none in a record. So the hand-written lines the deck library plays are done (9% to 14% of those had been wrong), and the next rounds go through the words of the records and ask of each whether the engine acts on it (`RandomSampleTests1` and `2`, `EngineWordsTests1` and `2`). A second sample of 210, after about 40 general causes had been mended, had 10 wrong: no measurable fall (21 of 420 together, 5%; 13 in ordinary play, 3%). The faults are a long tail of small gaps, each shared by a handful of cards, so the whole pool is not swept further for its own sake: the sets and decks that are played come first, whole. Duskmourn is first (`DuskmournDecksTests`, `DuskmournSetTests1` and `2`).
 
 ## Phase 4: playtesting
 
