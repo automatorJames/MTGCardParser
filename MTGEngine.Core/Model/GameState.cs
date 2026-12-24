@@ -325,6 +325,28 @@ public sealed record PlayerState(
 }
 
 /// <summary>
+/// Answers about a state, kept for as long as the state is: states are immutable, so an answer holds. Several threads may ask at once
+/// (rollouts from the same position); two may then work the same thing out, and either's answer stands.
+/// </summary>
+internal sealed class StateAnswers(GameState of)
+{
+    public readonly GameState Of = of;
+
+    /// <summary>Objects' characteristics (<see cref="Characteristics.Of"/>), by the very object: a record's hash goes through all it holds, its card too.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<(GameObject Object, bool WithStatics), Characteristics> Traits = new(1, 31, SameObject.Instance);
+
+    public (Effect Effect, Selector Objects, GameObject Source)[] Statics, PlainStatics;
+    public (Effect Effect, GameObject Source)[] Active;
+
+    sealed class SameObject : IEqualityComparer<(GameObject Object, bool WithStatics)>
+    {
+        public static readonly SameObject Instance = new();
+        public bool Equals((GameObject Object, bool WithStatics) x, (GameObject Object, bool WithStatics) y) => ReferenceEquals(x.Object, y.Object) && x.WithStatics == y.WithStatics;
+        public int GetHashCode((GameObject Object, bool WithStatics) x) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Object) * 2 + (x.WithStatics ? 1 : 0);
+    }
+}
+
+/// <summary>
 /// The whole state of a game, immutable: every change is a <see cref="GameEvent"/> applied by <see cref="Reducer"/>,
 /// so the event log replays to the state and any state can be copied for lookahead by keeping a reference.
 /// </summary>
@@ -483,10 +505,55 @@ public sealed record GameState(
     public GameObject Object(ObjectId id) => Objects.TryGetValue(id, out var found) ? found : Outside is not null && Outside.TryGetValue(id, out var outside) ? outside : null;
 
     /// <summary>The permanents on the battlefield, leaving out those phased out (treated as though they don't exist).</summary>
-    public IEnumerable<GameObject> Battlefield => Objects.Values.Where(x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value);
+    public IEnumerable<GameObject> Battlefield => Lists.Battlefield;
 
     /// <summary>Emblems: objects in the command zone, whose abilities work from there.</summary>
-    public IEnumerable<GameObject> Emblems => Objects.Values.Where(x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value);
+    public IEnumerable<GameObject> Emblems => Lists.Emblems;
+
+    /// <summary>The permanents and emblems in order, worked out once for the same objects: they're asked for at every turn.</summary>
+    sealed class ObjectLists(ImmutableDictionary<ObjectId, GameObject> objects)
+    {
+        public readonly ImmutableDictionary<ObjectId, GameObject> Of = objects;
+        public readonly IReadOnlyList<GameObject> Battlefield = Array.AsReadOnly(objects.Values.Where(x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
+        public readonly IReadOnlyList<GameObject> Emblems = Array.AsReadOnly(objects.Values.Where(x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
+    }
+
+    /// <summary>Something kept with a state that is no part of it: two states alike but for it are equal.</summary>
+    struct Aside<T> : IEquatable<Aside<T>> where T : class
+    {
+        public T Value;
+        public readonly bool Equals(Aside<T> other) => true;
+        public override readonly bool Equals(object other) => other is Aside<T>;
+        public override readonly int GetHashCode() => 0;
+    }
+
+    // (A state made from this one with the same objects takes the lists along; one with others makes its own.)
+    Aside<ObjectLists> _lists;
+    ObjectLists Lists
+    {
+        get
+        {
+            var known = System.Threading.Volatile.Read(ref _lists.Value);
+            if (known is null || !ReferenceEquals(known.Of, Objects))
+                System.Threading.Volatile.Write(ref _lists.Value, known = new(Objects));
+            return known;
+        }
+    }
+
+    Aside<StateAnswers> _answers;
+
+    /// <summary>What has been worked out about this very state (<see cref="StateAnswers"/>).</summary>
+    internal StateAnswers Answers
+    {
+        get
+        {
+            // (A state made from this one takes the reference along, and makes its own at its first question.)
+            var known = System.Threading.Volatile.Read(ref _answers.Value);
+            if (known is null || !ReferenceEquals(known.Of, this))
+                System.Threading.Volatile.Write(ref _answers.Value, known = new(this));
+            return known;
+        }
+    }
 
     public IEnumerable<GameObject> InZone(Zone zone) => Objects.Values.Where(x => x.Zone == zone).OrderBy(x => x.Id.Value);
 
