@@ -11,8 +11,7 @@ public class DuskmantleGuildmageEffect : Glyph, ICardSpecific
         new Ir.Delayed(
             new Ir.ObjectEvent(
                 new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Card])),
-                ["IsPutIntoAGraveyardFromAnywhere"],
-                ZoneOwner: Player(Ir.PlayerKind.AnyOpponent)),
+                ["PutIntoAnOpponentsGraveyardFromAnywhere"]),
             new Ir.LoseLife(Player(Ir.PlayerKind.ThatPlayer), 1)),
         new Ir.ThisTurn());
 }

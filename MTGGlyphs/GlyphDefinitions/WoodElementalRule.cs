@@ -7,9 +7,11 @@ public class WoodElementalRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => [Nib.This, "'s power and toughness are each equal to the number of forests sacrificed as it entered"];
 
+    // The number the entering sacrifice recorded, as for what a creature devoured.
     public Ir.IrNode Means => new Ir.StaticAbility(
         new Ir.SetStats(
             ThisCard,
             "PowerAndToughness",
-            new Ir.CountOf(new Ir.ObjectSelector(Ir.Quantifier.Those, new([LandType.Forest], [ThisWayAction.Sacrificed])))));
+            new Ir.CountOf(
+                new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Permanent], With: [new Ir.Related(Ir.Relation.DevouredBy, ThisCard)])))));
 }

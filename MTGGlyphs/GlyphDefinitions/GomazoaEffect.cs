@@ -14,7 +14,7 @@ public class GomazoaEffect : Glyph, ICardSpecific
                     ThisCard,
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Each,
-                        new([CardType.Creature], With: [new Ir.InCombatWith(ThisCard, "Blocking")]))]),
+                        new([CardType.Creature], With: [new Ir.InCombatWith(ThisCard, "BlockedBy")]))]),
             new("Library", new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, new Ir.Reference(null, "their")), "Top")),
         new Ir.Shuffle(new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, new Ir.Reference(null, "those players"))));
 }

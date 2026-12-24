@@ -24,7 +24,8 @@ public class TormentOfHailfireLine : Glyph, ICardSpecific
                                             [CardType.Permanent],
                                             [Not(CardType.Land)],
                                             With: [new Ir.ChosenBy(Player(Ir.PlayerKind.ThatPlayer))])))),
-                            new Ir.ActionCost(new Ir.Discard(Player(Ir.PlayerKind.ThatPlayer), 1))]),
+                            // (The payer discards: "you", the player paying.)
+                            new Ir.ActionCost(new Ir.Discard(You, 1))]),
                     Player(Ir.PlayerKind.ThatPlayer))),
             new Ir.Variable("X")));
 }

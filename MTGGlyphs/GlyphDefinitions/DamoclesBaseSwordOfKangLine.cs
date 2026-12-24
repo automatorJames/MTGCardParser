@@ -13,7 +13,7 @@ public class DamoclesBaseSwordOfKangLine : Glyph, ICardSpecific
         new Ir.ChoiceOf(
             [
                 new Ir.Sacrifice(
-                    ThisCard,
+                    Player(Ir.PlayerKind.ThatPlayer),
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Any,
                         new(
@@ -21,6 +21,6 @@ public class DamoclesBaseSwordOfKangLine : Glyph, ICardSpecific
                             [Not(TokenWord.Token)],
                             With: [new Ir.ChosenBy(Player(Ir.PlayerKind.ThatPlayer))]),
                         Binding: "#2")),
-                Steps(new Ir.LoseLife(ThisCard, 2), new Ir.Draw(You, 2))],
+                Steps(new Ir.LoseLife(Player(Ir.PlayerKind.ThatPlayer), 2), new Ir.Draw(You, 2))],
             Chooser: new Ir.Reference(null, "that player")));
 }
