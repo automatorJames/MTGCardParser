@@ -120,6 +120,12 @@ internal class Program
                 Simulate.Run(args[1], int.TryParse(args.ElementAtOrDefault(2), out var simulated) ? simulated : 200, int.TryParse(args.ElementAtOrDefault(3), out var simulateSeed) ? simulateSeed : 1, args.ElementAtOrDefault(4));
                 break;
 
+            // noopcheck rules.jsonl [decks=dsk] [games=200] [seed=1] [maxturns=60] [parallel=8] [show=60]: games of any legal choice at random with the decks of decks/<format>;
+            // the actions that did nothing, the answers not kept, choices with nothing to choose, exceptions and games that don't end.
+            case "noopcheck":
+                NoopCheck.Run(args[1], args.Skip(2));
+                break;
+
             // copycheck rules.jsonl [games] [seed]: random games of the corpus's executable cards, each copied at some action choices and the copies replayed through three more turns; any copy that plays differently from its original.
             case "copycheck":
                 LookaheadCommands.CopyCheck(args[1], int.TryParse(args.ElementAtOrDefault(2), out var copyChecked) ? copyChecked : 100, int.TryParse(args.ElementAtOrDefault(3), out var copyCheckSeed) ? copyCheckSeed : 1);
