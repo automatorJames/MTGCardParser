@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using MTGEngine.Agents.Search;
 
 namespace ConsoleUtility;
 
@@ -204,7 +205,8 @@ static class ArenaWorkers
                 return null;
             record(result, machine);
             return result.Game;
-        }, Fill: settings.LastOrDefault(x => x.StartsWith("fill=")) is { } fill ? double.Parse(fill[5..], System.Globalization.CultureInfo.InvariantCulture) : 0.5), here, queue, stop);
+        }, Fill: settings.LastOrDefault(x => x.StartsWith("fill=")) is { } fill ? double.Parse(fill[5..], System.Globalization.CultureInfo.InvariantCulture) : 0.5,
+            Jobs: settings.LastOrDefault(x => x.StartsWith("record=")) is { } recorded ? recorded[7..] + ".jobs" : null), here, queue, stop);
     }
 
     /// <summary>
@@ -213,8 +215,9 @@ static class ArenaWorkers
     /// machine, and returns the game it finished, if it's a game's result. <paramref name="Agents"/> name any files the
     /// boxes need (an <c>eval=</c> file). A batch is <paramref name="Rounds"/> times the games a process plays at once: many where a game takes a tenth of a second, as starting the process takes longer.
     /// A worker plays <paramref name="Fill"/> times as many games at once as it has cores (threads, that is): half, where a game's rollouts keep about two busy; all, where a game is one thread's work.
+    /// <paramref name="Jobs"/> names the file its jobs are kept in (<see cref="JobLedger"/>), those an earlier run left ended first.
     /// </summary>
-    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine, int Rounds = 2, double Fill = 0.5);
+    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine, int Rounds = 2, double Fill = 0.5, string Jobs = null);
 
     public static async Task Run(string spec, string rulesPath, Work work, int here, GameQueue queue, CancellationToken stop)
     {
@@ -230,10 +233,45 @@ static class ArenaWorkers
         }));
         foreach (var box in boxes)
             Note(box.Machine, "listed", box is LocalBox ? "this machine" : "in keys.json");
+        var ledger = work.Jobs is null ? null : new JobLedger(work.Jobs);
+        await EndLeft(ledger, spec, bundle, work);
         // Two lanes a box, each playing half its games: while one waits on its batch's slowest game, the other keeps the cores busy.
-        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, box.Jobs).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, work.Rounds, stop)))));
+        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, box.Jobs).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, work.Rounds, box is RemoteBox ? ledger : null, stop)))));
+        // (Those it lost sight of, a worker not answering for a while.)
+        await EndLeft(ledger, spec, bundle, work);
         foreach (var box in boxes)
             (box as IDisposable)?.Dispose();
+    }
+
+    /// <summary>Ends the jobs the ledger has open, on whichever worker they are; one that doesn't answer keeps its own there for the next time.</summary>
+    static async Task EndLeft(JobLedger ledger, string spec, Lazy<(string Hash, string Zip)> bundle, Work work)
+    {
+        if (ledger is null || ledger.Open is not { Count: > 0 } left)
+            return;
+        // (Also on a machine this run doesn't use.)
+        var keys = Keys(Named(spec) is null ? spec : "1");
+        await Task.WhenAll(left.GroupBy(x => x.Machine).Select(async jobs =>
+        {
+            if (!keys.TryGetValue(jobs.Key, out var key))
+                return;
+            using var box = new RemoteBox(jobs.Key, key, bundle, work);
+            foreach (var (machine, job) in jobs)
+                try
+                {
+                    using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                    var running = await box.IsRunning(job, patience.Token);
+                    if (running && !await box.Stop(job))
+                        continue;
+                    ledger.Ended(machine, job);
+                    if (running)
+                        Note(machine, "ended", $"job {job}, left over from an earlier run, is ended.");
+                }
+                catch (Exception ex)
+                {
+                    Note(machine, "left", $"job {job} is left over and couldn't be asked about ({ex.Message}).");
+                    return;
+                }
+        }));
     }
 
     /// <summary>Jobs a box runs at once for an arena (a worker needs to take as many: MTGBotWorker's Jobs setting).</summary>
@@ -256,7 +294,8 @@ static class ArenaWorkers
         /// <summary>The job's state, and its output from character <paramref name="from"/> in whole lines.</summary>
         public abstract Task<(string State, string Output, long Next, string Error)> Poll(string job, long from, CancellationToken stop);
 
-        public abstract Task Stop(string job);
+        /// <summary>Ends a job; whether it's known to have ended.</summary>
+        public abstract Task<bool> Stop(string job);
     }
 
     /// <summary>A worker: the MTGBotWorker service on another machine, which plays a batch in its copy of the bundle.</summary>
@@ -338,10 +377,24 @@ static class ArenaWorkers
             return (state.GetProperty("state").GetString(), state.GetProperty("output").GetString(), state.GetProperty("next").GetInt64(), state.GetProperty("error").GetString());
         }
 
-        public override async Task Stop(string job)
+        public override async Task<bool> Stop(string job)
         {
-            try { using var _ = await _http.DeleteAsync($"api/jobs/{job}"); }
-            catch (Exception) { }
+            try
+            {
+                using var answer = await _http.DeleteAsync($"api/jobs/{job}");
+                return answer.IsSuccessStatusCode || answer.StatusCode == System.Net.HttpStatusCode.NotFound;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>Whether a job is being played; one the worker doesn't know (it was started again since) isn't.</summary>
+        public async Task<bool> IsRunning(string job, CancellationToken stop)
+        {
+            using var poll = await _http.GetAsync($"api/jobs/{job}", stop);
+            if (poll.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return false;
+            poll.EnsureSuccessStatusCode();
+            return (await poll.Content.ReadFromJsonAsync<JsonElement>(stop)).GetProperty("state").GetString() == "running";
         }
 
         public void Dispose()
@@ -428,20 +481,20 @@ static class ArenaWorkers
             return Task.FromResult((state, output, from + output.Length, error));
         }
 
-        public override Task Stop(string job)
+        public override Task<bool> Stop(string job)
         {
             Job running;
             lock (_jobs)
                 if (!_jobs.Remove(job, out running))
-                    return Task.CompletedTask;
+                    return Task.FromResult(true);
             try { running.Process.Kill(entireProcessTree: true); }
             catch (Exception) { }
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 
     /// <summary>A lane of a box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running. It plays its share of the box's games at once: half, with two lanes.</summary>
-    static async Task Play(Box box, GameQueue queue, Func<string, string, int?> onLine, int rounds, CancellationToken stop)
+    static async Task Play(Box box, GameQueue queue, Func<string, string, int?> onLine, int rounds, JobLedger ledger, CancellationToken stop)
     {
         var machine = box.Machine;
         var failures = 0;
@@ -473,7 +526,7 @@ static class ArenaWorkers
                 Note(machine, "again", $"playing {FormatGames(batch)} too, as they're taking a while elsewhere.");
             var done = new HashSet<int>();
             string job = null;
-            var overtaken = false;
+            var (overtaken, ended) = (false, false);
             try
             {
                 job = await box.Start(batch, parallel, stop);
@@ -483,6 +536,7 @@ static class ArenaWorkers
                     await Delay(TimeSpan.FromMinutes(1), queue, stop);
                     continue;
                 }
+                ledger?.Started(machine, job);
                 RunLog.Current?.Event("worker", new { machine, kind = "batch", text = $"job {job}: games {FormatGames(batch)}, {parallel} at once", job, games = batch, parallel, again });
                 long next = 0;
                 while (true)
@@ -504,12 +558,15 @@ static class ArenaWorkers
                     }
                     if (!running)
                     {
+                        ledger?.Ended(machine, job);
+                        // (A job may end by itself before all its games are played, to be followed by a fresh one: no failure if it played some.)
+                        ended = state == "done" && done.Count > 0;
                         if (done.Count < batch.Count)
-                            Note(machine, "failed", $"job {job} {state} with {batch.Count - done.Count} games unplayed: {error}");
+                            Note(machine, ended ? "short" : "failed", $"job {job} {state} with {batch.Count - done.Count} games unplayed{(ended ? "; they go to the next" : $": {error}")}");
                         break;
                     }
                 }
-                failures = overtaken || done.Count == batch.Count ? 0 : failures + 1;
+                failures = overtaken || ended || done.Count == batch.Count ? 0 : failures + 1;
                 RunLog.Current?.Event("worker", new { machine, kind = "batch-done", text = $"job {job}: {done.Count} of {batch.Count} played{(overtaken ? ", the rest finished elsewhere first" : "")}", job, played = done.ToList(), overtaken });
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
@@ -520,7 +577,8 @@ static class ArenaWorkers
             finally
             {
                 if ((stop.IsCancellationRequested || overtaken) && job is not null)
-                    await box.Stop(job);
+                    if (await box.Stop(job))
+                        ledger?.Ended(machine, job);
                 if (!stop.IsCancellationRequested)
                     queue.Release(batch);
             }

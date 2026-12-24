@@ -23,11 +23,14 @@ public static class DecisionRecord
     static readonly JsonSerializerOptions _json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>The line of a decision.</summary>
-    /// <param name="won">1 when the player won the game, 0 when they lost, 0.5 for a draw.</param>
+    /// <param name="won">1 when the player won the game, 0 when they lost, 0.5 for a draw; null when it was never played to its end.</param>
     /// <param name="kind">Where the options' means come from when not from a search ("study": plans played to the end).</param>
     /// <param name="words">For each option of a study, what was made of its playouts before their end: <c>leaf</c>, the hand-made evaluation's word after the next turn, and others by name.</param>
+    /// <param name="playouts">For each option, its playouts one by one, the same deal at the same place for every option.</param>
+    /// <param name="more">What else is to be said of the decision, by name.</param>
     /// <param name="carriedOn">"other" when the words on the plan carried out (<c>leaf0</c>, <c>value0</c>) are of another deal than the playouts'.</param>
-    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher, string kind = null, IReadOnlyList<IReadOnlyList<(string Name, double? Word)>> words = null, string carriedOn = null)
+    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double? won, int turns, string teacher, string kind = null, IReadOnlyList<IReadOnlyList<(string Name, double? Word)>> words = null, string carriedOn = null,
+        IReadOnlyList<IReadOnlyList<IReadOnlyDictionary<string, object>>> playouts = null, IReadOnlyDictionary<string, object> more = null)
     {
         var input = PolicyInput.Of(x.State, x.Player, x.Options.Select(o => o.Plan).ToList(), x.Actions);
         var line = new Dictionary<string, object>
@@ -44,6 +47,8 @@ public static class DecisionRecord
             };
             foreach (var (name, word) in words?[i] ?? [])
                 option[name] = Rounded(word);
+            if (playouts is not null)
+                option["playouts"] = playouts[i];
             return option;
         });
         foreach (var (key, value) in new Dictionary<string, object>
@@ -57,6 +62,8 @@ public static class DecisionRecord
             line["leaf0deal"] = carriedOn;
         if (x.Explored)
             line["explored"] = true;
+        foreach (var (key, value) in more ?? new Dictionary<string, object>())
+            line[key] = value;
         return JsonSerializer.Serialize(line, _json);
     }
 

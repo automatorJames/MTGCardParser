@@ -1187,7 +1187,7 @@ public static class Reducer
             case GameRestarted restarted:
                 return new GameState(state.Players.Select(p => new PlayerState(p.Id, p.Name, state.StartingLife, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty,
                         ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty)).ToImmutableArray(),
-                    ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, restarted.Starter, Step.Untap, restarted.Starter,
+                    ObjectMap.Empty, ImmutableList<StackItem>.Empty, 0, restarted.Starter, Step.Untap, restarted.Starter,
                     ImmutableList<TemporaryEffect>.Empty, state.NextObjectId, state.NextStackId, StartingLife: state.StartingLife, Clock: state.Clock);
 
             default:

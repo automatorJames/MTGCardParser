@@ -256,6 +256,158 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         Assert.True(dealt > 5 && apart > dealt * 0.8, $"{apart} of {dealt} dealt apart");
     }
 
+    // Decisions drawn by turns: at most one of a turn, any of it as likely as any other, and counted by one over the chance each was taken with, those taken stand for all.
+    [Theory]
+    [InlineData(0, 0.4), InlineData(0, 1), InlineData(0.3, 0)]
+    public void Decisions_drawn_stand_for_all(double share, double perTurn)
+    {
+        // Turn 3 has one decision, turn 4 five, turn 6 two (turn 5 none).
+        int[] turns = [3, 4, 4, 4, 4, 4, 6, 6];
+        const int games = 200_000;
+        var counted = new double[turns.Length];
+        var often = new int[turns.Length];
+        for (var game = 0; game < games; game++)
+        {
+            var took = new List<int>();
+            var draw = new DecisionDraw<int>(new Random(game), share, perTurn, (x, chance) =>
+            {
+                took.Add(x);
+                often[x]++;
+                counted[x] += 1 / chance;
+            });
+            for (var i = 0; i < turns.Length; i++)
+            {
+                var one = i;
+                draw.Meet(turns[i], () => one);
+            }
+            draw.TurnOver();
+            if (perTurn > 0)
+                Assert.Equal(took.Count, took.Select(x => turns[x]).Distinct().Count());
+        }
+        Assert.All(counted, x => Assert.InRange(x / games, 0.97, 1.03));
+        Assert.All(often.Zip(turns), x => Assert.InRange(x.First / (double)games, (perTurn > 0 ? perTurn / turns.Count(t => t == x.Second) : share) * 0.97, (perTurn > 0 ? perTurn / turns.Count(t => t == x.Second) : share) * 1.03));
+    }
+
+    // Decisions written one by one: a file cut off anywhere keeps the whole ones, none is written twice, and another run's file is refused.
+    [Fact]
+    public void Decisions_are_written_one_by_one_and_none_twice()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"decisions-{Guid.NewGuid():N}.jsonl.gz");
+        byte[] Line(int game, int d) => GameRecordFile.Pack($$"""{"v":1,"game":"5-{{game}}","d":{{d}},"teacher":"t","text":"é{{new string('x', 40)}}"}""" + "\n", packed: true);
+        try
+        {
+            var ends = new List<long> { 0 };
+            using (var file = new DecisionFile(path, 5, "t"))
+                // (As they are done, the games' mixed up.)
+                foreach (var (game, d) in new[] { (1, 0), (0, 1), (1, 1), (0, 0) })
+                {
+                    Assert.True(file.Add($"5-{game}", d, Line(game, d)));
+                    Assert.False(file.Add($"5-{game}", d, Line(game, d)));
+                    ends.Add(file.Bytes);
+                }
+            var whole = File.ReadAllBytes(path);
+            for (var cut = 0; cut <= whole.Length; cut++)
+            {
+                File.WriteAllBytes(path, whole[..cut]);
+                using (var file = new DecisionFile(path, 5, "t"))
+                {
+                    // (One whose text is whole and only the end of its packing cut off may be kept too.)
+                    Assert.InRange(file.Known, ends.Count(x => x > 0 && x <= cut), ends.Count(x => x > 0 && x <= cut + 16));
+                    foreach (var (game, d) in new[] { (1, 0), (0, 1), (1, 1), (0, 0) })
+                        file.Add($"5-{game}", d, Line(game, d));
+                }
+                using var again = new DecisionFile(path, 5, "t");
+                Assert.Equal(4, again.Known);
+            }
+            Assert.Throws<ArgumentException>(() => new DecisionFile(path, 6, "t"));
+            Assert.Throws<ArgumentException>(() => new DecisionFile(path, 5, "u"));
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".tmp");
+        }
+    }
+
+    // A decision's playouts can be played later, on a copy kept from when it was made, and come to what they do in a study at that moment, whatever the order.
+    [Fact]
+    public void A_playout_on_a_kept_copy_is_the_studys()
+    {
+        Deck[] decks = [Draft("b-g-delirium"), Draft("b-r-sacrifice")];
+        var checkedOnes = 0;
+        Game kept = null;
+        ChooseAction asked = null;
+        var search = new SearchAgent(new HeuristicAgent(3), new SearchOptions(Seed: 3, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s)));
+        IReadOnlyList<IReadOnlyList<SearchAgent.StudiedPlayout>> then = null;
+        List<Plan> plans = null;
+        var watcher = new Asking(new HeuristicAgent(3), (game, choose) =>
+        {
+            if (kept is not null || game.State.Turn < 5 || !game.CanCopy || !SearchAgent.KeyStop(game.State, choose.Player) || search.Plans(game, choose) is not { Count: > 1 } found)
+                return;
+            (plans, asked) = (found, choose);
+            then = search.Study(game, choose.Player, choose.Options, plans, 2, 7, horizon: 2, whole: false);
+            kept = game.Copy([new HeuristicAgent(1), new HeuristicAgent(2)]);
+        });
+        Game.Start(decks, [watcher, new HeuristicAgent(4)], 11, mulligans: true).Run(maxTurns: 30);
+        Assert.NotNull(kept);
+        for (var plan = plans.Count - 1; plan >= 0; plan--)
+            for (var deal = 1; deal >= 0; deal--)
+            {
+                var now = search.PlayOn(kept, asked.Player, plans[plan], 7, deal, 2, whole: false);
+                var was = then[plan][deal];
+                Assert.Equal((was.Won, was.Turns, was.Leaf), (now.Won, now.Turns, now.Leaf));
+                Assert.Equal(was.At[2]?.NextObjectId, now.At[2]?.NextObjectId);
+                checkedOnes++;
+            }
+        Assert.True(checkedOnes >= 4);
+        // One that takes too long is given up, and says so by having no word.
+        Assert.Null(search.PlayOn(kept, asked.Player, plans[0], 7, 0, 2, whole: false, most: TimeSpan.Zero).Leaf);
+    }
+
+    sealed class Asking(IDecisionMaker inner, Action<Game, ChooseAction> then) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction { Paying: null } choose)
+                then(game, choose);
+            return inner.Decide(game.State, decision);
+        }
+    }
+
+    // A run stopped from outside leaves its jobs on the workers in the file beside its record, wherever in a line it was cut off; the next one
+    // finds those that hadn't ended, and with the last of them ended the file is gone.
+    [Fact]
+    public void A_runs_jobs_are_known_to_the_next_run()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"recording-{Guid.NewGuid():N}.jobs");
+        try
+        {
+            var ledger = new JobLedger(path);
+            Assert.Empty(ledger.Open);
+            Assert.False(File.Exists(path));
+            ledger.Started("ONE", "a1");
+            ledger.Started("TWO", "b1");
+            ledger.Ended("ONE", "a1");
+            ledger.Started("ONE", "a2");
+            // (Not its own: nothing happens.)
+            ledger.Ended("TWO", "a2");
+            Assert.Equal([("TWO", "b1"), ("ONE", "a2")], new JobLedger(path).Open);
+            File.AppendAllText(path, "\n- TW");
+            var next = new JobLedger(path);
+            Assert.Equal([("TWO", "b1"), ("ONE", "a2")], next.Open);
+            next.Ended("TWO", "b1");
+            Assert.Equal([("ONE", "a2")], new JobLedger(path).Open);
+            next.Ended("ONE", "a2");
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // A run killed anywhere in its writing: whatever the file ends on, the games before are kept, the one cut off is played again, and the
     // file is then as if nothing had happened.
     [Theory]

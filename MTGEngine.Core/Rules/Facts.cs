@@ -37,6 +37,26 @@ sealed class CardFacts
     /// <summary>The color it asks about having been spent to cast it, and how much of it.</summary>
     public readonly (Color? Color, int Amount) SpentWanted;
 
+    /// <summary>What casting it asks to be paid by waterbending (ManaPayment.WaterbendIn).</summary>
+    public readonly int Waterbent;
+
+    /// <summary>It changes what permanents tapped for mana produce; it adds to it when they are tapped.</summary>
+    public readonly bool ChangesMana, AddsMana;
+
+    /// <summary>It has triggered abilities that work in exile, suspended or not.</summary>
+    public readonly bool TriggersInExile;
+
+    /// <summary>The costs of a card's keywords by their names, the first where it has one twice.</summary>
+    public static IReadOnlyDictionary<string, Cost> KeywordCosts(CardDefinition card) => _keywordCosts.GetValue(card, x =>
+    {
+        Dictionary<string, Cost> costs = null;
+        foreach (var keyword in x.Abilities.OfType<KeywordLine>().SelectMany(line => line.Keywords))
+            (costs ??= []).TryAdd(CardDefinition.Normalize(keyword.Keyword), keyword.Cost);
+        return costs ?? _noCosts;
+    });
+    static readonly Dictionary<string, Cost> _noCosts = [];
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, Dictionary<string, Cost>> _keywordCosts = new();
+
     CardFacts(CardDefinition card)
     {
         var statics = card.Abilities.OfType<StaticAbility>().ToList();
@@ -49,26 +69,62 @@ sealed class CardFacts
         TakesNoMana = statics.Any(x => x.Effect is NoManaToCast);
         OnlyFrom = statics.Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector;
         SpentWanted = ManaPayment.SpentWanted(card);
+        Waterbent = ManaPayment.WaterbentBy(card);
+        TriggersInExile = Triggers.HasSuspendedTriggers(card) || card.Abilities.OfType<TriggeredAbility>().Any(Triggers.WorksFromExile);
+        ChangesMana = statics.Any(x => x.Effect is ManaProductionChange);
+        AddsMana = card.Abilities.OfType<TriggeredAbility>().Any(ManaPayment.IsManaTrigger);
     }
 }
 
-/// <summary>What there is among an object's abilities, asked at every event and every priority; worked out once for the same characteristics.</summary>
-sealed class AbilityFacts(ImmutableList<Ability> abilities)
+/// <summary>What there is among an object's abilities, asked at every event and every priority; worked out once for the same characteristics, from what each ability is.</summary>
+sealed class AbilityFacts
 {
-    public readonly ImmutableList<Ability> Of = abilities;
+    [Flags]
+    enum Kind { None = 0, Triggers = 1, Activates = 2, OffersCosts = 4, CastsFree = 8, ReducesByTargets = 16, SpendsSnow = 32, Sculpts = 64, Restricts = 128 }
 
-    public readonly bool Triggers = abilities.Any(x => x is TriggeredAbility);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, System.Runtime.CompilerServices.StrongBox<Kind>> _kinds = new();
 
-    public readonly bool Activates = abilities.Any(x => x is ActivatedAbility or LoyaltyAbility);
+    static Kind Of(Ability ability)
+    {
+        var said = ability as StaticAbility;
+        return (ability is TriggeredAbility ? Kind.Triggers : 0) | (ability is ActivatedAbility or LoyaltyAbility ? Kind.Activates : 0)
+            | (ability is AlternativeCost || said is { Effect: LetVariable { Effect: AlternativeCostOffer } } ? Kind.OffersCosts : 0)
+            | (Game.FreeCastPermission(ability) is not null ? Kind.CastsFree : 0)
+            | (said is not null && Game.ReducesByTargets(said) ? Kind.ReducesByTargets : 0)
+            | (said is { Effect: SpendManaAsThough { Spent: "Snow" } } ? Kind.SpendsSnow : 0)
+            | (said is { Effect: SpaceSculptor } ? Kind.Sculpts : 0)
+            | (said is { Effect: CastAsThoughFlash { Extra: null } or Optional { Effect: CastAsThoughFlash { Extra: null } } or CantPlay } ? Kind.Restricts : 0);
+    }
 
-    /// <summary>It may offer a cost for spells other than its own, or their casting for none (Game.GrantsAlternative, Game.FreeCastPermission).</summary>
-    public readonly bool OffersCosts = abilities.Any(x => x is AlternativeCost or StaticAbility { Effect: LetVariable { Effect: AlternativeCostOffer } }), CastsFree = abilities.Any(x => Game.FreeCastPermission(x) is not null);
+    readonly Kind _all;
+
+    public readonly ImmutableList<Ability> Abilities;
+
+    public AbilityFacts(ImmutableList<Ability> abilities)
+    {
+        Abilities = abilities;
+        foreach (var ability in abilities)
+            _all |= _kinds.GetValue(ability, x => new(Of(x))).Value;
+    }
+
+    public bool Triggers => (_all & Kind.Triggers) != 0;
+
+    public bool Activates => (_all & Kind.Activates) != 0;
+
+    /// <summary>It may offer a cost for spells other than its own (Game.GrantsAlternative).</summary>
+    public bool OffersCosts => (_all & Kind.OffersCosts) != 0;
+
+    /// <summary>It lets others be cast without paying (Game.FreeCastPermission).</summary>
+    public bool CastsFree => (_all & Kind.CastsFree) != 0;
 
     /// <summary>It makes spells cost less for what they target (Game.ReducedByTargets).</summary>
-    public readonly bool ReducesByTargets = abilities.OfType<StaticAbility>().Any(Game.ReducesByTargets);
+    public bool ReducesByTargets => (_all & Kind.ReducesByTargets) != 0;
 
     /// <summary>It lets snow mana be spent as another kind (ManaPayment.SnowAsAnyColor).</summary>
-    public readonly bool SpendsSnow = abilities.Any(x => x is StaticAbility { Effect: SpendManaAsThough { Spent: "Snow" } });
+    public bool SpendsSnow => (_all & Kind.SpendsSnow) != 0;
 
-    public readonly bool Sculpts = abilities.Any(x => x is StaticAbility { Effect: SpaceSculptor });
+    public bool Sculpts => (_all & Kind.Sculpts) != 0;
+
+    /// <summary>It says what may not be played, or as though it had flash (Characteristics.Restricting).</summary>
+    public bool Restricts => (_all & Kind.Restricts) != 0;
 }

@@ -206,7 +206,7 @@ public sealed partial class Game
         var players = decks.Select((deck, i) => new PlayerState(new PlayerId(i), deck.PlayerName, startingLife,
             ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty)).ToImmutableArray();
 
-        var state = new GameState(players, ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, new PlayerId(0), Step.Cleanup, new PlayerId(0),
+        var state = new GameState(players, ObjectMap.Empty, ImmutableList<StackItem>.Empty, 0, new PlayerId(0), Step.Cleanup, new PlayerId(0),
             ImmutableList<TemporaryEffect>.Empty, 1, 1, StartingLife: startingLife);
         var game = new Game(state, agents.ToArray(), seed);
 
@@ -3063,7 +3063,7 @@ public sealed partial class Game
 
     /// <summary>The cost a keyword of <paramref name="card"/> names ("madness {1}{r}"), if it has that keyword.</summary>
     public static Cost KeywordCost(CardDefinition card, string keyword) =>
-        card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == keyword)?.Cost;
+        CardFacts.KeywordCosts(card).GetValueOrDefault(keyword);
 
     static bool IsEnergy(string symbol) => symbol.Equals("{e}", StringComparison.OrdinalIgnoreCase);
 

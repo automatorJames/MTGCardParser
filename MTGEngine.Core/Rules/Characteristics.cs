@@ -37,7 +37,7 @@ public sealed record Characteristics(
 
     // (Taken along by a copy with other abilities, which makes its own.)
     GameState.Aside<AbilityFacts> _facts;
-    internal AbilityFacts Facts => _facts.Value is { } known && ReferenceEquals(known.Of, Abilities) ? known : _facts.Value = new(Abilities);
+    internal AbilityFacts Facts => _facts.Value is { } known && ReferenceEquals(known.Abilities, Abilities) ? known : _facts.Value = new(Abilities);
 
     static readonly string[] _numberWords = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 
@@ -235,6 +235,7 @@ public sealed record Characteristics(
         return computed;
     }
 
+    static CardDefinition FaceDownAs(GameObject obj) => obj.Chosen(Game.Cloaked) is not null ? _cloaked.GetValue(obj.Card, Game.CloakedCard) : _faceDown.GetValue(obj.Card, Game.FaceDownCard);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _faceDown = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _cloaked = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _prototyped = new();
@@ -266,7 +267,7 @@ public sealed record Characteristics(
     static bool Alone(GameState state, GameObject obj, bool withStatics, CardFacts card)
     {
         var there = obj.Zone == Zone.Battlefield;
-        if (obj.FaceDown || obj.CastWith is { Count: > 0 } || !obj.CounterMap.IsEmpty || card.Leveled || obj.BothHalves || there && (Game.IsRoom(obj) || Game.RingLevel(state, obj) > 0))
+        if (obj.FaceDown && obj.Zone is not (Zone.Battlefield or Zone.Stack) || CastAsAnother(obj.CastWith) || !obj.CounterMap.IsEmpty || card.Leveled || obj.BothHalves || there && (Game.IsRoom(obj) || Game.RingLevel(state, obj) > 0))
             return false;
         foreach (var held in state.Temporary)
             if (held.Target == obj.Id)
@@ -275,17 +276,53 @@ public sealed record Characteristics(
             return !(_judgingCondition > 0 && !_readingPlain && there && PlainStatics(state).Count > 0);
         if (!there && card.DefinesItself)
             return false;
-        var statics = StaticEffects(state);
-        for (var i = 0; i < statics.Count; i++)
-            // (Those that read types or sizes as they end up reach it by what they become, below.)
-            if (there && (ReadsTypes(statics[i].Objects) || statics[i].Effect is CombatRestriction && SizeBounds(statics[i].Objects).Count > 0) || Applies(state, statics[i].Objects, statics[i].Source, obj))
+        var reaching = Reaching(state);
+        // (Those that read types or sizes as they end up reach it by what they become, below.)
+        if (there && reaching.AsTheyEndUp)
+            return false;
+        foreach (var (_, objects, source) in WhereItReallyIs ? reaching.All : there ? reaching.Here : reaching.Elsewhere)
+            if (objects is Self ? source.Id == obj.Id && there : Applies(state, objects, source, obj))
                 return false;
         return there || obj.Zone is not (Zone.Hand or Zone.Graveyard) || !Game.GrantedInZone(state, obj).Any();
     }
 
+    /// <summary>The statics of a state by what they can reach: worked out once, as they are held against every object.</summary>
+    internal sealed class Reach
+    {
+        /// <summary>On the battlefield, and anywhere else; one names either (<see cref="ReachesElsewhere"/>), but for a union of both.</summary>
+        public (Effect Effect, Selector Objects, GameObject Source)[] All, Here, Elsewhere;
+
+        /// <summary>One reads types or sizes as the others leave them.</summary>
+        public bool AsTheyEndUp;
+    }
+
+    static Reach Reaching(GameState state)
+    {
+        if (state.Answers.Reaching is { } known)
+            return known;
+        var statics = StaticEffects(state).ToArray();
+        return state.Answers.Reaching = new()
+        {
+            All = statics,
+            Here = Array.FindAll(statics, x => !ReachesElsewhere(x.Objects)),
+            Elsewhere = Array.FindAll(statics, x => NamesElsewhere(x.Objects)),
+            AsTheyEndUp = Array.Exists(statics, x => ReadsTypes(x.Objects) || x.Effect is CombatRestriction && SizeBounds(x.Objects).Count > 0),
+        };
+    }
+
+    /// <summary>Whether <see cref="AppliesElsewhere"/> can be true of any object.</summary>
+    static bool NamesElsewhere(Selector objects) =>
+        objects is Union union ? union.Members.Any(NamesElsewhere) : objects is ObjectSelector selector && (InZone(selector) is not null || ReachesElsewhere(selector));
+
+    /// <summary>Whether something was cast in a way that says what it is (<see cref="Work"/>), and not only from where or when.</summary>
+    static bool CastAsAnother(ImmutableHashSet<string> how) =>
+        // (Asked each time, not kept: nearly every spell has a set of its own, and to keep something with each costs more than to look.)
+        how is { Count: > 0 } && (how.Contains("Prototyped") || how.Contains("Impending") || how.Contains("Suspended") || how.Contains("Dashed") || how.Contains("Blitz") || how.Contains("Bestowed"));
+
     static Characteristics Compute(GameState state, GameObject obj, bool withStatics)
     {
-        var card = CardFacts.Of(obj.Card);
+        // (What a face-down one is, its card there says: that of a 2/2 without a name.)
+        var card = CardFacts.Of(obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack ? FaceDownAs(obj) : obj.Card);
         if (!Alone(state, obj, withStatics, card))
             return Work(state, obj, withStatics);
 #if VERIFY_QUIET
@@ -302,7 +339,7 @@ public sealed record Characteristics(
     {
         // A face-down spell or permanent is a nameless, colorless 2/2 creature with no abilities.
         if (obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
-            obj = obj with { Card = obj.Chosen(Game.Cloaked) is not null ? _cloaked.GetValue(obj.Card, Game.CloakedCard) : _faceDown.GetValue(obj.Card, Game.FaceDownCard) };
+            obj = obj with { Card = FaceDownAs(obj) };
         // Cast for its prototype cost, it has the prototype's mana cost, color, power and toughness.
         else if (obj.WasCastWith("Prototyped") && obj.Zone is Zone.Battlefield or Zone.Stack)
             obj = obj with { Card = _prototyped.GetValue(obj.Card, Prototyped) };
@@ -1014,7 +1051,7 @@ public sealed record Characteristics(
         var kept = _judgingCondition == 0 && Filters.Comparing == 0 && !WhereItReallyIs;
         if (kept && state.Answers.Restricting is { } known)
             return known;
-        var found = state.Battlefield.SelectMany(source => AbilitiesOf(state, source).OfType<StaticAbility>()
+        var found = state.Battlefield.Where(x => Of(state, x).Facts.Restricts).SelectMany(source => AbilitiesOf(state, source).OfType<StaticAbility>()
             .Where(x => x.Effect is CastAsThoughFlash { Extra: null } or Optional { Effect: CastAsThoughFlash { Extra: null } } or CantPlay).Select(x => (source, x))).ToArray();
         if (kept)
             state.Answers.Restricting = found;

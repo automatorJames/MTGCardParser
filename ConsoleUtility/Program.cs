@@ -141,6 +141,11 @@ internal class Program
                 PlayoutCommands.Run(args[1], args.Skip(2));
                 break;
 
+            // strongplay rules.jsonl record=FILE.jsonl.gz leaf=C80.json judge=P96.json [ends=FILE endshare=0.1] [share=0.04] [deals=8] [cap=300] [workers=1]: the service bot's games, with every plan of a few decisions played on by search bots on both sides, recorded for training.
+            case "strongplay":
+                StrongCommands.Run(args[1], args.Skip(2));
+                break;
+
             // evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [out=weights.json]: how well the board evaluation predicts the winners of corpus games, against simpler evaluators, each term left out, and weights fitted to half the games; out saves weights fitted to all of them.
             case "evalcheck":
                 EvaluationCommands.Check(args[1], args.Skip(2));

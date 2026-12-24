@@ -335,6 +335,17 @@ internal sealed class StateAnswers
 
     public (Effect Effect, Selector Objects, GameObject Source)[] Statics, PlainStatics;
     public (Effect Effect, GameObject Source)[] Active;
+    public Characteristics.Reach Reaching;
+
+    /// <summary>Whether an active static gives cards somewhere other than the battlefield keywords (Game.GrantedInZone); worked out when first asked.</summary>
+    // (In one word, not a bool?: another thread may read it as it is written.)
+    public bool GrantsInZones(GameState state)
+    {
+        if (_grantsInZones == 0)
+            _grantsInZones = Characteristics.ActiveStatics(state).Any(x => x.Effect is Pump { Keywords.Count: > 0, Objects: ObjectSelector { Filter.Zone: not null } }) ? 1 : -1;
+        return _grantsInZones > 0;
+    }
+    int _grantsInZones;
 
     /// <summary>The abilities of permanents that say what may not be played, or as though it had flash (Game.RestrictionsOn).</summary>
     public (GameObject Source, StaticAbility Ability)[] Restricting;
@@ -386,7 +397,7 @@ internal sealed class StateAnswers
 /// </summary>
 public sealed record GameState(
     ImmutableArray<PlayerState> Players,
-    ImmutableDictionary<ObjectId, GameObject> Objects,
+    ObjectMap Objects,
     ImmutableList<StackItem> Stack,
     int Turn,
     PlayerId ActivePlayer,
@@ -545,17 +556,16 @@ public sealed record GameState(
     public IEnumerable<GameObject> Emblems => Lists.Emblems;
 
     /// <summary>The permanents and emblems in order, worked out once for the same objects: they're asked for at every turn.</summary>
-    sealed class ObjectLists(ImmutableDictionary<ObjectId, GameObject> objects)
+    sealed class ObjectLists(ObjectMap objects)
     {
-        public readonly ImmutableDictionary<ObjectId, GameObject> Of = objects;
-        public readonly GameObject[] All = [.. objects.Values];
+        public readonly ObjectMap Of = objects;
         IReadOnlyList<GameObject> _battlefield, _emblems;
-        public IReadOnlyList<GameObject> Battlefield => _battlefield ??= Array.AsReadOnly(Array.FindAll(All, x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
-        public IReadOnlyList<GameObject> Emblems => _emblems ??= Array.AsReadOnly(Array.FindAll(All, x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
+        public IReadOnlyList<GameObject> Battlefield => _battlefield ??= Array.AsReadOnly(Array.FindAll(Of.All, x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
+        public IReadOnlyList<GameObject> Emblems => _emblems ??= Array.AsReadOnly(Array.FindAll(Of.All, x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
     }
 
-    /// <summary>Every object, in the order <see cref="Objects"/> gives them, which takes many times as long to go through.</summary>
-    public IReadOnlyList<GameObject> All => Lists.All;
+    /// <summary>Every object, in the order of their ids.</summary>
+    public IReadOnlyList<GameObject> All => Objects.Values;
 
     /// <summary>Something kept with a state that is no part of it: two states alike but for it are equal.</summary>
     internal struct Aside<T> : IEquatable<Aside<T>> where T : class
