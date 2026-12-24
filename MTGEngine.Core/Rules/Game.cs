@@ -1708,8 +1708,9 @@ public sealed partial class Game
                     continue;
                 if (Withheld(zoned.Ability.Effect, obj, player))
                     continue;
-                // Ninjutsu: once blockers are declared, on your own turn.
-                if (zoned.Ability.Effect is NinjutsuEnter && (state.Step != Step.DeclareBlockers || state.ActivePlayer != player))
+                // Ninjutsu: once blockers are declared, on your own turn, and still after the damage: an attacker stays unblocked
+                // until combat ends (702.49b).
+                if (zoned.Ability.Effect is NinjutsuEnter && (state.Step is not (Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat) || state.ActivePlayer != player))
                     continue;
                 if (!CanPayCosts(obj, zoned.Ability.Costs, player, zoned.Ability.Effect) || !TargetsAvailable(TargetSlots.Of([zoned.Ability.Effect]).ToList(), player, obj.Id))
                     continue;
