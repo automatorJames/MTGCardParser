@@ -1661,11 +1661,12 @@ public sealed class HandWrittenLinesTests10
     {
         var game = Start(new Do(says: "vigilance"));
         var it = Put(game, "Denry Klin, Editor in Chief"); Count(game, it, "+1/+1", 2);
-        Assert.Equal((1, 2), (Counters(game, it, "vigilance"), Counters(game, it)));
+        // (A nontoken creature, not "another": he sees himself enter, and what he had by then is doubled.)
+        Assert.Equal((2, 4), (Counters(game, it, "vigilance"), Counters(game, it)));
         var bear = Put(game, Bear, P0); game.CheckStateAndTriggers();
         if (gone) game.MoveToZone(it, Zone.Graveyard);
         Settle(game);
-        Assert.Equal((1, 2), (Counters(game, bear, "vigilance"), Counters(game, bear)));
+        Assert.Equal((2, 4), (Counters(game, bear, "vigilance"), Counters(game, bear)));
         Cast(game, "Raise the Alarm");
         Assert.All(Tokens(game), x => Assert.Null(x.Counters));
     }
