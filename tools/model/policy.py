@@ -1,8 +1,11 @@
 """policy.py OUT.pt [pretrain=POSITIONS_FOLDER] [data=GAMES_FOLDER[,more]] [from=MODEL.pt] [width=128] [layers=3] [across=1] [epochs=4] [prepochs=3] [batch=1024]
-          [rate=5e-4] [prerate=1e-3] [loss=both|soft|diff] [heat=0.05] [noise=0.35] [seed=1] [deals=N] [value=1] [policy=1]
+          [rate=5e-4] [prerate=1e-3] [loss=both|soft|diff] [heat=0.05] [noise=0.045] [spread=0.067] [rehearse=POSITIONS_FOLDER] [seed=1] [deals=N] [value=1] [policy=1]
 The learned player (policynet.py) from folders made by decisions.py: first who wins from the positions of many quick games, then who wins and
 which option is better from recorded searches. A tenth of the games stops the training, another tenth is the test; beside the model stand the
 fallback's choice, the two decks alone and the summary numbers. All numbers with 95% intervals over deals.
+noise and spread: how far one rollout is off, and how far options truly differ (measured on the studied decisions: a rollout judged after the
+next turn 0.045 and 0.067, one played to the end 0.273 and 0.082). rehearse: the quick games' positions go on being learned from beside the
+recorded games, of which there are too few for who wins to be learned from them alone.
 deals=N learns from so many deals only (the test stays the same), to see what more games are worth; value= and policy= weigh the two losses."""
 import math
 import os
@@ -25,13 +28,12 @@ def folds(data):
     return (data.head[:, 0].long() * 2654435761 % 2**32) % 10
 
 
-def targets(value, owner, count, noise):
-    """What the search's means say of the options' differences, shrunk for the luck in few rollouts, and what each option's word weighs.
-    noise: the luck of one rollout as a share of how far options truly differ is noise / 0.05; a mean of n rollouts is off by noise / sqrt(n)."""
+def targets(value, owner, count, noise, spread):
+    """What the means say of the options' differences, shrunk for the luck in few rollouts, and what each option's word weighs (1: no luck in it)."""
     mean, n = value[:, 0].nan_to_num(0.5), value[:, 1]
     known = (~value[:, 0].isnan()) & (n > 0)
-    trust = known / (0.05**2 + noise**2 / n.clamp(min=1))  # the precision of an option's mean about its decision's
-    return centered(mean, owner, count, trust) * 0.05**2 * trust, trust * 0.05**2, known
+    trust = known / (1 + noise**2 / spread**2 / n.clamp(min=1))
+    return centered(mean, owner, count, trust) * trust, trust, known
 
 
 def losses(net, b, opts):
@@ -41,11 +43,11 @@ def losses(net, b, opts):
         return out, 0.0
     count = len(b["won"])
     worth, owner = worth.float(), b["owner"]
-    aim, trust, known = targets(b["value"], owner, count, float(opts.get("noise", 0.35)))
+    aim, trust, known = targets(b["value"], owner, count, float(opts.get("noise", 0.045)), float(opts.get("spread", 0.067)))
     kind, policy = opts.get("loss", "both"), 0
     if kind in ("both", "diff"):
         # Differences within a decision, in points of win chance: 4 is the slope that turns log-odds near even into chances.
-        gap = centered(worth, owner, count, trust) / 4 - centered(aim, owner, count, trust)
+        gap = centered(worth, owner, count, trust) / 4 - aim
         policy = policy + 100 * (gap**2 * trust).sum() / count
     if kind in ("both", "soft"):
         heat = float(opts.get("heat", 0.05))
@@ -95,7 +97,7 @@ def report_value(name, wins, won, games):
     print(f"{name:<34}{'%.4f (%.4f - %.4f)' % band(loss, games):>28}{'%.1f%% (%.1f - %.1f)' % tuple(100 * x for x in band(right.astype(float), games)):>26}", flush=True)
 
 
-def report_policy(name, score, value, owner, games):
+def report_policy(name, score, value, owner, games, note=""):
     """What the choice by `score` keeps of the search's own means: points of win chance over an option picked at random; ties share."""
     mean, n = value[:, 0], value[:, 1]
     count = len(games)
@@ -106,10 +108,10 @@ def report_policy(name, score, value, owner, games):
     m = np.nan_to_num(mean)
     total = lambda w: np.bincount(owner, w, count)
     gain = total(best * m) / np.maximum(1, total(best)) - total(m * ~np.isnan(mean)) / np.maximum(1, total(~np.isnan(mean)))
-    print(f"{name:<34}{'%.2f (%.2f - %.2f)' % tuple(100 * x for x in band(gain, games)):>28}", flush=True)
+    print(f"{name:<34}{'%.2f (%.2f - %.2f)' % tuple(100 * x for x in band(gain, games)):>28}{note}", flush=True)
 
 
-def fit(net, data, train, stop, epochs, rate, batch, opts, what):
+def fit(net, data, train, stop, epochs, rate, batch, opts, what, again=None):
     began = time.time()
     opt = torch.optim.AdamW(net.parameters(), lr=rate, weight_decay=float(opts.get("decay", 0.02)))
     steps = max(1, epochs * math.ceil(len(train) / batch))
@@ -124,6 +126,12 @@ def fit(net, data, train, stop, epochs, rate, batch, opts, what):
                 v, p = losses(net, b, opts)
             opt.zero_grad(set_to_none=True)
             (float(opts.get("value", 1)) * v + weight * p).backward()
+            if again is not None:
+                old, rows = again
+                with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
+                    q = old.batch(rows[torch.randint(len(rows), (1024,))])
+                    again_loss = F.binary_cross_entropy_with_logits(net(q)[0].float(), q["won"])
+                again_loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step(), plan.step()
             seen.append(torch.stack([v.detach(), torch.as_tensor(p, device=dev).detach().float()]))
@@ -190,6 +198,10 @@ def main():
         save(net, out)
         del data
         torch.cuda.empty_cache()
+    again = None
+    if "rehearse" in opts:
+        old = Data(opts["rehearse"], dev, names, place)
+        again = old, (folds(old) < 8).nonzero()[:, 0]
     for f in folders:
         data = Data(f, dev, names, place)
         fold = folds(data)
@@ -199,7 +211,7 @@ def main():
             few = data.head[train, 0].unique()
             train = train[torch.isin(data.head[train, 0], few[torch.randperm(len(few))[:int(opts["deals"])]])]
         print(f"{f}: {len(data):,} decisions, {len(train):,} to learn from ({len(data.head[train, 0].unique()):,} deals), {len(test):,} the test ({len(data.head[test, 0].unique()):,})", flush=True)
-        fit(net, data, train, stop, num("epochs", 4), num("rate", 5e-4), num("batch", 1024), opts, "both, epoch")
+        fit(net, data, train, stop, num("epochs", 4), num("rate", 5e-4), num("batch", 1024), opts, "both, epoch", again)
         wins, worth, value, owner = answers(net, data, test)
         won, games, head = data.won[test].numpy(), data.head[test, 0].numpy(), data.head[test].numpy()
         print(f"{'who wins':<34}{'log loss':>28}{'right':>26}")
@@ -208,7 +220,10 @@ def main():
         first = np.cumsum(np.bincount(owner, minlength=len(test))) - np.bincount(owner, minlength=len(test))
         place_ = np.arange(len(owner)) - first[owner]
         print(f"{'the choice':<34}{'points over a random option, by the search':>28}")
-        report_policy("the model", worth, value, owner, games)
+        aim, trust, known = targets(*(torch.from_numpy(x) for x in (value, owner)), len(test), num("noise", 0.045), num("spread", 0.067))
+        off = centered(torch.from_numpy(worth), torch.from_numpy(owner), len(test), trust) / 4 - aim
+        free = max(1, int(known.sum()) - len(test))
+        report_policy("the model", worth, value, owner, games, f"   {100 * float((off**2 * trust).sum() / free) ** 0.5:.1f} points off the (shrunk) means an option; no opinion: {100 * float((aim**2 * trust).sum() / free) ** 0.5:.1f}")
         report_policy("the search's best", value[:, 0], value, owner, games)
         report_policy("the search's choice", (place_ == head[owner, 6]).astype(float), value, owner, games)
         told = head[:, 7] >= 0
