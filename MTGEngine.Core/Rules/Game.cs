@@ -514,6 +514,9 @@ public sealed partial class Game
             var among = delayed.Subjects?.Any(x => x.IsObject && x.Object == moved) == true;
             if (!named && !among)
                 continue;
+            // "Destroy it and all creatures it blocked this turn" (Defiant Vanguard): the others still, though it is gone.
+            if (named && !among && delayed.Effect is MTGRulesIR.Model.Destroy { Objects: Union { Conjunction: Connective.And, Members: [Self, ObjectSelector { Quantifier: Quantifier.All }] } })
+                continue;
             Emit(new DelayedTriggerRemoved(delayed.Id));
             if (delayed.Subjects is { } several && several.Where(x => !(x.IsObject && x.Object == moved)).ToImmutableList() is { Count: > 0 } kept)
                 Emit(new DelayedTriggerCreated(delayed with { Subjects = kept, Subject = named ? kept[0] : delayed.Subject }));

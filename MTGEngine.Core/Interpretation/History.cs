@@ -342,7 +342,8 @@ public static class History
                     _ => (id, _) => named.Contains(id),
                 };
                 // "Creatures that blocked or were blocked by it this turn": the other side of the block.
-                var others = objectEvent.Other is null ? null : Resolver.Objects(objectEvent.Other, ctx);
+                // (This creature's own blocks, though it has died since: Defiant Vanguard.)
+                var others = objectEvent.Other is null ? null : objectEvent.Other is Self && ctx.Source is { } itself ? [itself] : Resolver.Objects(objectEvent.Other, ctx);
                 // "If a creature card was put into your graveyard from anywhere this turn": the zone is the subject's, and its owner's where one is named.
                 var into = objectEvent.Subject is ObjectSelector { Filter.Zone: { } arrival } && Enum.TryParse<Zone>(arrival.Zone, out var zoneInto) ? zoneInto : (Zone?)null;
                 var intoOwners = objectEvent.Subject is ObjectSelector { Filter.Zone.Owner: { } zoneOwner } ? Resolver.Players(zoneOwner, ctx) : null;
