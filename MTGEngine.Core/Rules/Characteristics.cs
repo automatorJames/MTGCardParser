@@ -152,11 +152,31 @@ public sealed record Characteristics(
         keywords.Remove(named);
         if (named == "Hexproof")
             keywords.ExceptWith(keywords.Where(x => x.StartsWith(KeywordAbilities.HexproofFrom, StringComparison.Ordinal)).ToList());
+        // "Loses all 'bands with other' abilities" (Shelkin Brownie, Tolaria): whatever they band with.
+        if (named == "BandsWithOther")
+            keywords.ExceptWith(keywords.Where(x => x.StartsWith("BandsWithOther", StringComparison.Ordinal)).ToList());
         if (named == "Landwalk")
             keywords.ExceptWith(keywords.Where(x => global::MTGEngine.Core.Keywords.Landwalk(x) is not null).ToList());
         if (named.StartsWith(global::MTGEngine.Core.Keywords.ProtectionFrom, StringComparison.Ordinal) && keywords.Any(x => x.StartsWith(global::MTGEngine.Core.Keywords.ProtectionFrom, StringComparison.Ordinal)))
             keywords.Add("Protection");
     }
+
+    /// <summary>
+    /// Adds a keyword something gives. Instances of toxic add up (702.164b: the total toxic value is the sum of every N), so one more
+    /// toxic 1 on a creature with toxic 1 is kept as "Toxic:2" in the set.
+    /// </summary>
+    static void Gain(ImmutableHashSet<string>.Builder keywords, string named)
+    {
+        if (named?.StartsWith(Toxic, StringComparison.Ordinal) == true && int.TryParse(named[Toxic.Length..], out var more)
+            && keywords.FirstOrDefault(x => x.StartsWith(Toxic, StringComparison.Ordinal)) is { } had && int.TryParse(had[Toxic.Length..], out var so))
+        {
+            keywords.Remove(had);
+            named = Toxic + (so + more);
+        }
+        keywords.Add(named);
+    }
+
+    const string Toxic = "Toxic:";
 
     /// <summary>Runs a condition judged inside characteristics (a lasting effect's "for as long as"), where nested characteristics leave statics out so it can't recurse.</summary>
     public static int JudgingDepth => _judgingCondition;
@@ -551,14 +571,14 @@ public sealed record Characteristics(
                 foreach (var keyword in held.LosesKeywords ?? [])
                     LoseWithAbilities(CardDefinition.Normalize(keyword));
                 foreach (var keyword in held.Keywords)
-                    keywords.Add(CardDefinition.Normalize(keyword));
+                    Gain(keywords, CardDefinition.Normalize(keyword));
                 foreach (var ability in held.Abilities ?? [])
                 {
                     abilities.Add(ability);
                     if (ability is KeywordLine line)
                     {
-                        foreach (var keyword in line.Keywords)
-                            keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                        foreach (var named in line.Keywords.SelectMany(KeywordAbilities.NamesOf))
+                            Gain(keywords, named);
                         abilities.AddRange(KeywordAbilities.Expand([line], false).Skip(1));
                     }
                 }
@@ -600,7 +620,7 @@ public sealed record Characteristics(
                             if (pump.Remove)
                                 LoseWithAbilities(named);
                             else
-                                keywords.Add(named);
+                                Gain(keywords, named);
                         // "Has ward {2}", "Equipment you control have equip {0}": a keyword with a cost is an ability of its own,
                         // as it is where a card prints it.
                         if (!pump.Remove && keyword is { Cost: not null, Keyword: "Ward" or "Equip" })
@@ -629,7 +649,8 @@ public sealed record Characteristics(
                 case Animate animate:
                     foreach (var keyword in animate.Keywords ?? [])
                     {
-                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                        foreach (var named in KeywordAbilities.NamesOf(keyword))
+                            Gain(keywords, named);
                         // "Is a vehicle artifact with crew 5", "a 7/7 giant creature with ward {3}": what the keyword does comes with it.
                         if (keyword is { Keyword: "Crew", Amount: not null } or { Keyword: "Ward" or "Equip", Cost: not null })
                             abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([keyword])], false).Skip(1));
@@ -649,12 +670,12 @@ public sealed record Characteristics(
                         abilities.Add(grant.Limits);
                     if (grant.Ability is KeywordLine line)
                     {
-                        foreach (var keyword in line.Keywords)
-                            keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                        foreach (var named in line.Keywords.SelectMany(KeywordAbilities.NamesOf))
+                            Gain(keywords, named);
                         abilities.AddRange(KeywordAbilities.Expand([line], false).Skip(1));
                     }
-                    foreach (var keyword in grant.Alongside ?? [])
-                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                    foreach (var named in (grant.Alongside ?? []).SelectMany(KeywordAbilities.NamesOf))
+                        Gain(keywords, named);
                     lost = false;
                     break;
                 case GainAbilitiesOf gained:

@@ -2133,7 +2133,10 @@ public static class Interpreter
             case Pump pump:
             {
                 // 400.7: a pre-blink trigger referring to "this creature" (Mausoleum Wanderer after Essence Flux) must not buff the new object.
-                var objects = pump.Objects is null or Self && !ctx.SelfStillPresent ? []
+                // (But a card this ability exiled is what it still means: "exile it with three time counters on it and it gains suspend", Epochrasite.)
+                var exiledHere = !ctx.SelfStillPresent && ctx.Source is { } gone && pump.Keywords is { Count: > 0 } keptOn && keptOn.All(x => x.Keyword == "Suspend")
+                    && game.State.Object(gone) is { Zone: Zone.Exile };
+                var objects = pump.Objects is null or Self && !ctx.SelfStillPresent && !exiledHere ? []
                     : pump.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(pump.Objects, ctx);
                 // "Gains haste until end of turn" changes no stats (an absent quantity elsewhere means one).
                 var power = pump.Power is null ? 0 : Quantities.Evaluate(pump.Power, ctx) ?? 0;
