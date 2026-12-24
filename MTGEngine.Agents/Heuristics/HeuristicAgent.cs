@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true, bool wiseLands = true, bool wiseCosts = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -676,6 +676,19 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         return 1 + 0.1 * cost + (CardRoles.Of(card) switch { Role.Removal => CardRoles.Reach(card) >= 4 ? 0.5 : 0.3, Role.Sweeper => 0.3, _ => 0 });
     }
 
+    /// <summary>
+    /// How much a card is wanted in hand, of those to choose from: as <see cref="Keeping"/> has it, but a land for less once the
+    /// lands in play and in hand make four, when most hands want spells (Commune with Evil took a Swamp over Ghostly Dancers with
+    /// three lands in play and one in hand).
+    /// </summary>
+    static double Picked(GameState state, PlayerId me, CardDefinition card)
+    {
+        if (!card.IsLand)
+            return Keeping(state, me, card);
+        var coming = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) + state.Player(me).Hand.Count(id => state.Object(id) is { Card.IsLand: true });
+        return coming < 4 ? 1.9 : coming < 6 ? 1.05 : 0.2;
+    }
+
     IEnumerable<TargetRef> Targets(GameState state, ChooseTargets targets)
     {
         // Delve: the payment's own picks, offered first (cards that work from the graveyard kept).
@@ -685,6 +698,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (wiseDiscards && targets.Prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase)
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Hand } held && held.Owner == targets.Player))
             score = x => -Keeping(state, targets.Player, state.Object(x.Object.Value).Card);
+        if (picks && targets.Prompt.Contains("into your hand", StringComparison.OrdinalIgnoreCase)
+            && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: not (Core.Zone.Battlefield or Core.Zone.Hand) } found && found.Owner == targets.Player))
+            score = x => Picked(state, targets.Player, state.Object(x.Object.Value).Card);
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
@@ -1034,6 +1050,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
         // Tapping what's tapped already does nothing (Rishadan Port at a land tapped on its owner's turn).
         if (purpose.Taps && !purpose.Locks && target.IsObject && state.Object(target.Object.Value) is { Tapped: true })
+            return -0.5;
+        // Nor what its own ability on the stack is about to tap (two Baseball Bats' triggers at one blocker, the other left to block).
+        if (purpose.Taps && !purpose.Locks && target.IsObject && state.Stack.Any(x => x.Controller == me && x.Targets.Contains(target)
+            && x.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is Tap)))
             return -0.5;
         // Nor tapping what has nothing tapping stops: not a creature, and no {T} ability (a planeswalker: Frost Titan tapped
         // Karn, the Great Creator, which used its +1 anyway).

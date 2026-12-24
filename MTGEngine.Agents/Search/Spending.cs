@@ -25,7 +25,7 @@ public static class Spending
     /// three of them, one can go on a small creature. Nothing while the opponent's creatures could kill in two attacks, nor with
     /// more cards in hand than it may keep.
     /// </summary>
-    public static double Cost(GameState state, PlayerId me, LegalAction action, IReadOnlyList<TargetRef> targets, DeckModel decks)
+    public static double Cost(GameState state, PlayerId me, LegalAction action, IReadOnlyList<TargetRef> targets, DeckModel decks, bool standing = false)
     {
         if (Reach(state, me, action) is not { } reach || state.Player(me).Hand.Count > 7 || 2 * Restraint.Incoming(state, me) >= state.Player(me).Life)
             return 0;
@@ -33,7 +33,7 @@ public static class Spending
         var aimed = targets is { Count: > 0 }
             ? targets.Select(x => x.Object is { } id ? state.Object(id) : null).ToList()
             : state.Battlefield.Where(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } t && t.Toughness - x.Damage <= reach && !t.HasKeyword("Hexproof")).ToList();
-        var worths = aimed.Where(x => x is { Zone: Core.Zone.Battlefield } && x.Controller != me && Characteristics.Of(state, x).IsCreature).Select(x => Worth(state, x)).ToList();
+        var worths = aimed.Where(x => x is { Zone: Core.Zone.Battlefield } && x.Controller != me && Characteristics.Of(state, x).IsCreature).Select(x => Worth(state, x, standing)).ToList();
         if (worths.Count == 0 || targets is { Count: > 1 })
             return 0;
         var held = 1 + state.Player(me).Hand.Count(id => action is not CastSpell { Card: var cast } || cast != id ? state.Object(id) is { Card: var card } && Removes(card) : false);
@@ -41,12 +41,15 @@ public static class Spending
     }
 
     /// <summary>A creature's worth from now on: less what it did as it entered, and less while it's stunned or can neither attack nor block.</summary>
-    public static double Worth(GameState state, GameObject creature)
+    /// <param name="standing">By <see cref="Standing.Share"/>, which knows a creature that stays tapped, and one that can't attack or block for now.</param>
+    public static double Worth(GameState state, GameObject creature, bool standing = false)
     {
         var traits = Characteristics.Of(state, creature);
         if (traits.Cant("Attack") && traits.Cant("Block"))
             return 0.2;
         var worth = EvaluationTerms.CreatureValue(creature, traits) - 0.2 * traits.Abilities.OfType<TriggeredAbility>().Count(Arrival);
+        if (standing)
+            return worth * Standing.Share(state, creature, traits);
         return creature.CountersOf("stun") > 0 ? 0.6 * worth : worth;
     }
 
@@ -79,7 +82,7 @@ public static class Spending
     static readonly ConditionalWeakTable<CardDefinition, StrongBox<double>> _printed = new();
 
     /// <summary>A creature card's worth once out, by its printed power, toughness, commonest keywords and abilities (as <see cref="EvaluationTerms.CreatureValue"/> has it).</summary>
-    static double Printed(CardDefinition card) => _printed.GetValue(card, c =>
+    public static double Printed(CardDefinition card) => _printed.GetValue(card, c =>
     {
         var power = Math.Max(0, c.Power ?? 0);
         var worth = 0.4 + 0.3 * power + 0.2 * Math.Max(0, c.Toughness ?? 0) + Math.Min(1, 0.2 * c.Abilities.Count(a => a is ActivatedAbility or StaticAbility || a is TriggeredAbility t && !Arrival(t)));
