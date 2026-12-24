@@ -6476,6 +6476,10 @@ public static class Interpreter
         // "Return this card … to the battlefield face up or face down" (Deathmist Raptor).
         if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To.Zone: nameof(Zone.Battlefield) }))
             labels = options.Select(x => ((ChangeZone)x).States?.Contains("FaceDown") == true ? "Face down" : "Face up").ToImmutableList();
+        // "Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player controls" (The Black Gate): the players.
+        if (options.All(x => x is CombatRestriction { By: ObjectSelector { Filter.Controller.Player: not null } })
+            && options.Select(x => Resolver.Players(((ObjectSelector)((CombatRestriction)x).By).Filter.Controller.Player, ctx)).ToList() is var each && each.All(x => x.Count == 1) && each.Select(x => x[0]).Distinct().Count() == options.Count)
+            return each.Select(x => ctx.State.Player(x[0]).Name).ToImmutableList();
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
