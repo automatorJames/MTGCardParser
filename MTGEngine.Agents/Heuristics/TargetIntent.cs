@@ -187,6 +187,53 @@ public static class TargetIntent
         decision.Source is { } source && state.Object(source) is { AttachedTo: { } host } && target.Object == host
         && EffectOf(state, decision) is Attach { Attachment: Self };
 
+    // Having one twice does nothing (not ward, toxic, prowess or annihilator, which add up, nor protection, which is from something).
+    static readonly HashSet<string> NoMoreOfIt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Flying", "Reach", "Trample", "Menace", "Vigilance", "Haste", "Lifelink", "Deathtouch", "First strike", "FirstStrike", "Double strike", "DoubleStrike", "Hexproof", "Shroud", "Indestructible", "Defender",
+    };
+
+    /// <summary>
+    /// Whether all the spell or ability does to its target is what the target has already: a keyword it has, an equipment or aura that
+    /// gives only such (Cursed Windbreaker, "equipped creature has flying", for {3} onto Fear of Infinity, a flier), "becomes" what it is.
+    /// </summary>
+    public static bool GivesNothing(GameState state, ChooseTargets decision, TargetRef target)
+    {
+        if (decision.Source is not { } id || state.Object(id) is not { } source || target.Object is not { } on || state.Object(on) is not { Zone: MTGEngine.Core.Zone.Battlefield } held)
+            return false;
+        bool Has(IReadOnlyList<KeywordInstance> keywords) => Characteristics.Of(state, held) is var traits
+            && keywords.All(k => k is { Amount: null, Cost: null, Parameter: null, Stats: null } && NoMoreOfIt.Contains(k.Keyword) && traits.HasKeyword(k.Keyword));
+        // What it gives what it's attached to; its other abilities do nothing for that, but one that watches ("whenever equipped creature attacks").
+        bool OnlyGives(IEnumerable<Ability> abilities, bool arriving) => abilities.ToList() is var all && all.OfType<StaticAbility>().Any() && all.All(a => a switch
+        {
+            StaticAbility { While: null, Effect: Pump { Objects: ObjectSelector { Quantifier: Quantifier.Attached }, Power: null, Toughness: null, BaseStats: null, Remove: false, PerEach: null, ChoiceOf: null, Keywords: { Count: > 0 } given } } => Has(given),
+            KeywordLine line => line.Other is null && line.Keywords.All(k => k.Keyword is "Equip" or "Flash"),
+            ActivationLimits or EnchantAbility or ActivatedAbility { Effect: Attach { Attachment: Self } } => true,
+            TriggeredAbility { Trigger: ObjectEvent { Subject: Self, Events: ["EntersTheBattlefield"] } } => !arriving,
+            _ => false,
+        });
+        if (source is { Card.IsAura: true, Zone: not MTGEngine.Core.Zone.Battlefield })
+            return OnlyGives(source.Card.Abilities, true);
+        var effect = EffectOf(state, decision);
+        if (effect is Attach { Attachment: Self })
+            return source.Zone == MTGEngine.Core.Zone.Battlefield && OnlyGives(Characteristics.AbilitiesOf(state, source), false);
+        // The whole of what the spell or ability does.
+        if (effect is null || !(source.Zone == MTGEngine.Core.Zone.Battlefield ? Characteristics.AbilitiesOf(state, source) : source.Card.Abilities)
+                .Any(a => ReferenceEquals(effect, a switch { SpellAbility spell => spell.Effect, ActivatedAbility activated => activated.Effect, _ => null })))
+            return false;
+        if (source.Zone != MTGEngine.Core.Zone.Battlefield && source.Card.Abilities.Any(a => a is not (SpellAbility or KeywordLine) || a is SpellAbility spell && !ReferenceEquals(spell.Effect, effect)))
+            return false;
+        return effect switch
+        {
+            Pump { Power: null, Toughness: null, BaseStats: null, Remove: false, PerEach: null, ChoiceOf: null, Keywords: { Count: > 0 } given } pump => Holds(pump.Objects, decision.Slot) && Has(given),
+            Animate { Power: null, Toughness: null, Colors: null, AllCreatureTypes: false, Transforms: false } animate => Holds(animate.Objects, decision.Slot)
+                && Characteristics.Of(state, held) is var now && (animate.Types is { Count: > 0 } || animate.BaseStats is not null)
+                && (animate.Types ?? []).All(now.Types.Contains) && (animate.Subtypes ?? []).All(now.Subtypes.Contains) && Has(animate.Keywords ?? [])
+                && (animate.BaseStats is null || animate.BaseStats is { Power: Fixed { Value: var power }, Toughness: Fixed { Value: var toughness } } && now.Power == power && now.Toughness == toughness),
+            _ => false,
+        };
+    }
+
     static Effect EffectOf(GameState state, ChooseTargets decision)
     {
         if (decision.Slot is not { } slot || decision.Source is not { } source)
