@@ -12,7 +12,7 @@ public class AmountTests(GrammarFixture fixture)
     [InlineData("the number of different kinds of counters among creatures you control", typeof(DistinctCount))]
     [InlineData("the number of opponents who control an artifact", typeof(CountOf))]
     [InlineData("the total mana value of cards you own in exile", typeof(TotalOf))]
-    [InlineData("the number of players being attacked", typeof(Fixed))]
+    [InlineData("the number of players being attacked", typeof(Special))]
     [InlineData("the amount of {e} paid this way", typeof(Special))]
     public void An_amount_after_where_x_is(string amount, Type kind)
     {
