@@ -477,7 +477,7 @@ public sealed class CoverageUnitThirtySevenTests
         var birds = game.State.Battlefield.Where(x => x.IsToken).ToList();
         Assert.Equal(2, birds.Count);
         Assert.All(birds, x => Assert.True(Has(game, x.Id, "Haste") && Has(game, x.Id, "Flying")));
-        Assert.All(birds, x => Assert.Contains(game.State.Temporary, t => t.Target == x.Id && t.Restrictions?.Contains("MustAttack") == true));
+        Assert.All(birds, x => Assert.Contains(game.State.Temporary, t => t.Target == x.Id && t.CombatRules?.Any(r => r.Cant == Game.MustAttackController && r.Controller == P1) == true));
     }
 
     [Theory]

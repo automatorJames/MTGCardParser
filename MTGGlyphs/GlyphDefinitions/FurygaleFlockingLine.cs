@@ -13,7 +13,8 @@ public class FurygaleFlockingLine : Glyph, ICardSpecific
             new Ir.CreateTokens(
                 new Ir.TokenSpec(["Creature"], ["Elemental"], ["Blue", "Red"], 3, 3, Keywords: [new("Flying")]),
                 2),
-            new Ir.MustCombat(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token])), ["Attack"], "ThisTurn"),
+            // That opponent, not a planeswalker of theirs.
+            new Ir.MustCombat(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token])), ["Attack"], "ThisTurn", Defender: Player(Ir.PlayerKind.AnyOpponent)),
             new Ir.Pump(
                 new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token])),
                 Keywords: [new("Haste")],
