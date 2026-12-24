@@ -58,7 +58,7 @@ public sealed record CardDefinition(
             // counter on it, …": the card's own, from exile.)
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later && !Triggers.WorksWhileSuspended(later) && !Triggers.WorksFromExile(later) ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
-        abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
+        abilities = LimitPlaces.Set(Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null)).ToImmutableList();
         abilities = AcrossSentences(abilities.Select(TokenCopyPronouns).ToImmutableList());
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities, rules.Name);
