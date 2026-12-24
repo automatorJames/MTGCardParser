@@ -58,6 +58,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
 /// <param name="Valued">A creature's worth as a target for removal, and against the ones to expect, is the learned one of its card where that is known (<see cref="Worths"/>), not only its body's.</param>
 /// <param name="Dear">That cost (<paramref name="Thrift"/>) is as measured on decisions played to the end, about double, with other removal in hand too, and is asked for shuffling a permanent away as well (<see cref="Spending"/>).</param>
+/// <param name="Clean">Block plans also with what kills an attacker and survives, whatever bigger attacker the same creature could block instead.</param>
 /// <param name="Ganged">The rollouts' players block an attacker with two creatures where they kill it for no more than one of theirs, or two worth little more, as people do, and don't attack into that; they never had, so each such attack came home. (Off until a match has measured it: it made a human's position worse, Unable to Scream spent on Tunnel Surveyor.)</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
@@ -121,7 +122,8 @@ public sealed record SearchOptions(
     bool Through = false,
     bool Dear = true,
     double Explore = 0,
-    bool Ganged = false);
+    bool Ganged = false,
+    bool Clean = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -623,7 +625,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
         }
-        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs) is { Count: > 1 } blocks)
+        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs, _options.Clean) is { Count: > 1 } blocks)
         {
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));

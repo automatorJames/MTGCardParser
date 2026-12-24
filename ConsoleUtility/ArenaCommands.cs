@@ -111,7 +111,7 @@ static class ArenaCommands
                 Timely = Whole("timely", 1) != 0,
                 Unforced = Whole("unforced", 1) != 0,
                 Thrift = Whole("thrift", 1) != 0,
-                Gangs = Whole("gangs", 1) != 0,
+                Gangs = Whole("gangs", 1) != 0, Clean = Whole("clean", 1) != 0,
                 Fuller = Whole("fuller", 1) != 0,
                 CardWards = Whole("wards", 1) != 0,
                 Already = Whole("already", 1) != 0,
@@ -150,7 +150,7 @@ static class ArenaCommands
                 if (kind != "tree")
                 {
                     (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
-                    (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
+                    (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["clean"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Clean, options.Fuller);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["valued"], shown["through"], shown["dear"], shown["ganged"], shown["spared"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, options.Valued, options.Through, options.Dear, options.Ganged, Whole("spared", 1) != 0, Whole("picks", 1) != 0);
                     shown["explore"] = options.Explore;
                     (shown["pairs"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("wards", 1) != 0);

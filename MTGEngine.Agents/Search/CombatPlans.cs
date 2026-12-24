@@ -210,17 +210,46 @@ public static class CombatPlans
     /// </summary>
     /// <param name="more">Also the good blocks one attacker at a time, and two blockers together on an attacker neither kills alone.</param>
     /// <param name="gangs">Also two blockers that may both die, or three, on an attacker worth it, and a chump block when the attack leaves little life.</param>
-    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true, bool gangs = true)
+    /// <param name="clean">Also the blocks that kill an attacker and survive, before the biggest attackers have taken their blockers.</param>
+    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me, bool more = true, bool gangs = true, bool clean = true)
     {
         if (NamedBlocks(state, me) is not { } named)
             return [];
-        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null).Concat(more ? MoreBlocks(state, me, named.Good) : []).Concat(more && gangs ? GangBlocks(state, me, named.Good) : []));
+        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null).Concat(clean ? CleanBlocks(state, me, named.Good) : []).Concat(more ? MoreBlocks(state, me, named.Good) : []).Concat(more && gangs ? GangBlocks(state, me, named.Good) : []));
         // Self-preservation: where some blocks keep the player alive, blocks that let lethal damage through aren't tried;
         // where none do, the most blocks come first, so that when every plan loses alike the tie goes to blocking all it
         // can (a trick, a misjudged attacker or a lifelink blocker may yet save it).
         var life = state.Player(me).Life;
         var living = plans.Where(x => Through(state, me, x) < life).ToList();
         return living.Count > 0 ? living : plans.OrderByDescending(x => x.Count).ToList();
+    }
+
+    /// <summary>
+    /// Blocks that kill the attacker and survive, the most valuable attacker first with its cheapest such blocker; and the same with the
+    /// good blocks the others can still make. The named blocks give the biggest attacker its blocker first, so that a lone 4/4 was
+    /// weighed only against a 5/4, for a trade, and never against the 3/1 beside it.
+    /// </summary>
+    static IEnumerable<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> CleanBlocks(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
+    {
+        var free = state.Battlefield.Where(x => x.Controller == me && !x.Tapped)
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits))
+            .OrderBy(x => EvaluationTerms.CreatureValue(x.Object, x.Traits)).ToList();
+        var clean = ImmutableList<(ObjectId Blocker, ObjectId Attacker)>.Empty;
+        foreach (var attacker in state.Battlefield.Where(x => x.Attacking && x.Controller != me)
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && Game.FewestBlockers(state, x.Object) <= 1)
+            .OrderByDescending(x => EvaluationTerms.CreatureValue(x.Object, x.Traits)))
+            if (free.FindIndex(b => CanBlock(state, b, attacker) && Kills(state, b, attacker) && Survives(state, b, attacker)) is var at and >= 0)
+            {
+                clean = clean.Add((free[at].Object.Id, attacker.Object.Id));
+                free.RemoveAt(at);
+            }
+        if (clean.Count == 0)
+            yield break;
+        yield return clean;
+        // (An attacker that takes two blockers keeps them both or none.)
+        var kept = good.GroupBy(x => x.Attacker).Where(g => g.All(x => clean.All(c => c.Blocker != x.Blocker && c.Attacker != x.Attacker))).SelectMany(g => g).ToList();
+        if (kept.Count > 0)
+            yield return clean.AddRange(kept);
     }
 
     /// <summary>

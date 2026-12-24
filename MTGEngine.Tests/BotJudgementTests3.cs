@@ -551,6 +551,32 @@ public sealed class BotJudgementTests3
         Assert.DoesNotContain("Island", Given(false));
     }
 
+    // At 9 life, attacked by Bashful Beastie (5/4) and Wary Watchdog (3/1), it blocked neither and fell to 1: only the trade of Cautious
+    // Survivor (4/4) for the Beastie had been weighed against no block, never the Watchdog it kills for nothing.
+    [Fact]
+    public void What_a_blocker_kills_for_nothing_is_weighed_beside_the_bigger_attacker()
+    {
+        Game Attacked(IDecisionMaker bot, params string[] blockers)
+        {
+            var game = Board(new HeuristicAgent(1), bot, "Forest", 3, [("Bashful Beastie", P0, Zone.Battlefield), ("Wary Watchdog", P0, Zone.Battlefield), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            game.Emit(new AttackersDeclared(P0, [.. game.State.Battlefield.Where(x => x.Controller == P0 && x.Card.IsCreature).Select(x => x.Id)]));
+            return game;
+        }
+        List<string> Plans(bool clean, params string[] blockers)
+        {
+            var game = Attacked(null, blockers);
+            return CombatPlans.Blocks(game.State, P1, clean: clean)
+                .Select(p => string.Join(", ", p.Select(b => $"{game.State.Object(b.Blocker).Card.Name} on {game.State.Object(b.Attacker).Card.Name}").Order())).ToList();
+        }
+        Assert.Contains("Cautious Survivor on Wary Watchdog", Plans(true, "Cautious Survivor"));
+        Assert.DoesNotContain("Cautious Survivor on Wary Watchdog", Plans(false, "Cautious Survivor"));
+        // The trade is still weighed, and so is no block.
+        Assert.Contains("Cautious Survivor on Bashful Beastie", Plans(true, "Cautious Survivor"));
+        Assert.Contains("", Plans(true, "Cautious Survivor"));
+        // Nothing dies for nothing: no such block.
+        Assert.Equal(Plans(false, "Grizzly Bears"), Plans(true, "Grizzly Bears"));
+    }
+
     // Rootwise Survivor, a 3/4, attacked into a 2/2 and a 3/4 (.625 against .522), Overlord of the Hauntwoods, a 7/6, into a 4/2 and a 4/4
     // (.723 against .518): in the rollouts nobody blocks with two, and there they came home.
     [Fact]
