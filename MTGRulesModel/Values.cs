@@ -243,6 +243,9 @@ public sealed record WasCast(Selector Spell, Selector By, ZoneRef From = null, b
 /// <summary>Whether an object was acted on by an earlier effect on the line: "if a card was milled this way".</summary>
 public sealed record WasAffectedThisWay(Selector Object, string Action) : Condition;
 
+/// <summary>Of a card on its way to a graveyard: "it wasn't cycled", that is, isn't being discarded to pay for its own cycling.</summary>
+public sealed record WasCycled(bool Negated = false) : Condition;
+
 /// <summary>How a spell was cast: "{this} was kicked", "it wasn't kicked".</summary>
 public sealed record WasCastWith(Selector Spell, string How, bool Negated = false, bool Twice = false) : Condition;
 

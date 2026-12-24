@@ -1214,6 +1214,9 @@ public sealed partial class Game
         return Math.Max(0, size);
     }
 
+    /// <summary>The card being discarded to pay for its own cycling ("and it wasn't cycled", <see cref="WasCycled"/>).</summary>
+    ObjectId? _beingCycled;
+
     /// <summary>Whether an aura says the protection it grants doesn't remove it (the Ward cycle).</summary>
     /// <remarks>Or whether another on the same permanent, of the same player's, says so of all of that player's (Benevolent Blessing).</remarks>
     bool ProtectionExempt(GameObject aura) =>
@@ -3414,8 +3417,10 @@ public sealed partial class Game
                         x = LastDieRoll;
                     break;
                 }
-                case DiscardThis:
+                case DiscardThis discarding:
+                    _beingCycled = discarding.Cycling ? source : null;
                     Discard(player, source);
+                    _beingCycled = null;
                     paid.Add(TargetRef.Of(source));
                     break;
                 case TapCreaturesWithPower crew:

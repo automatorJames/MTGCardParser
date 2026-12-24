@@ -205,7 +205,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _conditions =
     [
-        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(SharesColorWithManaMade), typeof(VoteWon), typeof(AttackedLastCombat), typeof(IgnoresThis), typeof(WouldTarget), typeof(HadToAttack), typeof(FromModular), typeof(TopCardIsChosenKind), typeof(AttackingItsOwner), typeof(VotedLikeYou), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
+        typeof(And), typeof(Not), typeof(WasCycled), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(SharesColorWithManaMade), typeof(VoteWon), typeof(AttackedLastCombat), typeof(IgnoresThis), typeof(WouldTarget), typeof(HadToAttack), typeof(FromModular), typeof(TopCardIsChosenKind), typeof(AttackingItsOwner), typeof(VotedLikeYou), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasAbility), typeof(HasCountersCondition), typeof(IsInZone), typeof(StartedTheTurnUntapped), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(SharesMostCommonColor), typeof(TiedForExtreme),
     ];
