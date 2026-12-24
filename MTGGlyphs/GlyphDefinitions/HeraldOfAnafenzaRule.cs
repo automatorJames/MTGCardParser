@@ -7,13 +7,13 @@ public class HeraldOfAnafenzaRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever you activate this creature's outlast ability, create a 1/1 white warrior creature token"];
 
-    // Outlast is this creature's only activated ability.
+    // Not an ability something else gave it.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.PlayerAction(
             You,
             "Activate",
             new Ir.ObjectSelector(
                 Ir.Quantifier.Any,
-                new([Ir.ObjectKind.Ability], With: [new Ir.Related(Ir.Relation.AbilityOf, ThisCard)]))),
+                new([Ir.ObjectKind.Ability], [new("Outlast", Vocabulary: "Keyword")], With: [new Ir.Related(Ir.Relation.AbilityOf, ThisCard)]))),
         new Ir.CreateTokens(new Ir.TokenSpec(["Creature"], ["Warrior"], ["White"], 1, 1), 1));
 }

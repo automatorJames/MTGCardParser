@@ -28,6 +28,8 @@ public sealed partial class Game
             return "opponents only";
         if (limits.Any(t => t.Kind == EnchantedControllerOnly) && !ControlsEnchanted(obj, player))
             return "enchanted creature's controller only";
+        if (limits.Any(t => t.Kind == OwnerOnly) && obj.Owner != player)
+            return "its owner only";
         if (limits.Any(t => t.Kind == OnlyWhileOnStack))
             return "only while on the stack";
         if (traits.Cant("ActivateTapCost") && Flatten(activated.Costs).Any(c => c is TapSelf))

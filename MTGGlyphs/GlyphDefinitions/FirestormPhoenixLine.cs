@@ -19,5 +19,5 @@ public class FirestormPhoenixLine : Glyph, ICardSpecific
                     new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, ThisCard),
                     "Play",
                     ThisCard,
-                    Duration: new Ir.UntilPhase(new("Turn", Whose: You, Next: true))))));
+                    Duration: new Ir.UntilPhase(new("Turn", Whose: new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, ThisCard), Next: true))))));
 }

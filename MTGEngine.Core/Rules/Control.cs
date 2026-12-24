@@ -95,7 +95,9 @@ public sealed partial class Game
                     covering[(source.Id, obj.Id)] = to;
             }
         foreach (var ((source, id), to) in covering)
-            if (!State.ControlEffectList.Any(x => x.Static && x.Source == source && x.Object == id && x.ZoneChangeCount == State.Object(id).ZoneChangeCount && x.Player == to))
+            if (!State.ControlEffectList.Any(x => x.Static && x.Source == source && x.Object == id && x.ZoneChangeCount == State.Object(id).ZoneChangeCount && x.Player == to)
+                // "Other players can't gain control of them" (Guardian Beast).
+                && !(to != State.Object(id).Controller && Characteristics.Of(State, State.Object(id)).Cant("BeGainedControlOfByOpponents")))
                 Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, State.Object(id).ZoneChangeCount, to, State.Object(id).Controller, Source: source, Static: true)));
 
         foreach (var group in State.ControlEffectList.GroupBy(x => x.Object).ToList())

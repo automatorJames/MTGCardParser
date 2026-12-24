@@ -7,7 +7,7 @@ public class DubiousChallengeLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["look at the top ten cards of your library, exile up to two creature cards from among them, then shuffle. target opponent may choose one of the exiled cards and put it onto the battlefield under their control. put the rest onto the battlefield under your control"];
 
-    // Literals DubiousChallengeRule, DubiousChallengeRule2; the opponent's choice is read as mandatory.
+    // Literals DubiousChallengeRule, DubiousChallengeRule2; the opponent may choose none.
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.LookAt(
@@ -34,7 +34,8 @@ public class DubiousChallengeLine : Glyph, ICardSpecific
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Count,
                         new(With: [new Ir.Related(Ir.Relation.Among, new Ir.Reference("#2", "the exiled cards"))]),
-                        1)]),
+                        1,
+                        true)]),
             new Ir.ChangeZone(
                 new Ir.ObjectSelector(Ir.Quantifier.Those, new(Qualifiers: [Ir.Provenance.Chosen])),
                 new("Battlefield"),

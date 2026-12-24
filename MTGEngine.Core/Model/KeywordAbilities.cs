@@ -843,7 +843,7 @@ public static class KeywordAbilities
             ActionCost { Action: PayCost { Cost: PayLife inner, Player: null, PerEach: null, Plus: null, Times: null, More: null } } => inner,
             // Echo's upkeep payment: the echo cost itself.
             KeywordCost { Keyword: { Keyword: "Echo", Cost: { } echo } } => echo,
-            // Waterbend {n}: paid in mana (tapping artifacts and creatures to help pay isn't offered yet, a narrower but legal payment).
+            // Waterbend {n}: paid as mana, artifacts and creatures tapped to help (ManaPayment.WaterbendIn).
             KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana waterbend } } => waterbend,
             // "You may waterbend {4}" as an additional cost: the keyword action's payment, as the cost it is.
             ActionCost { Action: KeywordAction { Actions: [{ Keyword: "Waterbend", Cost: PayMana bent }], Objects: null } } => bent,

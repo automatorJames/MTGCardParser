@@ -265,10 +265,10 @@ public sealed class EngineRoundTwoHundredSixtyFiveTests
     }
 
     [Fact]
-    public void GlobalRuinKeepsADifferentLandOfEachBasicTypeAndSacrificesTheRest()
+    public void GlobalRuinKeepsALandOfEachBasicTypeAndSacrificesTheRest()
     {
         List<Decision> log = [];
-        // The caster keeps the dual as its Plains.
+        // The caster keeps the dual as its Plains and as its Island ("you can choose it for either or for both of those land types").
         var game = Started(new Scripted(log, (state, t) => t.Candidates.OrderBy(x => state.Object(x.Object.Value).Card.Name == "Tundra" ? 0 : 1)), new Scripted(log));
         var tundra = Put(game, Cards.Named("Tundra"), 0);
         var plains = Put(game, Cards.Basic("Plains"), 0);
@@ -279,13 +279,13 @@ public sealed class EngineRoundTwoHundredSixtyFiveTests
 
         Cast(game, Cards.Named("Global Ruin"));
 
-        Assert.All([tundra, island, forest, theirs[0]], x => Assert.Equal(Zone.Battlefield, Where(game, x)));
-        Assert.All([plains, tomb, theirs[1]], x => Assert.Equal(Zone.Graveyard, Where(game, x)));
-        // The Island slot is offered the Island alone: the Tundra was the Plains.
+        Assert.All([tundra, forest, theirs[0]], x => Assert.Equal(Zone.Battlefield, Where(game, x)));
+        Assert.All([plains, island, tomb, theirs[1]], x => Assert.Equal(Zone.Graveyard, Where(game, x)));
+        // The Island slot is offered the Tundra again.
         var mine = Choices(log, P0);
         Assert.Equal(3, mine.Count);
         Assert.Equal(Refs(tundra, plains).OrderBy(x => x.Object.Value.Value), mine[0].Candidates.OrderBy(x => x.Object.Value.Value));
-        Assert.Equal(Refs(island), mine[1].Candidates);
+        Assert.Equal(Refs(tundra, island).OrderBy(x => x.Object.Value.Value), mine[1].Candidates.OrderBy(x => x.Object.Value.Value));
     }
 
     [Fact]

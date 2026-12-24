@@ -36,6 +36,9 @@ public static class KeywordActions
         return picks;
     }
 
+    /// <summary>The restriction of a creature that can't become suspected.</summary>
+    public const string BecomeSuspected = "BecomeSuspected";
+
     public static readonly HashSet<string> Supported = ["Paradigm", "VentureIntoUndercity", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad", "BecomeTheMonarch", "TakeTheInitiative"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
@@ -754,6 +757,8 @@ public static class KeywordActions
                 case "Suspect":
                 {
                     ImmutableList<ObjectId> suspects = action.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.ForEffect(action.Objects, ctx);
+                    // "Enchanted creature … can't become suspected" (Airtight Alibi).
+                    suspects = suspects.Where(id => ctx.State.Object(id) is not { } named || !Characteristics.Of(ctx.State, named).Cant(BecomeSuspected)).ToImmutableList();
                     foreach (var id in suspects)
                         game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, ["Menace"], null, Restrictions: ["Block", "Suspected"])));
                     if (suspects.Count > 0)

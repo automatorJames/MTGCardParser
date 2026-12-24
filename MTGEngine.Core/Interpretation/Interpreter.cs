@@ -3320,6 +3320,9 @@ public static class Interpreter
                     return ctx;
                 var aTraits = Characteristics.Of(state, a);
                 var bTraits = Characteristics.Of(state, b);
+                // With one of them off the battlefield or no longer a creature, neither fights (701.14b): Guild Feud with one creature put there.
+                if (a.Zone != Zone.Battlefield || b.Zone != Zone.Battlefield || !aTraits.IsCreature || !bTraits.IsCreature)
+                    return ctx;
                 // "If the creature the opponent controls is dealt excess damage this way": what the fighter deals it beyond what
                 // is lethal, as it's dealt (with deathtouch, any of it is lethal).
                 var mark = game.Log.Count;
@@ -3695,7 +3698,7 @@ public static class Interpreter
 
             case CantPlay cantPlay:
             {
-                var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state, ctx.Controller);
+                var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(OfThatPlayer(cantPlay.Duration, ctx), state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, cantPlay, "duration", ctx);
                 var what = BoundsRead(NameRead(cantPlay.What, ctx), ctx);
@@ -4296,7 +4299,14 @@ public static class Interpreter
                 var until = UntilTurn(cantBe.Duration, state, ctx.Controller);
                 if (until is null || restriction is null)
                     return Skipped(game, cantBe, "duration", ctx);
-                foreach (var id in Resolver.Objects(cantBe.Objects, ctx))
+                List<Selector> about = cantBe.Objects is Union { Members: var parts } ? [.. parts] : [cantBe.Objects];
+                if (until != -1 && !by.Contains("Countered") && ctx.Source is { } ruling)
+                    foreach (var general in about.OfType<ObjectSelector>().Where(IsRuleAboutAny).ToList())
+                    {
+                        game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(ruling, 0, 0, [], until, Abilities: [new StaticAbility(cantBe with { Objects = general, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                        about.Remove(general);
+                    }
+                foreach (var id in about.SelectMany(x => Resolver.Objects(x, ctx)).Distinct())
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
                 // "Players and permanents can't be the targets of spells or activated abilities" (Peace Talks): shroud on those players.
                 if (restriction != "BeCountered")
@@ -4304,7 +4314,7 @@ public static class Interpreter
                     var playerSelectors = cantBe.Objects is Union union ? union.Members.OfType<PlayerSelector>() : cantBe.Objects is PlayerSelector one ? [one] : [];
                     var players = playerSelectors.SelectMany(p => Resolver.Players(p, ctx)).Distinct().ToImmutableList();
                     if (players.Count > 0)
-                        game.Emit(new LifeGainBanned(new LifeGainBan(players, until == -1 ? null : until, Game.PlayerKeyword + "Shroud")));
+                        game.Emit(new LifeGainBanned(new LifeGainBan(players, until == -1 ? null : until, Game.PlayerKeyword + (restriction == Characteristics.TargetedBySpellsOrActivated ? restriction : "Shroud"))));
                 }
                 // "Spells you control can't be countered this turn": the spells cast later this turn too, a rule held for the
                 // player (Game.CantBeCountered), not only for the spells on the stack now.
@@ -4899,6 +4909,11 @@ public static class Interpreter
                     var rules = restriction.Cant.Select(cant => new CombatRule(cant, by, restriction.If, restriction.Modifiers, restriction.Recipient, ctx.Source ?? default, ctx.Controller)).ToImmutableList();
                     foreach (var id in objects)
                         game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, CombatRules: rules), effect, ctx)));
+                    return ctx;
+                }
+                if (until != -1 && restriction.Objects is ObjectSelector general && IsRuleAboutAny(general) && ctx.Source is { } stated)
+                {
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(stated, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
                     return ctx;
                 }
                 foreach (var id in objects)
@@ -6066,7 +6081,7 @@ public static class Interpreter
 
     /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
     static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>
-        duration is UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: Reference whose } } until && Resolver.Players(whose, ctx) is [var named]
+        duration is UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: (Reference or PlayerSelector { Kind: PlayerKind.OwnerOf }) and var whose } } until && Resolver.Players(whose, ctx) is [var named]
             ? until with { Phase = until.Phase with { Whose = new PinnedTargets([TargetRef.Of(named)]) } } : duration;
 
     /// <summary>The end of a triggered ability that lasts for the combat (CombatEnded).</summary>
@@ -6847,6 +6862,17 @@ public static class Interpreter
         return ctx;
     }
 
+    /// <summary>
+    /// Whether a rule made for a time about <paramref name="objects"/> is about whatever fits as it's applied: "creatures without
+    /// flying can't block this turn" changes no characteristic and no controller, so it holds for a creature that comes later too
+    /// (611.2c). Only where the words need nothing of the effect that made it - kinds, colors, keywords, power, whose they are.
+    /// </summary>
+    static bool IsRuleAboutAny(ObjectSelector objects) =>
+        objects is { Quantifier: Quantifier.All, Count: null, Other: false, Filter: { Zone: null } filter }
+        && (filter.Qualifiers ?? []).All(q => q.Vocabulary is "CardType" or "ManaColor" or "CreatureType" or "Supertype" or "Colorfulness")
+        && filter.Controller is null or { Player: PlayerSelector { Kind: PlayerKind.You or PlayerKind.YourOpponents or PlayerKind.EachOpponent or PlayerKind.AnyOpponent, Of: null, Where: null }, Relation: "Control" }
+        && (filter.With ?? []).All(w => w is HasKeywords or CharacteristicBound { Value: Fixed });
+
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {
         var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
@@ -7495,18 +7521,20 @@ public static class Interpreter
             // "Each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a
             // land", "a land of each basic land type", "a permanent they control of each permanent type": one of each kind
             // in turn, each a different permanent (one with two of the kinds may fill either, but only one), none where
-            // nothing of that kind is left; the rest is what the pools held and wasn't chosen.
+            // nothing of that kind is left - but a land with two of the basic land types may be chosen as each of them, as the
+            // rulings on Planar Overlay and Global Ruin say; the rest is what the pools held and wasn't chosen.
             if (choose.From is { Count: > 1 } slots && slots.All(x => x is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: not null }))
             {
                 ImmutableList<TargetRef> kept = [];
                 var held = ImmutableList<ObjectId>.Empty;
+                var byLandType = slots.Cast<ObjectSelector>().All(x => x.Filter.Qualifiers is [{ Negated: false, Quality: "Plains" or "Island" or "Swamp" or "Mountain" or "Forest" }]);
                 foreach (var slot in slots.Cast<ObjectSelector>())
                 {
                     var slotAmong = slot.Filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
                     var slotPool = slotAmong is not null ? Resolver.Objects(slotAmong.To, mine) : Resolver.Objects(slot with { Quantifier = Quantifier.All, Binding = null }, mine);
                     held = held.AddRange(slotPool.Where(x => !held.Contains(x)));
                     var slotFilter = slot.Filter with { With = slot.Filter.With?.Where(x => x != slotAmong).ToList(), Zone = null };
-                    var open = slotPool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(slotFilter, obj, mine)).Select(TargetRef.Of).Where(x => !kept.Contains(x)).ToImmutableList();
+                    var open = slotPool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(slotFilter, obj, mine)).Select(TargetRef.Of).Where(x => byLandType || !kept.Contains(x)).ToImmutableList();
                     var wanted = Math.Min(slot.Quantifier == Quantifier.Count ? Quantities.Evaluate(slot.Count, mine) ?? 1 : 1, open.Count);
                     if (wanted <= 0)
                         continue;
@@ -7515,7 +7543,7 @@ public static class Interpreter
                     var one = game.Decide(new ChooseTargets(chooser, $"Choose: {label.ToLowerInvariant()}", open, slot.UpTo ? 0 : wanted, wanted)).Targets?.Where(open.Contains).Distinct().Take(wanted).ToImmutableList() ?? [];
                     if (one.Count < wanted && !slot.UpTo)
                         one = one.AddRange(open.Except(one).Take(wanted - one.Count));
-                    kept = kept.AddRange(one);
+                    kept = kept.AddRange(one.Where(x => !kept.Contains(x)));
                 }
                 if (slots[0] is ObjectSelector { Binding: { } keptBinding })
                     ctx.Binds[keptBinding] = kept;

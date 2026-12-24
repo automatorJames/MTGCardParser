@@ -759,6 +759,11 @@ public static class Quantities
                 return ctx.Game?.LastDice.Count(x => x >= 4) ?? 0;
             case Special { Kind: "RollsOfSixOrMore" }:
                 return ctx.Game?.LastDice.Count(x => x >= 6) ?? 0;
+            case Special { Kind: "RollsOfTenOrMore" }:
+                return ctx.Game?.LastDice.Count(x => x >= 10) ?? 0;
+            // "Each creature that crewed it this turn", "if an assassin crewed it this turn": wherever they are now, as they were when they were tapped for it.
+            case Special { Kind: "CreaturesThatCrewedIt" or "AssassinsThatCrewedIt" } crews:
+                return ctx.State.ThisTurnEventList.OfType<Crewed>().Where(x => !x.Saddle && x.Vehicle == ctx.Source && (crews.Kind == "CreaturesThatCrewedIt" || x.Assassin)).Select(x => x.Creature).Distinct().Count();
             // "If life was paid to activate it, you may pay that much life again", "if one or more permanents were sacrificed to
             // activate it": of the ability whose activation is the event - the last one activated, as the trigger is judged.
             case Special { Kind: "LifePaidToActivate" or "SacrificedToActivate" } toActivate:

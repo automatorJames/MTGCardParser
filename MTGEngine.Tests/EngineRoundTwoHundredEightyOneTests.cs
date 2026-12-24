@@ -163,8 +163,8 @@ public sealed class EngineRoundTwoHundredEightyOneTests
         Settle(game);
 
         // Neither P1 nor P0 can be targeted now.
-        Assert.False(Game.Targetable(game.State, P1, P0));
-        Assert.False(Game.Targetable(game.State, P0, P1));
+        Assert.False(Game.Targetable(game.State, P1, P0, talks));
+        Assert.False(Game.Targetable(game.State, P0, P1, talks));
         var bolt = Put(game, Cards.Named("Lightning Bolt"), 0, Zone.Hand);
         Assert.DoesNotContain(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == bolt);
     }

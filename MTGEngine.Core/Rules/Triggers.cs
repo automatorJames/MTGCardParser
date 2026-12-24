@@ -1118,9 +1118,13 @@ public static class Triggers
                 var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
                 var exhaust = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits al && al.Timings.Any(t => t.Kind == "Exhaust");
                 var powerUp = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits up && up.Timings.Any(t => t.Kind == "PowerUp");
+                // "This creature's outlast ability", as against one something else gave it: a counter on itself, tapped for, as a sorcery.
+                var outlast = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder) is var all
+                    && all.ElementAtOrDefault(ability.Item.AbilityIndex) is ActivatedAbility { Costs: [_, TapSelf], Effect: PutCounters { Objects: Self } }
+                    && all.ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits { Timings: [{ Kind: nameof(TimingKind.SorcerySpeed) }] };
                 foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "AbilityWord" or "Keyword") ?? [])
                     // ("An ability of enchanted creature with {t} in its activation cost": TapCost.)
-                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "PowerUp" => powerUp, "TapCost" => ability.HasTapCost,
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "PowerUp" => powerUp, "Outlast" => outlast, "TapCost" => ability.HasTapCost,
                         // "With {x} in its activation cost", "if mana from a treasure was spent to activate it".
                         "XCost" => (ability.Item.Costs ?? []).OfType<PayMana>().Any(c => c.Symbols.Any(s => string.Equals(s, "{x}", StringComparison.OrdinalIgnoreCase))),
                         "ManaFromTreasure" => (ability.Item.SpentFromToActivate ?? []).Any(x => x.Made.Card.Subtypes.Contains("Treasure")), "Boast" or "Equip" => true,

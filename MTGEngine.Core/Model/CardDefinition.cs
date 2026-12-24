@@ -901,6 +901,9 @@ public sealed record CardDefinition(
             zone = Zone.Graveyard;
         if (zone is null && movesItself && text.Contains("this card from your hand"))
             zone = Zone.Hand;
+        // "{5}{b/g}{b/g}: put this card from exile onto the battlefield tapped" (Torrent Elemental).
+        if (zone is null && movesItself && text.Contains("this card from exile"))
+            zone = Zone.Exile;
         // "Remove a time counter from this card. Activate only if this card is suspended": from exile.
         if (zone is null && limits?.Timings.Any(x => x is { Kind: "If", If: IsInZone { Object: Self, Place: { Zone: "Exile", State: "Suspended" } } }) == true)
             zone = Zone.Exile;

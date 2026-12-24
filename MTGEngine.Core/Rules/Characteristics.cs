@@ -119,6 +119,9 @@ public sealed record Characteristics(
     /// <summary>The action of being targeted, as a "can … as though" names it.</summary>
     public const string TargetedAction = "BeTargeted";
 
+    /// <summary>The restriction of what can't be the target of spells or activated abilities, but can of triggered ones.</summary>
+    public const string TargetedBySpellsOrActivated = "BeTargetedBySpellsOrActivated";
+
     /// <summary>
     /// The restriction word for being targetable despite a keyword by one player's spells and abilities:
     /// "TargetableDespiteHexproof|1" (read by Resolver.Protected).
@@ -1097,6 +1100,18 @@ public sealed record Characteristics(
         }
     }
 
+    /// <summary>The rules held for a time (<see cref="IsHeldRule"/>), each with what made it, controlled by who made it.</summary>
+    static IEnumerable<(Effect Effect, GameObject Maker)> HeldRules(GameState state) =>
+        from held in state.Temporary
+        where IsHeldRule(held) && held.ActiveIn(state)
+        let maker = state.Object(held.Target) ?? state.LastKnownOf(held.Target)
+        where maker is not null
+        select (((StaticAbility)held.Abilities[0]).Effect, maker with { Controller = held.WhileController.Value });
+
+    /// <summary>Whether <paramref name="held"/> is a rule about whatever fits it, made for a time by a spell or ability (Interpreter.IsRuleAboutAny).</summary>
+    static bool IsHeldRule(TemporaryEffect held) =>
+        held is { Standing: true, WhileController: not null, Abilities: [StaticAbility { Effect: CombatRestriction or CantBeTargeted }] };
+
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
@@ -1104,7 +1119,7 @@ public sealed record Characteristics(
             if (source.FaceDown)
                 continue;
             // Printed and temporarily granted statics, and a Ring-bearer's from the Ring; statics granted by other statics would recurse, so only those.
-            var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
+            var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && !IsHeldRule(x) && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
                 .Concat(Game.RingLevel(state, source) is > 0 and var ringLevel ? Game.RingAbilities(ringLevel) : []).ToList();
             for (var i = 0; i < abilities.Count; i++)
             {
@@ -1129,6 +1144,11 @@ public sealed record Characteristics(
                         yield return (effect, objects, source);
             }
         }
+
+        // "Creatures without flying can't block this turn": the rule, held for its time by what made it, wherever that is now.
+        foreach (var (effect, maker) in HeldRules(state))
+            if (Continuous(effect).Any() && ObjectsOf(effect) is { } objects)
+                yield return (effect, objects, maker);
 
         foreach (var (ability, source) in FromGraveyards(state).Concat(FromStack(state)))
             foreach (var effect in Continuous(During(ability.Effect, state, source)))
@@ -1220,6 +1240,9 @@ public sealed record Characteristics(
         if (!spells && !abilities)
             return null;
         var opponents = cantBe.Controller is not null;
+        // "Can't be the targets of spells or activated abilities" (Peace Talks): triggered ones still can.
+        if (spells && !abilities && !opponents && cantBe.By.Contains("ActivatedAbilities"))
+            return TargetedBySpellsOrActivated;
         return spells && abilities ? (opponents ? "BeTargetedByOpponents" : "BeTargeted")
             : (spells ? "BeTargetedBySpells" : "BeTargetedByAbilities") + (opponents ? "OfOpponents" : "");
     }
@@ -1479,7 +1502,7 @@ public sealed record Characteristics(
         {
             if (source.FaceDown)
                 continue;
-            var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
+            var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && !IsHeldRule(x) && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
             foreach (var ability in abilities.OfType<StaticAbility>())
             {
                 if (ability.While is { } condition)
@@ -1495,6 +1518,9 @@ public sealed record Characteristics(
                     yield return (effect, source);
             }
         }
+
+        foreach (var (effect, source) in HeldRules(state))
+            yield return (effect, source);
 
         foreach (var (ability, source) in FromGraveyards(state))
             foreach (var effect in Flatten(ability.Effect))

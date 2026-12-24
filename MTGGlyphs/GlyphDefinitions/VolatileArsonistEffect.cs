@@ -8,7 +8,7 @@ public class VolatileArsonistEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["it deals 1 damage to each of up to one target creature, up to one target player, and/or up to one target planeswalker"];
 
-    // 'up to one target player' as a target player.
+    // Each of the three may be left out.
     public Ir.IrNode Means => new Ir.DealDamage(
         ThisCard,
         [
@@ -17,7 +17,7 @@ public class VolatileArsonistEffect : Glyph, ICardSpecific
                 new Ir.Union(
                     [
                         new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), 1, true, Binding: "#1"),
-                        new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#2"),
+                        new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#2", UpTo: true),
                         new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Planeswalker]), 1, true, Binding: "#3")],
                     Ir.Connective.AndOr))]);
 }
