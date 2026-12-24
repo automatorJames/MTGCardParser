@@ -225,14 +225,14 @@ static class PlayoutCommands
             PlayHere(Math.Max(1, here));
         else
         {
-            var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "record" or "leaves" or "play" or "why")).Concat(wantsLeaves ? ["leaves=1"] : []).ToList();
+            var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "fill" or "parallel" or "record" or "leaves" or "play" or "why")).Concat(wantsLeaves ? ["leaves=1"] : []).ToList();
             ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("playouts", "play", passed, judge is null ? [] : [$"playouts,eval={judgeFile}"], (line, _) =>
             {
                 if (!line.StartsWith("PLAYED ") || System.Text.Json.JsonSerializer.Deserialize<Played>(line[7..], Json) is not { } result)
                     return null;
                 Record(result);
                 return result.Game;
-            }, Rounds: Number("rounds", 12)), Math.Max(0, here), queue, CancellationToken.None).Wait();
+            }, Rounds: Number("rounds", 12), Fill: Real("fill", 0.5)), Math.Max(0, here), queue, CancellationToken.None).Wait();
             if (!queue.AllDone)
                 PlayHere(Math.Max(1, here));
         }
