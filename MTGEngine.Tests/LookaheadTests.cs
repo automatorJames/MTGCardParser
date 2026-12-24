@@ -269,6 +269,33 @@ public sealed class LookaheadTests
         Assert.False(game.State.Object(creature).IsKnownTo(viewer));
     }
 
+    // The Search bot's rollouts had turned up the very card its opponent had manifested.
+    [Fact]
+    public void AnOpponentsManifestedCardIsDealtAgain()
+    {
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Basic("Swamp"), 20)),
+            Cards.DeckOf("B", (Cards.Vanilla("Bear", "{1}{G}", 2, 2), 1), (Cards.Named("Giant Growth"), 3), (Cards.Basic("Forest"), 16)),
+            new PassiveAgent(), new PassiveAgent());
+        var opponent = new PlayerId(1);
+        var bear = game.State.Player(opponent).Hand.Concat(game.State.Player(opponent).Library).First(id => game.State.Object(id).Card.Name == "Bear");
+        game.MoveToZone(bear, Zone.Library, opponent);
+        Assert.NotNull(game.Manifest(bear, opponent));
+
+        HashSet<string> SeenBy(int viewer) =>
+            Enumerable.Range(0, 60).Select(seed => HiddenInformation.Redeal(game.State, new PlayerId(viewer), new Random(seed)).Object(bear)).Select(x =>
+            {
+                Assert.True(x.FaceDown && x.Zone == Zone.Battlefield);
+                return x.Card.Name;
+            }).ToHashSet();
+        Assert.Contains("Forest", SeenBy(0));
+        Assert.Contains("Giant Growth", SeenBy(0));
+        Assert.Equal(["Bear"], SeenBy(1));
+        // The opponent's cards are the same ones, in other places.
+        var dealt = HiddenInformation.Redeal(game.State, new PlayerId(0), new Random(3));
+        Assert.Equal(game.State.Objects.Values.Select(x => x.Card.Name).Order(), dealt.Objects.Values.Select(x => x.Card.Name).Order());
+    }
+
     [Fact]
     public void DuressRevealsTheOpponentsHand()
     {
