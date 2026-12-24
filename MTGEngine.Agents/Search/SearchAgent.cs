@@ -61,8 +61,6 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Clean">Block plans also with what kills an attacker and survives, whatever bigger attacker the same creature could block instead.</param>
 /// <param name="Ganged">The rollouts' players block an attacker with two creatures where they kill it for no more than one of theirs, or two worth little more, as people do, and don't attack into that; they never had, so each such attack came home (off until a match says it helps).</param>
 /// <param name="Twins">Of targets alike in everything (a second Tunnel Surveyor as the first stands) one is tried, not each: two plans that are the same had two chances to score well by luck, and took passing's place among the last.</param>
-/// <param name="Charms">A counterspell with another mode ("or manifest dread", Twist Reality) is weighed for that mode in its own main phases too, and cast when that is better than everything else by more than <see cref="CharmMargin"/>: at 9 life with 8 damage a turn coming it held one that would have made a blocker, and its rules never let the search see it. (Off until a match has measured it.)</param>
-/// <param name="Handicap">What a rule of its own holds back in its own main phase (an instant that could wait, a counterspell's other mode, a trick with no fight) is a plan all the same, but chosen only when it's better than all the others by more than <see cref="HandicapMargin"/>: of 24 turns with a play it had never weighed that did better, all were such. At most <see cref="HeldBackTried"/> are looked at, by a few rollouts each, and two of them join the search. (Off until a match has measured it.)</param>
 /// <param name="Level">Removal that isn't well spent (<see cref="Spending.Cost"/>) loses a tie: passing is played on as long as the best, and is chosen when it scores within <paramref name="PriorMargin"/> of it.</param>
 /// <param name="Mirrors">As <paramref name="Twins"/> for attacks and blocks that differ only in which of two alike creatures goes or is blocked (one of two Glimmers beside Fear of Infinity), and for the same targets named in another order.</param>
 /// <param name="Staying">In its own main phases passing lasts to the final round whatever else is weighed: the margins it has there, for a permanent that can wait for the second main phase and one that arrives idle, count only what lasted that long (off until it is known what it changes).</param>
@@ -142,8 +140,6 @@ public sealed record SearchOptions(
     bool Clean = true,
     bool Twins = true,
     bool Level = true,
-    bool Charms = false,
-    bool Handicap = false,
     bool Mirrors = true,
     bool Staying = false,
     BoardEvaluator Leaf = null,
@@ -207,7 +203,7 @@ public sealed class SearchStats
 /// One candidate a search tries: an action by its index among those offered and, with passing just before combat, how
 /// to attack or block when the declaration comes (null: as the fallback agent would).
 /// </summary>
-public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null, PlanAnswer Answer = null, bool HeldBack = false)
+public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null, PlanAnswer Answer = null)
 {
     /// <param name="viewer">With a player, others' face-down cards aren't named.</param>
     public string Describe(GameState state, ImmutableList<LegalAction> actions, PlayerId? viewer = null)
@@ -464,16 +460,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions, Spent);
         var scale = _options.Scaled ? Scale(_means) : 1;
-        // Handicap: what its rules hold back is taken only when it's clearly better than all they don't.
-        if (_options.Handicap && plans.Any(x => x.HeldBack))
-        {
-            var allowed = _means.Where(x => !x.Plan.HeldBack).DefaultIfEmpty(_all.Where(x => !x.Plan.HeldBack).DefaultIfEmpty((null, -1)).MaxBy(x => x.Mean)).MaxBy(x => x.Mean);
-            if (allowed.Plan is not null && (!best.HeldBack || allowed.Mean >= _means.Max(x => x.Mean) - HandicapMargin * scale))
-            {
-                best = allowed.Plan;
-                _means = _means.Where(x => !x.Plan.HeldBack).DefaultIfEmpty(allowed).ToList();
-            }
-        }
         if (_options.PriorMargin > 0 && best.Attackers is null && best.Blocks is null
             && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
             && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
@@ -488,11 +474,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (_options.Level && Spent(best) > 0 && _means.Where(x => action.Options[x.Plan.Action] is PassPriority).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } keeping } level
             && level.Mean >= _means.Max(x => x.Mean) - _options.PriorMargin * scale)
             best = keeping;
-        // Charms: a counterspell goes for its other mode only when that's clearly better than keeping it.
-        if (_options.Charms && state.StackIsEmpty && state.IsMainPhase && CountersOrElse(state, action.Options[best.Action])
-            && _means.Where(x => !CountersOrElse(state, action.Options[x.Plan.Action])).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } countering } instead
-            && instead.Mean >= _means.Max(x => x.Mean) - CharmMargin * scale)
-            best = countering;
         // Trades: a creature is attacked with into a blocker worth less that kills it, theirs to take or leave, only when that's clearly
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
         if ((_options.Trades || _options.Doubled) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
@@ -574,12 +555,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     public static double Scale(double chance) => Math.Max(0.1, 4 * Math.Clamp(chance, 0, 1) * (1 - Math.Clamp(chance, 0, 1)));
 
-    /// <summary>A counterspell that can be cast for something else: "choose one", one of them a counter and another not.</summary>
-    static bool CountersOrElse(GameState state, LegalAction action) =>
-        action is CastSpell cast && CastFace(state, cast) is { IsInstant: true } face && CardRoles.Of(face) == Role.Counter
-        && face.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ModalEffect>().FirstOrDefault() is { Modes: { Count: > 1 } modes }
-        && modes.Any(x => !MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is MTGRulesIR.Model.CounterSpell));
-
     /// <summary>
     /// Whether the action turns up a creature that is blocking or blocked: the fight is settled, what the rollouts make of it is no
     /// guess, and the fallback, which seldom turns anything up, has no reason of its own to pass (Shrewd Storyteller, face down and
@@ -606,13 +581,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <summary>How much better, as a chance of winning, casting a permanent that arrives idle must score than keeping it.</summary>
     const double PatientMargin = 0.03;
     const double TradeMargin = 0.03;
-    /// <summary>How much better a counterspell's other mode must score than keeping it: the rollouts' player makes less of a counterspell than the bot does.</summary>
-    const double CharmMargin = 0.05;
-
-    /// <summary>How much better a play its rules hold back must score than every other.</summary>
-    const double HandicapMargin = 0.05;
-    const int HeldBackTried = 8;
-    const int HeldBackRollouts = 4;
 
     /// <summary>
     /// How much better keeping an instant's mana must score than casting a permanent: much, for rollouts value a board built up
@@ -729,8 +697,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     {
         var state = game.State;
         var plans = Candidates(state, choose.Options).SelectMany(i => Targeted(game, choose, i)).ToList();
-        if (_options.Handicap && state.ActivePlayer == choose.Player && state.IsMainPhase)
-            plans.AddRange(HeldBack(game, choose, plans));
         if (!_options.Combat || !state.StackIsEmpty)
             return plans;
         var me = choose.Player;
@@ -755,49 +721,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));
         }
         return plans;
-    }
-
-    /// <summary>
-    /// The plays that its rules left out of <paramref name="plans"/>, each with its targets, those something on the stack is aimed at first:
-    /// the best two of them by a few rollouts, where they do no worse there than passing. None with a land to play, which goes down first.
-    /// </summary>
-    List<Plan> HeldBack(Game game, ChooseAction choose, List<Plan> plans)
-    {
-        var (state, options) = (game.State, choose.Options);
-        var pass = options.FindIndex(x => x is PassPriority);
-        if (pass < 0 || plans.Any(x => options[x.Action] is PlayLand))
-            return [];
-        var seen = plans.Select(x => Key(state, options[x.Action])).ToHashSet();
-        var aimedAt = state.Stack.SelectMany(x => x.Targets).ToHashSet();
-        var each = new List<List<Plan>>();
-        for (var i = 0; i < options.Count; i++)
-        {
-            if (options[i] is not (CastSpell or ActivateAbility) || options[i] is ActivateAbility mana && PaidAutomatically(state, mana) || !seen.Add(Key(state, options[i])) || Run(game, choose, i, null) is not { } probe)
-                continue;
-            if (probe.Modes is { Options.Count: > 1 } modes)
-                foreach (var (text, mode) in modes.Options.Select((text, mode) => (text, mode)).Where(x => LiveMode(probe, modes, x.mode)))
-                    Add(new Plan(i, Mode: mode, ModeText: text, HeldBack: true), Run(game, choose, i, mode));
-            else
-                Add(new Plan(i, HeldBack: true), probe);
-        }
-        // (Each action's first target before any's second.)
-        var tried = each.SelectMany(x => x.Select((plan, place) => (plan, place))).OrderBy(x => x.place).Select(x => x.plan).Take(HeldBackTried).ToList();
-        if (tried.Count == 0)
-            return [];
-        var worth = Weigh(game, choose.Player, [new Plan(pass), .. tried], 0, HeldBackRollouts, Stats.Decisions).Select(x => x.Average(y => y ?? 0)).ToList();
-        Stats.Rollouts += worth.Count * HeldBackRollouts;
-        return Enumerable.Range(1, tried.Count).Where(i => worth[i] >= worth[0]).OrderByDescending(i => worth[i]).Take(2).Select(i => tried[i - 1]).ToList();
-
-        void Add(Plan plan, Probe asked)
-        {
-            if (asked?.Found is not { Candidates.Count: > 1 } prompt)
-            {
-                each.Add([plan]);
-                return;
-            }
-            var ranked = HeuristicAgent.Rank(state, prompt, _options.CardWards).Select(x => x.Target).ToList();
-            each.Add([.. ranked.OrderByDescending(aimedAt.Contains).DistinctBy(x => Like(state, x)).Select(x => plan with { Targets = [x, .. ranked.Where(y => !y.Equals(x)).Take(Math.Max(0, prompt.Min - 1))] })]);
-        }
     }
 
     /// <summary>The prompt a modal spell's mode is chosen with as it's cast.</summary>
@@ -1278,8 +1201,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 return plans[remaining[0]];
             }
             var halved = remaining.Take((remaining.Count + 1) / 2).ToList();
-            if (halved.All(c => plans[c].HeldBack) && remaining.Where(c => !plans[c].HeldBack).Cast<int?>().FirstOrDefault() is { } best)
-                halved.Add(best);
             halved.AddRange(remaining.Where(c => Kept(c) && !halved.Contains(c)).ToList());
             remaining = halved;
         }
@@ -1458,9 +1379,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <param name="horizon">The positions to keep: at the first decision after each of so many turns past this one, the game's end standing for those it never came to (0: three, and none for those).</param>
     /// <param name="whole">False: played no further than the last of those, the very positions a whole playout goes through in a quarter of the time or so.</param>
     /// <param name="elsewhere">Each plan is carried out once more for each playout, on a deal apart (<see cref="StudiedPlayout.Elsewhere"/>), the same for every plan.</param>
-    /// <param name="players">Who plays on for both sides, from a seed; the rollouts' player when null.</param>
-    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true, bool elsewhere = false, Func<int, IDecisionMaker> players = null) =>
-        PlayedToTheEnd(game, me, actions, plans, plans.Select(_ => playouts).ToList(), decision, players, horizon, whole, elsewhere);
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true, bool elsewhere = false) =>
+        PlayedToTheEnd(game, me, actions, plans, plans.Select(_ => playouts).ToList(), decision, null, horizon, whole, elsewhere);
 
     IReadOnlyList<IReadOnlyList<StudiedPlayout>> PlayedToTheEnd(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, IReadOnlyList<int> times, int decision, Func<int, IDecisionMaker> players, int horizon = 0, bool whole = true, bool elsewhere = false)
     {
@@ -1800,17 +1720,16 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            var bothWays = _options.Charms && state.StackIsEmpty && state.IsMainPhase && state.Priority == state.ActivePlayer && CountersOrElse(state, options[i]);
-            if (holdInstants && !bothWays && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
+            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
                 continue;
-            if (holdAnswers && !bothWays && options[i] is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card))
+            if (holdAnswers && options[i] is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card))
                 continue;
             // A counterspell with another mode ("or manifest dread", Twist Reality): on its own turn with nothing to answer it's kept
             // for the opponent's, whose end step still has the other mode.
-            if (_options.Careful && !bothWays && (holdAnswers || _options.Timely && ownOnStack) && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
+            if (_options.Careful && (holdAnswers || _options.Timely && ownOnStack) && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
                 continue;
             // Equipment goes from one creature to another once a turn, and not after combat (Glimmerlight, moved seven times in a
             // turn for the mana of the Murder in hand).

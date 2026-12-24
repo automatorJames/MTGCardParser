@@ -288,34 +288,6 @@ public sealed class BotJudgementTests4
         Assert.Equal((0, 6), (Kept(false), Kept(true)));
     }
 
-    // Twist Reality, a counterspell "or manifest dread", waited for the opponent's turn whatever the board: at 9 life with 8 damage coming it was
-    // never weighed as the blocker it makes (played to the end: 77% against 35%). Here four 6/4s are lethal but for one blocker.
-    [Fact]
-    public void A_counterspell_is_cast_for_its_other_mode_where_that_saves_the_game()
-    {
-        List<string> Cast(bool charms, int wurms) => Taken(x => x with { Charms = charms }, 3, [.. Out("Island", "Island", "Island"), .. Hand("Twist Reality"),
-            .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Battlefield), wurms)]).Where(x => x.Contains("Twist Reality")).ToList();
-        Assert.Empty(Cast(false, 4));
-        Assert.Equal(3, Cast(true, 4).Count);
-        // With an opponent about to cast 6/4s it's kept for them.
-        var giants = new DeckModel([Cards.DeckOf("Giants", (Cards.Basic("Forest"), 17), (Cards.Named("Craw Wurm"), 12), (Cards.Named("Grizzly Bears"), 11))]);
-        Assert.DoesNotContain(Taken(x => x with { Charms = true, Decks = giants }, 3, [.. Out("Island", "Island", "Island"), .. Hand("Twist Reality"),
-            .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 6), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Hand), 3)]), x => x.Contains("Twist Reality"));
-    }
-
-    // The general form: what its rules hold back in its own main phase is weighed too, and done where it's clearly better. Turn Inside Out ("when it
-    // dies this turn, manifest dread") on a creature that Glassworks is about to kill is a creature for one mana, and was never weighed.
-    [Fact]
-    public void What_its_rules_hold_back_is_done_where_it_is_clearly_better()
-    {
-        (string, PlayerId, Zone)[] lethal = [.. Out("Island", "Island", "Island"), .. Hand("Twist Reality"), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Battlefield), 4)];
-        Assert.Equal(3, Taken(x => x with { Handicap = true }, 3, lethal).Count(x => x.Contains("Twist Reality")));
-
-        (string, PlayerId, Zone)[] dying = [.. Out("Mountain", "Mountain", "Mountain", "Mountain"), .. Hand("Glassworks // Shattered Yard", "Turn Inside Out"), ("Hill Giant", P1, Zone.Battlefield)];
-        Assert.DoesNotContain(Taken(x => x, 3, dying), x => x.Contains("Turn Inside Out"));
-        Assert.InRange(Taken(x => x with { Handicap = true }, 3, dying).Count(x => x.Contains("Turn Inside Out")), 2, 3);
-    }
-
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was
     // offered whole, and answered by chance, with no room out: twice in a game nothing came back.
     [Fact]
