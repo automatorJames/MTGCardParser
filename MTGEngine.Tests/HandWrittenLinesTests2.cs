@@ -483,7 +483,7 @@ public sealed class HandWrittenLinesTests2
         Assert.True(Has(game, it, "Trample"));
     }
 
-    [Fact(Skip = "fault: enchanted player's graveyard")]
+    [Fact]
     public void Wheel_of_Sun_and_Moon_turns_only_the_enchanted_players_cards()
     {
         var game = Start(new Do("P1"));
@@ -520,7 +520,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((last, 40), (Assert.Single(game.P1().Library), Library(game)));
     }
 
-    [Fact(Skip = "fault: each controller's own amount")]
+    [Fact]
     public void Seeds_of_Innocence_pays_each_controller_for_theirs()
     {
         var game = Start();
@@ -584,7 +584,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData(true, 17, 0, 0, Skip = "fault: discard as one of two costs")]
+    [InlineData(true, 17, 0, 0)]
     [InlineData(false, 11, 1, 1)]
     public void Torment_of_Hailfire_three_times(bool pays, int life, int kept, int hand)
     {
@@ -917,7 +917,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData("", "Foe>A,Foe>A")]
-    [InlineData("Foe>B", "Foe>B,Foe>B", Skip = "fault: who chooses the blocks")]
+    [InlineData("Foe>B", "Foe>B,Foe>B")]
     public void Brutal_Hordechief_has_them_block_as_you_choose(string wanted, string blocks)
     {
         var game = Start(new Do(blocks: wanted), new Do());
@@ -950,7 +950,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal(zones, Zones(game, pacifism, ring));
     }
 
-    [Fact(Skip = "fault: only creatures can be enchanted this way")]
+    [Fact]
     public void Retether_puts_no_Aura_on_a_noncreature()
     {
         var game = Start(new Do("Forest|Foe"));
@@ -960,7 +960,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((Zone.Battlefield, foe, Zone.Graveyard), (In(game, aura), game.State.Object(aura).AttachedTo, In(game, growth)));
     }
 
-    [Fact(Skip = "fault: a card put into an opponent's graveyard from anywhere")]
+    [Fact]
     public void Duskmantle_Guildmage_drains_for_their_graveyard_only()
     {
         var game = Start(new Do("P1"));
@@ -981,7 +981,7 @@ public sealed class HandWrittenLinesTests2
         Dies(game, token.Id); Assert.Empty(Tokens(game));
     }
 
-    [Fact(Skip = "fault: cards you cycled or discarded this turn")]
+    [Fact]
     public void Shadow_of_the_Grave_returns_this_turns_discards()
     {
         var game = Start();
@@ -1012,7 +1012,7 @@ public sealed class HandWrittenLinesTests2
         Attack(game, a); Assert.Equal((true, false), (Has(game, a, "Trample"), Has(game, idle, "Trample")));
     }
 
-    [Fact(Skip = "fault: attacking one of your opponents")]
+    [Fact]
     public void Oviya_gives_nothing_to_what_attacks_you_or_a_planeswalker()
     {
         var game = Start();
@@ -1087,7 +1087,7 @@ public sealed class HandWrittenLinesTests2
         var theirs = Put(game, "Desert Cerodon", P1); Dies(game, theirs); Assert.Equal(Zone.Graveyard, In(game, theirs));
     }
 
-    [Fact(Skip = "fault: and it wasn't cycled")]
+    [Fact]
     public void Abandoned_Sarcophagus_leaves_a_cycled_card_in_the_graveyard()
     {
         var game = Start();
@@ -1129,7 +1129,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData(2, "4/4")]
-    [InlineData(9, "9/9", Skip = "fault: a negative X")]
+    [InlineData(9, "9/9")]
     public void Flunk_is_worse_for_an_empty_hand(int held, string size)
     {
         var game = Start();
@@ -1199,7 +1199,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal([other, third], Attackers(game, P1));
     }
 
-    [Fact(Skip = "fault: other than the one that entered")]
+    [Fact]
     public void Portcullis_counts_the_others()
     {
         var game = Start();
@@ -1290,7 +1290,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((40, 40), (Library(game), Library(game, P1)));
     }
 
-    [Fact(Skip = "fault: put them back in any order")]
+    [Fact]
     public void Spy_Network_orders_your_four()
     {
         var game = Start(new Do("P1", says: "Wanted"));
@@ -1320,16 +1320,16 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal(Zone.Graveyard, In(game, a)); Assert.All(idle, x => Assert.Equal(Zone.Battlefield, In(game, x)));
     }
 
-    [Fact(Skip = "fault: the topmost land, not the top card")]
+    [Fact]
     public void Ziatoras_Envoy_plays_no_land_from_under_the_top_card()
     {
-        var game = Start(new Do(pick: 0));
+        var game = Start(new Do(yes: false));
         var it = Put(game, "Ziatora's Envoy"); var card = Top(game, Bear);
         Hit(game, it, P1, 5);
         Assert.Equal(Zone.Hand, In(game, card));
     }
 
-    [Fact(Skip = "fault: this effect doesn't remove Auras")]
+    [Fact]
     public void Spectra_Ward_leaves_Auras_on()
     {
         var game = Start(new Do("Mine"), new Do("Mine"));
@@ -1341,7 +1341,7 @@ public sealed class HandWrittenLinesTests2
         var bolt = Put(game, "Lightning Bolt", P1, Zone.Hand); Cast(game, "Lightning Bolt", P1); Assert.Equal(1, game.State.Object(mine).Damage);
     }
 
-    [Fact(Skip = "fault: each kind of counter you have")]
+    [Fact]
     public void Aetheric_Amplifier_doubles_your_own_counters()
     {
         var me = new Do(says: "you have"); var game = Start(me);
@@ -1360,7 +1360,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((Zone.Graveyard, 7, 2), (In(game, held), Hand(game, P1), Hand(game)));
     }
 
-    [Fact(Skip = "fault: any number of target opponents")]
+    [Fact]
     public void Wheel_and_Deal_may_target_no_one()
     {
         var game = Start(new Do("no one", few: true));
@@ -1447,7 +1447,7 @@ public sealed class HandWrittenLinesTests2
     [Theory]
     [InlineData("{4}{G}", Zone.Battlefield)]
     [InlineData("{5}{G}", Zone.Hand)]
-    [InlineData("land", Zone.Battlefield, Skip = "fault: the land isn't played as it resolves")]
+    [InlineData("land", Zone.Battlefield)]
     [InlineData("no", Zone.Hand)]
     public void Ziatoras_Envoy_plays_no_more_than_its_damage(string cost, Zone zone)
     {
@@ -1493,7 +1493,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData(true, 0, 1, Skip = "fault: onto the battlefield instead of putting it into your hand")]
+    [InlineData(true, 0, 1)]
     [InlineData(false, 1, 0)]
     public void Caravan_Vigil_with_morbid(bool died, int hand, int play)
     {
@@ -1517,7 +1517,7 @@ public sealed class HandWrittenLinesTests2
         Hit(game, source, P1, 3, false); Assert.Equal(damage, game.State.Object(foe).Damage);
     }
 
-    [Fact(Skip = "fault: what it's blocking")]
+    [Fact]
     public void Gomazoa_shuffles_away_what_it_blocks()
     {
         var game = Start();
@@ -1551,7 +1551,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((found, found == 1 ? Zone.Hand : Zone.Library, Zone.Library), (Hand(game), In(game, two), In(game, deep)));
     }
 
-    [Theory(Skip = "fault: attack enchanted creature's controller")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Public_Enemy_sends_creatures_at_its_controller(bool theirs)
@@ -1632,7 +1632,7 @@ public sealed class HandWrittenLinesTests2
         Begin(game, Step.End, P0); Assert.Empty(Tokens(game)); Assert.Equal(Zone.Battlefield, In(game, it));
     }
 
-    [Fact(Skip = "fault: exactly one creature")]
+    [Fact]
     public void Nacatl_War_Pride_is_blocked_by_exactly_one()
     {
         var game = Start(null, new Do(blocks: "A>Nacatl War-Pride|B>Nacatl War-Pride"));
@@ -1644,7 +1644,7 @@ public sealed class HandWrittenLinesTests2
     [Theory]
     [InlineData("Pirate", 3, true)]
     [InlineData("Pirate", 2, false)]
-    [InlineData("Bear", 3, false, Skip = "fault: three or more Pirates")]
+    [InlineData("Bear", 3, false)]
     public void Admiral_Beckett_Brass_takes_after_three_Pirates_hit(string type, int hits, bool takes)
     {
         var game = Start(new Do("Prize"));
@@ -1655,7 +1655,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((takes ? P0 : P1, type == "Pirate" ? "3/3" : "2/2"), (game.State.Object(prize).Controller, PT(game, crew[0])));
     }
 
-    [Fact(Skip = "fault: three or more Pirates")]
+    [Fact]
     public void Admiral_Beckett_Brass_counts_a_Pirate_once()
     {
         var game = Start(new Do("Prize"));
@@ -1719,7 +1719,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal(size, PT(game, foe));
     }
 
-    [Fact(Skip = "fault: as you cast this spell")]
+    [Fact]
     public void Lethal_Exploit_counts_them_as_it_was_cast()
     {
         var game = Start(new Do("Foe"));
@@ -1729,7 +1729,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData("Equipment", true, Skip = "fault: Equipment without paying")]
+    [InlineData("Equipment", true)]
     [InlineData("Treasure", false)]
     public void Nahiri_casts_the_exiled_Equipment_free(string type, bool free)
     {
@@ -1743,7 +1743,7 @@ public sealed class HandWrittenLinesTests2
         Next(game, P0); Assert.False(CanCast(game, card));
     }
 
-    [Fact(Skip = "fault: other than target creature")]
+    [Fact]
     public void Terrifying_Presence_stops_all_but_one()
     {
         var game = Start(new Do("A"));
@@ -1766,7 +1766,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false, Skip = "fault: that opponent chooses target creature")]
+    [InlineData(false)]
     public void Mogg_Assassin_leaves_the_choice_to_the_opponent(bool won)
     {
         var game = Start(new Do("Foe|Foe2"), new Do("Mine"));
@@ -1776,7 +1776,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData(0, "Graveyard", 15, 0, Skip = "fault: that player sacrifices")]
+    [InlineData(0, "Graveyard", 15, 0)]
     [InlineData(1, "Battlefield", 13, 2)]
     public void Damocles_Base_asks_the_player_it_hit(int pick, string zone, int life, int drawn)
     {
@@ -1848,7 +1848,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData(1, 2, "")]
-    [InlineData(1, 1, "", Skip = "fault: tied for the most")]
+    [InlineData(1, 1, "")]
     [InlineData(2, 1, "Foe>Hooded Horror")]
     public void Hooded_Horror_slips_by_the_player_with_most(int mine, int theirs, string blocks)
     {
@@ -1877,7 +1877,7 @@ public sealed class HandWrittenLinesTests2
         var asked = me.Asked.First(x => x.StartsWith("ChooseOne")); Assert.Contains("Held", asked); Assert.DoesNotContain("Forest", asked);
     }
 
-    [Fact(Skip = "fault: a name revealed this way")]
+    [Fact]
     public void Alhammarret_names_no_other_card()
     {
         var me = new Do(); var game = Start(me);
@@ -1947,7 +1947,7 @@ public sealed class HandWrittenLinesTests2
     [Theory]
     [InlineData(true, 0, "Graveyard,Battlefield")]
     [InlineData(false, 0, "Battlefield,Graveyard")]
-    [InlineData(false, 3, "Graveyard,Battlefield", Skip = "fault: the opponent is asked to pay")]
+    [InlineData(false, 3, "Graveyard,Battlefield")]
     public void Crooked_Scales_may_flip_again(bool won, int pays, string zones)
     {
         var me = new Do("Foe|Mine", yes: pays > 0); var game = Start(me);
@@ -2019,7 +2019,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData(true, "5/2")]
-    [InlineData(false, "2/2", Skip = "fault: all of them attack")]
+    [InlineData(false, "2/2")]
     public void Mob_Mentality_wants_them_all(bool all, string size)
     {
         var game = Start(new Do("Mine"));
@@ -2067,7 +2067,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal("Hand,Hand,Hand", Zones(game, any, horse, car));
     }
 
-    [Fact(Skip = "fault: a creature card with no abilities")]
+    [Fact]
     public void Rise_from_the_Wreck_returns_one_with_no_abilities()
     {
         var game = Start(new Do("Any|Plain"));
@@ -2112,7 +2112,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData(1, 5, "9/9", Skip = "fault: or toughness")]
+    [InlineData(1, 5, "9/9")]
     [InlineData(5, 1, "9/9")]
     public void Freelance_Muscle_takes_the_greatest_power_or_toughness(int power, int toughness, string size)
     {
@@ -2135,7 +2135,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData("+1/+1")]
-    [InlineData("charge", Skip = "fault: a counter that isn't there pays")]
+    [InlineData("charge")]
     public void Ion_Storm_spends_either_counter(string kind)
     {
         var me = new Do("P1|Holder"); var game = Start(me);
@@ -2192,7 +2192,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((true, true, false, false), (Is(it, has), Is(mine, has), Is(it, lacks), Is(mine, lacks)));
     }
 
-    [Fact(Skip = "fault: each other attacking Aurochs")]
+    [Fact]
     public void Aurochs_counts_every_other_Aurochs()
     {
         var game = Start();
@@ -2203,7 +2203,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData(true, 20)]
-    [InlineData(false, 18, Skip = "fault: becomes unblocked")]
+    [InlineData(false, 18)]
     public void Ydwen_Efreet_may_lose_its_nerve(bool won, int life)
     {
         var game = Start();
@@ -2212,7 +2212,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((life, won ? 3 : 0), (Life(game), game.State.Object(foe).Damage));
     }
 
-    [Fact(Skip = "fault: turn that creature face up")]
+    [Fact]
     public void Staff_Room_turns_a_creature_up()
     {
         var game = Start(new Do(says: "face up"));
@@ -2307,7 +2307,7 @@ public sealed class HandWrittenLinesTests2
         CastWith(game, "Sundering Archaic", mana); Assert.Equal(zone, In(game, prize));
     }
 
-    [Fact(Skip = "fault: the Forests sacrificed as it entered")]
+    [Fact]
     public void Wood_Elemental_is_as_big_as_the_Forests_it_ate()
     {
         var game = Start(new Do("Forest"));
@@ -2318,7 +2318,7 @@ public sealed class HandWrittenLinesTests2
         Next(game, P0); Assert.Equal("2/2", PT(game, it));
     }
 
-    [Fact(Skip = "fault: dies during combat")]
+    [Fact]
     public void Cathedral_Membrane_bursts_on_what_it_blocked()
     {
         var game = Start();
@@ -2327,7 +2327,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((Zone.Graveyard, 6, 0), (In(game, it), game.State.Object(foe).Damage, game.State.Object(other).Damage));
     }
 
-    [Fact(Skip = "fault: dies during combat")]
+    [Fact]
     public void Cathedral_Membrane_bursts_in_a_played_turn()
     {
         var game = Start(new Do(blocks: "Cathedral Membrane>Foe"));
@@ -2409,7 +2409,7 @@ public sealed class HandWrittenLinesTests2
         game.Emit(new PriorityGiven(P0)); Assert.DoesNotContain(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == more);
     }
 
-    [Theory(Skip = "fault: the chosen pile can't block")]
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     public void Stand_or_Fall_lets_one_pile_block(int pick)
@@ -2431,7 +2431,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData(2, "", Skip = "fault: power against the enchanted creature's toughness")]
+    [InlineData(2, "")]
     [InlineData(1, "Cursed>Foe")]
     public void Ironclaw_Curse_shies_from_strength(int power, string blocks)
     {
@@ -2479,7 +2479,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal("A,B,C", string.Join(",", game.P1().Library.Take(3).Select(x => game.State.Object(x).Card.Name)));
     }
 
-    [Fact(Skip = "fault: that player looks at yours")]
+    [Fact]
     public void Tahngarths_Glare_orders_both_libraries()
     {
         var me = new Do(says: "A|B|C"); var foe = new Do(says: "X|Y|Z"); var game = Start(me, foe);
@@ -2490,7 +2490,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData(true, "Battlefield,Battlefield,Graveyard")]
-    [InlineData(false, "Graveyard,Battlefield,Battlefield", Skip = "fault: sacrificed by its controller")]
+    [InlineData(false, "Graveyard,Battlefield,Battlefield")]
     public void Tide_of_War_takes_one_side_of_the_blocks(bool won, string zones)
     {
         var game = Start();
@@ -2771,7 +2771,7 @@ public sealed class HandWrittenLinesTests2
         game.Take(way, P0); Assert.Equal(18, game.P0().Pool.Total); Settle(game); Assert.Equal(Zone.Battlefield, In(game, card));
     }
 
-    [Fact(Skip = "fault: legality leaves the reduction out")]
+    [Fact]
     public void Green_Goblin_reckons_the_lower_cost()
     {
         var game = Start();
@@ -2847,7 +2847,7 @@ public sealed class HandWrittenLinesTests2
         Next(game, P0); Begin(game, Step.End, P0); Assert.Equal(discarded ? 1 : 0, Tokens(game).Count);
     }
 
-    [Theory(Skip = "fault: at random, or your choice instead")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Typhoid_Mary_chooses_after_a_discard(bool discarded)
@@ -2872,7 +2872,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData(true, Skip = "fault: with that name")]
+    [InlineData(true)]
     [InlineData(false)]
     public void Deadly_Cover_Up_erases_a_name(bool evidence)
     {
@@ -3002,5 +3002,74 @@ public sealed class HandWrittenLinesTests2
         var game = Start(new Do("Forest")); var land = Put(game, "Forest"); Cast(game, "Awakening of Vitu-Ghazi");
         Assert.Equal(["Vitu-Ghazi"], Filters.NamesOf(game.State.Object(land))); Assert.Equal("9/9", PT(game, land));
         Assert.Contains("Land", Characteristics.Of(game.State, game.State.Object(land)).Types);
+    }
+
+    [Fact]
+    public void Shadow_of_the_Grave_returns_what_was_discarded_this_turn()
+    {
+        var game = Start(); var old = Put(game, Creature("Old"), P0, Zone.Graveyard); var thrown = Put(game, Creature("Thrown"), P0, Zone.Hand); var theirs = Put(game, Creature("Theirs"), P1, Zone.Hand);
+        game.Discard(P0, thrown); game.Discard(P1, theirs); Cast(game, "Shadow of the Grave");
+        Assert.Equal("Graveyard,Hand,Graveyard", Zones(game, old, thrown, theirs));
+    }
+
+    [Theory]
+    [InlineData(3, true, true)]
+    [InlineData(3, false, false)]
+    [InlineData(2, true, false)]
+    public void An_escape_cost_is_lessened_like_any_other(int others, bool cheaper, bool castable)
+    {
+        var game = Start(); var sleep = Put(game, "Sleep of the Dead", P0, Zone.Graveyard); Put(game, Creature("Foe"), P1);
+        for (var i = 0; i < others; i++) Put(game, Bear, P0, Zone.Graveyard);
+        if (cheaper) Put(game, "Goblin Electromancer"); Put(game, "Island"); Put(game, "Island");
+        game.Emit(new PriorityGiven(P0)); Assert.Equal(castable, game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == sleep));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Captain_Kirk_does_more_with_an_empty_hand(bool empty, int officers)
+    {
+        var game = Start(new Do(says: "discard")); var held = Put(game, Creature("Held"), P0, empty ? Zone.Graveyard : Zone.Hand); Enter(game, "Captain James T. Kirk"); Settle(game);
+        Assert.Equal((officers, 1), (Tokens(game).Count, Hand(game))); Assert.Equal(Zone.Graveyard, In(game, held));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Disciple_of_Perdition_may_choose_both_at_thirteen(bool yes)
+    {
+        var game = Start(new Do(yes: yes)); game.Emit(new LifeChanged(P0, -7, "test")); var had = Hand(game); var theirs = Put(game, Bear, P1, Zone.Graveyard);
+        Dies(game, Put(game, "Disciple of Perdition")); Settle(game);
+        Assert.Equal((had + 1, 12, yes ? 19 : 20, yes ? Zone.Exile : Zone.Graveyard), (Hand(game), Life(game), Life(game, P1), In(game, theirs)));
+    }
+
+    [Fact]
+    public void See_Double_with_nothing_to_copy_on_the_stack_makes_a_creature_only()
+    {
+        var game = Start(new Do("Foe")); for (var i = 0; i < 8; i++) Put(game, Creature("Dead"), P1, Zone.Graveyard); Put(game, Creature("Foe"), P1);
+        Cast(game, "See Double"); Assert.Equal(["Foe"], Tokens(game).Select(x => x.Card.Name));
+    }
+
+    [Theory]
+    [InlineData("{1}{G}", 1)]
+    [InlineData("{3}{G}", 0)]
+    public void Hollow_Marauder_draws_for_a_small_discard(string cost, int draws)
+    {
+        var game = Start(); var had = Hand(game); Put(game, Creature("Held", cost: cost), P1, Zone.Hand); Enter(game, "Hollow Marauder"); Settle(game);
+        Assert.Equal((had + draws, 0), (Hand(game), Hand(game, P1)));
+    }
+
+    [Fact]
+    public void Assembly_Worker_pumps_any_Assembly_Worker()
+    {
+        var game = Start(new Do("Hand")); var worker = Put(game, "Assembly-Worker"); var hand = Put(game, Creature("Hand", type: "AssemblyWorker"), P0); var bear = Put(game, Bear, P0);
+        Use(game, worker); Assert.Equal(("2/2", "3/3", "2/2"), (PT(game, worker), PT(game, hand), PT(game, bear)));
+    }
+
+    [Fact]
+    public void A_token_Assembly_Worker_and_an_animated_Factory_are_of_that_type()
+    {
+        var game = Start(new Do("Mishra's Factory")); var worker = Put(game, "Assembly-Worker"); var factory = Put(game, "Mishra's Factory"); for (var i = 0; i < 2; i++) Put(game, "Island");
+        Use(game, factory, "becomes"); Use(game, worker); Assert.Equal(("2/2", "3/3"), (PT(game, worker), PT(game, factory)));
     }
 }
