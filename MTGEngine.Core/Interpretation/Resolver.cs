@@ -131,6 +131,9 @@ public sealed record EffectContext(
         foreach (var slot in slots)
             if (slot.Binding is { } binding && bySelector.TryGetValue(slot.Selector, out var chosen))
                 bindings[binding] = chosen;
+            // "Goad up to one target creature … equal to that creature's power" with none chosen: no creature, not what the trigger is about.
+            else if (slot is { UpTo: true, Binding: { } none } && item.TargetCounts?.Count == slots.Count)
+                bindings.TryAdd(none, []);
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
@@ -1265,7 +1268,7 @@ public static class TargetSlots
                         // "Any number of target artifact cards from target player's graveyard": the player is chosen first, the
                         // cards from among theirs.
                         if (objects.Filter?.Zone?.Owner is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } owner && Fresh(owner, owner.Binding))
-                            yield return new TargetSlot(owner, owner.Binding, false, 1);
+                            yield return new TargetSlot(owner, owner.Binding, owner.UpTo == true, 1);
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
@@ -1289,7 +1292,7 @@ public static class TargetSlots
                             distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue));
                         break;
                     case PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player when Fresh(node, player.Binding):
-                        yield return new TargetSlot(player, player.Binding, false, 1);
+                        yield return new TargetSlot(player, player.Binding, player.UpTo == true, 1);
                         break;
                 }
     }

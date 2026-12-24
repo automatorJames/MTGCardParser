@@ -15,5 +15,5 @@ public class DeterminedIterationLine : Glyph, ICardSpecific
             new Ir.Pump(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token])), Keywords: [new("Haste")]),
             new Ir.Delayed(
                 new Ir.PhaseEvent(new("EndStep", "Beginning", Player(Ir.PlayerKind.ThatPlayer), true)),
-                new Ir.Sacrifice(You, new Ir.Reference(null, "it")))));
+                new Ir.Sacrifice(You, new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token]))))));
 }

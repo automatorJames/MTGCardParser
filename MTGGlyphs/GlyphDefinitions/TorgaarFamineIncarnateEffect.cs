@@ -9,6 +9,6 @@ public class TorgaarFamineIncarnateEffect : Glyph, ICardSpecific
 
     // 'up to one' not expressible on a player target.
     public Ir.IrNode Means => new Ir.SetLifeTotal(
-        new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#1"),
+        new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#1", UpTo: true),
         new Ir.Scaled(new Ir.Special("StartingLifeTotal"), "Half", "Down"));
 }
