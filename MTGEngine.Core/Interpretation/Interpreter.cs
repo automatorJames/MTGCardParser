@@ -2810,6 +2810,12 @@ public static class Interpreter
                     // (the back's enters triggers, not the front's, see it arrive).
                     var enterTransformed = zone == Zone.Battlefield && change.States?.Contains("Transformed") == true;
                     var turnedFirst = enterTransformed && arriving && game.Transform(id, toBack: true);
+                    // A card with no other face (a Clone that was a copy of Ojer Kaslem) stays where it is (712.14a).
+                    if (enterTransformed && arriving && !turnedFirst && !obj.IsToken && obj.Card.Back is null && !obj.Transformed)
+                    {
+                        stayed.Add(id);
+                        continue;
+                    }
                     // "Return those cards to the battlefield … If a land enters this way, it enters tapped" (Silver Surfer, Cosmic Voyager).
                     // "If that card is an enchantment card, it enters tapped and attacking" (Summoner's Grimoire).
                     var enteringAs = arriving ? (change.With ?? []).OfType<Conditional>().Where(x => x.If is IsKind { Kinds: { } asked, Negated: false } && asked.Any(k => obj.Card.Types.Contains(k.Value)))
