@@ -22,12 +22,15 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>"The 'legend rule' doesn't apply to permanents you control this turn" (Hall of Echoes): held on the player.</summary>
+    public const string NoLegendRule = "NoLegendRule";
+
     /// <summary>Applies the legend rule for each player; whether anything left the battlefield.</summary>
     bool LegendRule()
     {
         var exempt = LegendRuleExempt();
         var changed = false;
-        foreach (var player in State.PlayersInGame.ToList())
+        foreach (var player in State.PlayersInGame.Where(p => !Barred(p, NoLegendRule)).ToList())
         {
             var namesakes = State.Battlefield
                 .Where(x => x.Controller == player && !x.FaceDown && !x.PhasedOut && !exempt.Contains(x.Id) && Characteristics.Of(State, x).Supertypes?.Contains("Legendary") == true)

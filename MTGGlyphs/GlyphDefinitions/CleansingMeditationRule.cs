@@ -14,12 +14,11 @@ public class CleansingMeditationRule : Glyph, ICardSpecific
                 new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], Zone: new("Graveyard", You))),
                 Ir.Comparison.GreaterOrEqual,
                 7),
-            Steps(
+            new Ir.Instead(Steps(
                 new Ir.Destroy(new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Enchantment]), Binding: "#1")),
                 new Ir.ChangeZone(
                     new Ir.ObjectSelector(
                         Ir.Quantifier.All,
                         new([Ir.ObjectKind.Card], [Ir.AffectedThisWay.DestroyedThisWay], Zone: new("Graveyard", You))),
-                    new("Battlefield"))),
-            new Ir.Destroy(new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Enchantment])))));
+                    new("Battlefield"))))));
 }

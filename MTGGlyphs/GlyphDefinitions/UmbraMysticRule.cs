@@ -18,5 +18,5 @@ public class UmbraMysticRule : Glyph, ICardSpecific
                             Ir.Relation.AttachedTo,
                             new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Permanent], Controller: YouControl)))]),
                 Binding: "#1"),
-            Keywords: [new("UmbraArmor")]));
+            Keywords: [new("TotemArmor")]));
 }

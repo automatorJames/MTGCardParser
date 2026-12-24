@@ -48,6 +48,17 @@ public sealed partial class Game
     /// <summary>As <see cref="NextSpellHas"/>, for what may be paid instead of the next spell's mana cost (<see cref="PlayRestriction.Alternative"/>).</summary>
     public const string NextSpellCosts = "NextSpellCosts";
 
+    /// <summary>As <see cref="NextSpellHas"/>, for "it can't be countered".</summary>
+    public const string NextSpellCantBeCountered = "NextSpellCantBeCountered";
+
+    /// <summary>As <see cref="NextSpellHas"/>, for what it enters with (<see cref="PlayRestriction.With"/>).</summary>
+    public const string NextSpellEnters = "NextSpellEnters";
+
+    /// <summary>What was promised to the next spell cast that <paramref name="spell"/> turned out to be.</summary>
+    IEnumerable<PlayRestriction> PromisedTo(GameObject spell, string verb) =>
+        spell.Zone != Zone.Stack ? [] : State.PlayRestrictionList.Where(x => x.Verb == verb && x.Player == spell.Controller
+            && State.ThisTurnEventList.OfType<SpellCast>().Any(c => c.Item.Spell == spell.Id) && IsNextSpellOf(State, x, spell));
+
     /// <summary>As <see cref="NextSpellHas"/>, for every spell cast in the rest of the turn: "as you cast spells from your hand this turn, they gain cascade".</summary>
     public const string SpellsHave = "SpellsHave";
 

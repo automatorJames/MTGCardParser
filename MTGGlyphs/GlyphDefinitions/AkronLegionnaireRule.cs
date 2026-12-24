@@ -13,14 +13,7 @@ public class AkronLegionnaireRule : Glyph, ICardSpecific
                 Ir.Quantifier.All,
                 new(
                     [CardType.Creature],
-                    Controller: YouControl,
-                    With: [
-                        new Ir.Related(
-                            Ir.Relation.OtherThan,
-                            new Ir.Union(
-                                [
-                                    new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], [Ir.Distinction.NamedThis])),
-                                    new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], [CardType.Artifact]))],
-                                Ir.Connective.Or))])),
+                    [Not(Ir.Distinction.NamedThis), Not(CardType.Artifact)],
+                    YouControl)),
             ["Attack"]));
 }

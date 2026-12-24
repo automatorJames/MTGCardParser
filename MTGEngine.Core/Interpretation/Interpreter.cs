@@ -998,6 +998,15 @@ public static class Interpreter
             case Lasting { Effect: SetStats timedSet } lastingSet when UntilTurn(lastingSet.Duration, state, ctx.Controller) is { } setUntil:
                 return SetStatsOf(game, timedSet, lastingSet, setUntil == -1 ? null : setUntil, ctx);
 
+            // "The 'legend rule' doesn't apply to permanents you control this turn": held on their controllers (Game.LegendRule).
+            case Lasting { Effect: LegendRuleOff { Exactly: null, Objects: ObjectSelector { Filter: { Controller: { } whoseLegends } } } } legends when UntilTurn(legends.Duration, state, ctx.Controller) is { } legendsUntil:
+            {
+                var spared = Resolver.Players(whoseLegends.Player, ctx);
+                if (spared.Count > 0)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(spared, legendsUntil == -1 ? null : legendsUntil, Game.NoLegendRule)));
+                return ctx;
+            }
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1022,6 +1031,29 @@ public static class Interpreter
             case Instead instead:
                 return Execute(instead.Effect, ctx);
 
+            // "This ability still resolves if its target becomes illegal": read as it would be found without a legal target (Game.ResolveItem).
+            case ResolvesRegardless:
+                return ctx;
+
+            // "The next creature spell you cast this turn … can't be countered. That creature enters with an additional +1/+1 counter
+            // on it" (Savage Summoning): kept for that spell, whichever it turns out to be.
+            case CantBeTargeted { By: ["Countered"], Objects: ObjectSelector { Filter: { Kinds: [{ Value: "Spell" }] } } safe } when UpcomingSpell(safe) is { } safeSpell:
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellCantBeCountered, safeSpell, ctx.Source, ctx.Controller, state.Turn)));
+                return ctx;
+            case EntersBattlefield { With: { Count: > 0 } withIt, Objects: ObjectSelector { Filter: { Kinds: [{ Value: "Spell" }] } } arriving } when UpcomingSpell(arriving) is { } arrivingSpell:
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellEnters, arrivingSpell, ctx.Source, ctx.Controller, state.Turn) { With = withIt }));
+                return ctx;
+
+            // "For each spell and ability your opponents control, counter it unless its controller pays {4}" (Whirlwind Denial): asked for each.
+            case UnlessPaid { Effect: CounterSpell { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All, Binding: { } eachBinding } eachItem } counterEach, Payment.Player: PlayerSelector { Kind: PlayerKind.ControllerOf, Of: Reference { Binding: var ofBinding } } } unlessEach
+                when ofBinding == eachBinding:
+            {
+                var one = unlessEach with { Effect = counterEach with { Objects = new Reference(eachBinding, "it") } };
+                foreach (var target in Resolver.Objects(eachItem, ctx).Select(TargetRef.Of).Concat(Resolver.Abilities(eachItem, ctx).Select(TargetRef.OfAbility)).ToList())
+                    Execute(one, ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [eachBinding] = [target] } });
+                return ctx;
+            }
+
             case WhenDone done:
             {
                 if (done.If is { } happened ? Conditions.Evaluate(happened, ctx) != true : !game.LastOptionalTaken)
@@ -1045,6 +1077,7 @@ public static class Interpreter
             {
                 // One effect's damage is dealt at once: one damage event (Game.DamageEvent).
                 using var damageEvent = game.DamageEvent();
+                var beforeDamage = game.Log.Count;
                 // (Only this damage's excess goes elsewhere, not that of damage dealt while it is.)
                 var redirecting = game.ExcessToController;
                 game.ExcessToController = false;
@@ -1095,6 +1128,8 @@ public static class Interpreter
                         // "Each creature deals 1 damage to its controller": the controller of the one dealing it.
                         : each && source is { } dealing && portion.To is PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference { Binding: null } or Self } whose
                             && game.State.Object(dealing) is { } dealingObject ? [TargetRef.Of(whose.Kind == PlayerKind.ControllerOf ? dealingObject.Controller : dealingObject.Owner)]
+                        // "Each aura attached to a creature deals 2 damage to the creature it's attached to" (Aura Barbs): what the one dealing is on.
+                        : each && source is { } worn && portion.To is ObjectSelector { Quantifier: Quantifier.Attached } ? (game.State.Object(worn)?.AttachedTo is { } wearer ? [TargetRef.Of(wearer)] : [])
                         // "… to the other": of two that each deal damage, the one that isn't dealing.
                         : each && sources.Count == 2 && portion.To is ObjectSelector { Quantifier: Quantifier.Rest } && source is { } mine ? sources.Where(x => x != mine).Select(TargetRef.Of).ToImmutableList()
                         : Resolver.Targets(portion.To, ctx);
@@ -1127,7 +1162,10 @@ public static class Interpreter
                         continue;
                     }
                     // "Divided as you choose among one, two, or three targets": as evenly as it goes, the first ones getting the remainder.
-                    var shares = damage.Divided is not null && targets.Count > 0
+                    // ("Divided evenly, rounded down" (Fireball): as much to each, and nothing of the remainder.)
+                    var shares = damage.Divided == "EvenlyRoundedDown" && targets.Count > 0
+                        ? targets.Select(_ => amount.Value / targets.Count).ToList()
+                        : damage.Divided is not null && targets.Count > 0
                         ? targets.Select((_, n) => amount.Value / targets.Count + (n < amount.Value % targets.Count ? 1 : 0)).ToList()
                         : targets.Select(_ => amount.Value).ToList();
                     for (var n = 0; n < targets.Count; n++)
@@ -1171,7 +1209,8 @@ public static class Interpreter
                 }
                 if (together is { Count: > 0 })
                     game.DealDamageAtOnce(together, combat: false);
-                return ctx with { LastAmount = total, Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
+                // ("Each player dealt damage this way", "the damage dealt this way": what was dealt, not what was prevented, and doubled where it was.)
+                return ctx with { LastAmount = total == 0 ? 0 : game.Log.Skip(beforeDamage).OfType<DamageDealt>().Sum(x => x.Amount), Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
             }
 
             case Draw draw:
@@ -2580,6 +2619,13 @@ public static class Interpreter
                     var picked = optioned.Options[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose one", optioned.Options.Select(x => x.Value).ToImmutableList())).Index, 0, optioned.Options.Count - 1)];
                     var vocabulary = picked.Vocabulary ?? "Option";
                     game.Emit(new ChoiceMade(chooser, vocabulary, picked.Value));
+                    // "Choose white citizen, blue camarid, …" (Sarpadian Empires): a color and a creature type in one.
+                    if (vocabulary == "ColorAndCreatureType" && picked.Value.Split(' ') is [var named, var kind] && ctx.Source is { } empires)
+                    {
+                        game.Emit(new ChoiceRecorded(empires, "Color", named));
+                        game.Emit(new ChoiceRecorded(empires, "CreatureType", kind));
+                        return ctx;
+                    }
                     if (ctx.Source is { } source)
                         game.Emit(new ChoiceRecorded(source, Choices.Category(vocabulary), picked.Value));
                     return ctx;
@@ -2966,11 +3012,13 @@ public static class Interpreter
                                     game.AddManaSymbol(ctx.Controller, symbol, ctx.Source);
                             break;
                         }
-                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" } choice:
+                        // ("Two mana of any one color and two mana of any other color": not the color just made, Open the Omenpaths.)
+                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyOtherColor" } choice:
                         {
                             var count = Quantities.Evaluate(choice.Count, ctx) ?? 1;
-                            var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
-                            var color = Colors.All[Math.Clamp(pick.Index, 0, 4)];
+                            var open = choice.Choice == "AnyOtherColor" && game.Log.OfType<ManaAdded>().LastOrDefault() is { Color: { } first } ? Colors.All.Where(x => x != first).ToList() : [.. Colors.All];
+                            var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", open.Select(x => x.ToString()).ToImmutableList()));
+                            var color = open[Math.Clamp(pick.Index, 0, open.Count - 1)];
                             game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
                             break;
                         }
@@ -5983,6 +6031,9 @@ public static class Interpreter
         var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
             && single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true;
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
+            // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
+            : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
+                ? Resolver.Choose(places.SelectMany(x => Resolver.Objects((ObjectSelector)x with { Quantifier = Quantifier.All, Count = null }, ctx)).Where(id => state.Object(id)?.Card.IsLand == false).Distinct().ToImmutableList(), 1, false, ctx)
             : oneOf ? Resolver.Objects(SpellsFromZone(play.Card) is ObjectSelector all ? all with { Quantifier = Quantifier.All, Count = null } : play.Card, ctx)
             // "You may cast a spell with mana value 4 or less from your hand" (Baral's Expertise): which one is the player's.
             : SpellsFromZone(play.Card) is ObjectSelector { Quantifier: Quantifier.Count } counted ? Resolver.ForEffect(counted, ctx)
@@ -6064,6 +6115,9 @@ public static class Interpreter
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
             case Conditional { Then: not null } conditional:
                 return conditional with { Then = WithDuration(conditional.Then, duration) };
+            // "Until end of turn, target permanent … becomes your choice of a 1/1 frog or a 4/4 octopus": each of them for that long.
+            case ChoiceOf { Options: { } eachOption } choice:
+                return choice with { Options = eachOption.Select(x => WithDuration(x, duration)).ToList() };
             // A granted ability has no time of its own: it is held under the one it is given for.
             case GrantAbility grant when duration is not null:
                 return new Lasting(grant, duration);
@@ -6380,6 +6434,12 @@ public static class Interpreter
     static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
     {
         var labels = options.Select(Describe).ToImmutableList();
+        // "Both on top of your library or both on the bottom of your library": where the places are what tells the options apart.
+        if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To: not null }) && options.Select(x => PlaceWords(((ChangeZone)x).To)).ToImmutableList() is var places && places.Distinct().Count() == places.Count)
+            labels = places;
+        // "Return this card … to the battlefield face up or face down" (Deathmist Raptor).
+        if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To.Zone: nameof(Zone.Battlefield) }))
+            labels = options.Select(x => ((ChangeZone)x).States?.Contains("FaceDown") == true ? "Face down" : "Face up").ToImmutableList();
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
@@ -6406,6 +6466,15 @@ public static class Interpreter
             return labels;
         return parts.Select(x => x.Length > 0 ? char.ToUpperInvariant(x[0]) + x[1..] : x).ToImmutableList();
     }
+
+    /// <summary>Where a card is put, in words: "On top of the library", "On the bottom of the library", "Into the graveyard".</summary>
+    static string PlaceWords(ZoneRef to) => to.Zone switch
+    {
+        nameof(Zone.Library) => to.Position is "Bottom" ? "On the bottom of the library" : "On top of the library",
+        nameof(Zone.Battlefield) => "Onto the battlefield",
+        nameof(Zone.Exile) => "Into exile",
+        _ => $"Into the {to.Zone.ToLowerInvariant()}",
+    };
 
     public static string Printed(IrNode effect) => effect is not null && AbilityText.TryGetValue(effect, out var line) ? line : null;
 
@@ -6818,12 +6887,23 @@ public static class Interpreter
         return game.Decide(new YesNo(flipper, $"Your coins came up heads and tails. Keep heads for {about}?")).Yes;
     }
 
+    /// <summary>"The next creature spell you cast this turn": the spell it names without the words that say it's the next, or null for another selector.</summary>
+    static ObjectSelector UpcomingSpell(ObjectSelector spell) =>
+        spell.Filter.Qualifiers is { } said && said.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "Next" })
+            ? spell with { Filter = spell.Filter with { Qualifiers = said.Where(q => q.Vocabulary is not ("SpellOrdinal" or "SpellTurnScope")).ToList(), With = spell.Filter.With?.Where(p => p is not CastBy { From: null }).ToList() } }
+            : null;
+
     /// <summary>
     /// "That creature's owner can't cast spells with the same name as that creature until your next turn": the name is
     /// read as the restriction is set up, since "that creature" means nothing once the effect is over.
     /// </summary>
     static Selector NameRead(Selector what, EffectContext ctx)
     {
+        // "Choose a card name. Until your next turn, your opponents can't cast spells with the chosen name": the name a spell noted,
+        // which it has no more once it's in the graveyard.
+        if (what is ObjectSelector { Filter.With: { Count: > 0 } named } byName && ctx.Source is { } speaking && ctx.State.Object(speaking) is { Zone: Zone.Stack } spell
+            && spell.Chosen("CardName") is { } chosen && named.Any(x => x is OfChosen { Characteristic: "Name", Negated: false }))
+            what = byName with { Filter = byName.Filter with { With = named.Select(x => x is OfChosen { Characteristic: "Name", Negated: false } ? new Named(chosen) : x).ToList() } };
         if (what is not ObjectSelector { Filter.With: { Count: > 0 } with } selector
             || !with.Any(x => x is SharesCharacteristic { Characteristic: "Name" or "ManaValue", Negated: false, With: Reference or ObjectSelector { Quantifier: Quantifier.Those } }))
             return what;
@@ -6872,6 +6952,9 @@ public static class Interpreter
 
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {
+        // "You may remove a +1/+1 counter from each of two creatures you control" (Dyadrine) with one that has any.
+        RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: var needed }, UpTo: false } countered } =>
+            Resolver.Objects(countered with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count < needed,
         // "You may put a card of that type from among the revealed cards into your hand" (Atraxa, Grand Unifier) with none of that
         // type revealed: nothing to ask.
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } with } pick }

@@ -21,7 +21,7 @@ public static class History
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
         "CastOrActivatedFromAGraveyard", "YouAttacked", "YouAttackedAPlayer", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
-        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouPlayedOrCastNotFromHand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
+        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouSurveilled", "YouDidntPlayLand", "YouPlayedOrCastNotFromHand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
         "YouCreatedTokens", "ThreeCardsToYourGraveyardFromElsewhere", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
 
@@ -33,7 +33,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
     [
-        "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtCombatDamageToYou", "DealtDamage", "DealtDamageToYou",
+        "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "CameUnderYourControl", "AttackedYou", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtCombatDamageToYou", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "PutThereFromTheLibrary", "PutThereFromElsewhere", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
@@ -172,6 +172,7 @@ public static class History
                     "YouGainedOrLostLife" => Life(p => p == you, d => d != 0) > 0,
                     "YouDidntLoseLife" => Life(p => p == you, d => d < 0) == 0,
                     "CastAnotherSpell" => events.OfType<SpellCast>().Any(x => x.Item.Controller == you && x.Item.Spell != ctx.Source),
+                    "YouSurveilled" => events.OfType<Scryed>().Any(x => x.Player == you && x.Surveil),
                     "YouScriedOrSurveilled" => events.OfType<Scryed>().Any(x => x.Player == you),
                     "YouDidntPlayLand" => !events.OfType<LandPlayed>().Any(x => x.Player == you),
                     // "If you've played a land or cast a spell this turn from anywhere other than your hand": a land played from
@@ -258,6 +259,11 @@ public static class History
                     "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),
                     // "If a player attacked you during their last turn": a creature declared attacking you (not a planeswalker of yours).
                     "AttackedYou" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Targets is { } at && at.Values.Any(t => t.IsPlayer && t.Player == you)),
+                    // "If you didn't play a card from exile this turn": a land put onto the battlefield from there, or a spell cast from there.
+                    "Played" when action.What is ObjectSelector { Filter.Zone.Zone: nameof(Zone.Exile) } => events.Select((x, i) => (Event: x, At: i)).Count(p =>
+                        (p.Event is LandPlayed played && players.Contains(played.Player) ? (played.Land, Zone.Battlefield)
+                            : p.Event is SpellCast { Item: { Spell: { } spell, Controller: var caster } } && players.Contains(caster) ? (spell, Zone.Stack) : ((ObjectId, Zone)?)null) is var (card, to)
+                        && events.Take(p.At + 2).OfType<ZoneMoved>().LastOrDefault(m => m.Object == card && m.To == to) is { From: Zone.Exile }),
                     "Played" => events.OfType<LandPlayed>().Count(x => players.Contains(x.Player) && Is(x.Land, Zone.Battlefield)),
                     "SearchedLibrary" => events.OfType<LibrarySearched>().Count(x => players.Contains(x.Player)),
                     // "Each player who tapped a land for mana this turn": a permanent the filter names, tapped for its mana by that player.
@@ -341,7 +347,8 @@ public static class History
                     _ => (id, _) => named.Contains(id),
                 };
                 // "Creatures that blocked or were blocked by it this turn": the other side of the block.
-                var others = objectEvent.Other is null ? null : Resolver.Objects(objectEvent.Other, ctx);
+                // (This creature's own blocks, though it has died since: Defiant Vanguard.)
+                var others = objectEvent.Other is null ? null : objectEvent.Other is Self && ctx.Source is { } itself ? [itself] : Resolver.Objects(objectEvent.Other, ctx);
                 // "If a creature card was put into your graveyard from anywhere this turn": the zone is the subject's, and its owner's where one is named.
                 var into = objectEvent.Subject is ObjectSelector { Filter.Zone: { } arrival } && Enum.TryParse<Zone>(arrival.Zone, out var zoneInto) ? zoneInto : (Zone?)null;
                 var intoOwners = objectEvent.Subject is ObjectSelector { Filter.Zone.Owner: { } zoneOwner } ? Resolver.Players(zoneOwner, ctx) : null;
@@ -391,6 +398,9 @@ public static class History
                     "Entered" or "EntersTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.Controller))),
                     "EnteredUnderYourControl" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && x.Controller == you && about(x.Object, Zone.Battlefield)),
+                    // "Unless it came under your control this turn": entered so, or taken from another.
+                    "CameUnderYourControl" => events.Count(x => x is ZoneMoved { To: Zone.Battlefield } came && came.Controller == you && about(came.Object, Zone.Battlefield)
+                        || x is ControlChanged gained && gained.Controller == you && about(gained.Object, Zone.Battlefield)),
                     // "Cards in your graveyard that were put there (from the battlefield) this turn": arrived in the zone they're in now.
                     "PutThere" => events.OfType<ZoneMoved>().Count(x => state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "PutThereFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
@@ -406,6 +416,8 @@ public static class History
                     // "As long as it attacked a battle this turn": declared attacking one.
                     "AttackedABattle" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield)
                         && x.Targets?.GetValueOrDefault(id).Object is { } attacked && state.Object(attacked)?.Card.Types.Contains("Battle") == true)),
+                    // "Target creature that attacked you this turn": declared attacking the player, not a planeswalker.
+                    "AttackedYou" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield) && x.Targets?.GetValueOrDefault(id) is { IsPlayer: true } at && at.Player == you)),
                     // "Unless a creature with greater power also attacks", "if a creature you control attacks": another creature among the attackers declared.
                     "Attacks" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield) && (objectEvent.Subject is not ObjectSelector || id != ctx.Source))),
                     "Blocks" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield) && (objectEvent.Subject is not ObjectSelector || id != ctx.Source))),
@@ -451,6 +463,8 @@ public static class History
                     "LeftTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && about(x.Object, Zone.Battlefield)),
                     // "If a +1/+1 counter was put on a permanent under your control this turn".
                     "CountersPut" => events.OfType<CountersChanged>().Count(x => x.Delta > 0 && (objectEvent.Counters?.Kind is not { } kind || kind == x.Kind) && about(x.Object, Zone.Battlefield)
+                        // "If you put a counter on a creature this turn": who put it.
+                        && (objectEvent.Actor is null || x.By is { } putter && Resolver.Players(objectEvent.Actor, ctx).Contains(putter))
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(state.Object(x.Object)?.Controller ?? you))),
                     // Blocked by creatures declared as blockers, or made blocked by an effect.
                     "WasBlocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Attacker).Distinct().Count(id => about(id, Zone.Battlefield)))

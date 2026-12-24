@@ -21,7 +21,7 @@ public static class ManaPayment
 
     /// <summary>Whether a use a restriction names is one payments tell apart: casting, activating, and the special actions above.</summary>
     public static bool ReadsUse(Playable use) =>
-        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor or CostWithX or CostWithColorless || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep or Morph;
+        use.Verb is "Cast" or "Activate" or "GainClassLevel" or TurnFaceUp or UnlockDoor or CostWithX or CostWithColorless || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep or Morph;
 
     /// <summary>
     /// Whether the engine keeps to a mana restriction: "spend this mana only on …" with at least one use it tells apart
@@ -59,6 +59,8 @@ public static class ManaPayment
             // "To turn creatures face up": the permanent turned up fits.
             TurnFaceUp => purpose is { Special: TurnFaceUp, Activating: { } turning }
                 && (use.What is not ObjectSelector { Filter: var turned } || Filters.Matches(state, (turned ?? new ObjectFilter()) with { Zone = null }, turning, controller, sourceId)),
+            // "Or to gain a class level".
+            "GainClassLevel" => purpose?.Ability is GainClassLevel,
             UnlockDoor => purpose?.Special == UnlockDoor,
             // "Spend this mana only on costs that contain {x}": a spell with {x} in its mana cost, or an ability with {x} in its activation cost.
             CostWithX => purpose is { Special: null } && (purpose.Spell is { } withX ? withX.Card.ManaCost.X > 0

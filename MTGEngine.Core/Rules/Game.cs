@@ -514,6 +514,9 @@ public sealed partial class Game
             var among = delayed.Subjects?.Any(x => x.IsObject && x.Object == moved) == true;
             if (!named && !among)
                 continue;
+            // "Destroy it and all creatures it blocked this turn" (Defiant Vanguard): the others still, though it is gone.
+            if (named && !among && delayed.Effect is MTGRulesIR.Model.Destroy { Objects: Union { Conjunction: Connective.And, Members: [Self, ObjectSelector { Quantifier: Quantifier.All }] } })
+                continue;
             Emit(new DelayedTriggerRemoved(delayed.Id));
             if (delayed.Subjects is { } several && several.Where(x => !(x.IsObject && x.Object == moved)).ToImmutableList() is { Count: > 0 } kept)
                 Emit(new DelayedTriggerCreated(delayed with { Subjects = kept, Subject = named ? kept[0] : delayed.Subject }));
@@ -3747,6 +3750,28 @@ public sealed partial class Game
                 counts.Add(apart.Count);
                 continue;
             }
+            // "Up to six target creature cards with different names", "any number of target creature cards that each have a different
+            // mana value": one at a time, each unlike all those before.
+            if (slot.Count > 1 && slot.Selector is ObjectSelector { Filter: { With: { } differing } unlike } && differing.Any(x => x is Distinct))
+            {
+                List<TargetRef> unalike = [];
+                var left = candidates.Where(c => c.IsObject).ToImmutableList();
+                while (unalike.Count < slot.Count && left.Count > 0)
+                {
+                    var picked = Ask(new ChooseTargets(picker, "Choose a target", left, slot.UpTo ? 0 : 1, 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
+                    if (picked.Count == 0 && slot.UpTo)
+                        break;
+                    unalike.Add(picked.Count > 0 ? picked[0] : left[0]);
+                    left = left.Where(c => unalike.All(u => Filters.DistinctBy([u, c], unlike, State, t => State.Object(t.Object.Value)).Count() == 2)).ToImmutableList();
+                }
+                if (unalike.Count < exactly)
+                    return null;
+                targets.AddRange(unalike);
+                if (unalike.Count > 0)
+                    chosenSoFar[slot.Selector] = unalike.ToImmutableList();
+                counts.Add(unalike.Count);
+                continue;
+            }
             // "Two target creatures controlled by the same player": the first chosen settles whose the rest must be.
             if (candidates.Count > 1 && shared is "SamePlayer" or "SameOpponent")
             {
@@ -4198,7 +4223,9 @@ public sealed partial class Game
         // Rule 608.2b: each target is checked again (TargetLegality.cs); with none left legal, it doesn't resolve.
         var legal = TargetsLegalNow(item);
         bool TargetStillLegal(TargetRef target) => item.Targets.Select((t, i) => (t, i)).Any(x => x.t.Equals(target) && legal[x.i]);
-        if (item.Targets.Count > 0 && legal.All(x => !x) && !bestowed && !mutating)
+        // "This ability still resolves if its target becomes illegal" (Gilded Drake).
+        var regardless = item.Effects.Any(e => e is Sequence { Steps: { } said } && said.Any(x => x is ResolvesRegardless));
+        if (item.Targets.Count > 0 && legal.All(x => !x) && !bestowed && !mutating && !regardless)
         {
             Emit(new Fizzled(item.Id));
             if (item.Spell is { } fizzledSpell)
@@ -5029,6 +5056,8 @@ public sealed partial class Game
         for (var i = 0; i < triggered.Count; i++)
         {
             if (triggered[i].Ability.Trigger is not (PlayerEvent { Event: "DiscardsOneOrMoreCards" }
+                // "Whenever you put one or more +1/+1 counters on one or more other heroes": once for all that got them together.
+                or EffectEvent { Effect: PutCounters { Objects: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } }
                 or EffectEvent { Effect: Discard { Count: Special { Kind: "OneOrMore" } } or Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } }
                 or PlayerAction { Action: "Discard", FromHand: false, What: ObjectSelector { Count: Special { Kind: "OneOrMore" } } }))
                 continue;
@@ -5123,6 +5152,9 @@ public sealed partial class Game
 
                 // The modes are chosen as it goes on the stack, then the chosen modes' targets.
                 var (effect, bindings) = ResolveModes(trigger.Ability.Effect, controller, source: trigger.Source.Id, subject: trigger.Subject);
+                // "When this creature exploits a creature, … the exploited creature's toughness", under whatever name the text has for it.
+                if (trigger.Bound is { } eaten && trigger.Ability.Trigger is ObjectEvent { Events: ["ExploitsACreature"] })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(Resolver.Exploited, [TargetRef.Of(eaten)]);
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
                 // "Whenever an aura you control becomes attached to a nonland permanent …, … that aura … that permanent": the aura is what
                 // the subject's binding names, what it's attached to the other's.
@@ -5680,6 +5712,10 @@ public sealed partial class Game
             onEntry.AddRange(rider.With);
             tapped |= rider.Tapped;
         }
+        // "The next creature spell you cast this turn …. That creature enters with an additional +1/+1 counter on it."
+        if (!ownOnly)
+            foreach (var promise in PromisedTo(obj, NextSpellEnters))
+                onEntry.AddRange(promise.With);
         // "It gains sunburst", of the spell (Lux Artillery, Solar Array): each time it was given works on its own (rule 702.44d).
         if (!ownOnly && obj.Zone == Zone.Stack)
             foreach (var _ in State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State) && x.Keywords?.Contains("Sunburst") == true))
@@ -5818,6 +5854,13 @@ public sealed partial class Game
                 onEntry.Add(letWith with { Effect = new Sequence(with) });
         if (ownOnly)
             return tapped && !untapped;
+        // "Creatures you control enter as a copy of this creature": what its own card says of its entering is the copied card's then.
+        if (CopiedAsItEnters(obj, entering) is { } copiedAs)
+        {
+            onEntry.Clear();
+            tapped = false;
+            onEntry.Add(copiedAs);
+        }
         // "Permanents enter tapped this turn" from a spell: the replacement its card holds for the turn, judged from its caster's side.
         foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
             if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)
@@ -5849,6 +5892,10 @@ public sealed partial class Game
     bool Applies(Selector objects, GameObject source, GameObject obj) =>
         objects switch
         {
+            // "Creatures played by your opponents enter tapped" (Uphill Battle): asked of what enters by how it was cast.
+            ObjectSelector { Filter: { With: { } with } played } cast when with.OfType<CastBy>().FirstOrDefault(x => x is { Relation: "Cast", From: null, During: null }) is { } by =>
+                obj.WasCastWith("Cast") && Resolver.Players(State, by.Player, source.Controller, source.Id).Contains(obj.Controller)
+                    && Applies(cast with { Filter = played with { With = with.Where(x => !ReferenceEquals(x, by)).ToList() } }, source, obj),
             ObjectSelector selector => Filters.Matches(State, selector.Filter, obj, source.Controller, source.Id, selector.Other ? source.Id : null),
             Union union => union.Members.Any(x => Applies(x, source, obj)),
             _ => false,

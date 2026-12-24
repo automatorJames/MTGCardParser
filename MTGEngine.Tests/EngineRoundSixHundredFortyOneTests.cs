@@ -17,6 +17,8 @@ public sealed class EngineRoundSixHundredFortyOneTests
         public DecisionResponse Decide(GameState state, Decision decision) =>
             decision switch
             {
+                // ("One or more" is the player's choice: all of them here.)
+                ChooseTargets { Slot: null, Prompt: "Choose" } many => DecisionResponse.Of(many.Candidates.Take(many.Max)),
                 ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(targets.Min > 0 ? targets.Min : targets.Max)),
                 YesNo q when yesNo is not null => new DecisionResponse(Yes: yesNo(q)),
                 YesNo => new DecisionResponse(Yes: true),

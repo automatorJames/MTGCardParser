@@ -806,6 +806,9 @@ public static class Filters
                     _ when ctx is not null => Resolver.Objects(compared.Other, ctx).Select(state.Object).FirstOrDefault(x => x is not null),
                     _ => null,
                 };
+                // "With toughness less than the exploited creature's toughness" (Profaner of the Dead): one that has left, as it last was.
+                if (other is { Zone: not (Zone.Battlefield or Zone.Stack) } && compared.Other is Reference { Text: "the exploited creature" } && state.LastKnownOf(other.Id) is { } asItWas)
+                    other = asItWas;
                 if (other is null || _comparing > 2)
                     return false;
                 _comparing++;
@@ -867,6 +870,9 @@ public static class Filters
             // "All curses attached to you": attached to that player.
             case Related { Relation: Relation.AttachedTo, To: PlayerSelector cursed }:
                 return obj.AttachedToPlayer is { } enchanted && (ctx is not null ? Resolver.Players(cursed, ctx) : Resolver.Players(state, cursed, you, source)).Contains(enchanted);
+            // "Auras attached to permanents you control have umbra armor" (Umbra Mystic): a standing rule, with nothing resolving.
+            case Related { Relation: Relation.AttachedTo, To: ObjectSelector { Quantifier: not Quantifier.Attached, Binding: null, Filter: { } holding } } when ctx is null && state is not null:
+                return obj.AttachedTo is { } itsHost && state.Object(itsHost) is { Zone: Zone.Battlefield } hostNow && Matches(state, holding, hostNow, you, source);
             case Related { Relation: Relation.AttachedTo } related:
                 return obj.AttachedTo is { } host && (ctx is null ? host == source : Resolver.Objects(related.To, ctx).Contains(host));
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
@@ -1015,6 +1021,10 @@ public static class Filters
                     : obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield" or Game.DamageRemovalShield));
             case ChosenBy:
                 return true;
+            // "If it targets one or more other permanents you control, … one of those permanents" (Orvar): the targets it was cast with.
+            case TargetedBy by:
+                return ctx is not null && Resolver.Objects(by.Spell, ctx).Any(id =>
+                    (state.Stack.LastOrDefault(x => x.Spell == id) ?? state.ThisTurnEventList.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == id)?.Item)?.Targets.Any(t => t.Object == obj.Id) == true);
             case Targeting targeting:
             {
                 var item = state.Stack.LastOrDefault(x => x.Spell == obj.Id) ?? state.Stack.LastOrDefault(x => x.Spell is null && x.Source == obj.Id);
@@ -1033,7 +1043,7 @@ public static class Filters
                     // "That targets you or a permanent you control".
                     Union union => union.Members.Any(member => Is(target, member)),
                     Self => target.Object == source,
-                    ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, ctx: ctx),
+                    ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, selector.Other ? source : null, ctx: ctx),
                     PlayerSelector { Kind: PlayerKind.You } => target.Player == you,
                     PlayerSelector => target.IsPlayer,
                     _ => false,
@@ -1142,6 +1152,9 @@ public static class Filters
                 if (Choices.MatchesOwn(chosen.Characteristic, source is { } chosenBy ? Choices.Holder(state, chosenBy) : null, ctx?.Acting, traits) is { } ownChoice)
                     return ownChoice != chosen.Negated;
                 return (Choices.Matches(chosen.Characteristic, source is { } holder ? Choices.Holder(state, holder) : null, obj, traits) == true) != chosen.Negated;
+            // "Target spell that wasn't cast (from its owner's hand)": asked of the spell itself, whatever "it" is to the effect.
+            case Satisfying { Condition: WasCast { Spell: Reference { Binding: null, Text: "it" } } wasCast }:
+                return Conditions.CastSo(obj, wasCast) != wasCast.Negated;
             case Satisfying satisfying:
                 return Conditions.Evaluate(satisfying.Condition, ctx is not null
                     ? ctx with { Subject = TargetRef.Of(obj.Id) }

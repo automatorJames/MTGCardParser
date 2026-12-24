@@ -81,7 +81,7 @@ public sealed record Characteristics(
     /// <summary>The counters that give the permanent they are on a keyword ability.</summary>
     public static readonly HashSet<string> KeywordCounters = new(StringComparer.OrdinalIgnoreCase)
     {
-        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance", "exalted",
+        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance", "exalted", "decayed",
         // As some lines name them, run together.
         "firststrike", "doublestrike",
     };
@@ -106,6 +106,8 @@ public sealed record Characteristics(
             ("Attack", "Haste") => "AttackAsThoughHaste",
             ("Activate", "Haste") => "ActivateAsThoughHaste",
             ("Block", "Shadow") => "BlockShadow",
+            // "Can block creatures with landwalk abilities as though they didn't have those abilities" (Street Savvy).
+            ("Block", "Landwalk") => "BlockLandwalk",
             // "Tapped creatures you control can block as though they were untapped."
             ("Block", "Untapped") => "BlockTapped",
             ("BeBlocked", { } walk) when walk.EndsWith("walk") => "Landwalk",
@@ -532,6 +534,9 @@ public sealed record Characteristics(
                 if (counter == "Exalted")
                     for (var i = 0; i < obj.CountersOf("exalted"); i++)
                         abilities.AddRange(Game.GrantedAbilities(new KeywordInstance("Exalted")));
+                // A decayed counter: it can't block, and it's sacrificed at end of combat when it attacks.
+                if (counter == "Decayed" && !abilities.OfType<KeywordLine>().Any(x => x.Keywords.Any(k => k.Keyword == "Decayed")))
+                    abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([new KeywordInstance("Decayed")])], false).Skip(1));
                 continue;
             }
             if (held is not null)
@@ -692,6 +697,9 @@ public sealed record Characteristics(
             abilities.AddRange(kept);
         }
 
+        // Decayed however it was come by (a decayed counter): it can't block.
+        if (keywords.Contains("Decayed"))
+            restrictions.Add("Block");
         foreach (var (effect, _, source) in statics)
             switch (effect)
             {

@@ -144,6 +144,9 @@ public sealed record EffectContext(
 /// <summary>Selectors as objects and players in the game now.</summary>
 public static class Resolver
 {
+    /// <summary>The binding of the creature an exploit trigger saw sacrificed ("the exploited creature").</summary>
+    public const string Exploited = "#exploited";
+
     /// <summary>What was chosen for a target selector: its own slot's choice, or the choice for the slot bound to the same name (the same target named again).</summary>
     public static ImmutableList<TargetRef> Chosen(IrNode selector, string binding, EffectContext ctx) =>
         ctx.TargetsBySelector.TryGetValue(selector, out var chosen) ? chosen
@@ -301,8 +304,9 @@ public static class Resolver
                 ctx.Binds[named] = alike.Select(TargetRef.Of).ToImmutableList();
             return alike.ToImmutableList();
         }
-        // "Exile four or more nonlands with activated abilities": at least that many, the rest the player's choice.
-        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: var orMore } } atLeast && Quantities.AtLeast(orMore) is { } least && ctx.Game is not null)
+        // "Exile four or more nonlands with activated abilities", "craft with one or more creatures": at least that many, the rest the
+        // player's choice.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: var orMore } } atLeast && (orMore == "OneOrMore" ? 1 : Quantities.AtLeast(orMore)) is { } least && ctx.Game is not null)
         {
             var every = Objects(atLeast with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
             var options = every.Select(TargetRef.Of).ToImmutableList();
@@ -441,6 +445,12 @@ public static class Resolver
             }
             // "One pile": the controller chooses between the piles separated before; "the other" is then the rest.
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } pile:
+                // "Only creatures in the pile of their choice can attack this turn" (Fight or Flight): they choose the one, and it is of the rest.
+                if (pile.Quantifier == Quantifier.Rest && pile.Filter.With?.OfType<ChosenBy>().FirstOrDefault() is { } chosenBy && ctx.Game is not null)
+                {
+                    ctx.Game.ChoosePile(ctx, Players(chosenBy.Player, ctx).FirstOrDefault(ctx.Controller));
+                    return ctx.Binds.GetValueOrDefault("#rest")?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() ?? [];
+                }
                 // "Put one onto the battlefield tapped and the other into your hand": with no piles made, one of the cards
                 // the step before found, and the others are the rest.
                 if (pile.Count is not null && ctx.Game is not null && ctx.Bindings?.ContainsKey("#pile1") != true && (ctx.Affected ?? ctx.Last) is { Count: > 0 } found)
@@ -763,7 +773,7 @@ public static class Resolver
     }
 
     /// <summary><paramref name="count"/> of <paramref name="candidates"/>, chosen by the effect's controller (the first ones when there's no game to ask).</summary>
-    static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx)
+    internal static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx)
     {
         count = Math.Min(count, candidates.Count);
         if (ctx.Game is null || count == 0)
@@ -1049,6 +1059,9 @@ public static class Resolver
         if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent"
             && !(reference.Text is "them" && ctx.Chosen is { Count: > 0 } && ctx.Last?.Where(x => x.IsObject).Any() == true))
             return [TargetRef.Of(acting)];
+        // "The exploited creature's toughness": what the trigger saw sacrificed.
+        if (reference.Text is "the exploited creature" && ctx.Binds.TryGetValue(Exploited, out var exploited))
+            return exploited;
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
         // "Create a 0/0 Fractal creature token, then put this creature's counters on that token": the tokens just made, not

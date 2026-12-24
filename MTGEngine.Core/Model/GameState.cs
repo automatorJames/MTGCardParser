@@ -167,6 +167,9 @@ public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What
     /// <summary>The keywords the next spell it names has ("the next spell you cast this turn has convoke").</summary>
     public IReadOnlyList<KeywordInstance> Keywords { get; init; } = [];
 
+    /// <summary>What the next spell it names enters with ("that creature enters with an additional +1/+1 counter on it").</summary>
+    public IReadOnlyList<Effect> With { get; init; } = [];
+
     /// <summary>What may be paid for the next spell it names instead of its mana cost.</summary>
     public AlternativeCost Alternative { get; init; }
 }

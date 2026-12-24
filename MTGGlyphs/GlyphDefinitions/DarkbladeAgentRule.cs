@@ -8,12 +8,11 @@ public class DarkbladeAgentRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as long as you've surveilled this turn, this creature has deathtouch and \"whenever this creature deals combat damage to a player, you draw a card"];
 
-    // Scrying this turn also switches the abilities on.
     public Ir.IrNode Means => new Ir.StaticAbility(
         Steps(
             new Ir.Pump(ThisCard, Keywords: [new("Deathtouch")]),
             new Ir.GrantAbility(
                 ThisCard,
                 new Ir.TriggeredAbility(new Ir.ObjectEvent(ThisCard, ["DealsCombatDamageToAPlayer"]), new Ir.Draw(You, 1)))),
-        new Ir.Happened(new Ir.NamedEvent("YouScriedOrSurveilled"), "ThisTurn"));
+        new Ir.Happened(new Ir.NamedEvent("YouSurveilled"), "ThisTurn"));
 }

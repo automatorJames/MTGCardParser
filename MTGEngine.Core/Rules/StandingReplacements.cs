@@ -322,8 +322,9 @@ public sealed partial class Game
             return amount;
         var standing = Standing<GainLife>()
             .Where(x => Resolver.Players(State, x.Would.Subject as PlayerSelector ?? ((GainLife)x.Would.What).Player as PlayerSelector ?? new PlayerSelector(PlayerKind.You), x.Holder.Controller, x.Holder.Id).Contains(player))
-            // "If a spell or ability would cause its controller to gain life": not what lifelink gains.
-            .Where(x => ((GainLife)x.Would.What).Player is not Reference || reason != "lifelink")
+            // "If a spell or ability would cause its controller to gain life": not what lifelink gains, nor what another player's spell gives.
+            .Where(x => ((GainLife)x.Would.What).Player is not Reference || reason != "lifelink"
+                && (State.Stack.FirstOrDefault(i => i.Id == _resolvingItem) is not { } causing || causing.Controller == player))
             .OrderBy(x => Unwrapped(x.Replacement.Instead) is GainLife gain ? Multiplies(gain.Amount) : 2)
             .ToList();
         foreach (var (replacement, _, holder) in standing)

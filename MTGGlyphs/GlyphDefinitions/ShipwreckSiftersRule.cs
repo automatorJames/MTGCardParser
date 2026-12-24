@@ -12,6 +12,6 @@ public class ShipwreckSiftersRule : Glyph, ICardSpecific
             new Ir.Discard(
                 You,
                 1,
-                new([Ir.ObjectKind.Card], With: [new Ir.QualifierChoice([CreatureType.Spirit, Keyword.Disturb])]))),
+                new(With: [new Ir.QualifierChoice([CreatureType.Spirit, Keyword.Disturb])]))),
         new Ir.PutCounters(ThisCard, new("+1/+1", 1)));
 }

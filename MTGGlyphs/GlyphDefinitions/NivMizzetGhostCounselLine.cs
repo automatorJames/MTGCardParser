@@ -9,10 +9,10 @@ public class NivMizzetGhostCounselLine : Glyph, ICardSpecific
 
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.PlayerEvent(You, "GainsLife"),
-        Steps(
-            new Ir.LetVariable(
+        new Ir.LetVariable(
+            Steps(
                 new Ir.Optional(new Ir.PayCost(new Ir.PayLife(new Ir.Variable("X")), You), You),
-                "X",
-                new Ir.DamageOrLifeTotal("Life", "Gained", You)),
-            new Ir.Conditional(new Ir.OutcomeCondition(You, "Did"), new Ir.Draw(You, new Ir.Variable("X")))));
+                new Ir.Conditional(new Ir.OutcomeCondition(You, "Did"), new Ir.Draw(You, new Ir.Variable("X")))),
+            "X",
+            new Ir.DamageOrLifeTotal("Life", "Gained", You)));
 }

@@ -9,11 +9,11 @@ public class ObsidianFireheartLine : Glyph, ICardSpecific
 
     public override Joiner Joiner => Joiner.None;
 
-    // Literals ObsidianFireheartEffect, ObsidianFireheartRule; 'without a blaze counter' not enforced.
+    // Literals ObsidianFireheartEffect, ObsidianFireheartRule.
     public Ir.IrNode Means => new Ir.ActivatedAbility(
         [new Ir.PayMana(["{1}", "{r}", "{r}"])],
         Steps(
-            new Ir.PutCounters(new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Land]), Binding: "#1"), new("blaze", 1)),
+            new Ir.PutCounters(new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Land], With: [new Ir.WithCounters(new("blaze", 0))]), Binding: "#1"), new("blaze", 1)),
             new Ir.Lasting(
                 new Ir.GrantAbility(
                     new Ir.Reference("#1", "that land"),

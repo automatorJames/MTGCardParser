@@ -9,7 +9,7 @@ public class DyadrineSynthesisAmalgamEffect : Glyph, ICardSpecific
 
     public Ir.IrNode Means => new Ir.Optional(
         new Ir.RemoveCounters(
-            new Ir.ObjectSelector(Ir.Quantifier.Count, new([CardType.Creature], Controller: YouControl), 2),
+            new Ir.ObjectSelector(Ir.Quantifier.Count, new([CardType.Creature], Controller: YouControl, With: [new Ir.WithCounters(new("+1/+1", 1, Bound: "OrMore"))]), 2),
             new("+1/+1", 1)),
         You);
 }

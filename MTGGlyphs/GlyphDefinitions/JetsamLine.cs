@@ -17,13 +17,12 @@ public class JetsamLine : Glyph, ICardSpecific
                         new Ir.PlayCard(
                             You,
                             new Ir.ObjectSelector(
-                                Ir.Quantifier.Any,
+                                Ir.Quantifier.Count,
                                 new(
                                     [Ir.ObjectKind.Card],
                                     [Not(CardType.Land)],
                                     Zone: new("Graveyard", Player(Ir.PlayerKind.AnyOpponent))),
-                                1,
-                                true),
+                                1),
                             Free: true),
                         You))),
             new Ir.ReplacementAbility(

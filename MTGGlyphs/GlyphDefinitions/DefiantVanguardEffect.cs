@@ -15,5 +15,5 @@ public class DefiantVanguardEffect : Glyph, ICardSpecific
                     ThisCard,
                     new Ir.ObjectSelector(
                         Ir.Quantifier.All,
-                        new([CardType.Creature], With: [new Ir.InCombatWith(ThisCard, "BlockedBy")]))])));
+                        new([CardType.Creature], With: [new Ir.Satisfying(new Ir.Happened(new Ir.ObjectEvent(null, ["WasBlockedBy"], Other: ThisCard), "ThisTurn"))]))])));
 }
