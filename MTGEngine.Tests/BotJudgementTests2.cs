@@ -267,7 +267,7 @@ public sealed class BotJudgementTests2
 
         int Attacks(bool pairs) => Count(10, seed =>
         {
-            var game = Board(Bot(seed, x => x with { RolloutPolicy = s => new HeuristicAgent(s, pairs: pairs) }), null, "Forest", 0,
+            var game = Board(Bot(seed, x => x with { RolloutPolicy = s => new HeuristicAgent(s, pairs: pairs), Ganged = false }), null, "Forest", 0,
                 ("Rootwise Survivor", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield));
             var start = game.Log.Count;
             game.PlayTurn(P0);
@@ -347,7 +347,7 @@ public sealed class BotJudgementTests2
         {
             int Of(Step step) => Count(12, seed =>
             {
-                var game = Board(Bot(seed, x => x with { Later = later }), new HeuristicAgent(seed), land, 3, (card, P0, Zone.Hand), (land, P0, Zone.Hand), ("Piggy Bank", P0, Zone.Battlefield),
+                var game = Board(Bot(seed, x => x with { Later = later, Ganged = later }), new HeuristicAgent(seed), land, 3, (card, P0, Zone.Hand), (land, P0, Zone.Hand), ("Piggy Bank", P0, Zone.Battlefield),
                     ("Flesh Burrower", P1, Zone.Battlefield), ("Oblivious Bookworm", P1, Zone.Battlefield));
                 var start = game.Log.Count;
                 game.PlayTurn(P0);
@@ -360,7 +360,7 @@ public sealed class BotJudgementTests2
         if (waits)
         {
             Assert.Equal((0, 12), (before, after));
-            // (The Clown, on this board, waited by luck.)
+            // (The Clown, on this board, waited by luck; so does the Seeker where the rollouts' players block with two.)
             Assert.True(card == "Vicious Clown" || Cast(false).Before > 0);
         }
         else

@@ -199,9 +199,12 @@ function Badges({ object }: { object: ObjectView }) {
  */
 function Gained({ object, face }: { object: ObjectView; face: CardFace | undefined }) {
   const gained = gainedKeywords(object.keywords, object.faceDown ? '' : face?.oracleText, object.zone)
-  if (gained.length === 0) return null
+  // The ability words whose condition holds now: delirium with four card types in the graveyard.
+  const active = object.active ?? []
+  if (gained.length + active.length === 0) return null
   return (
-    <div className="card-gained" title={`Has now: ${gained.join(', ')}`}>
+    <div className="card-gained" title={[...active.map((w) => `${w}: its condition is met`), ...(gained.length ? [`Has now: ${gained.join(', ')}`] : [])].join('\n')}>
+      {active.map((w) => <span key={w} className="gained active">{w} active</span>)}
       {gained.map((k) => <span key={k} className="gained">{k}</span>)}
     </div>
   )

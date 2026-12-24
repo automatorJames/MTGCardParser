@@ -340,16 +340,16 @@ function useHotkeys() {
     }
     const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Shift') actions.showLastPlay(false) }
     const onBlur = () => actions.showLastPlay(false)
-    // The middle button does what Enter does (not the browser's scrolling).
+    // The middle button does what Ctrl+Z does (not the browser's scrolling).
     const onMiddle = (e: MouseEvent) => {
-      if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane'))) return
+      if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) return
       e.preventDefault()
-      actions.submit()
+      actions.undoTap()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
-    // So does the right one, wherever the pointer is, except to put away an open menu. (Held with the left button it shows the
+    // The right one does what Enter does, wherever the pointer is, except to put away an open menu. (Held with the left button it shows the
     // card large; useBigPreview keeps that click from getting here.)
     const onRight = (e: MouseEvent) => {
       if (e.button !== 2 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) return

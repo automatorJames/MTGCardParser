@@ -130,6 +130,7 @@ public sealed record CardDefinition(
             // A battle's printed defense: the defense counters it enters with (310.4b).
             Defense: Stat(info.Defense))
         {
+            States = StatesOf(rules),
             AttacksThatPlayer = rules.Lines.Any(x => x.Text is { } text && System.Text.RegularExpressions.Regex.IsMatch(text, @"\battacking that (player|opponent)\b(?! or )", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
         };
     }
@@ -549,6 +550,36 @@ public sealed record CardDefinition(
 
     /// <summary>Whether what this card puts onto the battlefield attacking is said to attack "that player", so no planeswalker of theirs (Game.EnterAttacking).</summary>
     public bool AttacksThatPlayer { get; init; }
+
+    /// <summary>
+    /// The ability words on the card that name a state ("delirium", "threshold", "raid"), each with the condition its text
+    /// gives it, so the table can show which hold now. The abilities themselves lose the word as they're read
+    /// (<see cref="Unwrap"/>). A word for an event ("landfall") names none, whatever its ability asks besides.
+    /// </summary>
+    public ImmutableList<(string Word, Condition Holds)> States { get; init; } = [];
+
+    static readonly HashSet<string> _stateWords =
+    [
+        "Celebration", "Corrupted", "Coven", "Delirium", "Descend4", "Descend8", "FatefulHour", "Ferocious", "Formidable", "Hellbent", "Infusion",
+        "Metalcraft", "Morbid", "PackTactics", "Raid", "Revolt", "SpellMastery", "Survival", "Threshold", "Void",
+    ];
+
+    static ImmutableList<(string Word, Condition Holds)> StatesOf(CardRules rules)
+    {
+        var found = ImmutableList<(string, Condition)>.Empty;
+        foreach (var labeled in rules.Lines.SelectMany(x => x.Abilities).OfType<LabeledAbility>().Where(x => _stateWords.Contains(x.Word) && found.All(f => f.Item1 != x.Word)))
+        {
+            // (An outcome, "if you do", or what a pronoun means can be asked only while the ability resolves.)
+            var holds = MTGRulesIR.Lowering.NodeWalker.Nodes(labeled.Ability).OfType<Condition>()
+                .FirstOrDefault(x => !MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is OutcomeCondition or Reference));
+            // "Can't attack unless there are four or more card types …" is written as what forbids it.
+            while (holds is Not negated)
+                holds = negated.Condition;
+            if (holds is not null)
+                found = found.Add((labeled.Word, holds));
+        }
+        return found;
+    }
 
     static LineRules FoldIntoMode(LineRules line)
     {

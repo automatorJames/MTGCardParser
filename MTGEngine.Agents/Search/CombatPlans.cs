@@ -323,15 +323,20 @@ public static class CombatPlans
 
     /// <summary>The block a sensible player makes without looking ahead: chump blocks when the attack would be lethal, else blocks that survive or trade up.</summary>
     /// <param name="pairs">Also two blockers together on an attacker left unblocked that they kill, for no more than one of them, worth no more than it.</param>
-    public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me, bool pairs = false) =>
-        NamedBlocks(state, me) is not { } named ? [] : named.Chump ?? (pairs ? Paired(state, me, named.Good) : named.Good);
+    /// <param name="both">Even for both of them, where they're worth little more than it together (Overlord of the Hauntwoods, a 7/6, for a 4/2 and a 4/4).</param>
+    public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me, bool pairs = false, bool both = false) =>
+        NamedBlocks(state, me) is not { } named ? [] : named.Chump ?? (pairs ? Paired(state, me, named.Good, both) : named.Good);
 
-    static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Paired(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
+    static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Paired(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good, bool both)
     {
+        // (Two may do what the one block found doesn't: a 3/4 that would only hold a 3/4 off kills it with a 2/2 beside it.)
+        var alone = !both ? [] : good.Where(g => good.Count(x => x.Attacker == g.Attacker) == 1 && state.Object(g.Attacker) is { } sent && state.Object(g.Blocker) is { } holder
+            && !Kills(state, (holder, Characteristics.Of(state, holder)), (sent, Characteristics.Of(state, sent)))).ToList();
+        good = good.RemoveRange(alone);
         var free = state.Battlefield.Where(x => x.Controller == me && !x.Tapped && good.All(g => g.Blocker != x.Id))
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && x.Traits.Power > 0 && MayBlock(state, x.Object, x.Traits)).ToList();
         if (free.Count < 2)
-            return good;
+            return good.AddRange(alone);
         foreach (var attacker in state.Battlefield.Where(x => x.Attacking && x.Controller != me && good.All(g => g.Attacker != x.Id))
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Indestructible") && !First(x.Traits) && !x.Traits.HasKeyword("Deathtouch"))
             .OrderByDescending(x => x.Traits.Power))
@@ -343,13 +348,14 @@ public static class CombatPlans
             var most = EvaluationTerms.CreatureValue(attacker.Object, attacker.Traits);
             var pair = able.SelectMany((x, i) => able.Skip(i + 1).Select(y => (First: x, Second: y))).FirstOrDefault(p => p.Second.Value <= most
                 && (long)BlockDamage(p.First.Blocker.Traits) + BlockDamage(p.Second.Blocker.Traits) >= attacker.Traits.Toughness - attacker.Object.Damage
-                && attacker.Traits.Power < p.First.Blocker.Traits.Toughness - p.First.Blocker.Object.Damage + p.Second.Blocker.Traits.Toughness - p.Second.Blocker.Object.Damage);
+                && (both && p.First.Value + p.Second.Value <= 1.25 * most
+                    || attacker.Traits.Power < p.First.Blocker.Traits.Toughness - p.First.Blocker.Object.Damage + p.Second.Blocker.Traits.Toughness - p.Second.Blocker.Object.Damage));
             if (pair.First.Blocker.Object is not { } one || pair.Second.Blocker.Object is not { } two)
                 continue;
             good = good.Add((one.Id, attacker.Object.Id)).Add((two.Id, attacker.Object.Id));
             free.RemoveAll(b => b.Object.Id == one.Id || b.Object.Id == two.Id);
         }
-        return good;
+        return good.AddRange(alone.Where(x => good.All(g => g.Attacker != x.Attacker && g.Blocker != x.Blocker)));
     }
 
     static (ImmutableList<(ObjectId, ObjectId)> Good, ImmutableList<(ObjectId, ObjectId)> Kill, ImmutableList<(ObjectId, ObjectId)> Chump)? NamedBlocks(GameState state, PlayerId me)

@@ -92,6 +92,8 @@ export interface ObjectView {
   limits?: string[] | null
   /** It has lost all its abilities: its text is greyed out. */
   lostAbilities?: boolean
+  /** The ability words on it whose condition holds now ("Delirium"). */
+  active?: string[] | null
   /** An emblem's ability as printed (it has no card to look up). */
   text?: string | null
 }
