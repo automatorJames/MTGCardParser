@@ -3302,6 +3302,9 @@ public static class Interpreter
                     return ctx;
                 var aTraits = Characteristics.Of(state, a);
                 var bTraits = Characteristics.Of(state, b);
+                // With one of them off the battlefield or no longer a creature, neither fights (701.14b): Guild Feud with one creature put there.
+                if (a.Zone != Zone.Battlefield || b.Zone != Zone.Battlefield || !aTraits.IsCreature || !bTraits.IsCreature)
+                    return ctx;
                 // "If the creature the opponent controls is dealt excess damage this way": what the fighter deals it beyond what
                 // is lethal, as it's dealt (with deathtouch, any of it is lethal).
                 var mark = game.Log.Count;
