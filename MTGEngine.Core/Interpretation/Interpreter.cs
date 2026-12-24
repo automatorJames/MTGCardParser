@@ -233,7 +233,7 @@ public static class Interpreter
                 game.ProcessDepth++;
             try
             {
-                for (var i = 0; i < steps.Count; i++)
+                for (var i = 0; i < steps.Count && !game.IsDecided; i++)
                     ctx = ExecuteStep(steps, i, ctx);
             }
             finally
@@ -252,7 +252,7 @@ public static class Interpreter
             for (var pass = 0; pass < 50; pass++)
             {
                 game.RepeatPass = pass;
-                for (var i = 0; i < steps.Count; i++)
+                for (var i = 0; i < steps.Count && !game.IsDecided; i++)
                     ctx = ExecuteStep(steps, i, ctx);
                 if (game.RepeatsRemaining <= 0)
                     break;
@@ -2359,7 +2359,9 @@ public static class Interpreter
                 // Gone already, its time is over before it begins (611.2b): nothing phases out (Oubliette).
                 if (phasing is { Direction: "Out", Duration: UntilThisLeaves } && (ctx.Source is not { } keeper || state.Object(keeper) is not { Zone: Zone.Battlefield }))
                     return ctx with { Affected = [] };
-                var objects = phasing.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(phasing.Objects, ctx);
+                var objects = phasing.Objects is null or Self ? (ctx.Source is { } own ? [own] : [])
+                    // "You may have any number of them phase out": which, is the player's.
+                    : phasing.Objects is ObjectSelector { Quantifier: Quantifier.Count } ? Resolver.ForEffect(phasing.Objects, ctx) : Resolver.Objects(phasing.Objects, ctx);
                 foreach (var id in objects)
                     if (phasing.Direction == "In")
                         game.PhaseIn(id);

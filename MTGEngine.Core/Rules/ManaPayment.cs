@@ -513,6 +513,9 @@ public static class ManaPayment
     public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null, bool spending = false)
     {
         List<Source> sources = [];
+        // "This turn, that player can't cast spells or activate abilities" (Sen Triplets): mana abilities among them.
+        if (state.PlayRestrictionList.Any(x => x.Player == player && x.Abilities is AbilitiesOf { Sources: null, NonMana: false }))
+            return [];
         var changing = AnyProductionChange(state);
         // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
         var manaTriggers = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is TriggeredAbility t && IsManaTrigger(t)))

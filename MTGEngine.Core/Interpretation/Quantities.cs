@@ -1114,7 +1114,9 @@ public static class Conditions
                 var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(state.Object).Where(x => x is not null).ToList();
                 if (objects.Count == 0)
                     return wasCast.Negated;
-                return objects.Any(x => CastSo(x, wasCast)) != wasCast.Negated;
+                return objects.Any(x => CastSo(x, wasCast)
+                    // "Whenever a creature enters, if you cast it" (Wild Pair): not one another player cast and controls.
+                    && (wasCast.By is not PlayerSelector { Kind: PlayerKind.You } || wasCast.Spell is null or Self || x.Zone != Zone.Battlefield || x.Controller == ctx.Controller)) != wasCast.Negated;
             }
             case ManaSpent spent:
             {

@@ -264,6 +264,23 @@ public sealed partial class Game
         return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
     }
 
+    /// <summary>One player left of several: the game is over at once (104.2a), whatever the effect would do next.</summary>
+    internal bool IsDecided
+    {
+        get
+        {
+            if (State.Over)
+                return true;
+            var (left, lost) = (0, 0);
+            foreach (var player in State.Players)
+                if (player.Lost)
+                    lost++;
+                else
+                    left++;
+            return lost > 0 && left <= 1;
+        }
+    }
+
     ObjectId? ChooseCreature(PlayerId player, string prompt)
     {
         var candidates = State.Battlefield.Where(x => Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
