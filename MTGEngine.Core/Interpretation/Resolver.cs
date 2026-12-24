@@ -764,7 +764,7 @@ public static class Resolver
     }
 
     /// <summary><paramref name="count"/> of <paramref name="candidates"/>, chosen by the effect's controller (the first ones when there's no game to ask).</summary>
-    static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx)
+    internal static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx)
     {
         count = Math.Min(count, candidates.Count);
         if (ctx.Game is null || count == 0)

@@ -5977,6 +5977,9 @@ public static class Interpreter
         var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
             && single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true;
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
+            // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
+            : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
+                ? Resolver.Choose(places.SelectMany(x => Resolver.Objects((ObjectSelector)x with { Quantifier = Quantifier.All, Count = null }, ctx)).Where(id => state.Object(id)?.Card.IsLand == false).Distinct().ToImmutableList(), 1, false, ctx)
             : oneOf ? Resolver.Objects(SpellsFromZone(play.Card) is ObjectSelector all ? all with { Quantifier = Quantifier.All, Count = null } : play.Card, ctx)
             // "You may cast a spell with mana value 4 or less from your hand" (Baral's Expertise): which one is the player's.
             : SpellsFromZone(play.Card) is ObjectSelector { Quantifier: Quantifier.Count } counted ? Resolver.ForEffect(counted, ctx)
