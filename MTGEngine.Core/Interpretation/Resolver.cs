@@ -301,8 +301,9 @@ public static class Resolver
                 ctx.Binds[named] = alike.Select(TargetRef.Of).ToImmutableList();
             return alike.ToImmutableList();
         }
-        // "Exile four or more nonlands with activated abilities": at least that many, the rest the player's choice.
-        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: var orMore } } atLeast && Quantities.AtLeast(orMore) is { } least && ctx.Game is not null)
+        // "Exile four or more nonlands with activated abilities", "craft with one or more creatures": at least that many, the rest the
+        // player's choice.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: var orMore } } atLeast && (orMore == "OneOrMore" ? 1 : Quantities.AtLeast(orMore)) is { } least && ctx.Game is not null)
         {
             var every = Objects(atLeast with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
             var options = every.Select(TargetRef.Of).ToImmutableList();
