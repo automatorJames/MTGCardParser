@@ -7,11 +7,12 @@ using MTGEngine.Core;
 namespace MTGDuel.Server.Audit;
 
 /// <summary>
-/// <c>MTGDuel.Server unweighed LOG [bot=search] [judge=search,people=1] [seat=bot|person|both] [most=64] [ahead=0.02] [played=120] [--Duel:Setting=value ...]</c>: at each choice of a saved
+/// <c>MTGDuel.Server unweighed LOG [bot=search] [judge=search,people=1] [seat=bot|person|both] [most=64] [ahead=0.02] [played=120] [only=351,420] ["kind=held back"] [strong=40 [strongrolls=8]] [--Duel:Setting=value ...]</c>: at each choice of a saved
 /// game, the legal plays today's bot wouldn't even weigh (every other attack and block, actions held back, modes, targets, X, what is given up), and whether one of
 /// them is better than all it weighs. No number of rollouts mends that. All are looked ahead at briefly; the best two of each kind of them, and the best
 /// three weighed, again on other deals; one ahead there by <c>ahead</c> is played to the end against the best two weighed, <c>played</c> times each. A line tells
-/// of each decision and kind: how many weren't weighed, how far the best of them was ahead at the horizon, and, played out, the wins of each.
+/// of each decision and kind: how many weren't weighed, how far the best of them was ahead at the horizon, and, played out, the wins of each. With <c>strong</c>, the best
+/// of each such kind and the best weighed are also played to the end by the search bot on both sides; <c>only</c> looks at the choices of those numbers, <c>kind</c> at that kind.
 /// </summary>
 public static class UnweighedCommand
 {
@@ -43,6 +44,8 @@ public static class UnweighedCommand
         var (most, ahead, played, seat) = ((int)Real("most", 64), Real("ahead", 0.02), (int)Real("played", 120), options.GetValueOrDefault("seat", "bot"));
         var weigher = (SearchAgent)BotFactory.Create(Spec(options.GetValueOrDefault("bot", "search")), 7919, decks);
         var judge = (SearchAgent)BotFactory.Create(Spec(options.GetValueOrDefault("judge", "search,people=1")), 7919, decks);
+        var (strong, rolls) = ((int)Real("strong", 0), (int)Real("strongrolls", 8));
+        var only = options.GetValueOrDefault("only")?.Split(',').Select(int.Parse).ToHashSet();
         var (name, choices) = (Path.GetFileNameWithoutExtension(file), 0);
 
         void Look(Game game, int index, ChooseAction choose)
@@ -70,7 +73,7 @@ public static class UnweighedCommand
             var screened = judge.Weigh(game, choose.Player, others.Select(x => x.Plan).ToList(), 0, 16, index).Select(Mean).ToList();
             var known = ranked.Take(3).ToList();
             var known2 = judge.Weigh(game, choose.Player, known, 16, 64, index).Select(Mean).ToList();
-            foreach (var kind in others.Select((x, i) => (x.Kind, x.Plan, Value: screened[i])).GroupBy(x => x.Kind))
+            foreach (var kind in others.Select((x, i) => (x.Kind, x.Plan, Value: screened[i])).GroupBy(x => x.Kind).Where(x => options.GetValueOrDefault("kind", x.Key) == x.Key))
             {
                 var tried = kind.OrderByDescending(x => x.Value).Take(2).Select(x => x.Plan).ToList();
                 var tried2 = judge.Weigh(game, choose.Player, tried, 16, 64, index).Select(Mean).ToList();
@@ -90,6 +93,13 @@ public static class UnweighedCommand
                     return Part(won[0], half) - Part(won.Skip(1).MaxBy(x => Part(x, 1 - half)), half);
                 });
                 Console.WriteLine($"played{line}\t{string.Join("/", won.Select(x => x.Sum()))}\t{played}\t{gain:0.000}");
+                if (strong > 0)
+                {
+                    // On both sides the search bot itself, which wastes less of what is kept in hand; on other deals than the play was picked by.
+                    var better = judge.Study(game, choose.Player, choose.Options, [tried[best], two[0]], strong, index + 1_000_000, players: s => BotFactory.Create(Spec($"search,rollouts={rolls},threads=1"), s, decks))
+                        .Select(x => x.Select(y => y.Won == true ? 1.0 : y.Won is null ? 0.5 : 0).ToList()).ToList();
+                    Console.WriteLine($"strong{line}\t{string.Join("/", better.Select(x => x.Sum()))}\t{strong}\t{better[0].Zip(better[1], (a, b) => a - b).Average():0.000}\t{string.Join("", better[0].Zip(better[1], (a, b) => a > b ? "+" : a < b ? "-" : "="))}");
+                }
             }
         }
 
@@ -97,7 +107,7 @@ public static class UnweighedCommand
         {
             replay.Run(catalog, (game, index, decision) =>
             {
-                if (decision is ChooseAction { Paying: null, Options.Count: > 1 } choose && game.CanCopy && SearchAgent.KeyStop(game.State, choose.Player)
+                if (only?.Contains(index) != false && decision is ChooseAction { Paying: null, Options.Count: > 1 } choose && game.CanCopy && SearchAgent.KeyStop(game.State, choose.Player)
                     && (seat == "both" || seat == "bot" == (choose.Player.Value == bot.Player)))
                     Look(game, index, choose);
             });

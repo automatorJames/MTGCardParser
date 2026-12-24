@@ -104,7 +104,7 @@ public static class BotFactory
             "heuristic" => Restrained(seed),
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
-                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false), Charms: Flag("charms", false),
+                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false), Charms: Flag("charms", false), Handicap: Flag("handicap", false),
                 Policy: judge is null ? null : new LearnedPolicy(judge), PolicyWeight: 0, ValueWeight: share)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),

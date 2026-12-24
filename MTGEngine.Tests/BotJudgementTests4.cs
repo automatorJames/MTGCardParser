@@ -303,6 +303,19 @@ public sealed class BotJudgementTests4
             .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 6), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Hand), 3)]), x => x.Contains("Twist Reality"));
     }
 
+    // The general form: what its rules hold back in its own main phase is weighed too, and done where it's clearly better. Turn Inside Out ("when it
+    // dies this turn, manifest dread") on a creature that Glassworks is about to kill is a creature for one mana, and was never weighed.
+    [Fact]
+    public void What_its_rules_hold_back_is_done_where_it_is_clearly_better()
+    {
+        (string, PlayerId, Zone)[] lethal = [.. Out("Island", "Island", "Island"), .. Hand("Twist Reality"), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Battlefield), 4)];
+        Assert.Equal(3, Taken(x => x with { Handicap = true }, 3, lethal).Count(x => x.Contains("Twist Reality")));
+
+        (string, PlayerId, Zone)[] dying = [.. Out("Mountain", "Mountain", "Mountain", "Mountain"), .. Hand("Glassworks // Shattered Yard", "Turn Inside Out"), ("Hill Giant", P1, Zone.Battlefield)];
+        Assert.DoesNotContain(Taken(x => x, 3, dying), x => x.Contains("Turn Inside Out"));
+        Assert.InRange(Taken(x => x with { Handicap = true }, 3, dying).Count(x => x.Contains("Turn Inside Out")), 2, 3);
+    }
+
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was
     // offered whole, and answered by chance, with no room out: twice in a game nothing came back.
     [Fact]
