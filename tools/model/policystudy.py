@@ -7,7 +7,7 @@ learn from it (all=1: all games, for models that saw none); with out=, the other
 True here is how the simple bot plays on from a plan, on both sides, not how a good player would.
 after=FOLDER (made when it isn't there): the models' judgment of who wins as well, on what each plan makes of the position (`after` in ROOTS: once it is
 carried out, and as the next turn begins, on 8 deals): a choice with no rollout and no policy.
-judge=MODEL.pt: whose word on the plan carried out (beside the hand-made one's) a policy hears that was taught with it (words=1).
+judge=MODEL.pt: whose word on the plan carried out (beside the hand-made one's) a policy hears that was taught with it (words=1), the mean of deals=8 deals.
 mix=NAME+NAME (as printed): their sum, weighed by the other games."""
 import json
 import os
@@ -74,6 +74,7 @@ def main():
                 f.writelines(json.dumps(x) + "\n" for x in positions)
             decisions.record(after, [os.path.join(after, "after.jsonl")], 2)
             os.remove(os.path.join(after, "after.jsonl"))
+        deals = int(next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("deals=")), 8))
         judge = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("judge=")), None)
         if after and judge:
             # What a policy that hears the judges is told (leaf0, value0). The hand-made judge is a weighted sum of the first summary numbers, read off its own words.
@@ -86,7 +87,7 @@ def main():
                 if k == 0:
                     words[i][0][p, d], words[i][1][p, d] = 1 / (1 + np.exp(-(np.array(q["features"], float) @ weight))), v
             for x, w in zip(lines, words):
-                for o, h, v in zip(x["options"], w[0].mean(1), w[1].mean(1), strict=True):
+                for o, h, v in zip(x["options"], w[0][:, :deals].mean(1), w[1][:, :deals].mean(1), strict=True):
                     o["leaf0"], o["value0"] = float(h), float(v)
         for path in models:
             net = policy.restore(path).eval()
