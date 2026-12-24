@@ -134,3 +134,23 @@ test('someone following the cursor goes round a tree rather than stopping at it'
   sim.world.blocked[k] = 1
   assert.ok(until(sim, () => sim.player.x > 86, 3, () => ({ x: 1, y: 0 })) < 3, `stuck at ${sim.player.x}`)
 })
+
+test('a courier chased too long bolts out of reach and is gone, some sooner than others; one left alone stays', () => {
+  const took: number[] = []
+  for (let i = 0; i < 12; i++) {
+    const sim = field()
+    for (let n = 0; n < i * 5; n++) sim['random']()
+    const a = sim.spawn('flee', sim.player.x + 5, sim.player.y, 1), alone = sim.spawn('flee', 20.5, 20.5, 1)
+    // After it at its heels, but never quite there.
+    const after = () => { const d = gap(sim, a), go = d > 2 ? 1 : 0; return { x: ((a.x - sim.player.x) / d) * go, y: ((a.y - sim.player.y) / d) * go } }
+    let bolted = 0, t = 0
+    for (; t < 60 && sim.actors.includes(a); t += DT) { if (a.mood === 'bolt') { bolted ||= t; assert.ok(!sim.encounter) } sim.step(DT, after()) }
+    if (sim.encounter || sim.happenings.some(h => h.kind === 'die')) continue
+    assert.ok(bolted && t - bolted < 6.1, `bolted at ${bolted}, gone at ${t}`)
+    assert.ok(gap(sim, a) > 11, `gone in plain sight, ${gap(sim, a)} away`)
+    assert.ok(sim.happenings.some(h => h.kind === 'escape') && sim.notice?.includes('got away'))
+    assert.deepEqual(sim.actors, [alone])
+    took.push(bolted)
+  }
+  assert.ok(took.length >= 6 && Math.max(...took) - Math.min(...took) > 3, took.map(t => t.toFixed(1)).join())
+})

@@ -1,4 +1,4 @@
-import type { Area } from './area.ts'
+import { type Area, groundAt } from './area.ts'
 
 interface Costs {
   /** The cost of stepping onto a tile, or Infinity. */
@@ -104,7 +104,7 @@ export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number
   const goal = at(tx, ty)
   const tiles = findTiles(a, at(sx, sy), goal, {
     // A jump costs a little more than a few steps round.
-    enter: k => (a.blocked[k] || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : 1),
+    enter: (k, from) => (a.blocked[k] || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : groundAt(a, k % a.w, (k / a.w) | 0) > groundAt(a, from % a.w, (from / a.w) | 0) ? 2.5 : 1),
     diagonal: true,
     least: 1,
     limit: 30000,

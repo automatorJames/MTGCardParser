@@ -7,7 +7,7 @@ export class Input {
   pointer: { x: number; y: number } | null = null
   onKey: (code: string) => void = () => {}
   onLeft: () => void = () => {}
-  onJump: () => void = () => {}
+  onRight: () => void = () => {}
   onWheel: (by: number) => void = () => {}
 
   constructor(on: HTMLElement) {
@@ -28,7 +28,7 @@ export class Input {
       e.preventDefault()
       at(e)
       if (e.button === 0) { this.held = true; this.since = performance.now(); this.onLeft() }
-      else if (e.button === 2) this.onJump()
+      else if (e.button === 2) this.onRight()
     }, { signal })
     on.addEventListener('contextmenu', e => e.preventDefault(), { signal })
     on.addEventListener('auxclick', e => e.preventDefault(), { signal })

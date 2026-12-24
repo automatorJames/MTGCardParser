@@ -4,7 +4,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { type Area, blockHeight, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
+import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { type Actor, type Happening, type Sim, SLASH, STEP, sweptTo, TRIP } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
@@ -210,6 +210,7 @@ export class Diorama {
         const t = tileOf(a, i, j)
         g.drawImage(tile(t), i * PX, j * PX)
         if (t.kind === WATER) continue
+        this.edges(g, i, j)
         const hurdle = a.hurdle[j * a.w + i], bridge = t.kind === Ground.Bridge
         if (hurdle === Hurdle.Pit) { this.pit(cliff, i, j, bridge); continue }
         if (hurdle) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
@@ -250,6 +251,22 @@ export class Diorama {
     }
   }
   private readonly cliffs: THREE.BufferGeometry[] = []
+
+  /** Marks where the ground rises, which must be plain to see from every side, as the face itself is hidden from most: a dark rim with light behind it along the top, and shade at the foot. */
+  private edges(g: CanvasRenderingContext2D, i: number, j: number) {
+    const a = this.area, here = floorAt(a, i, j)
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const there = floorAt(a, i + di, j + dj)
+      if (there === here || there === 0) continue
+      const strip = (from: number, wide: number, ink: string) => {
+        g.fillStyle = ink
+        const at = (d: number) => (d > 0 ? PX - from - wide : from)
+        g.fillRect(i * PX + (di ? at(di) : 0), j * PX + (dj ? at(dj) : 0), di ? wide : PX, dj ? wide : PX)
+      }
+      if (there < here) { strip(0, 1, 'rgba(24,14,30,.75)'); strip(1, 1, 'rgba(255,250,215,.45)') }
+      else { strip(0, 2, 'rgba(18,10,28,.5)'); strip(2, 2, 'rgba(18,10,28,.22)') }
+    }
+  }
 
   /** A hole: a crack in the ground with its walls and a dark floor, or the stubs of the planks gone from a bridge. */
   private pit(m: Model, i: number, j: number, bridge: boolean) {
@@ -293,7 +310,7 @@ export class Diorama {
       g.at.forEach((p, i) => {
         const size = 0.9 + ((p.v * 37) % 1) * 0.25
         m.setMatrixAt(i, new THREE.Matrix4().compose(
-          new THREE.Vector3(p.x, blockHeight(a, p.x, p.y) * STEP - sink, p.y), new THREE.Quaternion(),
+          new THREE.Vector3(p.x, groundAt(a, p.x, p.y) * STEP - sink, p.y), new THREE.Quaternion(),
           new THREE.Vector3(w * size, h * size, 1)))
       })
       m.computeBoundingSphere()
@@ -355,7 +372,7 @@ export class Diorama {
   }
 
   private pose(o: Actor, hero: boolean) {
-    const f = this.stand(o, hero), ground = blockHeight(this.area, o.x, o.y) * STEP
+    const f = this.stand(o, hero), ground = groundAt(this.area, o.x, o.y) * STEP
     if (o.mood === 'hidden') {
       const type = COVER[o.region], s = plant(type, o.region, 0), stir = this.clock - (this.stirs.get(o.id) ?? -9)
       f.body.material = this.leaf(type, o.region, 0)
@@ -397,11 +414,14 @@ export class Diorama {
       if (t >= 1) { this.people.remove(f.body, f.blob); this.dying.splice(i, 1); continue }
       const fall = Math.min(1, t / 0.4), sink = Math.max(0, (t - 0.55) / 0.45)
       f.body.rotation.z = way * fall * 1.5
-      f.body.position.set(x + way * -0.5 * fall, blockHeight(this.area, x, y) * STEP + z * (1 - fall) + Math.sin(fall * Math.PI) * 0.3 + 0.12 * size, y)
+      f.body.position.set(x + way * -0.5 * fall, groundAt(this.area, x, y) * STEP + z * (1 - fall) + Math.sin(fall * Math.PI) * 0.3 + 0.12 * size, y)
       f.body.scale.set((SPRITE_W / PX) * size * (1 - sink), (SPRITE_H / PX) * 1.15 * size * (1 - sink), 1)
       f.blob.visible = false
     }
   }
+
+  /** How far out the camera is zoomed; 1 is as it starts. */
+  get distance(): number { return this.near }
 
   /** How steeply the camera looks down, as rise over run. */
   get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
@@ -446,12 +466,12 @@ export class Diorama {
       const m = this.slash.material as THREE.MeshBasicMaterial
       m.map = this.arcs[Math.floor(swung * this.arcs.length)]
       m.opacity = swung < 0.75 ? 1 : 0.6
-      this.slash.position.set(me.x, blockHeight(a, me.x, me.y) * STEP + me.z + SLASH.up, me.y)
+      this.slash.position.set(me.x, groundAt(a, me.x, me.y) * STEP + me.z + SLASH.up, me.y)
       this.slash.rotation.y = -sim.swungAt
     }
 
     const l = LOOKS[this.look]
-    const at = new THREE.Vector3(me.x + me.vx * 0.25, blockHeight(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
+    const at = new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
     else this.eye.lerp(at, 1 - Math.exp(-dt * 5))
     this.pitch += (l.pitch - this.pitch) * (1 - Math.exp(-dt * 5))
@@ -489,8 +509,8 @@ export class Diorama {
     this.lens.uniforms.size.value.set(w, h)
   }
 
-  pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => blockHeight(this.area, x, y) * STEP) }
-  project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, blockHeight(this.area, x, y) * STEP + up, y) }
+  pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => groundAt(this.area, x, y) * STEP) }
+  project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, groundAt(this.area, x, y) * STEP + up, y) }
   zoom(by: number) { this.near = Math.max(0.55, Math.min(1.7, this.near * (by > 0 ? 0.88 : 1.13))) }
   /** Steps through the camera's settings, and names the one now in use. */
   variant() { this.look = (this.look + 1) % LOOKS.length; return LOOKS[this.look].name }

@@ -25,6 +25,7 @@ export class Game {
   private readonly overlay: Overlay
   private readonly input: Input
   private readonly watch: ResizeObserver
+  private pressed: { x: number; y: number; steer: Steer } | null = null
   private raf = 0
   private last = performance.now()
   private version = -1
@@ -45,7 +46,7 @@ export class Game {
     this.input.onKey = c => this.key(c)
     this.input.onWheel = by => this.view.zoom(by)
     this.input.onLeft = () => this.goToCursor()
-    this.input.onJump = () => this.sim.jump()
+    this.input.onRight = () => this.act()
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(host)
     this.resize()
@@ -63,7 +64,23 @@ export class Game {
     this.onKey(code)
   }
 
-  private act() { this.sim.act(this.aim()) }
+  private act() {
+    // Where the cursor was and where the player was headed, in case a flick follows.
+    this.pressed = this.input.pointer && { ...this.input.pointer, steer: this.steer() }
+    this.sim.act(this.aim())
+  }
+
+  /** Watches for the cursor being thrown back against the way the player runs, just after a blow. Until it is clear whether it was, they run on as they were. */
+  private flicking(): Steer | null {
+    const run = this.sim.flickable, from = this.pressed, c = this.input.pointer, p = this.sim.player
+    if (run === null || !from || !c) return null
+    const a = this.view.project(p.x, p.y, p.z), b = this.view.project(p.x + Math.cos(run), p.y + Math.sin(run), p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
+    if (!a || !b || !head) return null
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = c.x - from.x, dy = c.y - from.y
+    const back = -(dx * (b.x - a.x) + dy * (b.y - a.y)) / l
+    if (back > (a.y - head.y) * 0.6 && back > Math.hypot(dx, dy) * 0.7) this.sim.flick()
+    return back > 10 ? from.steer : null
+  }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
   private aim(): number | undefined {
@@ -94,7 +111,7 @@ export class Game {
   /** While the left button is held the player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
   private steer(): Steer {
     const still = { x: 0, y: 0 }, c = this.input.pointer, p = this.sim.player
-    if (!this.input.leading) return still
+    if (!this.input.leading) return { ...still, released: true }
     this.sim.stop()
     const feet = this.view.project(p.x, p.y, p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
     if (!c || !feet || !head) return still
@@ -132,7 +149,8 @@ export class Game {
     const { sim, view } = this
     this.show()
     sim.slope = view.slope
-    sim.step(dt, this.steer())
+    sim.horizon = 15 * Math.max(1, view.distance)
+    sim.step(dt, this.flicking() ?? this.steer())
     this.show()
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
     if (sim.happenings.length) {

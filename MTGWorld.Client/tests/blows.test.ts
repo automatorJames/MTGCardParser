@@ -117,3 +117,49 @@ test('those who stand firm are not moved', () => {
   until(sim, () => false, 0.3)
   assert.deepEqual([firm.kx, firm.stun, sim.happenings.filter(h => h.kind === 'block').length], [0, 0, 1])
 })
+
+test('a blow flicked back strikes one close behind, and the player runs on, slowed far less than by turning round', () => {
+  const run = (after: (sim: Sim, t: number) => { x: number; y: number }, flick: number | null) => {
+    const sim = field(), p = sim.player, west = () => ({ x: -1, y: 0 })
+    until(sim, () => false, 0.6, west)
+    const a = sim.spawn('roam', p.x + 1.2, p.y, 1), from = p.x
+    a.size = 1; a.traits!.poise = 0; a.traits!.pace = 1; a.mood = 'chase'; a.vx = -4.4; a.timer = 9
+    sim.swing(Math.PI)
+    const faced: number[] = []
+    for (let t = 0; t < 1.1; t += DT) {
+      if (flick !== null && t >= flick) { sim.flick(); flick = null }
+      sim.step(DT, after(sim, t))
+      faced.push(Math.cos(p.facing))
+    }
+    return { sim, a, went: from - p.x, faced, hit: sim.happenings.some(h => h.kind === 'hit' && h.actor === a) }
+  }
+  const back = (_: Sim, t: number) => ({ x: t > 0.1 && t < 0.6 ? 1 : -1, y: 0 })
+  const plain = run(() => ({ x: -1, y: 0 }), null), flicked = run(back, 0.15), turned = run(back, null)
+  assert.ok(!plain.hit && flicked.hit)
+  assert.ok(flicked.went < plain.went - 0.2 && flicked.went > turned.went + 1.5, `on ${plain.went}, flicked ${flicked.went}, turned ${turned.went}`)
+  // Round to the rear, and facing the way it runs again well before the end.
+  assert.ok(Math.max(...flicked.faced) > 0.99 && flicked.faced.at(-1)! < -0.99 && flicked.faced[30] < -0.9)
+})
+
+test('a blow can be flicked only at once, and only by one who is running', () => {
+  const late = field()
+  until(late, () => false, 0.6, () => ({ x: -1, y: 0 }))
+  late.swing(Math.PI)
+  assert.ok(late.flickable !== null)
+  until(late, () => false, 0.35, () => ({ x: -1, y: 0 }))
+  assert.equal(late.flickable, null)
+  late.flick()
+  assert.ok(Math.cos(late.swungAt) < -0.99)
+  const still = field()
+  still.swing(0)
+  assert.equal(still.flickable, null)
+})
+
+test('after a flick, a cursor left behind the player turns them round in the end', () => {
+  const sim = field()
+  until(sim, () => false, 0.6, () => ({ x: -1, y: 0 }))
+  sim.swing(Math.PI)
+  sim.flick()
+  until(sim, () => false, 1.2, () => ({ x: 1, y: 0 }))
+  assert.ok(sim.player.vx > 4)
+})

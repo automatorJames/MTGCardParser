@@ -20,10 +20,11 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 | | |
 |---|---|
 | Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
-| Attack; enter or challenge what one stands before | Shift, towards the cursor. A mob within reach is struck first. |
-| Jump | Right button |
+| Attack; enter or challenge what one stands before | Right button, towards the cursor (or Shift). A mob within reach is struck first. |
+| Strike behind | While running, attack and at once throw the cursor back the other way: the player spins about, strikes, and runs on, a little slowed. They keep going by themselves for a moment while the cursor is brought round again (`FLICK` in `sim.ts`) |
+| Jump | Space |
 
-Space also jumps, F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
+F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
 
 ## Mobs
 
@@ -34,9 +35,13 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 | `roam` | Wanders, and gives chase. Some kinds are a little faster than the player, some far slower. |
 | `guard` | Never leaves its post before a keep, a dungeon or a ring of stones. It fights when challenged. |
 | `ambush` | Lies hidden beside a road, in a plant or stone that stirs now and then; then it springs, too fast to outrun. Attacking in the half second before it lands parries it, whichever way one aims, and kills it. A blow just before it shows itself leaves no time for another. |
-| `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. |
+| `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. After 16 to 28 seconds of being chased it bolts, far too fast to follow, and is gone for good. |
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
+
+**Roads** are quicker, but only for one who has followed one for a tile and a half; crossing it changes nothing (`ROAD` in `sim.ts`). It is the same for mobs.
+
+**A rise in the ground** has to be jumped by the player; going down needs nothing. Mobs hop up by themselves.
 
 **What a blow strikes** is what the slash is seen to touch, for as long as it sweeps (`slashed` in `sim.ts`): the slash is drawn from the same numbers (`SLASH`), and the camera's slope is taken into account.
 

@@ -1,4 +1,4 @@
-import { type Area, Black, blockHeight, Ground, Hurdle, REGIONS, type Site, tileAt } from './area.ts'
+import { type Area, Black, groundAt, Ground, Hurdle, REGIONS, type Site, tileAt } from './area.ts'
 import { type Behavior, LOOT, rollMob, runningPace, type Traits } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import { findPath, type Point } from './path.ts'
@@ -9,8 +9,8 @@ import { makeTown } from './town.ts'
 
 export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'courier' | 'villager' | 'hero'
 
-/** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. */
-export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip'
+/** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. bolt: it has had enough, and is off for good. */
+export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip' | 'bolt'
 
 export interface Actor {
   id: number
@@ -40,6 +40,10 @@ export interface Actor {
   stun: number
   numb: number
   running: number
+  /** How far it has lately gone along a road. */
+  road: number
+  /** Seconds of being chased that a courier has left in it before it bolts. */
+  nerve: number
   /** Which way it last went round something: it keeps to that side rather than dithering. */
   side: number
   hx: number
@@ -56,7 +60,7 @@ export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' 
 const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die'; x: number; y: number; region: number; actor: Actor }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'spin' | 'bolt' | 'escape'; x: number; y: number; region: number; actor: Actor }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
@@ -83,10 +87,19 @@ const SPRING = LEAP * 1.05
 /** How long a courier takes over a fall, of which the last part is getting up. */
 export const TRIP = 1.15
 
+/** A road is quicker, but only for those who follow it: they must have gone so far along it first, and it takes hold over so much more. */
+const ROAD = { pace: 1.22, after: 1.5, over: 0.7 }
+/** How long after a blow it can still be flicked round to the rear, how long the spin takes, how long the player may take to bring the cursor back, and what is left of their pace meanwhile. */
+const FLICK = { window: 0.28, turn: 0.07, spin: 0.3, back: 0.7, pace: 0.45, after: 0.9 }
+/** How much faster than the player a courier is once it bolts. */
+const BOLT = 2.4
+
 export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
   x: number
   y: number
+  /** Whether they have let go altogether, rather than having the cursor close by. */
+  released?: boolean
 }
 
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -117,6 +130,14 @@ export class Sim {
   /** Which way the blow went, and whom it has already struck. */
   swungAt = 0
   private readonly struck = new Set<number>()
+  /** The way the player was running as the last blow began, and how long it can still be flicked round. */
+  private ranTo = 0
+  private flickLeft = 0
+  private spun = false
+  /** Seconds since the player spun, while they still run on by themselves; Infinity when they don't. */
+  private carried = Infinity
+  /** How far off a thing is sure to be out of sight. */
+  horizon = 15
   /** How steeply the world is seen, as rise over run, so that what looks struck is struck. */
   slope = 0.84
   private mobs: Actor[] = []
@@ -144,7 +165,7 @@ export class Sim {
   private actor(look: Look, region: number, name: string, traits: Traits | null, x: number, y: number): Actor {
     return {
       id: this.nextId++, look, region, name, traits, size: traits?.size ?? 1, x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0,
-      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, running: 0, side: 1,
+      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, running: 0, road: 0, nerve: 16 + this.random() * 12, side: 1,
       hx: x, hy: y, tx: x, ty: y, safeX: x, safeY: y,
     }
   }
@@ -261,13 +282,30 @@ export class Sim {
     if (foe) toward = Math.atan2(foe.y - p.y, foe.x - p.x)
     if (toward !== undefined) p.facing = toward
     this.swungAt = p.facing
+    this.spun = false
     this.happen('swing', p)
+    this.ranTo = Math.atan2(p.vy, p.vx)
+    this.flickLeft = !foe && Math.hypot(p.vx, p.vy) > 1.5 ? FLICK.window : 0
     if (foe) {
       this.happen('parry', foe)
       this.kill(foe)
       this.freeze = 0.12
       this.grace = Math.max(this.grace, 0.8)
     }
+  }
+
+  /** Which way the player is running, while the blow just begun can still be flicked round; or null. */
+  get flickable(): number | null { return this.flickLeft > 0 ? this.ranTo : null }
+
+  /** Carries the blow on round to the rear: the player spins right about, strikes, and runs on the way they were going, a little slowed. */
+  flick() {
+    if (this.flickLeft <= 0 || this.encounter) return
+    this.flickLeft = 0
+    this.sinceSwing = 0
+    this.swungAt = this.ranTo + Math.PI
+    this.spun = true
+    this.carried = 0
+    this.happen('spin', this.player)
   }
 
   /** Strikes whoever the slash is touching at this moment of its sweep, once each. */
@@ -301,7 +339,7 @@ export class Sim {
     const half = BODY.half * a.size, tall = BODY.tall * a.size, deep = 0.2 + BODY.deep * a.size
     // A tall mob standing behind the player covers the slash on the screen, but isn't struck by it.
     if (d > 0.3 && Math.abs(turnTo(this.swungAt, Math.atan2(dy, dx))) > SLASH.half + Math.asin(Math.min(1, half / d))) return false
-    const up = (blockHeight(this.area, p.x, p.y) - blockHeight(this.area, a.x, a.y)) * STEP + p.z - a.z + SLASH.up
+    const up = this.lift(p) - this.lift(a) + SLASH.up
     for (let r = SLASH.inner; r <= SLASH.reach + 0.001; r += (SLASH.reach - SLASH.inner) / 6)
       for (let w = -SLASH.half; w <= to + 0.001; w += SLASH.half / 10) {
         const x = Math.cos(this.swungAt + w) * r, y = Math.sin(this.swungAt + w) * r, at = up + (dy - y) * this.slope
@@ -314,6 +352,10 @@ export class Sim {
   /** Ends a mob for good. */
   private kill(a: Actor) {
     this.happen('die', a)
+    this.remove(a)
+  }
+
+  private remove(a: Actor) {
     for (const from of new Set([this.mobs, this.actors])) {
       const i = from.indexOf(a)
       if (i >= 0) from.splice(i, 1)
@@ -343,6 +385,8 @@ export class Sim {
   private meet(foe: Actor, how: Encounter['how']) {
     this.stop()
     this.player.vx = this.player.vy = 0
+    this.flickLeft = 0
+    this.carried = Infinity
     this.encounter = { foe, how, left: MEETING }
   }
 
@@ -375,6 +419,8 @@ export class Sim {
     p.facing = area.kind === 'town' ? -Math.PI / 2 : Math.PI / 2
     this.near = this.guard = null
     this.stop()
+    this.flickLeft = p.road = 0
+    this.carried = Infinity
     // A moment to see where one has come out, as the cursor is still wherever it was.
     this.freeze = 0.3
     this.version++
@@ -403,11 +449,13 @@ export class Sim {
     this.time += dt
     this.grace -= dt
     this.sinceSwing += dt
+    this.flickLeft -= dt
     this.stepPlayer(dt, steer)
     // The body stays with the blow while it lasts, whichever way the feet go.
-    if (this.sinceSwing < SLASH.time) this.player.facing = this.swungAt
+    if (this.spun && this.sinceSwing < FLICK.spin) this.player.facing = this.ranTo + this.spin(this.sinceSwing)
+    else if (this.sinceSwing < SLASH.time) this.player.facing = this.swungAt
     this.sweep()
-    for (const a of this.actors) {
+    for (const a of [...this.actors]) {
       this.stepActor(a, dt)
       if (this.encounter) return
     }
@@ -415,14 +463,47 @@ export class Sim {
   }
 
   private footing(a: Actor): number {
-    const k = tileAt(this.area, a.x, a.y), g = this.area.ground[k]
-    return g === Ground.Road || g === Ground.Bridge ? 1.22 : this.area.region[k] === Black ? 0.85 : 1
+    const plain = this.area.region[tileAt(this.area, a.x, a.y)] === Black ? 0.85 : 1
+    return this.onRoad(a) ? plain + (ROAD.pace - plain) * Math.max(0, Math.min(1, (a.road - ROAD.after) / ROAD.over)) : plain
+  }
+
+  private onRoad(a: Actor): boolean {
+    const g = this.area.ground[tileAt(this.area, a.x, a.y)]
+    return g === Ground.Road || g === Ground.Bridge
+  }
+
+  /** How far round a spin has turned: quickly to the rear, there while the blow lasts, and on round to the front. */
+  private spin(since: number): number {
+    if (since < FLICK.turn) return (since / FLICK.turn) * Math.PI
+    return since < SLASH.time ? Math.PI : Math.PI * (1 + (since - SLASH.time) / (FLICK.spin - SLASH.time))
+  }
+
+  /** How high an actor's feet are, wherever it is. */
+  private lift(a: Actor): number { return groundAt(this.area, a.x, a.y) * STEP + a.z }
+
+  /** Puts an actor somewhere near without lifting or lowering it, whatever the ground does. */
+  private place(a: Actor, x: number, y: number) {
+    const was = this.lift(a)
+    a.x = x
+    a.y = y
+    a.z += was - this.lift(a)
   }
 
   private stepPlayer(dt: number, steer: Steer) {
     const p = this.player
     if (p.mood === 'fallen') { this.climbOut(p, dt); return }
-    let { x, y } = steer
+    let { x, y } = steer, slowed = 1
+    if (this.carried < Infinity) {
+      // The cursor is behind the player now, which isn't meant as a wish to turn back: they run on until it is brought round.
+      this.carried += dt
+      const ahead = x * Math.cos(this.ranTo) + y * Math.sin(this.ranTo) > 0.2
+      if (this.carried > FLICK.back || (this.carried > FLICK.spin && (ahead || steer.released))) this.carried = Infinity
+      else {
+        slowed = this.carried < FLICK.spin ? FLICK.pace : FLICK.after
+        if (this.path.length) x = y = 0
+        else { x = Math.cos(this.ranTo); y = Math.sin(this.ranTo) }
+      }
+    }
     const push = Math.hypot(x, y)
     if (push > 1) { x /= push; y /= push }
     if (push > 0.05) this.stop()
@@ -438,14 +519,14 @@ export class Sim {
       }
     }
     // In the air it is the leap that carries, whatever lies below.
-    const pace = WALK * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
+    const pace = WALK * slowed * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
     this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 14 : 6)
     for (const a of this.actors) {
       if (a.traits?.behavior !== 'guard') continue
       const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), room = 0.3 + a.size * 0.28
       if (d < room && d > 0.001) {
         const nx = a.x + (dx / d) * room, ny = a.y + (dy / d) * room
-        if (this.free(p, nx, ny)) { p.x = nx; p.y = ny }
+        if (this.free(p, nx, ny)) this.place(p, nx, ny)
       }
     }
   }
@@ -457,7 +538,8 @@ export class Sim {
     this.stuck = Math.hypot(p.vx, p.vy) < 0.4 ? this.stuck + dt : 0
     if (this.stuck > 0.7) { this.stop(); return [0, 0] }
     if (d < (last ? 0.08 : 0.25)) { this.path.shift(); return this.path.length ? this.alongPath(0) : [0, 0] }
-    if (this.hurdleAhead(p, dx / d, dy / d)) this.jump()
+    // Caught by the shoulder on a corner, a jump is what helps too.
+    if (this.hurdleAhead(p, dx / d, dy / d) || this.ledgeAhead(p, dx / d, dy / d) || this.stuck > 0.15) this.jump()
     const pace = last && this.grounded(p) ? Math.min(1, d * 3 + 0.2) : 1
     return [(dx / d) * pace, (dy / d) * pace]
   }
@@ -473,9 +555,10 @@ export class Sim {
       if (toPlayer < t.sight) a.facing += turnTo(a.facing, Math.atan2(p.y - a.y, p.x - a.x)) * (1 - Math.exp(-6 * dt))
       return
     }
-    if (a.stun > 0) { a.stun -= dt; this.drive(a, 0, 0, dt, 8); if (t.behavior === 'flee') this.touch(a, toPlayer); return }
+    if (a.stun > 0) { a.stun -= dt; this.drive(a, 0, 0, dt, 8); if (t.behavior === 'flee') { a.nerve -= dt; this.touch(a, toPlayer) } return }
+    if (a.mood === 'flee' || a.mood === 'peek' || a.mood === 'trip') a.nerve -= dt
     const wary = this.grace <= 0 && p.mood !== 'fallen'
-    if (!['chase', 'flee', 'peek', 'trip'].includes(a.mood)) a.running = Math.max(0, a.running - dt * 1.5)
+    if (!['chase', 'flee', 'peek', 'trip', 'bolt'].includes(a.mood)) a.running = Math.max(0, a.running - dt * 1.5)
 
     switch (a.mood) {
       case 'hidden':
@@ -504,6 +587,7 @@ export class Sim {
       }
       case 'flee': {
         if (this.touch(a, toPlayer)) return
+        if (a.nerve < 0) { a.mood = 'bolt'; a.timer = 6; this.happen('bolt', a); return }
         // Once it has got away it settles wherever it got to.
         if (toPlayer > 13) { a.mood = 'idle'; a.hx = a.x; a.hy = a.y; a.timer = 1; return }
         if (a.timer < 0) {
@@ -511,6 +595,18 @@ export class Sim {
           if (this.random() < LOOT[t.loot].trips) { a.mood = 'trip'; a.timer = TRIP; this.happen('trip', a); return }
           // It dares to look back only with some ground between them.
           if (toPlayer > 3.2) { a.mood = 'peek'; a.timer = 0.35 + this.random() * 0.3; return }
+        }
+        const [x, y] = this.wayOut(a, p)
+        this.run(a, x, y, dt)
+        return
+      }
+      case 'bolt': {
+        if (this.touch(a, toPlayer)) return
+        if (toPlayer > this.horizon || a.timer < 0) {
+          this.happen('escape', a)
+          this.notice = `The ${a.name} got away.`
+          this.remove(a)
+          return
         }
         const [x, y] = this.wayOut(a, p)
         this.run(a, x, y, dt)
@@ -551,14 +647,14 @@ export class Sim {
   /** In its leap an ambusher bears down so as to land on the player, and not to hang over them. */
   private spring(a: Actor, dt: number) {
     const p = this.player, dx = p.x - a.x, dy = p.y - a.y, d = Math.max(0.01, Math.hypot(dx, dy))
-    const left = (a.vz + Math.sqrt(Math.max(0, a.vz * a.vz + 2 * GRAVITY * (a.z - HOLD)))) / GRAVITY
+    const left = (a.vz + Math.sqrt(Math.max(0, a.vz * a.vz + 2 * GRAVITY * (this.lift(a) - groundAt(this.area, p.x, p.y) * STEP - HOLD)))) / GRAVITY
     const pace = Math.min(a.traits!.pace * WALK, d / Math.max(0.06, left))
     this.drive(a, (dx / d) * pace, (dy / d) * pace, dt, 14)
   }
 
   /** Whether a mob has hold of the player; if so, they meet. */
   private touch(a: Actor, toPlayer: number): boolean {
-    if (this.grace > 0 || toPlayer > 0.36 + a.size * 0.26 || Math.abs(a.z - this.player.z) > HOLD) return false
+    if (this.grace > 0 || toPlayer > 0.36 + a.size * 0.26 || Math.abs(this.lift(a) - this.lift(this.player)) > HOLD) return false
     const b = a.traits!.behavior
     this.meet(a, b === 'flee' ? 'loot' : b === 'ambush' ? 'ambush' : 'caught')
     return true
@@ -580,7 +676,7 @@ export class Sim {
   private run(a: Actor, dx: number, dy: number, dt: number) {
     const t = a.traits!
     a.running += dt
-    const pace = WALK * runningPace(t, {
+    const pace = WALK * (a.mood === 'bolt' ? BOLT : 1) * runningPace(t, {
       footing: this.footing(a), running: a.running, onHomeGround: this.area.region[tileAt(this.area, a.x, a.y)] === a.region,
     })
     const want = Math.atan2(dy, dx)
@@ -625,14 +721,19 @@ export class Sim {
     const fade = Math.exp(-7 * dt)
     a.kx *= fade
     a.ky *= fade
-    const ox = a.x, oy = a.y
+    // Everyone but the player hops up a rise without being told.
+    const v = Math.hypot(vx, vy)
+    if (a !== this.player && v > 0.3 && this.grounded(a) && this.ledgeAhead(a, vx / v, vy / v)) a.vz = LEAP * 0.95
+    const ox = a.x, oy = a.y, was = this.lift(a)
     const nx = a.x + (a.vx + a.kx) * dt
     if (this.free(a, nx, a.y)) a.x = nx
     else if (vx) this.slip(a, 0, Math.abs(a.vx) * dt, nx - a.x)
     const ny = a.y + (a.vy + a.ky) * dt
     if (this.free(a, a.x, ny)) a.y = ny
     else if (vy) this.slip(a, Math.abs(a.vy) * dt, 0, ny - a.y)
+    a.z += was - this.lift(a)
     const moved = Math.hypot(a.x - ox, a.y - oy)
+    a.road = this.onRoad(a) ? Math.min(ROAD.after + ROAD.over, a.road + moved) : Math.max(0, a.road - moved * 3)
     if (this.grounded(a)) a.stride += moved
     if (Math.hypot(vx, vy) > 0.3) a.facing += turnTo(a.facing, Math.atan2(vy, vx)) * (1 - Math.exp(-16 * dt))
     if (moved < 0.0005) { a.vx *= 0.8; a.vy *= 0.8 }
@@ -650,6 +751,7 @@ export class Sim {
 
   private free(a: Actor, x: number, y: number): boolean {
     const { w, h, blocked, hurdle } = this.area, r = Math.min(0.4, 0.24 * Math.max(1, a.size))
+    if (this.tooHigh(a, x, y, r)) return false
     // Over an obstacle already, or high enough to clear one, nothing about it stops anyone.
     let over = a.z > CLEARS
     for (const u of [-r, r])
@@ -664,6 +766,17 @@ export class Sim {
     return true
   }
 
+  /** Whether going to a point near by runs into the face of a rise that the feet aren't above. */
+  private tooHigh(a: Actor, x: number, y: number, r: number): boolean {
+    const top = this.lift(a) + 0.1, high = (u: number, v: number) => groundAt(this.area, u, v) * STEP > top
+    if (high(x, y)) return true
+    // Having stepped down off a rise the body still overlaps it, which mustn't hold it there.
+    const shoulders = (u: number, v: number, pu: number, pv: number) =>
+      high(x + u, y + v) || [-r, r].some(s => high(x + u + pu * s, y + v + pv * s) && !high(a.x + pu * s, a.y + pv * s) && !high(a.x + u + pu * s, a.y + v + pv * s))
+    const dx = x - a.x, dy = y - a.y
+    return (dx !== 0 && shoulders(Math.sign(dx) * r, 0, 0, 1)) || (dy !== 0 && shoulders(0, Math.sign(dy) * r, 1, 0))
+  }
+
   private touchesHurdle(a: Actor, r: number): boolean {
     const { w, hurdle } = this.area
     for (const u of [-r, r]) for (const v of [-r, r]) if (hurdle[Math.floor(a.y + v) * w + Math.floor(a.x + u)]) return true
@@ -673,6 +786,10 @@ export class Sim {
   private hurdleAhead(a: Actor, dx: number, dy: number): boolean {
     const { hurdle } = this.area
     return !hurdle[tileAt(this.area, a.x, a.y)] && hurdle[tileAt(this.area, a.x + dx * 0.62, a.y + dy * 0.62)] > 0
+  }
+
+  private ledgeAhead(a: Actor, dx: number, dy: number): boolean {
+    return groundAt(this.area, a.x + dx * 0.62, a.y + dy * 0.62) > groundAt(this.area, a.x, a.y)
   }
 
   /** How high the thing is that a walker's middle is over: the top of a log or a wall can be stood on. */

@@ -90,16 +90,5 @@ export const floorAt = (a: Area, i: number, j: number): number => {
   return a.ground[k] === Ground.Bridge ? 1 : a.level[k]
 }
 
-const step = (t: number, lo: number, hi: number) => {
-  const u = Math.max(0, Math.min(1, (t - lo) / (hi - lo)))
-  return u * u * (3 - 2 * u)
-}
-
-/** Height underfoot on blocky terrain, in levels: flat on each tile, with a short climb where two meet. */
-export function blockHeight(a: Area, x: number, y: number): number {
-  const fx = x - 0.5, fy = y - 0.5
-  const i = Math.floor(fx), j = Math.floor(fy)
-  const u = step(fx - i, 0.35, 0.65), v = step(fy - j, 0.35, 0.65)
-  const p = floorAt(a, i, j), q = floorAt(a, i + 1, j), r = floorAt(a, i, j + 1), s = floorAt(a, i + 1, j + 1)
-  return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v
-}
+/** How high the ground is at a point, in levels. Between tiles it goes up and down by whole blocks: a rise has to be jumped. */
+export const groundAt = (a: Area, x: number, y: number): number => floorAt(a, Math.floor(x), Math.floor(y))

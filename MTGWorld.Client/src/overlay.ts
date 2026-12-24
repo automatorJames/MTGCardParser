@@ -37,6 +37,8 @@ export class Overlay {
         case 'jump': this.burst(h.x, h.y, 4, DUST, 1.2, 0.6); break
         case 'die': this.burst(h.x, h.y, 16, DUST, 2.6, 2.6, 6); break
         case 'parry': this.burst(h.x, h.y, 26, SPARK, 6, 4, 6); this.cries.push({ text: 'Parried!', x: h.x, y: h.y, age: 0 }); break
+        case 'spin': this.burst(h.x, h.y, 8, DUST, 2.6, 0.8); break
+        case 'bolt': this.burst(h.x, h.y, 18, DUST, 3, 2, 7); this.cries.push({ text: 'Bye!', x: h.x, y: h.y, age: 0 }); break
         case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 7, DUST, 2.2, 0.8); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
@@ -96,6 +98,7 @@ export class Overlay {
       // Two marks mean it is faster than the player.
       else if (a.mood === 'chase') this.text(t.pace > 1 ? '!!' : '!', at.x, at.y - 9, 24, 1, '#ff5a3c')
       if (t.behavior === 'flee') {
+        if (a.mood === 'bolt' && Math.random() < dt * 40) this.burst(a.x, a.y, 1, DUST, 0.8, 1.2, 7)
         g.globalAlpha = 1
         if (a.mood === 'peek') this.sweat(at.x, at.y, view.project(a.x, a.y, a.z))
         // The better the loot, the more it glitters.
@@ -127,7 +130,7 @@ export class Overlay {
   private cue(sim: Sim, view: Diorama) {
     const p = sim.player, at = sim.ambusher && !sim.encounter ? view.project(p.x, p.y, p.z + 2.5) : null
     if (!at) return
-    const { g } = this, w = 66, h = 28, x = Math.round(at.x - w / 2), y = Math.round(at.y - h / 2)
+    const { g } = this, w = 112, h = 28, x = Math.round(at.x - w / 2), y = Math.round(at.y - h / 2)
     g.fillStyle = '#1d1426'
     g.fillRect(x - 3, y - 3, w + 6, h + 9)
     g.fillStyle = '#c9b98a'
@@ -136,7 +139,7 @@ export class Overlay {
     g.fillRect(x, y, w, h)
     g.fillStyle = '#b3261a'
     g.font = '700 19px Georgia, serif'
-    g.fillText('Shift!', at.x, y + 20)
+    g.fillText('Right-click!', at.x, y + 20)
   }
 
   private glint(x: number, y: number, r: number, color = '#fff3b0') {

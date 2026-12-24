@@ -28,8 +28,9 @@ export function App() {
       <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
       <dl className="keys">
         <dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd>
-        <dt>Attack, enter</dt><dd>Shift, towards the cursor. Press it as an ambusher springs to parry</dd>
-        <dt>Jump</dt><dd>Right button, over logs, walls and gaps</dd>
+        <dt>Attack, enter</dt><dd>Right button, towards the cursor. Press it as an ambusher springs to parry</dd>
+        <dt>Strike behind</dt><dd>While running, attack and at once flick the cursor back the other way</dd>
+        <dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps</dd>
         <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
       </dl>
     </main>
@@ -81,10 +82,10 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       <canvas ref={map} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
       {help && (
         <div className="help">
-          <b>Hold left</b> or <b>click</b> to walk · <b>Shift</b> attack or enter · <b>Right</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, <b>flick back</b> to strike behind · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
-      {hud?.prompt && !foe && <div className="prompt"><kbd>Shift</kbd>{hud.prompt}</div>}
+      {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
       {said && <div className="said" key={said.n}>{said.text}</div>}
       {foe?.traits && (
         <div className="meet" role="status">
