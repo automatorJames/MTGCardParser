@@ -54,6 +54,17 @@ public sealed partial class Game
     /// <summary>As <see cref="NextSpellHas"/>, for what it enters with (<see cref="PlayRestriction.With"/>).</summary>
     public const string NextSpellEnters = "NextSpellEnters";
 
+    /// <summary>As <see cref="NextSpellHas"/>, for "put that card into your hand instead of into your graveyard as it resolves" (Soulfire Grand Master).</summary>
+    public const string NextSpellReturns = "NextSpellReturns";
+
+    /// <summary>"The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves".</summary>
+    static bool ReturnsNextSpell(Replacement replacement, out ObjectSelector spell)
+    {
+        spell = replacement is { NextTime: true, Would: ObjectEvent { Events: ["IsPutIntoAGraveyard"], Subject: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Spell) }] } } next }, Instead: Instead { Effect: ChangeZone { Objects: Reference, To.Zone: nameof(Zone.Hand) } } }
+            ? next with { Filter = next.Filter with { With = next.Filter.With?.Where(x => x is not CastBy).ToList() } } : null;
+        return spell is not null;
+    }
+
     /// <summary>What was promised to the next spell cast that <paramref name="spell"/> turned out to be.</summary>
     IEnumerable<PlayRestriction> PromisedTo(GameObject spell, string verb) =>
         spell.Zone != Zone.Stack ? [] : State.PlayRestrictionList.Where(x => x.Verb == verb && x.Player == spell.Controller
@@ -76,7 +87,8 @@ public sealed partial class Game
         var casts = events.Skip(given + 1).OfType<SpellCast>().Where(x => x.Item.Controller == grant.Player).Select(x => x.Item.Spell).ToList();
         // One already cast is judged by the spells before it, one about to be by all of them.
         var before = casts.LastIndexOf(spell.Id) is var own and >= 0 ? casts.Take(own) : casts;
-        return !before.Any(id => id is { } earlier && (state.Object(earlier) ?? state.LastKnownOf(earlier)) is { } cast && Fits(AsCast(cast, grant.Player)));
+        // (As it was on the stack, with where it was cast from: one countered is in the graveyard by now.)
+        return !before.Any(id => id is { } earlier && (state.Object(earlier) is { Zone: Zone.Stack } there ? there : state.LastOnStackOf(earlier) ?? state.Object(earlier) ?? state.LastKnownOf(earlier)) is { } cast && Fits(AsCast(cast, grant.Player)));
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, System.Collections.Concurrent.ConcurrentDictionary<string, KeywordInstance>> _costed = new();

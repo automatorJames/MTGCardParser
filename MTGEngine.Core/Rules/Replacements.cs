@@ -156,6 +156,12 @@ public sealed partial class Game
         var until = Interpreter.UntilTurn(replacement.Duration, State, ctx.Controller);
         var expires = until is null or -1 ? (int?)null : until;
 
+        if (ReturnsNextSpell(replacement, out var returned))
+        {
+            Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, NextSpellReturns, returned, ctx.Source, ctx.Controller, State.Turn)));
+            return true;
+        }
+
         // "{x}, {t}: if a source you control would deal noncombat damage this turn, it deals that much damage plus x instead": the x paid.
         replacement = ModifierWithX(replacement, ctx.X);
 
@@ -647,6 +653,9 @@ public sealed partial class Game
                 if (own.Effect is Replacement { Would: ObjectEvent { While: var unless } } self && IsSelfEnterExile(self)
                     && (unless is null || Conditions.Evaluate(unless, EffectContext.Snapshot(State, obj.Controller, obj.Id)) == true))
                     return new Redirection(Zone.Exile);
+
+        if (Fits(ResolvesIntoGraveyard) && PromisedTo(obj, NextSpellReturns).Any())
+            return new Redirection(Zone.Hand);
 
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)
