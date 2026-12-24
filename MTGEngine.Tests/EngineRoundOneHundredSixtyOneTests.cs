@@ -161,7 +161,7 @@ public sealed class EngineRoundOneHundredSixtyOneTests
         var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Forest"), 30)), Cards.DeckOf("B", (Cards.Basic("Plains"), 30)), new PassiveAgent(), new PassiveAgent(), 0);
         if (nexus)
             Put(game, Cards.Named("Ugin's Nexus"), 0);
-        game.ExtraTurns.Enqueue(P1);
+        game.ExtraTurns.Push(P1);
 
         game.Run(1);
 

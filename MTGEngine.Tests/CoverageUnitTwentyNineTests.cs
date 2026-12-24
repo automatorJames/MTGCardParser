@@ -442,7 +442,11 @@ public sealed class CoverageUnitTwentyNineTests
         var bear = Put(game, Bear, P0);
         var nantuko = Put(game, Cards.Named("Springheart Nantuko"), P0);
         if (attached)
+        {
+            // (Bestowed: as a creature it couldn't stay on the bear, 704.5p.)
+            game.Emit(new CastOptionsChosen(nantuko, ["Bestowed"]));
             game.Emit(new Attached(nantuko, bear));
+        }
         Mana(game, (Color.Green, pays ? 2 : 0));
         Put(game, Cards.Basic("Forest"), P0);
         Settle(game);
