@@ -198,6 +198,18 @@ public sealed class BotJudgementTests3
         Assert.True(partial.Count <= 8);
     }
 
+    // Six Gremlins with menace and Unsettling Twins against three blockers: all seven or none was the choice, and the Twins were lost for nothing.
+    [Fact]
+    public void The_one_that_would_be_blocked_and_killed_can_stay_home_from_a_big_attack()
+    {
+        var game = Board(null, null, "Forest", 1, [.. Enumerable.Repeat(("Irreverent Gremlin", P0, Zone.Battlefield), 6), ("Unsettling Twins", P0, Zone.Battlefield), ("Giant Growth", P0, Zone.Hand),
+            ("Craw Wurm", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield)]);
+        bool Kept(bool partial) => CombatPlans.Attacks(game.State, P0, partial: partial).Any(x => x.Count == 6 && !x.Contains(The(game, "Unsettling Twins")));
+        Assert.False(Kept(false));
+        Assert.True(Kept(true));
+        Assert.True(CombatPlans.Attacks(game.State, P0, partial: true).Count <= 8);
+    }
+
     // Two Baseball Bats' triggers tapped the same blocker, and the other blocked.
     [Fact]
     public void Two_triggers_tap_two_blockers()
