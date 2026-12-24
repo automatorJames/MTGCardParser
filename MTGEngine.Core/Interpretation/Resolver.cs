@@ -1289,7 +1289,7 @@ public static class TargetSlots
                             distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue));
                         break;
                     case PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player when Fresh(node, player.Binding):
-                        yield return new TargetSlot(player, player.Binding, false, 1);
+                        yield return new TargetSlot(player, player.Binding, player.UpTo == true, 1);
                         break;
                 }
     }

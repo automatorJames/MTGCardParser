@@ -18,7 +18,7 @@ public class DireStrainAnarchistRule : Glyph, ICardSpecific
                     new Ir.Union(
                         [
                             new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), 1, true, Binding: "#1"),
-                            new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#2"),
+                            new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#2", UpTo: true),
                             new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Planeswalker]), 1, true, Binding: "#3")],
                         Ir.Connective.AndOr))]));
 }
