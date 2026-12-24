@@ -6282,12 +6282,17 @@ public static class Interpreter
     /// </summary>
     static Cost Stated(Cost cost, EffectContext ctx)
     {
+        // More mana than there can be: no player is asked for it.
+        const string Unpayable = "{1000000}";
         if (cost is not PayManaCostOf of)
             return cost;
         var named = of.Of is null or Self ? null : Resolver.Objects(of.Of, ctx).Select(ctx.State.Object).FirstOrDefault(x => x is not null);
         var owner = named ?? (ctx.Source is { } source ? ctx.State.Object(source) ?? ctx.State.LastKnownOf(source) : null);
         if (owner is null)
             return cost;
+        // "Unless they pay that creature's mana cost" of one without a mana cost (a token): a cost that can't be paid (118.6).
+        if (owner.Card.NoManaCost || owner.FaceDown && owner.Zone == Zone.Battlefield)
+            return new PayMana([Unpayable]);
         var mana = owner.Card.ManaCost with { X = 0 };
         // "Pay that spell's mana cost": a spell on the stack has its x as chosen.
         if (owner.Zone == Zone.Stack && owner.Card.ManaCost.X > 0 && ctx.State.Stack.LastOrDefault(x => x.Spell == owner.Id) is { X: > 0 } cast)
