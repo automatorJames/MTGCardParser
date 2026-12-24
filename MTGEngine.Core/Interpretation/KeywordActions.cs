@@ -163,11 +163,11 @@ public static class KeywordActions
                 case "Amass":
                 {
                     var state = ctx.State;
-                    var army = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && Characteristics.Of(state, x).Subtypes.Contains("Army"))?.Id
+                    var army = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && Characteristics.Of(state, x) is { IsCreature: true } troop && troop.IsOfNamedType("Army"))?.Id
                         ?? game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Army"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), ctx.Controller);
                     // "Amass zombies 1", "amass orcs 2": the army is also of that type; a line that names none is read as zombies, the original kind.
                     var kind = keyword.Parameter is { Length: > 1 } named ? CardDefinition.Normalize(named.TrimEnd('s')) : "Zombie";
-                    if (game.State.Object(army) is { } armyNow && !Characteristics.Of(game.State, armyNow).Subtypes.Contains(kind))
+                    if (game.State.Object(army) is { } armyNow && !Characteristics.Of(game.State, armyNow).IsOfNamedType(kind))
                         game.Emit(new TemporaryEffectAdded(new TemporaryEffect(army, 0, 0, [], null, TypeChange: new TypeChange(Subtypes: [kind], InAddition: true))));
                     if (amount > 0)
                         game.Emit(new CountersChanged(army, "+1/+1", amount));
