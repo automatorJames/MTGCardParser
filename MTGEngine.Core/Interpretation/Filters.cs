@@ -1186,6 +1186,8 @@ public static class Filters
         {
             "Power" => traits.Power,
             "Toughness" => traits.Toughness,
+            // "The greatest power and/or toughness among other creatures you control" (Freelance Muscle).
+            "PowerOrToughness" => Math.Max(traits.Power, traits.Toughness),
             // A spell on the stack counts its X as the value chosen for it ("counter target spell with mana value 2 or less"); elsewhere X is 0.
             "ManaValue" => obj.ManaValue,
             // "With power greater than its base power".
