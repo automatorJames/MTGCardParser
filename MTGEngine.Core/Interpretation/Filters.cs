@@ -918,6 +918,9 @@ public static class Filters
                 return source is { } haunter && state.Object(haunter) is { Zone: Zone.Exile } card && card.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}";
             case Related { Relation: Relation.ExiledWith } exiledWith:
             {
+                // "If it was exiled by an ability you controlled": whichever permanent's it was.
+                if (exiledWith.To is PlayerSelector { Kind: PlayerKind.You })
+                    return obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount && x.Controller == you);
                 var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
                 // (A spell cast from among them, or a card asked as one: the card it was in exile.)
                 var cast = obj.Zone == Zone.Stack && obj.WasCastWith("FromExile");
@@ -1214,6 +1217,9 @@ public static class Filters
             "CardTypes" => traits.Types.Count,
             // "If it has three or more colored mana symbols in its mana cost": each colored, hybrid, Phyrexian and {2/c} symbol.
             "ColoredManaSymbols" => obj.Card.ManaCost.Colored.Values.Sum() + (obj.Card.ManaCost.Hybrid?.Count ?? 0) + (obj.Card.ManaCost.Phyrexian?.Count ?? 0) + (obj.Card.ManaCost.TwoOrColor?.Count ?? 0),
+            // "An artifact card with mana cost {0} or {1}": no {x} in it, and one there (a card with no mana cost has none).
+            "XSymbols" => obj.Card.ManaCost.X,
+            "ManaCosts" => obj.Card.NoManaCost ? 0 : 1,
             // "For each point of bushido it has": the amounts of each instance of that keyword it has, added up.
             _ when CardDefinition.Normalize(characteristic) is var keyword && MTGEngine.Core.Keywords.Handles(keyword) => traits.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
                 .Where(x => CardDefinition.Normalize(x.Keyword) == keyword).Sum(x => x.Amount is Fixed { Value: var points } ? points : 0),

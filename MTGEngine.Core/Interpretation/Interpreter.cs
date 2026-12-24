@@ -1168,12 +1168,14 @@ public static class Interpreter
                         game.Skip(portion.Amount, "amount not evaluable");
                         continue;
                     }
-                    // "Divided as you choose among one, two, or three targets": as evenly as it goes, the first ones getting the remainder.
+                    // "Divided as you choose among one, two, or three targets": as was said as it was put on the stack.
+                    // ("Divided as its controller chooses among any number of those wolves": any of them may get none.)
                     // ("Divided evenly, rounded down" (Fireball): as much to each, and nothing of the remainder.)
                     var shares = damage.Divided == "EvenlyRoundedDown" && targets.Count > 0
                         ? targets.Select(_ => amount.Value / targets.Count).ToList()
                         : damage.Divided is not null && targets.Count > 0
-                        ? targets.Select((_, n) => amount.Value / targets.Count + (n < amount.Value % targets.Count ? 1 : 0)).ToList()
+                        ? (damage.Divided == "AsItsControllerChooses" && source is { } divider && game.State.Object(divider) is { } dividing
+                            ? game.Divide(dividing.Controller, amount.Value, targets, source, least: 0) : game.SharesOf(ctx.Controller, amount.Value, targets, ctx.Source))
                         : targets.Select(_ => amount.Value).ToList();
                     for (var n = 0; n < targets.Count; n++)
                     {
@@ -1530,7 +1532,7 @@ public static class Interpreter
                         game.Emit(new CountersChanged(id, timed.Kind, counters));
                 if (ctx.Source is { } exiler && game.State.Object(exiler) is { } by)
                     foreach (var card in objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }))
-                        game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount, ctx.Acting)));
+                        game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount, ctx.Acting, ctx.Controller)));
                 // "Exile target creature until this leaves the battlefield" or "until target enchantment you control leaves the battlefield" (Calix, Destiny's Hand).
                 ObjectId? linkedHost = exile.Until switch
                 {
@@ -2158,9 +2160,8 @@ public static class Interpreter
                 var picked = game.Decide(new ChooseTargets(ctx.Controller, "Distribute counters among", candidates, 1, candidates.Count)).Targets?.Where(candidates.Contains).Distinct().Select(x => x.Object.Value).ToList() ?? [];
                 if (picked.Count == 0)
                     picked = [candidates[0].Object.Value];
-                var share = picked.ToDictionary(x => x, _ => 0);
-                for (var i = 0; i < total; i++)
-                    share[picked[i % picked.Count]]++;
+                var given = game.Divide(ctx.Controller, total, picked.Select(TargetRef.Of).ToList(), ctx.Source);
+                var share = picked.Select((x, i) => (x, given[i])).ToDictionary(x => x.x, x => x.Item2);
                 foreach (var (id, count) in share.Where(x => x.Value > 0))
                     game.Emit(new CountersChanged(id, spreadKind, count));
                 return ctx with { Affected = share.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total };
@@ -2174,8 +2175,12 @@ public static class Interpreter
                     return ctx;
                 var each = targets.ToDictionary(x => x, _ => 0);
                 // "Randomly distribute x -0/-1 counters": at least one each, the others as they fall.
-                for (var i = 0; i < total; i++)
-                    each[targets[distribute.Range == "AtRandom" && i >= targets.Count ? game.Rng.Next(targets.Count) : i % targets.Count]]++;
+                if (distribute.Range == "AtRandom")
+                    for (var i = 0; i < total; i++)
+                        each[targets[i >= targets.Count ? game.Rng.Next(targets.Count) : i]]++;
+                else
+                    foreach (var (id, share) in targets.Zip(game.SharesOf(ctx.Controller, total, targets.Select(TargetRef.Of).ToList(), ctx.Source)))
+                        each[id] = share;
                 foreach (var (id, count) in each.Where(x => x.Value > 0))
                     game.Emit(new CountersChanged(id, kind, count));
                 return ctx with { Affected = each.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total, DistributedCounts = each };
@@ -2285,8 +2290,10 @@ public static class Interpreter
                         game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(new Self(), ctx.Source, ctx.Controller, false, game.State.Turn, to, toSelector, cantPrevent.NoRedirect)));
                     return ctx;
                 }
-                var until = UntilTurn(cantPrevent.Duration, game.State, ctx.Controller);
-                game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(cantPrevent.Source, ctx.Source, ctx.Controller, cantPrevent.Which == "Combat", until is null or -1 ? null : until, to, toSelector, cantPrevent.NoRedirect)));
+                // "Take an extra turn after this one. During that turn, damage can't be prevented": not before it begins.
+                var thatTurn = cantPrevent.Duration is DuringPhase { Phase: { Phase: "Turn", Next: true } };
+                var until = thatTurn ? game.State.Turn + 1 : UntilTurn(cantPrevent.Duration, game.State, ctx.Controller);
+                game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(cantPrevent.Source, ctx.Source, ctx.Controller, cantPrevent.Which == "Combat", until is null or -1 ? null : until, to, toSelector, cantPrevent.NoRedirect, thatTurn ? game.State.Turn + 1 : 0)));
                 return ctx;
             }
             // "Simultaneously, all phased-out creatures phase in and all creatures with phasing phase out."
@@ -5433,7 +5440,9 @@ public static class Interpreter
                         // The zones are the searcher's; "search target player's library", "search its controller's graveyard, hand, and library" are searched by you.
                         var searched = search.Zones switch
                         {
-                            "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
+                            "LibraryAndOrGraveyard" or "LibraryAndGraveyard" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
+                            "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)).Concat(state.OutsideOf(searcher)),
+                            "LibraryAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.OutsideOf(searcher)),
                             "HandAndOrLibrary" => state.InZone(Zone.Hand, searcher).Concat(state.InZone(Zone.Library, searcher)),
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
@@ -5667,14 +5676,18 @@ public static class Interpreter
                 if (pay.Cost is PayAnyAmount { Resource: "Life" or "Mana" } any)
                 {
                     var open = ManaCost.Parse("{X}");
+                    // "Pay any amount of {r}": that symbol, as many times as it can be paid.
+                    ManaCost Mana(int times) => any.Symbol is null ? open.WithX(times) : ManaCost.Parse(string.Concat(Enumerable.Repeat(any.Symbol, times)));
                     var most = any.Resource == "Life" ? game.CantPayLife(payer) ? 0 : Math.Max(0, state.Player(payer).Life) : ManaPayment.MaxX(state, payer, open);
+                    while (any.Symbol is not null && most > 0 && !ManaPayment.CanPay(state, payer, Mana(most)))
+                        most--;
                     // "The amount you pay can't be more than …".
                     if (any.Most is { } cap)
                         most = Math.Min(most, Math.Max(0, Quantities.Evaluate(cap, ctx) ?? 0));
                     var amount = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, $"Pay how much {any.Resource.ToLowerInvariant()}?", 0, most)).Number, 0, most) : 0;
                     if (amount > 0 && any.Resource == "Life")
                         game.ChangeLife(payer, -amount, "cost");
-                    else if (amount > 0 && !game.PayMana(payer, open.WithX(amount)))
+                    else if (amount > 0 && !game.PayMana(payer, Mana(amount)))
                         amount = 0;
                     // "As this creature enters, pay any amount of life": remembered on it for "the life paid as it entered".
                     if (ctx.Source is { } paidFor)

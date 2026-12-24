@@ -166,14 +166,14 @@ public sealed partial class Game
         var (to, toSelector) = Fix(prevent.To, ctx, choose: false);
         var (from, fromSelector) = Fix(prevent.Source, ctx, choose: true);
 
-        // "To any number of targets, divided as you choose": a shield for each, the amount shared out as evenly as it
-        // goes, the first ones getting the remainder.
+        // "To any number of targets, divided as you choose": a shield for each.
         if (prevent.Divided)
         {
             if (amount is not { } whole || to is not { Count: > 0 } sharers)
                 return;
+            var shares = Divide(ctx.Controller, whole, sharers, ctx.Source);
             for (var i = 0; i < sharers.Count; i++)
-                if (whole / sharers.Count + (i < whole % sharers.Count ? 1 : 0) is > 0 and var share)
+                if (shares[i] is > 0 and var share)
                     Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, share, combat, [sharers[i]], null, null, null, expires)));
             return;
         }
@@ -328,7 +328,7 @@ public sealed partial class Game
                 }
         foreach (var entry in State.UnpreventableList)
         {
-            if (entry.CombatOnly && !combat)
+            if (entry.CombatOnly && !combat || State.Turn < entry.FromTurn)
                 continue;
             switch (entry.Source)
             {

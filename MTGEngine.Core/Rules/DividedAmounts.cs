@@ -1,0 +1,66 @@
+
+namespace MTGEngine.Core;
+
+/// <summary>"Divided as you choose", "distribute among": the player says how much each gets, at least one for a target, as the spell or ability is put on the stack (601.2d).</summary>
+public sealed partial class Game
+{
+    /// <summary>As evenly as it goes, the first ones getting the remainder.</summary>
+    public static IReadOnlyList<int> Evenly(int total, int among) =>
+        [.. Enumerable.Range(0, among).Select(n => total / among + (n < total % among ? 1 : 0))];
+
+    /// <summary>How <paramref name="player"/> divides <paramref name="total"/>, <paramref name="least"/> to each at the least; an even division is suggested.</summary>
+    public IReadOnlyList<int> Divide(PlayerId player, int total, IReadOnlyList<TargetRef> among, ObjectId? source, int least = 1)
+    {
+        if (among.Count < 2 || total <= among.Count * least)
+            return Evenly(total, among.Count);
+        List<int> shares = [];
+        var left = total;
+        for (var n = 0; n < among.Count - 1; n++)
+        {
+            var most = left - (among.Count - n - 1) * least;
+            var even = (left + among.Count - n - 1) / (among.Count - n);
+            var name = among[n].IsPlayer ? State.Player(among[n].Player.Value).Name : State.Object(among[n].Object.Value)?.Card.Name;
+            var share = most <= least ? least : Math.Clamp(Decide(new ChooseNumber(player, $"Divide {total}: how much of the {left} left to {name}?", least, most, source) { Suggested = Math.Clamp(even, least, most) }).Number, least, most);
+            shares.Add(share);
+            left -= share;
+        }
+        shares.Add(left);
+        return shares;
+    }
+
+    /// <summary>
+    /// The item with what it divides among its targets divided; as it was where nothing is, or where how much there is to
+    /// divide isn't known until it resolves (<see cref="SharesOf"/> asks then).
+    /// </summary>
+    StackItem WithShares(StackItem item)
+    {
+        if (item.Targets.Count < 2)
+            return item;
+        var dividing = item.Effects.SelectMany(e => MTGRulesIR.Lowering.NodeWalker.Nodes(e, x => x is not (Ability or WhenDone or Delayed)))
+            .Where(x => x is DealDamage { Divided: "AsYouChoose", Portions.Count: 1 } or DistributeCounters { Targeted: true, Range: not "AtRandom" }).ToList();
+        if (dividing.Count != 1)
+            return item;
+        var ctx = EffectContext.For(this, item, item.Subject);
+        var (among, amount) = dividing[0] switch
+        {
+            DealDamage { Portions: [{ To: { } to, Amount: { } dealt }] } => (to, dealt),
+            DistributeCounters counters => (counters.Among, counters.Counters.Count),
+            _ => (null, null),
+        };
+        if (among is not (ObjectSelector { Quantifier: Quantifier.Target } or Union) || amount is Special or AmountThisWay || Quantities.Evaluate(amount, ctx) is not { } total)
+            return item;
+        var targets = item.Targets.Where(Resolver.Targets(among, ctx).Contains).Distinct().ToList();
+        if (targets.Count < 2 || total <= targets.Count)
+            return item;
+        var shares = Divide(item.Controller, total, targets, item.Source);
+        return item with { Shares = [.. item.Targets.Select((x, n) => item.Targets.IndexOf(x) == n && targets.IndexOf(x) is >= 0 and var at ? shares[at] : 0)] };
+    }
+
+    /// <summary>What each of <paramref name="among"/> gets of <paramref name="total"/>: as it was divided when the resolving item was put on the stack (what a target now illegal was to get is lost), or divided now.</summary>
+    public IReadOnlyList<int> SharesOf(PlayerId player, int total, IReadOnlyList<TargetRef> among, ObjectId? source, int least = 1)
+    {
+        if (State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Shares: { } said } item && said.Count == item.Targets.Count && said.Sum() == total && among.All(item.Targets.Contains))
+            return [.. among.Select(x => said[item.Targets.IndexOf(x)])];
+        return Divide(player, total, among, source, least);
+    }
+}

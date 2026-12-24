@@ -357,7 +357,7 @@ public sealed record PawprintCost(int Count) : Cost;
 public sealed record AmountOfManaSpent(Selector For, string Kind = null, Selector From = null) : Quantity;
 
 /// <summary>A cost of any amount, the payer's choice: "pay any amount of mana", "pay any amount of life". Most: "the amount you pay can't be more than …".</summary>
-public sealed record PayAnyAmount(string Resource, Quantity Most = null) : Cost;
+public sealed record PayAnyAmount(string Resource, Quantity Most = null, string Symbol = null) : Cost;
 
 /// <summary>Energy in a counted amount: "pay an amount of {e} equal to that permanent's mana value".</summary>
 public sealed record PayEnergy(Quantity Amount) : Cost;

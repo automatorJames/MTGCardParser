@@ -107,7 +107,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne { Modes: { Count: > 0 } modes } moded when Enumerable.Range(0, modes.Count).Where(m => !Restraint.DeadMode(state, decision.Player, modes[m], moded.ModeSource)).ToList() is { Count: > 0 } live
                 && live.Count < moded.Options.Count => DecisionResponse.Choose(live[_rng.Next(live.Count)]),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
-            ChooseNumber number => new DecisionResponse(Number: ChooseX(state, number)),
+            ChooseNumber number => new DecisionResponse(Number: number.Suggested ?? ChooseX(state, number)),
             _ => new DecisionResponse(),
         };
 

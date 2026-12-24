@@ -7,13 +7,13 @@ public class LeylineTyrantLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when this creature dies, you may pay any amount of {r}. when you do, it deals that much damage to any target"];
 
-    // The red-only payment and the reflexive trigger are folded into the resolution.
+    // The target is chosen once the mana is paid.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["Dies"]),
         Steps(
-            new Ir.Optional(new Ir.PayCost(new Ir.PayAnyAmount("Mana"), You), You),
-            new Ir.Conditional(
-                new Ir.OutcomeCondition(You, "Did"),
+            new Ir.Optional(new Ir.PayCost(new Ir.PayAnyAmount("Mana", Symbol: "{r}"), You), You),
+            new Ir.WhenDone(
+                You,
                 new Ir.DealDamage(
                     ThisCard,
                     [new(new Ir.Special("ThatMuch"), new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Any])))]))));

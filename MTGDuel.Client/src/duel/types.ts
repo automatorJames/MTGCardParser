@@ -158,6 +158,7 @@ export interface PromptView {
   candidates?: TargetView[] | null
   min: number
   max: number
+  suggested?: number | null
   source?: number | null
   attackers?: number[] | null
   defenders?: TargetView[] | null

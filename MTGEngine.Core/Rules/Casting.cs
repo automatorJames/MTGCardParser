@@ -722,6 +722,7 @@ public sealed partial class Game
         if (x > 0)
             Emit(new ChoiceRecorded(id, GameObject.PaidX, x.ToString()));
         var item = new StackItem(State.NextStackId, player, id, StackKind.Spell, effects.ToImmutableList(), targets, x, Spell: id, Description: card.Name, Bindings: bindings, TargetCounts: targetCounts);
+        item = WithShares(item);
         Emit(new SpellCast(item));
         // "The next spell you cast this turn costs {1} less": used up by the spell it was for.
         if (State.Object(id) is { } cast)

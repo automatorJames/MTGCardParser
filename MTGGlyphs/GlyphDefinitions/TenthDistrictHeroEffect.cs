@@ -12,6 +12,7 @@ public class TenthDistrictHeroEffect : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.Conditional(
         new Ir.IsKind(ThisCard, [CreatureType.Detective]),
         Steps(
+            new Ir.BecomeCopy(ThisCard, ThisCard, "Becomes", Exceptions: [new Ir.KeepsName("Mileva, the Stalwart")]),
             new Ir.BecomesAspect(ThisCard, [Supertype.Legendary], true, Verb: "Is"),
             new Ir.Animate(ThisCard, BaseStats: new(5, 5), InAddition: true),
             new Ir.GrantAbility(

@@ -99,7 +99,7 @@ public sealed class RandomAgent(int seed, double aggression = 0.7) : IDecisionMa
                 return DecisionResponse.Choose(_rng.Next(one.Options.Count));
 
             case ChooseNumber number:
-                return new DecisionResponse(Number: number.Max);
+                return new DecisionResponse(Number: number.Suggested ?? number.Max);
 
             default:
                 return new DecisionResponse();
@@ -117,6 +117,7 @@ public sealed class PassiveAgent : IDecisionMaker
         decision switch
         {
             ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(targets.Min)),
+            ChooseNumber { Suggested: { } even } => new DecisionResponse(Number: even),
             _ => new DecisionResponse(),
         };
 }

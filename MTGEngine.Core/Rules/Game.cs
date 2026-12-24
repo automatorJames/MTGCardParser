@@ -506,8 +506,30 @@ public sealed partial class Game
         return [];
     }
 
+    /// <summary>Whether a delayed trigger waits for something to happen to the object it was set up for, or does something to that object alone.</summary>
+    static bool AboutThatObject(DelayedTrigger delayed)
+    {
+        static bool Alone(Effect effect) => effect switch
+        {
+            Conditional { If: IsInZone { Object: Reference }, Then: { } then, Else: null } => Alone(then),
+            Sacrifice { Objects: Reference } or Exile { Objects: Reference } or Destroy { Objects: Reference } => true,
+            _ => false,
+        };
+        return delayed.When switch
+        {
+            ObjectEvent { Subject: Reference { Binding: not null } or ObjectSelector { Quantifier: Quantifier.Target }, Events: var events } => !events.Any(x => x.Contains("Enter", StringComparison.Ordinal) || x.Contains("Play", StringComparison.Ordinal) || x.Contains("Cast", StringComparison.Ordinal)),
+            ObjectEvent { Subject: Self } => delayed.Subject.Value.Object != delayed.Source && Alone(delayed.Effect),
+            _ => false,
+        };
+    }
+
     void ForgetMovedSubjects(ObjectId moved)
     {
+        // "When that creature dies this turn, …", "when this aura leaves the battlefield, that creature's controller sacrifices it":
+        // back on the battlefield, it is a new object the trigger knows nothing of (400.7).
+        if (_log[^1] is ZoneMoved { To: Zone.Battlefield, From: not (Zone.Battlefield or Zone.Stack) })
+            foreach (var delayed in State.DelayedTriggers.Where(x => x.Subject is { IsObject: true } about && about.Object == moved && x.Subjects is null && AboutThatObject(x)).ToList())
+                Emit(new DelayedTriggerRemoved(delayed.Id));
         foreach (var delayed in State.DelayedTriggers.Where(x => !x.Repeats && x.When is PhaseEvent).ToList())
         {
             var named = delayed.Subject is { IsObject: true } subject && subject.Object == moved;
@@ -2758,16 +2780,18 @@ public sealed partial class Game
         }
 
         var extra = 0;
+        // "One of its loyalty abilities once this turn as though none … have been activated" (The Chain Veil): one more for each time it was said.
+        var more = 0;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(State))
-            if (effect is ActivateTwice rule && Fits(rule, holder, holder.Controller))
+            if (effect is ActivateTwice { OneMore: false } rule && Fits(rule, holder, holder.Controller))
                 extra++;
         foreach (var held in State.Temporary)
             if (held.Standing && held.Abilities is { Count: > 0 } && held.ActiveIn(State) && State.Object(held.Target) is { } holder)
                 foreach (var ability in held.Abilities.OfType<StaticAbility>())
                     if (ability.Effect is ActivateTwice rule && Fits(rule, holder, held.WhileController ?? holder.Controller))
-                        extra++;
+                        _ = rule.OneMore ? more++ : extra++;
         // "Twice rather than once" (Loyalty / Boast) caps at 2; "an additional time" (PowerUp) adds per instance.
-        return kind == "PowerUp" ? 1 + extra : (extra > 0 ? 2 : 1);
+        return kind == "PowerUp" ? 1 + extra : (extra > 0 ? 2 : 1) + more;
     }
 
     /// <summary>How many times <paramref name="player"/> may activate loyalty abilities of <paramref name="source"/> each turn: once, or twice under a rule that says so.</summary>
@@ -3196,7 +3220,7 @@ public sealed partial class Game
             if (change != 0)
                 AsCost(() => { Emit(new CountersChanged(source, "loyalty", change)); return true; });
             var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, loyaltyX, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
-            Emit(new AbilityActivated(loyaltyItem));
+            Emit(new AbilityActivated(WithShares(loyaltyItem)));
             return;
         }
 
@@ -3541,6 +3565,7 @@ public sealed partial class Game
             SpentColors: spentColors, SpentToActivate: spentToActivate, SpentFromToActivate: spentFromToActivate is { Count: > 0 } ? spentFromToActivate : null,
             // (An artifact sacrificed for mana along the way isn't among what the ability's own costs took.)
             LifePaid: lifePaid, SacrificedToActivate: _log.Skip(paymentStart).OfType<Sacrificed>().Select(x => x.Object).Distinct().Count(x => paid.Contains(TargetRef.Of(x))));
+        item = WithShares(item);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {
             var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
@@ -4021,7 +4046,7 @@ public sealed partial class Game
         var way = ManaPayment.WayPaid(State, player, cost, usable);
         var remaining = way is null ? null
             : kept is not null && Without(usable, kept).Pay(way.SnowAsGeneric) is { } fresh ? With(fresh, kept)
-            : usable.Pay(way.SnowAsGeneric);
+            : ManaPayment.ForCost(State, player, usable, way).Pay(way.SnowAsGeneric) is { } unspent ? With(unspent, Without(usable, ManaPayment.ForCost(State, player, usable, way))) : null;
         if (remaining is null)
             return false;
         LastLifeForMana = way.Life;
@@ -4259,6 +4284,7 @@ public sealed partial class Game
             if (mutating && item.Targets.FirstOrDefault(x => x.IsObject && TargetStillLegal(x)) is { IsObject: true } mutateTarget && State.Object(mutateTarget.Object.Value) is { Zone: Zone.Battlefield } mutateHost)
             {
                 Mutate(spell, mutateHost);
+                EndUsedAsTheyEnter();
                 Emit(new Resolved(item.Id));
                 return;
             }
@@ -4268,6 +4294,7 @@ public sealed partial class Game
             // A permanent's promised gift is given as it enters ("if you do, when it enters, they draw a card": Scrapshooter).
             if (State.Object(spellId) is { Zone: Zone.Battlefield } entered && entered.WasCastWith("GiftPromised"))
                 GiveGift(entered);
+            EndUsedAsTheyEnter();
             Emit(new Resolved(item.Id));
             return;
         }
@@ -4306,6 +4333,7 @@ public sealed partial class Game
             }
         }
 
+        EndUsedAsTheyEnter();
         Emit(new Resolved(item.Id));
     }
 
@@ -5264,6 +5292,7 @@ public sealed partial class Game
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
                         ? trigger.SubjectZoneChanges >= 0 && subject.Zone != Zone.Battlefield ? trigger.SubjectZoneChanges : subject.ZoneChangeCount : -1,
                     SourceZoneChanges: trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
+                item = WithShares(item);
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
@@ -5717,6 +5746,16 @@ public sealed partial class Game
                 MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
     }
 
+    /// <summary>"The next time one or more creatures enter this turn": what has applied to one of them and goes once the others have entered too, as what put them there finishes resolving.</summary>
+    readonly List<TemporaryEffect> _usedAsTheyEnter = [];
+
+    void EndUsedAsTheyEnter()
+    {
+        foreach (var held in _usedAsTheyEnter)
+            Emit(new TemporaryEffectEnded(held));
+        _usedAsTheyEnter.Clear();
+    }
+
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
     {
         // 708.2: what enters face down (manifested, cloaked, a face-down spell resolving) has no text of its own: "this land enters
@@ -5896,9 +5935,14 @@ public sealed partial class Game
                 {
                     var (before, wasTapped) = (onEntry.Count, tapped);
                     Consider(replacement, holder with { Controller = held.WhileController ?? holder.Controller });
-                    // "The next time one or more … enter this turn": used up once it has applied (to the first of them).
+                    // "The next time one or more … enter this turn": used up once it has applied to what entered together.
                     if (replacement.Effect is EntersBattlefield { NextTime: true } && (onEntry.Count > before || tapped != wasTapped))
-                        Emit(new TemporaryEffectEnded(held));
+                    {
+                        if (_resolvingItem > 0)
+                            _usedAsTheyEnter.Add(held);
+                        else
+                            Emit(new TemporaryEffectEnded(held));
+                    }
                 }
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
         {

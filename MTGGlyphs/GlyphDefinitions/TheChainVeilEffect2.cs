@@ -23,6 +23,7 @@ public class TheChainVeilEffect2 : Glyph, ICardSpecific
                                 Ir.Quantifier.All,
                                 new([CardType.Planeswalker], Controller: YouControl),
                                 Binding: "#1"))])),
-            new Ir.ThisTurn()),
+            new Ir.ThisTurn(),
+            OneMore: true),
         You);
 }

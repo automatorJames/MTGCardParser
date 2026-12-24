@@ -100,7 +100,7 @@ public sealed class EngineRoundSixHundredTwentyFiveTests
     public void OnceEachTurnWithAnyMana()
     {
         var game = Started(new EagerAgent(), new PassiveAgent());
-        Put(game, Cards.Named("Evelyn, the Covetous"), 0);
+        var evelyn = Put(game, Cards.Named("Evelyn, the Covetous"), 0);
         Settle(game);
         for (var i = 0; i < 6; i++)
             Put(game, Cards.Basic("Swamp"), 0);
@@ -109,6 +109,9 @@ public sealed class EngineRoundSixHundredTwentyFiveTests
         var plain = Put(game, Creature("Elf", "{G}", 1, 1), 1, Zone.Exile);
         game.Emit(new CountersChanged(ogre, "collection", 1));
         game.Emit(new CountersChanged(grizzly, "collection", 1));
+        // (Exiled by an ability P0 controlled.)
+        foreach (var card in new[] { ogre, grizzly })
+            game.Emit(new ExiledWith(new ExileLink(evelyn, game.State.Object(evelyn).ZoneChangeCount, card, game.State.Object(card).ZoneChangeCount, Controller: P0)));
         Settle(game);
         game.Emit(new StepBegan(Step.Main1, P0));
 

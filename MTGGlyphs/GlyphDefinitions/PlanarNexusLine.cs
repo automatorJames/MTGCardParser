@@ -11,6 +11,6 @@ public class PlanarNexusLine : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.StaticAbility(
         new Ir.Animate(
             ThisCard,
-            Subtypes: ["Cave", "Desert", "Gate", "Lair", "Locus", "Mine", "Planet", "Power-Plant", "Sphere", "Tower", "Town", "Urza's"],
+            Subtypes: ["Cave", "Desert", "Gate", "Lair", "Locus", "Mine", "Planet", "PowerPlant", "Sphere", "Tower", "Town", "Urzas"],
             InAddition: true));
 }

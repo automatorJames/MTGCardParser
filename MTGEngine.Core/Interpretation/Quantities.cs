@@ -338,7 +338,7 @@ public static class Quantities
                     if (traits.IsCreature)
                         return Math.Min(dealt, Math.Max(0, traits.Toughness));
                     if (traits.Types.Contains("Planeswalker"))
-                        return Math.Min(dealt, recipient.CountersOf("loyalty") + dealt);
+                        return Math.Max(0, dealt - ctx.Excess);
                 }
                 return dealt;
             }

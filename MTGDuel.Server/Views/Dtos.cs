@@ -142,7 +142,9 @@ public sealed record PromptView(
     // A trigger ordering choice: each choice's source, to show the cards.
     IReadOnlyList<int> ChoiceObjects = null,
     // Triggers were put on the stack in the default order and haven't begun to resolve: the player may change the order.
-    bool Reorder = false);
+    bool Reorder = false,
+    // A number: where the slider starts (an even share of what is divided), when that isn't the least.
+    int? Suggested = null);
 
 /// <summary>A seat's answer to <see cref="PromptView"/>: the fields its kind reads. <see cref="Cancel"/>: back out of a cancelable targets prompt.</summary>
 public sealed record PromptAnswer(

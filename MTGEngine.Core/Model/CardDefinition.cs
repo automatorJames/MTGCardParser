@@ -98,6 +98,15 @@ public sealed record CardDefinition(
         if (types.Contains("Summon"))
             (types, subtypes) = (["Creature"], subtypes.Union(types.Remove("Summon").Select(x => x == "Knights" ? "Knight" : x)));
 
+        // "This land is every nonbasic land type", "is also a cleric, rogue, warrior, and wizard": what it says of its own types is so in every zone (604.3).
+        foreach (var said in abilities.OfType<StaticAbility>().Where(x => x.While is null))
+            subtypes = said.Effect switch
+            {
+                Animate { Objects: Self, Subtypes: { Count: > 0 } own, Types: null or { Count: 0 }, Power: null, Toughness: null, BaseStats: null, InAddition: true, Duration: null } => subtypes.Union(own),
+                BecomesAspect { Objects: Self, InAddition: true, Negated: false, Duration: null, Aspects: { Count: > 0 } aspects } when aspects.All(x => x.Vocabulary == "CreatureType") => subtypes.Union(aspects.Select(x => x.Value)),
+                _ => subtypes,
+            };
+
         return new CardDefinition(
             rules.Name,
             cost,

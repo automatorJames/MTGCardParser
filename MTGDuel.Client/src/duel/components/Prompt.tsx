@@ -161,7 +161,7 @@ function PromptBody() {
         </div>
       )
     case 'number': {
-      const value = number ?? prompt.min
+      const value = number ?? prompt.suggested ?? prompt.min
       return (
         <div className="prompt-box">
           <div className="prompt-text">{prompt.text}</div>

@@ -7,7 +7,7 @@ public class MasterOfTheWildHuntLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["{t}: tap all untapped wolf creatures you control. each wolf tapped this way deals damage equal to its power to target creature. that creature deals damage equal to its power divided as its controller chooses among any number of those wolves"];
 
-    // MasterOfTheWildHuntRule2; the wolf damage is divided by you rather than the target's controller.
+    // The damage dealt back is divided by the controller of the creature dealing it.
     public Ir.IrNode Means => new Ir.ActivatedAbility(
         [new Ir.TapSelf()],
         Steps(
@@ -27,5 +27,5 @@ public class MasterOfTheWildHuntLine : Glyph, ICardSpecific
             new Ir.DealDamage(
                 new Ir.Reference("#2", "that creature"),
                 [new(new Ir.CharacteristicOf(new Ir.Reference("#2", "its"), "Power"), new Ir.Reference("#1", "those wolves"))],
-                "AsYouChoose")));
+                "AsItsControllerChooses")));
 }

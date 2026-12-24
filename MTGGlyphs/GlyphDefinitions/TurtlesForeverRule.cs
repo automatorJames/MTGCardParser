@@ -7,11 +7,11 @@ public class TurtlesForeverRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["search your library and/or outside the game for exactly four legendary creature cards you own with different names, then reveal those cards"];
 
-    // Four legendary creature cards with different names from the library (no sideboard), revealed.
+    // Four legendary creature cards with different names from the library and outside the game, revealed.
     public Ir.IrNode Means => new Ir.SpellAbility(
         new Ir.SearchLibrary(
             You,
-            "Library",
+            "LibraryAndOrOutsideTheGame",
             [
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,

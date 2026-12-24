@@ -29,7 +29,27 @@ public static class ManaPayment
     /// on …" with every use told apart.
     /// </summary>
     public static bool Reads(ManaRestriction restriction) =>
-        restriction.Rule == "NotFor" ? restriction.Uses.All(x => x.Verb is "Cast" or "Activate") : restriction.Uses.Any(ReadsUse);
+        restriction.Rule == "NotFor" ? restriction.Uses.All(x => x.Verb is "Cast" or "Activate" or PayGeneric) : restriction.Uses.Any(ReadsUse);
+
+    /// <summary>"This mana can't be spent to pay generic mana costs" (Jegantha, the Wellspring): only colored symbols take it, whatever the payment is for.</summary>
+    public const string PayGeneric = "PayGeneric";
+
+    static bool ColorsOnly(ManaRestriction restriction) => restriction.Rule == "NotFor" && restriction.Uses.Any(x => x.Verb == PayGeneric);
+
+    /// <summary>The pool without the mana that pays no generic costs, as far as the colored and hybrid symbols of <paramref name="cost"/> don't take it.</summary>
+    public static ManaPool ForCost(GameState state, PlayerId player, ManaPool pool, ManaCost cost)
+    {
+        var strict = state.Player(player).RestrictedList.Where(x => x.Color is not null && ColorsOnly(x.Restriction)).GroupBy(x => x.Color.Value).ToDictionary(x => x.Key, x => x.Sum(y => y.Amount));
+        if (strict.Count == 0)
+            return pool;
+        foreach (var (color, amount) in cost.Colored)
+            if (strict.TryGetValue(color, out var has))
+                strict[color] = Math.Max(0, has - amount);
+        foreach (var option in cost.Hybrid)
+            if (option.Where(x => strict.GetValueOrDefault(x) > 0).Select(x => (Color?)x).FirstOrDefault() is { } taken)
+                strict[taken]--;
+        return pool with { Colored = Colors.All.Select(c => (Color: c, Amount: pool.Of(c) - strict.GetValueOrDefault(c))).Where(x => x.Amount > 0).ToImmutableDictionary(x => x.Color, x => x.Amount) };
+    }
 
     /// <summary>The keyword whose cost a "spend this mana only to pay …" names: the cost's own ("a disturb cost"), or foretell for "to foretell a card".</summary>
     static string KeywordPaid(Playable use) =>
@@ -158,7 +178,7 @@ public static class ManaPayment
             // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
             || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false, bool CountsObjects = false)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false, bool CountsObjects = false, bool ColorsOnly = false)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
@@ -516,6 +536,7 @@ public static class ManaPayment
             // Mana only some spells may spend, and this one may (Smokebraider's, for an Elemental): spent before mana any spell could,
             // unless that taps a creature for a single mana (Creeping Peeper waits for the lands, to stay free to attack).
             var restrictedFits = false;
+            var colorsOnly = false;
             List<Color?> mixed = null;
             // The most mana of each color one ability makes: a Forest enchanted by Old-Growth Troll ("{t}: add {g}{g}") with Urborg
             // makes {g}{g} or {b}, never {b}{b} (the larger amount was taken for every color, and Search tapped it for {b}{b}).
@@ -582,6 +603,7 @@ public static class ManaPayment
                     if (!Allows(restriction, purpose, state, obj))
                         continue;
                     restrictedFits = purpose is not null;
+                    colorsOnly = ColorsOnly(restriction);
                     after++;
                 }
                 if (after < traits.Abilities.Count && traits.Abilities[after] is ActivationLimits { Timings: var manaTimings }
@@ -709,7 +731,7 @@ public static class ManaPayment
                 sources.Add(new Source(obj.Id, [.. fewer], fewerAmount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Where(r => fewer.Contains(r.Item1)).ToImmutableArray() is { Length: > 0 } fewerRiders ? fewerRiders : default,
                     LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits, ColorsOnly: colorsOnly));
         }
 
         if (spending)
@@ -1030,7 +1052,7 @@ public static class ManaPayment
 
     /// <summary>The way of paying <paramref name="cost"/> a pool can pay now, the ways with the least life first; null when none.</summary>
     public static ManaCost WayPaid(GameState state, PlayerId player, ManaCost cost, ManaPool pool) =>
-        !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && pool.Pay(way.SnowAsGeneric) is not null);
+        !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && ForCost(state, player, pool, way).Pay(way.SnowAsGeneric) is not null);
 
     /// <summary>The color a card's own ability needs spent to cast it ("unless {w} was spent to cast it"), and how much; none without.</summary>
     static (Color? Color, int Amount) SpentWanted(CardDefinition card) =>
@@ -1088,7 +1110,7 @@ public static class ManaPayment
         if (cost.Life > 0 && !CanPayLife(state, player, cost.Life))
             return null;
         var noMana = CantSpendMana(purpose);
-        var pool = fromSources || noMana ? ManaPool.Empty : Usable(state, player, purpose);
+        var pool = fromSources || noMana ? ManaPool.Empty : ForCost(state, player, Usable(state, player, purpose), cost);
         if (pool.Pay(cost) is not null)
             return [];
 
@@ -1152,14 +1174,14 @@ public static class ManaPayment
         sources = sources.OrderBy(x => !(x.Restricted && (!x.Animated || x.Total > 1))).ThenBy(x => x.Costly).ThenBy(x => StaysTapped(state, x.Id)).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
             .ThenBy(Hurts).ThenBy(x => state.Object(x.Id) is { } obj && Characteristics.Of(state, obj).IsCreature).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
-            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
+            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList()) : null;
         var used = new bool[sources.Count];
         var plan = new List<(Source, Color?)>();
         var ordered = remaining.OrderBy(x => x.Length).ToList();
         List<Color?> left = [];
         var lifeBudget = Math.Max(0, state.Player(player).Life - cost.Life - 1);
         if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], left, lifeBudget))
-            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
+            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources.Where(x => !x.ColorsOnly).ToImmutableList()) : null;
         // Mana left over from a source that makes more than one (Ancient Tomb's second {c}) where a source tapped before it
         // paid what the spare could have (a Plains for a generic): that source stays untapped. Only among the sources already
         // chosen, so nothing that hurts more is tapped.
@@ -1188,7 +1210,7 @@ public static class ManaPayment
             used[index] = true;
             plan.Add((sources[index], sources[index].Options[0]));
         }
-        if (cost.Snow == 0)
+        if (cost.Snow == 0 && !plan.Any(x => x.Item1.ColorsOnly))
             Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id), HandCosts(state, player, purpose?.Spell?.Id), state);
         return plan.ToImmutableList();
     }
@@ -1551,6 +1573,14 @@ public static class ManaPayment
 
         var requirement = requirements[index];
         var same = index > 0 && requirement.SequenceEqual(requirements[index - 1]);
+        // "This mana can't be spent to pay generic mana costs": what the colored symbols, which come first, left of it pays nothing.
+        var generic = requirement.Length > Colors.All.Length;
+        if (generic && !same && plan.Any(x => x.Item1.ColorsOnly))
+        {
+            spare = [.. spare];
+            foreach (var strict in plan.Where(x => x.Item1.ColorsOnly).SelectMany(x => x.Item1.Made(x.Item2)))
+                spare.Remove(strict);
+        }
         var extra = spare.FindIndex(x => requirement.Contains(x));
         if (extra >= 0)
         {
@@ -1565,7 +1595,7 @@ public static class ManaPayment
         var start = same ? chosen[index - 1] + 1 : 0;
         for (var i = start; i < sources.Count; i++)
         {
-            if (used[i] || sources[i].LifeCost > lifeLeft)
+            if (used[i] || sources[i].LifeCost > lifeLeft || generic && sources[i].ColorsOnly)
                 continue;
             // One tap of a permanent: a Forest that makes {g}{g} or {b} is two sources, only one of them used.
             if (!sources[i].Untapped && Enumerable.Range(0, sources.Count).Any(j => used[j] && j != i && !sources[j].Untapped && sources[j].Id == sources[i].Id))
