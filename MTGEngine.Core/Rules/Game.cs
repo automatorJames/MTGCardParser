@@ -4180,7 +4180,9 @@ public sealed partial class Game
         // Rule 608.2b: each target is checked again (TargetLegality.cs); with none left legal, it doesn't resolve.
         var legal = TargetsLegalNow(item);
         bool TargetStillLegal(TargetRef target) => item.Targets.Select((t, i) => (t, i)).Any(x => x.t.Equals(target) && legal[x.i]);
-        if (item.Targets.Count > 0 && legal.All(x => !x) && !bestowed && !mutating)
+        // "This ability still resolves if its target becomes illegal" (Gilded Drake).
+        var regardless = item.Effects.Any(e => e is Sequence { Steps: { } said } && said.Any(x => x is ResolvesRegardless));
+        if (item.Targets.Count > 0 && legal.All(x => !x) && !bestowed && !mutating && !regardless)
         {
             Emit(new Fizzled(item.Id));
             if (item.Spell is { } fizzledSpell)
@@ -5662,6 +5664,10 @@ public sealed partial class Game
             onEntry.AddRange(rider.With);
             tapped |= rider.Tapped;
         }
+        // "The next creature spell you cast this turn …. That creature enters with an additional +1/+1 counter on it."
+        if (!ownOnly)
+            foreach (var promise in PromisedTo(obj, NextSpellEnters))
+                onEntry.AddRange(promise.With);
         // "It gains sunburst", of the spell (Lux Artillery, Solar Array): each time it was given works on its own (rule 702.44d).
         if (!ownOnly && obj.Zone == Zone.Stack)
             foreach (var _ in State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State) && x.Keywords?.Contains("Sunburst") == true))

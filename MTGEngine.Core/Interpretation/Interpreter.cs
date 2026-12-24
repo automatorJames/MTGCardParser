@@ -1022,6 +1022,29 @@ public static class Interpreter
             case Instead instead:
                 return Execute(instead.Effect, ctx);
 
+            // "This ability still resolves if its target becomes illegal": read as it would be found without a legal target (Game.ResolveItem).
+            case ResolvesRegardless:
+                return ctx;
+
+            // "The next creature spell you cast this turn … can't be countered. That creature enters with an additional +1/+1 counter
+            // on it" (Savage Summoning): kept for that spell, whichever it turns out to be.
+            case CantBeTargeted { By: ["Countered"], Objects: ObjectSelector { Filter: { Kinds: [{ Value: "Spell" }] } } safe } when UpcomingSpell(safe) is { } safeSpell:
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellCantBeCountered, safeSpell, ctx.Source, ctx.Controller, state.Turn)));
+                return ctx;
+            case EntersBattlefield { With: { Count: > 0 } withIt, Objects: ObjectSelector { Filter: { Kinds: [{ Value: "Spell" }] } } arriving } when UpcomingSpell(arriving) is { } arrivingSpell:
+                game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, Game.NextSpellEnters, arrivingSpell, ctx.Source, ctx.Controller, state.Turn) { With = withIt }));
+                return ctx;
+
+            // "For each spell and ability your opponents control, counter it unless its controller pays {4}" (Whirlwind Denial): asked for each.
+            case UnlessPaid { Effect: CounterSpell { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All, Binding: { } eachBinding } eachItem } counterEach, Payment.Player: PlayerSelector { Kind: PlayerKind.ControllerOf, Of: Reference { Binding: var ofBinding } } } unlessEach
+                when ofBinding == eachBinding:
+            {
+                var one = unlessEach with { Effect = counterEach with { Objects = new Reference(eachBinding, "it") } };
+                foreach (var target in Resolver.Objects(eachItem, ctx).Select(TargetRef.Of).Concat(Resolver.Abilities(eachItem, ctx).Select(TargetRef.OfAbility)).ToList())
+                    Execute(one, ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [eachBinding] = [target] } });
+                return ctx;
+            }
+
             case WhenDone done:
             {
                 if (done.If is { } happened ? Conditions.Evaluate(happened, ctx) != true : !game.LastOptionalTaken)
@@ -6801,6 +6824,12 @@ public static class Interpreter
             return heads > 0;
         return game.Decide(new YesNo(flipper, $"Your coins came up heads and tails. Keep heads for {about}?")).Yes;
     }
+
+    /// <summary>"The next creature spell you cast this turn": the spell it names without the words that say it's the next, or null for another selector.</summary>
+    static ObjectSelector UpcomingSpell(ObjectSelector spell) =>
+        spell.Filter.Qualifiers is { } said && said.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "Next" })
+            ? spell with { Filter = spell.Filter with { Qualifiers = said.Where(q => q.Vocabulary is not ("SpellOrdinal" or "SpellTurnScope")).ToList(), With = spell.Filter.With?.Where(p => p is not CastBy { From: null }).ToList() } }
+            : null;
 
     /// <summary>
     /// "That creature's owner can't cast spells with the same name as that creature until your next turn": the name is

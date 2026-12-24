@@ -524,6 +524,9 @@ public sealed record CostModification(Selector Spells, PayMana Amount, string Ch
 /// <summary>Something done as an event happens rather than after it: "as {this} enters, choose an opponent".</summary>
 public sealed record AsEventHappens(Event When, Effect Effect) : Effect;
 
+/// <summary>"This ability still resolves if its target becomes illegal": a step of the ability it is said of.</summary>
+public sealed record ResolvesRegardless : Effect;
+
 /// <summary>A reflexive trigger: "when you do, …".</summary>
 /// <param name="If">"When you exile a card this way": what must have happened in the steps before, instead of the last "you may" being taken.</param>
 public sealed record WhenDone(Selector Player, Effect Effect, Condition If = null) : Effect;

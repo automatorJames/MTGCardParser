@@ -7,10 +7,10 @@ public class GildedDrakeLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when this creature enters, exchange control of this creature and up to one target creature an opponent controls. if you don't or can't make an exchange, sacrifice this creature. this ability still resolves if its target becomes illegal"];
 
-    // GildedDrakeRule2.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["EntersTheBattlefield"]),
         Steps(
+            new Ir.ResolvesRegardless(),
             new Ir.ExchangeControl(
                 [
                     ThisCard,

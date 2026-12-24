@@ -899,7 +899,7 @@ public sealed partial class Game
             return true;
         if (OwnRuleUnderCondition(spell, x => x is CantBeTargeted { Objects: Self, By: { } by } && by.Contains("Countered")))
             return true;
-        if (UncounterableHeld(spell, counterer))
+        if (UncounterableHeld(spell, counterer) || PromisedTo(spell, NextSpellCantBeCountered).Any())
             return true;
         if (Characteristics.Of(State, spell).Restrictions.Any(x => CounteredByBarred(x, spell, counterer)))
             return true;

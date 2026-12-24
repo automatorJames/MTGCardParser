@@ -174,7 +174,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _effects =
     [
-        typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes), typeof(ManaSpentRider),
+        typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(ResolvesRegardless), typeof(WhenDone), typeof(PlayerDoes), typeof(ManaSpentRider),
         typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(NoteNumber), typeof(NoteManaType), typeof(BidLife), typeof(SecretNumbers), typeof(GuessTheNumber), typeof(FlipCoinForStakes), typeof(SwapBlocks), typeof(PayLifeRounds), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(ExchangeZones), typeof(Destroy), typeof(Exile),
         typeof(Sacrifice), typeof(Tap), typeof(BecomeBlocked), typeof(UntapLimit), typeof(Untap), typeof(TapOrUntap), typeof(ToggleTapped), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),
