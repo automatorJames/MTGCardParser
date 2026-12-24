@@ -507,6 +507,11 @@ public static class Quantities
                         return Filters.CharacteristicValue(characteristic.Characteristic, known, then);
                     obj = known;
                 }
+                // "The exiled spell's mana value" (Synthesis Pod), "that spell's" of one just countered: as it was on the stack, its x as chosen (202.3e, 608.2h).
+                if (obj is { Zone: not (Zone.Battlefield or Zone.Stack), Card.ManaCost.X: > 0 } off && characteristic.Characteristic == "ManaValue"
+                    && ctx.State.LastOnStackOf(off.Id) is { } onStack && onStack.ZoneChangeCount == off.ZoneChangeCount - 1
+                    && (ctx.Binds.GetValueOrDefault("#cost")?.Contains(TargetRef.Of(off.Id)) == true || ctx.Game?.MovedWhileResolving(off.Id) == true))
+                    obj = onStack;
                 // Station: the tapped creature's power, or its toughness while it "stations permanents using its toughness".
                 if (obj is not null && characteristic.Characteristic == KeywordAbilities.StationPower)
                 {
