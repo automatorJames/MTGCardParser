@@ -3184,4 +3184,46 @@ public sealed class DuskmournDecksTests
         game.Take(game.LegalActions(P0).OfType<UnlockDoor>().Single(x => x.Room == room), P0);
         Assert.Equal(0, Pool(game));
     }
+
+    [Fact]
+    public void Fear_of_Infinity_doesnt_block_and_one_creature_doesnt_block_menace()
+    {
+        var foe = new Do(); var me = new Do();
+        var game = Start(me, foe);
+        Put(game, "Fear of Infinity");
+        Put(game, Bear, P1);
+        Next(game, P1);
+        Offered(game, foe);
+        Assert.Equal("", Offered(game, me, blocks: true));
+        game = Start(me, foe);
+        Put(game, "Irreverent Gremlin"); Put(game, Bear, P1);
+        Offered(game, me);
+        Assert.Equal("", Offered(game, foe, blocks: true));
+    }
+
+    [Theory]
+    [InlineData("Appendage Amalgam", true)]
+    [InlineData("Floodpits Drowner", true)]
+    [InlineData("Growing Dread", true)]
+    [InlineData("Tunnel Surveyor", false)]
+    [InlineData("Glassworks // Shattered Yard", false)]
+    [InlineData("Say Its Name", false)]
+    public void Flash_is_cast_on_their_turn(string name, bool can)
+    {
+        var game = Start();
+        var it = Put(game, name, zone: Zone.Hand);
+        Next(game, P1);
+        Assert.Equal(can, CanCast(game, it));
+    }
+
+    [Theory]
+    [InlineData("Say Its Name")]
+    public void Say_Its_Name_finds_Altanak(string name)
+    {
+        var game = Start();
+        var it = Put(game, name, zone: Zone.Graveyard); Put(game, name, zone: Zone.Graveyard); Put(game, name, zone: Zone.Graveyard);
+        var beast = Put(game, Creature("Altanak, the Thrice-Called", 9, 9), P0, Zone.Library);
+        game.Take(Abilities(game, it)[0], P0); Settle(game);
+        Assert.Equal(Zone.Battlefield, In(game, beast));
+    }
 }
