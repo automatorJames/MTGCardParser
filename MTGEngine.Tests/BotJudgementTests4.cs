@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
+using MTGRulesIR.Lowering;
+using MTGRulesIR.Model;
 
 namespace MTGEngine.Tests;
 
@@ -219,6 +221,37 @@ public sealed class BotJudgementTests4
         Assert.True(Cast(true, ("Osseous Sticktwister", P0, Zone.Graveyard)));
     }
 
+    // Equip {3} of Cursed Windbreaker ("equipped creature has flying") was paid to put it on Fear of Infinity, a flier, with Get Out
+    // and Twist Reality in hand.
+    [Fact]
+    public void Nothing_is_paid_to_give_a_creature_what_it_has()
+    {
+        List<string> Aims(bool gives, string equipment, params string[] mine)
+        {
+            var asked = new Asked(Bot(1, x => x with { Gives = gives }));
+            Board(asked, [.. Out("Island", "Island", "Island", "Island", equipment), .. Out(mine)]).PlayTurn(P0);
+            return asked.Plans.Where(x => x.StartsWith($"activate {equipment}")).Distinct().Order().ToList();
+        }
+        Assert.Equal(["activate Cursed Windbreaker at Fear of Infinity", "activate Cursed Windbreaker at Fear of Isolation"], Aims(false, "Cursed Windbreaker", "Fear of Infinity", "Fear of Isolation"));
+        Assert.Empty(Aims(true, "Cursed Windbreaker", "Fear of Infinity", "Fear of Isolation"));
+        Assert.Empty(Aims(true, "Cursed Windbreaker", "Fear of Infinity"));
+        Assert.Equal(["activate Cursed Windbreaker at Osseous Sticktwister"], Aims(true, "Cursed Windbreaker", "Fear of Infinity", "Osseous Sticktwister"));
+        // +1/+1 is something for a flier too.
+        Assert.Contains("activate Glimmerlight at Fear of Infinity", Aims(true, "Glimmerlight", "Fear of Infinity", "Fear of Isolation"));
+    }
+
+    // The same of an aura and of a spell. Air Bladder says more besides, and Horrid Vigor gives deathtouch and indestructible.
+    [Theory, InlineData("Flight", true), InlineData("Lifelink", true), InlineData("Battle Mastery", false), InlineData("Air Bladder", false), InlineData("Horrid Vigor", false)]
+    public void A_keyword_a_creature_has_is_nothing_to_it(string card, bool nothing)
+    {
+        var game = Board([.. Out("Fear of Infinity", "Vicious Clown"), .. Hand(card)]);
+        var spell = The(game, card);
+        var slot = game.State.Object(spell).Card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().FirstOrDefault(x => x.Quantifier == Quantifier.Target);
+        bool Nothing(string on) => TargetIntent.GivesNothing(game.State, new ChooseTargets(P0, "Choose a target", [], 1, 1, spell, slot), TargetRef.Of(The(game, on)));
+        Assert.Equal(nothing, Nothing("Fear of Infinity"));
+        Assert.False(Nothing("Vicious Clown"));
+    }
+
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was
     // offered whole, and answered by chance, with no room out: twice in a game nothing came back.
     [Fact]
@@ -233,7 +266,7 @@ public sealed class BotJudgementTests4
     }
 
     // The plans are halved as they're played out, and the winner's mean could end below that of a plan dropped on the way (.41 against .49):
-    // that one is played on as well before the choice.
+    // that one is played on as well before the choice (off by default: nothing gained was measured).
     [Fact]
     public void A_plan_dropped_early_is_looked_at_again_when_it_stands_above_the_winner()
     {

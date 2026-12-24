@@ -46,6 +46,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Second">A plan dropped while the plans were halved whose mean is above the winner's at the end is played out as often as the winner before the choice.</param>
 /// <param name="Safer">What <paramref name="Trades"/> weighs an attack against may be one dropped while the plans were halved.</param>
 /// <param name="Pinned">An aura that takes everything from a creature (Unable to Scream) isn't put on one that has nothing left (<see cref="Heuristics.Restraint.NothingLeft"/>).</param>
+/// <param name="Gives">A target that has already all the spell or ability would give it isn't one to try, nor is the action with no other (<see cref="Heuristics.TargetIntent.GivesNothing"/>).</param>
 /// <param name="Returns">A room's door that returns a card from the graveyard (Cadaver Lab) keeps till there's one to return, as one that removes something does (<see cref="Patient"/>).</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
@@ -88,10 +89,11 @@ public sealed record SearchOptions(
     bool Later = true,
     bool Trades = true,
     bool WiseLands = true,
-    bool Second = true,
+    bool Second = false,
     bool Safer = true,
     bool Pinned = true,
-    bool Returns = true);
+    bool Returns = true,
+    bool Gives = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -605,13 +607,16 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 || _options.Careful && must.Source is { } aura && probe.State.Object(aura) is { Card.IsAura: true, Zone: not Zone.Battlefield })
             && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
-        if (_options.Pinned && probe.Found is { Candidates.Count: > 0, Min: > 0 } pinned && pinned.Candidates.All(x => Heuristics.Restraint.NothingLeft(probe.State, pinned.Source, x)))
+        bool ForNothing(ChooseTargets asked, TargetRef x) => _options.Pinned && Heuristics.Restraint.NothingLeft(probe.State, asked.Source, x)
+            || _options.Gives && (Heuristics.TargetIntent.GivesNothing(probe.State, asked, x) || Heuristics.TargetIntent.AlreadyAttachedTo(probe.State, asked, x));
+        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } wanted && wanted.Candidates.All(x => ForNothing(wanted, x)))
             return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only, _options.CardWards)) ? [] : [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards);
-        if (_options.Pinned)
-            ranked.RemoveAll(x => Heuristics.Restraint.NothingLeft(probe.State, prompt.Source, x.Target));
+        ranked.RemoveAll(x => ForNothing(prompt, x.Target));
+        if (ranked.Count == 0)
+            return [];
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
