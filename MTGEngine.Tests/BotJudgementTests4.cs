@@ -41,6 +41,7 @@ public sealed class BotJudgementTests4
         public List<string> Prompts { get; } = [];
         public List<string> Plans { get; } = [];
         public int Passed { get; private set; }
+        public List<string> Taken { get; } = [];
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
@@ -57,6 +58,8 @@ public sealed class BotJudgementTests4
                 Plans.AddRange(search.Plans(game, choose).Select(x => x.Describe(game.State, choose.Options)));
             var before = search.LastSearch;
             var response = search.Decide(game, decision);
+            if (!ReferenceEquals(before, search.LastSearch) && search.LastSearch.Count > 0)
+                Taken.Add($"{game.State.Step} {search.LastTaken}");
             if (!ReferenceEquals(before, search.LastSearch) && search.LastSearch.Count > 0 && search.LastSearch[0].Rollouts < search.LastSearch.Max(x => x.Rollouts))
                 Passed++;
             return response;
@@ -250,6 +253,39 @@ public sealed class BotJudgementTests4
         bool Nothing(string on) => TargetIntent.GivesNothing(game.State, new ChooseTargets(P0, "Choose a target", [], 1, 1, spell, slot), TargetRef.Of(The(game, on)));
         Assert.Equal(nothing, Nothing("Fear of Infinity"));
         Assert.False(Nothing("Vicious Clown"));
+    }
+
+    /// <summary>What it did with each of its turn's searches, by the step, in as many games as seeds, Defiled Crypt // Cadaver Lab out with its doors locked.</summary>
+    static List<string> Taken(Func<SearchOptions, SearchOptions> with, int seeds, params (string, PlayerId, Zone)[] cards) => Enumerable.Range(1, seeds).SelectMany(seed =>
+    {
+        var asked = new Asked(Bot(seed, x => with(x with { Rollouts = 24 })));
+        var game = Board(asked, [.. cards, .. Hand("Defiled Crypt // Cadaver Lab")]);
+        game.MoveToZone(The(game, "Defiled Crypt"), Zone.Battlefield, P0);
+        game.PlayTurn(P0);
+        return asked.Taken;
+    }).ToList();
+
+    // Defiled Crypt was unlocked before combat with Get Out and Twist Reality in hand: passing scored the same to the last digit, for after
+    // it the rollouts' player unlocks it in the second main phase each time.
+    [Fact]
+    public void A_door_is_opened_after_combat()
+    {
+        List<string> Doors(bool open) => Taken(x => x with { Open = open }, 4, [.. Out("Swamp", "Swamp", "Island", "Island", "Fear of Infinity"), ("Vicious Clown", P1, Zone.Battlefield)]).Where(x => x.Contains("unlock")).ToList();
+        Assert.Contains(Doors(false), x => x.StartsWith("Main1"));
+        Assert.DoesNotContain(Doors(true), x => x.StartsWith("Main1"));
+        Assert.Contains(Doors(true), x => x.StartsWith("Main2"));
+    }
+
+    // With the mana for one of them, a permanent now unless holding Twist Reality scored .15 better, though the rollouts countered the
+    // opponent's next spell with it 59 times of 64 (42% against 30%).
+    [Fact]
+    public void Mana_is_kept_for_a_counterspell_that_will_be_cast()
+    {
+        (string, PlayerId, Zone)[] board = [.. Out("Island", "Island", "Swamp", "Swamp"), .. Hand("Twist Reality"),
+            .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 6), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Hand), 3)];
+        var giants = new DeckModel([Cards.DeckOf("Giants", (Cards.Basic("Forest"), 17), (Cards.Named("Craw Wurm"), 12), (Cards.Named("Grizzly Bears"), 11))]);
+        int Kept(bool used) => Taken(x => x with { Used = used, Decks = giants }, 6, board).Count(x => x == "Main2 pass");
+        Assert.Equal((0, 6), (Kept(false), Kept(true)));
     }
 
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was

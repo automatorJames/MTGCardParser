@@ -27,7 +27,7 @@ namespace ConsoleUtility;
 /// agent discards), <c>picks</c> (which card it puts into its hand), <c>held</c>, <c>exiled</c>, <c>reveals</c>, <c>partial</c> (off unless set to 1), <c>hidden</c>, <c>doubled</c>, <c>unhurried</c>, <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it), <c>trades</c> (a creature isn't attacked with into a blocker worth less that kills it unless that is clearly better), <c>safer</c> (which may be weighed
 /// against an attack dropped early), <c>second</c> (off unless set to 1: a plan dropped early that stands above the winner is played on), <c>wiselands</c> (which land to play or
 /// find: see <see cref="LandChoice"/>) <c>wisecosts</c> (what to give up for a cost, and whether to: see <see cref="GivingUp"/>)
-/// and <c>pinned</c> (a creature Unable to Scream is on doesn't get another), <c>returns</c> (Cadaver Lab waits for a creature card in the graveyard), <c>gives</c> (no equip, aura or spell for what its target has already).
+/// and <c>pinned</c> (a creature Unable to Scream is on doesn't get another), <c>returns</c> (Cadaver Lab waits for a creature card in the graveyard), <c>gives</c> (no equip, aura or spell for what its target has already), <c>open</c> (a door is unlocked after combat), <c>used</c> (mana held for an instant the rollouts do cast is believed).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
@@ -108,7 +108,7 @@ static class ArenaCommands
                 CardWards = Whole("wards", 1) != 0,
                 Already = Whole("already", 1) != 0,
                 Later = Whole("later", 1) != 0, Trades = Whole("trades", 1) != 0,
-                WiseLands = Whole("wiselands", 1) != 0, Second = Whole("second", 0) != 0, Safer = Whole("safer", 1) != 0, Pinned = Whole("pinned", 1) != 0, Returns = Whole("returns", 1) != 0, Gives = Whole("gives", 1) != 0,
+                WiseLands = Whole("wiselands", 1) != 0, Second = Whole("second", 0) != 0, Safer = Whole("safer", 1) != 0, Pinned = Whole("pinned", 1) != 0, Returns = Whole("returns", 1) != 0, Gives = Whole("gives", 1) != 0, Open = Whole("open", 1) != 0, Used = Whole("used", 1) != 0,
                 Held = Whole("held", 1) != 0, Exiled = Whole("exiled", 1) != 0, Reveals = Whole("reveals", 1) != 0, Partial = Whole("partial", 0) != 0, Hidden = Whole("hidden", 1) != 0, Doubled = Whole("doubled", 1) != 0, Unhurried = Whole("unhurried", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
@@ -144,7 +144,7 @@ static class ArenaCommands
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, Whole("picks", 1) != 0);
                     (shown["pairs"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("wards", 1) != 0);
-                    (shown["wiselands"], shown["wisecosts"], shown["second"], shown["safer"], shown["pinned"], shown["returns"], shown["gives"]) = (options.WiseLands, Whole("wisecosts", 1) != 0, options.Second, options.Safer, options.Pinned, options.Returns, options.Gives);
+                    (shown["wiselands"], shown["wisecosts"], shown["second"], shown["safer"], shown["pinned"], shown["returns"], shown["gives"], shown["open"], shown["used"]) = (options.WiseLands, Whole("wisecosts", 1) != 0, options.Second, options.Safer, options.Pinned, options.Returns, options.Gives, options.Open, options.Used);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
                 }
                 shown["eval"] = own.GetValueOrDefault("eval") ?? "standard";

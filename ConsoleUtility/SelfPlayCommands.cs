@@ -12,6 +12,10 @@ namespace ConsoleUtility;
 /// of the candidates, what was chosen, and what then happened. The deck pairs go round the format so that every deck is
 /// played about equally. With <c>without</c>, the switches named (those of <see cref="SearchOptions"/>, and <c>wards</c>) are off.
 /// <para>
+/// <c>holds=N</c>: wherever a bot keeps its mana for an instant (<see cref="SearchOptions.Used"/>), passing and the permanent it would have cast are
+/// each played to the end N times on the same deals, and a line says how many each won.
+/// </para>
+/// <para>
 /// <c>again=FILE</c> plays those same games (the same <c>seed</c> and <c>without</c>) up to the decisions the file names, a line each ("82000001 81",
 /// the game and the number in brackets; anything after is a note), and puts each to <c>bots</c> (8) bots with every switch on and to one with
 /// <c>deep</c> (1600) rollouts: whether a misplay is mended, and on what margin. Nothing but these is written, to the console.
@@ -42,6 +46,15 @@ static class SelfPlayCommands
             var (first, second) = (g % decks.Count, (g + 1 + g / decks.Count) % decks.Count);
             var gameSeed = seed + g;
             var search = new[] { Service(gameSeed + 7919, model, threads, without, rollouts), Service(gameSeed + 2 * 7919, model, threads, without, rollouts) };
+            foreach (var bot in search)
+            {
+                bot.HoldPlayouts = Number("holds", 0);
+                bot.HeldFor = (state, studied, ahead) =>
+                {
+                    var won = studied.Playouts.Select(x => x.Count(y => y.Won == true)).ToArray();
+                    Console.WriteLine($"held\t{gameSeed}\tT{state.Turn}\t{state.Step}\t{studied.Plans[1]}\t{ahead:F3}\t{won[0]}\t{won[1]}\t{studied.Playouts[0].Count}\t{string.Join(", ", state.Player(studied.Player).Hand.Select(x => state.Object(x).Card.Name))}");
+                };
+            }
             using var writer = new StreamWriter(Path.Combine(folder, $"g{gameSeed:00}.txt"));
             var log = new Log(writer);
             var game = Game.Start([decks[first].Deck, decks[second].Deck], search.Select(x => (IDecisionMaker)new Watched(x, log)).ToArray(), gameSeed, mulligans: true);
