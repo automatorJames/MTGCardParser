@@ -521,8 +521,8 @@ public sealed partial class Game
     }
 
     /// <summary>What may be attacked this combat: the defending player, then the planeswalkers they control and the battles they protect.</summary>
-    ImmutableList<TargetRef> AttackTargets() =>
-        [TargetRef.Of(_defender), .. State.Battlefield.Where(x => Attackable(State, x, _defender)).Select(x => TargetRef.Of(x.Id))];
+    ImmutableList<TargetRef> AttackTargets(PlayerId? of = null) =>
+        [TargetRef.Of(of ?? _defender), .. State.Battlefield.Where(x => Attackable(State, x, of ?? _defender)).Select(x => TargetRef.Of(x.Id))];
 
     /// <summary>"Reselect which player or permanent target attacking creature is attacking": any of what may be attacked this combat, what it attacks now among them.</summary>
     internal void ReselectAttack(ObjectId id, PlayerId chooser)
@@ -532,6 +532,21 @@ public sealed partial class Game
         var targets = AttackTargets();
         if (targets.Count > 1 && Decide(new ChooseTargets(chooser, $"Choose what {attacker.Card.Name} attacks", targets, 1, 1)).Targets is [var chosen, ..] && targets.Contains(chosen))
             Emit(new AttackReselected(id, chosen));
+    }
+
+    /// <summary>
+    /// A creature that enters attacking: its controller chooses which player, planeswalker or battle it attacks (508.4), unless what
+    /// puts it there says "attacking that player".
+    /// </summary>
+    internal void EnterAttacking(ObjectId id)
+    {
+        TargetRef? at = null;
+        if (IsCombatStep(State.Step) && State.Object(id) is { Zone: Zone.Battlefield } entered && entered.Controller == State.ActivePlayer
+            && DefendingPlayerOf(State, entered) is { } defender && AttackTargets(defender) is { Count: > 1 } targets
+            && !(State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Source: { } from } && (State.Object(from) ?? State.LastKnownOf(from)) is { Card.AttacksThatPlayer: true })
+            && Decide(new ChooseTargets(entered.Controller, $"Choose what {entered.Card.Name} attacks", targets, 1, 1)).Targets is [var chosen, ..] && targets.Contains(chosen) && !chosen.IsPlayer)
+            at = chosen;
+        Emit(new EnteredAttacking(id, at));
     }
 
     /// <summary>

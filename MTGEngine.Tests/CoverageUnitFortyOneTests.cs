@@ -369,7 +369,8 @@ public sealed class CoverageUnitFortyOneTests
         var hand = Hand(game);
         Attack(game, ship);
         Assert.Equal(hand + drawn, Hand(game));
-        Assert.True(Is(game, ship, "Assassin"));
+        // Ruling: with no Assassin among its crew the ability doesn't trigger, so it doesn't become one either.
+        Assert.Equal(drawn > 0, Is(game, ship, "Assassin"));
     }
 
     [Fact]

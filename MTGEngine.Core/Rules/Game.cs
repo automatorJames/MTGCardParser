@@ -5391,7 +5391,8 @@ public sealed partial class Game
         // Putting triggers on the stack emits events of its own; those don't trigger anything, so drop them, except a triggered
         // ability's targets: those become the target of an ability ("whenever a creature you control becomes the target of a backup ability", ward),
         // and a saga's final chapter triggering ("whenever the final chapter ability of a saga you control triggers").
-        _pending.RemoveAll(x => x.Event is not (Triggered { Item.Targets.Count: > 0 } or Triggered { Item.FinalChapter: true }));
+        // and modes chosen for one ("whenever you face a dilemma", Seven of Nine).
+        _pending.RemoveAll(x => x.Event is not (Triggered { Item.Targets.Count: > 0 } or Triggered { Item.FinalChapter: true } or ModesChosen { Modes.Count: > 0 }));
         return any;
     }
 
@@ -6762,7 +6763,7 @@ public sealed partial class Game
                             if (spec.Tapped)
                                 Tap(made);
                             if (spec.Attacking && State.Object(made) is { Zone: Zone.Battlefield })
-                                Emit(new EnteredAttacking(made));
+                                EnterAttacking(made);
                         }
                         return copy;
                     }
@@ -6796,7 +6797,7 @@ public sealed partial class Game
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped));
         // "Create a tapped and attacking 1/1 red Warrior token": it enters the combat already under way.
         if (spec.Attacking)
-            Emit(new EnteredAttacking(id));
+            EnterAttacking(id);
         Entered(id, controller, onEntry);
         CreateExtraTokens(id, controller, wouldBe, () => CreateToken(spec, controller, wouldBe));
         TokenCreated(id, wouldBe);

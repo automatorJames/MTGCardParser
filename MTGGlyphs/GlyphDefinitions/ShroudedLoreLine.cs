@@ -15,9 +15,16 @@ public class ShroudedLoreLine : Glyph, ICardSpecific
                 1,
                 new([Ir.ObjectKind.Card], [Not(Ir.Provenance.Chosen)]),
                 new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Card], Zone: new("Graveyard", You)))),
-            new Ir.Optional(new Ir.PayCost(new Ir.PayMana(["{b}"]), You), You),
+            // (With no card left to choose, paying again would change nothing: it isn't offered.)
             new Ir.Conditional(
-                new Ir.Did(null),
-                new Ir.Repeat(),
-                new Ir.ChangeZone(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])), new("Hand", You)))));
+                new Ir.ThereAre(
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.Any,
+                        new([Ir.ObjectKind.Card], [Not(Ir.Provenance.Chosen)], Zone: new("Graveyard", You)))),
+                Steps(
+                    new Ir.Optional(new Ir.PayCost(new Ir.PayMana(["{b}"]), You), You),
+                    new Ir.Conditional(new Ir.Did(null), new Ir.Repeat(), LastChosenToHand)),
+                LastChosenToHand)));
+
+    static Ir.Effect LastChosenToHand => new Ir.ChangeZone(new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])), new("Hand", You));
 }

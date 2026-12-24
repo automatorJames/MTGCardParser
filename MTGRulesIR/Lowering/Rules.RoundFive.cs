@@ -170,14 +170,20 @@ public sealed partial class Lowerer
             LowerAs<Selector>(g.Tokens, ctx) is ObjectSelector { Filter.Controller: null } tokens && tokens.Filter.Kinds.Any(x => x.Value == "Token")
                 ? new TriggeredAbility(new ObjectEvent(tokens with { Filter = tokens.Filter with { Controller = new Controlled(new PlayerSelector(PlayerKind.You)) } }, ["EntersTheBattlefield"], Only: g.FirstTime ? "FirstTimeEachTurn" : null), LowerAs<Effect>(g.Effect, ctx))
                 : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.YouCreateTokensTrigger)));
-        // "Whenever a player mills a nonland card": a card put into a graveyard from a library.
+        // "Whenever a player mills a nonland card": milled, not surveilled into the graveyard; an opponent's card, or yours, by whose it is.
         Rule<G.PlayerMillsTrigger>((g, ctx) =>
-            new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), [g.Player switch
+        {
+            var cards = LowerAs<Selector>(g.Cards, ctx);
+            PlayerKind? whose = g.Player switch
             {
-                G.WhichPlayer.You => nameof(G.CardZoneEvent.PutIntoYourGraveyardFromYourLibrary),
-                G.WhichPlayer.AnyOpponent or G.WhichPlayer.EachOpponent => nameof(G.CardZoneEvent.PutIntoAnOpponentsGraveyardFromTheirLibrary),
-                _ => nameof(G.CardZoneEvent.PutIntoAGraveyardFromALibrary),
-            }]), LowerAs<Effect>(g.Effect, ctx)));
+                G.WhichPlayer.You => PlayerKind.You,
+                G.WhichPlayer.AnyOpponent or G.WhichPlayer.EachOpponent => PlayerKind.EachOpponent,
+                _ => null,
+            };
+            if (whose is { } miller && cards is ObjectSelector milled)
+                cards = milled with { Filter = (milled.Filter ?? new ObjectFilter()) with { Controller = new Controlled(new PlayerSelector(miller), "Own") } };
+            return new TriggeredAbility(new ObjectEvent(cards, ["IsMilled"]), LowerAs<Effect>(g.Effect, ctx));
+        });
         Rule<G.CardZoneTrigger>((g, ctx) =>
         {
             List<IrNode> rest = [];

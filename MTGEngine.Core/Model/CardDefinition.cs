@@ -127,7 +127,10 @@ public sealed record CardDefinition(
             Cleaved: rules.Cleaved is null ? null : From(rules.Cleaved),
             NoManaCost: string.IsNullOrWhiteSpace(info.ManaCost),
             // A battle's printed defense: the defense counters it enters with (310.4b).
-            Defense: Stat(info.Defense));
+            Defense: Stat(info.Defense))
+        {
+            AttacksThatPlayer = rules.Lines.Any(x => x.Text is { } text && System.Text.RegularExpressions.Regex.IsMatch(text, @"\battacking that (player|opponent)\b(?! or )", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+        };
     }
 
     /// <summary>
@@ -542,14 +545,22 @@ public sealed record CardDefinition(
                     Interpreter.AbilityText.AddOrUpdate(key.Effect, Named(printed[i].Text));
     }
 
+    /// <summary>Whether what this card puts onto the battlefield attacking is said to attack "that player", so no planeswalker of theirs (Game.EnterAttacking).</summary>
+    public bool AttacksThatPlayer { get; init; }
+
     static LineRules FoldIntoMode(LineRules line)
     {
         // "• Put a +1/+1 counter on Riku. It gains trample until end of turn.": on a permanent the sentence after the mode's first is
         // an effect line, and the mode's all the same.
         if (line.Abilities is not [Mode mode, _, ..] || !line.Abilities.Skip(1).All(x => x is SpellAbility or EffectLine))
             return line;
-        var effect = new Sequence([mode.Effect, .. line.Abilities.Skip(1).Select(x => x is SpellAbility spell ? spell.Effect : ((EffectLine)x).Effect)]);
-        return line with { Abilities = [mode with { Effect = effect }] };
+        // "• Earthbend 3. (Target land you control becomes …. Put three +1/+1 counters on it. …)": the mode's reminder isn't done again
+        // (Bumi got the land's counters as well as his own).
+        var said = WithoutCastingReminders(line).ToList();
+        if (said is not [Mode, _, ..])
+            return line;
+        var effect = new Sequence([mode.Effect, .. said.Skip(1).Select(x => x is SpellAbility spell ? spell.Effect : ((EffectLine)x).Effect)]);
+        return line with { Abilities = [mode with { Effect = effect }], Reminders = line.Reminders is null ? null : [] };
     }
 
     /// <summary>Whether the line's text puts the keyword's reminder right after it ("incubate 1. (create an incubator …)"), so what follows it is reminder.</summary>

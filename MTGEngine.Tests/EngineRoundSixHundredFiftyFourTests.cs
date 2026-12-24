@@ -85,7 +85,8 @@ public sealed class EngineRoundSixHundredFiftyFourTests
         public DecisionResponse Decide(GameState state, Decision decision) =>
             decision switch
             {
-                ChooseTargets t => DecisionResponse.Of(t.Candidates.Take(t.Min > 0 ? t.Min : t.Max)),
+                // (Any of the three tokens may be the target; the one of the chosen type, which came in the same order as the choices.)
+                ChooseTargets t => DecisionResponse.Of(t.Candidates.Skip(Math.Min(option, t.Candidates.Count - 1)).Take(t.Min > 0 ? t.Min : t.Max)),
                 ChooseOne => new DecisionResponse(option),
                 YesNo => new DecisionResponse(Yes: true),
                 ChooseAction => DecisionResponse.Pass,

@@ -29,7 +29,6 @@ public class ZaraRenegadeRecruiterLine : Glyph, ICardSpecific
                         true,
                         You,
                         ["Attacking"]),
-                    new Ir.ReselectAttack(new Ir.Reference("#9", "that creature")),
                     new Ir.Delayed(
                         new Ir.PhaseEvent(new("EndStep", "Beginning", Next: true)),
                         new Ir.ChangeZone(

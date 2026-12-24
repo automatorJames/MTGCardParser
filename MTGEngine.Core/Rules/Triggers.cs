@@ -387,7 +387,9 @@ public static class Triggers
             // "If it regenerates this way": no trigger; the regeneration does it (Game.Destroy).
             if (when is NamedEvent { Kind: Game.RegeneratedThisWay })
                 continue;
-            var matchSource = source;
+            // "On your next turn" is the turn of whoever set the trigger up, whoever the card that did belongs to: a stolen Meandering
+            // Towershell, back in its owner's exile, returned in its owner's turn.
+            var matchSource = delayed.When is PhaseEvent ? source with { Controller = delayed.Controller } : source;
             // "At the beginning of that player's next upkeep": the player the trigger was set up for; "at the beginning of the first upkeep" (no player) is anyone's.
             if (when is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } phaseEvent)
             {

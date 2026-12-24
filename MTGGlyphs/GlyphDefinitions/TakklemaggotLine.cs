@@ -16,7 +16,7 @@ public class TakklemaggotLine : Glyph, ICardSpecific
             new Ir.ChooseEffect(
                 new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference("#1", "that creature", "creature")),
                 [],
-                [new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature]), Binding: "#2")]),
+                [new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature], With: [new Ir.Related(Ir.Relation.CouldEnchant, ThisCard)]), Binding: "#2")]),
             new Ir.Conditional(
                 new Ir.IsInZone(new Ir.Reference("#2", "that creature", "creature"), new("Battlefield")),
                 new Ir.ChangeZone(

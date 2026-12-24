@@ -34,12 +34,12 @@ public class HelmOfKaldraLine : Glyph, ICardSpecific
                         [
                             new Ir.ObjectSelector(
                                 Ir.Quantifier.Any,
-                                new([CreatureType.Equipment], With: [new Ir.Named("Helm of Kaldra")])),
+                                new([CreatureType.Equipment], Controller: YouControl, With: [new Ir.Named("Helm of Kaldra")])),
                             new Ir.ObjectSelector(
                                 Ir.Quantifier.Any,
-                                new([CreatureType.Equipment], With: [new Ir.Named("Sword of Kaldra")])),
+                                new([CreatureType.Equipment], Controller: YouControl, With: [new Ir.Named("Sword of Kaldra")])),
                             new Ir.ObjectSelector(
                                 Ir.Quantifier.Any,
-                                new([CreatureType.Equipment], With: [new Ir.Named("Shield of Kaldra")]))]),
+                                new([CreatureType.Equipment], Controller: YouControl, With: [new Ir.Named("Shield of Kaldra")]))]),
                     new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Token]))))));
 }
