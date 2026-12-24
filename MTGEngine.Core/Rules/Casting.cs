@@ -1909,7 +1909,11 @@ public sealed partial class Game
             case PayLife life:
                 return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLifeAsCost(player);
             case CompoundCost compound:
-                return compound.Parts.All(p => AdditionalPayable(p, player, spell, x));
+                // ("Discard an Island card and another card": two cards, not one for both.)
+                return compound.Parts.All(p => AdditionalPayable(p, player, spell, x))
+                    && (compound.Parts.Select(p => (p as ActionCost)?.Action as MTGRulesIR.Model.Discard).Where(d => d is { Count: Fixed }).ToList() is not { Count: > 1 } discards
+                        || Assignable(discards.SelectMany(d => Enumerable.Repeat((IReadOnlyList<ObjectId>)State.Player(player).Hand.Where(h => h != spell
+                            && (d.Filter is null || State.Object(h) is { } card && Resolver.PoolMatches(d.Filter, card, ctx))).ToList(), ((Fixed)d.Count).Value)).ToList(), new HashSet<ObjectId>()));
             // "Pay x {e}": that much energy (none when x is 0).
             case PayEnergy energy:
                 return State.Player(player).Energy >= Math.Max(0, Quantities.Evaluate(energy.Amount, ctx) ?? 0);
