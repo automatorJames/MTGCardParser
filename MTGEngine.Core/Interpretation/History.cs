@@ -273,6 +273,11 @@ public static class History
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
                     "GainedLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta > 0).Sum(x => x.Delta),
                     "LostLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta < 0).Sum(x => -x.Delta),
+                    // "Dealt combat damage by three or more pirates this turn" (Admiral Beckett Brass): different ones, each once.
+                    "WasDealtCombatDamage" when action.What is ObjectSelector { Filter: { } dealers } =>
+                        events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && players.Contains(x.Target.Player.Value) && x.Combat && x.Amount > 0 && x.Source is not null)
+                            .Select(x => x.Source.Value).Distinct().Count(id => (state.Object(id) is { Zone: Zone.Battlefield } here ? here : state.LastKnownOf(id)) is { } dealer
+                                && Filters.Matches(state, dealers with { Zone = null }, dealer with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source)),
                     "WasDealtDamage" or "WasDealtNoncombatDamage" or "WasDealtCombatDamage" => events.OfType<DamageDealt>().Count(x =>
                         x.Target.IsPlayer && players.Contains(x.Target.Player.Value) && (action.Action == "WasDealtDamage" || x.Combat == (action.Action == "WasDealtCombatDamage"))
                         // "Target player dealt damage by this creature this turn": by that source.

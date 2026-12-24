@@ -8,7 +8,7 @@ public class AdmiralBeckettBrassEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["gain control of target nonland permanent controlled by a player who was dealt combat damage by three or more pirates this turn"];
 
-    // Three or more combat damage events this turn, by any creatures rather than only Pirates.
+    // Three or more different Pirates.
     public Ir.IrNode Means => new Ir.GainControl(
         You,
         new Ir.ObjectSelector(
@@ -23,6 +23,7 @@ public class AdmiralBeckettBrassEffect : Glyph, ICardSpecific
                             new Ir.PlayerAction(
                                 new Ir.Reference(null, "who"),
                                 "WasDealtCombatDamage",
+                                new Ir.ObjectSelector(Ir.Quantifier.Any, new([CreatureType.Pirate])),
                                 Count: new Ir.Bound(3, Ir.Comparison.GreaterOrEqual)),
                             "ThisTurn")))),
             Binding: "#1"));
