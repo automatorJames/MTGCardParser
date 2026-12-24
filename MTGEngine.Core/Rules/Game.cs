@@ -1749,13 +1749,18 @@ public sealed partial class Game
         actions.AddRange(AdventureCastActions(player, sorcerySpeed));
         actions.AddRange(PreparedCastActions(player, sorcerySpeed));
 
-        foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).OrderBy(x => x.Permission.FrontOnly).DistinctBy(x => (x.Card.Id, x.Permission.Free, x.Permission.AsAdventure)).ToList())
+        foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => (x.Card.Id, x.Permission.Free, x.Permission.AsAdventure)).ToList())
         {
-            foreach (var back in BackUnderPermission(permission, obj, player, sorcerySpeed))
-                if (!actions.Contains(back))
-                    actions.Add(back);
             if (permission.AsAdventure)
+            {
+                if (obj.Card.Back is { } adv && (sorcerySpeed || adv.IsInstant || adv.Keywords.Contains("Flash")))
+                {
+                    var asAdv = AsBackFace(obj);
+                    if (!Forbidden(player, asAdv) && CanAffordToCast(asAdv, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission) && TargetsAvailable(SpellSlots(adv), player, obj.Id))
+                        actions.Add(new CastSpell(obj.Id, 0, permission.Free, BackFaceCast));
+                }
                 continue;
+            }
             var card = obj.Card;
             if (card.IsLand)
             {
@@ -3202,11 +3207,10 @@ public sealed partial class Game
                 // "You may play one of the exiled cards": the others go once one is cast.
                 var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionFor(cast.Card, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
                 // "For each nonland card type, you may cast a spell of that type from among the exiled cards": the type it's cast as.
-                GameObject Face(GameObject card) => cast.Alternative == BackFaceCast ? AsBackFace(card) : card;
-                var perType = cast.Free && cast.Alternative is -1 or BackFaceCast && State.Object(cast.Card) is { } typed && PermissionFor(cast.Card, player) is { PerCardType: true, Source: { } typeGranter }
-                    ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, Face(typed)))
-                    : cast.Alternative is -1 or BackFaceCast && State.Object(cast.Card) is { Zone: Zone.Graveyard } buried && PermissionFor(cast.Card, player) is { PerPermanentTypeOf: { } eachType }
-                    ? (Prompt: CastPerType(eachType), Types: TypesLeft(State, eachType, player, Face(buried), permanents: true)) : default;
+                var perType = cast.Free && cast.Alternative == -1 && State.Object(cast.Card) is { } typed && PermissionFor(cast.Card, player) is { PerCardType: true, Source: { } typeGranter }
+                    ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, typed))
+                    : cast.Alternative == -1 && State.Object(cast.Card) is { Zone: Zone.Graveyard } buried && PermissionFor(cast.Card, player) is { PerPermanentTypeOf: { } eachType }
+                    ? (Prompt: CastPerType(eachType), Types: TypesLeft(State, eachType, player, buried, permanents: true)) : default;
                 _offered = true;
                 try { Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative); }
                 finally { _offered = false; }

@@ -208,8 +208,7 @@ public sealed partial class Game
         PayMana waivable = null;
         // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
         // (A copy of a card made in a hand is cast under the play that made it: "copy that card … that copy costs {2} less".)
-        // (Its other face too: a room's second half cast from exile pays life for that half. Not aftermath, which casts itself from the graveyard.)
-        if (!free && (alternative == -1 || alternative == BackFaceCast && !(obj.Zone == Zone.Graveyard && card.Keywords.Contains("Aftermath"))) && (obj.Zone is not Zone.Hand || IsCardCopy(obj) || CastingNowUnder?.Card == id) && (CastingNowUnder is { } now && now.Card == id ? now : PermissionFor(id, player)) is { } permission)
+        if (!free && alternative == -1 && (obj.Zone is not Zone.Hand || IsCardCopy(obj) || CastingNowUnder?.Card == id) && (CastingNowUnder is { } now && now.Card == id ? now : PermissionFor(id, player)) is { } permission)
         {
             if (permission.Cost is { } instead)
             {
