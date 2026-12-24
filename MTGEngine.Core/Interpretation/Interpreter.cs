@@ -7485,18 +7485,20 @@ public static class Interpreter
             // "Each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a
             // land", "a land of each basic land type", "a permanent they control of each permanent type": one of each kind
             // in turn, each a different permanent (one with two of the kinds may fill either, but only one), none where
-            // nothing of that kind is left; the rest is what the pools held and wasn't chosen.
+            // nothing of that kind is left - but a land with two of the basic land types may be chosen as each of them, as the
+            // rulings on Planar Overlay and Global Ruin say; the rest is what the pools held and wasn't chosen.
             if (choose.From is { Count: > 1 } slots && slots.All(x => x is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: not null }))
             {
                 ImmutableList<TargetRef> kept = [];
                 var held = ImmutableList<ObjectId>.Empty;
+                var byLandType = slots.Cast<ObjectSelector>().All(x => x.Filter.Qualifiers is [{ Negated: false, Quality: "Plains" or "Island" or "Swamp" or "Mountain" or "Forest" }]);
                 foreach (var slot in slots.Cast<ObjectSelector>())
                 {
                     var slotAmong = slot.Filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
                     var slotPool = slotAmong is not null ? Resolver.Objects(slotAmong.To, mine) : Resolver.Objects(slot with { Quantifier = Quantifier.All, Binding = null }, mine);
                     held = held.AddRange(slotPool.Where(x => !held.Contains(x)));
                     var slotFilter = slot.Filter with { With = slot.Filter.With?.Where(x => x != slotAmong).ToList(), Zone = null };
-                    var open = slotPool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(slotFilter, obj, mine)).Select(TargetRef.Of).Where(x => !kept.Contains(x)).ToImmutableList();
+                    var open = slotPool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(slotFilter, obj, mine)).Select(TargetRef.Of).Where(x => byLandType || !kept.Contains(x)).ToImmutableList();
                     var wanted = Math.Min(slot.Quantifier == Quantifier.Count ? Quantities.Evaluate(slot.Count, mine) ?? 1 : 1, open.Count);
                     if (wanted <= 0)
                         continue;
@@ -7505,7 +7507,7 @@ public static class Interpreter
                     var one = game.Decide(new ChooseTargets(chooser, $"Choose: {label.ToLowerInvariant()}", open, slot.UpTo ? 0 : wanted, wanted)).Targets?.Where(open.Contains).Distinct().Take(wanted).ToImmutableList() ?? [];
                     if (one.Count < wanted && !slot.UpTo)
                         one = one.AddRange(open.Except(one).Take(wanted - one.Count));
-                    kept = kept.AddRange(one);
+                    kept = kept.AddRange(one.Where(x => !kept.Contains(x)));
                 }
                 if (slots[0] is ObjectSelector { Binding: { } keptBinding })
                     ctx.Binds[keptBinding] = kept;
