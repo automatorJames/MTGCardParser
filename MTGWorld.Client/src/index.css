@@ -1,0 +1,46 @@
+:root { color-scheme: dark; font-family: Georgia, 'Times New Roman', serif; color: #f4ead2; background: #17131f; }
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; color: #241b30; border-radius: 3px; padding: 3px 5px; margin-right: 7px; }
+
+.menu { min-height: 100%; padding: 5vh 24px 32px; display: flex; flex-direction: column; align-items: center; gap: 22px; background: radial-gradient(ellipse at 50% 0, #3a2d4d, #17131f 70%); }
+.menu h1 { font-size: clamp(38px, 6vw, 68px); font-weight: 400; margin: 0; letter-spacing: .04em; }
+.lede, .keys { max-width: 68ch; margin: 0; text-align: center; line-height: 1.55; color: #cfc3b4; }
+.colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.colors span { margin-right: 6px; color: #cfc3b4; }
+.colors button { padding: 7px 16px; border-radius: 4px; border: 1px solid #55465f; border-bottom: 3px solid var(--c); background: #251d30; }
+.colors button[aria-checked='true'] { background: var(--c); color: #17131f; border-color: var(--c); }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; width: min(1240px, 100%); }
+.card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 0 0 18px; background: #251d30; border: 1px solid #473a55; border-radius: 6px; overflow: hidden; line-height: 1.45; transition: transform .15s, border-color .15s; }
+.card:hover { transform: translateY(-4px); border-color: #ffd98a; }
+.card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0f0c15; display: block; }
+.card > :not(img) { margin: 0 18px; color: #cfc3b4; }
+.card strong { font-size: 23px; font-weight: 400; color: #fff6dc; }
+.card .tag { color: #ffd98a; font-size: 14px; margin-top: 6px; }
+@media (max-width: 860px) { .cards { grid-template-columns: 1fr; max-width: 460px; } }
+
+.play, .host, .stage { position: absolute; inset: 0; overflow: hidden; }
+.play { user-select: none; background: #17131f; }
+.stage canvas { position: absolute; inset: 0; display: block; image-rendering: pixelated; }
+.overlay { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.styles, .help, .prompt, .said, .place, .map, .meet { position: absolute; }
+.styles { top: 14px; left: 14px; display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.styles button { background: #1d1628d9; border: 1px solid #55465f; border-radius: 4px; padding: 6px 11px; }
+.styles button[aria-pressed='true'] { background: #6a4f86; border-color: #ffd98a; }
+.fps { font: 12px ui-monospace, Consolas, monospace; margin-left: 6px; text-shadow: 0 1px 2px #000; }
+.place { top: 64px; left: 50%; transform: translateX(-50%); font-size: 30px; pointer-events: none; text-transform: capitalize; padding-bottom: 5px; border-bottom: 3px solid var(--c); text-shadow: 0 2px 0 #1d1426, 0 0 10px #1d1426; animation: place 3.4s forwards; }
+@keyframes place { 0% { opacity: 0 } 12%, 65% { opacity: 1 } 100% { opacity: 0 } }
+.map { right: 14px; bottom: 14px; border: 3px solid #1d1426; outline: 1px solid #a48b5f; border-radius: 4px; pointer-events: none; }
+.map.large { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(80vw, 80vh); height: min(80vw, 80vh); }
+.help { left: 14px; bottom: 14px; background: #1d1628d9; padding: 8px 13px; border-radius: 4px; font-size: 14px; color: #cfc3b4; pointer-events: none; }
+.help b { color: #ffd98a; }
+.prompt { left: 50%; bottom: 13%; transform: translateX(-50%); background: #1d1628eb; border: 1px solid #ffd98a; border-radius: 5px; padding: 10px 18px; font-size: 18px; }
+.said { left: 50%; bottom: 22%; transform: translateX(-50%); background: #1d1628eb; border-radius: 5px; padding: 10px 18px; pointer-events: none; animation: said 2.6s forwards; }
+@keyframes said { 0% { opacity: 0 } 8%, 80% { opacity: 1 } 100% { opacity: 0 } }
+.meet { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, 90vw); text-align: center; background: #241b30f5; border: 2px solid #ffd98a; border-radius: 8px; padding: 22px 26px; box-shadow: 0 10px 50px #000a; }
+.meet h2 { margin: 0; font-weight: 400; font-size: 28px; }
+.meet .pips { color: #ff8a5a; letter-spacing: .25em; margin: 8px 0; }
+.meet button { background: #6a4f86; border: 1px solid #ffd98a; border-radius: 5px; padding: 9px 20px; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none } }

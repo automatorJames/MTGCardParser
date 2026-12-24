@@ -1,0 +1,28 @@
+import { pick, type Rng } from './rng.ts'
+
+const FIRST = [
+  ['Sun', 'Bright', 'Alder', 'Haven', 'Gold', 'Lark', 'Bell', 'Fair'],
+  ['Tide', 'Pearl', 'Gull', 'Mist', 'Coral', 'Drift', 'Azure', 'Salt'],
+  ['Grim', 'Mire', 'Crow', 'Hollow', 'Rot', 'Dusk', 'Gall', 'Wight'],
+  ['Ember', 'Iron', 'Ash', 'Flint', 'Scar', 'Forge', 'Cinder', 'Red'],
+  ['Moss', 'Fern', 'Oak', 'Briar', 'Elder', 'Thorn', 'Willow', 'Stag'],
+]
+const LAST = [
+  ['field', 'mere', 'stead', 'ton', 'march', 'dale'],
+  ['haven', 'quay', 'reach', 'port', 'wick', 'sound'],
+  ['fen', 'grave', 'moor', 'marsh', 'wold', 'barrow'],
+  ['hold', 'crag', 'gate', 'pit', 'ridge', 'fell'],
+  ['grove', 'wood', 'hollow', 'glen', 'root', 'shade'],
+]
+export const KEEPS = ['The Dawn Citadel', 'The Tidal Spire', 'The Bone Keep', 'The Cinder Hold', 'The Rootwood Hall']
+const DUNGEONS = ['Sunken Vault', 'Whispering Crypt', 'Shattered Mine', 'Drowned Archive', 'Hollow Barrow',
+  'Moonless Stair', 'Gilded Tomb', 'Weeping Cave', 'Silent Foundry', 'Tangled Pit']
+
+export function townName(r: Rng, region: number, used: Set<string>): string {
+  for (;;) {
+    const name = pick(r, FIRST[region]) + pick(r, LAST[region])
+    if (!used.has(name)) { used.add(name); return name }
+  }
+}
+
+export const dungeonName = (n: number) => 'The ' + DUNGEONS[n % DUNGEONS.length]

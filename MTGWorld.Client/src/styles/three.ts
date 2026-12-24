@@ -1,0 +1,155 @@
+import * as THREE from 'three'
+import { type Area, inside } from '../world/area.ts'
+import type { RGB } from '../art/pixels.ts'
+import { MOODS } from '../art/palette.ts'
+import type { Point } from '../world/path.ts'
+import type { MoodBlend } from './mood.ts'
+
+// What the two 3D styles share.
+
+export const color = (c: RGB) => new THREE.Color().setRGB(Math.min(1, c[0] / 255), Math.min(1, c[1] / 255), Math.min(1, c[2] / 255), THREE.SRGBColorSpace)
+
+export class Water {
+  readonly mesh: THREE.Mesh
+  private readonly time = { value: 0 }
+
+  /** A surface over every tile of water and the shore about it, coloured by the land it lies in. */
+  constructor(a: Area, height: number, pixels: number) {
+    const pos: number[] = [], col: number[] = [], shore: number[] = [], idx: number[] = []
+    const wet = (i: number, j: number) => !inside(a, i, j) || a.level[j * a.w + i] === 0
+    const near = (i: number, j: number) => wet(i, j) || wet(i + 1, j) || wet(i - 1, j) || wet(i, j + 1) || wet(i, j - 1) || wet(i + 1, j + 1) || wet(i - 1, j - 1) || wet(i + 1, j - 1) || wet(i - 1, j + 1)
+    for (let j = 0; j < a.h; j++)
+      for (let i = 0; i < a.w; i++) {
+        if (!near(i, j)) continue
+        const n = pos.length / 3
+        for (const [x, y] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
+          pos.push(x, height, y)
+          const c = new THREE.Color(0, 0, 0)
+          let land = 0, count = 0
+          for (const [u, v] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+            if (!inside(a, x + u, y + v)) continue
+            const k = (y + v) * a.w + x + u
+            c.add(color(MOODS[a.region[k]].water)); count++
+            if (a.level[k] > 0) land = 1
+          }
+          c.multiplyScalar(1 / Math.max(1, count))
+          col.push(c.r, c.g, c.b)
+          shore.push(land)
+        }
+        idx.push(n, n + 3, n + 2, n, n + 2, n + 1)
+      }
+    // Open sea past the edge of the map.
+    const sea = color(MOODS[1].water), far = 90
+    for (const [x0, y0, x1, y1] of [[-far, -far, a.w + far, 0], [-far, a.h, a.w + far, a.h + far], [-far, 0, 0, a.h], [a.w, 0, a.w + far, a.h]]) {
+      const n = pos.length / 3
+      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { pos.push(x, height, y); col.push(sea.r, sea.g, sea.b); shore.push(0) }
+      idx.push(n, n + 3, n + 2, n, n + 2, n + 1)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    g.setAttribute('shore', new THREE.Float32BufferAttribute(shore, 1))
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true })
+    m.onBeforeCompile = s => {
+      s.uniforms.uTime = this.time
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float shore; varying float vShore; varying vec2 vSea;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore; vSea = position.xz;')
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime; varying float vShore; varying vec2 vSea;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 q = ${pixels > 0 ? `floor(vSea * ${pixels.toFixed(1)}) / ${pixels.toFixed(1)}` : 'vSea'};
+          float w = sin(q.x * 2.1 + uTime * 0.9) + sin(q.y * 2.7 - uTime * 0.7) + sin((q.x + q.y) * 1.3 + uTime * 0.5) + sin((q.x - q.y) * 3.1 - uTime * 0.4) * 0.6;
+          diffuseColor.rgb *= w > 2.1 ? 1.35 : (w < -1.7 ? 0.88 : 1.0);
+          float foam = vShore + sin(uTime * 1.6 + q.x * 1.7 + q.y * 1.3) * 0.07;
+          diffuseColor.rgb = foam > 0.86 ? mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.5, vec3(0.92, 0.98, 1.0) * smoothstep(0.0, 0.35, diffuseColor.b)), 0.8) : (foam > 0.62 ? diffuseColor.rgb * 1.25 : diffuseColor.rgb);`)
+    }
+    this.mesh = new THREE.Mesh(g, m)
+    this.mesh.receiveShadow = true
+  }
+  tick(dt: number) { this.time.value += dt }
+}
+
+/** The sun, the sky's own light, and motes in the air, all following the player and the mood of the land. */
+export class Air {
+  readonly sun = new THREE.DirectionalLight(0xffffff, 2)
+  readonly sky = new THREE.HemisphereLight(0xffffff, 0x554433, 1)
+  readonly points: THREE.Points
+  private readonly seeds: Float32Array
+  private readonly from: THREE.Vector3
+  private readonly share: number
+  private clock = 0
+
+  constructor(scene: THREE.Scene, from: THREE.Vector3, reach: number, size: number, share = 1) {
+    this.share = share
+    this.from = from
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    const c = this.sun.shadow.camera
+    c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 1; c.far = 90
+    this.sun.shadow.bias = -0.0006
+    this.sun.shadow.normalBias = 0.03
+    scene.add(this.sun, this.sun.target, this.sky)
+    const n = 160
+    this.seeds = Float32Array.from({ length: n * 4 }, () => Math.random())
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size, transparent: true, opacity: 0.85, depthWrite: false }))
+    this.points.frustumCulled = false
+    scene.add(this.points)
+  }
+
+  update(m: ReturnType<MoodBlend['update']>, at: THREE.Vector3, dt: number, sun: number, sky: number) {
+    this.clock += dt
+    this.sun.color.copy(color(m.light)); this.sun.intensity = sun * m.bright
+    this.sky.color.copy(color(m.sky)); this.sky.groundColor.copy(color(m.fog)).multiplyScalar(0.6); this.sky.intensity = sky * m.bright
+    // Moved by whole steps, so that shadows don't shimmer as the player walks.
+    const s = 0.5
+    this.sun.target.position.set(Math.round(at.x / s) * s, 0, Math.round(at.z / s) * s)
+    this.sun.position.copy(this.sun.target.position).add(this.from)
+    ;(this.points.material as THREE.PointsMaterial).color.copy(color(m.mote))
+    const p = this.points.geometry.getAttribute('position') as THREE.BufferAttribute, q = this.seeds, box = 24, tall = 7
+    const shown = Math.floor(p.count * m.motes * this.share)
+    for (let i = 0; i < p.count; i++) {
+      q[i * 4 + 1] -= (m.moteFall * (0.4 + q[i * 4 + 3]) * dt) / 4
+      q[i * 4] += Math.sin(this.clock * 0.7 + i) * dt * 0.012
+      const wrap = (v: number, size: number) => ((v % size) + size) % size
+      const x = at.x - box / 2 + wrap(q[i * 4] * box - at.x, box), z = at.z - box / 2 + wrap(q[i * 4 + 2] * box - at.z, box)
+      p.setXYZ(i, x, i < shown ? wrap(q[i * 4 + 1] * tall, tall) + 0.3 : -50, z)
+    }
+    p.needsUpdate = true
+  }
+}
+
+/** Follows a ray from the camera to where it meets the ground. */
+export function pickGround(camera: THREE.Camera, ndcX: number, ndcY: number, height: (x: number, y: number) => number): Point | null {
+  const ray = new THREE.Raycaster()
+  ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera)
+  const { origin: o, direction: d } = ray.ray
+  if (d.y > -0.01) return null
+  let t = Math.max(0, (o.y - 4) / -d.y)
+  for (let i = 0; i < 1200; i++, t += 0.04) {
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t
+    if (y <= height(x, z)) return { x, y: z }
+  }
+  return null
+}
+
+export function projectPoint(camera: THREE.Camera, w: number, h: number, x: number, y: number, z: number): Point | null {
+  const v = new THREE.Vector3(x, y, z).project(camera)
+  return Math.abs(v.z) > 1 ? null : { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h }
+}
+
+/** Frees everything under an object. Geometry and materials kept in a cache are the cache's to free. */
+export function clear(root: THREE.Object3D) {
+  root.traverse(o => {
+    if (o instanceof THREE.InstancedMesh) o.dispose()
+    if (o instanceof THREE.Mesh && !o.userData.shared) {
+      o.geometry.dispose()
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose()
+    }
+  })
+  root.clear()
+}
