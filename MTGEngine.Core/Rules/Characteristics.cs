@@ -725,6 +725,9 @@ public sealed record Characteristics(
         // Decayed however it was come by (a decayed counter): it can't block.
         if (keywords.Contains("Decayed"))
             restrictions.Add("Block");
+        // Unleash given by another ("other dogs you control have unleash"): it can't block as long as it has a +1/+1 counter on it.
+        if (keywords.Contains("Unleash") && obj.CountersOf("+1/+1") > 0)
+            restrictions.Add("Block");
         foreach (var (effect, _, source) in statics)
             switch (effect)
             {

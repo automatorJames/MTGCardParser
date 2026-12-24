@@ -6037,6 +6037,15 @@ public sealed partial class Game
                 if (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, other.Controller, other.Id)) == true)
                     Consider(new ReplacementAbility(standing.Effect), other);
         }
+        // "Nontoken creatures you control have riot", "other artifact creatures you control have modular 1" (rule 614.12: it is asked
+        // as the permanent would be on the battlefield): what a keyword others give it says of its entering.
+        foreach (var (given, objects, source) in Characteristics.StaticEffects(State).Where(x => x.Effect is Pump { Keywords.Count: > 0 } && x.Objects is ObjectSelector or Union && x.Source.Id != obj.Id).ToList())
+        {
+            var enteringWith = ((Pump)given).Keywords.Where(x => CardDefinition.Normalize(x.Keyword) is "Riot" or "Modular" or "Unleash" or "Bloodthirst").ToList();
+            if (enteringWith.Count > 0 && Applies(objects, source, entering) && !EnteringTogether().Contains(source.Id))
+                foreach (var replacement in KeywordAbilities.Expand([new KeywordLine(enteringWith)], false).OfType<ReplacementAbility>())
+                    Consider(replacement, entering);
+        }
         // "As long as this card is in your graveyard, each human creature you control enters with an additional +1/+1 counter on it" (Dearly Departed).
         foreach (var (standing, card) in Characteristics.FromGraveyards(State).Where(x => x.Ability.Effect is EntersBattlefield { Objects: ObjectSelector or Union }).ToList())
             Consider(new ReplacementAbility(standing.Effect), card);
