@@ -24,7 +24,7 @@ from policynet import Data, PolicyNet, centered
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 # How far one rollout is off, and how far the options of a decision truly differ (standard deviations, chance of winning; measured on the studied decisions).
-JUDGED, MIXED, ENDED = (0.045, 0.067), (0.065, 0.067), (0.273, 0.082)
+JUDGED, MIXED, ENDED = (0.045, 0.067), (0.073, 0.061), (0.273, 0.082)
 
 
 def folds(data):
