@@ -20,13 +20,11 @@ public class LaraCroftTombRaiderLine : Glyph, ICardSpecific
                         Zone: new("Graveyard", Player(Ir.PlayerKind.EachPlayer))),
                     UpTo: true),
                 WithCounters: new("discovery", 1)),
-            new Ir.Optional(
-                new Ir.PlayCard(
-                    You,
-                    new Ir.ObjectSelector(
-                        Ir.Quantifier.Count,
-                        new([Ir.ObjectKind.Card], With: [new Ir.WithCounters(new("discovery", 1))], Zone: new("Exile")),
-                        1),
-                    Duration: new Ir.ThisTurn()),
-                You)));
+            new Ir.PlayCard(
+                You,
+                new Ir.ObjectSelector(
+                    Ir.Quantifier.Count,
+                    new([Ir.ObjectKind.Card], With: [new Ir.WithCounters(new("discovery", 1))], Zone: new("Exile")),
+                    1),
+                Duration: new Ir.ThisTurn())));
 }

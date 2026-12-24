@@ -39,12 +39,12 @@ public class MysteriousStrangerLine : Glyph, ICardSpecific
                 Steps(
                     new Ir.ChooseEffect(
                         You,
+                        ["RandomObject"],
                         From: [
                             new Ir.ObjectSelector(
                                 Ir.Quantifier.Any,
                                 new(
                                     [Ir.ObjectKind.Card],
-                                    [Ir.Manner.AtRandom],
                                     With: [new Ir.Related(Ir.Relation.Among, new Ir.ObjectSelector(Ir.Quantifier.Those, new()))]),
                                 Binding: "#3")]),
                     new Ir.CopySpell(new Ir.Reference("#3", "it")),

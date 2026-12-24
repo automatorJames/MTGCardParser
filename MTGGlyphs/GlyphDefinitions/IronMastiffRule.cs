@@ -7,6 +7,6 @@ public class IronMastiffRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever this creature attacks, roll a d20 for each player being attacked and ignore all but the highest roll"];
 
-    // One player is attacked in a two-player game: one die.
-    public Ir.IrNode Means => new Ir.TriggeredAbility(new Ir.ObjectEvent(ThisCard, ["Attacks"]), new Ir.RollDice(You, 1, 20));
+    // One player is attacked in a two-player game: one die, or none where only planeswalkers are.
+    public Ir.IrNode Means => new Ir.TriggeredAbility(new Ir.ObjectEvent(ThisCard, ["Attacks"]), new Ir.RollDice(You, new Ir.Special("PlayersBeingAttacked"), 20));
 }

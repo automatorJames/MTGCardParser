@@ -652,6 +652,9 @@ public sealed record NoteNumber(Quantity Amount) : Effect;
 /// </summary>
 public sealed record NoteManaType() : Effect;
 
+/// <summary>"Reorder your graveyard at random": the order of its cards, by lot.</summary>
+public sealed record ReorderGraveyardAtRandom(PlayerSelector Player) : Effect;
+
 /// <summary>
 /// "Each player may bid life. You start the bidding with a bid of 0 (of any number, when Opening is null). In turn order, each player may top
 /// the high bid. The bidding ends if the high bid stands." Bidders, when given, are who bid ("you and target spell's controller"); otherwise

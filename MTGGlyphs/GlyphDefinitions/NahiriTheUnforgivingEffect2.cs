@@ -10,7 +10,7 @@ public class NahiriTheUnforgivingEffect2 : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.Lasting(
         new Ir.MustCombat(
             new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), 1, true),
-            ["Attack"],
+            ["AttackAPlayer"],
             "EachCombat"),
         new Ir.UntilPhase(new("Turn", Whose: You, Next: true)));
 }

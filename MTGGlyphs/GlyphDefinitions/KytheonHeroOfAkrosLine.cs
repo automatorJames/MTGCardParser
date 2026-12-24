@@ -7,6 +7,7 @@ public class KytheonHeroOfAkrosLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["at end of combat, if kytheon and at least two other creatures attacked this combat, exile kytheon, then return him to the battlefield transformed under his owner's control"];
 
+    // Those that attacked, whether or not they're still there: three with Kytheon among them.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.PhaseEvent(new("EndOfCombatStep", "End")),
         Steps(
@@ -19,14 +20,7 @@ public class KytheonHeroOfAkrosLine : Glyph, ICardSpecific
         new Ir.And(
             [
                 new Ir.Happened(new Ir.ObjectEvent(ThisCard, ["Attacked"]), "ThisCombat"),
-                new Ir.CompareCount(
-                    new Ir.CountOf(
-                        new Ir.ObjectSelector(
-                            Ir.Quantifier.All,
-                            new(
-                                [CardType.Creature],
-                                With: [new Ir.Satisfying(new Ir.Happened(new Ir.ObjectEvent(null, ["Attacked"]), "ThisCombat"))]),
-                            Other: true)),
-                    Ir.Comparison.GreaterOrEqual,
-                    2)]));
+                new Ir.Happened(
+                    new Ir.PlayerAction(You, "AttackedWith", Count: new Ir.Bound(3, Ir.Comparison.GreaterOrEqual)),
+                    "ThisCombat")]));
 }

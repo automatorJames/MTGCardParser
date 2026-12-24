@@ -550,6 +550,9 @@ public sealed partial class Game
     /// <summary>The combat rule a creature told to attack a player carries: "target creature an opponent controls attacks you this turn if able", the player being the rule's controller.</summary>
     public const string MustAttackController = "MustAttackController";
 
+    /// <summary>The restriction on a creature told to attack a player, whichever: "up to one target creature attacks a player each combat if able" (Nahiri, the Unforgiving).</summary>
+    public const string MustAttackAPlayer = "MustAttackAPlayer";
+
     /// <summary>A player's rule for a time that every creature they control attacks if able: "MustAttack", or with a planeswalker's id and incarnation, "MustAttack:12:3", that it attacks that one.</summary>
     public const string MustAttackRule = "MustAttack";
 
@@ -570,6 +573,8 @@ public sealed partial class Game
         foreach (var rule in traits.Rules.Where(r => r.Cant == MustAttackController))
             if (legal.Contains((id, TargetRef.Of(rule.Controller))))
                 return TargetRef.Of(rule.Controller);
+        if (traits.Cant(MustAttackAPlayer) && legal.FirstOrDefault(x => x.Attacker == id && x.At.IsPlayer) is { At: { IsPlayer: true } anyone })
+            return anyone;
         var rules = State.LifeGainBanList.Where(x => x.Players.Contains(creature.Controller) && x.Action is { } action && action.StartsWith(MustAttackRule, StringComparison.Ordinal)).ToList();
         foreach (var rule in rules)
             if (rule.Action.Split(':') is [_, var number, var incarnation] && int.TryParse(number, out var walker) && State.Object(new ObjectId(walker)) is { } named
@@ -581,7 +586,7 @@ public sealed partial class Game
     /// <summary>"If that creature had to attack this combat": something requires it to attack, whatever it attacks.</summary>
     internal static bool HadToAttack(GameState state, ObjectId id) =>
         (state.Object(id) ?? state.LastKnownOf(id)) is { } creature && Characteristics.Of(state, creature) is var traits
-        && (traits.Cant("MustAttack") || traits.Rules.Any(r => r.Cant == MustAttackController && r.Controller != creature.Controller || r.Cant == MustAttackSource && state.Object(r.Source) is { Zone: Zone.Battlefield })
+        && (traits.Cant("MustAttack") || traits.Cant(MustAttackAPlayer) || traits.Rules.Any(r => r.Cant == MustAttackController && r.Controller != creature.Controller || r.Cant == MustAttackSource && state.Object(r.Source) is { Zone: Zone.Battlefield })
             || state.LifeGainBanList.Any(x => x.Players.Contains(creature.Controller) && x.Action?.StartsWith(MustAttackRule, StringComparison.Ordinal) == true));
 
     /// <summary>Whether <paramref name="id"/> attacked in the last combat of its controller's before this one.</summary>
@@ -670,7 +675,7 @@ public sealed partial class Game
         for (var round = 0; round <= candidates.Count; round++)
         {
             var among = Reducer.Apply(State, new AttackersDeclared(active, attackers, attackers.ToImmutableDictionary(id => id, At)));
-            var joining = candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(among, among.Object(id)).Cant("MustAttack")).ToList();
+            var joining = candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(among, among.Object(id)) is var told && (told.Cant("MustAttack") || told.Cant(MustAttackAPlayer) && legal.Any(x => x.Attacker == id && x.At.IsPlayer))).ToList();
             var leaving = attackers.Where(id => AttackForbidden(Characteristics.Of(among, among.Object(id)), id, among, At(id))).ToList();
             if (joining.Count == 0 && leaving.Count == 0)
                 break;

@@ -110,12 +110,18 @@ public static class Interpreter
     /// </summary>
     static bool OfTheSacrifice(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } && said.Any(q => q.Quality == "SacrificedThisWay");
 
-    static bool PutThereThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality == "PutIntoAGraveyardThisWay");
+    static bool PutThereThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality is "PutIntoAGraveyardThisWay");
+
+    /// <summary>"For each creature returned to your hand this way": what a step before moved, tokens among them, wherever it is by then.</summary>
+    static bool ReturnedThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality == "ReturnedThisWay");
 
     /// <summary>The number put into a graveyard "this way" as it is now, in what happens later; what puts them there itself later counts its own then (Glimpse the Impossible).</summary>
     static Effect AsManyAsWerePut(Effect later, EffectContext ctx) =>
         MTGRulesIR.Lowering.NodeWalker.Nodes(later) is var nodes && nodes.Any(PutThereThisWay) && !nodes.Any(x => x is ChangeZone or Mill or MTGRulesIR.Model.Destroy or MTGRulesIR.Model.Sacrifice)
-            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => PutThereThisWay(node) ? new Fixed(Quantities.Evaluate((Quantity)node, ctx) ?? 0) : node) : later;
+            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => PutThereThisWay(node) ? new Fixed(Quantities.Evaluate((Quantity)node, ctx) ?? 0) : node)
+        // The number returned "this way", fixed as they are: they may be cast again, or be tokens and gone, by the time it's used (The Eagles Are Coming!).
+        : nodes.Any(ReturnedThisWay) && (ctx.Affected ?? ctx.Last) is { } returned
+            ? (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => ReturnedThisWay(node) ? new Fixed(returned.Count) : node) : later;
 
     /// <summary>The binding under which a step's result is kept for a later "… this way" of its verb.</summary>
     internal static string ThisWayKey(string quality) => "#this-way:" + quality;
@@ -938,7 +944,7 @@ public static class Interpreter
             // able", "during target opponent's next turn, creatures that player controls attack {this} if able", "up to one
             // target creature an opponent controls attacks Gideon during its controller's next turn if able", "target creature an
             // opponent controls attacks you this turn if able".
-            case Lasting { Effect: MustCombat { Actions: var actions } must, Duration: var lasted } when actions.Count > 0 && actions.All(x => x is "Attack" or "AttackThis" or "AttackYou"):
+            case Lasting { Effect: MustCombat { Actions: var actions } must, Duration: var lasted } when actions.Count > 0 && actions.All(x => x is "Attack" or "AttackThis" or "AttackYou" or "AttackAPlayer"):
             {
                 // "During its controller's next turn": through the next turn of the player whose creatures they are (they attack
                 // on no other turn); any other duration, as it reads ("until your next turn").
@@ -979,7 +985,8 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(attacksThis
                         ? temporary with { CombatRules = [new CombatRule(Game.MustAttackSource, null, null, null, null, named.Id, ctx.Controller)], WhileSource = named.Id, WhileSourceZoneChanges = named.ZoneChangeCount }
                         : requiredPlayer is { } playerToAttack ? temporary with { CombatRules = [new CombatRule(Game.MustAttackController, null, null, null, null, ctx.Source ?? default, playerToAttack)] }
-                        : temporary with { Restrictions = ["MustAttack"] }));
+                        // "Attacks a player each combat if able": whichever player its controller may have it attack, not a planeswalker.
+                        : temporary with { Restrictions = [actions.Contains("AttackAPlayer") ? Game.MustAttackAPlayer : "MustAttack"] }));
                 }
                 return held.Count > 0 ? ctx with { Last = held.Select(TargetRef.Of).ToImmutableList() } : ctx;
             }
@@ -1356,11 +1363,19 @@ public static class Interpreter
                 return ctx;
             }
 
+            case ReorderGraveyardAtRandom reorder:
+                foreach (var whose in Resolver.Players(reorder.Player, ctx))
+                    game.Emit(new GraveyardReordered(whose, state.Player(whose).Graveyard.OrderBy(_ => game.Rng.Next()).ToImmutableList()));
+                return ctx;
+
             case NoteManaType:
                 if (ctx.Source is { } manaNoter && ctx.SpentColors is { Count: > 0 } spentTypes)
                     game.Emit(new ChoiceRecorded(manaNoter, "Color", spentTypes.First().ToString()));
+                // (The type of mana, not its color: colorless is one, Jeweled Amulet.)
+                else if (ctx.Source is { } typeNoter && state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate is { Colorless: > 0 })
+                    game.Emit(new ChoiceRecorded(typeNoter, "Color", Game.ColorlessNoted));
                 else
-                    game.Skip(new NoteManaType(), "no colored mana spent");
+                    game.Skip(new NoteManaType(), "no mana spent");
                 return ctx;
 
             // "Note your life total": recorded on the source as its chosen number.
@@ -2036,7 +2051,7 @@ public static class Interpreter
             // "You gain protection from the color of your choice until end of turn", "from everything until your next turn":
             // the player's protection, held for the time under what it is from (Game.PlayerProtectedFrom).
             case Pump { Objects: PlayerSelector guarded, Remove: false, Keywords: { Count: > 0 } wards, Duration: not null } wardPump
-                when wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(wardPump.Duration, state, ctx.Controller) is { } wardedUntil:
+                when wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(OfThatPlayer(wardPump.Duration, ctx), state, ctx.Controller) is { } wardedUntil:
             {
                 var players = Resolver.Players(guarded, ctx);
                 if (players.Count > 0)
@@ -2230,7 +2245,7 @@ public static class Interpreter
             }
 
             // "Players can't search libraries this turn", "you can't get additional poison counters this turn": held for the turn (Game.Barred).
-            case PlayerCant { Duration: not null } cant when Game.BarredActions.Contains(cant.Action) && UntilTurn(cant.Duration, state, ctx.Controller) is { } barredUntil:
+            case PlayerCant { Duration: not null } cant when Game.BarredActions.Contains(cant.Action) && UntilTurn(OfThatPlayer(cant.Duration, ctx), state, ctx.Controller) is { } barredUntil:
             {
                 var barred = Resolver.Players(cant.Player ?? new PlayerSelector(PlayerKind.You), ctx);
                 // "For as long as this creature remains on the battlefield": while the source, as it is now, stays.
@@ -3040,6 +3055,8 @@ public static class Interpreter
                             var count = Quantities.Evaluate(chosen.Count, ctx) ?? 1;
                             if (ctx.Source is { } chooser && Colors.OfName(state.Object(chooser)?.Chosen("Color")) is { } color)
                                 game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
+                            else if (ctx.Source is { } noted && state.Object(noted)?.Chosen("Color") == Game.ColorlessNoted)
+                                game.Emit(new ManaAdded(ctx.Controller, null, count, Source: ctx.Source));
                             else
                                 game.Skip(option, "no chosen color");
                             break;
@@ -4131,6 +4148,13 @@ public static class Interpreter
             case RollDice roll:
             {
                 var count = Quantities.Evaluate(roll.Count, ctx) ?? 1;
+                // "Roll a d20 for each player being attacked" with none attacked (Iron Mastiff): no die, and no result.
+                if (count == 0)
+                {
+                    game.LastDieRoll = 0;
+                    game.LastDice = [];
+                    return ctx with { LastAmount = 0 };
+                }
                 // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
@@ -5282,6 +5306,9 @@ public static class Interpreter
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfTheSacrifice))
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) ? new PinnedObjects(Resolver.Objects((Selector)node, ctx)) : node);
                 // "Whenever a creature attacks this turn, it gets +1/+0 for each creature card put into your graveyard this way" (Song of Blood): as many as there were.
+                // (Fixed as a number, it's about none of them, and doesn't go when they do.)
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(ReturnedThisWay))
+                    subject = null;
                 later = AsManyAsWerePut(later, ctx);
                 // "Target player draws a card at the beginning of the next turn's upkeep": the player targeted now is the
                 // one the trigger is about then ("that player"); with no target, nothing is set up.
@@ -5539,7 +5566,7 @@ public static class Interpreter
                         Did { Effect: Remains } => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: source?.ZoneChangeCount ?? -1),
                         // "Each of those creatures doesn't untap … for as long as it has a paralyzation counter on it" (Dread Wight).
                         HasCountersCondition { Tense: "Has", Holder: Self or Reference } counters => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: counters with { Holder = new Self() }, WhileSource: id, WhileController: ctx.Controller),
-                        Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller),
+                        Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: control.Objects is Self ? source?.ZoneChangeCount ?? -1 : -1),
                         _ => null,
                     };
                     // "Its controller's next untap step": in that player's next turn, which for the player whose turn it is comes after the others'.
@@ -5965,6 +5992,8 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep" or "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true } } => state.Turn + 1,
             UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => state.Turn + 1,
+            // "Until that player's next turn" (Teferi's Reproach), the player settled (OfThatPlayer): as "until your next turn", for them.
+            UntilPhase { Phase: { Phase: "Turn", Next: true, Part: null, Whose: PinnedTargets { Refs: [{ IsPlayer: true, Player: { } theirs }, ..] } } } => UntilNextTurnOf(theirs),
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
@@ -5988,6 +6017,11 @@ public static class Interpreter
     public static int UntilEndOfNextTurnOf(PlayerId player) => UntilEndOfNextTurnBase - player.Value;
 
     const int UntilEndOfNextTurnBase = int.MaxValue - 128;
+
+    /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
+    static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>
+        duration is UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: Reference whose } } until && Resolver.Players(whose, ctx) is [var named]
+            ? until with { Phase = until.Phase with { Whose = new PinnedTargets([TargetRef.Of(named)]) } } : duration;
 
     /// <summary>The end of a triggered ability that lasts for the combat (CombatEnded).</summary>
     public const int UntilCombatEnds = int.MaxValue - 192;
@@ -6029,7 +6063,9 @@ public static class Interpreter
         var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
         // "You may play one of the exiled cards": each of them, until one is played (Game.Take).
         var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
-            && single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true;
+            && (single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true
+                // "You may play a card from exile with a discovery counter on it this turn" (Lara Croft): likewise, whichever it is then.
+                || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] });
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
@@ -6440,6 +6476,10 @@ public static class Interpreter
         // "Return this card … to the battlefield face up or face down" (Deathmist Raptor).
         if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To.Zone: nameof(Zone.Battlefield) }))
             labels = options.Select(x => ((ChangeZone)x).States?.Contains("FaceDown") == true ? "Face down" : "Face up").ToImmutableList();
+        // "Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player controls" (The Black Gate): the players.
+        if (options.All(x => x is CombatRestriction { By: ObjectSelector { Filter.Controller.Player: not null } })
+            && options.Select(x => Resolver.Players(((ObjectSelector)((CombatRestriction)x).By).Filter.Controller.Player, ctx)).ToList() is var each && each.All(x => x.Count == 1) && each.Select(x => x[0]).Distinct().Count() == options.Count)
+            return each.Select(x => ctx.State.Player(x[0]).Name).ToImmutableList();
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
@@ -6753,6 +6793,9 @@ public static class Interpreter
             // that object once the binding that named it is gone.
             While lasting when AboutTarget(lasting.Condition, temporary.Target, ctx) is { } onTarget =>
                 temporary with { UntilEndOfTurn = null, While = onTarget, WhileSource = temporary.Target, WhileController = ctx.Controller },
+            // (Of this one, not of a new object the same card becomes.)
+            While { Condition: Controls { Objects: Self, Negated: false } } ofThis when ctx.Source is { } own && ctx.State.Object(own) is { } mine =>
+                temporary with { UntilEndOfTurn = null, While = ofThis.Condition, WhileSource = own, WhileController = ctx.Controller, WhileSourceZoneChanges = mine.ZoneChangeCount },
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },

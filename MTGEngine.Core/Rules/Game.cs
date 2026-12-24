@@ -669,6 +669,9 @@ public sealed partial class Game
     /// <summary>The choice kind on a source that noted the mana spent to activate it ("note the type and amount of mana spent to pay this activation cost").</summary>
     public const string NotedMana = "NotedMana";
 
+    /// <summary>What a permanent that notes the type of mana spent notes where a color would be, when the mana was colorless.</summary>
+    public const string ColorlessNoted = "Colorless";
+
     /// <summary>
     /// What the game emits as a player leaves something to chance: discards at random, targets or modes picked at random, coins
     /// flipped, dice rolled; once for all those of one instruction (Chira, All In).
@@ -1466,7 +1469,7 @@ public sealed partial class Game
     }
 
     /// <summary>Whether a restriction forbids <paramref name="player"/> casting (or playing, for a land) <paramref name="card"/> now.</summary>
-    bool Forbidden(PlayerId player, GameObject card)
+    bool Forbidden(PlayerId player, GameObject card, int x = 0)
     {
         // "You may cast a legendary sorcery only if you control a legendary creature or planeswalker", and a legendary instant
         // likewise (205.4d, Isildur's Fateful Strike).
@@ -1506,6 +1509,9 @@ public sealed partial class Game
                 continue;
             // ("Spells cast from graveyards": as cast from where it is now.)
             var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, CastWith = (card.CastWith ?? []).Add("From" + card.Zone) };
+            // The X it would be cast for counts in its mana value (601.3, 202.3e): Lavinia, Void Winnower, Brisela.
+            if (x > 0)
+                asCast = asCast with { Choices = (card.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(GameObject.PaidX, x.ToString()) };
             // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
             // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
             // ("Cards": any card, as the land or spell it's played as.)
@@ -1535,7 +1541,15 @@ public sealed partial class Game
             var card = obj.Card;
 
             if (Forbidden(player, obj))
+            {
+                // "Can't cast spells with mana value 3 or less": a spell with X in its cost may be cast for an X that makes it more.
+                if (card.ManaCost.X > 0 && !card.IsLand && (sorcerySpeed || card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj))
+                    && card.Abilities.OfType<ActivationLimits>().Where(x => x.ForCasting).SelectMany(x => x.Timings).All(t => TimingAllows(t, obj, player))
+                    && CanAffordToCast(obj, player) && PayableXOrNone(obj, player, MaxXReduced(obj, player, XCostOf(card))) is > 0 and var openX
+                    && Enumerable.Range(1, openX).Any(x => !Forbidden(player, obj, x)) && TargetsAvailable(SpellSlots(card), player, id, openX) && ModesAvailable(card, player, id))
+                    actions.Add(new CastSpell(id, openX));
                 continue;
+            }
             // A modal, split, adventure or omen card's other face, or both halves of a split card fused.
             actions.AddRange(BackFaceActions(obj, player, sorcerySpeed));
             if (card.IsLand)
@@ -3469,6 +3483,10 @@ public sealed partial class Game
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
         bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
+        // "You may discard this card any time you could cast an instant" (Circling Vultures): a cost for nothing is a special action, not an ability, and doesn't use the stack.
+        if (effect is Sequence { Steps.Count: 0 } && obj.Zone == Zone.Hand)
+            return;
+
         // A mana ability doesn't use the stack ("add {g} for each elf" is one too, and "add one mana of any color. if there are
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
         if (IsManaEffect(effect) && targets.Count == 0)
@@ -4606,6 +4624,10 @@ public sealed partial class Game
                 changed = true;
 
             foreach (var player in State.Players.Where(x => !x.Lost))
+            {
+                // (704.5b asks about draws since the last check: one that didn't lost the game, a Lich's Mirror or a Platinum Angel there, is past.)
+                if (player.DrewFromEmptyLibrary)
+                    Emit(new EmptyLibraryDrawChecked(player.Id));
                 if (player.Life <= 0 && !OutcomeBarred(player.Id, "Lose", forLife: true) || (player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))
                 {
                     if (ReplaceLoss(player.Id))
@@ -4618,6 +4640,7 @@ public sealed partial class Game
                     Emit(new PlayerLost(player.Id, forLife ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
                     changed = true;
                 }
+            }
 
             var inGame = State.PlayersInGame.ToList();
             if (inGame.Count <= 1)
@@ -5334,6 +5357,9 @@ public sealed partial class Game
             return false;
         if (obj.Zone == Zone.Battlefield && CantTransform(obj))
             return false;
+        // A single-faced card that is a copy of one with two faces has no other face to turn to (Clone of an Enduring Angel).
+        if (!obj.IsToken && obj.OriginalCard is { Back: null })
+            return false;
         // Only a transforming card turns over: a modal or split card, an adventure or a room has two faces but never transforms.
         if ((obj.FrontFace ?? obj.Card).Layout is not (CardLayout.Transform or CardLayout.Single))
             return false;
@@ -6012,7 +6038,7 @@ public sealed partial class Game
     /// <summary>
     /// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3": the change
     /// to <paramref name="player"/>'s life once a permanent of theirs under <see cref="TransformsInsteadOfDying"/> transforms (the
-    /// "then if it didn't transform, you lose" can't arise: only a front face still able to transform is chosen).
+    /// one that still can is chosen; with none that can, "then if this creature didn't transform this way, you lose the game").
     /// </summary>
     /// <summary>
     /// "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though
@@ -6048,11 +6074,20 @@ public sealed partial class Game
         var life = State.Player(player).Life;
         if (life + delta > 0)
             return delta;
+        TransformsInsteadOfDying failed = null;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(State).ToList())
-            if (effect is TransformsInsteadOfDying saving && holder.Controller == player && holder is { Zone: Zone.Battlefield, Transformed: false }
-                && holder.Card.Back is not null && Transform(holder.Id, toBack: true))
-                return saving.LifeBecomes - life;
-        return delta;
+            if (effect is TransformsInsteadOfDying saving && holder.Controller == player && holder is { Zone: Zone.Battlefield, Transformed: false })
+            {
+                if (holder.Card.Back is not null && Transform(holder.Id, toBack: true))
+                    return saving.LifeBecomes - life;
+                failed ??= saving;
+            }
+        if (failed is null)
+            return delta;
+        // "Then if this creature didn't transform this way, you lose the game."
+        if (!OutcomeBarred(player, "Lose") && !ReplaceLoss(player))
+            Emit(new PlayerLost(player, "effect"));
+        return failed.LifeBecomes - State.Player(player).Life;
     }
 
     public void DealDamage(ObjectId? source, TargetRef target, int amount, bool combat)

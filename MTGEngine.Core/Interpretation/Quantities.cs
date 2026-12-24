@@ -601,6 +601,9 @@ public static class Quantities
                 return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { To: Zone.Graveyard, From: Zone.Hand or Zone.Library }
                     && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object))?.Owner == ctx.Controller);
             // "The number of players you attacked this combat": the one opponent, if not only planeswalkers of theirs were, by the last declaration of attackers.
+            // "The number of players being attacked", as the attack stands now, whoever asks (Pack Attack, Dimir Strandcatcher, Iron Mastiff).
+            case Special { Kind: "PlayersBeingAttacked" }:
+                return ctx.State.Battlefield.Select(x => Game.AttackTargetOf(ctx.State, x)).Where(x => x is { IsPlayer: true }).Distinct().Count();
             case Special { Kind: "PlayersYouAttackedThisCombat" }:
                 return ctx.State.ThisTurnEventList.OfType<AttackersDeclared>().LastOrDefault(x => x.Player == ctx.Controller) is { } declared
                     && declared.Attackers.Any(a => declared.Targets is null || !declared.Targets.TryGetValue(a, out var at) || at.IsPlayer) ? 1 : 0;

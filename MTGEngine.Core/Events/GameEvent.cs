@@ -16,6 +16,8 @@ public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
 public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false, PlayerId? EffectOf = null, bool KeepsCounters = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
+/// <summary>A graveyard's cards put in another order ("reorder your graveyard at random").</summary>
+public sealed record GraveyardReordered(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 /// <summary>A library shuffled, and whose spell or ability had it done, if one did.</summary>
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order, PlayerId? EffectOf = null) : GameEvent;
 /// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
@@ -117,6 +119,8 @@ public sealed record Regenerated(ObjectId Object, int? Shield = null) : GameEven
 public sealed record Exiled(ObjectId Object) : GameEvent;
 public sealed record Milled(PlayerId Player, ObjectId Card) : GameEvent;
 public sealed record PoisonChanged(PlayerId Player, int Delta) : GameEvent;
+/// <summary>State-based actions saw that a player had drawn from an empty library: it isn't held against them at a later check (704.5b), whether it lost them the game or not.</summary>
+public sealed record EmptyLibraryDrawChecked(PlayerId Player) : GameEvent;
 public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
 public sealed record GameEnded(PlayerId? Winner, string Reason) : GameEvent;
 /// <summary>The game restarts (rule 727): the state begins again empty, its players at their starting life, with <paramref name="Starter"/> to take the first turn.</summary>
@@ -588,6 +592,12 @@ public static class Reducer
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 return next with { Objects = next.Objects.Remove(obj.Id) };
             }
+
+            case GraveyardReordered reordered:
+                return state.WithPlayer(state.Player(reordered.Player) with { Graveyard = reordered.Order });
+
+            case EmptyLibraryDrawChecked checkedDraw:
+                return state.WithPlayer(state.Player(checkedDraw.Player) with { DrewFromEmptyLibrary = false });
 
             case LibraryShuffled shuffled:
             {
@@ -1095,7 +1105,14 @@ public static class Reducer
                 return state with { ControlEffects = state.ControlEffectList.RemoveAll(x => x.Id == ended.Id) };
 
             case ControlChanged control:
-                return state.Object(control.Object) is { } controlled ? state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true }) : state;
+            {
+                if (state.Object(control.Object) is not { } controlled)
+                    return state;
+                // "For as long as you control this creature" ends as control of it is lost, and doesn't begin again once it's regained.
+                bool Ended(TemporaryEffect x) => x.While is Controls { Objects: Self, Negated: false } && x.WhileSource == control.Object && x.WhileController != control.Controller;
+                var underTheirs = state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true });
+                return state.Temporary.Any(Ended) ? underTheirs with { Temporary = underTheirs.Temporary.RemoveAll(Ended) } : underTheirs;
+            }
 
             // An aura or equipment attached to an object gets a new timestamp (613.7e).
             case Attached attached:

@@ -12,26 +12,24 @@ public class PowerStruggleRule : Glyph, ICardSpecific
         Steps(
             new Ir.ChooseEffect(
                 You,
+                ["RandomObject"],
                 From: [
                     new Ir.ObjectSelector(
-                        Ir.Quantifier.Count,
+                        Ir.Quantifier.Any,
                         new(
                             [CardType.Artifact, CardType.Creature, CardType.Land],
-                            [Ir.Manner.AtRandom],
-                            new(Player(Ir.PlayerKind.ThatPlayer))),
-                        1,
+                            Controller: new(Player(Ir.PlayerKind.ThatPlayer))),
                         Binding: "#1")]),
             new Ir.ChooseEffect(
                 You,
+                ["RandomObject"],
                 From: [
                     new Ir.ObjectSelector(
-                        Ir.Quantifier.Count,
+                        Ir.Quantifier.Any,
                         new(
                             [CardType.Permanent],
-                            [Ir.Manner.AtRandom],
-                            new(Player(Ir.PlayerKind.ThatPlayer), Negated: true),
-                            [new Ir.SharesCharacteristic("CardType", new Ir.Reference("#1", "it"))]),
-                        1,
+                            Controller: new(Player(Ir.PlayerKind.ThatPlayer), Negated: true),
+                            With: [new Ir.SharesCharacteristic("CardType", new Ir.Reference("#1", "it"))]),
                         Binding: "#2")]),
             new Ir.ExchangeControl([new Ir.Reference("#1", "it"), new Ir.Reference("#2", "that permanent")])));
 }
