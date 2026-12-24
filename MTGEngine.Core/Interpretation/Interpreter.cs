@@ -6056,7 +6056,9 @@ public static class Interpreter
         var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
         // "You may play one of the exiled cards": each of them, until one is played (Game.Take).
         var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
-            && single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true;
+            && (single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true
+                // "You may play a card from exile with a discovery counter on it this turn" (Lara Croft): likewise, whichever it is then.
+                || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] });
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
