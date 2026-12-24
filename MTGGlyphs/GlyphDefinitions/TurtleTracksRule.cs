@@ -7,10 +7,9 @@ public class TurtleTracksRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["any number of target players may each search their library for a basic land card, put it onto the battlefield under their control, then shuffle"];
 
-    // Two players: you target yourself (the opponent would only gain a land).
     public Ir.IrNode Means => new Ir.SpellAbility(
         new Ir.SearchLibrary(
-            You,
+            new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Player]), new Ir.Special("AnyNumber"), Binding: "#1"),
             "Library",
             [
                 new Ir.ObjectSelector(

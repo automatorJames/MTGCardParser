@@ -10,8 +10,9 @@ public class QuartzwoodCrasherLine : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(
             new Ir.ObjectSelector(
-                Ir.Quantifier.Any,
-                new([CardType.Creature], Controller: YouControl, With: [new Ir.HasKeywords(["Trample"])])),
+                Ir.Quantifier.Count,
+                new([CardType.Creature], Controller: YouControl, With: [new Ir.HasKeywords(["Trample"])]),
+                new Ir.Special("OneOrMore")),
             ["DealsCombatDamageToAPlayer"]),
         new Ir.CreateTokens(
             new Ir.TokenSpec(

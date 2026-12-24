@@ -12,13 +12,12 @@ public class RepulsiveMutationLine : Glyph, ICardSpecific
             new Ir.PutCounters(
                 new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature], Controller: YouControl), Binding: "#1"),
                 new("+1/+1", new Ir.Variable("X"))),
-            new Ir.LetVariable(
-                new Ir.UnlessPaid(
-                    new Ir.CounterSpell(
-                        new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Spell]), 1, true, Binding: "#2")),
-                    new(new Ir.PayMana(["{x}"]))),
-                "X",
-                new Ir.Extreme(
-                    "Power",
-                    new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], Controller: YouControl))))));
+            new Ir.UnlessPaid(
+                new Ir.CounterSpell(
+                    new Ir.ObjectSelector(Ir.Quantifier.Target, new([Ir.ObjectKind.Spell]), 1, true, Binding: "#2")),
+                new(
+                    new Ir.PayMana(["{1}"]),
+                    PerEach: new Ir.Extreme(
+                        "Power",
+                        new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Creature], Controller: YouControl)))))));
 }
