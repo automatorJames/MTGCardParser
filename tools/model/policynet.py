@@ -140,7 +140,11 @@ class PolicyNet(nn.Module):
         on, blocks = cards[:, :, 13], cards[:, :, 15]
         x = x + self.host(plain[rows, spots(on)]) * (there & (on >= 0) & (cards[:, :, 1] == 0))[..., None] + self.blocked(plain[rows, spots(blocks)]) * (there & (blocks >= 0))[..., None]
         head = b["head"]
-        top = self.board(((b["feats"] - self.mean) / self.std).clamp(-8, 8)) + self.step(head[:, 4] * 3 + head[:, 5])
+        step, own = head[:, 4], head[:, 5]
+        if self.training:  # some without the step, so that a position is judged as well where it isn't known
+            hide = torch.rand(n, device=x.device) < 0.15
+            step, own = torch.where(hide, 12, step), torch.where(hide, 2, own)
+        top = self.board(((b["feats"] - self.mean) / self.std).clamp(-8, 8)) + self.step(step * 3 + own)
         s = self.named(stack[:, :, 0]) + self.stacked(stack[:, :, 1] * 2 + stack[:, :, 2])
         if stack.shape[1]:
             owner, which, target = b["stacklinks"]

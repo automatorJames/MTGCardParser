@@ -24,7 +24,7 @@ def one(net, line):
     cards, stack, stacklinks, options, links, value = decisions.read(x, lambda n: at.get(n, 0) if n else 0)
     whole = lambda r, w: torch.tensor(r, dtype=torch.long).reshape(-1, w)
     s, l, o = whole(stacklinks, 2), whole(links, 4), whole(options, 7)
-    b = {"head": torch.tensor([[0, 0, 0, x["turn"], decisions.STEP[x["step"]], int(x["own"]), 0, 0]]), "feats": torch.tensor([x["features"] + x["rich"]], dtype=torch.float32), "cards": whole(cards, 16)[None],
+    b = {"head": torch.tensor([[0, 0, 0, x["turn"], *decisions.step_of(x), 0, 0]]), "feats": torch.tensor([x["features"] + x["rich"]], dtype=torch.float32), "cards": whole(cards, 16)[None],
          "stack": torch.cat([whole(stack, 3), torch.ones(len(stack), 1, dtype=torch.long)], 1)[None], "stacklinks": (torch.zeros(len(s), dtype=torch.long), s[:, 0], s[:, 1]),
          "options": o, "owner": torch.zeros(len(o), dtype=torch.long), "links": l, "whose": torch.zeros(len(l), dtype=torch.long)}
     with torch.no_grad():

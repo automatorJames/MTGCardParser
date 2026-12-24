@@ -24,6 +24,7 @@ ZONE = {"B": 0, "H": 1, "G": 2, "X": 3}
 KIND = {k: i for i, k in enumerate(("pass", "land", "cast", "activate", "unlock", "other"))}
 STEP = {k: i for i, k in enumerate(("Untap", "Upkeep", "Draw", "Main1", "BeginCombat", "DeclareAttackers", "DeclareBlockers", "CombatDamage", "EndCombat", "Main2", "End", "Cleanup"))}
 UNKNOWN_STEP = 12
+SEARCHED = {"Main1", "BeginCombat", "DeclareAttackers", "DeclareBlockers", "Main2", "End"}
 WIDTHS = {"cards": 16, "stack": 3, "stacklinks": 2, "options": 7, "links": 4}
 # Per decision: head = deal (two games, the players swapped: they stay together), number, player, turn, step, own turn (2 unknown), chosen (by the search: -1 where it was varied on purpose), prior (-1 unknown); per option: value = mean, rollouts.
 small = lambda v, most=8: min(max(int(v), -1), most - 2) + 1
@@ -64,6 +65,14 @@ def read(x, name):
     return cards, stack, stacklinks, options, links, value
 
 
+def step_of(x):
+    """The step and whose turn, as numbers. A step with nothing on the stack where no search is ever made (a turn's beginning, where a rollout
+    ends) is unknown, as in the positions of quick games: a model would have no idea of it."""
+    if x["step"] not in SEARCHED and not (x.get("onstack") or x.get("stack")):
+        return [UNKNOWN_STEP, 2]
+    return [STEP.get(x["step"], UNKNOWN_STEP), int(x["own"])]
+
+
 def deal(game):
     """Games 2n and 2n + 1 are one deal played from both sides."""
     seed, _, n = str(game).rpartition("-")
@@ -84,7 +93,7 @@ def chunk(lines):
             ends[k].append(len(r))
         value += val
         games.append(deal(x["game"]))
-        head.append([0, x.get("d", 0), x["player"], x["turn"], STEP.get(x["step"], UNKNOWN_STEP), int(x["own"]), -1 if x.get("chosen") is None or x.get("explored") else x["chosen"], -1 if x.get("prior") is None else x["prior"]])
+        head.append([0, x.get("d", 0), x["player"], x["turn"], *step_of(x), -1 if x.get("chosen") is None or x.get("explored") else x["chosen"], -1 if x.get("prior") is None else x["prior"]])
         feats.append(x["features"] + x["rich"])
         won.append(x["won"])
     out = {k: np.array(rows[k], np.int16).reshape(-1, w) for k, w in WIDTHS.items()}

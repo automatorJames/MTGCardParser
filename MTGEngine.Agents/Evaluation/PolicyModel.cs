@@ -136,7 +136,9 @@ public sealed class PolicyModel
             numbers[i] = Math.Clamp(((float)(i < input.Features.Count ? input.Features[i] : input.Rich[i - input.Features.Count]) - _mean[i]) / _std[i], -8, 8);
         var top = rows.Slice(0, width);
         _board.Apply(numbers, top);
-        Add(top, Of(_step, (int)input.Step * 3 + (input.Own ? 1 : 0)));
+        // (A step with nothing on the stack where no search is ever made, as a turn's beginning, where a rollout ends, is the unknown one: 12.)
+        var searched = stack > 0 || input.Step is Step.Main1 or Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.Main2 or Step.End;
+        Add(top, Of(_step, searched ? (int)input.Step * 3 + (input.Own ? 1 : 0) : 12 * 3 + 2));
         for (var n = 0; n < stack; n++)
         {
             var item = input.Stack[input.Stack.Count - stack + n];
