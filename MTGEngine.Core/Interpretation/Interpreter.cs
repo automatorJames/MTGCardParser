@@ -1775,6 +1775,12 @@ public static class Interpreter
                         game.Emit(new EnergyChanged(player, -energy));
                         lost += energy;
                     }
+                    // (And rad, experience and any other: Final Act left them.)
+                    foreach (var (kind, have) in (game.State.Player(player).Counters ?? ImmutableDictionary<string, int>.Empty).Where(x => x.Value > 0).ToList())
+                    {
+                        game.Emit(new PlayerCountersChanged(player, kind, -have));
+                        lost += have;
+                    }
                 }
                 return ctx with { LastAmount = lost };
             }
