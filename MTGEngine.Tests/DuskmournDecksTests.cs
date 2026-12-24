@@ -2608,7 +2608,7 @@ public sealed class DuskmournDecksTests
         Assert.Equal((Zone.Battlefield, P1, false), (In(game, it), game.State.Object(it).Controller, Now(game, it).Types.Contains("Creature")));
     }
 
-    [Fact(Skip = "fault: damage from two sources at once triggers twice")]
+    [Fact]
     public void Screaming_Nemesis_hurt_by_two_blockers_at_once_screams_once()
     {
         var game = Start(new Do("P1"));
@@ -2954,7 +2954,7 @@ public sealed class DuskmournDecksTests
 
     static ObjectId Find(Game game, string name) => game.State.Battlefield.First(x => x.Card.Name == name).Id;
 
-    [Fact(Skip = "fault: damage from two sources at once triggers twice")]
+    [Fact]
     public void Screaming_Nemesis_double_blocked_in_a_real_turn_screams_once()
     {
         var game = Start(new Do("P1"), new GreedyAgent(attacks: false, blocks: true));
@@ -3437,5 +3437,69 @@ public sealed class DuskmournDecksTests
         var room = ScreenedRoom(game, "Glassworks // Shattered Yard");
         Enter(game, "Ghostly Dancers");
         Assert.True("Shattered Yard" == string.Join("+", Game.UnlockedDoorNames(game.State.Object(room))), string.Join("; ", me.Asked));
+    }
+
+    /// <summary>Both combat damage steps, as the game deals them.</summary>
+    static void ClashTwice(Game game)
+    {
+        Begin(game, Step.CombatDamage, game.State.ActivePlayer);
+        foreach (var first in new[] { true, false })
+        {
+            typeof(Game).GetMethod("DealCombatDamage", Hidden).Invoke(game, [first]);
+            Settle(game);
+        }
+    }
+
+    static CardDefinition Quick(string name, string keyword, int power = 2, int toughness = 2) => Creature(name, power, toughness) with { Keywords = [keyword] };
+
+    // Damage dealt at one time is one event: "that much" is all of it, and first-strike damage is another event than the regular.
+    [Theory]
+    [InlineData("", "", 1, 1, 4)]
+    [InlineData("FirstStrike", "", 2, 2, 4)]
+    [InlineData("DoubleStrike", "", 2, 2, 6)]
+    [InlineData("DoubleStrike", "DoubleStrike", 2, 2, 8)]
+    public void Damage_from_two_blockers_is_dealt_once_a_step(string one, string other, int cards, int triggers, int burn)
+    {
+        foreach (var card in new[] { "Ripjaw Raptor", "Boros Reckoner", "Spitemare" })
+        {
+            var game = Start(new Do("P1"));
+            var it = Put(game, card);
+            game.Emit(new CountersChanged(it, "+1/+1", 6));
+            var blockers = new[] { Put(game, one == "" ? Bear : Quick("One", one, 2, 9), P1), Put(game, other == "" ? Bear : Quick("Other", other, 2, 9), P1) };
+            var hand = Hand(game);
+            Attack(game, it);
+            Block(game, (blockers[0], it), (blockers[1], it));
+            ClashTwice(game);
+            Assert.Equal(triggers, game.Log.OfType<Triggered>().Count());
+            if (card == "Ripjaw Raptor") Assert.Equal(cards, Hand(game) - hand);
+            else Assert.Equal(20 - burn, Life(game, P1));
+        }
+    }
+
+    // A trampler's damage is split over the creature that blocks it and the player: the creature's trigger tells its own part.
+    [Fact]
+    public void Boros_Reckoner_gives_back_only_what_it_was_dealt()
+    {
+        var game = Start(new Do(), new Do("P0"));
+        var it = Put(game, "Boros Reckoner", P1);
+        var beast = Put(game, Quick("Beast", "Trample", 5, 9), P0); var beside = Put(game, Creature("Beside", 4, 4), P0);
+        Attack(game, beast, beside);
+        Block(game, (it, beast));
+        ClashTwice(game);
+        Assert.Equal((17, 14), (Life(game), Life(game, P1)));
+    }
+
+    // Not in combat: two sources at once are one event; one source's damage twice is two.
+    [Fact]
+    public void Ripjaw_Raptor_draws_for_each_time_it_is_dealt_damage()
+    {
+        var game = Start();
+        var it = Put(game, "Ripjaw Raptor");
+        var one = Put(game, Bear, P1); var two = Put(game, Bear, P1);
+        var hand = Hand(game);
+        game.DealDamage(one, TargetRef.Of(it), 1, false); game.DealDamage(two, TargetRef.Of(it), 1, false); Settle(game);
+        Assert.Equal(1, Hand(game) - hand);
+        game.DealDamage(one, TargetRef.Of(it), 1, false); game.DealDamage(one, TargetRef.Of(it), 1, false); Settle(game);
+        Assert.Equal(3, Hand(game) - hand);
     }
 }

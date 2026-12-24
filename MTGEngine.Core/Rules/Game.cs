@@ -4946,6 +4946,7 @@ public sealed partial class Game
         HashSet<PendingTrigger> fromEntering = new(ReferenceEqualityComparer.Instance);
         // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger": the attackers' own triggers.
         HashSet<PendingTrigger> fromAttacking = new(ReferenceEqualityComparer.Instance);
+        Dictionary<PendingTrigger, DamageDealt> ofDamage = new(ReferenceEqualityComparer.Instance);
         // 603.10a: permanents that left the battlefield earlier in the same event (one resolution, or one check of the state-based
         // actions), as each was just before it left.
         List<(GameObject Object, GameState Before)> leftTogether = [];
@@ -5013,6 +5014,9 @@ public sealed partial class Game
             var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
+            if (evt is DamageDealt damage)
+                foreach (var t in fromEvent)
+                    ofDamage[t] = damage;
             if (evt is ZoneMoved { To: Zone.Battlefield })
             {
                 foreach (var t in fromEvent) fromEntering.Add(t);
@@ -5076,22 +5080,9 @@ public sealed partial class Game
                 triggered[i] = triggered[i] with { Amount = 1, Group = about is { } one ? [one] : [] };
             }
         }
-        // "Whenever this creature deals combat damage": combat damage a creature deals to several creatures and players at
-        // once is one event, so it triggers once, for all of it.
-        var dealt = new Dictionary<(ObjectId, TriggeredAbility, ObjectId?, int?), int>();
-        for (var i = 0; i < triggered.Count; i++)
-        {
-            if (triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage" or "DealsDamageToOneOrMore"] } || triggered[i] is { Bound: null, Delayed: null })
-                continue;
-            var key = (triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound, triggered[i].Delayed?.Id);
-            if (dealt.TryGetValue(key, out var first))
-            {
-                triggered[first] = triggered[first] with { Amount = (triggered[first].Amount ?? 0) + (triggered[i].Amount ?? 0) };
-                triggered.RemoveAt(i--);
-            }
-            else
-                dealt[key] = i;
-        }
+        // "Whenever this creature deals combat damage", "whenever this creature is dealt damage": damage dealt at one time is one event.
+        if (ofDamage.Count > 1)
+            PutDamageTogether(triggered, ofDamage);
         // "Whenever a land's ability causes you to add one or more mana of the chosen color": the mana one ability makes
         // ("add {r}{r}", each mana of "two mana in any combination of colors") triggers it once.
         HashSet<(ObjectId, TriggeredAbility, ObjectId?)> adding = [];
