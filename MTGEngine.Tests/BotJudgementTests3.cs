@@ -495,6 +495,33 @@ public sealed class BotJudgementTests3
             }).FirstOrDefault(x => x is not null) ?? "nothing";
         }).Distinct().OrderBy(x => x).ToList();
 
+    // The user's report: Piggy Bank attacked into Fear of Isolation, which blocked and was left with one toughness, and the bot, with Scorching Dragonfire and
+    // the mana for it, passed its second main phase: an instant can wait, but the damage can't.
+    [Fact]
+    public void A_creature_damaged_this_turn_is_finished_this_turn()
+    {
+        Game Fought(int seed, int damage)
+        {
+            var game = Board(Bot(seed), new PassiveAgent(), "Mountain", 2, ("Scorching Dragonfire", P0, Zone.Hand), ("Craw Wurm", P1, Zone.Battlefield), ("Raging Goblin", P0, Zone.Battlefield));
+            game.Emit(new StepBegan(Step.Main2, P0));
+            if (damage > 0)
+                game.Emit(new DamageDealt(The(game, "Raging Goblin"), TargetRef.Of(The(game, "Craw Wurm")), damage, false));
+            return game;
+        }
+        bool Now(int damage) => Fought(1, damage) is var game && MTGEngine.Agents.Heuristics.Restraint.KillsOnlyNow(game.State, P0, new CastSpell(The(game, "Scorching Dragonfire")));
+        Assert.False(Now(0));
+        // One damage leaves the 6/4 with three toughness, just what the Dragonfire deals.
+        Assert.True(Now(1));
+
+        var cast = Count(12, seed =>
+        {
+            var game = Fought(seed, 1);
+            var options = game.LegalActions(P0);
+            return options[Bot(seed).Decide(game, new ChooseAction(P0, options)).Index] is CastSpell;
+        });
+        Assert.Equal(12, cast);
+    }
+
     // The user's report: Veteran Survivor wore Baseball Bat, which taps a creature as it attacks, and stayed home from the one 2/2 that could block it.
     [Fact]
     public void A_blocker_the_attack_itself_taps_keeps_no_attacker_home()

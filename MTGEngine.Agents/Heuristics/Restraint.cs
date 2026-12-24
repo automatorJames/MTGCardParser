@@ -97,6 +97,31 @@ public static class Restraint
         return false;
     }
 
+    /// <summary>
+    /// Whether a spell kills a creature of the opponent's now that it won't once this turn's damage and "until end of turn" are gone:
+    /// not one to wait with (Piggy Bank attacked into Fear of Isolation for Scorching Dragonfire to finish it, and the bot, with the mana
+    /// for it all through its second main phase, passed: an instant can always be cast later).
+    /// </summary>
+    public static bool KillsOnlyNow(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: { IsInstant: true } or { IsSorcery: true } } held)
+            return false;
+        var weakened = state.Battlefield.Where(x => x.Controller != me && (x.Damage > 0 || state.Temporary.Any(t => t.Target == x.Id && t.UntilEndOfTurn is not null)) && Characteristics.Of(state, x) is { IsCreature: true } t && !t.HasKeyword("Indestructible")).ToList();
+        if (weakened.Count == 0)
+            return false;
+        var rested = state with { Temporary = state.Temporary.RemoveAll(t => t.UntilEndOfTurn is not null) };
+        foreach (var effect in held.Card.Abilities.OfType<SpellAbility>().SelectMany(x => x.Effect is Sequence all ? all.Steps : [x.Effect]).Select(x => x is Lasting { Effect: var lasting } ? lasting : x))
+        {
+            var (slot, by) = Shrink(state, me, held.Id, effect);
+            if (slot is null && effect is DealDamage { } && NodeWalker.Nodes(effect).OfType<ObjectSelector>().FirstOrDefault(x => x.Quantifier == Quantifier.Target) is { } aimed)
+                (slot, by) = (aimed, TargetIntent.Of(state, new ChooseTargets(me, "Choose a target", [], 1, 1, held.Id, aimed)) is { Intent: Intent.Harm, Damage: { } damage } ? (int)damage : 0);
+            if (slot?.Filter is not null && by > 0 && weakened.Any(x => Characteristics.Of(state, x).Toughness - x.Damage <= by && Characteristics.Of(rested, x).Toughness > by
+                && Filters.Matches(state, slot.Filter, x, me, held.Id) && !Characteristics.Of(state, x).HasKeyword("Hexproof") && !Characteristics.Of(state, x).HasKeyword("Shroud")))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>A -X/-X on a target creature: its target slot and how much toughness it takes, X from its "where X is".</summary>
     static (ObjectSelector Slot, int By) Shrink(GameState state, PlayerId me, ObjectId source, Effect effect)
     {

@@ -1225,7 +1225,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     public static bool CouldWait(GameState state, LegalAction action) =>
         state is { StackIsEmpty: true } && (state.IsMainPhase || state.Step == Step.BeginCombat) && state.Priority == state.ActivePlayer
-        && action is CastSpell cast && state.Object(cast.Card) is { } card && (card.Card.IsInstant || card.Card.Keywords.Contains("Flash"));
+        && action is CastSpell cast && state.Object(cast.Card) is { } card && (card.Card.IsInstant || card.Card.Keywords.Contains("Flash"))
+        && !Heuristics.Restraint.KillsOnlyNow(state, state.Priority, action);
 
     /// <summary>What holding a card it could cast at instant speed is worth, as a chance of winning (see <see cref="Search"/>).</summary>
     public const double WaitingWorth = 0.01;
@@ -1746,7 +1747,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
+            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
+                && !Heuristics.Restraint.KillsOnlyNow(state, state.Priority, instant))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
