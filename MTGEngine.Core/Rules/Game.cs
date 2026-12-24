@@ -506,8 +506,30 @@ public sealed partial class Game
         return [];
     }
 
+    /// <summary>Whether a delayed trigger waits for something to happen to the object it was set up for, or does something to that object alone.</summary>
+    static bool AboutThatObject(DelayedTrigger delayed)
+    {
+        static bool Alone(Effect effect) => effect switch
+        {
+            Conditional { If: IsInZone { Object: Reference }, Then: { } then, Else: null } => Alone(then),
+            Sacrifice { Objects: Reference } or Exile { Objects: Reference } or Destroy { Objects: Reference } => true,
+            _ => false,
+        };
+        return delayed.When switch
+        {
+            ObjectEvent { Subject: Reference { Binding: not null } or ObjectSelector { Quantifier: Quantifier.Target }, Events: var events } => !events.Any(x => x.Contains("Enter", StringComparison.Ordinal) || x.Contains("Play", StringComparison.Ordinal) || x.Contains("Cast", StringComparison.Ordinal)),
+            ObjectEvent { Subject: Self } => delayed.Subject.Value.Object != delayed.Source && Alone(delayed.Effect),
+            _ => false,
+        };
+    }
+
     void ForgetMovedSubjects(ObjectId moved)
     {
+        // "When that creature dies this turn, …", "when this aura leaves the battlefield, that creature's controller sacrifices it":
+        // back on the battlefield, it is a new object the trigger knows nothing of (400.7).
+        if (_log[^1] is ZoneMoved { To: Zone.Battlefield, From: not (Zone.Battlefield or Zone.Stack) })
+            foreach (var delayed in State.DelayedTriggers.Where(x => x.Subject is { IsObject: true } about && about.Object == moved && x.Subjects is null && AboutThatObject(x)).ToList())
+                Emit(new DelayedTriggerRemoved(delayed.Id));
         foreach (var delayed in State.DelayedTriggers.Where(x => !x.Repeats && x.When is PhaseEvent).ToList())
         {
             var named = delayed.Subject is { IsObject: true } subject && subject.Object == moved;
