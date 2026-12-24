@@ -158,7 +158,10 @@ public static class ViewProjector
             return new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true, FaceDown: true, Types: ["Creature"],
                 Power: hidden?.Power ?? 2, Toughness: hidden?.Toughness ?? 2, BasePower: 2, BaseToughness: 2,
                 Tapped: obj.Tapped, Damage: obj.Damage, Attacking: obj.Attacking, Blocking: obj.BlockingAll.Select(x => x.Value).ToList(),
-                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null);
+                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null,
+                // (What effects gave it, and a cloaked one's ward: a face-down creature has no abilities of its own to give away.)
+                Keywords: hidden is null ? null : Order(hidden.Keywords),
+                Sick: obj.EnteredThisTurn && hidden?.HasKeyword("Haste") != true, PhasedOut: obj.PhasedOut);
         }
         var card = obj.Card;
         // A card shows its back face only on the battlefield or the stack. Elsewhere it's turned only for the moment it's

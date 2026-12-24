@@ -578,7 +578,8 @@ public static class Restraint
     /// down a creature with none of the opponent's left that isn't held already or warded past its mana. It keeps till there is
     /// one. Not while its player has something that watches enchantments or rooms.
     /// </summary>
-    public static bool ArrivesIdle(GameState state, PlayerId me, LegalAction action)
+    /// <param name="returns">Nor a card to return from its graveyard (Cadaver Lab went down on the second turn, no creature card there).</param>
+    public static bool ArrivesIdle(GameState state, PlayerId me, LegalAction action, bool returns = false)
     {
         var (id, face) = Arriving(state, action);
         if (face is null || face.IsCreature || face.IsInstant || face.IsSorcery || face.IsLand)
@@ -589,9 +590,14 @@ public static class Restraint
                 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } held
                     && !(held.Cant("Attack") && held.Cant("Block")) && !WardUnaffordable(state, me, TargetRef.Of(x.Id), id));
         var arrivals = Arrivals(face);
-        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true))
+        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true) || returns && ReturnsNothing(state, me, id, t))
             && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
     }
+
+    /// <summary>Whether all an arrival does is return a card from its player's graveyard, with none there it could be.</summary>
+    static bool ReturnsNothing(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
+        arrival.Effect is ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone.Zone: "Graveyard" } filter } }
+        && !state.Player(me).Graveyard.Any(x => state.Object(x) is { } card && Filters.Matches(state, filter, card, me, source));
 
     /// <summary>
     /// Whether the permanent cast, or the door unlocked, is there to remove something and does no more: an aura that holds down a
@@ -608,6 +614,16 @@ public static class Restraint
         return Arrivals(face) is { Count: > 0 } arrivals && arrivals.All(t => NodeWalker.Nodes(t.Effect).OfType<Effect>().All(e => e is Destroy or Exile or DealDamage or GainControl or Sequence)
             && NodeWalker.Nodes(t.Effect).OfType<ObjectSelector>().Any(s => s.Quantifier == Quantifier.Target && OnBattlefield(s.Filter)));
     }
+
+    /// <summary>
+    /// Whether the aura being cast takes all abilities and power from a creature that has none any more (a second Unable to Scream went
+    /// on the Osseous Sticktwister the first was on).
+    /// </summary>
+    public static bool NothingLeft(GameState state, ObjectId? aura, TargetRef target) =>
+        aura is { } casting && state.Object(casting) is { Card: { IsAura: true } card, Zone: not Zone.Battlefield } && target.Object is { } id && state.Object(id) is { Zone: Zone.Battlefield } held
+        && card.Abilities.OfType<StaticAbility>().Any(a => NodeWalker.Nodes(a.Effect) is var nodes && nodes.OfType<LoseAllAbilities>().Any() && nodes.OfType<Animate>().Any(x => x.BaseStats?.Power is Fixed { Value: 0 }))
+        && Characteristics.Of(state, held) is { IsCreature: true, Power: <= 0 } traits && traits.Abilities.Count == 0
+        && state.Battlefield.Any(x => x.AttachedTo == id && x.Card.Abilities.OfType<StaticAbility>().Any(a => NodeWalker.Nodes(a.Effect).OfType<LoseAllAbilities>().Any()));
 
     /// <summary>What the action puts on the battlefield, or the face of the room whose door it unlocks.</summary>
     internal static (ObjectId Id, CardDefinition Face) Arriving(GameState state, LegalAction action) =>

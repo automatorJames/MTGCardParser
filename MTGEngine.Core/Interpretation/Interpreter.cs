@@ -6684,6 +6684,11 @@ public static class Interpreter
             // "Reveal an artifact card you own from outside the game or choose one you own in exile" (Karn, the Great Creator).
             case ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" } outside }:
                 return Any(outside);
+            // "Return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" (Ghostly Dancers).
+            case ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "Graveyard" } buried }:
+                return Any(buried);
+            case UnlockDoors { OrLock: false } doors:
+                return Resolver.Objects(doors.Rooms, ctx).Select(ctx.State.Object).Any(x => x is { Zone: Zone.Battlefield } && Game.LockedDoor(x) is not null);
             case ChooseCards { From: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone.Zone: nameof(Zone.Exile) } exiled }:
                 return Resolver.Objects(exiled, ctx).Count > 0;
             case Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { Controller: null } filter } } sacrifice:
