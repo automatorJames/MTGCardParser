@@ -17,6 +17,7 @@ namespace MTGDuel.Server.Audit;
 /// With <c>against=search,people=1</c>, two bots at every choice of the whole game: where they part, a line with both plays and how often each won, played to the end
 /// <c>played</c> times (200) first by the players <c>bot</c> looks ahead with, then by the other's; with <c>step=BeginCombat</c> only at its choices in that step of its own turns.
 /// With <c>strong=40</c> also by the search bot on both sides, the other bot's play first (as in <c>unweighed</c>, with <c>strongbot</c> and <c>strongturns</c>); <c>at=113,240</c>: only at the choices of those numbers.
+/// With <c>plays=pass/cast Shock at Hill Giant</c>, at the choices of <c>at=</c>, these two plays, whatever a bot would do.
 /// With <c>all=1</c>, the whole game told as text, with what today's bot would do at each of its searched choices.
 /// <c>Duel:DecksFolder</c> is the repository's <c>decks</c>, which the bot guesses the opponent's deck from, not the player's own decks.
 /// Exits with 1 and says why when there was no choice to show, with 2 when it couldn't start.
@@ -95,7 +96,11 @@ public static class RethinkCommand
         }
 
         // Two bots at every choice of the game: where they part, both plays to the end on the same deals, by the players each looks ahead with.
-        if (args.FirstOrDefault(x => x.StartsWith("against=", StringComparison.Ordinal)) is { } rival)
+        // (plays=…: two plays named, whatever the bots would do.)
+        var named = options.GetValueOrDefault("plays")?.Split('/').Select(x => x.Trim()).ToList();
+        if (named is not null and not { Count: 2 })
+            return Failed(2, "plays=pass/cast Shock at Hill Giant: two plays, in the words the bot's plans have");
+        if ((args.FirstOrDefault(x => x.StartsWith("against=", StringComparison.Ordinal)) ?? (named is null ? null : "against=search")) is { } rival)
         {
             var other = Spec(rival[8..]);
             var (choices, playouts, strong) = (0, Number("played", 200), Number("strong", 0));
@@ -117,7 +122,8 @@ public static class RethinkCommand
                         }).ToList();
                         return asked.GroupBy(x => x.Taken).OrderByDescending(x => x.Count()).First().First();
                     }
-                    var (mine, theirs) = (Most(spec), Most(other));
+                    (string Taken, SearchAgent Agent) Named(string play, BotSpec of) => (play, (SearchAgent)Bots.BotFactory.Create(of, 7919, decks));
+                    var (mine, theirs) = named is null ? (Most(spec), Most(other)) : (Named(named[0], spec), Named(named[1], other));
                     if (mine.Taken is null || theirs.Taken is null)
                         return;
                     choices++;
