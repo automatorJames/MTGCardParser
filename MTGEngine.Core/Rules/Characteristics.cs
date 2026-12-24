@@ -188,9 +188,6 @@ public sealed record Characteristics(
         finally { _judgingCondition--; }
     }
 
-    /// <summary>Characteristics already worked out for a state: states are immutable, so an answer holds for as long as the state does.</summary>
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, System.Collections.Concurrent.ConcurrentDictionary<(GameObject, bool), Characteristics>> _cache = new();
-
     /// <summary>
     /// <paramref name="obj"/>'s characteristics with every static, whatever is being judged when it's asked: what the reducer keeps
     /// as a permanent leaves (GameState.LastKnownTraits), which must come out the same when the log is replayed outside the game.
@@ -226,7 +223,7 @@ public sealed record Characteristics(
         // Only the answers judged outside a condition are kept: inside one, the same question is asked with statics left out.
         if (_judgingCondition > 0 || Filters.Comparing > 0 || WhereItReallyIs)
             return Compute(state, obj, withStatics);
-        var known = _cache.GetOrCreateValue(state);
+        var known = state.Answers.Traits;
         if (known.TryGetValue((obj, withStatics), out var cached))
             return cached;
         var computed = Compute(state, obj, withStatics);
@@ -971,9 +968,6 @@ public sealed record Characteristics(
             _ => null,
         };
 
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, Selector Objects, GameObject Source)[]> _statics = new();
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, Selector Objects, GameObject Source)[]> _plainStatics = new();
-
     /// <summary>Set while it is judged which objects a plain static speaks of, where nothing of any static is read.</summary>
     [ThreadStatic] static bool _readingPlain;
 
@@ -983,7 +977,7 @@ public sealed record Characteristics(
     /// </summary>
     static IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> PlainStatics(GameState state)
     {
-        if (_plainStatics.TryGetValue(state, out var known))
+        if (state.Answers.PlainStatics is { } known)
             return known;
         List<(Effect Effect, Selector Objects, GameObject Source)> found = [];
         List<(Effect Effect, Selector Objects, GameObject Source)> losses = [];
@@ -1018,7 +1012,7 @@ public sealed record Characteristics(
             finally { _readingPlain = reading; }
         }
         var plain = found.ToArray();
-        _plainStatics.AddOrUpdate(state, plain);
+        state.Answers.PlainStatics = plain;
         return plain;
     }
 
@@ -1029,7 +1023,7 @@ public sealed record Characteristics(
     /// </summary>
     public static IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> StaticEffects(GameState state)
     {
-        if (_statics.TryGetValue(state, out var known))
+        if (state.Answers.Statics is { } known)
             return known;
         var found = FindStaticEffects(state).ToArray();
         // "Artifacts you control have 'equipped creature gets +1/+0'", "enchanted equipment has 'equipped creature has flying'".
@@ -1043,7 +1037,7 @@ public sealed record Characteristics(
         }
         if (Retyped(state, found) is { Count: > 0 } retyped)
             found = found.Where(x => !LostToLandType(state, x.Source, x.Effect, retyped)).ToArray();
-        _statics.AddOrUpdate(state, found);
+        state.Answers.Statics = found;
         return found;
     }
 
@@ -1475,7 +1469,7 @@ public sealed record Characteristics(
 
     public static IReadOnlyList<(Effect Effect, GameObject Source)> ActiveStatics(GameState state)
     {
-        if (_active.TryGetValue(state, out var known))
+        if (state.Answers.Active is { } known)
             return known;
         var found = FindActiveStatics(state).ToArray();
         // "Equipped creature has 'you can't lose the game …'", "creatures you control with flying have 'spells your opponents cast
@@ -1491,11 +1485,9 @@ public sealed record Characteristics(
         // "Reliquary Tower" under Blood Moon: a mountain, without its rules text.
         if (Retyped(state, found.Where(x => x.Source.Zone == Zone.Battlefield && ObjectsOf(x.Effect) is not null).Select(x => (x.Effect, ObjectsOf(x.Effect), x.Source)).ToList()) is { Count: > 0 } retyped)
             found = found.Where(x => !LostToLandType(state, x.Source, x.Effect, retyped)).ToArray();
-        _active.AddOrUpdate(state, found);
+        state.Answers.Active = found;
         return found;
     }
-
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, GameObject Source)[]> _active = new();
 
     /// <summary>The rules a static gives other permanents to state, one level deep, with each of those permanents as the source.</summary>
     static IEnumerable<(Effect Effect, GameObject Source)> GrantedRules(GameState state, IReadOnlyList<(Effect Effect, GameObject Source)> found)
