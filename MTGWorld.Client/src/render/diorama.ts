@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, blockHeight, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
-import type { Actor, Happening, Sim } from '../world/sim.ts'
+import { type Actor, type Happening, type Sim, TRIP } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
@@ -14,7 +14,7 @@ import { MOODS } from '../art/palette.ts'
 import { lit, Pixels, type RGB } from '../art/pixels.ts'
 import { plant, variantOf } from '../art/plants.ts'
 import { MoodBlend } from './mood.ts'
-import { Air, clear, color, pickGround, projectPoint, Water } from './three.ts'
+import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
@@ -80,7 +80,7 @@ export class Diorama {
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 90)
   private readonly composer: EffectComposer
   private readonly lens = new ShaderPass(Lens)
-  private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.86)
+  private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0)
   private readonly ground = new THREE.Group()
   private readonly people = new THREE.Group()
   private readonly folk = new Map<number, Stand>()
@@ -122,7 +122,7 @@ export class Diorama {
       plain: new THREE.MeshLambertMaterial({ vertexColors: true, map: skinTexture('plain') }),
       brick: new THREE.MeshLambertMaterial({ vertexColors: true, map: skinTexture('brick') }),
       roof: new THREE.MeshLambertMaterial({ vertexColors: true, map: skinTexture('roof') }),
-      glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+      glow: shining(new THREE.MeshBasicMaterial({ vertexColors: true })),
     }
     this.card = card()
     this.slash = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.arcs[0], transparent: true, depthWrite: false, side: THREE.DoubleSide }))
@@ -131,6 +131,7 @@ export class Diorama {
     this.scene.add(this.slash)
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
     this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.bloom.materialHighPassFilter.fragmentShader = BLOOM_FROM_LIGHTS
     this.composer.addPass(this.bloom)
     this.composer.addPass(this.lens)
     this.composer.addPass(new OutputPass())
@@ -299,12 +300,15 @@ export class Diorama {
     const view: View = Math.abs(sx) > Math.abs(sy) * 0.9 ? 'side' : sy > 0 ? 'front' : 'back'
     const left = view === 'side' && sx < 0
     const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
-    const key = `${a.look}/${a.region}/${view}/${left}/${step}`
+    // The best loot shines through whoever carries it.
+    const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
+    const key = `${a.look}/${a.region}/${view}/${left}/${step}/${shine}`
     let m = this.sprites.get(key)
     if (!m) {
       const p = paintCharacter(a.look, a.region, view, step), map = texture((left ? p.mirror() : p).canvas())
+      const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide })
       m = {
-        body: new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }),
+        body: shining(body, shine, true),
         ghost: new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0x9fb4ff, depthFunc: THREE.GreaterDepth, depthWrite: false }),
       }
       this.sprites.set(key, m)
@@ -355,6 +359,17 @@ export class Diorama {
     f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
     f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
+    if (o.traits?.behavior === 'flee') {
+      const run = Math.min(1, Math.hypot(o.vx, o.vy) / 3)
+      if (o.mood === 'flee') { f.body.position.y += Math.abs(Math.sin(o.stride * 4)) * 0.16 * run; f.body.rotation.z += Math.sin(o.stride * 4) * 0.1 * run }
+      // Looking back, it quakes in its boots.
+      if (o.mood === 'peek') f.body.position.x += Math.sin(this.clock * 75) * 0.035
+      if (o.mood === 'trip') {
+        const gone = TRIP - o.timer, down = Math.min(1, gone / 0.16) * Math.min(1, Math.max(0, o.timer) / 0.22)
+        f.body.rotation.z = (Math.cos(o.facing) < 0 ? 1 : -1) * down * 1.4 + (gone > 0.35 && o.timer > 0.25 ? Math.sin(this.clock * 26) * 0.05 : 0)
+        f.body.position.y += 0.12 * down
+      }
+    }
     if (f.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.visible = o.mood !== 'fallen' }
     f.blob.visible = o.z > 0.03
     f.blob.position.set(o.x, ground + 0.03, o.y)

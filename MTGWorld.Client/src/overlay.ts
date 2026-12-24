@@ -8,7 +8,7 @@ import type { Happening, Sim } from './world/sim.ts'
 
 interface Bit { x: number; y: number; up: number; vx: number; vy: number; vup: number; age: number; life: number; size: number; color: RGB }
 
-const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff')
+const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), LOOT_COLOR = ['', '#ffffff', '#bfe3ff', '#ffe066', '#ff9a4d'], STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff')
 
 export class Overlay {
   readonly canvas = document.createElement('canvas')
@@ -33,6 +33,8 @@ export class Overlay {
     for (const h of happenings) {
       switch (h.kind) {
         case 'jump': this.burst(h.x, h.y, 4, DUST, 1.2, 0.6); break
+        case 'dash': this.burst(h.x, h.y, 9, DUST, 2, 1); break
+        case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 7, DUST, 2.2, 0.8); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
@@ -65,11 +67,8 @@ export class Overlay {
       g.fillRect(Math.round(at.x - s / 2), Math.round(at.y - s / 2), s, s)
     }
 
-    const goal = sim.path[sim.path.length - 1]
-    if (goal) {
-      const at = view.project(goal.x, goal.y, 0.02), r = 9 + Math.sin(this.clock * 7) * 2
-      if (at) { g.strokeStyle = 'rgba(255,240,190,.9)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(at.x, at.y, r * 1.4, r * 0.8, 0, 0, 7); g.stroke() }
-    }
+    if (sim.isDashing && Math.random() < dt * 30) this.burst(me.x, me.y, 1, DUST, 0.6, 0.8, 6)
+    this.dashBar(sim, view)
 
     g.textAlign = 'center'
     for (const s of sim.area.sites) {
@@ -92,10 +91,13 @@ export class Overlay {
       else if (a.mood === 'chase') this.text(t.pace > 1 ? '!!' : '!', at.x, at.y - 9, 24, 1, '#ff5a3c')
       else if (a.mood === 'dazed') this.text('\u2026', at.x, at.y - 9, 20, 0.9)
       if (t.behavior === 'flee') {
-        for (let i = 0; i < 3; i++) {
+        g.globalAlpha = 1
+        if (a.mood === 'peek') this.sweat(at.x, at.y, view.project(a.x, a.y, a.z))
+        // The better the loot, the more it glitters.
+        for (let i = 0; i < 1 + t.loot; i++) {
           const n = Math.floor(this.clock * 2.5 + i / 3), p = (this.clock * 2.5 + i / 3) % 1
           const q = view.project(a.x + (hash2(n, i, 1) - 0.5) * 0.9, a.y, 0.2 + hash2(n, i, 2) * 1.2 + p * 0.3)
-          if (q) this.glint(q.x, q.y, Math.sin(p * Math.PI) * 6)
+          if (q) this.glint(q.x, q.y, Math.sin(p * Math.PI) * (4 + t.loot), LOOT_COLOR[t.loot])
         }
         continue
       }
@@ -110,11 +112,34 @@ export class Overlay {
     }
   }
 
-  private glint(x: number, y: number, r: number) {
+  private glint(x: number, y: number, r: number, color = '#fff3b0') {
     const { g } = this
-    g.fillStyle = '#fff3b0'
+    g.fillStyle = color
     g.fillRect(Math.round(x - r), Math.round(y - 1), Math.round(r * 2), 2)
     g.fillRect(Math.round(x - 1), Math.round(y - r), 2, Math.round(r * 2))
+  }
+
+  /** Drops of worry flying off a head. */
+  private sweat(x: number, y: number, feet: { x: number; y: number } | null) {
+    const { g } = this, tall = feet ? feet.y - y : 60
+    g.fillStyle = '#a9e4ff'
+    for (let i = 0; i < 4; i++) {
+      const p = (this.clock * 3 + i * 0.25) % 1, side = i % 2 ? 1 : -1
+      g.fillRect(Math.round(x + side * tall * (0.22 + p * 0.22)), Math.round(y + tall * (0.3 - p * 0.18 + (i > 1 ? 0.1 : 0))), 4, 6)
+    }
+  }
+
+  /** What is left of a dash, under the player's feet; nothing at all once there is a whole one again. */
+  private dashBar(sim: Sim, view: Diorama) {
+    const full = sim.dashCharge, p = sim.player
+    if (full >= 1 && !sim.isDashing) return
+    const at = view.project(p.x, p.y, 0)
+    if (!at) return
+    const { g } = this, w = 54, x = Math.round(at.x - w / 2), y = Math.round(at.y + 10)
+    g.fillStyle = 'rgba(20,12,28,.85)'
+    g.fillRect(x - 2, y - 2, w + 4, 9)
+    g.fillStyle = sim.isDashing ? '#ffd98a' : '#6fb7e8'
+    g.fillRect(x, y, Math.round(w * full), 5)
   }
 
   private stars(x: number, y: number, size: number) {

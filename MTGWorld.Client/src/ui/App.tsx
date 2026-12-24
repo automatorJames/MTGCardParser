@@ -1,16 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLOR_ACCENT } from '../art/palette.ts'
 import { Game, type Hud } from '../game.ts'
-import type { Encounter } from '../world/sim.ts'
 
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
-const MEETING: Record<Encounter['how'], { text: string; leave: string }> = {
-  caught: { text: 'It has run you down. A duel would begin here.', leave: 'Slip away' },
-  ambush: { text: 'It was lying in wait! A duel would begin here.', leave: 'Slip away' },
-  challenge: { text: 'It stands its ground and waits for your challenge. A duel would begin here.', leave: 'Not yet' },
-  loot: { text: 'Caught! Win the duel that would begin here, and what it carries is yours.', leave: 'Let it go' },
-}
-
 const params = new URLSearchParams(location.search)
 const seed = Number(params.get('seed')) || 7
 const saved = Number(params.get('color') ?? localStorage.getItem('overworld.color') ?? 4)
@@ -32,10 +24,10 @@ export function App() {
       </div>
       <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
       <dl className="keys">
-        <dt>Walk</dt><dd>WASD, arrows or left stick; click to go somewhere, hold to steer</dd>
-        <dt>Jump</dt><dd>Space (gamepad A), over logs, walls and gaps</dd>
-        <dt>Strike</dt><dd>F or right-click (gamepad X), to knock mobs back</dd>
-        <dt>Enter, challenge</dt><dd>E (gamepad Y)</dd>
+        <dt>Move</dt><dd>You follow the cursor; no need to hold anything</dd>
+        <dt>Left button</dt><dd>Strike, or enter and challenge what you stand before</dd>
+        <dt>Right button</dt><dd>Jump over logs, walls and gaps</dd>
+        <dt>Middle button</dt><dd>Dash: a little faster for a moment, then it has to refill</dd>
         <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
       </dl>
     </main>
@@ -75,9 +67,9 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
     return () => clearTimeout(t)
   }, [said])
 
-  const met = hud?.encounter, foe = met?.foe
+  const foe = hud?.encounter?.foe
   return (
-    <div className="play">
+    <div className="play" onContextMenu={e => e.preventDefault()}>
       <div ref={host} className="host" />
       {hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}
       <nav className="bar">
@@ -87,18 +79,17 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       <canvas ref={map} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
       {help && (
         <div className="help">
-          <b>WASD</b> or <b>click</b> walk · <b>Space</b> jump · <b>F</b> or <b>right-click</b> strike · <b>E</b> enter · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+          Move the <b>cursor</b> to walk · <b>Left</b> strike or enter · <b>Right</b> jump · <b>Middle</b> dash · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
-      {hud?.prompt && !foe && <button className="prompt" onClick={e => { e.currentTarget.blur(); game.current?.sim.enter() }}><kbd>E</kbd>{hud.prompt}</button>}
+      {hud?.prompt && !foe && <div className="prompt"><kbd>Left-click</kbd>{hud.prompt}</div>}
       {said && <div className="said" key={said.n}>{said.text}</div>}
-      {met && foe?.traits && (
-        <div className="meet" role="dialog" aria-label="Encounter">
+      {foe?.traits && (
+        <div className="meet" role="status">
           <h2>{foe.name}</h2>
           <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
           <p className="life">{foe.traits.life} life</p>
-          <p>{MEETING[met.how].text}</p>
-          <button onClick={() => game.current?.sim.dismiss()}><kbd>E</kbd>{MEETING[met.how].leave}</button>
+          <p>Caught you, tee hee</p>
         </div>
       )}
     </div>

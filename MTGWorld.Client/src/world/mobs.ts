@@ -8,7 +8,7 @@ import { pick, type Rng } from './rng.ts'
  * roam: wanders, and gives chase to whoever comes near.
  * guard: stands at its post and never leaves it; it fights when challenged.
  * ambush: lies hidden until someone is close, then is too fast to get away from.
- * flee: carries something worth having, and runs from the player.
+ * flee: carries something worth having, and runs from the player; but it is nervous, and looks back, and trips.
  */
 export type Behavior = 'roam' | 'guard' | 'ambush' | 'flee'
 
@@ -28,6 +28,8 @@ export interface Traits {
   sight: number
   /** How many seconds it can run flat out before it tires. */
   wind: number
+  /** How good a thing it carries, as a place in LOOT; 0 is nothing. */
+  loot: number
   /** Whether it can leap what the player has to jump over. */
   jumps: boolean
 }
@@ -40,6 +42,21 @@ interface Kind {
   life: [number, number]
   poise: number
   jumps?: boolean
+}
+
+/** What a courier may carry, from the commonest to the rarest. The better it is, the faster they run and the surer their feet. */
+export const LOOT = [
+  { name: '', courier: '', odds: 0, pace: 0, trips: 0 },
+  { name: 'common', courier: 'Scurrying Courier', odds: 0.45, pace: 1.03, trips: 0.4 },
+  { name: 'uncommon', courier: 'Nimble Courier', odds: 0.3, pace: 1.06, trips: 0.33 },
+  { name: 'rare', courier: 'Gilded Courier', odds: 0.18, pace: 1.1, trips: 0.27 },
+  { name: 'mythic', courier: 'Fabled Courier', odds: 0.07, pace: 1.15, trips: 0.2 },
+] as const
+
+function rollLoot(r: Rng): number {
+  let t = r()
+  for (let i = 1; i < LOOT.length; i++) if ((t -= LOOT[i].odds) < 0) return i
+  return 1
 }
 
 /** Who roams each land. White, blue, black, red, green. */
@@ -89,9 +106,9 @@ export type Rolled = Traits & { look: Look; name: string }
 const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 
 /** Makes one mob of a behaviour, at home in a land, about as hard as asked. */
-export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng): Rolled {
+export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
-    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 6 + r() * 4, jumps: false, ...t, size: sizeOf(t.life) })
+    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 6 + r() * 4, loot: 0, jumps: false, ...t, size: sizeOf(t.life) })
   switch (behavior) {
     case 'roam': {
       const k = pick(r, ROAMERS[region])
@@ -102,7 +119,10 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
     }
     case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
     case 'ambush': return mob({ ...AMBUSHERS[region], life: Math.round(between(r, [12, 24])), pace: between(r, [2.1, 2.5]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
-    case 'flee': return mob({ look: 'courier', name: 'Gilded Courier', life: Math.round(between(r, [8, 12])), pace: between(r, [0.98, 1.08]), poise: 0, sight: 7, wind: between(r, [4, 6]) })
+    case 'flee': {
+      const carries = loot || rollLoot(r), l = LOOT[carries]
+      return mob({ look: 'courier', name: l.courier, life: Math.round(between(r, [8, 12])), pace: l.pace + between(r, [-0.01, 0.01]), poise: 0, sight: 7, wind: between(r, [11, 15]), loot: carries })
+    }
   }
 }
 

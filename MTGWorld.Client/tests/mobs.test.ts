@@ -78,16 +78,70 @@ test('an ambusher lies hidden, then catches a player who runs at once', () => {
   }
 })
 
-test('a courier runs away, and can be run down once it tires', () => {
-  let caught = 0
-  for (let i = 0; i < 10; i++) {
-    const sim = field(), a = sim.spawn('flee', sim.player.x + 5, sim.player.y + i / 3, 1), from = gap(sim, a)
-    const chase = () => { const d = gap(sim, a); return { x: (a.x - sim.player.x) / d, y: (a.y - sim.player.y) / d } }
-    until(sim, () => false, 1.5)
-    assert.ok(gap(sim, a) > from + 1, 'it did not run')
+test('a courier outruns a walk, the more so the better its loot, but its nerves let it be caught', () => {
+  const r = rng(3), pace = [1, 2, 3, 4].map(loot => rollMob('flee', 0, 1, r, loot).pace)
+  assert.ok(pace[0] > 1 && pace[3] < 1.2 && pace.every((p, i) => i === 0 || p > pace[i - 1]), pace.join())
+  let caught = 0, peeks = 0, trips = 0
+  for (let i = 0; i < 30; i++) {
+    const sim = field(), a = sim.spawn('flee', sim.player.x + 5, sim.player.y + i / 9, 1), from = gap(sim, a)
+    for (let n = 0; n < i * 7; n++) sim['random']()
+    let was = ''
+    const chase = () => {
+      if (a.mood !== was && a.mood === 'peek') peeks++
+      if (a.mood !== was && a.mood === 'trip') trips++
+      was = a.mood
+      const d = gap(sim, a)
+      return { x: (a.x - sim.player.x) / d, y: (a.y - sim.player.y) / d }
+    }
+    until(sim, () => false, 1.2)
+    assert.ok(gap(sim, a) > from + 0.7, 'it did not run')
     if (until(sim, () => !!sim.encounter, 25, chase) < 25) { caught++; assert.equal(sim.encounter?.how, 'loot') }
   }
-  assert.ok(caught >= 5, `caught ${caught} of 10`)
+  assert.ok(caught >= 12, `caught ${caught} of 30`)
+  assert.ok(peeks >= 15 && trips >= 10, `${peeks} peeks and ${trips} trips`)
+})
+
+test('a dash is a little faster, does not last, and must be waited for', () => {
+  const far = (dash: boolean) => { const sim = field(), x = sim.player.x; if (dash) sim.dash(); until(sim, () => false, 1.4, () => ({ x: 1, y: 0 })); return sim.player.x - x }
+  const gain = far(true) / far(false)
+  assert.ok(gain > 1.15 && gain < 1.35, `gain ${gain}`)
+  const sim = field()
+  assert.equal(sim.dashCharge, 1)
+  sim.dash()
+  until(sim, () => false, 1.6)
+  assert.ok(!sim.isDashing && sim.dashCharge < 0.1)
+  sim.dash()
+  assert.ok(!sim.isDashing, 'dashed again at once')
+  const wait = until(sim, () => sim.dashCharge === 1, 10)
+  assert.ok(wait > 5 && wait < 7, `refilled in ${wait}`)
+  sim.dash()
+  assert.ok(sim.isDashing)
+})
+
+test('a meeting is over by itself in half a second', () => {
+  const sim = field(), a = sim.spawn('guard', sim.player.x + 1, sim.player.y, 5)
+  sim.step(DT, { x: 0, y: 0 })
+  sim.act()
+  assert.equal(sim.encounter?.foe, a)
+  const took = until(sim, () => !sim.encounter, 2)
+  assert.ok(Math.abs(took - 0.5) < 0.04, `${took}`)
+})
+
+test('the one button strikes a mob in reach before it enters or challenges anything', () => {
+  const sim = field(), g = sim.spawn('guard', sim.player.x + 1, sim.player.y, 5)
+  const a = sim.spawn('roam', sim.player.x - 1, sim.player.y, 1)
+  a.traits!.poise = 0
+  sim.step(DT, { x: 0, y: 0 })
+  sim.act(Math.PI)
+  assert.ok(!sim.encounter && a.stun > 0)
+  sim.act()
+  assert.equal(sim.encounter?.foe, g)
+})
+
+test('someone following the cursor goes round a tree rather than stopping at it', () => {
+  const sim = field(), k = 80 * sim.world.w + 83
+  sim.world.blocked[k] = 1
+  assert.ok(until(sim, () => sim.player.x > 86, 3, () => ({ x: 1, y: 0 })) < 3, `stuck at ${sim.player.x}`)
 })
 
 test('a blow throws back and stuns, buys a little time, and destroys nothing', () => {

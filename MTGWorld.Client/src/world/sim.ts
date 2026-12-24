@@ -1,7 +1,6 @@
 import { type Area, Black, Ground, Hurdle, REGIONS, type Site, tileAt } from './area.ts'
-import { type Behavior, rollMob, runningPace, type Traits } from './mobs.ts'
+import { type Behavior, LOOT, rollMob, runningPace, type Traits } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
-import { findPath, type Point } from './path.ts'
 import { rng } from './rng.ts'
 import { makeTown } from './town.ts'
 
@@ -9,8 +8,8 @@ import { makeTown } from './town.ts'
 
 export type Look = 'knight' | 'cleric' | 'merfolk' | 'wizard' | 'skeleton' | 'zombie' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'courier' | 'villager' | 'hero'
 
-/** idle: about its own business. dazed: left behind after a meeting. fallen: down a hole, about to be set back. */
-export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'dazed' | 'hidden' | 'fallen'
+/** idle: about its own business. dazed: left behind after a meeting. fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. */
+export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'dazed' | 'hidden' | 'fallen' | 'peek' | 'trip'
 
 export interface Actor {
   id: number
@@ -51,10 +50,12 @@ export interface Actor {
   safeY: number
 }
 
-export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot' }
+/** A meeting, where a duel will begin one day. For now it is over in a moment, by itself. */
+export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot'; left: number }
+const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle'; x: number; y: number; region: number; actor: Actor }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'dash' | 'trip'; x: number; y: number; region: number; actor: Actor }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
@@ -64,6 +65,10 @@ const CLEARS = 0.2
 export const LEDGE = 0.4
 const REACH = 1.15
 const SWING_EVERY = 0.42
+/** A dash is a little faster than a walk, for a moment, and then has to be waited for. */
+const DASH = 1.25, DASH_TIME = 1.5, DASH_REST = 6
+/** How long a courier takes over a fall, of which the last part is getting up. */
+export const TRIP = 1.15
 
 export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
@@ -79,7 +84,6 @@ export class Sim {
   readonly player: Actor
   readonly color: number
   actors: Actor[] = []
-  path: Point[] = []
   /** The site, and the guard, the player stands before, if any. */
   near: Site | null = null
   guard: Actor | null = null
@@ -91,13 +95,15 @@ export class Sim {
   time = 0
   /** Changes whenever the player steps into another area, so a renderer knows to load it. */
   version = 0
+  /** Seconds left of a dash, and until the next can begin. */
+  private dashing = 0
+  private dashRest = 0
   /** Seconds since the player last swung. */
   sinceSwing = 9
   private mobs: Actor[] = []
   private town: Site | null = null
   private grace = 2
   private freeze = 0
-  private goingTo: Site | null = null
   private reached: Uint8Array = new Uint8Array(0)
   private nextId = 0
   private readonly random = rng(99)
@@ -190,19 +196,6 @@ export class Sim {
     return this.area.kind === 'town' ? this.area.name : `${REGIONS[this.regionHere]} lands`
   }
 
-  /** Sends the player walking to a point; to a place's entrance if the point is on that place. */
-  walkTo(x: number, y: number) {
-    const p = this.player
-    const site = this.area.sites.find(s => {
-      const reach = s.kind === 'keep' ? 1.9 : s.kind === 'door' ? 1.1 : 1.3
-      return Math.hypot(s.x - x, s.y - y) < reach
-    })
-    this.goingTo = site ?? null
-    this.path = site ? findPath(this.area, p.x, p.y, site.ex, site.ey) : findPath(this.area, p.x, p.y, x, y)
-  }
-
-  stop() { this.path = []; this.goingTo = null }
-
   jump() {
     const p = this.player
     if (this.encounter || p.mood === 'fallen' || !this.grounded(p)) return
@@ -235,6 +228,25 @@ export class Sim {
     }
   }
 
+  /** Runs a little faster for a moment, if the last dash has been rested off. */
+  dash() {
+    if (this.encounter || this.player.mood === 'fallen' || this.dashing > 0 || this.dashRest > 0) return
+    this.dashing = DASH_TIME
+    this.happen('dash', this.player)
+  }
+
+  /** How much of a dash is in hand, 0 to 1: it runs down while dashing, and fills again after. */
+  get dashCharge(): number { return this.dashing > 0 ? this.dashing / DASH_TIME : 1 - this.dashRest / DASH_REST }
+  get isDashing(): boolean { return this.dashing > 0 }
+
+  /** The one button for doing things: it strikes at a mob within reach, or else enters or challenges what is near, or else strikes. */
+  act(toward?: number) {
+    const p = this.player
+    const threatened = this.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < REACH + a.size * 0.3)
+    if (!threatened && (this.guard || this.near)) this.enter()
+    else this.swing(toward)
+  }
+
   /** Challenges the guard, or enters the site, that the player stands before. */
   enter() {
     const s = this.near
@@ -246,8 +258,8 @@ export class Sim {
   }
 
   private meet(foe: Actor, how: Encounter['how']) {
-    this.stop()
-    this.encounter = { foe, how }
+    this.player.vx = this.player.vy = 0
+    this.encounter = { foe, how, left: MEETING }
   }
 
   private enterTown(site: Site) {
@@ -278,7 +290,8 @@ export class Sim {
     p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
     p.facing = area.kind === 'town' ? -Math.PI / 2 : Math.PI / 2
     this.near = this.guard = null
-    this.stop()
+    // A moment to see where one has come out, as the cursor is still wherever it was.
+    this.freeze = 0.3
     this.version++
   }
 
@@ -296,6 +309,10 @@ export class Sim {
   }
 
   private relocate(a: Actor) {
+    const t = rollMob('flee', a.region, a.traits!.strength, this.random)
+    a.traits = t
+    a.name = t.name
+    a.size = t.size
     const { w, h, blocked, hurdle } = this.world
     for (let i = 0; i < 4000; i++) {
       const x = Math.floor(this.random() * w), y = Math.floor(this.random() * h), k = y * w + x
@@ -314,11 +331,16 @@ export class Sim {
   }
 
   step(dt: number, steer: Steer) {
-    if (this.encounter) return
+    if (this.encounter) {
+      if ((this.encounter.left -= dt) <= 0) this.dismiss()
+      return
+    }
     if (this.freeze > 0) { this.freeze -= dt; return }
     this.time += dt
     this.grace -= dt
     this.sinceSwing += dt
+    if (this.dashing > 0) { if ((this.dashing -= dt) <= 0) { this.dashing = 0; this.dashRest = DASH_REST } }
+    else this.dashRest = Math.max(0, this.dashRest - dt)
     this.stepPlayer(dt, steer)
     for (const a of this.actors) {
       this.stepActor(a, dt)
@@ -338,20 +360,18 @@ export class Sim {
     let { x, y } = steer
     const push = Math.hypot(x, y)
     if (push > 1) { x /= push; y /= push }
-    if (push > 0.05) this.stop()
-    else if (this.path.length) {
-      const t = this.path[0], dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy)
-      if (d < (this.path.length > 1 ? 0.25 : 0.08)) this.path.shift()
-      else {
-        const s = this.path.length === 1 && this.grounded(p) ? Math.min(1, d * 3 + 0.2) : 1
-        x = (dx / d) * s
-        y = (dy / d) * s
-        // Sent somewhere by a click, the player sees to the jumping.
-        if (this.hurdleAhead(p, dx / d, dy / d)) this.jump()
+    // Following a cursor, one walks into things: where the straight way is shut and one a little to the side isn't, take that.
+    if (push > 0.05 && this.grounded(p)) {
+      const want = Math.atan2(y, x), hard = Math.min(1, push)
+      for (const off of [0, 0.45, 0.9]) {
+        const side = [p.side, -p.side].find(s => this.open(p, want + off * s, 0.42, true) && this.open(p, want + off * s, 0.75, true))
+        if (side === undefined) continue
+        if (off) { p.side = side; x = Math.cos(want + off * side) * hard; y = Math.sin(want + off * side) * hard }
+        break
       }
     }
     // In the air it is the leap that carries, whatever lies below.
-    const pace = WALK * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
+    const pace = WALK * (this.dashing > 0 ? DASH : 1) * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
     this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 14 : 6)
     for (const a of this.actors) {
       if (a.traits?.behavior !== 'guard') continue
@@ -376,7 +396,7 @@ export class Sim {
     }
     if (a.stun > 0) { a.stun -= dt; this.drive(a, 0, 0, dt, 8); if (t.behavior === 'flee') this.touch(a, toPlayer); return }
     const wary = this.grace <= 0 && p.mood !== 'fallen'
-    if (a.mood !== 'chase' && a.mood !== 'flee') a.running = Math.max(0, a.running - dt * 1.5)
+    if (!['chase', 'flee', 'peek', 'trip'].includes(a.mood)) a.running = Math.max(0, a.running - dt * 1.5)
 
     switch (a.mood) {
       case 'hidden':
@@ -397,7 +417,7 @@ export class Sim {
         // A short pause of surprise gives the player a moment to see it coming.
         a.facing = Math.atan2(p.y - a.y, p.x - a.x)
         this.drive(a, 0, 0, dt, 10)
-        if (a.timer < 0) a.mood = t.behavior === 'flee' ? 'flee' : 'chase'
+        if (a.timer < 0) { a.mood = t.behavior === 'flee' ? 'flee' : 'chase'; a.timer = 1.2 + this.random() * 1.2 }
         return
       case 'chase': {
         const lost = t.behavior === 'ambush' ? 14 : 9
@@ -410,10 +430,28 @@ export class Sim {
         if (this.touch(a, toPlayer)) return
         // Once it has got away it settles wherever it got to.
         if (toPlayer > 13) { a.mood = 'idle'; a.hx = a.x; a.hy = a.y; a.timer = 1; return }
+        if (a.timer < 0) {
+          a.timer = 1.7 + this.random() * 1.7
+          if (this.random() < LOOT[t.loot].trips) { a.mood = 'trip'; a.timer = TRIP; this.happen('trip', a); return }
+          // It dares to look back only with some ground between them.
+          if (toPlayer > 3.2) { a.mood = 'peek'; a.timer = 0.35 + this.random() * 0.3; return }
+        }
         const [x, y] = this.wayOut(a, p)
         this.run(a, x, y, dt)
         return
       }
+      case 'peek':
+        if (this.touch(a, toPlayer)) return
+        this.drive(a, 0, 0, dt, 14)
+        a.facing = Math.atan2(p.y - a.y, p.x - a.x)
+        if (a.timer < 0 || toPlayer < 2.4) { a.mood = 'flee'; a.timer = 1.7 + this.random() * 1.7 }
+        return
+      case 'trip':
+        // It slides on its face, lies there, and scrambles up.
+        if (this.touch(a, toPlayer)) return
+        this.drive(a, 0, 0, dt, 4)
+        if (a.timer < 0) { a.mood = 'flee'; a.timer = 2 + this.random() * 1.5 }
+        return
       case 'home': {
         const far = Math.hypot(a.hx - a.x, a.hy - a.y)
         if (far < 0.6) {
@@ -475,11 +513,11 @@ export class Sim {
     this.drive(a, x * pace, y * pace, dt, 9)
   }
 
-  private open(a: Actor, angle: number, far: number): boolean {
+  private open(a: Actor, angle: number, far: number, leaps = !!a.traits?.jumps): boolean {
     const x = a.x + Math.cos(angle) * far, y = a.y + Math.sin(angle) * far
     if (x < 1 || y < 1 || x > this.area.w - 1 || y > this.area.h - 1) return false
     const k = tileAt(this.area, x, y)
-    return !this.area.blocked[k] && (!this.area.hurdle[k] || !!a.traits?.jumps)
+    return !this.area.blocked[k] && (!this.area.hurdle[k] || leaps)
   }
 
   /** The best direction to flee in: away, but not into a corner, and not doubling back without need. */
@@ -579,7 +617,6 @@ export class Sim {
 
   private stopFor(a: Actor) {
     a.vx = a.vy = a.kx = a.ky = 0
-    if (a === this.player) this.stop()
   }
 
   /** Down a hole: a moment out of sight, then back on the ground one jumped from, no worse for it. */
@@ -596,7 +633,7 @@ export class Sim {
     if (a === this.player) this.grace = Math.max(this.grace, 0.8)
   }
 
-  /** What is within reach, and walking in where the player was sent there or crosses the way out. */
+  /** What is within reach, and walking out of a town across its edge. */
   private look() {
     const p = this.player
     let near: Site | null = null, best = Infinity
@@ -607,9 +644,6 @@ export class Sim {
     }
     this.near = near
     this.guard = this.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + a.size * 0.3) ?? null
-    if (!near) return
-    const arrived = this.goingTo === near && this.path.length === 0
-    if (near.kind === 'exit' && p.y > this.area.h - 1) this.enter()
-    else if (arrived) { this.goingTo = null; this.enter() }
+    if (near?.kind === 'exit' && p.y > this.area.h - 1) this.enter()
   }
 }

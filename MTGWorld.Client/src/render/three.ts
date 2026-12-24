@@ -9,6 +9,28 @@ import type { MoodBlend } from './mood.ts'
 
 export const color = (c: RGB) => new THREE.Color().setRGB(Math.min(1, c[0] / 255), Math.min(1, c[1] / 255), Math.min(1, c[2] / 255), THREE.SRGBColorSpace)
 
+/**
+ * Marks a solid material as a light. A solid thing has no use for its alpha, so there it says how much the bloom should
+ * leave it alone: 1 for everything ordinary, however brightly lit, and less for what shines of itself.
+ */
+export function shining<T extends THREE.Material>(m: T, amount = 1, person = false): T {
+  m.onBeforeCompile = s => {
+    // A person is lit the same way up whether standing, reeling or flat on their face.
+    if (person) s.vertexShader = s.vertexShader.replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = (viewMatrix * vec4(0.0, 0.86, 0.5, 0.0)).xyz;')
+    if (amount) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${(1 - amount).toFixed(2)};`)
+  }
+  m.customProgramCacheKey = () => `shining${amount}${person}`
+  return m
+}
+
+/** Takes what the bloom spreads from those marks alone, and not from whatever happens to be bright. */
+export const BLOOM_FROM_LIGHTS = `
+  uniform sampler2D tDiffuse; varying vec2 vUv;
+  void main() {
+    vec4 c = clamp(texture2D(tDiffuse, vUv), 0.0, 65504.0);
+    gl_FragColor = vec4(c.rgb * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
+  }`
+
 export class Water {
   readonly mesh: THREE.Mesh
   private readonly time = { value: 0 }
