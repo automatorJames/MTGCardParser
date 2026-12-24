@@ -813,6 +813,9 @@ public static class Resolver
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)
             return filter.Kinds.Any(x => x.Value == nameof(ObjectKind.Permanent) || x is { Vocabulary: "CardType", Value: "Artifact" or "Creature" or "Enchantment" or "Land" or "Planeswalker" }) ? state.InZone(Zone.Stack).Concat(state.Battlefield) : state.InZone(Zone.Stack);
         // "Any number of other spells and/or abilities": the spells among them (the abilities are Resolver.Abilities).
+        // "Choose a source you control" (Desperate Gambit): a permanent or a spell (609.7a).
+        if (filter?.Kinds is { Count: > 0 } sources && sources.All(x => x is { Value: "Source", Vocabulary: "SourceNoun" }))
+            return state.Battlefield.Concat(state.InZone(Zone.Stack));
         if (filter?.Kinds is { Count: > 0 } onStack && onStack.All(x => x.Vocabulary == "StackAbilityKind"))
             return state.InZone(Zone.Stack);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Card)) == true)
