@@ -6289,7 +6289,9 @@ public static class Interpreter
                     && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
                     game.Take(new PlayLand(landId), player);
         // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
-        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
+        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure,
+            // Its other face where that is what may be played: "you may cast instant and sorcery spells" an adventurer's adventure is, a room's halves aren't.
+            otherFace: other => from.Plays.All(p => p.What is not ObjectSelector) ? !(other.Card.Back.IsLand && from.Plays.All(p => p.Verb == "Cast")) : game.FacesPlayable(from, other, player, ctx.Source ?? other.Id) is { FrontOnly: false });
         return ctx;
             }
 

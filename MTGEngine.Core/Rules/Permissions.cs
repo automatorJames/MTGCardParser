@@ -15,6 +15,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
     /// <summary>Whether the once-a-turn use is the lands' own ("play a land and cast a spell": one of each).</summary>
     public bool OnceForLands { get; init; }
 
+    /// <summary>Whether what it permits is only the front of a card with another face to cast: "you may cast creature spells …" of an adventurer.</summary>
+    public bool FrontOnly { get; init; }
+
     /// <summary>"For each nonland card type, you may cast a spell of that type from among the exiled cards" (Aminatou's Augury): one for each type (Game.TypesLeft).</summary>
     public bool PerCardType { get; init; }
 
@@ -90,8 +93,13 @@ public sealed partial class Game
         }
     }
 
-    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false, bool oneOf = false)
+    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false, bool oneOf = false, Func<GameObject, bool> otherFace = null)
     {
+        // Whether the card's other face may be played too: not a land where the words are "cast", nor for a cost reckoned from the front
+        // (its suspend cost, its own less {2}).
+        bool FrontOnly(GameObject obj) =>
+            !asAdventure && obj.Card is { BackCastableFromHand: true, Back: { } other }
+            && (play.CastOnly == true && other.IsLand || otherFace?.Invoke(obj) == false || (SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj)) is not null);
         // "Copy that card. You may cast the copy": a copy of a card is cast now, as the effect resolves, or not at all (rule 707.12).
         if (cards.Any(id => State.Object(id) is { } made && IsCardCopy(made)))
         {
@@ -209,7 +217,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true }));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, FrontOnly = FrontOnly(obj) }));
     }
 
     /// <summary>
@@ -241,9 +249,12 @@ public sealed partial class Game
         Emit(new ZoneReplacementCreated(new ZoneReplacement("IsPutIntoAGraveyard", [(cast.Id, cast.ZoneChangeCount)], rider.To, null, Position: rider.Position)));
     }
 
+    /// <summary>Whether a cast is of the card's other face, as a permission to cast it lets be cast (BackUnderPermission; aftermath is its own).</summary>
+    static bool OtherFaceOf(CastSpell cast, GameObject obj) => cast.Alternative == BackFaceCast && obj.Card.BackCastableFromHand;
+
     /// <summary>The rider of the permission <paramref name="cast"/> is made under, if any: one for that card, free when the cast is.</summary>
     SpellRider RiderOf(CastSpell cast, PlayerId player) =>
-        cast.Alternative != -1 || State.Object(cast.Card) is not { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) }
+        State.Object(cast.Card) is not { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } played || cast.Alternative != -1 && !OtherFaceOf(cast, played)
             ? null
             : Permitted(player).Concat(StaticPermitted(player)).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission.Rider).FirstOrDefault(x => x is not null);
 
@@ -466,7 +477,7 @@ public sealed partial class Game
         // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast …": the permanent whose alternative it is.
         if (cast.Alternative >= 1000)
             return GrantedAlternativesWithHolders(obj, player).FirstOrDefault(x => x.Index == cast.Alternative) is { Once: true, Holder: { } holder } ? holder.Id : null;
-        if (cast.Alternative != -1)
+        if (cast.Alternative != -1 && !OtherFaceOf(cast, obj))
             return null;
         if (obj.Zone == Zone.Hand)
             return cast.Free && !FreeCastGranted(obj, player) && FreeFromHand(obj, player) is { } source && Characteristics.StaticEffects(State).Any(x => x.Source.Id == source.Id && x.Effect is MayPlayFrom offer && FreeOffer(offer) && OnceEachTurn(source, offer))
@@ -601,19 +612,60 @@ public sealed partial class Game
             || (clean.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, clean, card, player, source);
     }
 
+    /// <summary>
+    /// Which faces of a card a standing permission lets be played, each judged as it would be: a room's halves, a creature and its adventure,
+    /// a modal card's land. Null when none is; a card with one face to cast is its front.
+    /// </summary>
+    internal (bool FrontOnly, bool BackOnly)? FacesPlayable(MayPlayFrom permission, GameObject card, PlayerId player, ObjectId source)
+    {
+        var front = permission.Plays.Any(x => PlayableBy(x, card, player, source));
+        var back = card is { Card: { BackCastableFromHand: true, Back: not null }, Transformed: false } && permission.Plays.Any(x => PlayableBy(x, AsBackFace(card), player, source));
+        return front || back ? (!back, !front) : null;
+    }
+
+    /// <summary>
+    /// The other face of a card played by permission from where it is ("exile the top card of your library. You may play that card"
+    /// with a room, an adventurer or a modal card): offered under the same terms as its front.
+    /// </summary>
+    IEnumerable<LegalAction> BackUnderPermission(PlayPermission permission, GameObject obj, PlayerId player, bool sorcerySpeed)
+    {
+        if (permission.FrontOnly || obj is not { Card: { BackCastableFromHand: true, Back: { } back }, Transformed: false })
+            yield break;
+        var asBack = AsBackFace(obj);
+        if (Forbidden(player, asBack))
+            yield break;
+        // ("A spell of each permanent type", "of each nonland card type": the face's own types, those not used as yet.)
+        if (permission.PerCardType && permission.Source is { } perType && TypesLeft(State, perType, player, asBack).Count == 0
+            || permission.PerPermanentTypeOf is { } eachType && !back.IsLand && TypesLeft(State, eachType, player, asBack, permanents: true).Count == 0)
+            yield break;
+        if (back.IsLand)
+        {
+            if (sorcerySpeed && State.Player(player).LandsPlayedThisTurn < LandPlays(player))
+                yield return new PlayLand(obj.Id, Back: true);
+            yield break;
+        }
+        if (!(sorcerySpeed || back.IsInstant || back.Keywords.Contains("Flash") || AsThoughFlash(player, asBack))
+            || !TargetsAvailable(SpellSlots(back), player, obj.Id) || !ModesAvailable(back, player, obj.Id)
+            || !CanAffordToCast(asBack, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
+            yield break;
+        var x = !permission.Free && !permission.ForLife && permission.Cost is null && back.ManaCost.X > 0 ? PayableXOrNone(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0;
+        if (x >= 0)
+            yield return new CastSpell(obj.Id, x, permission.Free, BackFaceCast);
+    }
+
     /// <summary>The cards static abilities let <paramref name="player"/> play from elsewhere now: from the top of their library, or a card's own from its graveyard or exile.</summary>
     IEnumerable<(PlayPermission Permission, GameObject Card)> StaticPermitted(PlayerId player)
     {
         var you = State.Player(player);
         if (you.Library.Count > 0 && State.Object(you.Library[0]) is { } top)
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
-                if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && fromTop.From.Owner is null or PlayerSelector { Kind: PlayerKind.You } && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
+                if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && fromTop.From.Owner is null or PlayerSelector { Kind: PlayerKind.You } && source.Controller == player && PlayFromHandled(fromTop) && FacesPlayable(fromTop, top, player, source.Id) is { } topFaces)
                 {
                     // "Once each turn, you may cast an instant or sorcery spell from the top of your library": not again this turn.
                     var once = OnceEachTurn(source, fromTop);
                     if (once && UsedThisTurn(source))
                         continue;
-                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), top);
+                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { FrontOnly = topFaces.FrontOnly, AsAdventure = topFaces.BackOnly }, top);
                     break;
                 }
         // "You may play the top card of their library" (Xanathar): an opponent's library, its top card (two players, so the one opponent).
@@ -621,21 +673,21 @@ public sealed partial class Game
             if (effect is MayPlayFrom { From: { Zone: nameof(Zone.Library), Position: "Top", Owner: PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent } } } theirTop
                 && source.Controller == player && PlayFromHandled(theirTop)
                 && State.Players.FirstOrDefault(x => x.Id != player) is { Library.Count: > 0 } opponent && State.Object(opponent.Library[0]) is { } theirs
-                && theirTop.Plays.Any(x => PlayableBy(x, theirs, player, source.Id)))
+                && FacesPlayable(theirTop, theirs, player, source.Id) is { } theirFaces)
             {
-                yield return (new PlayPermission(theirs.Id, player, theirs.ZoneChangeCount, null, false, Source: source.Id), theirs);
+                yield return (new PlayPermission(theirs.Id, player, theirs.ZoneChangeCount, null, false, Source: source.Id) { FrontOnly = theirFaces.FrontOnly, AsAdventure = theirFaces.BackOnly }, theirs);
                 break;
             }
         // "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
         if (you.Library.Count > 0 && State.ActivePlayer == player && State.Object(you.Library[0]) is { Card.IsLand: false } freeTop)
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
                 if (effect is MayPlayFrom { From: null, Among: Union offered } offer && source.Controller == player && FreeOffer(offer) && offered.Members.Any(FromLibraryTop)
-                    && offer.Plays.Any(x => PlayableBy(x, freeTop, player, source.Id)))
+                    && FacesPlayable(offer, freeTop, player, source.Id) is { } freeFaces)
                 {
                     var once = OnceEachTurn(source, offer);
                     if (once && UsedThisTurn(source))
                         continue;
-                    yield return (new PlayPermission(freeTop.Id, player, freeTop.ZoneChangeCount, null, true, Once: once ? source.Id : null), freeTop);
+                    yield return (new PlayPermission(freeTop.Id, player, freeTop.ZoneChangeCount, null, true, Once: once ? source.Id : null) { FrontOnly = freeFaces.FrontOnly, AsAdventure = freeFaces.BackOnly }, freeTop);
                     break;
                 }
 
@@ -655,10 +707,10 @@ public sealed partial class Game
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
                     // "A permanent spell of each permanent type": one spell cast as each type a turn (Muldrotha).
                     // ("From among cards you own in exile with croak counters on them": only those of the cards there, Grolnok.)
-                    if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id))
+                    if (FacesPlayable(elsewhere, card, player, source.Id) is { } faces
                         && (elsewhere.Among is not ObjectSelector { Filter: { } named } || Filters.Matches(State, named, card, player, source.Id))
                         && (elsewhere.OnePerPermanentType != true || TypesLeft(State, source.Id, player, card, permanents: true).Count > 0))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { OnceForLands = ForLands(elsewhere), PerPermanentTypeOf = elsewhere.OnePerPermanentType == true ? source.Id : null }, card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { FrontOnly = faces.FrontOnly, AsAdventure = faces.BackOnly, OnceForLands = ForLands(elsewhere), PerPermanentTypeOf = elsewhere.OnePerPermanentType == true ? source.Id : null }, card);
             }
             else if (effect is MayPlayFrom { From: null } among && (source.Controller == player || EachTheirOwn(among)) && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {
@@ -676,15 +728,15 @@ public sealed partial class Game
                 // The cards this permanent exiled, still in exile, face down too ("exile the top card of that player's library face
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in ExileLinks.Of(State, source.Id).ToList())
-                    if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
+                    if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && FacesPlayable(among, card, player, source.Id) is { } faces
                         && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)) { FrontOnly = faces.FrontOnly, AsAdventure = faces.BackOnly }, card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
             {
                 foreach (var link in ExileLinks.Of(State, source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && !card.Card.IsLand)
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, playExiled.Free, AnyMana: anyMana), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, playExiled.Free, AnyMana: anyMana) { FrontOnly = card.Card.Back is { IsLand: true } }, card);
             }
 
         foreach (var obj in State.Objects.Values.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())
