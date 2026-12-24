@@ -39,8 +39,8 @@ static class EvaluationCommands
     sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null, double? Value = null, List<PositionCards.Entry> Cards = null);
 
     /// <summary>One game's part: whether it threw, whether someone won, and the positions (none unless someone won).</summary>
-    /// <param name="Studies">With <c>study</c>: the decisions studied, a line of JSON each.</param>
-    sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions, List<string> Studies = null);
+    /// <param name="Studies">With <c>study</c>: the decisions studied, a line of JSON each, packed (<see cref="GameRecordFile"/>); null for none.</param>
+    sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions, byte[] Studies = null);
 
     static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
 
@@ -49,7 +49,7 @@ static class EvaluationCommands
     /// with <c>every</c>, each decision a search made, with the search's estimate of the decider's chance to win
     /// (<see cref="SearchAgent.LastValue"/>). A searching agent is handed the game.
     /// </summary>
-    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every, int replays = 0, int seed = 0, int study = 0, double share = 0.1, List<string> studies = null) : IGameDecisionMaker
+    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every, int replays = 0, int seed = 0, int study = 0, double share = 0.1, List<string> studies = null, string name = null, string teacher = null) : IGameDecisionMaker
     {
         readonly Random _drawn = new(seed);
 
@@ -111,7 +111,7 @@ static class EvaluationCommands
                 (studying.StudyPlayouts, studying.Studied) = (_drawn.NextDouble() < share ? study : 0, null);
                 var chosen = studying.Decide(game, decision);
                 if (studying.Studied is { } studied)
-                    studies.Add(Studied(seed, studied, studying.LastSearch));
+                    studies.Add(Studied(seed, name, teacher, studied, studying.LastSearch));
                 return chosen;
             }
             Note(game.State);
@@ -129,6 +129,8 @@ static class EvaluationCommands
     /// <summary>How many turns' ends a study keeps (<c>depth=6</c>), and a model that judges each beside the standard evaluation (<c>leaf=model.json</c>). Deeper than 3, a playout has <c>later</c> too: the positions two and three turns on, as it has the one after the next turn.</summary>
     static int StudyDepth = 3;
     static BoardEvaluator StudyJudge;
+    /// <summary>Of how many deals the positions themselves are kept (<c>whole=8</c>; all of them by default): a position is large, a judge's number small.</summary>
+    static int StudyWhole = int.MaxValue;
     /// <summary>A learned policy whose value of each is kept too (<c>value=model.json</c>).</summary>
     static PolicyModel StudyValue;
 
@@ -137,22 +139,24 @@ static class EvaluationCommands
     /// what the standard evaluation gave the player at the first decision after this turn, the next and the one after that (null once the
     /// game was over), and the position after the next turn, where a search's rollout ends, as a dump has positions.
     /// </summary>
-    static string Studied(int seed, SearchAgent.StudiedDecision x, IReadOnlyList<(string Plan, int Rollouts, double WinChance)> searched)
+    /// <param name="game">The game's name in the file, seed-number, and <paramref name="teacher"/> the study's settings: a run goes on only with its own file.</param>
+    static string Studied(int seed, string game, string teacher, SearchAgent.StudiedDecision x, IReadOnlyList<(string Plan, int Rollouts, double WinChance)> searched)
     {
         var me = x.Player;
         static double Short(double v) => Math.Round(v, 4);
         return System.Text.Json.JsonSerializer.Serialize(new
         {
-            study = seed, turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans,
+            game, player = me.Value, won = 0.5, turns = 0, teacher, decks = new[] { "", "" },
+            study = seed, whole = Math.Min(StudyWhole, x.Playouts[0].Count), turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans,
             searched = searched.Select(s => new object[] { s.Plan, s.Rollouts, Short(s.WinChance) }),
-            playouts = x.Playouts.Select(plan => plan.Select(p => new
+            playouts = x.Playouts.Select(plan => plan.Select((p, deal) => new
             {
                 won = p.Won is { } won ? won ? 1 : 0 : (int?)null, turns = p.Turns, at = p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))),
-                later = StudyDepth <= 3 ? null : p.At.Skip(2).Take(2).Select(s => s is null ? null : new { features = BoardEvaluator.Default.Features(s, me).Select(Short), rich = PositionFeatures.Of(s, me).Select(Short), cards = PositionCards.Of(s, me).Select(PositionCards.Row) }),
+                later = StudyDepth <= 3 || deal >= StudyWhole ? null : p.At.Skip(2).Take(2).Select(s => s is null ? null : new { features = BoardEvaluator.Default.Features(s, me).Select(Short), rich = PositionFeatures.Of(s, me).Select(Short), cards = PositionCards.Of(s, me).Select(PositionCards.Row) }),
                 value = StudyValue is not { } valuing ? null : p.At.Select(s => s is null ? (double?)null : Short(valuing.Value(s, me))),
                 leaf = StudyJudge is not { } judge ? null : p.At.Select(s => s is null ? (double?)null : Short(judge.WinProbability(s, me))),
-                features = p.At[1] is { } f ? BoardEvaluator.Default.Features(f, me).Select(Short) : null, rich = p.At[1] is { } r ? PositionFeatures.Of(r, me).Select(Short) : null,
-                cards = p.At[1] is { } c ? PositionCards.Of(c, me).Select(Row) : null,
+                features = deal < StudyWhole && p.At[1] is { } f ? BoardEvaluator.Default.Features(f, me).Select(Short) : null, rich = deal < StudyWhole && p.At[1] is { } r ? PositionFeatures.Of(r, me).Select(Short) : null,
+                cards = deal < StudyWhole && p.At[1] is { } c ? PositionCards.Of(c, me).Select(Row) : null,
             })),
         }, Json);
     }
@@ -197,6 +201,8 @@ static class EvaluationCommands
         // study=48 (with agent=service and dump): of a tenth of the searched decisions (studyshare=10, in hundredths) each plan is played to the
         // end that many times (SearchAgent.StudiedDecision); the dump is those decisions, a line each.
         StudyDepth = Math.Max(2, Number("depth", 3));
+        StudyWhole = Number("whole", int.MaxValue);
+        var teacher = $"study={Number("study", 0)},share={Number("studyshare", 10)},depth={StudyDepth},whole={options.GetValueOrDefault("whole", "all")},agent={agent},leaf={Path.GetFileName(options.GetValueOrDefault("leaf", ""))},value={Path.GetFileName(options.GetValueOrDefault("value", ""))}";
         if (options.GetValueOrDefault("value") is { } valued)
             StudyValue = PolicyModel.Load(File.Exists(valued) || !Path.IsPathRooted(valued) ? valued : Path.Combine("evals", Path.GetFileName(valued)));
         if (options.GetValueOrDefault("leaf") is { } leaf)
@@ -208,7 +214,7 @@ static class EvaluationCommands
             var gameSeed = seed + g;
             var noted = new List<Noted>();
             var studies = new List<string>();
-            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every, replays, gameSeed, study, studyShare, studies), new Sampler(Make(gameSeed + 7919), noted, every, replays, gameSeed + (study > 0 ? 500_000 : 0), study, studyShare, studies)], gameSeed, mulligans: Number("mulligans", 1) != 0);
+            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every, replays, gameSeed, study, studyShare, studies, $"{seed}-{g}", teacher), new Sampler(Make(gameSeed + 7919), noted, every, replays, gameSeed + (study > 0 ? 500_000 : 0), study, studyShare, studies, $"{seed}-{g}", teacher)], gameSeed, mulligans: Number("mulligans", 1) != 0);
             try
             {
                 game.Run(maxTurns: 40);
@@ -220,7 +226,7 @@ static class EvaluationCommands
             if (game.State.Winner is not { } winner)
                 return new FitGame(g, false, false, []);
             if (study > 0)
-                return new FitGame(g, false, true, [], studies);
+                return new FitGame(g, false, true, [], studies.Count == 0 ? null : GameRecordFile.Pack(string.Concat(studies.Select(x => x + "\n")), packed: true));
             var positions = new List<Position>();
             foreach (var (state, turn, decider, value) in noted)
                 foreach (var player in state.Players.Where(x => replays == 0 || x.Id == decider))
@@ -246,6 +252,12 @@ static class EvaluationCommands
         var collected = new ConcurrentDictionary<int, FitGame>();
         var decided = 0;
         var finished = 0;
+        // A study's games are written as they come back, and a run given its own file goes on with it.
+        using var studied = study > 0 && options.GetValueOrDefault("dump") is { } studyPath ? new GameRecordFile(studyPath, seed) : null;
+        if (studied?.Before.Values.FirstOrDefault(x => x.Teacher != teacher) is { } other)
+            throw new ArgumentException($"{options["dump"]} is another study's ({other.Teacher}, not {teacher}): give this one a file of its own.");
+        if (studied?.Before.Count > 0)
+            Console.Error.WriteLine($"Going on with {options["dump"]}: {studied.Before.Count} games there.");
         // The first result for a game counts (in the pool, a slow game may be played twice).
         bool Record(FitGame result, string machine)
         {
@@ -253,19 +265,27 @@ static class EvaluationCommands
                 return false;
             if (result.Decided)
                 Interlocked.Increment(ref decided);
+            if (result.Studies is not null)
+                studied?.Add(result.Studies);
             // Progress on stderr: search games take hours.
-            if (Interlocked.Increment(ref finished) is var done && done % 50 == 0)
+            if (Interlocked.Increment(ref finished) is var done && done % (study > 0 ? 5 : 50) == 0)
                 Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] {done} of {games} games");
             RunLog.Current?.Event("progress", new { done, games, decided, game = result.Game, machine });
             return true;
         }
 
         if (!spread)
-            Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = here }, g => Record(PlayOne(g), Environment.MachineName));
+            Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = here }, g =>
+            {
+                if (studied?.Before.ContainsKey(g) != true)
+                    Record(PlayOne(g), Environment.MachineName);
+            });
         else
         {
             // workers=1: this machine and every bot worker play batches from one queue (parallel=0 leaves this one out).
             var queue = new ArenaWorkers.GameQueue(games);
+            foreach (var g in studied?.Before.Keys ?? [])
+                queue.Skip(g);
             var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose" or "why")).ToList();
             ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
             {
@@ -286,14 +306,12 @@ static class EvaluationCommands
         Console.WriteLine($"{games:N0} games of {agent} agents on {format ?? (coherent ? "coherent" : "any-color")} decks, {decided:N0} won by someone, {samples.Count:N0} positions (each from both sides); {clock.Elapsed.TotalSeconds:N0} s");
         if (options.GetValueOrDefault("dump") is { } dumpPath)
         {
-            using var writer = new StreamWriter(dumpPath);
             if (study > 0)
             {
-                foreach (var line in collected.Values.OrderBy(x => x.Game).SelectMany(x => x.Studies ?? []))
-                    writer.WriteLine(line);
-                Console.WriteLine($"{collected.Values.Sum(x => x.Studies?.Count ?? 0):N0} decisions studied, saved to {dumpPath}.");
+                Console.WriteLine($"{studied.Games:N0} games with decisions studied written to {dumpPath}{(studied.Before.Count > 0 ? $" beside the {studied.Before.Count:N0} there" : "")}, {studied.Bytes / 1024.0 / Math.Max(1, studied.Games):N0} KB a game.");
                 return;
             }
+            using var writer = new StreamWriter(dumpPath);
             writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
             foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
                 writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value, cards = x.Cards?.Select(Row) }, Json));
