@@ -526,7 +526,7 @@ static class ArenaWorkers
                 Note(machine, "again", $"playing {FormatGames(batch)} too, as they're taking a while elsewhere.");
             var done = new HashSet<int>();
             string job = null;
-            var overtaken = false;
+            var (overtaken, ended) = (false, false);
             try
             {
                 job = await box.Start(batch, parallel, stop);
@@ -559,12 +559,14 @@ static class ArenaWorkers
                     if (!running)
                     {
                         ledger?.Ended(machine, job);
+                        // (A job may end by itself before all its games are played, to be followed by a fresh one: no failure if it played some.)
+                        ended = state == "done" && done.Count > 0;
                         if (done.Count < batch.Count)
-                            Note(machine, "failed", $"job {job} {state} with {batch.Count - done.Count} games unplayed: {error}");
+                            Note(machine, ended ? "short" : "failed", $"job {job} {state} with {batch.Count - done.Count} games unplayed{(ended ? "; they go to the next" : $": {error}")}");
                         break;
                     }
                 }
-                failures = overtaken || done.Count == batch.Count ? 0 : failures + 1;
+                failures = overtaken || ended || done.Count == batch.Count ? 0 : failures + 1;
                 RunLog.Current?.Event("worker", new { machine, kind = "batch-done", text = $"job {job}: {done.Count} of {batch.Count} played{(overtaken ? ", the rest finished elsewhere first" : "")}", job, played = done.ToList(), overtaken });
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)

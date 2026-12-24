@@ -138,6 +138,9 @@ static class StrongCommands
         int _added;
         bool _done;
 
+        /// <summary>The pieces given up so far, each of which may still have its thread.</summary>
+        public int GivenUp { get; private set; }
+
         public void Add((long, int) order, Func<Action> work, Action failed, double most)
         {
             lock (_gate)
@@ -165,7 +168,10 @@ static class StrongCommands
                 {
                     piece.Failed();
                     lock (_gate)
+                    {
                         _doing.Remove(piece);
+                        GivenUp++;
+                    }
                     Begin();
                 }
             }
@@ -261,7 +267,7 @@ static class StrongCommands
                 Say("BUSY", new Busy(Environment.ProcessId, threads, now, now - at, took - cpu, collected - paused));
                 (at, cpu, paused) = (now, took, collected);
             }, null, 15000, 15000);
-            Play(rulesPath, s, threads, () => games.TryDequeue(out var g) ? g : null, x => Say("DECIDED", x), x => Say("PLAYED", x));
+            Play(rulesPath, s, threads, () => games.TryDequeue(out var g) ? g : null, x => Say("DECIDED", x), x => Say("PLAYED", x), spinning: 3);
             // (A thread given up may still be going round.)
             Environment.Exit(0);
         }
@@ -284,7 +290,11 @@ static class StrongCommands
         var clock = Stopwatch.StartNew();
         var writing = new object();
         var (done, decisions, toTheEnd, playouts, failed, seconds, said) = (0, 0, 0, 0, 0, 0.0, 0.0);
+        // The pace once the boxes are at work: from a minute after the first job began (the wait for a box and the start left out) to the stop.
+        var (dearest, steady, steadyFrom, stoppedAt) = (0.0, 0, double.MaxValue, 0.0);
         var errors = new Dictionary<string, int>();
+        using var stop = new CancellationTokenSource();
+        stop.Token.Register(() => stoppedAt = clock.Elapsed.TotalSeconds);
         void Decision(Decided x)
         {
             lock (writing)
@@ -293,6 +303,9 @@ static class StrongCommands
                     return;
                 leaves?.Write(x.Leaves);
                 (decisions, toTheEnd, playouts, failed, seconds) = (decisions + 1, toTheEnd + (x.End ? 1 : 0), playouts + x.Playouts, failed + x.Failed, seconds + x.Seconds);
+                dearest = Math.Max(dearest, x.Seconds);
+                if (clock.Elapsed.TotalSeconds > steadyFrom && !stop.IsCancellationRequested)
+                    steady++;
                 if (clock.Elapsed.TotalSeconds > said + 60)
                 {
                     said = clock.Elapsed.TotalSeconds;
@@ -315,13 +328,16 @@ static class StrongCommands
             }
         }
         // minutes=5: so long after the first box has begun, the run stops and ends its jobs; the same command goes on another time.
-        using var stop = new CancellationTokenSource();
         var limit = Real("minutes", 0);
         var begun = 0;
         var (cpuSeconds, threadSeconds) = (0.0, 0.0);
-        void Begun()
+        void Begun(double ago)
         {
-            if (limit > 0 && Interlocked.Exchange(ref begun, 1) == 0)
+            if (Interlocked.Exchange(ref begun, 1) != 0)
+                return;
+            lock (writing)
+                steadyFrom = clock.Elapsed.TotalSeconds - ago + 60;
+            if (limit > 0)
                 stop.CancelAfter(TimeSpan.FromMinutes(limit));
         }
         void PlayHere() => Play(rulesPath, s, Math.Max(1, here), () => !stop.IsCancellationRequested && queue.TryTake(out var g) ? g : null, Decision, x =>
@@ -340,7 +356,7 @@ static class StrongCommands
             {
                 if (line.StartsWith("BUSY ") && JsonSerializer.Deserialize<Busy>(line[5..], Json) is { } busy)
                 {
-                    Begun();
+                    Begun(busy.At);
                     Console.Error.WriteLine($"  {machine} {busy.Process} at {busy.At:F0} s: {busy.Cpu / busy.Seconds / busy.Threads:P0} of {busy.Threads} threads, {busy.Paused / busy.Seconds:P0} of the time collecting memory");
                     // (From minute one on: before it, programs start and the first games are played.)
                     if (busy.At > 65)
@@ -366,13 +382,17 @@ static class StrongCommands
             summary += $"; {Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds / clock.Elapsed.TotalSeconds / Math.Max(1, here):P0} of {here} threads kept busy";
         else if (threadSeconds > 0)
             summary += $"; {cpuSeconds / threadSeconds:P0} of the boxes' threads kept busy after their first minute";
+        var span = (stoppedAt > 0 ? stoppedAt : clock.Elapsed.TotalSeconds) - steadyFrom;
+        if (span > 0)
+            summary += $"; {steady:N0} decisions in the {span / 60:N1} min from then on, {steady / span * 3600:N0} an hour";
+        summary += $"; the dearest decision {dearest:N0} thread-seconds";
         Console.WriteLine(summary);
         foreach (var (error, times) in errors.OrderByDescending(x => x.Value))
             Console.WriteLine($"  threw {times}×: {error}");
         RunLog.Current?.Event("end", new { summary, minutes = Math.Round(clock.Elapsed.TotalMinutes, 1), decisions, playouts });
     }
 
-    static void Play(string rulesPath, Settings s, int threads, Func<int?> nextGame, Action<Decided> decided, Action<Played> played)
+    static void Play(string rulesPath, Settings s, int threads, Func<int?> nextGame, Action<Decided> decided, Action<Played> played, int spinning = int.MaxValue)
     {
         // (On another box the models are in evals/, by their names.)
         static string Find(string file) => File.Exists(file) || !Path.IsPathRooted(file) ? file : Path.Combine("evals", Path.GetFileName(file));
@@ -381,7 +401,8 @@ static class StrongCommands
         var model = new DeckModel(NetDecks.Load(rulesPath, "decks").Where(x => x.Format == s.Decks && x.Playable).Select(x => x.Deck).ToList());
         var decks = ArenaCommands.DeckPairs(rulesPath, s.Decks, true, s.Seed, (s.Games + 1) / 2);
         Floor floor = null;
-        floor = new Floor(threads, () => nextGame() is { } g ? (() => OneGame(g), () => played(new(g, 0, 0, "given up: too long")), 900) : null);
+        // (A piece given up may go round for ever on its old thread. After so many a job begins no more games: it finishes what it has and ends, and the box's next job, a fresh process, plays the others.)
+        floor = new Floor(threads, () => floor.GivenUp < spinning && nextGame() is { } g ? (() => OneGame(g), () => played(new(g, 0, 0, "given up: too long")), 900) : null);
         floor.Run();
 
         // The game, and then what to do with the decisions taken in it.
@@ -504,6 +525,8 @@ static class StrongCommands
                 entry["p96" + after] = alive ? Math.Round(taken.Bot.Judged(at, from, Me, shared.P96.Value), 4) : null;
             }
             Judge("", playout.At[_s.Horizon]);
+            // (0: when this turn is over; one that went by with nothing to decide after it is told by the next, as the others are.)
+            Judge("0", playout.At[0] ?? playout.At[1]);
             for (var turn = 1; turn <= horizon; turn++)
                 if (turn != _s.Horizon)
                     Judge($"{turn}", playout.At[turn]);
