@@ -6352,6 +6352,9 @@ public static class Interpreter
     static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
     {
         var labels = options.Select(Describe).ToImmutableList();
+        // "Both on top of your library or both on the bottom of your library": where the places are what tells the options apart.
+        if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To: not null }) && options.Select(x => PlaceWords(((ChangeZone)x).To)).ToImmutableList() is var places && places.Distinct().Count() == places.Count)
+            labels = places;
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
@@ -6378,6 +6381,15 @@ public static class Interpreter
             return labels;
         return parts.Select(x => x.Length > 0 ? char.ToUpperInvariant(x[0]) + x[1..] : x).ToImmutableList();
     }
+
+    /// <summary>Where a card is put, in words: "On top of the library", "On the bottom of the library", "Into the graveyard".</summary>
+    static string PlaceWords(ZoneRef to) => to.Zone switch
+    {
+        nameof(Zone.Library) => to.Position is "Bottom" ? "On the bottom of the library" : "On top of the library",
+        nameof(Zone.Battlefield) => "Onto the battlefield",
+        nameof(Zone.Exile) => "Into exile",
+        _ => $"Into the {to.Zone.ToLowerInvariant()}",
+    };
 
     public static string Printed(IrNode effect) => effect is not null && AbilityText.TryGetValue(effect, out var line) ? line : null;
 
