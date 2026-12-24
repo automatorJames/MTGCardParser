@@ -1068,7 +1068,7 @@ public static class Reducer
             }
 
             case DelayedTriggerCreated created:
-                return state with { Delayed = state.DelayedTriggers.Add(created.Trigger), NextDelayedId = Math.Max(state.NextDelayedId, created.Trigger.Id + 1) };
+                return state with { Delayed = state.DelayedTriggers.Add(created.Trigger.SourceZoneChanges < 0 && created.Trigger.Source is { } from && state.Object(from) is { Zone: Zone.Battlefield } setUp ? created.Trigger with { SourceZoneChanges = setUp.ZoneChangeCount } : created.Trigger), NextDelayedId = Math.Max(state.NextDelayedId, created.Trigger.Id + 1) };
 
             case DelayedTriggerRemoved removed:
                 return state with { Delayed = state.DelayedTriggers.RemoveAll(x => x.Id == removed.Id) };

@@ -5334,7 +5334,8 @@ public sealed partial class Game
                     // (As it was on the battlefield when the event happened, if it has left since: Kaldra Compleat's victim, dead by now.)
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
                         ? trigger.SubjectZoneChanges >= 0 && subject.Zone != Zone.Battlefield ? trigger.SubjectZoneChanges : subject.ZoneChangeCount : -1,
-                    SourceZoneChanges: trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
+                    // (A trigger set up by what was on the battlefield is no business of the new object it is once it has left and come back: 400.7, Stangg.)
+                    SourceZoneChanges: trigger.Delayed is { SourceZoneChanges: >= 0 and var setUp } && trigger.Source.Zone == Zone.Battlefield ? setUp : trigger.Source.ZoneChangeCount, FinalChapter: trigger.Ability.Trigger is NamedEvent { Kind: "FinalChapter" });
                 item = WithShares(item);
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
