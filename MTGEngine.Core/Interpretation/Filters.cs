@@ -760,6 +760,9 @@ public static class Filters
                 return (obj.Card.Layout == CardLayout.Adventure) != adventure.Negated;
             // "With flying or reach", "with deathtouch, hexproof, reach, or trample": any of them; "without flying or
             // islandwalk": none of them. No card asks for all of several.
+            // "An aura card with enchant creature": its enchant ability, and that one exactly ("enchant creature you control" is another).
+            case HasKeywords { Keywords: ["Enchant creature"] } enchants:
+                return obj.Card.Abilities.Any(x => x is EnchantAbility { Target: ObjectSelector { Filter: { Kinds: [{ Value: "Creature" }], Controller: null, Zone: null, Qualifiers: null or { Count: 0 }, With: null or { Count: 0 } } } }) != enchants.Negated;
             case HasKeywords has:
                 return has.Keywords.Any(traits.HasKeyword) != has.Negated;
             // "A spell cast during an opponent's turn", "a blue spell cast during your turn": judged from the caster's own-turn record,
@@ -857,6 +860,9 @@ public static class Filters
             case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:
                 return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx, withStatics);
             case Related { Relation: Relation.OtherThan } related:
+                // (Those a shield was made about are pinned: "creatures other than target creature", Prevention's Fix.)
+                if (related.To is PinnedTargets exempt)
+                    return exempt.Refs.All(x => x.Object != obj.Id);
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             // "All curses attached to you": attached to that player.
             case Related { Relation: Relation.AttachedTo, To: PlayerSelector cursed }:
@@ -938,6 +944,10 @@ public static class Filters
             case ActedOn { Action: "Cast", Span: "ThisTurn" or null } castThisTurn:
                 return state is not null && state.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Spell == obj.Id
                     && (castThisTurn.By is null || Resolver.Players(state, castThisTurn.By, you, source).Contains(x.Item.Controller)));
+            // "Return to your hand all cards in your graveyard that you cycled or discarded this turn" (Shadow of the Grave): a cycled card is discarded.
+            case ActedOn { Action: "Discarded" or "CycledOrDiscarded", Span: "ThisTurn" or null } threw:
+                return state is not null && state.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id
+                    && (threw.By is null || Resolver.Players(state, threw.By, you, source).Contains(x.Player)));
             // "If you control a creature that fought this turn": either of the two.
             // "A creature dealt damage this turn by a spider you controlled": judged as the dealer is, or as it last was.
             case ActedOn { Action: "DealtDamageBy", By: ObjectSelector { Filter: { } dealing }, Span: "ThisTurn" or null }:
@@ -1176,6 +1186,8 @@ public static class Filters
         {
             "Power" => traits.Power,
             "Toughness" => traits.Toughness,
+            // "The greatest power and/or toughness among other creatures you control" (Freelance Muscle).
+            "PowerOrToughness" => Math.Max(traits.Power, traits.Toughness),
             // A spell on the stack counts its X as the value chosen for it ("counter target spell with mana value 2 or less"); elsewhere X is 0.
             "ManaValue" => obj.ManaValue,
             // "With power greater than its base power".

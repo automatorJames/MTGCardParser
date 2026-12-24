@@ -22,12 +22,14 @@ public class TahngarthsGlareLine : Glyph, ICardSpecific
                 new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])),
                 new("Library", Player(Ir.PlayerKind.ThatPlayer), "Top", "AnyOrder")),
             new Ir.LookAt(
-                Player(Ir.PlayerKind.ThatPlayer),
+                new Ir.Reference("#1", "that player"),
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,
                     new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
                     3)),
-            new Ir.ChangeZone(
-                new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])),
-                new("Library", You, "Top", "AnyOrder"))));
+            new Ir.PlayerDoes(
+                new Ir.Reference("#1", "that player"),
+                new Ir.ChangeZone(
+                    new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])),
+                    new("Library", null, "Top", "AnyOrder")))));
 }

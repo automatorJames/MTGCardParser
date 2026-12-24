@@ -693,6 +693,8 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.You } => step.Player == source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachOtherPlayer } => step.Player != source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+                    // "At the beginning of their next upkeep": the player it was set up for (Interpreter, Delayed).
+                    PinnedTargets own => own.Refs.Any(x => x.IsPlayer && x.Player == step.Player),
                     // "At the beginning of the monarch's end step."
                     PlayerSelector { Kind: PlayerKind.Monarch } => after.Monarch == step.Player,
                     // "At the beginning of enchanted player's upkeep": a curse's player.
@@ -1069,7 +1071,10 @@ public static class Triggers
                 // ("With exactly two creatures": that many and no more.)
                 var wanted = attacked.What is ObjectSelector { Count: Bound bound } && bound.Value is Fixed least ? (bound.Comparison, least.Value)
                     : attacked.What is ObjectSelector { Count: Fixed { Value: var exactly } } ? (Comparison.Equal, exactly) : (Comparison.GreaterOrEqual, 1);
-                return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count, Group: those);
+                // "Whenever all non-Wall creatures you control attack" (Mob Mentality): none of them left at home.
+                var everyOne = attacked.What is not ObjectSelector { Quantifier: Quantifier.All, Count: null } all
+                    || after.Battlefield.Where(x => Filters.Matches(after, all.Filter, x, source.Controller, source.Id)).All(x => declared.Attackers.Contains(x.Id));
+                return new Matched(everyOne && Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count, Group: those);
             }
 
             // "When this creature's echo cost is paid": echo's upkeep trigger marks it paid (KeywordAbilities, "Echo").

@@ -28,6 +28,6 @@ public class CrookedScalesLine : Glyph, ICardSpecific
                                 Ir.Quantifier.Target,
                                 new([CardType.Creature], Controller: YouControl),
                                 Binding: "#2")),
-                        new(new Ir.PayMana(["{3}"]))),
+                        new(new Ir.PayMana(["{3}"]), You)),
                     new Ir.Conditional(new Ir.OutcomeCondition(You, "Did"), new Ir.Repeat())))));
 }

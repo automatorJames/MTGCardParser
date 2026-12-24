@@ -117,8 +117,12 @@ public sealed partial class Game
     // With the cost reductions that apply to it as they do to any cost paid to cast it (601.2f): Mulldrifter evoked for {u} under two
     // Sunscape Familiars.
     bool KeywordCastPayable(GameObject obj, PlayerId player, Cost cost) =>
-        (cost is not PayMana mana || ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(mana.Symbols)).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
+        (ManaPartOf(cost) is not { } mana || ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(mana.Symbols)).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
         && AdditionalCostsOf(obj.Card).All(c => AdditionalPayable(c, player, obj.Id, 0));
+
+    /// <summary>The mana of a keyword's cost, on its own or beside other parts ("escape—{3}{g}, exile four other cards from your graveyard").</summary>
+    static PayMana ManaPartOf(Cost cost) =>
+        cost as PayMana ?? (cost is CompoundCost { Parts: { } parts } ? parts.OfType<PayMana>().FirstOrDefault() : null);
 
     /// <summary>The keyword cost and option for a keyword alternative index; null for other indices.</summary>
     static (Cost Cost, string Option)? KeywordCast(CardDefinition card, int alternative) =>

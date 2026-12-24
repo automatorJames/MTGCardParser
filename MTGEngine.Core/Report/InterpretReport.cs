@@ -199,13 +199,13 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _quantities =
     [
-        typeof(Fixed), typeof(Variable), typeof(CountOf), typeof(CreatureTypesNoted), typeof(MostInCommon), typeof(TotalOf), typeof(LifeTotal), typeof(DamageOrLifeTotal), typeof(Negated), typeof(Product), typeof(Arithmetic), typeof(UnspentMana), typeof(Speed), typeof(UnlockedDoors), typeof(TurnsTaken),
+        typeof(Fixed), typeof(Variable), typeof(CountOf), typeof(AsCast), typeof(CreatureTypesNoted), typeof(MostInCommon), typeof(TotalOf), typeof(LifeTotal), typeof(DamageOrLifeTotal), typeof(Negated), typeof(Product), typeof(Arithmetic), typeof(UnspentMana), typeof(Speed), typeof(UnlockedDoors), typeof(TurnsTaken),
         typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(VoteCount), typeof(RandomNumber), typeof(VotesOn), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(TimesAttacked), typeof(TimesKickedWith), typeof(DamageDealtByOneSpell), typeof(AmountThisWay), typeof(AmountOfManaSpent),
     ];
 
     static readonly HashSet<Type> _conditions =
     [
-        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(SharesColorWithManaMade), typeof(VoteWon), typeof(AttackedLastCombat), typeof(IgnoresThis), typeof(WouldTarget), typeof(HadToAttack), typeof(FromModular), typeof(TopCardIsChosenKind), typeof(AttackingItsOwner), typeof(VotedLikeYou), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
+        typeof(And), typeof(Not), typeof(WasCycled), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(SharesColorWithManaMade), typeof(VoteWon), typeof(AttackedLastCombat), typeof(IgnoresThis), typeof(WouldTarget), typeof(HadToAttack), typeof(FromModular), typeof(TopCardIsChosenKind), typeof(AttackingItsOwner), typeof(VotedLikeYou), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasAbility), typeof(HasCountersCondition), typeof(IsInZone), typeof(StartedTheTurnUntapped), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(SharesMostCommonColor), typeof(TiedForExtreme),
     ];

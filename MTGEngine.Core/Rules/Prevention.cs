@@ -246,6 +246,16 @@ public sealed partial class Game
                             Qualifiers = [.. group.Filter.Qualifiers ?? [], new Qualifier(color, Vocabulary: "ManaColor")],
                         },
                     };
+                // "Creatures other than target creature" (Terrifying Presence): the one chosen, kept with the shield.
+                if (group.Filter?.With?.Any(x => x is Related { Relation: Relation.OtherThan, To: ObjectSelector { Quantifier: Quantifier.Target } or Reference }) == true)
+                    group = group with
+                    {
+                        Filter = group.Filter with
+                        {
+                            With = group.Filter.With.Select(x => x is Related { Relation: Relation.OtherThan, To: ObjectSelector { Quantifier: Quantifier.Target } or Reference } other
+                                ? other with { To = new PinnedTargets(Resolver.Targets(other.To, ctx).ToImmutableList()) } : x).ToList(),
+                        },
+                    };
                 return (null, group);
             case PlayerSelector { Kind: PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer } players:
                 return (null, players);

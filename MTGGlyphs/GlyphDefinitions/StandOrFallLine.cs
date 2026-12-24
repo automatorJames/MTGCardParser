@@ -7,7 +7,7 @@ public class StandOrFallLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["at the beginning of combat on your turn, for each defending player, separate all creatures that player controls into two piles and that player chooses one. only creatures in the chosen piles can block this turn"];
 
-    // Literals StandOrFallEffect, StandOrFallRule; one defending player, who picks the pile that can't block rather than the one that can.
+    // One defending player, who picks the pile that can block; the rest can't.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.PhaseEvent(new("CombatPhase", "Beginning", You)),
         Steps(
@@ -17,11 +17,15 @@ public class StandOrFallLine : Glyph, ICardSpecific
                     new([CardType.Creature], Controller: new(Player(Ir.PlayerKind.AnyOpponent)))),
                 2,
                 By: You),
+            new Ir.ChooseEffect(
+                Player(Ir.PlayerKind.AnyOpponent),
+                From: [
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.Any,
+                        new([Ir.ObjectKind.Pile], With: [new Ir.ChosenBy(Player(Ir.PlayerKind.AnyOpponent))]),
+                        1)]),
             new Ir.CombatRestriction(
-                new Ir.ObjectSelector(
-                    Ir.Quantifier.Any,
-                    new([Ir.ObjectKind.Pile], With: [new Ir.ChosenBy(Player(Ir.PlayerKind.AnyOpponent))]),
-                    1),
+                new Ir.ObjectSelector(Ir.Quantifier.Rest, new([CardType.Creature])),
                 ["Block"],
                 Duration: new Ir.ThisTurn())));
 }

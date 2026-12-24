@@ -2343,6 +2343,17 @@ public static class Interpreter
                 IReadOnlyList<ObjectId> objects = doubled.On is Self ? (ctx.Source is { } own ? [own] : [])
                     : doubled.On is Reference && ctx.DistributedCounts is { Count: > 0 } distributed ? distributed.Keys.ToList()
                     : Resolver.Objects(doubled.On, ctx);
+                // "Double the number of each kind of counter you have" (Aetheric Amplifier): poison, energy, experience and the like.
+                if (doubled.On is not (null or Self))
+                    foreach (var player in Resolver.Targets(doubled.On, ctx).Where(x => x.IsPlayer).Select(x => state.Player(x.Player.Value)).ToList())
+                    {
+                        if (player.Poison > 0 && (doubled.EachKind || doubled.Kind == "poison"))
+                            game.Emit(new PoisonChanged(player.Id, player.Poison));
+                        if (player.Energy > 0 && (doubled.EachKind || doubled.Kind is "energy" or "{e}"))
+                            game.Emit(new EnergyChanged(player.Id, player.Energy));
+                        foreach (var (kind, count) in player.Counters?.Where(x => x.Value > 0 && (doubled.EachKind || x.Key == doubled.Kind)).ToList() ?? [])
+                            game.Emit(new PlayerCountersChanged(player.Id, kind, count));
+                    }
                 foreach (var obj in objects.Select(state.Object).Where(x => x is not null).ToList())
                     foreach (var (kind, count) in obj.CounterMap.Where(c => (doubled.EachKind || c.Key == doubled.Kind) && !Game.IsMarkerCounter(c.Key) && c.Value > 0).ToList())
                         game.Emit(new CountersChanged(obj.Id, kind, count));
@@ -4237,6 +4248,9 @@ public static class Interpreter
                 var value = Quantities.Evaluate(let.Definition, ctx);
                 if (value is null)
                     return Skipped(game, let, "variable definition", ctx);
+                // "-X/-X, where X is 7 minus the number of cards in that hand" (Flunk) with more than seven: 0 (107.1b), unless it sets a power or toughness.
+                if (value < 0 && let.Definition is Arithmetic { Operator: "Minus" } && !MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect).Any(x => x is SetStats or Animate))
+                    value = 0;
                 return Execute(let.Effect, ctx with { X = value.Value }) with { X = ctx.X };
             }
 
@@ -4523,6 +4537,10 @@ public static class Interpreter
                 if (options.Count > 1 && ctx.Source is { } chooser && state.Object(chooser) is not { Zone: Zone.Battlefield }
                     && options.Where(x => x is not PutCounters { Objects: Self }).ToList() is { Count: > 0 } possible && possible.Count < options.Count)
                     options = possible;
+                // "Turn that creature face up or put a +1/+1 counter on it" (Staff Room): one that's face up already can't be turned up (608.2d).
+                if (options.Count > 1 && options.Where(x => x is not TurnFace { Direction: "Up" or "FaceUp" } up || Resolver.Objects(up.Objects, ctx).Any(id => state.Object(id) is { FaceDown: true })).ToList() is { Count: > 0 } turnable
+                    && turnable.Count < options.Count)
+                    options = turnable;
                 if (options.Count == 1)
                     return Execute(options[0], ctx);
                 var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", ChoiceLabels(choice, options, ctx)));
@@ -5132,6 +5150,20 @@ public static class Interpreter
                     With = ofType.Where(x => !ReferenceEquals(x, thatType)).ToList(),
                     Qualifiers = [.. typedSpell.Qualifiers ?? [], new Qualifier(typeNow, Vocabulary: "CreatureType")],
                 } } } }, ctx);
+
+            // "At the beginning of their next upkeep", "… that player's next end step": the step of the player meant now, who is also
+            // "that player" in what is done then.
+            case Delayed { When: PhaseEvent { At: { Whose: Reference or PlayerSelector { Kind: PlayerKind.OwnerOf, Of: Reference } } theirs } inTheirs } own:
+            {
+                if (Resolver.Players(theirs.Whose, ctx) is not [var whose, ..])
+                    return ctx;
+                var their = new PinnedTargets([TargetRef.Of(whose)]);
+                return Execute(own with
+                {
+                    When = inTheirs with { At = theirs with { Whose = their } },
+                    Effect = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(own.Effect, node => node is Reference { Binding: null, Text: "that player" or "the player" } or PlayerSelector { Kind: PlayerKind.ThatPlayer, Binding: null } ? their : node),
+                }, ctx);
+            }
 
             case Delayed delayed:
             {
@@ -6037,6 +6069,8 @@ public static class Interpreter
                 return new Lasting(grant, duration);
             case LoseAllAbilities lose when duration is not null:
                 return new Lasting(lose, duration);
+            case SetStats set when duration is not null:
+                return new Lasting(set, duration);
         }
         var property = effect.GetType().GetProperty("Duration");
         if (property is null || !property.CanWrite || property.GetValue(effect) is not null)
@@ -6634,8 +6668,8 @@ public static class Interpreter
         var objects = set.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(set.Objects, ctx);
         foreach (var id in objects)
         {
-            var traits = state.Object(id) is { } obj ? Characteristics.Of(state, obj) : null;
-            var stats = new StatsMod(set.Which is "Toughness" ? new Fixed(traits?.Power ?? 0) : new Fixed(amount.Value), set.Which is "Power" ? new Fixed(traits?.Toughness ?? 0) : new Fixed(amount.Value));
+            // (The one set, and nothing said of the other.)
+            var stats = new StatsMod(set.Which is "Toughness" ? null : new Fixed(amount.Value), set.Which is "Power" ? null : new Fixed(amount.Value));
             game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, stats), holding, ctx)));
         }
         return ctx;
@@ -6940,6 +6974,14 @@ public static class Interpreter
         var state = ctx.State;
         var chooser = Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller);
 
+        // "That player chooses one [pile]. Only creatures in the chosen piles can block" (Stand or Fall): the other pile is "the rest" (Game.ChoosePile).
+        if (choose is { Kinds: null, From: [ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } onePile] })
+        {
+            ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) };
+            var taken = Resolver.Objects(onePile, ctx).Select(TargetRef.Of).ToImmutableList();
+            return ctx with { Last = taken, Affected = taken, Chosen = taken };
+        }
+
         // Every one there is, kept under its name for what follows, when each side's are settled before either changes hands (Aminatou, the Fateshifter).
         if (choose is { Kinds: null, From: [ObjectSelector { Quantifier: Quantifier.All, Binding: { } allOf } everyOne] })
         {
@@ -7026,6 +7068,18 @@ public static class Interpreter
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, ChosenCounterKind, counter));
                 return ctx with { Last = on };
+            }
+            // "Each opponent reveals their hand. You choose the name of a nonland card revealed this way" (Alhammarret): one of those, or none.
+            if (kind == Choices.RevealedNonlandCardName)
+            {
+                var shown = (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Card).Where(x => x is { IsLand: false }).Select(x => x.Name).Distinct().ToImmutableList();
+                if (shown.Count == 0)
+                    return ctx;
+                var name = shown[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the name of a nonland card revealed", shown)).Index, 0, shown.Count - 1)];
+                game.Emit(new ChoiceMade(chooser, kind, name));
+                if (ctx.Source is { } naming)
+                    game.Emit(new ChoiceRecorded(naming, "CardName", name));
+                return ctx;
             }
             if (kind == "OneOfYourOpponents")
                 kind = "Opponent";

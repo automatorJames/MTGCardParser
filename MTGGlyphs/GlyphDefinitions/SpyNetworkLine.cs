@@ -7,7 +7,6 @@ public class SpyNetworkLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["look at target player's hand, the top card of that player's library, and any face-down creatures they control. look at the top four cards of your library, then put them back in any order"];
 
-    // Literals SpyNetworkRule; putting the four cards back in any order is not represented.
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.LookAt(
@@ -31,5 +30,8 @@ public class SpyNetworkLine : Glyph, ICardSpecific
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,
                     new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
-                    4))));
+                    4)),
+            new Ir.ChangeZone(
+                new Ir.ObjectSelector(Ir.Quantifier.Those, new([Ir.ObjectKind.Card])),
+                new("Library", You, "Top", "AnyOrder"))));
 }

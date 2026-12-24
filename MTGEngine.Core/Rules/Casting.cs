@@ -180,6 +180,9 @@ public sealed partial class Game
         // "The greatest power among creatures you controlled as you cast this spell": noted for when it resolves.
         if (State.Object(id)?.Card is { } noting && noting.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Special { Kind: "GreatestPowerAsCast" }))
             options.Add($"GreatestPower:{State.Battlefield.Where(x => x.Controller == player).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Select(x => x.Power).DefaultIfEmpty(0).Max()}");
+        // "For each modified creature you controlled as you cast this spell" (Lethal Exploit).
+        if (State.Object(id)?.Card is { } counting && counting.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<AsCast>().FirstOrDefault() is { } asCast)
+            options.Add($"{nameof(AsCast)}:{Quantities.Evaluate(asCast.Of, EffectContext.Snapshot(State, player, id)) ?? 0}");
         // "If you controlled a mount as you cast this spell": likewise.
         if (State.Object(id)?.Card is { } asked && asked.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Controls>().Where(x => x.Tense == nameof(ControlledWhen.AsCast)).ToList() is { Count: > 0 } controlled
             && controlled.All(x => Conditions.Evaluate(x with { Tense = null }, EffectContext.Snapshot(State, player, id)) == true))
@@ -1897,6 +1900,18 @@ public sealed partial class Game
         KeywordAbilities.CostOf(cost) is PayMana symbols
             ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
             : AdditionalPayable(cost, player, obj.Id, 0);
+
+    /// <summary>
+    /// The parts of a keyword's cost other than mana ("escape—{3}{g}, exile four other cards"): the mana is judged with what the spell
+    /// costs less or more (KeywordCastPayable), which AdditionalPayable doesn't know of (Green Goblin's "cost {2} less").
+    /// </summary>
+    bool BesidesManaPayable(Cost cost, PlayerId player, ObjectId spell) =>
+        KeywordAbilities.CostOf(cost) switch
+        {
+            MTGRulesIR.Model.PayMana => true,
+            CompoundCost compound => compound.Parts.All(p => BesidesManaPayable(p, player, spell)),
+            _ => AdditionalPayable(cost, player, spell, 0),
+        };
 
     bool AdditionalPayable(Cost cost, PlayerId player, ObjectId spell, int x)
     {

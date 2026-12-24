@@ -262,15 +262,21 @@ public sealed partial class Game
         // Required blocks: "target creature blocks this creature this turn if able", "all walls able to block this creature
         // do so", and "must be blocked if able", met where a legal block allows and the blocker isn't blocking already.
         var required = State.BlockRequirementList.Select(x => (x.Blocker, x.Attacker)).ToList();
+        List<(ObjectId Attacker, List<ObjectId> Among)> byOneOf = [];
         foreach (var (effect, objects, source) in Characteristics.StaticEffects(State))
             if (effect is MustBlock { Duration: null } must)
             {
                 var ctx = EffectContext.Snapshot(State, source.Controller, source.Id);
                 // With no attacker named ("creatures your opponents control block each combat if able"), any it can.
                 var targets = must.Attacker is null ? attackers.Select(x => x.Id).ToImmutableList() : must.Attacker is Self ? [source.Id] : Resolver.Objects(must.Attacker, ctx);
-                foreach (var blocker in blockers.Where(x => Characteristics.Covers(State, objects, source, x)))
-                    foreach (var attacker in targets)
-                        required.Add((blocker.Id, attacker));
+                var told = blockers.Where(x => Characteristics.Covers(State, objects, source, x)).Select(x => x.Id).ToList();
+                // "Must be blocked by an Eldrazi if able" (Slayer's Cleaver): one of them, whichever.
+                if (must is { Blockers: ObjectSelector { Quantifier: Quantifier.Any }, Attacker: not null })
+                    byOneOf.AddRange(targets.Select(x => (x, told)));
+                else
+                    foreach (var blocker in told)
+                        foreach (var attacker in targets)
+                            required.Add((blocker, attacker));
             }
             // "This creature must be blocked if able": a standing requirement on the attackers it covers.
             else if (effect is MustBeBlocked { Duration: null })
@@ -297,6 +303,21 @@ public sealed partial class Game
                     chosen.Remove(unasked[^1]);
                 }
                 chosen.Add((blocker, attacker));
+            }
+        }
+        // (By one of several: one with a block to spare, else one whose block nothing asks for, which gives way.)
+        foreach (var (attacker, among) in byOneOf)
+        {
+            var able = among.Where(x => legal.Contains((x, attacker))).ToList();
+            if (able.Count == 0 || able.Any(x => chosen.Contains((x, attacker))))
+                continue;
+            bool Asked((ObjectId Blocker, ObjectId Attacker) block) => required.Contains((block.Blocker, block.Attacker)) || byOneOf.Any(x => x.Attacker == block.Attacker && x.Among.Contains(block.Blocker));
+            if (able.Where(x => chosen.Count(y => y.Blocker == x) < BlocksAllowed(State.Object(x))).Select(x => (ObjectId?)x).FirstOrDefault() is { } spare)
+                chosen.Add((spare, attacker));
+            else if (chosen.Where(x => able.Contains(x.Blocker) && !Asked(x)).Select(x => ((ObjectId Blocker, ObjectId Attacker)?)x).FirstOrDefault() is { } gives)
+            {
+                chosen.Remove(gives);
+                chosen.Add((gives.Blocker, attacker));
             }
         }
         // "Must be blocked if able": by any creature not blocking already.

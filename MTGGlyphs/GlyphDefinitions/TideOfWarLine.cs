@@ -7,7 +7,6 @@ public class TideOfWarLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever one or more creatures block, flip a coin. if you win the flip, each blocking creature is sacrificed by its controller. if you lose the flip, each blocked creature is sacrificed by its controller"];
 
-    // TideOfWarRule2.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(
             new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature]), new Ir.Special("OneOrMore"), Binding: "#1"),
@@ -17,11 +16,17 @@ public class TideOfWarLine : Glyph, ICardSpecific
             new Ir.Conditional(
                 new Ir.OutcomeCondition(You, "WonFlip"),
                 new Ir.Sacrifice(
-                    new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference(null, "its")),
-                    new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Creature], [CombatState.Blocking]), Binding: "#2"))),
+                    Player(Ir.PlayerKind.EachPlayer),
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.Each,
+                        new([CardType.Creature], [CombatState.Blocking], new(Player(Ir.PlayerKind.ThatPlayer))),
+                        Binding: "#2"))),
             new Ir.Conditional(
                 new Ir.OutcomeCondition(You, "LostFlip"),
                 new Ir.Sacrifice(
-                    new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference(null, "its")),
-                    new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Creature], [CombatState.Blocked]), Binding: "#3")))));
+                    Player(Ir.PlayerKind.EachPlayer),
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.Each,
+                        new([CardType.Creature], [CombatState.Blocked], new(Player(Ir.PlayerKind.ThatPlayer))),
+                        Binding: "#3")))));
 }

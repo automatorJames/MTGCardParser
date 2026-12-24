@@ -385,6 +385,13 @@ public sealed record Characteristics(
             }
             bool Reaches((Effect Effect, Selector Objects, GameObject Source) x) => ReachesNow(((ObjectSelector)x.Objects).Filter, x.Source, types, subtypes, supertypes);
         }
+        // No longer a creature, it has no creature types either (205.1a): Tom, Bert, and William an artifact, a Hidden Stag an
+        // enchantment again, a God without its devotion. A kindred card keeps its own.
+        if (!types.Contains("Creature") && !types.Contains("Kindred") && !types.Contains("Tribal") && (card.Types.Contains("Creature") || typeChanges.Any(x => x.Change.Types?.Contains("Creature") == true)))
+        {
+            subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x) || _neverCreatures.Contains(x)).ToImmutableHashSet();
+            loseCreatureTypes = true;
+        }
         // 613.6: what a later layer's static reaches is judged on the types the type-changing layer left: "creatures you control
         // get +1/+1" pumps an enchantment Opalescence made a creature.
         if (withStatics && obj.Zone == Zone.Battlefield && (!types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes)))

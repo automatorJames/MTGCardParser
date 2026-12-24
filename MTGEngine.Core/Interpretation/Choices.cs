@@ -58,7 +58,7 @@ public static class Choices
     public static string Category(string kind) =>
         kind switch
         {
-            "NonlandCardName" or "CreatureCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => "CardName",
+            "NonlandCardName" or "CreatureCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" or RevealedNonlandCardName => "CardName",
             // "Choose a permanent type": a card type a permanent can have.
             "PermanentType" or SharedByCrafted => "CardType",
             // "Choose a color word": a color, recorded as the chosen "Color".
@@ -68,6 +68,9 @@ public static class Choices
         };
 
     public const string SharedByCrafted = "CardTypeSharedByCrafted";
+
+    /// <summary>"You choose the name of a nonland card revealed this way" (Interpreter.Choose).</summary>
+    public const string RevealedNonlandCardName = "RevealedNonlandCardName";
 
     /// <summary>
     /// The options for a choice of <paramref name="kind"/>, the likeliest first for the chooser: creature types by how

@@ -13,6 +13,9 @@ public sealed record Fixed(int Value) : Quantity;
 /// <summary>A variable named in the text: "x".</summary>
 public sealed record Variable(string Name) : Quantity;
 
+/// <summary>An amount as it was when the spell was cast: "for each modified creature you controlled as you cast this spell".</summary>
+public sealed record AsCast(Quantity Of) : Quantity;
+
 /// <summary>The number of objects a selector picks out ("the number of swamps you control", "for each creature you control").</summary>
 public sealed record CountOf(Selector Of) : Quantity;
 
@@ -242,6 +245,9 @@ public sealed record WasCast(Selector Spell, Selector By, ZoneRef From = null, b
 
 /// <summary>Whether an object was acted on by an earlier effect on the line: "if a card was milled this way".</summary>
 public sealed record WasAffectedThisWay(Selector Object, string Action) : Condition;
+
+/// <summary>Of a card on its way to a graveyard: "it wasn't cycled", that is, isn't being discarded to pay for its own cycling.</summary>
+public sealed record WasCycled(bool Negated = false) : Condition;
 
 /// <summary>How a spell was cast: "{this} was kicked", "it wasn't kicked".</summary>
 public sealed record WasCastWith(Selector Spell, string How, bool Negated = false, bool Twice = false) : Condition;

@@ -667,11 +667,16 @@ public sealed partial class Game
                     };
                     if (!applies)
                         continue;
+                    // "… and it wasn't cycled" (Abandoned Sarcophagus): the card being discarded to pay for its cycling now.
+                    if ((replacement.Would as ObjectEvent)?.While is WasCycled cycled && _beingCycled == obj.Id == cycled.Negated)
+                        continue;
                     // "Would be put into your graveyard", "… into an opponent's graveyard": whose card it is.
                     if ((replacement.Would as ObjectEvent)?.ZoneOwner is PlayerSelector whose && !(whose.Kind switch
                         {
                             PlayerKind.You => obj.Owner == source.Controller,
                             PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents => obj.Owner != source.Controller,
+                            // "Would be put into enchanted player's graveyard" (Wheel of Sun and Moon).
+                            PlayerKind.EnchantedPlayer => obj.Owner == source.AttachedToPlayer,
                             _ => true,
                         }))
                         continue;

@@ -3,7 +3,7 @@ namespace MTGRulesIR.Lowering;
 /// <summary>
 /// "You may pay {x}. If you do, draw x cards. X can't be greater than the amount of life you gained this turn." (Shanna, Purifying Blade):
 /// a sentence of its own that bounds what is paid, which belongs to the payment. (On a spell it stays the spell's, and bounds x as it is cast.)
-/// And "you may choose two instead": how many modes may be chosen, not a choice of its own.
+/// And "you may choose both instead": how many modes may be chosen (one, or both), not a choice of its own.
 /// </summary>
 static class BoundedPayment
 {
@@ -18,7 +18,8 @@ static class BoundedPayment
             }
         for (var at = 0; at < abilities.Count; at++)
             if (NodeWalker.Nodes(abilities[at]).Any(x => x is Optional { Effect: Instead { Effect: ChooseModes } }))
-                abilities[at] = (Ability)SelfReferenceRepair.Rewrite(abilities[at], x => x is Optional { Effect: Instead { Effect: ChooseModes } instead } ? instead : x);
+                abilities[at] = (Ability)SelfReferenceRepair.Rewrite(abilities[at], x => x is Optional { Effect: Instead { Effect: ChooseModes modes } instead }
+                    ? modes.Count is "Both" or "Two" ? instead with { Effect = modes with { Count = "OneOrBoth" } } : instead : x);
         return abilities;
     }
 

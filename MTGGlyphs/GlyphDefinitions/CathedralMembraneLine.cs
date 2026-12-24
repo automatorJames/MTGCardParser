@@ -17,5 +17,5 @@ public class CathedralMembraneLine : Glyph, ICardSpecific
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Each,
                         new([CardType.Creature], With: [new Ir.InCombatWith(ThisCard, "BlockedBy")])))]),
-        new Ir.ItsPhase(new("Combat")));
+        new Ir.ItsPhase(new("CombatPhase")));
 }

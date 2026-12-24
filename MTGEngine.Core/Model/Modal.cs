@@ -70,7 +70,9 @@ public static class Modal
                 j++;
             }
             // "Choose one. If this spell was cast using teamwork, choose both instead.": the other count, under its condition.
-            (Condition If, string Count)? instead = null;
+            // ("Choose one at random. If you discarded a card this turn, you choose one instead", in the one ability: Typhoid Mary, Fractured.)
+            (Condition If, string Count)? instead = EffectOf(ability) is Sequence { Steps: [.., ChooseModes, Conditional { If: var within, Then: Instead { Effect: ChooseModes chosenOtherwise }, Else: null }] }
+                ? (within, chosenOtherwise.Count) : null;
             if (j < list.Count && list[j] is SpellAbility { Effect: Conditional { If: var when, Then: Instead { Effect: ChooseModes other }, Else: null } })
             {
                 instead = (when, other.Count);
@@ -176,6 +178,7 @@ public static class Modal
             ChooseModes choose => choose,
             LetVariable { Effect: ChooseModes choose } => choose,
             Sequence { Steps: [.., ChooseModes choose] } => choose,
+            Sequence { Steps: [.., ChooseModes choose, Conditional { Then: Instead { Effect: ChooseModes }, Else: null }] } => choose,
             // "When you pay this cost one or more times, choose up to that many —" (Tranquil Frillback): a reflexive trigger's modes.
             Sequence { Steps: [.., WhenDone { Effect: ChooseModes choose }] } => choose,
             _ => null,
@@ -199,6 +202,7 @@ public static class Modal
     {
         Effect Replace(Effect effect) =>
             effect is Sequence { Steps: [.., ChooseModes] } sequence ? new Sequence([.. sequence.Steps.Take(sequence.Steps.Count - 1), modal])
+            : effect is Sequence { Steps: [.., ChooseModes, Conditional { Then: Instead { Effect: ChooseModes }, Else: null }] } either ? either.Steps.Count == 2 ? modal : new Sequence([.. either.Steps.Take(either.Steps.Count - 2), modal])
             : effect is Sequence { Steps: [.., WhenDone { Effect: ChooseModes } done] } reflexive ? new Sequence([.. reflexive.Steps.Take(reflexive.Steps.Count - 1), done with { Effect = modal }])
             : effect is LetVariable { Effect: ChooseModes } let ? let with { Effect = modal }
             : modal;

@@ -1214,12 +1214,17 @@ public sealed partial class Game
         return Math.Max(0, size);
     }
 
+    /// <summary>The card being discarded to pay for its own cycling ("and it wasn't cycled", <see cref="WasCycled"/>).</summary>
+    ObjectId? _beingCycled;
+
     /// <summary>Whether an aura says the protection it grants doesn't remove it (the Ward cycle).</summary>
-    /// <remarks>Or whether another on the same permanent, of the same player's, says so of all of that player's (Benevolent Blessing).</remarks>
+    /// <remarks>Or whether another on the same permanent, of the same player's, says so of all of that player's (Benevolent Blessing), or of every aura (Spectra Ward).</remarks>
     bool ProtectionExempt(GameObject aura) =>
         aura.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any()
         || aura.AttachedTo is { } worn && State.Battlefield.Any(x => x.AttachedTo == worn && x.Controller == aura.Controller
-            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Yours));
+            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Yours))
+        || aura.Card.IsAura && aura.AttachedTo is { } warded && State.Battlefield.Any(x => x.AttachedTo == warded
+            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Auras));
 
     /// <summary>The turn after whose cleanup an "until end of turn" emblem ceases to exist (Interpreter, CreateEmblem).</summary>
     public const string EmblemExpiresAfterTurn = "EmblemExpiresAfterTurn";
@@ -1475,6 +1480,11 @@ public sealed partial class Game
             if (lastColors.Any(cardColors.Contains))
                 return true;
         }
+        // "You can't cast this spell unless there are seven or more cards in your graveyard": the card's own rule, wherever it's cast from.
+        foreach (var own in card.Card.Abilities.Select(x => x is LabeledAbility labeled ? labeled.Ability : x).OfType<StaticAbility>())
+            if (own.Effect is CantPlay { Verb: "Cast", What: Self }
+                && (own.While is null || Conditions.Evaluate(own.While, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true))
+                return true;
         foreach (var restriction in RestrictionsOn(player))
         {
             if (restriction.Verb is not ("Cast" or "Play") || restriction.Verb == "Cast" && card.Card.IsLand)
@@ -2103,12 +2113,12 @@ public sealed partial class Game
         if (activated.Effect is ModalEffect { Count: "One" } oneMode && !oneMode.Modes.Any(m => ModePossible(m.Effect, player, obj.Id, 0)))
             return false;
         var slots = TargetSlots.Of([activated.Effect]).ToList();
+        // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
+        // (Sidisi): X as the mana value of something that could be sacrificed, or discarded.
+        if (ValuesOfX(Flatten(activated.Costs), player, obj.Id) is { } values)
+            return values.Any(x => TargetsAvailable(slots, player, obj.Id, x));
         if (TargetsAvailable(slots, player, obj.Id))
             return true;
-        // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
-        // (Sidisi): X as the mana value of something that could be sacrificed.
-        if (Flatten(activated.Costs).OfType<ActionCost>().Select(c => c.Action).OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrificeX)
-            return SacrificeCandidates(XUnbound(sacrificeX), player, obj.Id).Select(o => o.ManaValue).Distinct().Any(x => TargetsAvailable(slots, player, obj.Id, x));
         if (Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is not { } xMana)
             // "{t}, tap x untapped artifacts you control: copy target instant or sorcery spell with mana value x".
             return MostXOf(Flatten(activated.Costs).ToList(), player, obj) is { } payable && Enumerable.Range(1, payable).Any(x => TargetsAvailable(slots, player, obj.Id, x));
@@ -2258,6 +2268,10 @@ public sealed partial class Game
                     break;
                 // "Discard a creature card", "discard another card named {this}", "discard two nonland cards with the same name".
                 case ActionCost { Action: Discard discard }:
+                    // "{X}, discard a card with mana value X": one whose mana value can be paid.
+                    if (XInFilter(discard) && costs.OfType<PayMana>().Select(x => ActivationCost(source, x, effect, player)).FirstOrDefault(x => x.X > 0) is { } withX
+                        && ManaPayment.MaxX(State, player, withX, new ManaPayment.Purpose(Activating: source, Ability: effect)) is var mostX && ValuesOfX(costs, player, source.Id)?.Any(v => v <= mostX) != true)
+                        return false;
                     if (Discardable(discard, player, source.Id) is var discardable
                         && (SharedBy(discard) is { } share ? Conditions.MostSharing(discardable, share.Aspect, State) : discardable.Count) < (discard.Count is Variable ? 0 : (discard.Count as Fixed)?.Value ?? 1))
                         return false;
@@ -2957,10 +2971,12 @@ public sealed partial class Game
     /// The cards in hand a discard cost may take: "discard a creature card", "discard another card named {this}" (any
     /// card where the cost names none).
     /// </summary>
-    List<GameObject> Discardable(Discard discard, PlayerId player, ObjectId source)
+    /// <remarks>"A card with mana value X": of that <paramref name="x"/>, or while none is chosen (null) whatever some X would let it take.</remarks>
+    List<GameObject> Discardable(Discard discard, PlayerId player, ObjectId source, int? x = null)
     {
-        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-        return State.InZone(Zone.Hand, player).Where(x => discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)).ToList();
+        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: x ?? 0);
+        var filter = x is null ? XUnbound(discard.Filter) : discard.Filter;
+        return State.InZone(Zone.Hand, player).Where(o => filter is null || Resolver.PoolMatches(filter, o, ctx)).ToList();
     }
 
     /// <summary>"Discard two nonland cards with the same name": what the cards discarded must have in common.</summary>
@@ -2988,14 +3004,28 @@ public sealed partial class Game
     }
 
     /// <summary>A sacrifice cost whose filter names X ("a creature you control with mana value X", Sidisi): X is announced.</summary>
-    static bool XInFilter(Sacrifice sacrifice) =>
-        sacrifice.Objects is ObjectSelector { Filter.With: { } with } && with.OfType<CharacteristicBound>().Any(b => b.Value is Variable { Name: "X" or "x" });
+    static bool XInFilter(Sacrifice sacrifice) => XInFilter((sacrifice.Objects as ObjectSelector)?.Filter);
+
+    /// <summary>"Discard a card with mana value X" (Kozilek, the Great Distortion): likewise.</summary>
+    static bool XInFilter(Discard discard) => discard.Count is not Variable && XInFilter(discard.Filter);
+
+    static bool XInFilter(ObjectFilter filter) => filter?.With?.OfType<CharacteristicBound>().Any(b => b.Value is Variable { Name: "X" or "x" }) == true;
+
+    static ObjectFilter XUnbound(ObjectFilter filter) =>
+        XInFilter(filter) ? filter with { With = filter.With.Where(w => w is not CharacteristicBound { Value: Variable { Name: "X" or "x" } }).ToList() } : filter;
+
+    /// <summary>The Xs that something could be sacrificed or discarded for, where a cost's filter names X; null where none does.</summary>
+    List<int> ValuesOfX(IEnumerable<Cost> costs, PlayerId player, ObjectId source)
+    {
+        var actions = costs.OfType<ActionCost>().Select(x => x.Action).ToList();
+        var could = actions.OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrifice ? SacrificeCandidates(XUnbound(sacrifice), player, source)
+            : actions.OfType<Discard>().FirstOrDefault(XInFilter) is { } discard ? Discardable(discard, player, source) : null;
+        return could?.Select(o => o.ManaValue).Distinct().Order().ToList();
+    }
 
     /// <summary>The cost with its X bound taken out: what could be sacrificed for some X.</summary>
     static Sacrifice XUnbound(Sacrifice sacrifice) =>
-        XInFilter(sacrifice) && sacrifice.Objects is ObjectSelector { Filter: { With: { } with } filter } selector
-            ? sacrifice with { Objects = selector with { Filter = filter with { With = with.Where(w => w is not CharacteristicBound { Value: Variable { Name: "X" or "x" } }).ToList() } } }
-            : sacrifice;
+        XInFilter(sacrifice) && sacrifice.Objects is ObjectSelector selector ? sacrifice with { Objects = selector with { Filter = XUnbound(selector.Filter) } } : sacrifice;
 
     IEnumerable<GameObject> SacrificeCandidates(Sacrifice sacrifice, PlayerId player, ObjectId source, int x = 0)
     {
@@ -3178,19 +3208,24 @@ public sealed partial class Game
             most = Math.Min(most, MostXOf(costsPaid, player, obj) ?? most);
             if (most < minX)
                 return;
-            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most, obj.Id)).Number, minX, most) : 0;
+            // "{X}, discard a card with mana value X" (Knollspine Invocation): one of the mana values there are.
+            var discarded = ValuesOfX(costsPaid, player, source)?.Where(v => v >= minX && v <= most).ToList();
+            if (discarded is { Count: 0 })
+                return;
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", discarded?[0] ?? minX, discarded?[^1] ?? most, obj.Id)).Number, minX, most) : 0;
+            if (discarded is not null)
+                x = discarded.OrderBy(v => Math.Abs(v - x)).First();
         }
         // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
         // (Sidisi, Regent of the Mire): X is announced, one of the mana values of what could be sacrificed, before the target.
-        else if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrificeX)
+        else if (ValuesOfX(costsPaid, player, source) is { } possible)
         {
             xInCost = true;
             var xSlots = TargetSlots.Of([effect]).ToList();
-            var values = SacrificeCandidates(XUnbound(sacrificeX), player, source).Select(o => o.ManaValue).Distinct().Order()
-                .Where(v => xSlots.Count == 0 || TargetsAvailable(xSlots, player, source, v)).ToList();
+            var values = possible.Where(v => xSlots.Count == 0 || TargetsAvailable(xSlots, player, source, v)).ToList();
             if (values.Count == 0)
                 return;
-            var asked = values.Count == 1 ? values[0] : Decide(new ChooseNumber(player, "Choose X (the mana value of what you'll sacrifice)", values[0], values[^1])).Number;
+            var asked = values.Count == 1 ? values[0] : Decide(new ChooseNumber(player, "Choose X (the mana value of what you'll give up)", values[0], values[^1])).Number;
             x = values.OrderBy(v => Math.Abs(v - asked)).First();
         }
         else if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Discard>().FirstOrDefault(d => d.Count is Variable) is { } discardX)
@@ -3301,7 +3336,7 @@ public sealed partial class Game
                 }
                 case ActionCost { Action: Discard discard }:
                 {
-                    var discardable = Discardable(discard, player, source);
+                    var discardable = Discardable(discard, player, source, x);
                     // "Discard your hand" (Lion's Eye Diamond): every card, no choice.
                     var count = discard.Count is Special { Kind: "All" } ? discardable.Count : discard.Count is Variable ? x : (discard.Count as Fixed)?.Value ?? 1;
                     var hand = discardable.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
@@ -3373,6 +3408,9 @@ public sealed partial class Game
                 }
                 case ActionCost { Action: var action }:
                 {
+                    // "Remove a +1/+1 counter or a charge counter from a permanent you control" (Ion Storm): only what can be paid is chosen.
+                    if (action is ChoiceOf either && either.Options.Where(o => ActionPayable(o, player, source, x)).ToList() is { Count: > 0 } payableOnes && payableOnes.Count < either.Options.Count)
+                        action = payableOnes.Count == 1 ? payableOnes[0] : either with { Options = payableOnes };
                     // "Exile x creature cards from your graveyard": the x chosen as it's activated.
                     var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
@@ -3384,8 +3422,10 @@ public sealed partial class Game
                         x = LastDieRoll;
                     break;
                 }
-                case DiscardThis:
+                case DiscardThis discarding:
+                    _beingCycled = discarding.Cycling ? source : null;
                     Discard(player, source);
+                    _beingCycled = null;
                     paid.Add(TargetRef.Of(source));
                     break;
                 case TapCreaturesWithPower crew:

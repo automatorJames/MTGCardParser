@@ -7,6 +7,5 @@ public class SpectraWardRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["this effect doesn't remove auras"];
 
-    // 'this effect doesn't remove auras' not modeled.
-    public Ir.IrNode Means => Nothing;
+    public Ir.IrNode Means => new Ir.StaticAbility(new Ir.ProtectionDoesntRemoveThis(Auras: true));
 }

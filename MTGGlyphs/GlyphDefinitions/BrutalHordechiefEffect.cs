@@ -7,12 +7,13 @@ public class BrutalHordechiefEffect : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["creatures your opponents control block this turn if able, and you choose how those creatures block"];
 
-    // 'you choose how those creatures block' not modeled.
-    public Ir.IrNode Means => new Ir.MustCombat(
-        new Ir.ObjectSelector(
-            Ir.Quantifier.All,
-            new([CardType.Creature], Controller: new(Player(Ir.PlayerKind.YourOpponents))),
-            Binding: "#1"),
-        ["Block"],
-        "ThisTurn");
+    public Ir.IrNode Means => Steps(
+        new Ir.MustCombat(
+            new Ir.ObjectSelector(
+                Ir.Quantifier.All,
+                new([CardType.Creature], Controller: new(Player(Ir.PlayerKind.YourOpponents))),
+                Binding: "#1"),
+            ["Block"],
+            "ThisTurn"),
+        new Ir.ChooseBlocks(You, new Ir.ThisTurn()));
 }

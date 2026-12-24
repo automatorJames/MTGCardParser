@@ -65,7 +65,7 @@ public sealed partial class Game
             return;
         if (State.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == player && x.Card is not null) != 1)
             return;
-        if (Forbidden(player, obj) || !AdditionalPayable(cost, player, card, 0) || !KeywordCastPayable(obj, player, cost) || !TargetsAvailable(SpellSlots(obj.Card), player, card))
+        if (Forbidden(player, obj) || !BesidesManaPayable(cost, player, card) || !KeywordCastPayable(obj, player, cost) || !TargetsAvailable(SpellSlots(obj.Card), player, card))
             return;
         if (Decide(new YesNo(player, $"Miracle: cast {obj.Card.Name} for {Interpreter.Describe(new PayCost(cost))}?")).Yes)
             Cast(card, player, 0, alternative: MiracleCast);
@@ -113,7 +113,7 @@ public sealed partial class Game
         IEnumerable<GameObject> graveyard = fromGraveyard.Count == 0 ? [] : State.Player(player).Graveyard.Select(State.Object)
             .Where(x => x is not null && fromGraveyard.Any(p => p.Permission.Plays.Any(play => PlayableBy(play, x, player, p.Source.Id))));
         foreach (var obj in State.Player(player).Hand.Select(State.Object).Where(x => x is not null).Concat(graveyard).ToList())
-            if (KeywordCost(WithGranted(obj), "Sneak") is { } cost && !Forbidden(player, obj) && AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost)
+            if (KeywordCost(WithGranted(obj), "Sneak") is { } cost && !Forbidden(player, obj) && BesidesManaPayable(cost, player, obj.Id) && KeywordCastPayable(obj, player, cost)
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
                 yield return new CastSpell(obj.Id, 0, Alternative: SneakCast);
     }
@@ -128,7 +128,7 @@ public sealed partial class Game
             || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             yield break;
         // Its own escape, or one it's given there ("each nonland card in your graveyard has escape", Underworld Breach).
-        if (KeywordCost(WithGranted(obj), "Escape") is { } escape && AdditionalPayable(escape, player, obj.Id, 0) && KeywordCastPayable(obj, player, escape))
+        if (KeywordCost(WithGranted(obj), "Escape") is { } escape && BesidesManaPayable(escape, player, obj.Id) && KeywordCastPayable(obj, player, escape))
             yield return new CastSpell(obj.Id, 0, Alternative: EscapeCast);
         if (obj.Card.Keywords.Contains("Retrace") && CanAffordToCast(obj, player) && AdditionalPayable(_retraceCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: RetraceCast);
@@ -140,7 +140,7 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, 0, Alternative: HarmonizeCast);
         // Mayhem: from the graveyard for its mayhem cost, if it was discarded this turn; its own, or one it's given there
         // ("each nonland card in your graveyard has mayhem. the mayhem cost is equal to its mana cost").
-        if (KeywordCost(WithGranted(obj), "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && AdditionalPayable(mayhem, player, obj.Id, 0) && KeywordCastPayable(obj, player, mayhem))
+        if (KeywordCost(WithGranted(obj), "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && BesidesManaPayable(mayhem, player, obj.Id) && KeywordCastPayable(obj, player, mayhem))
             yield return new CastSpell(obj.Id, 0, Alternative: MayhemCast);
     }
 

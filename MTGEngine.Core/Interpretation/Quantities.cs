@@ -632,6 +632,10 @@ public static class Quantities
             case Special { Kind: "GreatestPowerAsCast" }:
                 return ctx.Source is { } casting && ctx.State.Object(casting)?.CastWith?.FirstOrDefault(x => x.StartsWith("GreatestPower:", StringComparison.Ordinal)) is { } greatestNoted
                     && int.TryParse(greatestNoted["GreatestPower:".Length..], out var greatestPower) ? greatestPower : 0;
+            // "For each modified creature you controlled as you cast this spell": noted then (Game.Cast).
+            case AsCast asCast:
+                return ctx.Source is { } theSpell && ctx.State.Object(theSpell)?.CastWith?.FirstOrDefault(x => x.StartsWith($"{nameof(AsCast)}:", StringComparison.Ordinal)) is { } countNoted
+                    && int.TryParse(countNoted[(nameof(AsCast).Length + 1)..], out var countThen) ? countThen : Evaluate(asCast.Of, ctx);
             // "The greatest amount of damage dealt by a source to a permanent or player this turn".
             case Special { Kind: "GreatestDamageThisTurn" }:
                 return ctx.State.ThisTurnEventList.OfType<DamageDealt>().Select(x => x.Amount).DefaultIfEmpty(0).Max();
@@ -1240,7 +1244,8 @@ public static class Conditions
             {
                 int Count(PlayerId player) => state.Battlefield.Count(x => x.Controller == player && Filters.Matches(state, filter, x, ctx.Controller, ctx.Source, ctx: ctx));
                 var subjects = compare.Player is null ? [ctx.Controller] : Resolver.Players(compare.Player, ctx);
-                bool Beats(int mine, int theirs) => compare.Bound == "AtMost" ? mine < theirs : mine > theirs;
+                // ("Controls the most creatures or is tied for the most": Hooded Horror.)
+                bool Beats(int mine, int theirs) => compare.Bound switch { "AtMost" => mine < theirs, "MostOrTied" => mine >= theirs, _ => mine > theirs };
                 return subjects.Any(subject =>
                 {
                     var others = compare.ComparedTo is PlayerSelector { Kind: PlayerKind.EachOtherPlayer }
