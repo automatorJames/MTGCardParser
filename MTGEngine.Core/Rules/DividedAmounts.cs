@@ -50,7 +50,8 @@ public sealed partial class Game
         if (among is not (ObjectSelector { Quantifier: Quantifier.Target } or Union) || amount is Special or AmountThisWay || Quantities.Evaluate(amount, ctx) is not { } total)
             return item;
         var targets = item.Targets.Where(Resolver.Targets(among, ctx).Contains).Distinct().ToList();
-        if (targets.Count < 2 || total <= targets.Count)
+        // (Two damage among two targets is one to each, and stays so when one of them is gone: 608.2b.)
+        if (targets.Count < 2)
             return item;
         var shares = Divide(item.Controller, total, targets, item.Source);
         return item with { Shares = [.. item.Targets.Select((x, n) => item.Targets.IndexOf(x) == n && targets.IndexOf(x) is >= 0 and var at ? shares[at] : 0)] };
