@@ -43,7 +43,8 @@ public sealed record SearchOptions(
     bool HoldTricks = false,
     bool KeepPrior = false,
     bool HoldInstants = false,
-    bool LandDrop = true);
+    bool LandDrop = true,
+    bool SaveTricks = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -761,6 +762,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 || Heuristics.Restraint.FindsNothing(state, state.Priority, options[i]) || Heuristics.Restraint.ExpiresUnused(state, state.Priority, options[i])
                 || Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, options[i]) || Heuristics.Restraint.SpellWasted(state, state.Priority, options[i])
                 || Heuristics.Restraint.SpendsLifeSaver(state, state.Priority, options[i]) || Heuristics.Restraint.SpendsCombatAnswer(state, state.Priority, options[i]))
+                continue;
+            if (_options.SaveTricks && Heuristics.Restraint.SpendsTrick(state, state.Priority, options[i]))
                 continue;
             // A card it would discard at cleanup is better cast: at its own end step with more cards than it may keep, passing isn't a candidate when a spell is.
             if (discarding && options[i] is PassPriority)

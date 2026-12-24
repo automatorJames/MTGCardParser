@@ -530,6 +530,53 @@ public static class Restraint
         return state.Step is Step.DeclareBlockers && mine.Any(x => x.Blocking is not null || x.Attacking && state.Battlefield.Any(y => y.Blocks(x.Id)));
     }
 
+    /// <summary>
+    /// A combat trick spent for a little damage (Search cast Jump Scare, +2/+2 for the turn, on an attacker no one had blocked, early
+    /// in the game): an instant that does nothing lasting, with no fight for it to change and nothing aimed at its creatures. It's kept
+    /// for a fight, unless its damage could win the game now, or a creature of its own answers to being targeted or to the cast.
+    /// </summary>
+    public static bool SpendsTrick(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Zone: Zone.Hand, Card: { IsInstant: true } card } || !OnlyForAFight(card)
+            || !state.StackIsEmpty || UnderThreat(state, me))
+            return false;
+        // (A card it would discard at the end of the turn is better cast.)
+        if (state.Step == Step.End && state.ActivePlayer == me && state.Player(me).Hand.Count > 7)
+            return false;
+        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut).ToList();
+        if (mine.Any(x => Characteristics.AbilitiesOf(state, x).OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Events: var events } && events.Any(e => e is "Cast" or "BecomesTarget"))))
+            return false;
+        if (state.ActivePlayer != me || state.Step > Step.DeclareBlockers)
+            return true;
+        var hitting = mine.Where(x => Characteristics.Of(state, x) is { IsCreature: true } t && (state.Step >= Step.DeclareAttackers ? x.Attacking : !x.Tapped && !t.Cant("Attack")))
+            .Select(x => Math.Max(0, Characteristics.Of(state, x).Power)).ToList();
+        if (hitting.Count == 0)
+            return true;
+        var pumps = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Pump>().ToList();
+        if (pumps.Any(p => p.Power is not (null or Fixed)))
+            return false;
+        var more = pumps.Sum(p => p.Power is Fixed { Value: var v } ? v : 0);
+        if (pumps.SelectMany(p => p.Keywords ?? []).Any(k => k.Keyword is "DoubleStrike" or "Double strike"))
+            more += hitting.Max() + more;
+        return !state.Players.Any(x => x.Id != me && x.Life <= hitting.Sum() + more);
+    }
+
+    /// <summary>Whether all a spell does is boost creatures for the turn (what it does as one dies this turn included).</summary>
+    static bool OnlyForAFight(CardDefinition card) =>
+        CardRoles.Of(card) == Role.Trick
+        && card.Abilities.OfType<SpellAbility>().ToList() is { Count: > 0 } spell
+        && spell.All(x => Passing(x.Effect, false));
+
+    static bool Passing(Effect effect, bool lasting) => effect switch
+    {
+        Sequence { Steps: var steps } => steps.All(x => Passing(x, lasting)),
+        Lasting { Effect: var within } => Passing(within, true),
+        Pump { Remove: false } pump => lasting || pump.Duration is not null,
+        Animate => lasting,
+        Delayed => true,
+        _ => false,
+    };
+
     // Sleight of Hand can't hurt the creatures Brave the Elements shields. Pyroclasm can, even without targets.
     static bool SweepsCreatures(GameState state, StackItem item, List<GameObject> mine)
     {
