@@ -2644,7 +2644,8 @@ public static class Interpreter
                     return Skipped(game, aspect, "aspect", ctx);
                 // "Return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)" (Enduring
                 // Innocence): the card the step before put back is the "it" that changes, though its creature left.
-                var returned = !ctx.SelfStillPresent && ctx.Source is { } back && game.State.Object(back) is { Zone: Zone.Battlefield };
+                // (One another effect had put back before is a new object, and stays what it is: rule 400.7.)
+                var returned = !ctx.SelfStillPresent && ctx.Source is { } back && game.State.Object(back) is { Zone: Zone.Battlefield } && game.MovedWhileResolving(back);
                 var objects = aspect.Objects is null or Self && !ctx.SelfStillPresent && !returned ? []
                     : aspect.Objects is null or Self && returned ? [ctx.Source.Value]
                     : aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
