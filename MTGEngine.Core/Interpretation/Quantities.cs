@@ -1244,7 +1244,8 @@ public static class Conditions
             {
                 int Count(PlayerId player) => state.Battlefield.Count(x => x.Controller == player && Filters.Matches(state, filter, x, ctx.Controller, ctx.Source, ctx: ctx));
                 var subjects = compare.Player is null ? [ctx.Controller] : Resolver.Players(compare.Player, ctx);
-                bool Beats(int mine, int theirs) => compare.Bound == "AtMost" ? mine < theirs : mine > theirs;
+                // ("Controls the most creatures or is tied for the most": Hooded Horror.)
+                bool Beats(int mine, int theirs) => compare.Bound switch { "AtMost" => mine < theirs, "MostOrTied" => mine >= theirs, _ => mine > theirs };
                 return subjects.Any(subject =>
                 {
                     var others = compare.ComparedTo is PlayerSelector { Kind: PlayerKind.EachOtherPlayer }
