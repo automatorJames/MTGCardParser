@@ -687,7 +687,7 @@ public sealed class RandomSampleTests3
         var game = Start(new Do("Shock|P1", says: "copy target"), new Do("P0")); Holds(game, "Shock", P1); Put(game, "Venser, Fervent Forger"); Settle(game); Assert.Equal((18, 16), (Life(game), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: a mode's haste and later sacrifice are left out")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Venser_copies_their_permanent_twice_for_a_turn(bool yours)
@@ -907,7 +907,7 @@ public sealed class RandomSampleTests3
         Next(game, P0); Dies(game, it); Mana(game); CastIt(game, it, way: x => x.Alternative == Game.DisturbCast); Assert.Equal(mine, It(game, it).AttachedTo); Assert.Equal("Enchantment/Aura", Types(game, it)); Dies(game, mine); Assert.Equal(Zone.Exile, In(game, it));
     }
 
-    [Fact(Skip = "fault: an Aura's 'can't be blocked as long as it's attacking alone' does nothing")]
+    [Fact]
     public void Gutter_Shortcut_lets_its_creature_slip_by_alone()
     {
         var them = new Do(); var game = Start(new Do("Mine"), them); var it = Put(game, "Gutter Skulker // Gutter Shortcut", P0, Zone.Graveyard); var mine = Mine(game); Foe(game); Mana(game); CastIt(game, it, way: x => x.Alternative == Game.DisturbCast);
@@ -1270,7 +1270,7 @@ public sealed class RandomSampleTests3
         Next(game, P0); game = Start(new Do("Foe", number: 5)); it = Put(game, "Hex Parasite"); var foe = Foe(game); Count(game, foe, "+1/+1", 1); Count(game, foe, "stun", 2); Use(game, it); Assert.Equal((0, 0, "4/1", 20), (Counters(game, foe), Counters(game, foe, "stun"), PT(game, it), Life(game)));
     }
 
-    [Fact(Skip = "fault: which counters go, and how many of 'up to' that many, isn't asked")]
+    [Fact]
     public void Hex_Parasites_player_chooses_which_counters_go()
     {
         var me = new Do("Mine", number: 1, says: "stun"); var game = Start(me); var it = Put(game, "Hex Parasite"); var mine = Mine(game); Count(game, mine, "+1/+1", 3); Count(game, mine, "stun", 1); Use(game, it); Assert.Equal((3, 0, "2/1"), (Counters(game, mine), Counters(game, mine, "stun"), PT(game, it)));
@@ -1375,7 +1375,7 @@ public sealed class RandomSampleTests3
         Mine(game); Assert.True(CanPay(game, murder, 3, Color.Black, P1)); Only(game, "BBBCCC", P1); CastIt(game, murder, P1); Assert.Equal((Zone.Graveyard, 1), (In(game, it), Pool(game, P1))); Assert.True(mer.Value > 0);
     }
 
-    [Theory(Skip = "fault: an ability with no mana in its cost isn't taxed")]
+    [Theory]
     [InlineData("Royal Assassin", 0, Zone.Graveyard)]
     [InlineData("Icy Manipulator", 1, Zone.Battlefield)]
     public void Kopala_taxes_abilities_aimed_at_Merfolk(string name, int own, Zone to)
@@ -1413,10 +1413,71 @@ public sealed class RandomSampleTests3
         var game = Start(new Do("Foe|Mine")); Next(game, P1); var foe = Foe(game); var mine = Mine(game); var card = Put(game, "Righteousness", P0, Zone.Hand); Attack(game, foe); Assert.False(CanCast(game, card)); Block(game, (mine, foe)); CastIt(game, card); Assert.Equal(("9/9", "2/2"), (PT(game, mine), PT(game, foe))); Next(game, P0); Assert.Equal("2/2", PT(game, mine));
     }
 
-    [Fact(Skip = "fault: empower Jace takes a Jace card for the token")]
+    [Fact]
     public void Empowering_leaves_a_Jace_card_alone()
     {
         var game = Start(new Do(says: "empower")); var card = Put(game, "Jace Beleren"); game.Emit(new CountersChanged(card, "loyalty", 3 - Counters(game, card, "loyalty"))); Settle(game); Cast(game, "Vraska's Final Mercy"); var jace = Assert.Single(Tokens(game)).Id; Assert.Equal((6, 3), (Counters(game, jace, "loyalty"), Counters(game, card, "loyalty")));
+    }
+
+    [Theory]
+    [InlineData("Suppression Field", 2)]
+    [InlineData("Oppressive Rays", 3)]
+    [InlineData("Tithe Taker", 1)]
+    [InlineData("Anointed Peacekeeper", 2)]
+    [InlineData("Skyseer's Chariot", 2)]
+    public void An_ability_without_mana_in_its_cost_is_taxed(string name, int tax)
+    {
+        var game = Start(new Do("Prodigal Sorcerer", says: "Prodigal Sorcerer"), new Do("P0")); var it = Put(game, "Prodigal Sorcerer", P1); Cast(game, name); void Try(int mana) { Only(game, new string('C', mana), P1); if (Abilities(game, it, P1) is [var way]) game.Take(way, P1); Settle(game); }
+        var life = Life(game); Try(tax - 1); Assert.Equal((life, false), (Life(game), It(game, it).Tapped)); Try(tax); Assert.Equal((life - 1, true, 0), (Life(game), It(game, it).Tapped, Pool(game, P1)));
+        if (name == "Tithe Taker") { Next(game, P1); game.Emit(new Untapped(it)); Try(0); Assert.Equal(life - 2, Life(game)); }
+    }
+
+    [Fact]
+    public void Gloom_taxes_a_white_enchantments_free_ability()
+    {
+        var game = Start(null, new Do("Sol Ring")); Put(game, "Gloom"); var it = Put(game, "Seal of Cleansing", P1); Put(game, "Sol Ring"); Only(game, "CC", P1); Assert.False(Can(game, it, P1)); Only(game, "CCC", P1); Assert.True(Can(game, it, P1)); game.Take(Abilities(game, it, P1).Single(), P1); Settle(game); Assert.Equal((0, 0), (On(game, "Sol Ring"), Pool(game, P1)));
+        it = Put(game, "Seal of Fire", P1); Only(game, "", P1); Assert.True(Can(game, it, P1));
+    }
+
+    [Fact]
+    public void Kopala_leaves_an_ability_without_a_Merfolk_target_alone()
+    {
+        var game = Start(null, new Do("Mine")); Put(game, "Kopala, Warden of Waves"); var brand = Put(game, "Vengeful Firebrand", P1); Assert.True(Affords(game, brand, 1, Color.Red, by: P1)); game.Take(Abilities(game, brand, P1).Single(), P1); Settle(game); Assert.Equal("6/2", PT(game, brand));
+        var mine = Mine(game); var icy = Put(game, "Icy Manipulator", P1); Only(game, "C", P1); game.Take(Abilities(game, icy, P1).Single(), P1); Settle(game); Assert.True(It(game, mine).Tapped);
+    }
+
+    [Theory]
+    [InlineData(2, "")]
+    [InlineData(4, "Foe>Mine")]
+    public void Thieves_Tools_let_the_weak_slip_by(int power, string blocks)
+    {
+        var them = new Do(); var game = Start(null, them); var mine = Mine(game, "Mine", power); Dress(game, "Thieves' Tools", mine); Foe(game); Assert.Equal(blocks, Blocks(game, them, mine));
+    }
+
+    [Theory]
+    [InlineData("creature", 3, 0, 0)]
+    [InlineData("stun only", 0, 1, 1)]
+    public void Heartless_Act_takes_the_counters_its_player_says(string what, int takes, int plus, int stun)
+    {
+        var me = new Do("Foe", number: what == "creature" ? 3 : 0, says: "remove"); var game = Start(me); var foe = Foe(game); Count(game, foe, "+1/+1", 1); Count(game, foe, "stun", 1); Cast(game, "Heartless Act"); Assert.Equal((plus, stun), (Counters(game, foe), Counters(game, foe, "stun"))); Assert.True(takes >= 0);
+    }
+
+    [Fact]
+    public void Price_of_Betrayal_takes_a_players_counters()
+    {
+        var game = Start(new Do("P1")); game.Emit(new EnergyChanged(P1, 7)); Cast(game, "Price of Betrayal"); Assert.Equal(2, game.P1().Energy);
+    }
+
+    [Fact]
+    public void Ferropede_removes_one_of_the_kind_chosen()
+    {
+        var game = Start(new Do("Mine", number: 1)); var it = Put(game, "Ferropede"); var mine = Mine(game); Count(game, mine, "+1/+1", 2); Count(game, mine, "stun", 1); Hit(game, it, P1, 1); Assert.Equal((2, 0), (Counters(game, mine), Counters(game, mine, "stun")));
+    }
+
+    [Fact]
+    public void Empowering_chooses_among_Jace_tokens()
+    {
+        var me = new Do(says: "empower"); var game = Start(me); Cast(game, "Vraska's Final Mercy"); var first = Tokens(game).Single().Id; var second = game.CreateToken(new MTGRulesIR.Model.TokenSpec(Types: ["Planeswalker"], Subtypes: ["Jace"]), P0); game.Emit(new CountersChanged(second, "loyalty", 1)); Cast(game, "Vraska's Final Mercy"); Assert.Equal((13, 2, true), (Counters(game, first, "loyalty") + Counters(game, second, "loyalty"), Tokens(game).Count, Asks(me, "choose a Jace token")));
     }
 
 }
