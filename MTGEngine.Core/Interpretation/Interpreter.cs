@@ -3931,6 +3931,14 @@ public static class Interpreter
                 // "Until this creature is turned face down": until it is (Game.CopyHolds).
                 if (copy.Duration is UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["IsTurnedFaceDown"] } })
                     lasts = new CopyLayer(null, UntilFaceDown: true);
+                // "Until the next end step" (Niko, Light of Hope): till it begins, not till the turn is over; said in an end step, the next turn's.
+                else if (copy.Duration is UntilPhase { Phase: { Phase: "EndStep", Next: true, Whose: null } })
+                {
+                    if (state.Step >= Step.End)
+                        until = state.Turn + 1;
+                    else
+                        lasts = new CopyLayer(null, While: new ItsPhase(new PhaseRef("EndStep"), Negated: true), Source: ctx.Source, SourceController: ctx.Controller);
+                }
                 else if (copy.Duration is While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } })
                 {
                     var holder = ctx.Source is { } held ? state.Object(held) : null;
