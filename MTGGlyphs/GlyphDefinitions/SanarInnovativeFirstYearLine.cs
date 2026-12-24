@@ -120,8 +120,11 @@ public class SanarInnovativeFirstYearLine : Glyph, ICardSpecific
                     new Ir.PlayCard(
                         You,
                         new Ir.ObjectSelector(
-                            Ir.Quantifier.Those,
-                            new([Ir.ObjectKind.Card], With: [new Ir.Related(Ir.Relation.ExiledWith, ThisCard)])),
+                            Ir.Quantifier.All,
+                            new(
+                                [Ir.ObjectKind.Card],
+                                With: [new Ir.Related(Ir.Relation.ExiledWith, ThisCard), new Ir.ActedOn(null, "Exiled")],
+                                Zone: new("Exile"))),
                         Duration: new Ir.ThisTurn()),
                     You))));
 }
