@@ -7,7 +7,6 @@ public class TheGhoulGunslingerLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever the ghoul or another nontoken zombie or mutant you control dies, target player gets two rad counters. if that player is you, create a treasure token"];
 
-    // Which player, chosen as it resolves.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(
             new Ir.Union(
@@ -19,8 +18,9 @@ public class TheGhoulGunslingerLine : Glyph, ICardSpecific
                         Other: true)],
                 Ir.Connective.Or),
             ["Dies"]),
-        new Ir.ChoiceOf(
-            [
-                Steps(new Ir.PutCounters(You, new("rad", 2)), new Ir.CreateTokens(new Ir.TokenSpec(Predefined: "Treasure"), 1)),
-                new Ir.PutCounters(Player(Ir.PlayerKind.AnyOpponent), new("rad", 2))]));
+        Steps(
+            new Ir.PutCounters(new Ir.PlayerSelector(Ir.PlayerKind.TargetPlayer, Binding: "#1"), new("rad", 2)),
+            new Ir.Conditional(
+                new Ir.ObjectIs(new Ir.Reference("#1", "that player"), [new("You", "PlayerIdentity")]),
+                new Ir.CreateTokens(new Ir.TokenSpec(Predefined: "Treasure"), 1))));
 }

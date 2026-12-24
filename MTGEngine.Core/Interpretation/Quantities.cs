@@ -1418,6 +1418,9 @@ public static class Conditions
             // "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree): this one's (Interpreter's ChangeZone).
             case ObjectIs { Aspects: [{ Value: GameObject.PutWithThis }] } putWith:
                 return Resolver.Targets(putWith.Object, ctx).Any(x => x.IsObject && ctx.Source is { } putter && state.Object(x.Object.Value)?.Chosen(GameObject.PutWithThis) == putter.Value.ToString()) != putWith.Negated;
+            // "If that player is you" (The Ghoul, Gunslinger).
+            case ObjectIs { Aspects: [{ Value: "You", Vocabulary: "PlayerIdentity" }] } isYou:
+                return Resolver.Players(isYou.Object, ctx).Contains(ctx.Controller) != isYou.Negated;
             case ObjectIs aspect:
             {
                 // (A token that was attacking, Zurgo Stormrender, is gone: as it last was.)
