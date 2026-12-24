@@ -941,6 +941,10 @@ public static class Filters
             case ActedOn { Action: "Cast", Span: "ThisTurn" or null } castThisTurn:
                 return state is not null && state.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Spell == obj.Id
                     && (castThisTurn.By is null || Resolver.Players(state, castThisTurn.By, you, source).Contains(x.Item.Controller)));
+            // "Return to your hand all cards in your graveyard that you cycled or discarded this turn" (Shadow of the Grave): a cycled card is discarded.
+            case ActedOn { Action: "Discarded" or "CycledOrDiscarded", Span: "ThisTurn" or null } threw:
+                return state is not null && state.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id
+                    && (threw.By is null || Resolver.Players(state, threw.By, you, source).Contains(x.Player)));
             // "If you control a creature that fought this turn": either of the two.
             // "A creature dealt damage this turn by a spider you controlled": judged as the dealer is, or as it last was.
             case ActedOn { Action: "DealtDamageBy", By: ObjectSelector { Filter: { } dealing }, Span: "ThisTurn" or null }:
