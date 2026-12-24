@@ -58,6 +58,19 @@ public sealed class SearchPolicyTests
         return game.Log.Skip(start).OfType<SpellCast>().Select(x => x.Item.Spell is { } spell ? game.State.Object(spell)?.Card.Name : "?").FirstOrDefault();
     }
 
+    [Fact]
+    public void A_bot_in_a_seat_that_may_tap_lands_by_hand_leaves_them_to_payment()
+    {
+        var bot = Bot(3, x => x);
+        var game = Board(bot, "Mountain", 4, ("Hill Giant", P0, Zone.Hand));
+        game.TapsForManaByHand = [P0];
+        var start = game.Log.Count;
+        game.PlayTurn(P0);
+        Assert.Contains(game.Log.Skip(start), x => x is SpellCast);
+        // It tapped and untapped the same land without end.
+        Assert.InRange(bot.Stats.Searched, 1, 20);
+    }
+
     [Theory]
     [InlineData("Hill Giant")]
     [InlineData("Raging Goblin")]

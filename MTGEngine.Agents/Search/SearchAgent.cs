@@ -1379,8 +1379,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <param name="horizon">The positions to keep: at the first decision after each of so many turns past this one, the game's end standing for those it never came to (0: three, and none for those).</param>
     /// <param name="whole">False: played no further than the last of those, the very positions a whole playout goes through in a quarter of the time or so.</param>
     /// <param name="elsewhere">Each plan is carried out once more for each playout, on a deal apart (<see cref="StudiedPlayout.Elsewhere"/>), the same for every plan.</param>
-    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true, bool elsewhere = false) =>
-        PlayedToTheEnd(game, me, actions, plans, plans.Select(_ => playouts).ToList(), decision, null, horizon, whole, elsewhere);
+    /// <param name="players">Who plays both sides on, from a seed, on the same deals; null for the rollouts' player.</param>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true, bool elsewhere = false, Func<int, IDecisionMaker> players = null) =>
+        PlayedToTheEnd(game, me, actions, plans, plans.Select(_ => playouts).ToList(), decision, players, horizon, whole, elsewhere);
 
     IReadOnlyList<IReadOnlyList<StudiedPlayout>> PlayedToTheEnd(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, IReadOnlyList<int> times, int decision, Func<int, IDecisionMaker> players, int horizon = 0, bool whole = true, bool elsewhere = false)
     {
@@ -1684,6 +1685,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
             // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
+                continue;
+            // A person's seat may tap lands by hand (Game.TapsForManaByHand); a bot playing it on, in an audit, would tap and untap them for ever.
+            if (options[i] is TapForMana or UndoManaTap)
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0 || plusLoyalty) && options[i] is PassPriority)
                 continue;

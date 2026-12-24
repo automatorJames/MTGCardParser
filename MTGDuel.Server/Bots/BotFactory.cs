@@ -27,6 +27,9 @@ public sealed record BotSpec(string Kind, Dictionary<string, string> Settings = 
 /// </summary>
 public static class BotFactory
 {
+    /// <summary>How many rollouts the trained policy's word on a plan counts for in the search bot (<c>policy</c> in a bot's settings; 0 leaves it out). 0 until it has won a match; the match played it at 24.</summary>
+    public const int PolicyWorth = 0;
+
     static readonly BotSetting[] Heuristic =
     [
         new("instants", "Chance to hold instants", "real", 0.25),
@@ -40,6 +43,7 @@ public static class BotFactory
         new("rollouts", "Rollouts per decision", "int", 64),
         new("horizon", "Horizon (turns)", "int", 1),
         new("threads", "Threads (0: all cores)", "int", 0),
+        .. PolicyWorth > 0 ? [new("policy", "Trained advice (worth so many rollouts, 0: none)", "int", PolicyWorth)] : Array.Empty<BotSetting>(),
     ];
 
     public static readonly IReadOnlyList<BotKind> Kinds =
@@ -70,6 +74,17 @@ public static class BotFactory
     /// <summary>The learned judge published beside the server (<c>bot-models/judge.json</c> in the repository), or null.</summary>
     static readonly Lazy<PolicyModel> Learned = new(() => Path.Combine(AppContext.BaseDirectory, "judge.json") is var path && File.Exists(path) ? PolicyModel.Load(path) : null);
 
+    /// <summary>The trained policy published beside the server (<c>bot-models/policy.json</c>) with the judge it was taught to hear (<c>bot-models/policy-judge.json</c>); null without both.</summary>
+    static readonly Lazy<(PolicyModel Policy, PolicyModel Judge)?> Trained = new(() =>
+    {
+        var (policy, judge) = (Path.Combine(AppContext.BaseDirectory, "policy.json"), Path.Combine(AppContext.BaseDirectory, "policy-judge.json"));
+        return File.Exists(policy) && File.Exists(judge) ? (PolicyModel.Load(policy), PolicyModel.Load(judge)) : null;
+    });
+
+    /// <summary>That policy for a match among these decks, or null where it or its judge doesn't know the cards (<see cref="JudgeFor"/>).</summary>
+    public static IPolicy PolicyFor((PolicyModel Policy, PolicyModel Judge)? trained, IReadOnlyList<Deck> decks) =>
+        trained is { } both && JudgeFor(both.Policy, decks) is not null && JudgeFor(both.Judge, decks) is not null ? new LearnedPolicy(both.Policy, both.Judge) : null;
+
     /// <summary>
     /// The learned judge for a match among these decks, or null: one trained on a format's cards has nothing to say of another's, so nine in ten
     /// of the nonland cards in them must be ones it has seen played.
@@ -98,6 +113,9 @@ public static class BotFactory
         // judge=0.5: the learned judge's share where a rollout ends. Off until it has won a match.
         var share = Real("judge", 0);
         var judge = share > 0 ? JudgeFor(Learned.Value, formatDecks) : null;
+        // policy=24: the trained policy's word on each plan, worth so many rollouts (0: as the bot was). Not together with judge=.
+        var worth = judge is null ? Whole("policy", PolicyWorth) : 0;
+        var policy = worth > 0 ? PolicyFor(Trained.Value, formatDecks) : null;
         return spec.Kind switch
         {
             "random" => new RandomAgent(seed),
@@ -105,7 +123,7 @@ public static class BotFactory
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false),
-                Policy: judge is null ? null : new LearnedPolicy(judge), PolicyWeight: 0, ValueWeight: share)),
+                Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),
             _ => throw new ArgumentException($"Unknown bot {spec.Kind}: {string.Join(", ", Kinds.Select(x => x.Kind))}"),
