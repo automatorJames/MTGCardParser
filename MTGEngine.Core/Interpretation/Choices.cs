@@ -83,9 +83,9 @@ public static class Choices
         {
             "Color" or "ColorWord" or TwoColors => Colors.All.Select(x => x.ToString()),
             "BasicLandType" or TwoBasicLandTypes => _basicLandTypes,
-            "LandType" => _basicLandTypes.Concat(state.Objects.Values.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
+            "LandType" => _basicLandTypes.Concat(state.All.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
             // Those of the lands in the game, then the rest (rule 205.3i).
-            "NonbasicLandType" => state.Objects.Values.Where(x => x.Card.IsLand).OrderBy(x => x.Owner == chooser ? 0 : 1).ThenBy(x => x.Id.Value).SelectMany(x => x.Card.Subtypes.Order(StringComparer.Ordinal))
+            "NonbasicLandType" => state.All.Where(x => x.Card.IsLand).OrderBy(x => x.Owner == chooser ? 0 : 1).ThenBy(x => x.Id.Value).SelectMany(x => x.Card.Subtypes.Order(StringComparer.Ordinal))
                 .Where(x => Characteristics.IsLandType(x) && !_basicLandTypes.Contains(x)).Concat(Characteristics.LandTypes.Except(_basicLandTypes).Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
             // "Choose a card type shared among two exiled cards used to craft it."
@@ -93,13 +93,13 @@ public static class Choices
             "PermanentType" => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"],
             "OddOrEven" => ["Odd", "Even"],
             // "Choose a planeswalker type": those of the planeswalkers in the game, the chooser's own first.
-            "PlaneswalkerType" => state.Objects.Values.Where(x => x.Card.IsPlaneswalker)
+            "PlaneswalkerType" => state.All.Where(x => x.Card.IsPlaneswalker)
                 .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
                 .GroupBy(x => x.Type)
                 .OrderByDescending(g => g.Count(x => x.Mine)).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => g.Key)
                 .Concat(_commonPlaneswalkerTypes),
-            "CreatureType" => state.Objects.Values.Where(x => x.Card.IsCreature || x.Card.Types.Contains("Kindred"))
+            "CreatureType" => state.All.Where(x => x.Card.IsCreature || x.Card.Types.Contains("Kindred"))
                 // Not a land creature's land type (Dryad Arbor's Forest).
                 .SelectMany(x => x.Card.Subtypes.Where(t => !Characteristics.IsLandType(t)).Select(t => (Type: t, Mine: x.Owner == chooser)))
                 .GroupBy(x => x.Type)
@@ -109,7 +109,7 @@ public static class Choices
             // "A card name other than a basic land card name", "a noncreature, nonland card name".
             // The names offered are those of cards the chooser can see or knows (their own, and others' in public zones or
             // revealed to them): an opponent's hand and library don't show through the list.
-            "CardName" or "CreatureCardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.Objects.Values
+            "CardName" or "CreatureCardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.All
                 .Where(x => !x.IsToken && (x.Owner == chooser || x.IsKnownTo(chooser) || x.Zone is not (Zone.Hand or Zone.Library or Zone.Outside) && !x.FaceDown))
                 .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
                 // Each half of a split card, each face of a card with two, is a card name of its own, of its own types.

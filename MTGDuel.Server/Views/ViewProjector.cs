@@ -225,7 +225,7 @@ public static class ViewProjector
             AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null,
             Limits: obj.Zone == Zone.Battlefield && traits is not null ? Limits(state, obj, traits) : null,
             LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
-            Active: obj.Zone == Zone.Hand || obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
+            Active: obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 

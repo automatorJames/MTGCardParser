@@ -273,7 +273,7 @@ public sealed partial class Game
                 return (null, union);
             case ObjectSelector { Quantifier: Quantifier.Any } any when choose:
             {
-                var candidates = State.Objects.Values
+                var candidates = State.All
                     .Where(x => x.Zone is Zone.Battlefield or Zone.Stack && Filters.Matches(State, any.Filter with { Zone = null }, x with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))
                     .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                 if (candidates.Count == 0)

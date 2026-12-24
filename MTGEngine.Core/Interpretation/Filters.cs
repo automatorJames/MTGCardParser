@@ -274,7 +274,7 @@ public static class Filters
             var rest = filter with { With = filter.With.Where(x => x is not HasExtreme).ToList() };
             var among = extreme.Among is ObjectSelector { Filter: var amongFilter } ? amongFilter : rest;
             // "The creature card in your graveyard with the greatest power": measured among the cards where it is.
-            var pool = obj.Zone == Zone.Battlefield ? state.Battlefield : state.Objects.Values.Where(x => x.Zone == obj.Zone);
+            var pool = obj.Zone == Zone.Battlefield ? state.Battlefield : state.All.Where(x => x.Zone == obj.Zone);
             // "With the greatest power among creatures that player controls" (Kraven the Hunter): the player who controls the one judged.
             if (among.Controller is { Player: Reference { Binding: null }, Relation: "Control", Negated: false })
                 (among, pool) = (among with { Controller = null }, pool.Where(x => x.Controller == obj.Controller));
@@ -370,7 +370,7 @@ public static class Filters
             // "Your commander": a two-player game without commanders has none.
             "Commander" => false,
             // A card in exile haunts it, as it is now.
-            "Haunted" => state is not null && state.Objects.Values.Any(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}"),
+            "Haunted" => state is not null && state.All.Any(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}"),
             "Fortified" => Attached(x => x.Card.IsFortification),
             "Enchanted" => Attached(x => x.Card.IsAura),
             "FaceDown" => obj.FaceDown,

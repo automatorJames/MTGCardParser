@@ -26,7 +26,8 @@ public static class DecisionRecord
     /// <param name="won">1 when the player won the game, 0 when they lost, 0.5 for a draw.</param>
     /// <param name="kind">Where the options' means come from when not from a search ("study": plans played to the end).</param>
     /// <param name="words">For each option of a study, what was made of its playouts before their end: <c>leaf</c>, the hand-made evaluation's word after the next turn, and others by name.</param>
-    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher, string kind = null, IReadOnlyList<IReadOnlyList<(string Name, double? Word)>> words = null)
+    /// <param name="carriedOn">"other" when the words on the plan carried out (<c>leaf0</c>, <c>value0</c>) are of another deal than the playouts'.</param>
+    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher, string kind = null, IReadOnlyList<IReadOnlyList<(string Name, double? Word)>> words = null, string carriedOn = null)
     {
         var input = PolicyInput.Of(x.State, x.Player, x.Options.Select(o => o.Plan).ToList(), x.Actions);
         var line = new Dictionary<string, object>
@@ -52,6 +53,8 @@ public static class DecisionRecord
             line[key] = value;
         if (kind is not null)
             line["source_kind"] = kind;
+        if (carriedOn is not null)
+            line["leaf0deal"] = carriedOn;
         if (x.Explored)
             line["explored"] = true;
         return JsonSerializer.Serialize(line, _json);

@@ -330,8 +330,8 @@ public sealed record PlayerState(
 /// </summary>
 internal sealed class StateAnswers
 {
-    /// <summary>Objects' characteristics (<see cref="Characteristics.Of"/>), by the very object: a record's hash goes through all it holds, its card too.</summary>
-    public readonly System.Collections.Concurrent.ConcurrentDictionary<(GameObject Object, bool WithStatics), Characteristics> Traits = new(1, 31, SameObject.Instance);
+    /// <summary>Objects' characteristics (<see cref="Characteristics.Of"/>).</summary>
+    public readonly TraitsKnown Traits = new();
 
     public (Effect Effect, Selector Objects, GameObject Source)[] Statics, PlainStatics;
     public (Effect Effect, GameObject Source)[] Active;
@@ -339,11 +339,44 @@ internal sealed class StateAnswers
     /// <summary>The abilities of permanents that say what may not be played, or as though it had flash (Game.RestrictionsOn).</summary>
     public (GameObject Source, StaticAbility Ability)[] Restricting;
 
-    sealed class SameObject : IEqualityComparer<(GameObject Object, bool WithStatics)>
+    /// <summary>What each player's permanents could be tapped for (ManaPayment.Sources), where that is the same whatever the mana is for.</summary>
+    sealed record Tapped(PlayerId Player, ManaPayment.Source[] Sources, Tapped Next);
+    Tapped _tapped;
+
+    public ManaPayment.Source[] TappedBy(PlayerId player)
     {
-        public static readonly SameObject Instance = new();
-        public bool Equals((GameObject Object, bool WithStatics) x, (GameObject Object, bool WithStatics) y) => ReferenceEquals(x.Object, y.Object) && x.WithStatics == y.WithStatics;
-        public int GetHashCode((GameObject Object, bool WithStatics) x) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Object) * 2 + (x.WithStatics ? 1 : 0);
+        for (var x = Volatile.Read(ref _tapped); x is not null; x = x.Next)
+            if (x.Player == player)
+                return x.Sources;
+        return null;
+    }
+
+    public void KeepTapped(PlayerId player, ManaPayment.Source[] sources) => Volatile.Write(ref _tapped, new(player, sources, Volatile.Read(ref _tapped)));
+
+    /// <summary>
+    /// Characteristics by the very object they are of (a record's hash would go through all it holds, its card too), in lists by the object's id.
+    /// There is one of these to nearly every state of a playout, so it takes no locks: of two threads that add to a list at once, one's answer
+    /// may be lost, and is worked out again.
+    /// </summary>
+    public sealed class TraitsKnown
+    {
+        sealed record Entry(GameObject Object, bool WithStatics, Characteristics Traits, Entry Next);
+
+        readonly Entry[] _entries = new Entry[32];
+
+        public Characteristics Of(GameObject obj, bool withStatics)
+        {
+            for (var x = Volatile.Read(ref _entries[obj.Id.Value & 31]); x is not null; x = x.Next)
+                if (ReferenceEquals(x.Object, obj) && x.WithStatics == withStatics)
+                    return x.Traits;
+            return null;
+        }
+
+        public void Add(GameObject obj, bool withStatics, Characteristics traits)
+        {
+            ref var first = ref _entries[obj.Id.Value & 31];
+            Volatile.Write(ref first, new Entry(obj, withStatics, traits, Volatile.Read(ref first)));
+        }
     }
 }
 
@@ -515,12 +548,17 @@ public sealed record GameState(
     sealed class ObjectLists(ImmutableDictionary<ObjectId, GameObject> objects)
     {
         public readonly ImmutableDictionary<ObjectId, GameObject> Of = objects;
-        public readonly IReadOnlyList<GameObject> Battlefield = Array.AsReadOnly(objects.Values.Where(x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
-        public readonly IReadOnlyList<GameObject> Emblems = Array.AsReadOnly(objects.Values.Where(x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
+        public readonly GameObject[] All = [.. objects.Values];
+        IReadOnlyList<GameObject> _battlefield, _emblems;
+        public IReadOnlyList<GameObject> Battlefield => _battlefield ??= Array.AsReadOnly(Array.FindAll(All, x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value).ToArray());
+        public IReadOnlyList<GameObject> Emblems => _emblems ??= Array.AsReadOnly(Array.FindAll(All, x => x.Zone == Zone.Command && x.Card.Types.Contains("Emblem")).OrderBy(x => x.Id.Value).ToArray());
     }
 
+    /// <summary>Every object, in the order <see cref="Objects"/> gives them, which takes many times as long to go through.</summary>
+    public IReadOnlyList<GameObject> All => Lists.All;
+
     /// <summary>Something kept with a state that is no part of it: two states alike but for it are equal.</summary>
-    struct Aside<T> : IEquatable<Aside<T>> where T : class
+    internal struct Aside<T> : IEquatable<Aside<T>> where T : class
     {
         public T Value;
         public readonly bool Equals(Aside<T> other) => true;
@@ -567,7 +605,7 @@ public sealed record GameState(
         return next;
     }
 
-    public IEnumerable<GameObject> InZone(Zone zone) => Objects.Values.Where(x => x.Zone == zone).OrderBy(x => x.Id.Value);
+    public IEnumerable<GameObject> InZone(Zone zone) => All.Where(x => x.Zone == zone).OrderBy(x => x.Id.Value);
 
     public IEnumerable<GameObject> InZone(Zone zone, PlayerId player) =>
         zone is Zone.Battlefield or Zone.Stack
