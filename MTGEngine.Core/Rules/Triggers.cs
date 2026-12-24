@@ -94,6 +94,9 @@ public static class Triggers
                     lookedBack[earlier] = then;
                 }
         }
+        // "When this creature exploits a creature", of one that exploited itself: it has left by now, and is looked at as it last was.
+        if (evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploited, Other: { } itself } && exploited == itself && after.LastKnownOf(exploited) is { } hadBeen && !sources.Any(x => x.Id == exploited))
+            sources.Add(hadBeen);
         // "Whenever this creature phases out": what just phased out, as it was.
         GameObject phasedOut = null;
         if (evt is PhaseChanged { Out: true, Object: var gone } && before.Object(gone) is { Zone: Zone.Battlefield, PhasedOut: false } wasHere)
