@@ -191,9 +191,9 @@ static class ArenaWorkers
     /// What the boxes play: ConsoleUtility's <paramref name="Command"/> with <paramref name="Settings"/> and the batch as
     /// <c><paramref name="BatchKey"/>=0-7,12</c>. <paramref name="OnLine"/> reads each line a batch prints, with the box's
     /// machine, and returns the game it finished, if it's a game's result. <paramref name="Agents"/> name any files the
-    /// boxes need (an <c>eval=</c> file).
+    /// boxes need (an <c>eval=</c> file). A batch is <paramref name="Rounds"/> times the games a process plays at once: many where a game takes a tenth of a second, as starting the process takes longer.
     /// </summary>
-    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine);
+    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine, int Rounds = 2);
 
     public static async Task Run(string spec, string rulesPath, Work work, int here, GameQueue queue, CancellationToken stop)
     {
@@ -206,7 +206,7 @@ static class ArenaWorkers
         foreach (var box in boxes)
             Note(box.Machine, "listed", box is LocalBox ? "this machine" : "in keys.json");
         // Two lanes a box, each playing half its games: while one waits on its batch's slowest game, the other keeps the cores busy.
-        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, Lanes).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, stop)))));
+        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, Lanes).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, work.Rounds, stop)))));
         foreach (var box in boxes)
             (box as IDisposable)?.Dispose();
     }
@@ -411,7 +411,7 @@ static class ArenaWorkers
     }
 
     /// <summary>A lane of a box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running. It plays half the box's games at once.</summary>
-    static async Task Play(Box box, GameQueue queue, Func<string, string, int?> onLine, CancellationToken stop)
+    static async Task Play(Box box, GameQueue queue, Func<string, string, int?> onLine, int rounds, CancellationToken stop)
     {
         var machine = box.Machine;
         var failures = 0;
@@ -432,7 +432,7 @@ static class ArenaWorkers
                 continue;
             }
 
-            var batch = queue.TakeBatch(parallel * 2, machine, out var again);
+            var batch = queue.TakeBatch(parallel * rounds, machine, out var again);
             if (batch.Count == 0)
             {
                 // Every game is started and has a second copy: one may yet fail and come back.

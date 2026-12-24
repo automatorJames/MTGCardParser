@@ -183,7 +183,7 @@ static class EvaluationCommands
                 if (queue.Finish(result.Game))
                     Record(result, machine);
                 return result.Game;
-            }), Math.Max(0, here), queue, CancellationToken.None).Wait();
+            }, Rounds: agent == "search" ? 2 : 60), Math.Max(0, here), queue, CancellationToken.None).Wait();
             // Every box gave up: the rest are played here.
             Parallel.For(0, games, g =>
             {
