@@ -1,12 +1,12 @@
 """policystudy.py ROOTS.jsonl STUDY.jsonl [more pairs ...] [MODEL.pt ...] [out=FOLDER]: the learned player on decisions whose plans were each played to the end 48 times
 (see studied.py). ROOTS: the same decisions with the position they were made in, line for line. A third of the games is the test and no model may
-learn from it; with out=, the other two thirds are written as games to learn from (the mean of 48 playouts for each option).
+learn from it (all=1: all games, for models that saw none); with out=, the other two thirds are written as games to learn from (the mean of 48 playouts for each option).
   follows  the correlation of the model's differences between plans with the true ones, luck taken out of the true ones
   gains    points of win chance over a plan picked at random
   off      how far its differences are from the true ones, points of win chance a plan (standard deviation; luck taken out)
 True here is how the simple bot plays on from a plan, on both sides, not how a good player would.
-leaves=FOLDER (made when it isn't there): the models' judgment of who wins as well, on the positions after the next turn, where a search's
-rollout ends: alone and half and half with the hand-made evaluation, on 24 deals."""
+after=FOLDER (made when it isn't there): the models' judgment of who wins as well, on what each plan makes of the position (`after` in ROOTS: once it is
+carried out, and as the next turn begins, on 8 deals): a choice with no rollout and no policy."""
 import json
 import os
 import sys
@@ -18,10 +18,10 @@ import numpy as np
 def main():
     files = [a for a in sys.argv[1:] if a.endswith(".jsonl")]
     models = [a for a in sys.argv[1:] if a.endswith(".pt")]
-    leaves = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("leaves=")), None)
+    after = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("after=")), None)
     out = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("out=")), None)
 
-    lines, tables, positions, where = [], [], [], []
+    lines, tables, positions, where, outcome = [], [], [], [], []
     for roots, study in zip(files[::2], files[1::2]):
         with open(roots, encoding="utf-8") as f, open(study, encoding="utf-8") as g:
             for a, b in zip(f, g, strict=True):
@@ -30,23 +30,25 @@ def main():
                 won = np.array([[0.5 if p["won"] is None else p["won"] for p in plan] for plan in b["playouts"]], float)
                 hand = np.array([[w if p["at"][1] is None else p["at"][1] for p, w in zip(plan, row)] for plan, row in zip(b["playouts"], won)])
                 means = {p: (m, n) for p, n, m in b["searched"]}
-                x = {"v": 1, "game": str(a["study"]), "d": len(lines), "decks": ["", ""], "chosen": None, "teacher": "study", "won": round(float(won.mean()), 4)}
+                x = {"v": 1, "game": str(a["study"]), "d": len(lines), "decks": ["", ""], "chosen": None, "teacher": "study", "source_kind": "study", "won": round(float(won.mean()), 4)}
                 x |= {k: a[k] for k in ("player", "turn", "step", "own", "stack", "onstack", "combat", "features", "rich", "cards")} | {"prior": a["prior"] if a["prior"] >= 0 else None}
                 x["features"][21] = 0
-                x["options"] = [o | {"text": t, "mean": round(float(m), 4), "n": won.shape[1]} for o, t, m in zip(a["options"], b["plans"], won.mean(1))]
-                if leaves:
-                    for p, plan in enumerate(b["playouts"]):
+                x["options"] = [o | {"text": t, "mean": round(float(m), 4), "n": won.shape[1], "leaf": round(float(h), 4)} for o, t, m, h in zip(a["options"], b["plans"], won.mean(1), hand.mean(1))]
+                if after:
+                    for p, plan in enumerate(a["after"]):
                         for d, y in enumerate(plan):
-                            if y["cards"] is not None:
-                                where.append((len(lines), p, d))
-                                y["features"][21] = 0
-                                positions.append({"game": x["game"], "player": a["player"], "turn": a["turn"] + 2, "step": "Untap", "own": True, "options": [], "won": won[p, d]} | {k: y[k] for k in ("features", "rich", "cards")})
+                            for k, when in enumerate(("first", "second")):
+                                if y[when] is not None:
+                                    where.append((len(lines), k, p, d))
+                                    # (Which step it is differs from plan to plan: the head is asked as at a turn's beginning.)
+                                    positions.append({"game": x["game"], "player": a["player"], "options": [], "won": 0.5} | y[when] | ({} if y[when]["onstack"] else {"step": "Untap"}))
+                    outcome.append([np.array([[0.5 if y["over"] is None else y["over"] for y in plan] for plan in a["after"]], float) for _ in range(2)])
                 lines.append(x)
                 # What the search itself made of each plan: its mean (those it dropped early on few rollouts).
                 tables.append((won, hand, np.array([means.get(t, (np.nan, 0))[0] for t in b["plans"]], float)))
     # (Seeds of one game's two players lie 500,000 apart.)
     game = np.array([int(x["game"]) % 500_000 for x in lines])
-    test = np.flatnonzero(game % 3 == 0)
+    test = np.flatnonzero(game % 3 == 0) if "all=1" not in sys.argv else np.arange(len(lines))
     if out:
         os.makedirs(out, exist_ok=True)
         with open(os.path.join(out, "study.jsonl"), "w", encoding="utf-8", newline="\n") as f:
@@ -62,29 +64,26 @@ def main():
         import policy
         from policyexport import one
         from policynet import Data
-        if leaves and not os.path.exists(os.path.join(leaves, "index.json")):
-            # The positions as a folder of decisions without options, in the order they come.
-            os.makedirs(leaves, exist_ok=True)
-            with open(os.path.join(leaves, "leaves.jsonl"), "w", encoding="utf-8", newline="\n") as f:
+        if after and not os.path.exists(os.path.join(after, "index.json")):
+            os.makedirs(after, exist_ok=True)
+            with open(os.path.join(after, "after.jsonl"), "w", encoding="utf-8", newline="\n") as f:
                 f.writelines(json.dumps(x) + "\n" for x in positions)
-            decisions.record(leaves, [os.path.join(leaves, "leaves.jsonl")], 4)
-            os.remove(os.path.join(leaves, "leaves.jsonl"))
+            decisions.record(after, [os.path.join(after, "after.jsonl")], 2)
+            os.remove(os.path.join(after, "after.jsonl"))
         for path in models:
             net = policy.restore(path).eval()
             name = os.path.basename(path)
             scores[name] = [np.array(one(net, json.dumps(x))[1]) / 4 for x in lines]
-            if leaves:
+            if after:
                 net.to(policy.dev)
-                data = Data(leaves, policy.dev, net.names)
+                data = Data(after, policy.dev, net.names)
                 says = 1 / (1 + np.exp(-policy.answers(net, data, torch.arange(len(data)))[0]))
-                judged = [t[0].copy() for t in tables]
-                for (i, p, d), v in zip(where, says, strict=True):
-                    judged[i][p, d] = v
-                scores[name + ", who wins, 24 deals"] = judged
-                scores[name + ", half with hand-made"] = [(a + t[1]) / 2 for a, t in zip(judged, tables)]
-
-    rng = np.random.default_rng(1)
-
+                judged = [[t.copy() for t in o] for o in outcome]
+                for (i, k, p, d), v in zip(where, says, strict=True):
+                    judged[i][k][p, d] = v
+                for k, when in enumerate(("carried out", "next turn")):
+                    for deals in (1, 8):
+                        scores[f"{name}, {when}, {deals} deal{'s' * (deals > 1)}"] = [j[k][:, :deals].mean(1) for j in judged]
     def rows(score):
         r = np.zeros((len(test), 5))
         r[:, 4] = [len(tables[i][0]) - 1 for i in test]

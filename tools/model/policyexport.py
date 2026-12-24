@@ -28,7 +28,7 @@ def one(net, line):
          "stack": torch.cat([whole(stack, 3), torch.ones(len(stack), 1, dtype=torch.long)], 1)[None], "stacklinks": (torch.zeros(len(s), dtype=torch.long), s[:, 0], s[:, 1]),
          "options": o, "owner": torch.zeros(len(o), dtype=torch.long), "links": l, "whose": torch.zeros(len(l), dtype=torch.long)}
     with torch.no_grad():
-        wins, worth = net(b)
+        wins, worth, _ = net(b)
     return float(wins[0]), [] if worth is None else [float(w) for w in worth]
 
 
@@ -48,8 +48,12 @@ def main():
         net = policy.restore(sys.argv[1])
     net.eval()
     assert len(features) == len(net.mean)
+    # The guess and what is added to it are one sum: the engine needs only that.
+    state = net.state_dict()
+    for k in ("weight", "bias"):
+        state["worth." + k] = net.trust * state.pop("guess." + k) + state["worth." + k]
     text = lambda t: base64.b64encode(t.detach().float().cpu().numpy().astype("<f4").tobytes()).decode()
-    json.dump({"kind": "policymodel", "width": net.width, "cards": net.names, "features": features, "tensors": {k: text(v) for k, v in net.state_dict().items()}}, open(sys.argv[2], "w", encoding="utf-8", newline="\n"), ensure_ascii=False)
+    json.dump({"kind": "policymodel", "width": net.width, "cards": net.names, "features": features, "tensors": {k: text(v) for k, v in state.items()}}, open(sys.argv[2], "w", encoding="utf-8", newline="\n"), ensure_ascii=False)
     if lines:
         with open(sys.argv[2].removesuffix(".json") + ".examples.jsonl", "w", encoding="utf-8", newline="\n") as f:
             for l in lines:

@@ -1,15 +1,11 @@
 """leaves.py cache OUT_FOLDER FILE.jsonl[.gz] [more ...]: the positions after the next turn of studied decisions as a folder of decisions.py, with groups.npy beside it:
 for each playout its decision, deal, plan, game, who won it, what the hand-made evaluation said, whether it was over by then, and whether its game is for the test (0),
 for stopping (1) or to learn from (2). FILE: a study (studied.py) or a recording's leaves (a line for each playout).
-leaves.py train MODEL.pt OUT.pt LEAVES_FOLDER rehearse=POSITIONS_FOLDER [epochs=4] [rate=2e-4] [near=1] [even=0.3] [keep=1]: the head that says who wins learns to tell
-apart the positions a search compares: the plans of one decision on one deal, their difference in the outcome (near), beside who won (even)
-and the quick games it knows (keep). mix=0.5: it learns what to add to the hand-made evaluation when half the word is its own.
 leaves.py test LEAVES_FOLDER MODEL.pt [...]: as studied.py, on the games kept out (a third; all=1: all games, for models that
 learned from none of them), alone and half and half with the hand-made evaluation; then each against the first= of them (1, 2, … as printed)."""
 import json
 import os
 import sys
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -135,83 +131,11 @@ def judged_by(leaves, net, data):
     return value
 
 
-def train(source, out, folder, opts):
-    import torch
-    import torch.nn.functional as F
-    import policy
-    from policynet import Data
-    num = lambda k, d: type(d)(opts.get(k, d))
-    dev = policy.dev
-    torch.manual_seed(num("seed", 1))
-    net = policy.restore(source).to(dev)
-    data, leaves = Data(folder, dev, net.names, "cpu"), Leaves(folder)
-    data.rows, data.at, data.on = {k: v.to(dev) for k, v in data.rows.items()}, {k: v.to(dev) for k, v in data.at.items()}, dev
-    old = Data(opts["rehearse"], dev, net.names)
-    known = (policy.folds(old) < 8).nonzero()[:, 0]
-    fold = leaves.fold[leaves.begin]
-    learn, stop = np.flatnonzero((fold == 2) & (leaves.count > 1)), np.flatnonzero((fold == 1) & (leaves.count > 1))
-    stop = stop[:: max(1, len(stop) // num("stop", 4000))]
-    won, hand, row = (torch.from_numpy(x).to(dev) for x in (leaves.won.astype(np.float32), leaves.hand.astype(np.float32), leaves.row))
-    mix, near, even, keep = num("mix", 1.0), num("near", 1.0), num("even", 0.3), num("keep", 1.0)
-
-    def loss(ds):
-        """Both losses on a deal or more of some decisions: every plan of a deal drawn."""
-        r = np.repeat(leaves.begin[ds] - np.r_[0, np.cumsum(leaves.count[ds])[:-1]], leaves.count[ds]) + np.arange(leaves.count[ds].sum())
-        which = np.repeat(np.arange(len(ds)), leaves.count[ds])
-        # (With many deals, some of them: a decision has little more to say in one step.)
-        most = int(leaves.deal[r].max()) + 1
-        chosen = np.random.rand(len(ds), most).argsort(1) < num("deals", 12)
-        r = r[chosen[which, leaves.deal[r]]]
-        _, group = np.unique(leaves.decision[r] * 1000 + leaves.deal[r], return_inverse=True)
-        r, group = torch.from_numpy(r).to(dev), torch.from_numpy(group).to(dev)
-        there = row[r] >= 0
-        with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
-            wins = net(data.batch(row[r][there].cpu()), options=False)[0].float()
-        value = won[r].clone()
-        value[there] = mix * torch.sigmoid(wins) + (1 - mix) * hand[r][there]
-        size = torch.zeros(int(group.max()) + 1, device=dev).index_add(0, group, torch.ones_like(value))
-        mean = lambda v: (torch.zeros_like(size).index_add(0, group, v) / size)[group]
-        gap = (value - mean(value)) - (won[r] - mean(won[r]))
-        return (gap**2).sum() / (size - 1).clamp(min=0).sum().clamp(min=1), F.binary_cross_entropy_with_logits(wins, won[r][there])
-
-    opt = torch.optim.AdamW(net.parameters(), lr=num("rate", 2e-4), weight_decay=0.02)
-    size, epochs = num("decisions", 24), num("epochs", 4)
-    steps = epochs * (len(learn) // size + 1) * num("times", 1)
-    plan = torch.optim.lr_scheduler.OneCycleLR(opt, num("rate", 2e-4), total_steps=steps + 1, pct_start=0.1)
-    best, kept_state, began = 9e9, None, time.time()
-    for step in range(steps + 1):
-        if step % (steps // (2 * epochs)) == 0:
-            net.eval()
-            np.random.seed(0)
-            with torch.no_grad():
-                held = np.mean([[float(v) for v in loss(stop[i:i + size])] for _ in range(num("again", 1)) for i in range(0, len(stop), size)], 0)
-                with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
-                    q = [old.batch(b) for b in (policy.folds(old) == 8).nonzero()[:20480, 0].split(4096)]
-                    known_loss = np.mean([float(F.binary_cross_entropy_with_logits(net(b)[0].float(), b["won"])) for b in q])
-            print(f"  step {step}: differences {held[0]:.5f}, who wins {held[1]:.4f}, quick games {known_loss:.4f}, {time.time() - began:.0f} s", flush=True)
-            if held[0] < best:
-                best, kept_state = held[0], {k: v.detach().clone() for k, v in net.state_dict().items()}
-            net.train()
-            np.random.seed(step + 1)
-        gap, who = loss(np.random.choice(learn, size, replace=False))
-        with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
-            q = old.batch(known[torch.randint(len(known), (1024,))])
-            again = F.binary_cross_entropy_with_logits(net(q)[0].float(), q["won"])
-        opt.zero_grad(set_to_none=True)
-        (near * 10 * gap + even * who + keep * again).backward()
-        torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
-        opt.step(), plan.step()
-    net.load_state_dict(kept_state)
-    policy.save(net, out)
-
-
 def main():
     what, rest = sys.argv[1], [a for a in sys.argv[2:] if "=" not in a]
     opts = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
     if what == "cache":
         cache(rest[0], rest[1:])
-    elif what == "train":
-        train(*rest, opts)
     else:
         import policy
         from policynet import Data

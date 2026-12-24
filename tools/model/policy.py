@@ -1,13 +1,14 @@
-"""policy.py OUT.pt [pretrain=POSITIONS_FOLDER] [data=GAMES_FOLDER[,more]] [from=MODEL.pt] [width=128] [layers=3] [across=1] [epochs=4] [prepochs=3] [batch=1024]
-          [rate=5e-4] [prerate=1e-3] [loss=both|soft|diff] [heat=0.05] [noise=0.045] [spread=0.067] [rehearse=POSITIONS_FOLDER] [seed=1] [deals=N] [value=1] [policy=1]
-The learned player (policynet.py) from folders made by decisions.py: first who wins from the positions of many quick games, then who wins and
-which option is better from recorded searches. A tenth of the games stops the training, another tenth is the test; beside the model stand the
-fallback's choice, the two decks alone and the summary numbers. All numbers with 95% intervals over deals.
-noise and spread: how far one rollout is off, and how far options truly differ (measured on the studied decisions: a rollout judged after the
-next turn 0.045 and 0.067, one played to the end 0.273 and 0.082). rehearse: the quick games' positions go on being learned from beside the
-recorded games, of which there are too few for who wins to be learned from them alone.
-deals=N learns from so many deals only (the test stays the same), to see what more games are worth; value= and policy= weigh the two losses."""
-import math
+"""policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
+          [width=128] [layers=3] [across=1] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
+The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
+  quick   positions of many quick games (decisions.py … positions=): who wins
+  games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
+          thinks after the next turn (exact, but it is off itself); a study's are games played to the end (true, but one playout is mostly luck).
+          The first teach a guess, the second what to add to it.
+  leaves  positions a rollout ends in (leaves.py cache): who wins, by the differences between the plans of a decision on the same deal
+The weights of the losses: quick=1 is qw, games pw (options) and vw (who wins), leaves nw (differences) and ew (who wins). An epoch is one pass over
+the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
+large a part of the games only, the test staying the same). All numbers with 95% intervals over deals."""
 import os
 import sys
 import time
@@ -21,140 +22,249 @@ import decisions
 from policynet import Data, PolicyNet, centered
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
+# How far one rollout is off, and how far the options of a decision truly differ (standard deviations, chance of winning; measured on the studied decisions).
+JUDGED, ENDED = (0.045, 0.067), (0.273, 0.082)
 
 
 def folds(data):
-    """0 to 7 to learn from, 8 to stop by, 9 the test: by game."""
+    """0 to 7 to learn from, 8 to stop by, 9 the test: by deal."""
     return (data.head[:, 0].long() * 2654435761 % 2**32) % 10
 
 
-def targets(value, owner, count, noise, spread):
-    """What the means say of the options' differences, shrunk for the luck in few rollouts, and what each option's word weighs (1: no luck in it)."""
-    mean, n = value[:, 0].nan_to_num(0.5), value[:, 1]
-    known = (~value[:, 0].isnan()) & (n > 0)
+def part_of(numbers, share):
+    """A part of the games, whichever they are."""
+    return (numbers.long() * 1640531527 % 2**32) % 10000 < share * 10000
+
+
+def labels(mean, n, owner, count, noise, spread):
+    """The options' means about their decision's, and what each one's word weighs (1: no luck in it). The luck stays in: a model that sees many
+    such decisions averages it out itself, and a mean pulled towards nothing for its luck would teach it to say too little."""
+    known = ~mean.isnan() & (n > 0)
     trust = known / (1 + noise**2 / spread**2 / n.clamp(min=1))
-    return centered(mean, owner, count, trust) * trust, trust, known
+    return centered(mean.nan_to_num(0.5), owner, count, trust), trust, known
 
 
-def losses(net, b, opts):
-    wins, worth = net(b)
-    out = F.binary_cross_entropy_with_logits(wins.float(), b["won"])
-    if worth is None:
-        return out, 0.0
-    count = len(b["won"])
-    worth, owner = worth.float(), b["owner"]
-    aim, trust, known = targets(b["value"], owner, count, float(opts.get("noise", 0.045)), float(opts.get("spread", 0.067)))
-    kind, policy = opts.get("loss", "both"), 0
-    if kind in ("both", "diff"):
-        # Differences within a decision, in points of win chance: 4 is the slope that turns log-odds near even into chances.
-        gap = centered(worth, owner, count, trust) / 4 - aim
-        policy = policy + 100 * (gap**2 * trust).sum() / count
-    if kind in ("both", "soft"):
-        heat = float(opts.get("heat", 0.05))
-        logits = torch.where(known, worth / 4 / heat, -1e4)
-        want = torch.where(known, aim / heat, -1e4)
-        soft = lambda v: v - torch.zeros(count, device=v.device).scatter_reduce(0, owner, v, "amax", include_self=False)[owner]
-        total = lambda v: torch.zeros(count, device=v.device).index_add(0, owner, v)
-        p = soft(want).exp()
-        p = p / total(p)[owner].clamp(min=1e-9)
-        l = soft(logits)
-        l = l - total(l.exp())[owner].clamp(min=1e-9).log()
-        policy = policy + (p * (p.clamp(min=1e-9).log() - l)).sum() / count
-    return out, policy
+def differ(worth, mean, n, owner, count, noise, spread):
+    """How far the model's differences are off, squared, in points (of chance times ten), per decision that says anything."""
+    aim, trust, _ = labels(mean, n, owner, count, noise, spread)
+    says = torch.zeros(count, device=dev).index_add(0, owner, trust)
+    gap = centered(worth, owner, count, trust) / 4 - aim
+    return 100 * (gap**2 * trust).sum() / says.sum().clamp(min=1e-6) * 3
+
+
+def order(worth, mean, n, owner, count, heat=0.05):
+    """The means as a choice, softly, and how far the model's is from it."""
+    known = ~mean.isnan() & (n > 0)
+    low = lambda v: torch.where(known, v, -1e4)
+    top = lambda v: v - torch.zeros(count, device=dev).scatter_reduce(0, owner, v, "amax", include_self=False)[owner]
+    total = lambda v: torch.zeros(count, device=dev).index_add(0, owner, v)
+    want = top(low(mean.nan_to_num(0) / heat)).exp()
+    want = want / total(want)[owner].clamp(min=1e-9)
+    says = top(low(worth / 4 / heat))
+    says = says - total(says.exp())[owner].clamp(min=1e-9).log()
+    has = torch.zeros(count, device=dev).index_add(0, owner, known.float()) > 1
+    return (want * (want.clamp(min=1e-9).log() - says)).sum() / has.sum().clamp(min=1)
+
+
+class Quick:
+    def __init__(self, data, opts, what="quick"):
+        fold = folds(data)
+        self.data, self.what, self.weights = data, what, [float(opts.get("qw", 1))]
+        self.learn, self.stop, self.test = ((fold < 8).nonzero()[:, 0], (fold == 8).nonzero()[:, 0], (fold == 9).nonzero()[:, 0])
+        self.stop = self.stop[torch.randperm(len(self.stop), generator=torch.Generator().manual_seed(0))[:60000]]
+        self.learn = self.learn[part_of(data.head[self.learn, 0], float(opts.get("share", 1)) if what != "quick" else 1)]
+        self.batch, self.left = int(opts.get("batch", 1024)), []
+
+    def __len__(self):
+        return (len(self.learn) + self.batch - 1) // self.batch
+
+    def next(self):
+        if not self.left:
+            self.left = list(self.learn[torch.randperm(len(self.learn))].split(self.batch))
+        return self.left.pop()
+
+    def held(self):
+        return self.stop.split(2048)
+
+    def losses(self, net, rows):
+        b = self.data.batch(rows)
+        return [F.binary_cross_entropy_with_logits(net(b, options=False)[0].float(), b["won"])]
+
+
+class Games(Quick):
+    def __init__(self, data, opts):
+        super().__init__(data, opts, "games")
+        self.weights = [float(opts.get("vw", 0.2)), float(opts.get("pw", 1)), float(opts.get("pw", 1)), float(opts.get("pw", 1))]
+
+    def losses(self, net, rows):
+        b = self.data.batch(rows)
+        wins, worth, guess = net(b)
+        ended, n, judged = b["value"].unbind(1)
+        count, owner = len(rows), b["owner"]
+        worth, guess = worth.float(), guess.float()
+        return [F.binary_cross_entropy_with_logits(wins.float(), b["won"]), differ(guess, judged, n, owner, count, *JUDGED), order(guess, judged, n, owner, count), differ(worth, ended, n, owner, count, *ENDED)]
+
+
+class Leaf:
+    what = "leaves"
+
+    def __init__(self, folder, names, opts):
+        from leaves import Leaves
+        self.data, self.leaves = Data(folder, dev, names, opts.get("rows", dev)), Leaves(folder)
+        l = self.leaves
+        fold = l.fold[l.begin]
+        self.learn, self.stop = np.flatnonzero((fold == 2) & (l.count > 1)), np.flatnonzero((fold == 1) & (l.count > 1))
+        self.learn = self.learn[part_of(torch.from_numpy(l.game[l.begin[self.learn]]), float(opts.get("share", 1))).numpy()]
+        self.won, self.hand, self.row = (torch.from_numpy(x).to(dev) for x in (l.won.astype(np.float32), l.hand.astype(np.float32), l.row))
+        self.most, self.left = int(opts.get("deals", 12)), []
+        self.size = max(4, int(opts.get("batch", 1024)) // max(1, int(np.minimum(l.count, 3 * self.most).mean())))
+        self.stop = self.stop[:: max(1, len(self.stop) // 6000)]
+        self.weights = [10 * float(opts.get("nw", 1)), float(opts.get("ew", 0.3))]
+
+    def __len__(self):
+        return (len(self.learn) + self.size - 1) // self.size
+
+    def next(self):
+        if not self.left:
+            self.left = np.array_split(np.random.permutation(self.learn), len(self))
+        return self.left.pop()
+
+    def held(self):
+        return np.array_split(self.stop, len(self.stop) // self.size + 1)
+
+    def losses(self, net, ds):
+        l = self.leaves
+        count = l.count[ds]
+        r = np.repeat(l.begin[ds] - np.r_[0, np.cumsum(count)[:-1]], count) + np.arange(count.sum())
+        if l.deal[r].max() >= self.most:
+            # With many deals, some of them: a decision has little more to say in one step.
+            chosen = np.random.default_rng(int(ds[0])).random((len(ds), int(l.deal[r].max()) + 1)).argsort(1).argsort(1) < self.most if not net.training else np.random.rand(len(ds), int(l.deal[r].max()) + 1).argsort(1).argsort(1) < self.most
+            r = r[chosen[np.repeat(np.arange(len(ds)), count), l.deal[r]]]
+        _, group = np.unique(l.decision[r].astype(np.int64) * 1000 + l.deal[r], return_inverse=True)
+        r, group = torch.from_numpy(r).to(dev), torch.from_numpy(group).to(dev)
+        there = self.row[r] >= 0
+        wins = net(self.data.batch(self.row[r][there].cpu()), options=False)[0].float()
+        won, value = self.won[r], self.won[r].clone()
+        value[there] = torch.sigmoid(wins)
+        size = torch.zeros(int(group.max()) + 1, device=dev).index_add(0, group, torch.ones_like(value))
+        mean = lambda v: (torch.zeros_like(size).index_add(0, group, v) / size)[group]
+        gap = (value - mean(value)) - (won - mean(won))
+        return [(gap**2).sum() / (size - 1).clamp(min=0).sum().clamp(min=1), F.binary_cross_entropy_with_logits(wins, won[there])]
+
+
+def fit(net, sources, steps, rate, opts):
+    opt = torch.optim.AdamW(net.parameters(), lr=rate, weight_decay=float(opts.get("decay", 0.02)))
+    plan = torch.optim.lr_scheduler.OneCycleLR(opt, rate, total_steps=steps + 1, pct_start=0.1)
+    amp = lambda: torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda")
+    best, kept, began, every = 9e9, None, time.time(), max(1, steps // int(opts.get("looks", 6)))
+    for step in range(steps + 1):
+        if step % every == 0:
+            net.eval()
+            told, score = [], 0
+            with torch.no_grad(), amp():
+                for s in sources:
+                    held = [(len(r), [float(v) for v in s.losses(net, r)]) for r in s.held()]
+                    means = [sum(n * v[k] for n, v in held) / sum(n for n, _ in held) for k in range(len(s.weights))]
+                    score += sum(w * m for w, m in zip(s.weights, means))
+                    told.append(s.what + " " + " ".join(f"{m:.4f}" for m in means))
+            print(f"  step {step:>6}: {score:.4f} = {'; '.join(told)}   {time.time() - began:.0f} s", flush=True)
+            if score < best:
+                best, kept = score, {k: t.detach().clone() for k, t in net.state_dict().items()}
+            net.train()
+        opt.zero_grad(set_to_none=True)
+        for s in sources:
+            with amp():
+                loss = sum(w * l for w, l in zip(s.weights, s.losses(net, s.next())))
+            loss.backward()
+        torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+        opt.step(), plan.step()
+    net.load_state_dict(kept)
+    net.eval()
 
 
 @torch.no_grad()
 def answers(net, data, rows, size=2048):
+    """Who wins; and for every option its worth, the guess in it, what is known of it and whose it is."""
     net.eval()
-    wins, worth, value, owner, k = [], [], [], [], 0
+    wins, options, k = [], [], 0
     for r in rows.split(size):
         with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
             b = data.batch(r)
-            w, o = net(b)
+            w, o, g = net(b)
         wins.append(w.float())
         if o is not None:
-            worth.append(o.float()), value.append(b["value"]), owner.append(b["owner"] + k)
+            options.append(torch.cat([o.float()[:, None], g.float()[:, None], b["value"], b["owner"][:, None] + k], 1).double())
         k += len(r)
-    cat = lambda x: torch.cat(x).cpu().numpy() if x else np.zeros(0)
-    return cat(wins), cat(worth), cat(value), cat(owner)
+    return torch.cat(wins).cpu().numpy(), torch.cat(options).cpu().numpy() if options else None
 
 
-def band(per_game, games, times=400):
-    """The mean and its 95% interval, whole games drawn again. per_game: a number for each decision."""
+def band(per, games, times=400):
+    """The mean and its 95% interval, whole deals drawn again. per: a number for each decision."""
     _, g = np.unique(games, return_inverse=True)
-    total, count = np.bincount(g, per_game), np.bincount(g)
+    total, count = np.bincount(g, per), np.bincount(g)
     pick = np.random.default_rng(1).integers(0, len(total), (times, len(total)))
     each = total[pick].sum(1) / count[pick].sum(1)
     return total.sum() / count.sum(), np.percentile(each, 2.5), np.percentile(each, 97.5)
 
 
-def sure(wins, won):
-    return np.logaddexp(0, wins) - wins * won, np.where(wins == 0, 0.5, ((wins > 0) == (won > 0.5)))
-
-
 def report_value(name, wins, won, games):
-    loss, right = sure(wins, won)
-    print(f"{name:<34}{'%.4f (%.4f - %.4f)' % band(loss, games):>28}{'%.1f%% (%.1f - %.1f)' % tuple(100 * x for x in band(right.astype(float), games)):>26}", flush=True)
+    loss, right = np.logaddexp(0, wins) - wins * won, np.where(wins == 0, 0.5, ((wins > 0) == (won > 0.5)))
+    print(f"{name:<40}{'log loss %.4f (%.4f - %.4f)' % band(loss, games):>36}{'%.1f%% right (%.1f - %.1f)' % tuple(100 * x for x in band(right.astype(float), games)):>30}", flush=True)
 
 
-def report_policy(name, score, value, owner, games, note=""):
-    """What the choice by `score` keeps of the search's own means: points of win chance over an option picked at random; ties share."""
-    mean, n = value[:, 0], value[:, 1]
-    count = len(games)
-    s = np.where(np.isnan(mean), -np.inf, score)
+def report_policy(name, score, mean, owner, games, off=""):
+    """What the choice by `score` keeps of the recorded means: points of win chance over an option picked at random; ties share."""
+    count, known = len(games), ~np.isnan(mean)
+    s = np.where(known, score, -np.inf)
     top = np.full(count, -np.inf)
     np.maximum.at(top, owner, s)
-    best = (s >= top[owner] - 1e-9) & ~np.isnan(mean)
-    m = np.nan_to_num(mean)
+    best, m = (s >= top[owner] - 1e-9) & known, np.nan_to_num(mean)
     total = lambda w: np.bincount(owner, w, count)
-    gain = total(best * m) / np.maximum(1, total(best)) - total(m * ~np.isnan(mean)) / np.maximum(1, total(~np.isnan(mean)))
-    print(f"{name:<34}{'%.2f (%.2f - %.2f)' % tuple(100 * x for x in band(gain, games)):>28}{note}", flush=True)
+    gain = total(best * m) / np.maximum(1, total(best)) - total(m * known) / np.maximum(1, total(known))
+    print(f"{name:<40}{'%.2f (%.2f - %.2f)' % tuple(100 * x for x in band(gain, games)):>24}{off}", flush=True)
 
 
-def fit(net, data, train, stop, epochs, rate, batch, opts, what, again=None):
-    began = time.time()
-    opt = torch.optim.AdamW(net.parameters(), lr=rate, weight_decay=float(opts.get("decay", 0.02)))
-    steps = max(1, epochs * math.ceil(len(train) / batch))
-    plan = torch.optim.lr_scheduler.OneCycleLR(opt, rate, total_steps=steps, pct_start=0.1)
-    weight, best, kept = float(opts.get("policy", 1)), 9e9, None
-    for epoch in range(epochs):
-        net.train()
-        seen = []
-        for r in train[torch.randperm(len(train))].split(batch):
-            with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
-                b = data.batch(r)
-                v, p = losses(net, b, opts)
-            opt.zero_grad(set_to_none=True)
-            (float(opts.get("value", 1)) * v + weight * p).backward()
-            if again is not None:
-                old, rows = again
-                with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
-                    q = old.batch(rows[torch.randint(len(rows), (1024,))])
-                    again_loss = F.binary_cross_entropy_with_logits(net(q)[0].float(), q["won"])
-                again_loss.backward()
-            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
-            opt.step(), plan.step()
-            seen.append(torch.stack([v.detach(), torch.as_tensor(p, device=dev).detach().float()]))
-        net.eval()
-        with torch.no_grad(), torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
-            held = [(len(r), *losses(net, data.batch(r), opts)) for r in stop.split(2048)]
-        total = sum(n for n, *_ in held)
-        v, p = (sum(h[0] * float(h[i]) for h in held) / total for i in (1, 2))
-        told = torch.stack(seen).mean(0).tolist()
-        score = float(opts.get("value", 1)) * v + weight * p
-        print(f"  {what} {epoch + 1}: learned from {told[0]:.4f} {told[1]:.4f}, kept back {v:.4f} {p:.4f}, {time.time() - began:.0f} s", flush=True)
-        if score < best:
-            best, kept = score, {k: t.detach().clone() for k, t in net.state_dict().items()}
-    net.load_state_dict(kept)
+def report(net, source):
+    data, test = source.data, source.test
+    wins, options = answers(net, data, test)
+    head = data.head[test].numpy()
+    report_value(f"who wins ({source.what})", wins, data.won[test].numpy(), head[:, 0])
+    if options is None:
+        return
+    worth, guess, ended, n, judged, owner = options.T
+    owner = owner.astype(np.int64)
+    first = np.cumsum(np.bincount(owner, minlength=len(test))) - np.bincount(owner, minlength=len(test))
+    place = np.arange(len(owner)) - first[owner]
+    t = lambda x: torch.from_numpy(x)
+    for what, says, mean, (noise, spread) in (("by the hand-made evaluation", guess, judged, JUDGED), ("played to the end", worth, ended, ENDED)):
+        if np.isnan(mean).all():
+            continue
+        aim, trust, known = labels(t(mean), t(n), t(owner), len(test), noise, spread)
+        free = max(1, int(known.sum()) - len(np.unique(owner[known.numpy()])))
+        miss = lambda s: float(((centered(t(s), t(owner), len(test), known.double()) / 4 - centered(t(mean).nan_to_num(0.5), t(owner), len(test), known.double())) ** 2 * known).sum() / free)
+        luck = float((noise**2 / t(n).clamp(min=1) * known).sum() / known.sum())
+        off = lambda s: 100 * max(0, miss(s) - luck) ** 0.5
+        print(f"the choice, {what}: points over a random option, and points off an option (luck taken out; no opinion {off(np.zeros_like(says)):.1f})")
+        report_policy("  the model", says, mean, owner, head[:, 0], f"   {off(says):.1f} off")
+        report_policy("  the best mean (its own luck in it)", mean, mean, owner, head[:, 0])
+        if (head[:, 6] >= 0).any():
+            report_policy("  the choice made (its own luck in it)", (place == head[owner, 6]).astype(float), mean, owner, head[:, 0])
+        told = head[:, 7] >= 0
+        if told.any():
+            report_policy(f"  the simple bot's ({told.mean():.0%} known)", (place == head[owner, 7]).astype(float), mean, owner, head[:, 0])
 
 
-def save(net, path, **more):
-    torch.save({"names": net.names, "shape": net.shape, "state": {k: v.cpu() for k, v in net.state_dict().items()}, **more}, path)
+def save(net, path):
+    torch.save({"names": net.names, "shape": net.shape, "state": {k: v.cpu() for k, v in net.state_dict().items()}}, path)
 
 
 def restore(path):
     x = torch.load(path, map_location="cpu", weights_only=False)
     net = PolicyNet(x["names"], x["state"]["mean"], x["state"]["std"], **x["shape"])
+    # (Models from before the guess had an option's worth in one.)
+    if "guess.weight" not in x["state"]:
+        x["state"] |= {"guess.weight": x["state"]["worth.weight"] / net.trust, "guess.bias": x["state"]["worth.bias"] / net.trust}
+        x["state"] |= {k: torch.zeros_like(x["state"][k]) for k in ("worth.weight", "worth.bias")}
     net.load_state_dict(x["state"])
     return net
 
@@ -162,17 +272,17 @@ def restore(path):
 def main():
     out, opts = sys.argv[1], dict(a.split("=", 1) for a in sys.argv[2:])
     num = lambda k, d: type(d)(opts.get(k, d))
-    torch.manual_seed(num("seed", 1))
-    torch.backends.cuda.matmul.allow_tf32 = True
-    early = opts.get("pretrain")
-    folders = [f for f in opts.get("data", "").split(",") if f]
+    torch.manual_seed(num("seed", 1)), np.random.seed(num("seed", 1))
+    folders = {k: [f for f in opts.get(k, "").split(",") if f] for k in ("quick", "games", "leaves")}
     names = [""]
-    for f in ([early] if early else []) + folders:
-        names += [n for n in decisions.load(f)[1] if n and n not in set(names)]
+    for f in sum(folders.values(), []):
+        known = set(names)
+        names += [n for n in decisions.load(f)[1] if n and n not in known]
     if "from" in opts:
         net = restore(opts["from"])
-        # Cards the old model had no vector of get one, from nothing.
-        new = [n for n in names if n not in set(net.names)]
+        # Cards the old model had no vector of get one, the unknown card's to begin with.
+        known = set(net.names)
+        new = [n for n in names if n and n not in known]
         if new:
             grown = PolicyNet(net.names + new, net.mean, net.std, **net.shape)
             state = net.state_dict()
@@ -181,71 +291,21 @@ def main():
             net = grown
         names = net.names
     else:
-        first = Data(early or folders[0], dev, names, "cpu")
+        first = Data(sum(folders.values(), [])[0], dev, names, "cpu")
         some = first.rows["feats"][torch.randperm(len(first))[:200000]].float()
         net = PolicyNet(names, some.mean(0), some.std(0).clamp_min(1e-2), num("width", 128), num("layers", 3), num("across", 1), num("drop", 0.1))
-        del first
     net.to(dev)
-    print(f"{sum(p.numel() for p in net.parameters()):,} weights, {len(names) - 1} cards known, {dev}", flush=True)
     place = opts.get("rows", dev)
-    if early:
-        data = Data(early, dev, names, place)
-        fold = folds(data)
-        part = lambda m: m.nonzero()[:, 0]
-        fit(net, data, part(fold < 8), part(fold == 8)[:200000], num("prepochs", 3), num("prerate", 1e-3), num("batch", 1024), opts, "who wins, epoch")
-        test = part(fold == 9)
-        report_value("the model, on quick games", answers(net, data, test)[0], data.won[test].numpy(), data.head[test, 0].numpy())
-        save(net, out)
-        del data
-        torch.cuda.empty_cache()
-    again = None
-    if "rehearse" in opts:
-        old = Data(opts["rehearse"], dev, names, place)
-        again = old, (folds(old) < 8).nonzero()[:, 0]
-    for f in folders:
-        data = Data(f, dev, names, place)
-        fold = folds(data)
-        part = lambda m: m.nonzero()[:, 0]
-        train, stop, test = part(fold < 8), part(fold == 8), part(fold == 9)
-        if "deals" in opts:
-            few = data.head[train, 0].unique()
-            train = train[torch.isin(data.head[train, 0], few[torch.randperm(len(few))[:int(opts["deals"])]])]
-        print(f"{f}: {len(data):,} decisions, {len(train):,} to learn from ({len(data.head[train, 0].unique()):,} deals), {len(test):,} the test ({len(data.head[test, 0].unique()):,})", flush=True)
-        fit(net, data, train, stop, num("epochs", 4), num("rate", 5e-4), num("batch", 1024), opts, "both, epoch", again)
-        wins, worth, value, owner = answers(net, data, test)
-        won, games, head = data.won[test].numpy(), data.head[test, 0].numpy(), data.head[test].numpy()
-        print(f"{'who wins':<34}{'log loss':>28}{'right':>26}")
-        report_value("the model", wins, won, games)
-        baseline_numbers(data, train, test, won, games)
-        first = np.cumsum(np.bincount(owner, minlength=len(test))) - np.bincount(owner, minlength=len(test))
-        place_ = np.arange(len(owner)) - first[owner]
-        print(f"{'the choice':<34}{'points over a random option, by the search':>28}")
-        aim, trust, known = targets(*(torch.from_numpy(x) for x in (value, owner)), len(test), num("noise", 0.045), num("spread", 0.067))
-        off = centered(torch.from_numpy(worth), torch.from_numpy(owner), len(test), trust) / 4 - aim
-        free = max(1, int(known.sum()) - len(test))
-        report_policy("the model", worth, value, owner, games, f"   {100 * float((off**2 * trust).sum() / free) ** 0.5:.1f} points off the (shrunk) means an option; no opinion: {100 * float((aim**2 * trust).sum() / free) ** 0.5:.1f}")
-        report_policy("the search's best", value[:, 0], value, owner, games)
-        report_policy("the search's choice", (place_ == head[owner, 6]).astype(float), value, owner, games)
-        told = head[:, 7] >= 0
-        if told.any():
-            report_policy(f"the fallback's ({told.mean():.0%} known)", (place_ == head[owner, 7]).astype(float), value, owner, games)
-        save(net, out)
-
-
-def baseline_numbers(data, train, test, won, games):
-    """The summary numbers alone, a small network."""
-    x = data.rows["feats"]
-    mean, std = x[train[:200000].to(data.on)].float().mean(0), x[train[:200000].to(data.on)].float().std(0).clamp_min(1e-2)
-    get = lambda r: ((x[r.to(data.on)].float() - mean) / std).clamp(-8, 8).to(dev)
-    net = torch.nn.Sequential(torch.nn.Linear(x.shape[1], 128), torch.nn.GELU(), torch.nn.Dropout(0.1), torch.nn.Linear(128, 1)).to(dev)
-    opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=0.05)
-    for _ in range(max(3, 2000 // max(1, len(train) // 1024))):
-        for r in train[torch.randperm(len(train))].split(1024):
-            loss = F.binary_cross_entropy_with_logits(net(get(r))[:, 0], data.won[r].to(dev))
-            opt.zero_grad(), loss.backward(), opt.step()
-    net.eval()
-    with torch.no_grad():
-        report_value("the summary numbers alone", torch.cat([net(get(r))[:, 0] for r in test.split(8192)]).cpu().numpy(), won, games)
+    sources = [Quick(Data(f, dev, names, place), opts) for f in folders["quick"]] + [Games(Data(f, dev, names, place), opts) for f in folders["games"]] + [Leaf(f, names, opts) for f in folders["leaves"]]
+    asked = [s for s in sources if s.what != "quick"] or sources
+    steps = num("steps", 0) or int(num("epochs", 3.0) * max(len(s) for s in asked))
+    print(f"{sum(p.numel() for p in net.parameters()):,} weights, {len(names) - 1} cards known; {steps:,} steps; to learn from: {', '.join(f'{len(s.learn):,} {s.what}' for s in sources)}", flush=True)
+    fit(net, sources, steps, num("rate", 1e-3), opts)
+    save(net, out)
+    if num("tests", 1):
+        for s in sources:
+            if s.what != "leaves":  # (leaves.py test)
+                report(net, s)
 
 
 if __name__ == "__main__":

@@ -117,11 +117,13 @@ class PolicyNet(nn.Module):
         self.pair = nn.Linear(2 * width, width)
         self.across = nn.ModuleList(Attend(width, drop, True) for _ in range(across))
         self.finish = nn.LayerNorm(width)
-        self.worth = nn.Linear(width, 1)
+        # An option's worth: what the hand-made evaluation would make of it, as far as that can be trusted, and what is to be added to that.
+        self.guess, self.worth, self.trust = nn.Linear(width, 1), nn.Linear(width, 1), 0.84
         for e in (self.card, self.zone, self.step, self.stacked, self.places, self.kind, self.ability, self.mode, self.says):
             nn.init.normal_(e.weight, std=0.1)
-        for z in (self.host, self.blocked, self.aimed):
+        for z in (self.host, self.blocked, self.aimed, self.worth):
             nn.init.zeros_(z.weight)
+        nn.init.zeros_(self.worth.bias)
 
     def named(self, card):
         if self.training and self.forget > 0:
@@ -158,11 +160,11 @@ class PolicyNet(nn.Module):
         return x, there, links, spots
 
     def forward(self, b, options=True):
-        """The log-odds that the player wins, and each option's worth (log-odds too; only the differences within a decision say anything)."""
+        """The log-odds that the player wins, each option's worth (log-odds too; only the differences within a decision say anything), and the guess in it."""
         x, there, links, spots = self.position(b)
         wins = self.wins(x[:, 0])[:, 0]
         if not options or not len(b["options"]):
-            return wins, None
+            return wins, None, None
         o, owner = b["options"], b["owner"]
         y = self.kind(o[:, 0]) + self.named(o[:, 1]) + self.ability(o[:, 3]) + self.mode(o[:, 4]) + self.says(o[:, 5] * 2 + o[:, 6])
         y = y + self.source(links[owner, spots(o[:, 2])]) * (o[:, 2] >= 0)[:, None]
@@ -172,12 +174,14 @@ class PolicyNet(nn.Module):
         y = y.index_add(0, which, what.to(y.dtype))
         for layer in self.across:
             y = layer(y[:, None], there[owner], x[owner])[:, 0]
-        return wins, self.worth(self.finish(y))[:, 0]
+        y = self.finish(y)
+        guess = self.guess(y)[:, 0]
+        return wins, self.trust * guess + self.worth(y)[:, 0], guess
 
 
 def centered(v, owner, count, weight=None):
     """Less the (weighted) mean of its decision."""
-    w = torch.ones_like(v) if weight is None else weight
-    total = torch.zeros(count, device=v.device).index_add(0, owner, w)
-    mean = torch.zeros(count, device=v.device).index_add(0, owner, v.float() * w) / total.clamp(min=1e-9)
+    w = torch.ones_like(v) if weight is None else weight.to(v.dtype)
+    total = torch.zeros(count, device=v.device, dtype=v.dtype).index_add(0, owner, w)
+    mean = torch.zeros(count, device=v.device, dtype=v.dtype).index_add(0, owner, v * w) / total.clamp(min=1e-9)
     return v - mean[owner]
