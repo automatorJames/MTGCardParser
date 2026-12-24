@@ -1127,7 +1127,10 @@ public static class Interpreter
                         continue;
                     }
                     // "Divided as you choose among one, two, or three targets": as evenly as it goes, the first ones getting the remainder.
-                    var shares = damage.Divided is not null && targets.Count > 0
+                    // ("Divided evenly, rounded down" (Fireball): as much to each, and nothing of the remainder.)
+                    var shares = damage.Divided == "EvenlyRoundedDown" && targets.Count > 0
+                        ? targets.Select(_ => amount.Value / targets.Count).ToList()
+                        : damage.Divided is not null && targets.Count > 0
                         ? targets.Select((_, n) => amount.Value / targets.Count + (n < amount.Value % targets.Count ? 1 : 0)).ToList()
                         : targets.Select(_ => amount.Value).ToList();
                     for (var n = 0; n < targets.Count; n++)
