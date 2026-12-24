@@ -649,7 +649,7 @@ public static class Interpreter
                     if (NothingToChoose(optional.Effect, ctx, chooser))
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
-                    var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
+                    var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
                     // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa,
                     // Grand Unifier): one question per type, each naming its type rather than repeating the whole sentence.
                     if (PerTypeAmong(optional) is { } perType)
@@ -6915,8 +6915,11 @@ public static class Interpreter
     /// beginning of the next turn's upkeep" asks about the drawing alone, not the countering done as the spell resolved.
     /// </summary>
     /// <summary>The question a "you may" asks: the sentence itself where it says "you may", else "You may: …".</summary>
-    public static string MayPrompt(string sentence, string name = null)
+    /// <param name="theirs">Whether it's asked of another player than the one whose ability it is ("they may pay 3 life").</param>
+    public static string MayPrompt(string sentence, string name = null, bool theirs = false)
     {
+        if (theirs)
+            sentence = ChoiceWords.ToTheOther(sentence);
         // "Exile {this}": the card by name.
         sentence = sentence?.Replace("{this}", name ?? "this", StringComparison.OrdinalIgnoreCase);
         // "Then if you have seven or more cards in your graveyard, you may transform search for azcanta": the condition was met

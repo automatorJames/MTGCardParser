@@ -44,6 +44,31 @@ static class ChoiceWords
             ? [.. match.Groups.Values.Skip(1).Select(x => Upper(x.Value))] : null;
     }
 
+    /// <summary>
+    /// "Whenever a creature an opponent controls dies, they may pay 3 life. If they don't, return that card under your control", said to
+    /// that opponent: "you may pay 3 life. If you don't, return that card under your opponent's control". What isn't of that shape stays as it is.
+    /// </summary>
+    public static string ToTheOther(string sentence)
+    {
+        const string They = "they|that player|the player|its controller|that creature's controller|that spell's controller|that permanent's controller|defending player|target opponent";
+        if (sentence is null || Regex.Match(sentence.TrimStart(), $@"^(?:[^.]*,\s*)?(?:{They}) (may\b.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is not { Success: true } offered)
+            return sentence;
+        var said = offered.Groups[1].Value;
+        // The other player first (whose ability it is), then the one asked.
+        said = Regex.Replace(said, @"\byou don't\b", "your opponent doesn't", RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\byou (may|can|can't|control)\b", x => "your opponent " + (x.Groups[1].Value == "control" ? "controls" : x.Groups[1].Value), RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\byou ([a-z]+)\b", x => "your opponent " + x.Groups[1].Value + (Regex.IsMatch(x.Groups[1].Value, "(s|sh|ch|x)$") ? "es" : "s"), RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\byour(?! opponent)\b", "your opponent's", RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\byou\b", "your opponent", RegexOptions.IgnoreCase);
+        const string One = "they|that player|the player";
+        said = Regex.Replace(said, $@"\b(?:{One}) (?:does|do)\b", "you do", RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, $@"\b(?:{One}) (?:doesn't|don't)\b", "you don't", RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\b(?:that|the) player ([a-z]+?)s\b", "you $1", RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, $@"\b(?:{One})\b", "you", RegexOptions.IgnoreCase);
+        said = Regex.Replace(said, @"\btheir\b", "your", RegexOptions.IgnoreCase);
+        return "you " + said;
+    }
+
     static string Upper(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
 
     static string Say(Effect effect) => effect switch
