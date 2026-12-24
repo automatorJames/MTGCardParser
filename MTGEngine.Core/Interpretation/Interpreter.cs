@@ -1840,11 +1840,29 @@ public static class Interpreter
                 var removed = 0;
                 // "Remove any number of counters from among permanents": how many of each kind on each is the remover's to say.
                 var anyNumber = removeAll.Counters.Count is Special { Kind: "AnyNumber" };
-                foreach (var id in objects)
+                var few = all || anyNumber ? int.MaxValue : Quantities.Evaluate(removeAll.Counters.Count, ctx) ?? 1;
+                var upToFew = removeAll.Counters.Prefix == "UpTo";
+                // "Remove up to three counters from target creature": of which kinds is the remover's to say (CounterRemoval).
+                if (!all && !anyNumber)
+                    foreach (var id in objects)
+                        if (state.Object(id) is { } holding)
+                            foreach (var (kind, take) in CounterRemoval.Choose(game, ctx.Controller, holding.Card.Name, holding.Controller, holding.CounterMap, few - removed, upToFew, id))
+                            {
+                                game.Emit(new CountersChanged(id, kind, -take));
+                                removed += take;
+                            }
+                // "… from target artifact, creature, planeswalker, or opponent" (Price of Betrayal, Etched Slith): the opponent's.
+                if (!all && !anyNumber && removeAll.Objects is ObjectSelector { Quantifier: Quantifier.Target } orOpponent)
+                    foreach (var player in Resolver.Targets(orOpponent, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToList())
+                        foreach (var (kind, take) in CounterRemoval.Choose(game, ctx.Controller, "that player", player, CounterRemoval.Of(state.Player(player)), few - removed, upToFew))
+                        {
+                            game.Emit(CounterRemoval.Loss(player, kind, take));
+                            removed += take;
+                        }
+                foreach (var id in all || anyNumber ? objects : [])
                     foreach (var (kind, have) in state.Object(id)?.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).ToList() ?? [])
                     {
-                        var take = anyNumber ? Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Remove how many {kind} counters from {state.Object(id).Card.Name}?", 0, have, id)).Number, 0, have)
-                            : all ? have : Math.Min(have, (Quantities.Evaluate(removeAll.Counters.Count, ctx) ?? 1) - removed);
+                        var take = anyNumber ? Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Remove how many {kind} counters from {state.Object(id).Card.Name}?", 0, have, id)).Number, 0, have) : have;
                         if (take <= 0)
                             continue;
                         game.Emit(new CountersChanged(id, kind, -take));
