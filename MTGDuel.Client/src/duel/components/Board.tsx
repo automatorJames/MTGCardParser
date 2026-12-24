@@ -37,6 +37,9 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
       if (ui.blocks.some((x) => x.blocker === object.id)) return 'blocker'
       if (ui.blocker !== null && prompt.blocks?.some((x) => x.blocker === ui.blocker && x.attacker === object.id)) return 'candidate'
       return prompt.blocks?.some((x) => x.blocker === object.id) ? 'candidate' : null
+    case 'divide':
+      if (object.id === prompt.source) return 'source'
+      return prompt.shares?.some((x) => x.object === object.id) ? 'candidate' : null
     default:
       return null
   }

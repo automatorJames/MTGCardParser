@@ -108,6 +108,13 @@ public static class Interpreter
     /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
     /// was done if it did anything.
     /// </summary>
+    /// <summary>
+    /// "Look at the top card of your library. … put it into your hand" with no cards in that library: "it" is no card, not what "it" was before
+    /// (Wickerfolk Thresher, attacking, was returned to its owner's hand).
+    /// </summary>
+    static EffectContext NoneFound(Selector what, EffectContext ctx) =>
+        what is ObjectSelector { Filter.Zone.Zone: nameof(Zone.Library) } ? ctx with { Last = [], Affected = [], LastAmount = 0 } : ctx;
+
     static bool OfTheSacrifice(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } && said.Any(q => q.Quality == "SacrificedThisWay");
 
     static bool PutThereThisWay(IrNode node) => node is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } said } } && said.Any(q => q.Quality is "PutIntoAGraveyardThisWay");
@@ -3533,7 +3540,7 @@ public static class Interpreter
                 // the rest on the bottom" (Lead the Stampede): when no step says what's left, the cards looked at still there (Resolver.Leftovers).
                 if (seen.Count > 0)
                     ctx.Binds["#looked"] = seen;
-                return seen.Count == 0 ? ctx : ctx with { Last = seen, Affected = seen };
+                return seen.Count == 0 ? NoneFound(look.What, ctx) : ctx with { Last = seen, Affected = seen };
             }
 
             // "Each player reveals the top five cards of their library": each from their own.
@@ -3573,7 +3580,7 @@ public static class Interpreter
                 // Revealed from among the cards looked at: the ones not revealed are the rest.
                 var notShown = reveal.What is ObjectSelector { Filter.With: { } amongShown } && amongShown.Any(x => x is Related { Relation: Relation.Among }) && (ctx.Rest ?? ctx.Bindings?.GetValueOrDefault("#looked")) is { Count: > 0 } lookedAt
                     ? lookedAt.Where(x => !shown.Contains(x)).ToImmutableList() : null;
-                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = notShown };
+                return shown.Count == 0 ? NoneFound(reveal.What, ctx) : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = notShown };
             }
 
             case RevealUntil until when until.Until is PlayerAction { What: ObjectSelector wanted }:

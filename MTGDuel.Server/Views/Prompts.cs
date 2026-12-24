@@ -32,6 +32,8 @@ public static class Prompts
         ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName,
             ChoiceObjects: one.TriggerSources?.Select(x => x.Value).ToList()),
         ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Suggested: number.Suggested),
+        DivideDamage divide => new PromptView(seq, divide.Player.Value, "divide", divide.Prompt, Min: divide.Total, Max: divide.Total, Source: divide.From.Value,
+            Shares: divide.Among.Select(x => new ShareView(x.Creature.Value, x.Lethal, x.Suggested)).ToList()),
         _ => new PromptView(seq, decision.Player.Value, "unknown", decision.Prompt),
     };
 
@@ -187,6 +189,8 @@ public static class Prompts
             ChooseOne { AnyName: not null } when !string.IsNullOrWhiteSpace(answer.Text) => new DecisionResponse(answer.Index, Text: answer.Text.Trim()),
             ChooseOne => DecisionResponse.Choose(answer.Index),
             ChooseNumber number => new DecisionResponse(Number: Math.Clamp(answer.Number, number.Min, number.Max)),
+            // Amounts that don't divide the damage are taken for the suggested ones.
+            DivideDamage divide => new DecisionResponse(Amounts: divide.Fits(answer.Amounts) ? [.. answer.Amounts] : divide.Suggested),
             _ => new DecisionResponse(),
         };
     }

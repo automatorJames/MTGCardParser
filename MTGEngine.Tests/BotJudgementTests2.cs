@@ -401,4 +401,24 @@ public sealed class BotJudgementTests2
             return _rest.Decide(game.State, decision);
         }
     }
+
+    // The user's report: Osseous Sticktwister, a 2/2 with lifelink, attacked into Acrobatic Cheerleader, worth less, and was traded for it. Into a
+    // creature that can't kill it, or worth more, it attacks as before.
+    [Fact]
+    public void A_creature_isnt_offered_for_one_worth_less()
+    {
+        int Attacks(bool trades, string blocker) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Trades = trades }), new HeuristicAgent(seed), "Swamp", 3, ("Osseous Sticktwister", P0, Zone.Battlefield), (blocker, P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0);
+        });
+        Assert.Equal(0, Attacks(true, "Acrobatic Cheerleader"));
+        Assert.True(Attacks(false, "Acrobatic Cheerleader") > 0);
+        Assert.Equal(12, Attacks(true, "Raging Goblin"));
+        var board = Board(null, null, "Swamp", 3, ("Osseous Sticktwister", P0, Zone.Battlefield), ("Acrobatic Cheerleader", P1, Zone.Battlefield));
+        Assert.True(CombatPlans.OfferedForLess(board.State, P0, The(board, "Osseous")));
+        Assert.False(CombatPlans.OfferedForLess(board.State, P1, The(board, "Acrobatic")));
+    }
 }

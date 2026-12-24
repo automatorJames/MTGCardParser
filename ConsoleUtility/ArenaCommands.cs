@@ -24,7 +24,7 @@ namespace ConsoleUtility;
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
 /// <c>scaled</c>, <c>timely</c>, <c>unforced</c>, <c>thrift</c>, <c>gangs</c>, <c>fuller</c> (see <see cref="SearchOptions"/>), <c>discards</c> (what the heuristic
-/// agent discards), <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), and <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it).
+/// agent discards), <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it), and <c>trades</c> (a creature isn't attacked with into a blocker worth less that kills it unless that is clearly better).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
@@ -104,7 +104,7 @@ static class ArenaCommands
                 Fuller = Whole("fuller", 1) != 0,
                 CardWards = Whole("wards", 1) != 0,
                 Already = Whole("already", 1) != 0,
-                Later = Whole("later", 1) != 0,
+                Later = Whole("later", 1) != 0, Trades = Whole("trades", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,

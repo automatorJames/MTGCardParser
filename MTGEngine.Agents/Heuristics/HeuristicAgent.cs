@@ -108,6 +108,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 && live.Count < moded.Options.Count => DecisionResponse.Choose(live[_rng.Next(live.Count)]),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Suggested ?? ChooseX(state, number)),
+            DivideDamage divide => new DecisionResponse(Amounts: divide.Suggested),
             _ => new DecisionResponse(),
         };
 

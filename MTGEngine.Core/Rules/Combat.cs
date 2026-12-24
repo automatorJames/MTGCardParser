@@ -921,22 +921,25 @@ public sealed partial class Game
             return plan;
         }
 
-        // A creature's combat damage among the creatures it fights, as its controller chooses (510.1c-d): asked where it
-        // isn't enough to be lethal to each of them; where it is, each is dealt that much. What an agent with no opinion
-        // answers kills the most it can (MostKilled). The last of them has the rest where it
+        // A creature's combat damage among the creatures it fights, as its controller chooses (510.1c-d): asked, once for the whole
+        // division, where it isn't enough to be lethal to each of them; where it is, each is dealt that much. What an agent with no
+        // opinion answers kills the most it can (MostKilled). The last of them has the rest where it
         // <paramref name="keepsRest"/>; with trample it's for what the attacker attacks, and is the answer here.
         int Divided(GameObject from, Characteristics traits, IReadOnlyList<GameObject> among, int damage, bool keepsRest)
         {
             var lethal = among.Select(x => Math.Max(0, LethalThreshold(Characteristics.Of(state, x)) - x.Damage))
                 .Select(x => Math.Max(1, traits.HasKeyword("Deathtouch") ? Math.Min(x, 1) : x)).ToList();
-            var scarce = among.Count > 1 && damage < lethal.Sum();
-            var plan = scarce ? MostKilled(among, lethal, damage) : null;
+            ImmutableList<int> chosen = null;
+            if (among.Count > 1 && damage < lethal.Sum())
+            {
+                var plan = MostKilled(among, lethal, damage);
+                var asked = new DivideDamage(from.Controller, $"Divide {from.Card.Name}'s {damage} damage among {(from.Attacking ? "the creatures blocking it" : "the creatures it blocks")}",
+                    from.Id, damage, among.Select((x, i) => new DamageShare(x.Id, lethal[i], plan[i])).ToImmutableList());
+                chosen = asked.Divided(Decide(asked));
+            }
             for (var i = 0; i < among.Count && damage > 0; i++)
             {
-                var last = i == among.Count - 1;
-                var amount = last && (keepsRest || scarce) ? damage : Math.Min(damage, lethal[i]);
-                if (scarce && !last)
-                    amount = Math.Clamp(Decide(new ChooseNumber(from.Controller, $"Assign how much of {from.Card.Name}'s {damage} damage to {among[i].Card.Name} ({lethal[i]} is lethal)? The rest goes to {string.Join(", ", among.Skip(i + 1).Select(x => x.Card.Name))}", 0, damage, from.Id) { Suggested = Math.Min(damage, plan[i]) }).Number, 0, damage);
+                var amount = chosen?[i] ?? (i == among.Count - 1 && keepsRest ? damage : Math.Min(damage, lethal[i]));
                 if (amount > 0)
                     assignments.Add((from.Id, TargetRef.Of(among[i].Id), amount));
                 damage -= amount;

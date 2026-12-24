@@ -66,6 +66,7 @@ public static class ReplayFrames
             "blockers" => $"{who} blocks with {answer.Blocks?.Count ?? 0}",
             "choose" => $"{who} chose {prompt.Choices?.ElementAtOrDefault(answer.Index)}",
             "number" => $"{who} chose {answer.Number}",
+            "divide" => $"{who}: {prompt.Text}: {(answer.Amounts is { } amounts ? string.Join(", ", amounts) : answer.Number.ToString())}",
             _ => $"{who}: {prompt.Text}",
         };
     }

@@ -99,6 +99,9 @@ public sealed class GameReplay
             if (player != decision.Player.Value)
                 throw new Diverged($"Decision {_next}: the log has player {player} answering, the engine asks player {decision.Player.Value} ({decision.Prompt})");
             onDecision?.Invoke(game, _next, decision);
+            // (Logged when the division was asked one number at a time.)
+            if (decision is DivideDamage divide && replay.Answers[_next].Kind == "number")
+                return RecordedResponse.FromNumbers(divide, () => _next < replay.Answers.Count ? replay.Answers[_next++].Response.Number : throw new LogExhausted());
             _next++;
             return response.ToResponse();
         }

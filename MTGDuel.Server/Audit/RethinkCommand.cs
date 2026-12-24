@@ -41,7 +41,8 @@ public static class RethinkCommand
                 {
                     var agent = Bots.BotFactory.Create(new BotSpec(options.GetValueOrDefault("bot", "search")), seed * 7919, decks);
                     var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
-                    return (Choice: Named(response.Index), Search: (agent as SearchAgent)?.LastSearch ?? []);
+                    var search = agent as SearchAgent;
+                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? []);
                 }).ToList();
                 if (asked.All(x => x.Search.Count == 0) && asked.All(x => x.Choice == Named(replay.Answers[index].Response.Index)))
                     return;

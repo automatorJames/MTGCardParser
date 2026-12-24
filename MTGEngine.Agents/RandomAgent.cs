@@ -101,6 +101,9 @@ public sealed class RandomAgent(int seed, double aggression = 0.7) : IDecisionMa
             case ChooseNumber number:
                 return new DecisionResponse(Number: number.Suggested ?? number.Max);
 
+            case DivideDamage divide:
+                return new DecisionResponse(Amounts: divide.Suggested);
+
             default:
                 return new DecisionResponse();
         }
@@ -118,6 +121,7 @@ public sealed class PassiveAgent : IDecisionMaker
         {
             ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(targets.Min)),
             ChooseNumber { Suggested: { } even } => new DecisionResponse(Number: even),
+            DivideDamage divide => new DecisionResponse(Amounts: divide.Suggested),
             _ => new DecisionResponse(),
         };
 }

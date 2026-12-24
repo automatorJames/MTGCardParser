@@ -14,8 +14,10 @@ public sealed class DuskmournTogetherTests
     /// theirs first. What is chosen without a target goes by <paramref name="picks"/>. <paramref name="home"/>: declares no attackers; <paramref name="at"/>: what its attackers attack; <paramref name="blocks"/>: its blocks ("Blocker&gt;Attacker|…").
     /// <see cref="Asked"/> keeps what was asked, with the candidates.
     /// </summary>
-    sealed class Do(string wants = "", string no = null, int? number = null, string says = null, bool yes = true, bool few = false, string picks = null, bool home = false, string at = null, string blocks = null, int declines = 0) : IDecisionMaker
+    sealed class Do(string wants = "", string no = null, int? number = null, string says = null, bool yes = true, bool few = false, string picks = null, bool home = false, string at = null, string blocks = null, int declines = 0, int[] divides = null) : IDecisionMaker
     {
+        public readonly List<DivideDamage> Divisions = [];
+
         readonly PassiveAgent _rest = new();
 
         /// <summary>What to choose from now on.</summary>
@@ -50,6 +52,14 @@ public sealed class DuskmournTogetherTests
                 case ChooseNumber n:
                     Asked.Add(n.Prompt);
                     return new DecisionResponse(Number: Math.Clamp(number ?? n.Suggested ?? n.Max, n.Min, n.Max));
+                case DivideDamage divide:
+                    // These amounts, whatever they are; or the number for each creature but the last, as far as the damage goes, and the
+                    // rest to the last; else no answer.
+                    Asked.Add(divide.Prompt);
+                    Divisions.Add(divide);
+                    var left = divide.Total;
+                    return new DecisionResponse(Amounts: divides is not null ? [.. divides] : number is not { } each ? null
+                        : [.. divide.Among.Select((_, i) => { var given = i == divide.Among.Count - 1 ? left : Math.Min(each, left); left -= given; return given; })]);
                 case ChooseOne one:
                     Asked.Add($"{one.Prompt}: {string.Join("|", one.Options)}");
                     if (one.AnyName is not null && says is not null) return new DecisionResponse(Text: says);
@@ -2150,7 +2160,7 @@ public sealed class DuskmournTogetherTests
     public void A_trampler_divides_only_what_is_too_little(int power, int first, string then)
     {
         var game = Start(new Do(number: first)); var it = Put(game, Creature("Ram", power, 9) with { Keywords = ["Trample"] }, P0); ObjectId a = Put(game, Creature("One", 1, 3), P1), b = Put(game, Creature("Two", 1, 3), P1);
-        Attack(game, it); Block(game, (a, it), (b, it)); Fight(game); var asked = Agent(game, P0).Asked.Count(x => x.Contains("Assign how much")); Is(game, then, $"{Zones(game, a, b)} {Life(game, P1)} {asked}");
+        Attack(game, it); Block(game, (a, it), (b, it)); Fight(game); var asked = Agent(game, P0).Asked.Count(x => x.StartsWith("Divide Ram's 4 damage")); Is(game, then, $"{Zones(game, a, b)} {Life(game, P1)} {asked}");
     }
 
     [Theory]
@@ -2173,6 +2183,27 @@ public sealed class DuskmournTogetherTests
     {
         var game = Start(null, new Do(number: 0)); var avatar = Enter(game, "Avatar of Hope", P1); ObjectId a = Put(game, Creature("One", 1, 4), P0), b = Put(game, Creature("Two", 1, 4), P0);
         Attack(game, a, b); Block(game, (avatar, a), (avatar, b)); Fight(game); Is(game, "Battlefield,Graveyard", Zones(game, a, b));
+    }
+
+    // One question for the whole division, and only an answer that is a division of the damage is taken: any other is as suggested
+    // (3 to the 3/3, worth most of the three; the rest to the first).
+    [Theory]
+    [InlineData(new[] { 2, 2, 1 }, "2 2 1")]
+    [InlineData(new[] { 0, 0, 5 }, "0 0 5")]
+    [InlineData(new[] { 1, 4, 0 }, "1 4 0")]
+    [InlineData(new[] { 2, 2, 2 }, "2 0 3")]
+    [InlineData(new[] { 1, 1, 1 }, "2 0 3")]
+    [InlineData(new[] { 6, 0, -1 }, "2 0 3")]
+    [InlineData(new[] { int.MaxValue, int.MaxValue, 7 }, "2 0 3")]
+    [InlineData(new[] { 5 }, "2 0 3")]
+    [InlineData(null, "2 0 3")]
+    public void The_whole_division_is_one_answer(int[] amounts, string then)
+    {
+        var me = new Do(divides: amounts); var game = Start(me);
+        var it = Put(game, Creature("Ram", 5, 9), P0); var all = new[] { (1, 4), (1, 4), (3, 3) }.Select((x, i) => Put(game, Creature("B" + i, x.Item1, x.Item2), P1)).ToArray();
+        Attack(game, it); Block(game, [.. all.Select(x => (x, it))]); Fight(game);
+        var asked = Assert.Single(me.Divisions); Is(game, $"5 4 4 3 {it}", $"{asked.Total} {string.Join(" ", asked.Among.Select(x => x.Lethal))} {asked.From}");
+        Is(game, then, string.Join(" ", all.Select(x => game.Log.OfType<DamageDealt>().Where(d => d.Source == it && d.Target.Object == x).Sum(d => d.Amount))));
     }
 
     [Fact]

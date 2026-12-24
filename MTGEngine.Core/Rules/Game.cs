@@ -5065,9 +5065,9 @@ public sealed partial class Game
         var name = trigger.Source.FaceDown ? "Face-down creature" : trigger.Source.Card.Name;
         var what = trigger.Delayed is not null ? " (delayed trigger)" : "";
         // One of the card's triggers among its others: by its trigger as printed ("Aethersnipe: When this creature enters"),
-        // else by its place on the card.
+        // else by its keyword or what it does.
         if (among.Count(x => x.Source.Card.Name == trigger.Source.Card.Name && x.AbilityIndex != trigger.AbilityIndex) > 0)
-            what += trigger.Ability.Effect is { } effect && Interpreter.TriggerText.TryGetValue(effect, out var printed) ? $" ({printed})" : $" (ability {trigger.AbilityIndex + 1})";
+            what += trigger.Ability.Effect is { } effect && Interpreter.TriggerText.TryGetValue(effect, out var printed) ? $" ({printed})" : $" ({TriggerNames.Does(trigger.Ability) ?? "another of its abilities"})";
         // (A delayed trigger's object is named only on the battlefield: Portent's "draw a card at the beginning of the next
         // turn's upkeep" remembers a card it moved, by then in a hand, which isn't what the trigger is for.)
         if (trigger.Subject is { } about && (about.Object is { } o ? (trigger.Delayed is null || State.Object(o)?.Zone == Zone.Battlefield ? State.Object(o)?.Card.Name : null) : about.Player is { } p ? State.Player(p).Name : null) is { } subject && subject != trigger.Source.Card.Name)

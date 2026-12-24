@@ -160,6 +160,7 @@ static class SelfPlayCommands
                 YesNo x => $"{x.Prompt}\n  => {(response.Yes ? "yes" : "no")}",
                 ChooseOne { Options.Count: > 1 } x => $"{x.Prompt}: {string.Join(" / ", x.Options)}\n  => {(response.Text ?? x.Options.ElementAtOrDefault(response.Index))}",
                 ChooseNumber x when x.Max > x.Min => $"{x.Prompt} {x.Min}-{x.Max}\n  => {response.Number}",
+                DivideDamage x => $"{x.Prompt}\n  => {string.Join(", ", x.Divided(response).Select((n, i) => $"{n} to {Name(s, x.Among[i].Creature)}"))}",
                 _ => null,
             };
             if (line is null)

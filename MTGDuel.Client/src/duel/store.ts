@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import { sortingOf } from './sorting.ts'
+import { suggestedDivision, unassigned, type Division } from './damage.ts'
 import type { DuelTransport } from './transport'
 import type {
   ActionOption, AssistantState, BlockOption, LogLine, MatchStatus, ObjectView, PassMode, PlayerView, PromptView, SeatView, StopSettings, Step, TargetView,
@@ -31,6 +32,8 @@ export interface UiState {
   showLog: boolean
   /** The yes/no question's "Remember this choice" box. */
   remember: boolean
+  /** A creature's damage as divided so far among those it fights (null but for a "divide" prompt). */
+  division: Division | null
 }
 
 export interface DuelState {
@@ -78,7 +81,7 @@ const KEPT_VIEWS = 400
 
 const freshUi = (ui?: UiState): UiState => ({
   selected: [], attackers: [], attackAt: {}, attacker: null, blocks: [], blocker: null, menu: null, focus: null,
-  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null, remember: false,
+  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null, remember: false, division: null,
 })
 
 /**
@@ -128,7 +131,7 @@ export function createDuelStore(transport: DuelTransport) {
         views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
       })),
       prompt: (prompt) => {
-        set({ prompt, ui: freshUi(get().ui) })
+        set({ prompt, ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null } })
         if (castAfterLand != null && prompt?.kind === 'action') {
           const card = castAfterLand
           castAfterLand = null
@@ -385,6 +388,9 @@ export function createDuelStore(transport: DuelTransport) {
         case 'choose':
           if ((prompt.choices ?? []).length === 1) answer({ index: 0 })
           break
+        case 'divide':
+          if (current.division && unassigned(current.division, prompt.max) === 0) answer({ amounts: current.division.amounts })
+          break
         case 'unknown':
           answer({ index: 0 })
           break
@@ -409,6 +415,7 @@ export function createDuelStore(transport: DuelTransport) {
       if (prompt?.kind === 'targets' && prompt.cancelable) answer({ cancel: true })
     },
     setRemember: (remember: boolean) => ui({ remember }),
+    setDivision: (division: Division) => ui({ division }),
     yes: (yes: boolean, remember = get().ui.remember) => {
       const { prompt, view, remembered } = get()
       if (remember && prompt?.kind === 'yesno' && view) {

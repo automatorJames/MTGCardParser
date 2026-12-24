@@ -542,6 +542,20 @@ public sealed class Match
         if (_resumed.Count > 0)
         {
             var saved = _resumed.Peek();
+            // (Saved when the division of damage was asked one number at a time.)
+            if (decision is DivideDamage divide && saved.Seat == seat.Index && saved.Prompt?.Kind == "number")
+            {
+                automatic = saved.Automatic;
+                response = RecordedResponse.FromNumbers(divide, () =>
+                {
+                    if (_resumed.Count == 0)
+                        return 0;
+                    _resumedGiven++;
+                    return _resumed.Dequeue().Response.Number;
+                });
+                _resumedAll = _resumed.Count == 0;
+                return true;
+            }
             var fit = saved.Seat == seat.Index ? Refit(game.State, decision, saved) : null;
             if (fit is not null)
             {
@@ -597,6 +611,8 @@ public sealed class Match
                 var choice = was.Choices?.ElementAtOrDefault(response.Index);
                 var at = choice is null || now.Choices is null ? -1 : now.Choices.ToList().IndexOf(choice);
                 return at < 0 ? null : response with { Index = at };
+            case "divide":
+                return now.Max == was.Max && now.Source == was.Source && Same(now.Shares, was.Shares) ? response : null;
             default:
                 // Targets, attackers, blockers, the cards to bottom: the same question over the same candidates.
                 return now.Min == was.Min && now.Max == was.Max && Same(now.Candidates, was.Candidates) && Same(now.Attackers, was.Attackers)
@@ -988,6 +1004,7 @@ public sealed class Match
             "yesno" or "mulligan" => r.Yes ? "yes" : "no",
             "choose" => r.Text ?? prompt.Choices?.ElementAtOrDefault(r.Index) ?? $"choice {r.Index}",
             "number" => r.Number.ToString(),
+            "divide" => string.Join(", ", (prompt.Shares ?? []).Select((x, i) => $"{r.Amounts?.ElementAtOrDefault(i) ?? x.Suggested} to {Name(x.Object)}")),
             _ => System.Text.Json.JsonSerializer.Serialize(r, EventJson.Options),
         };
     }

@@ -217,6 +217,11 @@ public static class CompactText
             case "number":
                 text.AppendLine($"answer: number ({prompt.Min}-{prompt.Max})");
                 break;
+            case "divide":
+                for (var i = 0; i < (prompt.Shares?.Count ?? 0); i++)
+                    text.AppendLine($" {i}: {PlaytestText.Name(view, prompt.Shares[i].Object)} ({prompt.Shares[i].Lethal} is lethal; {prompt.Shares[i].Suggested} suggested)");
+                text.AppendLine($"answer: amounts (one for each, {prompt.Max} in all; left out for the suggested ones)");
+                break;
             case "mulligan":
                 text.AppendLine("answer: yes (keep) or yes=false (mulligan)");
                 break;

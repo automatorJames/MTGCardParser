@@ -62,6 +62,7 @@ public sealed record CardDefinition(
         abilities = AcrossSentences(abilities.Select(TokenCopyPronouns).ToImmutableList());
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities, rules.Name);
+        TriggerNames.NameTheRest(rules.Lines, abilities, rules.Name);
         NoteEmblemTexts(rules.Lines, rules.Name);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
@@ -426,6 +427,7 @@ public sealed record CardDefinition(
                 return text;
             text = text.Replace(face, face, StringComparison.OrdinalIgnoreCase);
             var shortName = face.Split(',')[0];
+            text = text.Replace("{this}", shortName, StringComparison.OrdinalIgnoreCase);
             return shortName.Length < face.Length ? System.Text.RegularExpressions.Regex.Replace(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(shortName)}\b", shortName, System.Text.RegularExpressions.RegexOptions.IgnoreCase) : text;
         }
         List<string> printed = [];

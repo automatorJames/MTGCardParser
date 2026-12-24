@@ -3675,4 +3675,30 @@ public sealed class DuskmournDecksTests
         Assert.Equal([bear], game.Decide(new ChooseTargets(P0, "Discard", [bear], 1, 1)).Targets);
         Assert.Single(me.Asked);
     }
+
+    // The user's report: with no cards left in its library Wickerfolk Thresher, attacking, was put into its owner's hand as "it".
+    [Theory]
+    [InlineData("Wickerfolk Thresher", "attack")]
+    [InlineData("Augury Adept", "damage")]
+    [InlineData("Coiling Oracle", "enter")]
+    [InlineData("Risen Reef", "enter")]
+    [InlineData("Dark Confidant", "upkeep")]
+    [InlineData("Ruin Raider", "end")]
+    [InlineData("Twilight Prophet", "upkeep")]
+    [InlineData("Abbot of Keral Keep", "enter")]
+    public void With_an_empty_library_the_top_card_is_none(string card, string when)
+    {
+        var game = Start(); Delirium(game);
+        if (card == "Twilight Prophet") foreach (var _ in Enumerable.Range(0, 10)) Put(game, "Swamp");
+        foreach (var x in game.State.Player(P0).Library.ToList()) game.MoveToZone(x, Zone.Exile);
+        var (hand, mine, theirs) = (game.State.Player(P0).Hand.Count, game.State.Player(P0).Life, game.State.Player(P1).Life);
+        var it = when == "enter" ? Enter(game, card) : Put(game, card);
+        if (when is "attack" or "end") Attack(game, it);
+        if (when == "damage") { game.Emit(new DamageDealt(it, TargetRef.Of(P1), 2, true)); Settle(game); }
+        if (when is "upkeep") Begin(game, Step.Upkeep);
+        if (when == "end") Begin(game, Step.End);
+        Assert.Equal(Zone.Battlefield, In(game, it));
+        Assert.Equal(hand, game.State.Player(P0).Hand.Count);
+        Assert.Equal(mine, game.State.Player(P0).Life);
+    }
 }

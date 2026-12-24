@@ -41,6 +41,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Fuller">With five plans or more, each gets four rollouts a round at the least, not two.</param>
 /// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
 /// <param name="Later">In its first main phase, with a creature that can attack, a permanent that changes nothing about this turn's combat waits for the second.</param>
+/// <param name="Trades">A creature isn't attacked with into a blocker worth less that kills it (<see cref="CombatPlans.OfferedForLess"/>) unless that's clearly better.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -79,7 +80,8 @@ public sealed record SearchOptions(
     bool Fuller = true,
     bool CardWards = true,
     bool Already = true,
-    bool Later = true);
+    bool Later = true,
+    bool Trades = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -157,6 +159,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
+
+    /// <summary>The plan taken at the last decision, in words: with an attack or blocks, which.</summary>
+    public string LastTaken { get; private set; }
 
     public DecisionResponse Decide(GameState state, Decision decision) => fallback.Decide(state, decision);
 
@@ -308,6 +313,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             best = prior;
             Stats.PriorChoices++;
         }
+        // Trades: a creature is attacked with into a blocker worth less that kills it, theirs to take or leave, only when that's clearly
+        // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
+        if (_options.Trades && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
+            && sent.Where(x => CombatPlans.OfferedForLess(state, action.Player, x)).ToList() is { Count: > 0 } offered
+            && _means.Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
+            && without.Mean >= _means.Max(x => x.Mean) - TradeMargin * scale)
+            best = safer;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
         // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.
         if ((last || state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty) && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } keep } kept)
@@ -381,6 +393,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>How much better, as a chance of winning, casting a permanent that arrives idle must score than keeping it.</summary>
     const double PatientMargin = 0.03;
+    const double TradeMargin = 0.03;
 
     /// <summary>
     /// How much better keeping an instant's mana must score than casting a permanent: much, for rollouts value a board built up
@@ -396,6 +409,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (action.Options[plan.Action] is ActivateAbility { Source: var source } && Heuristics.Restraint.MovesEquipment(state, action.Player, action.Options[plan.Action]))
             _moved = (state.Turn, _moved.Turn == state.Turn ? _moved.Equipment.Add(source) : [source]);
         // (The one attack or block left once those that lose to the swing back are taken out is what it declares, not the fallback's.)
+        LastTaken = plan.Describe(state, action.Options);
         if (_options.Declare && plan.Attackers is not null)
             _attackPlan = (state.Turn, plan.Attackers);
         if (_options.Declare && plan.Blocks is not null)

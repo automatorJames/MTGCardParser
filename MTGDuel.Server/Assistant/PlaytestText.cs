@@ -81,6 +81,11 @@ public static class PlaytestText
             case "number":
                 text.AppendLine($"  decide(seq, number) with a number from {prompt.Min} to {prompt.Max}.");
                 break;
+            case "divide":
+                for (var i = 0; i < (prompt.Shares?.Count ?? 0); i++)
+                    text.AppendLine($"  {i}: {Name(view, prompt.Shares[i].Object)} ({prompt.Shares[i].Lethal} is lethal; {prompt.Shares[i].Suggested} suggested)");
+                text.AppendLine($"  Divide the {prompt.Max} damage: decide(seq, amounts=[…]) with one amount for each, in this order; leave amounts out for the suggested ones.");
+                break;
             case "mulligan":
                 text.AppendLine("  decide(seq, yes=true) keeps the hand; yes=false mulligans.");
                 break;
@@ -92,7 +97,7 @@ public static class PlaytestText
     }
 
     /// <summary>The answer <c>decide</c>'s arguments make for this prompt.</summary>
-    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null, IReadOnlyList<int> at = null, string expect = null)
+    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null, IReadOnlyList<int> at = null, string expect = null, IReadOnlyList<int> amounts = null)
     {
         picks ??= [];
         // The option's text, or its start, as the player read it: refused when the index now names something else (a land
@@ -119,6 +124,10 @@ public static class PlaytestText
             // Out of range is said, not clamped: X = 4 asked for and X = 1 cast cost two exiled cards for nothing (March of Wretched Sorrow).
             "number" when number is { } n && (n < prompt.Min || n > prompt.Max) => throw new ArgumentException($"number {n} is outside {prompt.Min} to {prompt.Max}"),
             "number" => new PromptAnswer(prompt.Seq, Number: number ?? prompt.Min),
+            "divide" when amounts is null && (index ?? number) is null && picks.Count == 0 => new PromptAnswer(prompt.Seq, Amounts: prompt.Shares.Select(x => x.Suggested).ToList()),
+            "divide" when amounts is null || amounts.Count != prompt.Shares.Count || amounts.Any(x => x < 0) || amounts.Sum(x => (long)x) != prompt.Max
+                => throw new ArgumentException($"this decision takes amounts=[…]: one for each of the {prompt.Shares.Count} creatures, {prompt.Max} in all"),
+            "divide" => new PromptAnswer(prompt.Seq, Amounts: amounts),
             "choose" when prompt.AnyName is not null && !string.IsNullOrWhiteSpace(name) => new PromptAnswer(prompt.Seq, Index: index ?? 0, Text: name),
             "action" or "choose" => new PromptAnswer(prompt.Seq, Index: index ?? throw new ArgumentException("This decision needs an index.")),
             _ => new PromptAnswer(prompt.Seq, Yes: yes ?? throw new ArgumentException("This decision needs yes=true or yes=false.")),

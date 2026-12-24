@@ -75,7 +75,6 @@ export function LogPanel() {
         {copied.length > 0 ? <div className="log-copied" role="status">Copied{copied.length > 1 ? ` ${copied.length} lines` : ''}</div> : null}
         {lines.map((line) => (
           <div key={line.index} className={`log-line log-${line.kind}${copied.includes(line.index) ? ' copied' : ''}${dragged.has(line.index) ? ' dragged' : ''}`}
-            title={copied.includes(line.index) ? 'Copied' : 'Click to copy; drag across lines to copy them all'}
             onMouseDown={(e) => { if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return; e.preventDefault(); setDrag({ from: line.index, to: line.index }) }}
             onMouseEnter={() => { if (drag) setDrag({ ...drag, to: line.index }); actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
             onMouseLeave={() => actions.hover(null)}>

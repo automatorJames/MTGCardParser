@@ -140,6 +140,17 @@ public static class CombatPlans
     static bool Survives(GameState state, (GameObject Object, Characteristics Traits) creature, (GameObject Object, Characteristics Traits) other) =>
         !Kills(state, other, creature) || First(creature.Traits) && !First(other.Traits) && KillsFirst(state, creature, other);
 
+    /// <summary>Whether the attacker is offered to a creature worth less: an untapped blocker that kills it, which its controller blocks with only if they like the trade.</summary>
+    public static bool OfferedForLess(GameState state, PlayerId me, ObjectId attacker)
+    {
+        if (state.Object(attacker) is not { } obj || Characteristics.Of(state, obj) is not { IsCreature: true } traits || Unblockable(traits) || Game.FewestBlockers(state, obj) > 1)
+            return false;
+        var worth = EvaluationTerms.CreatureValue(obj, traits);
+        return state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Any(b => b.Traits.IsCreature && MayBlock(state, b.Object, b.Traits) && CanBlock(state, b, (obj, traits)) && Kills(state, b, (obj, traits))
+                && EvaluationTerms.CreatureValue(b.Object, b.Traits) < worth - 0.05);
+    }
+
     static bool HasDiesTrigger(Characteristics traits) =>
         traits.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("Dies"));
 

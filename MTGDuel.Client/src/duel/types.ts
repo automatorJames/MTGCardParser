@@ -147,7 +147,10 @@ export interface ActionOption {
 
 export interface BlockOption { blocker: number; attacker: number }
 
-export type PromptKind = 'action' | 'targets' | 'mulligan' | 'bottom' | 'attackers' | 'blockers' | 'yesno' | 'choose' | 'number' | 'unknown'
+export type PromptKind = 'action' | 'targets' | 'mulligan' | 'bottom' | 'attackers' | 'blockers' | 'yesno' | 'choose' | 'number' | 'divide' | 'unknown'
+
+/** A creature damage may be assigned to: the least that is lethal to it, and what is suggested for it. */
+export interface DamageShare { object: number; lethal: number; suggested: number }
 
 export interface PromptView {
   seq: number
@@ -170,6 +173,8 @@ export interface PromptView {
   anyName?: string | null
   /** A trigger ordering choice: each choice's source, to show the cards. */
   choiceObjects?: number[] | null
+  /** "divide": the creatures the source's damage (max of it) is divided among. */
+  shares?: DamageShare[] | null
   /** Triggers were put on the stack in the default order and haven't begun to resolve: the order may be changed. */
   reorder?: boolean
 }
@@ -188,6 +193,8 @@ export interface PromptAnswer {
   text?: string
   /** Attackers: for each of objects, the index in the prompt's defenders it attacks (-1: the player). */
   attackAt?: number[]
+  /** "divide": the damage for each of the prompt's shares, in their order. */
+  amounts?: number[]
 }
 
 export interface LogLine {
