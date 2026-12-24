@@ -174,6 +174,8 @@ public Ir.IrNode Means => new Ir.Destroy(
   been wrong before.
 - Order by use: cards in the deck library first.
 
+**Measured (23 December 2026):** 210 cards drawn at random from all 31,932, each judged from its text before its record was read and then played: 11 were wrong, 5% (95% interval 3% to 9%), 7 of them (3%) in ordinary play. Every fault was in the engine, none in a record. So the hand-written lines the deck library plays are done (9% to 14% of those had been wrong), and the next rounds go through the words of the records and ask of each whether the engine acts on it (`RandomSampleTests1` and `2`, `EngineWordsTests1` and `2`). Draw a new sample afterwards to see whether the rate has fallen.
+
 ## Phase 4: playtesting
 
 The loop (`PLAYTEST-LOOP.md`) finds three kinds of thing, which need different games and shouldn't share a queue:
