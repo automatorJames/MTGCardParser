@@ -368,7 +368,7 @@ public sealed class HandWrittenLinesTests4
 
     static GameObject It(Game game, ObjectId id) => game.State.Object(id);
 
-    [Fact(Skip = "fault: mana cost")]
+    [Fact]
     public void Urzas_Saga_wants_a_mana_cost_of_zero_or_one()
     {
         var agent = new Do("Sol Ring");
@@ -423,7 +423,7 @@ public sealed class HandWrittenLinesTests4
         Assert.True(them.Asked.Any(x => x.Contains("pile", StringComparison.OrdinalIgnoreCase)), string.Join("\n", me.Asked.Concat(them.Asked)));
     }
 
-    [Theory(Skip = "fault: blinked creature sacrificed")]
+    [Theory]
     [InlineData("Animate Dead")]
     [InlineData("Necromancy")]
     [InlineData("Dance of the Dead")]
@@ -543,7 +543,7 @@ public sealed class HandWrittenLinesTests4
         Assert.Equal(0, Otherwise(game, it));
     }
 
-    [Fact(Skip = "fault: own and control")]
+    [Fact]
     public void Yorion_takes_only_what_you_own_and_control()
     {
         var game = Start(new Do(few: false));
@@ -707,7 +707,7 @@ public sealed class HandWrittenLinesTests4
         Grow(); Assert.Equal(2, On(game, "Forest"));
     }
 
-    [Theory(Skip = "fault: type names")]
+    [Theory]
     [InlineData("Planar Nexus")]
     [InlineData("Urza's Mine|Urza's Power Plant")]
     public void Planar_Nexus_feeds_the_Tower(string others)
@@ -717,7 +717,7 @@ public sealed class HandWrittenLinesTests4
         Tap(game, tower);
         Assert.Equal(3, Pool(game));
     }
-    [Fact(Skip = "fault: types in every zone")]
+    [Fact]
     public void Planar_Nexus_is_every_type_in_the_library_too()
     {
         var agent = new Do("Planar Nexus"); var game = Start(agent);
@@ -838,7 +838,7 @@ public sealed class HandWrittenLinesTests4
         Assert.Equal((hand + drawn, theirs), (Hand(game), Hand(game, P1)));
     }
 
-    [Fact(Skip = "fault: once only")]
+    [Fact]
     public void Melira_brings_back_what_dies_this_turn()
     {
         var game = Start(new Do("It|Rock"));
@@ -994,7 +994,7 @@ public sealed class HandWrittenLinesTests4
         Next(game, P0); game.Draw(P0, 2); Settle(game); Assert.Equal(hand + 4, Hand(game));
     }
 
-    [Fact(Skip = "fault: each resolution one more")]
+    [Fact]
     public void The_Chain_Veil_gives_each_planeswalker_one_more()
     {
         var game = Start(new Do("P1"));
@@ -1207,7 +1207,7 @@ public sealed class HandWrittenLinesTests4
         Assert.Empty(them.Asked);
     }
 
-    [Theory(Skip = "fault: its new name")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void The_Irencrag_may_become_Everflame(bool becomes)
@@ -1240,7 +1240,7 @@ public sealed class HandWrittenLinesTests4
         Assert.Equal((0, mine), (Library(game, P1), Library(game)));
     }
 
-    [Theory(Skip = "fault: loyalty before")]
+    [Theory]
     [InlineData("P1", 3)]
     [InlineData("Foe", 4)]
     [InlineData("Ajani Goldmane", 2)]
@@ -1406,7 +1406,7 @@ public sealed class HandWrittenLinesTests4
         Assert.True(It(bare, none).Counters is null or { Count: 0 });
     }
 
-    [Fact(Skip = "fault: all that enter together")]
+    [Fact]
     public void Mystic_Reflection_copies_all_that_enter_together_once()
     {
         var game = Start(new Do("Model"));
@@ -1466,7 +1466,7 @@ public sealed class HandWrittenLinesTests4
         Next(game, P1); Assert.Equal((false, string.Join("|", types)), (Has(game, it, "Flying"), string.Join("|", Now(game, it).Subtypes)));
     }
 
-    [Theory(Skip = "fault: during that turn")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Alchemists_Gambit_takes_a_turn_and_loses_unless_cleaved(bool cleaved)
@@ -1637,7 +1637,7 @@ public sealed class HandWrittenLinesTests4
         CastIt(game, it); Assert.Equal((Zone.Exile, Zone.Graveyard, 2), (In(game, it), In(game, held), Hand(game)));
     }
 
-    [Theory(Skip = "fault: who sacrificed")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Reweave_is_for_the_one_who_sacrificed(bool stolen)
@@ -1661,7 +1661,7 @@ public sealed class HandWrittenLinesTests4
         Enter(other, "Druid of Purification"); Assert.Equal("Battlefield,Graveyard", Zones(other, a, b));
     }
 
-    [Theory(Skip = "fault: red mana alone")]
+    [Theory]
     [InlineData(2, 3, 2)]
     [InlineData(0, 3, 0)]
     public void Leyline_Tyrant_takes_red_mana_alone(int red, int green, int dealt)
@@ -1883,10 +1883,10 @@ public sealed class HandWrittenLinesTests4
         Next(game, P1); Assert.Equal(("2/5", "6/3"), (PT(game, a), PT(game, b)));
     }
 
-    [Fact(Skip = "fault: who divides")]
+    [Fact]
     public void Master_of_the_Wild_Hunts_foe_strikes_as_its_controller_likes()
     {
-        var me = new Do("Foe"); var them = new Do("B", picks: "B"); var game = Start(me, them);
+        var me = new Do("Foe"); var them = new Do(number: 0); var game = Start(me, them);
         var it = Put(game, "Master of the Wild Hunt"); var a = Put(game, Creature("A", 1, 9, "Wolf"), P0); var b = Put(game, Creature("B", 2, 9, "Wolf"), P0); var tapped = Put(game, Creature("C", 7, 9, "Wolf"), P0); game.Emit(new Tapped(tapped));
         var foe = Put(game, Creature("Foe", 5, 19), P1);
         Use(game, it);
@@ -1942,7 +1942,7 @@ public sealed class HandWrittenLinesTests4
         game.Emit(new CombatEnded()); Attack(game, a, b); Assert.Equal((1, 1), (game.P0().Graveyard.Count, game.P1().Graveyard.Count));
     }
 
-    [Fact(Skip = "fault: outside the game")]
+    [Fact]
     public void Invasion_of_Arcavios_finds_a_card_you_own_outside()
     {
         var game = Beside("Lightning Bolt", "Grizzly Bears"); Bare(game, P0);
@@ -1992,7 +1992,7 @@ public sealed class HandWrittenLinesTests4
         Assert.Equal((Zone.Battlefield, 1), (In(game, it), Library(game)));
     }
 
-    [Fact(Skip = "fault: exiled by whom")]
+    [Fact]
     public void Evelyn_plays_only_what_her_controller_exiled()
     {
         var game = Start();
@@ -2035,5 +2035,86 @@ public sealed class HandWrittenLinesTests4
         var game = Start(new Do("P1"), new Do("P0"));
         var it = Put(game, "Erayo, Soratami Ascendant // Erayo's Essence"); Cast(game, "Shock"); Cast(game, "Shock", P1); Cast(game, "Shock"); Assert.False(It(game, it).Transformed);
         Next(game, P1); Cast(game, "Shock", P1); Assert.False(It(game, it).Transformed); Cast(game, "Shock"); Cast(game, "Shock", P1); Cast(game, "Shock", P1); Assert.True(It(game, it).Transformed);
+    }
+    [Theory]
+    [InlineData(1, "1|2")]
+    [InlineData(2, "2|1")]
+    public void Damage_is_divided_as_its_controller_chooses(int first, string dealt)
+    {
+        var game = Start(new Do("A|B", number: first));
+        var a = Put(game, Creature("A", 1, 9), P1); var b = Put(game, Creature("B", 1, 9), P1);
+        Cast(game, "Arc Lightning");
+        Assert.Equal(dealt, $"{Hurt(game, a)}|{Hurt(game, b)}");
+    }
+
+    [Fact]
+    public void What_a_target_now_gone_was_to_be_dealt_is_lost()
+    {
+        var game = Start(new Do("A|B", number: 1));
+        var a = Put(game, Creature("A", 1, 9), P1); var b = Put(game, Creature("B", 1, 9), P1);
+        Cast(game, "Arc Lightning", settle: false); game.MoveToZone(b, Zone.Hand); Settle(game);
+        Assert.Equal(1, Hurt(game, a));
+    }
+
+    [Fact]
+    public void Counters_are_distributed_as_their_controller_chooses()
+    {
+        var game = Start(new Do("A|B", number: 1));
+        var a = Put(game, Creature("A"), P0); var b = Put(game, Creature("B"), P0);
+        Cast(game, "Verdurous Gearhulk");
+        Assert.Equal((1, 3), (Counters(game, a), Counters(game, b)));
+    }
+
+    [Fact]
+    public void Diabolic_Servitude_has_no_hold_on_a_creature_that_came_back()
+    {
+        var game = Start(new Do("Dead"));
+        var dead = Put(game, Creature("Dead"), P0, Zone.Graveyard); var it = Cast(game, "Diabolic Servitude"); Assert.Equal(Zone.Battlefield, In(game, dead));
+        Blink(game, dead); game.MoveToZone(it, Zone.Graveyard); Settle(game); Assert.Equal(Zone.Battlefield, In(game, dead));
+        var other = Start(new Do("Dead")); dead = Put(other, Creature("Dead"), P0, Zone.Graveyard); it = Cast(other, "Diabolic Servitude");
+        Dies(other, dead); Assert.Equal((Zone.Exile, Zone.Hand), (In(other, dead), In(other, it)));
+    }
+
+    [Fact]
+    public void Reincarnation_waits_for_one_death()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe"), P1); Cast(game, "Reincarnation");
+        Dies(game, foe); Assert.Equal(Zone.Battlefield, In(game, foe));
+        Dies(game, foe); Assert.Equal(Zone.Graveyard, In(game, foe));
+    }
+
+    [Fact]
+    public void Turtles_Forever_searches_outside_the_game_too()
+    {
+        var game = Beside("Kari Zev, Skyship Raider", "Giada, Font of Hope", "Anafenza, the Foremost", "Yorion, Sky Nomad"); Bare(game, P0);
+        Cast(game, "Turtles Forever");
+        Assert.Equal((2, 2), (Hand(game), Library(game)));
+    }
+
+    [Fact]
+    public void Tenth_District_Hero_becomes_Mileva()
+    {
+        var game = Start();
+        var it = Put(game, "Tenth District Hero"); foreach (var _ in new int[3]) Put(game, Creature("Clue", cost: "{3}"), P0, Zone.Graveyard);
+        Use(game, it, "evidence 2"); Use(game, it, "evidence 4");
+        Assert.Equal(("Mileva, the Stalwart", "5/5"), (It(game, it).Card.Name, PT(game, it)));
+    }
+
+    [Fact]
+    public void Soul_Burn_gains_no_more_than_the_loyalty()
+    {
+        var game = Start(new Do("Ajani Goldmane", number: 6));
+        var ajani = Put(game, "Ajani Goldmane", P1); Loyal(game, ajani, 2); game.Emit(new ManaAdded(P0, Color.Black, 9)); var it = Put(game, "Soul Burn", zone: Zone.Hand); CastIt(game, it);
+        Assert.Equal((Zone.Graveyard, 22), (In(game, ajani), Life(game)));
+    }
+
+    [Fact]
+    public void Kang_shares_the_extra_turn_with_no_power_up()
+    {
+        var game = Start();
+        var it = Put(game, "Kang the Conqueror"); var other = Put(game, "Wonder Man, Hollywood Hero"); Mana(game); Assert.NotEmpty(Abilities(game, other));
+        Use(game, it); Mana(game); Assert.NotEmpty(Abilities(game, other));
+        Next(game, P0); Begin(game, Step.Upkeep); Settle(game); game.Emit(new StepBegan(Step.Main1, P0)); Mana(game); Assert.Empty(Abilities(game, other));
     }
 }
