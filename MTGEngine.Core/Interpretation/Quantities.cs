@@ -1449,8 +1449,14 @@ public static class Conditions
                 return Resolver.Players(isYou.Object, ctx).Contains(ctx.Controller) != isYou.Negated;
             case ObjectIs aspect:
             {
+                // "If this creature is tapped" of what has the ability, gone as that resolves, is judged as "was" is: as it last was (rule 608.2h).
+                var past = aspect.Tense == "Was" || aspect is { Object: Self, Aspects: [{ Vocabulary: "TapState" }] }
+                    && ctx.Game is { ResolvingItem: >= 0 } resolving && state.Stack.FirstOrDefault(x => x.Id == resolving.ResolvingItem) is { Kind: StackKind.Triggered } its && its.Source == ctx.Source;
                 // (A token that was attacking, Zurgo Stormrender, is gone: as it last was.)
-                var objects = Resolver.Objects(aspect.Object, ctx).Select(x => state.Object(x) ?? (aspect.Tense == "Was" ? state.LastKnownOf(x) : null)).Where(x => x is not null).ToList();
+                var objects = Resolver.Objects(aspect.Object, ctx).Select(x => state.Object(x) ?? (past ? state.LastKnownOf(x) : null)).Where(x => x is not null).ToList();
+                // (And a token, which has ceased to exist.)
+                if (objects.Count == 0 && past && aspect.Object is Self && ctx.Source is { } ceased && state.LastKnownOf(ceased) is { } asItWas)
+                    objects = [asItWas];
                 // "When this creature dies, if it isn't a token, …" of a token that died: it is gone as only a token goes, so a token it was.
                 if (objects.Count == 0 && aspect is { Object: Self or Reference { Text: "it was" }, Aspects: [{ Value: "Token" }] })
                     return !aspect.Negated;
@@ -1458,7 +1464,7 @@ public static class Conditions
                 if (objects.Count == 0)
                     return aspect.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached } or Reference ? aspect.Negated : null;
                 // "If it was attacking", "if it was tapped", of what has left the battlefield: as it last was there.
-                GameObject AsItWas(GameObject x) => aspect.Tense == "Was" && x.Zone != Zone.Battlefield && state.LastKnownOf(x.Id) is { } then ? then : x;
+                GameObject AsItWas(GameObject x) => past && x.Zone != Zone.Battlefield && state.LastKnownOf(x.Id) is { } then ? then : x;
                 // "For as long as it's face down": the card's own state, read without its characteristics, which may hang on this.
                 if (aspect.Aspects is [{ Value: "FaceDown" or "FaceUp" } face])
                     return objects.All(x => x.FaceDown == (face.Value == "FaceDown")) != aspect.Negated;

@@ -62,15 +62,15 @@ public class CardDataGetter : IDocumentRepository
     static bool SameText(string a, string b) => Normalized(a) == Normalized(b);
 
     /// <summary>
-    /// A card with no mana cost whose color comes from its color indicator (Dryad Arbor, Ancestral Vision, Living End): the
+    /// A card with no mana cost, or one of {0}, whose color comes from its color indicator (Dryad Arbor, Living End, Pact of Negation): the
     /// card table has no colors, so they're read from the printings table, as a back face's are.
     /// </summary>
     static void AttachColorIndicators(SqlConnection conn, List<Card> cards)
     {
-        var costless = cards.Where(x => string.IsNullOrEmpty(x.ManaCost) && string.IsNullOrEmpty(x.Colors) && x.Name?.Contains(" // ") == false).ToList();
+        var costless = cards.Where(x => x.ManaCost is null or "" or "{0}" && string.IsNullOrEmpty(x.Colors) && x.Name?.Contains(" // ") == false).ToList();
         if (costless.Count == 0)
             return;
-        var colors = conn.Query<(string Name, string Colors)>("select distinct Name, Colors from CardAll where ManaCost is null and Colors is not null and Colors <> '' and Name not like '% // %'")
+        var colors = conn.Query<(string Name, string Colors)>("select distinct Name, Colors from CardAll where (ManaCost is null or ManaCost = '{0}') and Colors is not null and Colors <> '' and Name not like '% // %'")
             .GroupBy(x => x.Name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First().Colors);
         foreach (var card in costless)
             if (colors.TryGetValue(card.Name, out var indicated))

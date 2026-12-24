@@ -784,7 +784,8 @@ public sealed class EngineRoundOneHundredFiftyEightTests
     public void SkullSkaabRewardsExploitingANontokenCreature(bool token, int zombies)
     {
         // "Whenever a creature you control exploits a nontoken creature, create a 2/2 black Zombie creature token."
-        var game = Started();
+        // (Its own exploit declined: it would make a Zombie of its own.)
+        var game = Started(new EagerAgent(false));
         Put(game, Cards.Named("Skull Skaab"), 0);
         var exploiter = Put(game, Bear("Exploiter"), 0);
         var eaten = Put(game, token ? Cub with { IsToken = true } : Cub, 0);
