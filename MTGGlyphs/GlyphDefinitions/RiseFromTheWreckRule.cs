@@ -8,7 +8,6 @@ public class RiseFromTheWreckRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["return up to one target creature card, up to one target mount card, up to one target vehicle card, and up to one target creature card with no abilities from your graveyard to your hand"];
 
-    // The fourth target (a creature card with no abilities) is not offered.
     public Ir.IrNode Means => new Ir.SpellAbility(
         new Ir.ChangeZone(
             new Ir.Union(
@@ -26,6 +25,11 @@ public class RiseFromTheWreckRule : Glyph, ICardSpecific
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Target,
                         new([Ir.ObjectKind.Card], [CreatureType.Vehicle], Zone: new("Graveyard", You)),
+                        1,
+                        true),
+                    new Ir.ObjectSelector(
+                        Ir.Quantifier.Target,
+                        new([Ir.ObjectKind.Card], [CardType.Creature, new("NoAbilities", false, "AbilityPresence")], Zone: new("Graveyard", You)),
                         1,
                         true)]),
             new("Hand", You)));

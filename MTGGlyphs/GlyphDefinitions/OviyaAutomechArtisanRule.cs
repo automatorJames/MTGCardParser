@@ -7,9 +7,8 @@ public class OviyaAutomechArtisanRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["each creature that's attacking one of your opponents has trample"];
 
-    // 'attacking one of your opponents' written as attacking.
     public Ir.IrNode Means => new Ir.StaticAbility(
         new Ir.Pump(
-            new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Creature], [CombatState.Attacking])),
+            new Ir.ObjectSelector(Ir.Quantifier.Each, new([CardType.Creature], With: [new Ir.InCombatWith(Player(Ir.PlayerKind.EachOpponent), "Attacking")])),
             Keywords: [new("Trample")]));
 }

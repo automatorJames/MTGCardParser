@@ -11,7 +11,9 @@ public class HollowMarauderLine : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["EntersTheBattlefield"]),
         Steps(
-            new Ir.Discard(new Ir.PlayerSelector(Ir.PlayerKind.TargetOpponent, Binding: "#2"), 1),
+            new Ir.Discard(
+                new Ir.ObjectSelector(Ir.Quantifier.Target, new([PlayerIdentity.Opponent]), new Ir.Special("AnyNumber"), Binding: "#2"),
+                1),
             new Ir.Draw(
                 You,
                 new Ir.CountOf(

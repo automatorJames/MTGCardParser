@@ -17,32 +17,35 @@ public class ZiatorasEnvoyLine : Glyph, ICardSpecific
                     new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
                     1,
                     Binding: "#1")),
-            new Ir.Optional(
-                new Ir.ChoiceOf(
-                    [
-                        new Ir.PlayCard(
-                            You,
-                            new Ir.ObjectSelector(
-                                Ir.Quantifier.Count,
-                                new([Ir.ObjectKind.Card], [CardType.Land, Ir.Position.Top], Zone: new("Library", You)),
-                                1)),
-                        new Ir.PlayCard(
-                            You,
-                            new Ir.ObjectSelector(
-                                Ir.Quantifier.Count,
-                                new(
-                                    [Ir.ObjectKind.Card],
-                                    [Ir.Position.Top],
-                                    With: [
-                                        new Ir.CharacteristicBound(
-                                            ["ManaValue"],
-                                            new Ir.AmountThisWay("DamageDealt"),
-                                            Ir.Comparison.LessOrEqual)],
-                                    Zone: new("Library", You)),
-                                1),
-                            Free: true)]),
-                You),
+            // Played or cast now, as the ability resolves; still on the library, it's put into the hand.
             new Ir.Conditional(
-                new Ir.OutcomeCondition(You, "DidNot"),
-                new Ir.ChangeZone(new Ir.Reference("#1", "that card"), new("Hand", You)))));
+                new Ir.IsKind(new Ir.Reference("#1", "that card"), [CardType.Land]),
+                new Ir.MayPlayFrom(
+                    You,
+                    [new("Play", new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Land])))],
+                    null,
+                    Free: true,
+                    Among: new Ir.Reference("#1", "that card")),
+                new Ir.Optional(
+                    new Ir.PlayCard(
+                        You,
+                        new Ir.ObjectSelector(
+                            Ir.Quantifier.Count,
+                            new(
+                                [Ir.ObjectKind.Card],
+                                [Ir.Position.Top],
+                                With: [
+                                    new Ir.CharacteristicBound(
+                                        ["ManaValue"],
+                                        new Ir.AmountThisWay("DamageDealt"),
+                                        Ir.Comparison.LessOrEqual)],
+                                Zone: new("Library", You)),
+                            1),
+                        Free: true),
+                    You)),
+            new Ir.ChangeZone(
+                new Ir.ObjectSelector(
+                    Ir.Quantifier.All,
+                    new([Ir.ObjectKind.Card], With: [new Ir.Related(Ir.Relation.Is, new Ir.Reference("#1", "that card"))], Zone: new("Library", You))),
+                new("Hand", You))));
 }
