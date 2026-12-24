@@ -162,12 +162,12 @@ public sealed class EngineRoundTwoHundredSixtyTwoTests
         Assert.Equal(0, game.State.Object(bear).Damage);
         Assert.Equal(0, Counters(game, bear, Game.ShieldCounter));
 
-        // The shield counter's prevention is prevention: damage that can't be prevented gets through and leaves the counter.
+        // The shield counter's prevention is prevention: damage that can't be prevented gets through, and the counter is removed all the same (615.12, and the ruling on shield counters).
         game.Emit(new CountersChanged(bear, Game.ShieldCounter, 1));
         game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(null, null, P1, CombatOnly: false, game.State.Turn)));
         game.DealDamage(source, TargetRef.Of(bear), 1, combat: false);
         Assert.Equal(1, game.State.Object(bear).Damage);
-        Assert.Equal(1, Counters(game, bear, Game.ShieldCounter));
+        Assert.Equal(0, Counters(game, bear, Game.ShieldCounter));
     }
 
     [Fact]
