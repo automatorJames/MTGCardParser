@@ -632,6 +632,10 @@ public static class Quantities
             case Special { Kind: "GreatestPowerAsCast" }:
                 return ctx.Source is { } casting && ctx.State.Object(casting)?.CastWith?.FirstOrDefault(x => x.StartsWith("GreatestPower:", StringComparison.Ordinal)) is { } greatestNoted
                     && int.TryParse(greatestNoted["GreatestPower:".Length..], out var greatestPower) ? greatestPower : 0;
+            // "For each modified creature you controlled as you cast this spell": noted then (Game.Cast).
+            case AsCast asCast:
+                return ctx.Source is { } theSpell && ctx.State.Object(theSpell)?.CastWith?.FirstOrDefault(x => x.StartsWith($"{nameof(AsCast)}:", StringComparison.Ordinal)) is { } countNoted
+                    && int.TryParse(countNoted[(nameof(AsCast).Length + 1)..], out var countThen) ? countThen : Evaluate(asCast.Of, ctx);
             // "The greatest amount of damage dealt by a source to a permanent or player this turn".
             case Special { Kind: "GreatestDamageThisTurn" }:
                 return ctx.State.ThisTurnEventList.OfType<DamageDealt>().Select(x => x.Amount).DefaultIfEmpty(0).Max();

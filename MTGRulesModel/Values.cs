@@ -13,6 +13,9 @@ public sealed record Fixed(int Value) : Quantity;
 /// <summary>A variable named in the text: "x".</summary>
 public sealed record Variable(string Name) : Quantity;
 
+/// <summary>An amount as it was when the spell was cast: "for each modified creature you controlled as you cast this spell".</summary>
+public sealed record AsCast(Quantity Of) : Quantity;
+
 /// <summary>The number of objects a selector picks out ("the number of swamps you control", "for each creature you control").</summary>
 public sealed record CountOf(Selector Of) : Quantity;
 

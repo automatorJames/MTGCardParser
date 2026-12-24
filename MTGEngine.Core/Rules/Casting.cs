@@ -180,6 +180,9 @@ public sealed partial class Game
         // "The greatest power among creatures you controlled as you cast this spell": noted for when it resolves.
         if (State.Object(id)?.Card is { } noting && noting.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Special { Kind: "GreatestPowerAsCast" }))
             options.Add($"GreatestPower:{State.Battlefield.Where(x => x.Controller == player).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Select(x => x.Power).DefaultIfEmpty(0).Max()}");
+        // "For each modified creature you controlled as you cast this spell" (Lethal Exploit).
+        if (State.Object(id)?.Card is { } counting && counting.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<AsCast>().FirstOrDefault() is { } asCast)
+            options.Add($"{nameof(AsCast)}:{Quantities.Evaluate(asCast.Of, EffectContext.Snapshot(State, player, id)) ?? 0}");
         // "If you controlled a mount as you cast this spell": likewise.
         if (State.Object(id)?.Card is { } asked && asked.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Controls>().Where(x => x.Tense == nameof(ControlledWhen.AsCast)).ToList() is { Count: > 0 } controlled
             && controlled.All(x => Conditions.Evaluate(x with { Tense = null }, EffectContext.Snapshot(State, player, id)) == true))
