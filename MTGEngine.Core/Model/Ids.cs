@@ -59,6 +59,9 @@ public static class Colors
             _ => null,
         };
 
+    public static string BasicLandTypeOf(Color color) =>
+        color switch { Color.White => "Plains", Color.Blue => "Island", Color.Black => "Swamp", Color.Red => "Mountain", _ => "Forest" };
+
     public static Color? OfBasicLandType(string subtype) =>
         subtype switch
         {

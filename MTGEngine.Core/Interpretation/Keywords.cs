@@ -216,7 +216,7 @@ public static class Keywords
                 // "Protection from the card type of your choice" (Pippin, Guard of the Citadel): the likeliest wanted first.
                 case "TheCardTypeOfYourChoice" when ctx.Game is { } asked:
                 {
-                    var seen = ctx.State.Objects.Values.Where(x => x.Controller != chooser && x.Zone is Zone.Battlefield or Zone.Stack).SelectMany(x => Characteristics.Of(ctx.State, x).Types).ToList();
+                    var seen = ctx.State.All.Where(x => x.Controller != chooser && x.Zone is Zone.Battlefield or Zone.Stack).SelectMany(x => Characteristics.Of(ctx.State, x).Types).ToList();
                     var types = new[] { "Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Kindred", "Land" }.OrderByDescending(x => x == "Land" ? 0 : seen.Count(s => s == x)).ToImmutableList();
                     var pick = asked.Decide(new ChooseOne(chooser, "Choose a card type to have protection from", types)).Index;
                     yield return ProtectionFrom + types[Math.Clamp(pick, 0, types.Count - 1)];
@@ -237,7 +237,7 @@ public static class Keywords
     static ImmutableList<string> ColorsToGuardAgainst(GameState state, PlayerId chooser)
     {
         int Weight(Color color) =>
-            state.Objects.Values.Where(x => x.Controller != chooser && x.Zone is Zone.Stack or Zone.Battlefield && Characteristics.Of(state, x, withStatics: false).Colors.Contains(color))
+            state.All.Where(x => x.Controller != chooser && x.Zone is Zone.Stack or Zone.Battlefield && Characteristics.Of(state, x, withStatics: false).Colors.Contains(color))
                 .Sum(x => x.Zone == Zone.Stack ? 100 : 1);
         return Colors.All.OrderByDescending(Weight).Select(x => x.ToString()).ToImmutableList();
     }

@@ -820,9 +820,11 @@ public sealed partial class Game
 
     /// <summary>Whether a permanent makes some spells cost less for what they target ("for each creature it targets", "spells that target this creature cost {2} less").</summary>
     bool ReducedByTargets(PlayerId player) =>
-        State.Battlefield.Any(holder => !holder.FaceDown && holder.Card.Abilities.Count > 0 && Characteristics.AbilitiesOf(State, holder).OfType<StaticAbility>()
-            .SelectMany(CostModifications).Any(x => x.Modification is { Change: "Less", Action: null or "Cast" } less
-                && MTGRulesIR.Lowering.NodeWalker.Nodes(less).Any(n => n is Targeting || n is ObjectFilter { Kinds: [{ Value: nameof(ObjectKind.Target) }] })));
+        State.Battlefield.Any(holder => !holder.FaceDown && holder.Card.Abilities.Count > 0 && Characteristics.Of(State, holder).Facts.ReducesByTargets);
+
+    internal static bool ReducesByTargets(StaticAbility ability) =>
+        CostModifications(ability).Any(x => x.Modification is { Change: "Less", Action: null or "Cast" } less
+            && MTGRulesIR.Lowering.NodeWalker.Nodes(less).Any(n => n is Targeting || n is ObjectFilter { Kinds: [{ Value: nameof(ObjectKind.Target) }] }));
 
     /// <summary>
     /// Targets a spell could be cast with, as many as each of its slots takes, different ones where there are enough
@@ -934,9 +936,12 @@ public sealed partial class Game
     IEnumerable<(int Index, AlternativeCost Alternative, GameObject Holder, bool Once)> GrantedAlternativesWithHolders(GameObject obj, PlayerId player)
     {
         var n = 0;
-        foreach (var holder in State.Battlefield.ToList())
+        foreach (var holder in State.Battlefield)
         {
-            var abilities = Characteristics.AbilitiesOf(State, holder);
+            var traits = Characteristics.Of(State, holder);
+            if (!traits.Facts.OffersCosts)
+                continue;
+            var abilities = traits.Abilities;
             for (var i = 0; i < abilities.Count; i++)
             {
                 if (GrantsAlternative(abilities[i], obj) is not { } granted)

@@ -519,7 +519,7 @@ public static class Resolver
                         .Where(id => state.Object(id) is { Zone: Zone.Stack } obj && Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).ToImmutableList();
                 // "When this leaves the battlefield, return the exiled card": nothing earlier in the ability was exiled, so it's what this exiled before.
                 if (matched.Count == 0 && those.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith }) == true)
-                    matched = state.Objects.Values.Where(obj => Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();
+                    matched = state.All.Where(obj => Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();
                 return matched;
             }
             // "Then put all cards revealed this way that weren't put onto the battlefield on the bottom of your library", "then
@@ -717,7 +717,7 @@ public static class Resolver
         {
             var excluded = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToHashSet();
             var notThisWay = filter.Zone is { Zone: { } named } && Enum.TryParse<Zone>(named, out var zoned) && zoned != Zone.Battlefield
-                ? ctx.State.Objects.Values.Where(o => o.Zone == zoned)
+                ? ctx.State.All.Where(o => o.Zone == zoned)
                 : ctx.State.Battlefield;
             return notThisWay.Where(o => !excluded.Contains(o.Id)).Select(o => o.Id).ToImmutableList();
         }
@@ -824,7 +824,7 @@ public static class Resolver
         if (filter?.Kinds is { Count: > 0 } onStack && onStack.All(x => x.Vocabulary == "StackAbilityKind"))
             return state.InZone(Zone.Stack);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Card)) == true)
-            return state.Objects.Values.Where(x => x.Zone != Zone.Battlefield && x.Zone != Zone.Stack);
+            return state.All.Where(x => x.Zone != Zone.Battlefield && x.Zone != Zone.Stack);
         return state.Battlefield;
     }
 

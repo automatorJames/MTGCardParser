@@ -7578,7 +7578,7 @@ public static class Interpreter
             if (choose.AtRandom == true)
             {
                 var lots = choose.From is [var deckOf] && kind == "CreatureType"
-                    ? state.Objects.Values.Where(x => !x.IsToken && Resolver.Players(deckOf, ctx).Contains(x.Owner)).Select(x => x.FrontFace ?? x.Card).Where(x => x.IsCreature)
+                    ? state.All.Where(x => !x.IsToken && Resolver.Players(deckOf, ctx).Contains(x.Owner)).Select(x => x.FrontFace ?? x.Card).Where(x => x.IsCreature)
                         .SelectMany(x => x.Subtypes.Where(t => !Characteristics.IsLandType(t) && !TypeChange.OtherSubtypes.Contains(t))).Distinct().Order(StringComparer.Ordinal).ToImmutableList()
                     : Choices.Options(kind, chooser, ctx, choose.Except);
                 if (lots is not { Count: > 0 })

@@ -12,7 +12,7 @@ namespace ConsoleUtility;
 /// Plays an arena's games on a pool of boxes: this machine, and the bot workers (<c>MTGBotWorker</c>, a Windows service
 /// on other machines). The workers are the machines in <c>%LocalAppData%\MTGBotWorker\keys.json</c> (<c>workers=1</c>,
 /// which deploy-worker.ps1 -Package fills) or in another file of the same shape (<c>workers=path</c>): machine name to API
-/// key. <c>workers=NAME,NAME</c> takes only those machines of the usual file.
+/// key. <c>workers=NAME,NAME</c> takes only those machines of the usual file, and <c>NAME:1</c> keeps one job on that one instead of two, as full as the two would be: its other slot stays free for someone else's.
 /// <para>
 /// Every box is treated alike. Each takes batches of games from one queue (twice as many as it plays at once: half
 /// its cores, or <c>parallel</c> here), plays a batch as <c>arena … games=…</c> in a process of its own, and reports
@@ -161,11 +161,16 @@ static class ArenaWorkers
 
     static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGBotWorker");
 
+    /// <summary>The machines a run names (<c>NAME</c>, <c>NAME:1</c>) with the jobs to keep on each; null for a keys file (or <c>1</c>, the usual one).</summary>
+    static List<(string Machine, int Jobs)> Named(string spec) =>
+        // (Not a file's path, but names: letters, digits and dashes, no dot or slash.)
+        spec == "1" || File.Exists(spec) || !spec.All(c => char.IsLetterOrDigit(c) || c is '-' or ',' or ':') ? null
+            : spec.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':')).Select(x => (x[0], x.Length < 2 ? Lanes : Math.Clamp(int.Parse(x[1]), 1, Lanes))).ToList();
+
     /// <summary>The workers in the keys file (<c>1</c>: the usual one; machine names: those of the usual one) by machine name, less this machine.</summary>
     static Dictionary<string, string> Keys(string spec)
     {
-        // (Not a file's path, but names: letters, digits and dashes, no dot or slash.)
-        var only = spec != "1" && !File.Exists(spec) && spec.All(c => char.IsLetterOrDigit(c) || c is '-' or ',') ? spec.Split(',', StringSplitOptions.RemoveEmptyEntries) : null;
+        var only = Named(spec)?.Select(x => x.Machine).ToList();
         var keysFile = spec == "1" || only is not null ? Path.Combine(Home, "keys.json") : spec;
         if (!File.Exists(keysFile))
         {
@@ -218,11 +223,15 @@ static class ArenaWorkers
             boxes.Add(new LocalBox(rulesPath, work, here));
         var keys = spec is "0" or "" ? [] : Keys(spec);
         var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, work.Agents), LazyThreadSafetyMode.ExecutionAndPublication);
-        boxes.AddRange(keys.OrderBy(x => x.Key).Select(x => new RemoteBox(x.Key, x.Value, bundle, work)));
+        var named = Named(spec) ?? [];
+        boxes.AddRange(keys.OrderBy(x => x.Key).Select(x => new RemoteBox(x.Key, x.Value, bundle, work)
+        {
+            Jobs = named.Where(n => n.Machine.Equals(x.Key, StringComparison.OrdinalIgnoreCase)).Select(n => n.Jobs).DefaultIfEmpty(Lanes).First(),
+        }));
         foreach (var box in boxes)
             Note(box.Machine, "listed", box is LocalBox ? "this machine" : "in keys.json");
         // Two lanes a box, each playing half its games: while one waits on its batch's slowest game, the other keeps the cores busy.
-        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, Lanes).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, work.Rounds, stop)))));
+        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, box.Jobs).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, work.Rounds, stop)))));
         foreach (var box in boxes)
             (box as IDisposable)?.Dispose();
     }
@@ -234,6 +243,9 @@ static class ArenaWorkers
     abstract class Box(string machine)
     {
         public string Machine => machine;
+
+        /// <summary>The jobs of this run it is given at once, which share its games between them.</summary>
+        public int Jobs { get; init; } = Lanes;
 
         /// <summary>Gets ready for a batch (says it has joined, the first time) and says how many games it plays at once; null to ask again straight away (it was just updated). Throws if it isn't available.</summary>
         public abstract Task<int?> Prepare(GameQueue queue, CancellationToken stop);
@@ -428,7 +440,7 @@ static class ArenaWorkers
         }
     }
 
-    /// <summary>A lane of a box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running. It plays half the box's games at once.</summary>
+    /// <summary>A lane of a box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running. It plays its share of the box's games at once: half, with two lanes.</summary>
     static async Task Play(Box box, GameQueue queue, Func<string, string, int?> onLine, int rounds, CancellationToken stop)
     {
         var machine = box.Machine;
@@ -440,7 +452,7 @@ static class ArenaWorkers
             {
                 if (await box.Prepare(queue, stop) is not { } ready)
                     continue;
-                parallel = Math.Max(1, (ready + Lanes - 1) / Lanes);
+                parallel = Math.Max(1, (ready + box.Jobs - 1) / box.Jobs);
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {

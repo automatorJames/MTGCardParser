@@ -86,7 +86,7 @@ public sealed partial class Game
     {
         foreach (var obj in State.Player(player).Hand.Select(State.Object).Where(x => x is not null && CanForetell(x, player)))
             yield return new CastSpell(obj.Id, 0, Alternative: ForetellExile);
-        foreach (var obj in State.Objects.Values.Where(x => CanCastForetold(x, player, sorcerySpeed)).ToList())
+        foreach (var obj in State.All.Where(x => CanCastForetold(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, Alternative: ForetoldCast);
     }
 }

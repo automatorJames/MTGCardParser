@@ -206,13 +206,13 @@ public sealed partial class Game
     /// <summary>The plot actions <paramref name="player"/> has now: plotting cards in hand, and casting cards plotted earlier.</summary>
     IEnumerable<LegalAction> PlotActions(PlayerId player, bool sorcerySpeed)
     {
-        foreach (var obj in State.Objects.Values.Where(x => CanCastWarped(x, player, sorcerySpeed)).ToList())
+        foreach (var obj in State.All.Where(x => CanCastWarped(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0);
         if (!sorcerySpeed)
             yield break;
         foreach (var obj in State.Player(player).Hand.Concat(State.Player(player).Library.Take(1)).Select(State.Object).Where(x => x is not null && CanPlot(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, Alternative: PlotExile);
-        foreach (var obj in State.Objects.Values.Where(x => CanCastPlotted(x, player, sorcerySpeed)).ToList())
+        foreach (var obj in State.All.Where(x => CanCastPlotted(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, true, Alternative: PlottedCast);
     }
 }
