@@ -2500,7 +2500,8 @@ public sealed partial class Game
         for (var i = 0; i < flat.Count; i++)
             if (flat[i] is PayManaCostOf { Of: ObjectSelector named } && source is not null
                 && Resolver.Objects(named, EffectContext.Snapshot(State, player, source.Id)).Select(State.Object).FirstOrDefault(x => x is not null) is { } owner)
-                flat[i] = new PayMana([(owner.Card.ManaCost with { X = 0 }).ToString()]);
+                // (Of what has no mana cost, a token say, one that can't be paid: 118.6.)
+                flat[i] = new PayMana([owner.Card.NoManaCost || owner.FaceDown ? "{1000000}" : (owner.Card.ManaCost with { X = 0 }).ToString()]);
             // "Equip {x}, where x is that artifact's mana value": that much generic mana, as the source is now.
             else if (flat[i] is PayGenericMana generic && source is not null)
                 flat[i] = new PayMana([$"{{{Math.Max(0, Quantities.Evaluate(generic.Amount, EffectContext.Snapshot(State, player, source.Id)) ?? 0)}}}"]);
