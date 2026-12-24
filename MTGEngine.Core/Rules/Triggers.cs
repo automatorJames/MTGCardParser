@@ -248,8 +248,8 @@ public static class Triggers
                     };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
                     if (!together && matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))
-                        foreach (var other in others)
-                            yield return new PendingTrigger(source, ability, other, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
+                        for (var each = 0; each < others.Count; each++)
+                            yield return new PendingTrigger(source, ability, others[each], source.Controller, Bound: matched.OtherBounds is { } theirs ? theirs[each] : matched.Bound, AbilityIndex: index, Amount: matched.Amount);
                 }
             }
         }
@@ -450,8 +450,8 @@ public static class Triggers
                 // "Whenever a creature attacks this turn, put a +1/+1 counter on it": a trigger that lasts fires once for each
                 // that did, as a permanent's own "whenever a creature attacks" does.
                 if (delayed.Repeats && !together && matched.Others is { Count: > 0 } others)
-                    foreach (var other in others)
-                        yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), other, delayed.Controller, delayed, Amount: matched.Amount);
+                    for (var each = 0; each < others.Count; each++)
+                        yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), others[each], delayed.Controller, delayed, Bound: matched.OtherBounds?[each], Amount: matched.Amount);
             }
         }
     }
@@ -469,7 +469,11 @@ public static class Triggers
     static int ExcessOf(DamageDealt dealt, GameState before) =>
         before.Object(dealt.Target.Object.Value) is { } hit ? Game.ExcessDamage(before, hit, dealt.Amount, dealt.Deathtouch) : 0;
 
-    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null, ImmutableList<TargetRef> Group = null);
+    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null, ImmutableList<TargetRef> Group = null)
+    {
+        /// <summary>What is bound for each of <see cref="Others"/>, where it isn't <see cref="Bound"/> for them all.</summary>
+        public ImmutableList<ObjectId?> OtherBounds { get; init; }
+    }
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -485,7 +489,41 @@ public static class Triggers
             _ => null,
         };
 
-    static ImmutableList<TargetRef> TargetsOf(GameEvent evt) => ItemOf(evt)?.Targets ?? [];
+    /// <summary>
+    /// The spell or ability <paramref name="evt"/> has target something, and what became its target: all it targets as it's cast,
+    /// activated or put on the stack, a copy's (Game.PutTriggersOnStack settles those it was put there with, rule 707.10c), and
+    /// what a changed target is changed to.
+    /// </summary>
+    static (StackItem Item, ImmutableList<TargetRef> Targets) WhatTargets(GameEvent evt, GameState after, GameState before)
+    {
+        if (evt is TargetsChanged changed)
+            return after.Stack.FirstOrDefault(x => x.Id == changed.StackId) is { } aimed
+                ? (aimed, changed.Targets.Except(before?.Stack.FirstOrDefault(x => x.Id == changed.StackId)?.Targets ?? []).ToImmutableList()) : (null, []);
+        return (evt is SpellCopied copied ? copied.Item : ItemOf(evt)) is { } item ? (item, item.Targets.Distinct().ToImmutableList()) : (null, []);
+    }
+
+    /// <summary>
+    /// "Whenever a permanent you control becomes the target of a spell or ability": once for each of them that does, the same one
+    /// targeted twice once ("whenever one or more …" once for all). It's about the spell or ability; what was targeted is bound.
+    /// </summary>
+    static Matched BecameTargets(ObjectEvent trigger, StackItem item, ImmutableList<TargetRef> targeted, GameObject source, GameState after, GameState before)
+    {
+        // (A spell targeted on the stack isn't a permanent: Leovold's "you or a permanent you control" drew a card for each
+        // counterspell aimed at its controller's spells; only a trigger about spells sees them.)
+        var aboutSpells = MTGRulesIR.Lowering.NodeWalker.Nodes(trigger.Subject).Any(n => n is Term { Value: "Spell" });
+        var bounds = targeted.Where(x => x.IsObject && (aboutSpells || after.Object(x.Object.Value)?.Zone != Zone.Stack))
+            .Select(x => (Match: Subject(trigger, x.Object.Value, source, after, before), Id: x.Object.Value)).Where(x => x.Match is { Fires: true }).Select(x => x.Match.Bound ?? x.Id).ToList();
+        var by = item.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(item.Id);
+        // "Whenever a player or permanent becomes the target", "you or a permanent you control": a player among the targets.
+        var players = trigger.Subject is Union { Members: var targetable } && targetable.OfType<PlayerSelector>().FirstOrDefault() is { } aimedAt
+            ? targeted.Count(x => x.IsPlayer && PlayerIs(aimedAt, x.Player.Value, source)) : 0;
+        if (bounds.Count + players == 0)
+            return null;
+        if (trigger.Subject is ObjectSelector { Count: Special { Kind: "OneOrMore" } })
+            return new Matched(true, by, bounds[0]);
+        var all = bounds.Select(x => (ObjectId?)x).Concat(Enumerable.Repeat((ObjectId?)null, players)).ToImmutableList();
+        return new Matched(true, by, all[0], Others: all.Count == 1 ? null : Enumerable.Repeat(by, all.Count - 1).ToImmutableList()) { OtherBounds = all.Count == 1 ? null : all.RemoveAt(0) };
+    }
 
     public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell", "Ability", "ActivatedAbility", "BackupAbility"];
 
@@ -746,6 +784,9 @@ public static class Triggers
                 // "Whenever an opponent casts a spell with the same name as a card exiled with this enchantment": the cards it's
                 // compared with are found in that context too.
                 if (filters.Count > 0 && !filters.Any(filter => filter is null || Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: JudgingPlayed(filter, after, source, spellId))))
+                    return null;
+                // "Whenever you cast an instant or sorcery spell while this enchantment has two or more quest counters on it".
+                if (cast.While is { } meanwhile && Conditions.Evaluate(meanwhile, EffectContext.Snapshot(after, source.Controller, source.Id) with { Subject = TargetRef.Of(spellId) }) != true)
                     return null;
                 return new Matched(true, TargetRef.Of(spellId));
             }
@@ -1390,6 +1431,10 @@ public static class Triggers
                 // "When this creature enters from your hand": put onto the battlefield from there (ninjutsu), not cast.
                 "EntersFromYourHand" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Hand } fromHand && after.Object(fromHand.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromHand.Object, source, after, before: null, under: trigger.UnderControlOf),
+                // "Whenever a spell or ability an opponent controls causes a land to be put into your graveyard" (Sacred Ground): not one
+                // you sacrificed yourself, nor one your own spell destroyed.
+                "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when trigger.ByController is { } causedBy && evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } caused
+                    && (caused.EffectOf is not { } causer || Resolver.Players(after, causedBy.Player, source.Controller, source.Id).Contains(causer) == causedBy.Negated) => null,
                 "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died =>
                     Subject(trigger, died.Object, source, after, before),
                 // "Whenever a permanent you control is put into a graveyard" (Aetherworks Marvel, Patron of the Nezumi, Prince of
@@ -1518,6 +1563,9 @@ public static class Triggers
                     AnySubject(trigger, blockers.Blocks.Select(b => b.Blocker).Distinct(), source, after),
                 "BecomesBlocked" when evt is BlockersDeclared blocked =>
                     AnySubject(trigger, blocked.Blocks.Select(b => b.Attacker).Distinct(), source, after),
+                // Blocked by an effect, or by a creature put onto the battlefield blocking, it becomes blocked too (rule 509.3c).
+                "BecomesBlocked" or "BlocksOrBecomesBlocked" when evt is BecameBlocked madeBlocked =>
+                    Subject(trigger, madeBlocked.Attacker, source, after, before),
                 // "Whenever this creature attacks and isn't blocked": once blockers are declared, an attacker none block.
                 "AttacksAndIsntBlocked" when evt is BlockersDeclared declared =>
                     AnySubject(trigger, after.Battlefield.Where(x => x.Attacking && !declared.Blocks.Any(b => b.Attacker == x.Id)).Select(x => x.Id).ToList(), source, after),
@@ -1611,11 +1659,15 @@ public static class Triggers
                     && (trigger.ByController is not { } counterer || countered.By is { } by && Resolver.Players(after, counterer.Player, source.Controller, source.Id).Contains(by) != counterer.Negated) =>
                     Subject(trigger, counteredSpell, source, after, before, judgedIn: Zone.Stack),
                 "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
-                    Subject(trigger, discarded.Card, source, after, before),
+                    // (A card, as it is where it went: Pure Intentions never saw one.)
+                    Subject(trigger, discarded.Card, source, after, before, judgedIn: Zone.Graveyard),
                 // "Whenever one or more +1/+1 counters are put on Lonis, investigate that many times": "that many" is the counters put.
                 "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after)
                     && (trigger.Actor is null || (put.By ?? after.Object(put.Object)?.Controller) is { } putter && PlayerIs(trigger.Actor, putter, source)) =>
-                    Subject(trigger, put.Object, source, after, before) is { Fires: true } putOn ? putOn with { Amount = putOn.Amount ?? put.Delta } : null,
+                    Subject(trigger, put.Object, source, after, before) is { Fires: true } putOn
+                        // "Whenever a +1/+1 counter is put on this creature" (Fathom Mage): once for each of them.
+                        ? putOn with { Amount = putOn.Amount ?? put.Delta, Others = trigger.Counters is { Bound: null, Prefix: null, Count: Fixed { Value: 1 } } && put.Delta > 1 ? Enumerable.Repeat(TargetRef.Of(put.Object), put.Delta - 1).ToImmutableList() : null }
+                        : null,
                 // "Whenever one or more loyalty counters are removed from …": once, for that many; "whenever a +1/+1 counter is
                 // removed from this creature": once for each.
                 "CountersRemoved" when evt is CountersChanged { Delta: < 0 } taken && (trigger.Counters?.Kind is not { } removedKind || removedKind == taken.Kind) =>
@@ -1685,20 +1737,8 @@ public static class Triggers
                 IsTappedForColorlessMana when evt is ManaAdded { Source: { } colorlessSource, Color: null, Amount: > 0 } colorless
                     && after.Object(colorlessSource) is { Tapped: true } && PlayerIs(trigger.Actor, colorless.Player, source) =>
                     Subject(trigger, colorlessSource, source, after, before) is { Fires: true } tappedForC ? tappedForC with { Subject = TargetRef.Of(colorless.Player), Bound = colorlessSource } : null,
-                "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
-                    // ("That creature": the one targeted, bound.)
-                    // (A spell targeted on the stack isn't a permanent: Leovold's "you or a permanent you control" drew a card for each
-                    // counterspell aimed at its controller's spells; only a trigger about spells sees them.)
-                    targeted.Where(x => x.IsObject && (after.Object(x.Object.Value)?.Zone != Zone.Stack
-                            || MTGRulesIR.Lowering.NodeWalker.Nodes(trigger.Subject).Any(n => n is Term { Value: "Spell" })))
-                        .Select(x => Subject(trigger, x.Object.Value, source, after, before) is { Fires: true } aimed ? aimed with { Bound = aimed.Bound ?? x.Object.Value } : null).FirstOrDefault(x => x is { Fires: true }) is { } hit
-                        ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }
-                        // "Whenever a player or permanent becomes the target": a player among the targets; "that spell or ability" is
-                        // the targeting one, as for a permanent.
-                        : trigger.Subject is Union { Members: var targetable } && targetable.OfType<PlayerSelector>().FirstOrDefault() is { } aimedAt
-                            && targeted.Where(x => x.IsPlayer && PlayerIs(aimedAt, x.Player.Value, source)).Select(x => (TargetRef?)x).FirstOrDefault() is { } playerHit
-                            ? new Matched(true, ItemOf(evt) is { } aiming ? (aiming.Spell is { } aimed ? TargetRef.Of(aimed) : TargetRef.OfAbility(aiming.Id)) : playerHit)
-                            : null,
+                "BecomesTarget" when WhatTargets(evt, after, before) is { Item: { } aiming, Targets: { Count: > 0 } targeted } && TargetedBy(trigger, aiming, source, after) =>
+                    BecameTargets(trigger, aiming, targeted, source, after, before),
                 _ => null,
             };
 

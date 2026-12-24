@@ -48,6 +48,27 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// What happened, with each copy put on the stack having the targets its controller then chose for it and the choosing left
+    /// out: a copy is put there with the targets chosen (rule 707.10c), so the original's don't become targets of it.
+    /// </summary>
+    static List<(GameEvent Event, GameState Before, GameState After)> CopiesAsAimed(IEnumerable<(GameEvent Event, GameState Before, GameState After)> happened)
+    {
+        var events = happened.ToList();
+        for (var i = 0; i < events.Count; i++)
+        {
+            if (events[i].Event is not SpellCopied { Item: var copy })
+                continue;
+            for (var j = i + 1; j < events.Count && events[j].Event is not (Resolved or ResolutionBegan or PriorityGiven); j++)
+                if (events[j].Event is TargetsChanged aimed && aimed.StackId == copy.Id)
+                {
+                    events[i] = (new SpellCopied(copy with { Targets = aimed.Targets, TargetCounts = aimed.Counts ?? copy.TargetCounts }), events[i].Before, events[j].After);
+                    events.RemoveAt(j--);
+                }
+        }
+        return events;
+    }
+
+    /// <summary>
     /// "The player puts it onto the stack as a copy of the original spell" (Ertai's Meddling): the exiled card is a spell again, controlled
     /// by who controlled it, with the targets, x and choices it had; it isn't cast, so nothing sees it cast and nothing is paid.
     /// </summary>

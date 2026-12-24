@@ -553,8 +553,14 @@ public sealed partial class Game
     /// <summary>Prevention stated by static abilities on the battlefield ("prevent all damage that would be dealt to this creature by artifact creatures").</summary>
     IEnumerable<PreventionShield> StaticShields()
     {
-        foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
-            if (effect is PreventDamage { Duration: null } prevent && prevent.Amount is Special { Kind: "All" } or Fixed)
+        foreach (var (effect, objects, source) in Characteristics.StaticEffects(State))
+            // "Equipped creature has 'prevent all damage that would be dealt to this creature'" (Caduceus, Staff of Hermes): each that is given it.
+            if (effect is GrantAbility { Ability: EffectLine { Effect: PreventDamage { Duration: null, To: Self, Source: null, ToAndBy: false, Amount: Special { Kind: "All" } } given } })
+            {
+                foreach (var holder in State.Battlefield.Where(x => Characteristics.Applies(State, objects, source, x)))
+                    yield return new PreventionShield(0, holder.Controller, holder.Id, null, given.Kind == "Combat", [TargetRef.Of(holder.Id)], null, null, null, null);
+            }
+            else if (effect is PreventDamage { Duration: null } prevent && prevent.Amount is Special { Kind: "All" } or Fixed)
             {
                 // "Until end of turn, this creature loses 'prevent all damage that would be dealt to this creature'" (Glittering Lion).
                 if (prevent.To is Self && State.Temporary.Any(x => x.Target == source.Id && x.Restrictions?.Contains(LostPrevention) == true && x.ActiveIn(State)))

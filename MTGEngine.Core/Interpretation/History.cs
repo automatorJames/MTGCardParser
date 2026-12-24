@@ -10,7 +10,19 @@ public static class History
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
         // (A permission given, "the next sorcery spell you cast this turn …", for the spells cast after it: Game.NextSpellsSpent.)
-        evt is SpellCast or PlayRestricted or ChoiceMade { Prompt: Game.GuessedOrPiled } or ChoiceMade { Prompt: ['C', 'a', 's', 't', 'P', 'e', 'r', 'T', 'y', 'p', 'e', ':', ..] } or BlockersDeclared or BecameBlocked or BecameUnblocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" or "Exploit" or "Fight" or "Waterbend" or "Earthbend" or "Firebend" or "Airbend" or "Foretell" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Tapped or Regenerated or ControlChanged or CumulativeUpkeepPaid or TappedForMana or Ventured or ChoiceMade { Prompt: "flip" } or TurnedFace { FaceDown: false } or ManaAdded { Source: not null } or EnergyChanged { Delta: < 0 };
+        evt is SpellCast or Triggered { Item.Targets.Count: > 0 } or PlayRestricted or ChoiceMade { Prompt: Game.GuessedOrPiled } or ChoiceMade { Prompt: ['C', 'a', 's', 't', 'P', 'e', 'r', 'T', 'y', 'p', 'e', ':', ..] } or BlockersDeclared or BecameBlocked or BecameUnblocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" or "Exploit" or "Fight" or "Waterbend" or "Earthbend" or "Firebend" or "Airbend" or "Foretell" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Tapped or Regenerated or ControlChanged or CumulativeUpkeepPaid or TappedForMana or Ventured or ChoiceMade { Prompt: "flip" } or TurnedFace { FaceDown: false } or ManaAdded { Source: not null } or EnergyChanged { Delta: < 0 };
+
+    /// <summary>What <paramref name="id"/> is on the battlefield, or was as it last left it: a token that has since ceased to exist too.</summary>
+    static GameObject AsItWas(GameState state, ObjectId id) =>
+        state.Object(id) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(id) ?? state.Object(id);
+
+    /// <summary>Whether what died was a creature as it did: a token, or a land or vehicle that was one then, and not a creature card that wasn't.</summary>
+    static bool DiedACreature(GameState state, ObjectId id) =>
+        state.LastKnownTraitsOf(id)?.IsCreature ?? ((state.LastKnownOf(id) ?? state.Object(id)) is { } was && Characteristics.Of(state, was with { Zone = Zone.Battlefield }).IsCreature);
+
+    /// <summary>What happened since the last combat phase of the turn began ("this combat").</summary>
+    static ImmutableList<GameEvent> SinceCombatBegan(ImmutableList<GameEvent> events) =>
+        events.FindLastIndex(x => x is StepBegan { Step: Step.BeginCombat }) is >= 0 and var began ? events.GetRange(began, events.Count - began) : events;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -78,6 +90,7 @@ public static class History
         var events = happened.Span switch
         {
             "LastTurn" => state.LastTurnEventList,
+            "ThisCombat" => SinceCombatBegan(state.ThisTurnEventList),
             "DuringYourLastTurn" => state.LastTurnEventsOf(ctx.Controller),
             // "If a player attacked you during their last turn": each player asked about, in their own most recent turn.
             "DuringTheirLastTurn" => happened.Event is PlayerAction { Player: var whose }
@@ -159,7 +172,7 @@ public static class History
                     // "For each opponent you attacked": the player, not only a planeswalker of theirs.
                     "YouAttackedAPlayer" => events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Any(a => x.Targets is null || !x.Targets.TryGetValue(a, out var at) || at.IsPlayer)),
                     "YouDidntAttack" => !events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Count > 0),
-                    "CreatureDied" => events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.Object(x.Object)?.Card.IsCreature == true),
+                    "CreatureDied" => events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && DiedACreature(state, x.Object)),
                     "PermanentLeft" => events.OfType<ZoneMoved>().Any(x => x.From == Zone.Battlefield && (x.LeftController ?? state.Object(x.Object)?.Owner) == you),
                     // "If an oil counter was removed from a permanent you controlled this turn or a permanent with an oil counter on
                     // it was put into a graveyard this turn": as each was then.
@@ -189,7 +202,7 @@ public static class History
                     "ThreeCardsToYourGraveyardFromElsewhere" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Graveyard && x.From is not (Zone.Battlefield or Zone.Graveyard)
                         && (state.Object(x.Object) ?? state.LastKnownOf(x.Object)) is { IsToken: false } put && put.Owner == you) >= 3,
                     // A crime: targeting an opponent, something they control, or a card in their graveyard with a spell or ability.
-                    "YouCommittedCrime" => events.OfType<SpellCast>().Select(x => x.Item).Concat(events.OfType<AbilityActivated>().Select(x => x.Item))
+                    "YouCommittedCrime" => events.Select(x => x switch { SpellCast cast => cast.Item, AbilityActivated activated => activated.Item, Triggered triggered => triggered.Item, _ => null }).Where(x => x is not null)
                         .Any(item => item.Controller == you && item.Targets.Any(t => Triggers.Victim(t, you, state))),
                     "CompletedTombOfAnnihilation" => state.Player(you).CompletedDungeonNames?.Contains(Game.TombOfAnnihilation) == true,
                     "YouDidntAddManaWithThisThisTurn" => !events.OfType<ManaAdded>().Any(m => m.Player == you && m.Source == ctx.Source),
@@ -235,7 +248,7 @@ public static class History
                     && action.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent })
                     return players.Any(p => Holds(events.OfType<LifeChanged>().Where(x => x.Player == p && (action.Action == "LostLife" ? x.Delta < 0 : x.Delta > 0)).Sum(x => Math.Abs(x.Delta)), each, ctx));
                 // ("During any turn you attacked with this creature": What is Self, only the ability's source.)
-                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is Self ? id == ctx.Source : action.What is not ObjectSelector selector ||state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
+                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is Self ? id == ctx.Source : action.What is not ObjectSelector selector || (zone == Zone.Battlefield ? AsItWas(state, id) : state.Object(id)) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
                 // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).
@@ -343,7 +356,7 @@ public static class History
                 {
                     null => (id, _) => ctx.Subject is { IsObject: true } subject ? subject.Object == id : id == ctx.Source,
                     Self => (id, _) => id == ctx.Source,
-                    ObjectSelector { Quantifier: not Quantifier.Attached } selector => (id, zone) => state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx),
+                    ObjectSelector { Quantifier: not Quantifier.Attached } selector => (id, zone) => (zone == Zone.Battlefield ? AsItWas(state, id) : state.Object(id)) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx),
                     _ => (id, _) => named.Contains(id),
                 };
                 // "Creatures that blocked or were blocked by it this turn": the other side of the block.
@@ -354,7 +367,7 @@ public static class History
                 var intoOwners = objectEvent.Subject is ObjectSelector { Filter.Zone.Owner: { } zoneOwner } ? Resolver.Players(zoneOwner, ctx) : null;
                 bool PutInto(ZoneMoved moved, bool fromBattlefield) =>
                     moved.To == into && (!fromBattlefield || moved.From == Zone.Battlefield) && about(moved.Object, moved.From == Zone.Battlefield && fromBattlefield ? Zone.Battlefield : moved.To)
-                    && (intoOwners is null || state.Object(moved.Object) is { } put && intoOwners.Contains(put.Owner));
+                    && (intoOwners is null || (state.Object(moved.Object) ?? state.LastKnownOf(moved.Object)) is { } put && intoOwners.Contains(put.Owner));
                 // "If equipped creature didn't deal combat damage this turn" with nothing equipped: there is no such creature, so not.
                 var nobody = named is not null && !named.Any();
                 var count = objectEvent.Events.Sum(name => name switch
@@ -396,9 +409,11 @@ public static class History
                     "Exerted" => events.OfType<KeywordActionTaken>().Count(x => x is { Keyword: "Exert", Object: { } exerted } && about(exerted, Zone.Battlefield)),
                     "Died" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard }
                         // ("If a land you controlled was put into a graveyard from the battlefield": what it names, creature or not.)
-                        && (state.Object(x.Object)?.Card.IsCreature == true || objectEvent.Subject is ObjectSelector { Filter.Kinds: [{ Value: "Land" or "Artifact" or "Enchantment" or "Permanent" }] }) && about(x.Object, Zone.Battlefield)
-                        && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.LeftController ?? state.Object(x.Object).Owner))),
+                        && (DiedACreature(state, x.Object) || objectEvent.Subject is ObjectSelector { Filter.Kinds: [{ Value: "Land" or "Artifact" or "Enchantment" or "Permanent" }] }) && about(x.Object, Zone.Battlefield)
+                        && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.LeftController ?? AsItWas(state, x.Object).Owner))),
                     "Entered" or "EntersTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)
+                        // "Whenever a land enters, if that player had another land enter this turn" (Tunnel Ignus): another than the one that just did.
+                        && !(objectEvent.Subject is ObjectSelector { Other: true } && ctx.TriggerSubject?.Object == x.Object)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.Controller))),
                     "EnteredUnderYourControl" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && x.Controller == you && about(x.Object, Zone.Battlefield)),
                     // "Unless it came under your control this turn": entered so, or taken from another.
@@ -425,7 +440,8 @@ public static class History
                     // "Unless a creature with greater power also attacks", "if a creature you control attacks": another creature among the attackers declared.
                     "Attacks" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield) && (objectEvent.Subject is not ObjectSelector || id != ctx.Source))),
                     "Blocks" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield) && (objectEvent.Subject is not ObjectSelector || id != ctx.Source))),
-                    "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
+                    // "Creatures that blocked this creature this turn" (Joven's Ferrets): that one, not any attacker.
+                    "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Where(b => others is null || others.Contains(b.Attacker)).Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
                     // "Each creature you control that didn't attack or enter this turn": neither.
@@ -464,7 +480,8 @@ public static class History
                         && (state.Object(x.Target.Object.Value) is { Zone: Zone.Battlefield } there ? there : state.LastKnownOf(x.Target.Object.Value)) is { } dealt
                         && Characteristics.Of(state, dealt with { Zone = Zone.Battlefield }).IsCreature && about(dealer, Zone.Battlefield)),
                     // "If a nonland permanent left the battlefield this turn".
-                    "LeftTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && about(x.Object, Zone.Battlefield)),
+                    "LeftTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && about(x.Object, Zone.Battlefield)
+                        && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.LeftController ?? AsItWas(state, x.Object).Owner))),
                     // "If a +1/+1 counter was put on a permanent under your control this turn".
                     "CountersPut" => events.OfType<CountersChanged>().Count(x => x.Delta > 0 && (objectEvent.Counters?.Kind is not { } kind || kind == x.Kind) && about(x.Object, Zone.Battlefield)
                         // "If you put a counter on a creature this turn": who put it.

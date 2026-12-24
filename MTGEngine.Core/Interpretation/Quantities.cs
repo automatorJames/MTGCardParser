@@ -251,6 +251,17 @@ public static class Quantities
                     && !(dying.Other && x.Object == ctx.Source)
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }
+            // "For each creature that left the battlefield under your control this turn" (Kutzil's Flanker): each time one left, as it
+            // last was there, wherever it went.
+            case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } goneFilter } }
+                when with.OfType<Satisfying>().FirstOrDefault(x => x.Condition is Happened { Span: "ThisTurn", Event: ObjectEvent { Subject: null, Events: ["LeftTheBattlefield"] } }) is { } leftThisTurn:
+            {
+                var leftUnder = ((ObjectEvent)((Happened)leftThisTurn.Condition).Event).UnderControlOf is { } underTheirs ? Resolver.Players(underTheirs, ctx).ToHashSet() : null;
+                var rest = goneFilter with { With = with.Where(x => !ReferenceEquals(x, leftThisTurn)).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield
+                    && (ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was && (leftUnder is null || leftUnder.Contains(x.LeftController ?? was.Owner))
+                    && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             // "For each creature you controlled that dealt combat damage to a player this turn" (Excess): each such source once, as it
             // is or last was on the battlefield, under the controller named, those that have left since too.
             case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } dealers } }
