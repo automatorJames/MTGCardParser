@@ -563,7 +563,11 @@ public static class CombatPlans
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         var safe = attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest || trades && Trades(state, me, x)).ToList();
         // With two blockers for each attacker they can block, one that the two biggest kill together stays home too.
-        if (pairs && blockers.Count >= 2 && blockers.Count >= 2 * safe.Count(x => !Evasive(x.Traits)))
+        // (With trades, only what its blockers do in these rollouts keeps an attacker home: by the rougher rule below a manifested card beside
+        // Cynical Loner held Arabella off, though the two never blocked her together, so making it looked better than killing her.)
+        if (pairs && trades)
+            safe = safe.Where(x => !OfferedToTwo(state, me, x.Object.Id)).ToList();
+        else if (pairs && blockers.Count >= 2 && blockers.Count >= 2 * safe.Count(x => !Evasive(x.Traits)))
         {
             var two = blockers.Select(b => (long)BlockDamage(b)).OrderByDescending(x => x).Take(2).Sum();
             safe = safe.Where(x => Evasive(x.Traits) || x.Traits.Toughness > two || x.Traits.HasKeyword("Indestructible")).ToList();

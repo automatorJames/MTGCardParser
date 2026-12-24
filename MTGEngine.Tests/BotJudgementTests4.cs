@@ -339,7 +339,17 @@ public sealed class BotJudgementTests4
         Assert.True(Attacks(true, "Grizzly Bears"));
         Assert.False(Attacks(false, "Grizzly Bears"));
         Assert.False(Attacks(true, "Hill Giant"));
-        Assert.False(Attacks(true, "Raging Goblin", "Raging Goblin"));
+
+        // Two blockers keep an attacker home only where they gain by blocking together: Arabella attacks into one that trades with her, and into a second beside it.
+        bool Sent(string attacker, bool trades, params string[] blockers)
+        {
+            var game = Board([.. Out(attacker), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            return CombatPlans.SensibleAttack(game.State, P0, [The(game, attacker)], pairs: true, trades: trades).Count > 0;
+        }
+        Assert.True(Sent("Arabella, Abandoned Doll", true, "Cynical Loner"));
+        Assert.True(Sent("Arabella, Abandoned Doll", true, "Cynical Loner", "Grizzly Bears"));
+        Assert.False(Sent("Arabella, Abandoned Doll", false, "Cynical Loner", "Grizzly Bears"));
+        Assert.False(Sent("Hill Giant", true, "Grizzly Bears", "Grizzly Bears"));
     }
 
     // Fourteen cards left, then ten, five and one: the bot went on filling its graveyard and drew from an empty library, ahead on life.
