@@ -1,8 +1,9 @@
 """policy.py OUT.pt [pretrain=POSITIONS_FOLDER] [data=GAMES_FOLDER[,more]] [from=MODEL.pt] [width=128] [layers=3] [across=1] [epochs=4] [prepochs=3] [batch=1024]
-          [rate=5e-4] [prerate=1e-3] [loss=both|soft|diff] [heat=0.05] [noise=0.35] [seed=1] [test=1]
+          [rate=5e-4] [prerate=1e-3] [loss=both|soft|diff] [heat=0.05] [noise=0.35] [seed=1] [deals=N] [value=1] [policy=1]
 The learned player (policynet.py) from folders made by decisions.py: first who wins from the positions of many quick games, then who wins and
 which option is better from recorded searches. A tenth of the games stops the training, another tenth is the test; beside the model stand the
-fallback's choice, the two decks alone and the summary numbers. All numbers with 95% intervals over games."""
+fallback's choice, the two decks alone and the summary numbers. All numbers with 95% intervals over deals.
+deals=N learns from so many deals only (the test stays the same), to see what more games are worth; value= and policy= weigh the two losses."""
 import math
 import os
 import sys
@@ -194,7 +195,10 @@ def main():
         fold = folds(data)
         part = lambda m: m.nonzero()[:, 0]
         train, stop, test = part(fold < 8), part(fold == 8), part(fold == 9)
-        print(f"{f}: {len(data):,} decisions, {len(train):,} to learn from, {len(test):,} the test", flush=True)
+        if "deals" in opts:
+            few = data.head[train, 0].unique()
+            train = train[torch.isin(data.head[train, 0], few[torch.randperm(len(few))[:int(opts["deals"])]])]
+        print(f"{f}: {len(data):,} decisions, {len(train):,} to learn from ({len(data.head[train, 0].unique()):,} deals), {len(test):,} the test ({len(data.head[test, 0].unique()):,})", flush=True)
         fit(net, data, train, stop, num("epochs", 4), num("rate", 5e-4), num("batch", 1024), opts, "both, epoch")
         wins, worth, value, owner = answers(net, data, test)
         won, games, head = data.won[test].numpy(), data.head[test, 0].numpy(), data.head[test].numpy()

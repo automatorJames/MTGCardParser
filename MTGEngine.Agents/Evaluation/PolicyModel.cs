@@ -396,7 +396,18 @@ public sealed class PolicyModel
                 c = Plus(c, x, At(ref w, 2 * lanes));
                 d = Plus(d, x, At(ref w, 3 * lanes));
             }
-            Put(output[at..], a, b, c, d);
+            // (The last panel may hold fewer outputs than it has room for.)
+            var left = Math.Min(_panel, Outputs - at);
+            Span<float> whole = left < _panel ? stackalloc float[_panel] : output.Slice(at, _panel);
+            if (left < _panel)
+                whole.Clear();
+            ref var to = ref whole[0];
+            Put(ref to, a);
+            Put(ref Unsafe.Add(ref to, lanes), b);
+            Put(ref Unsafe.Add(ref to, 2 * lanes), c);
+            Put(ref Unsafe.Add(ref to, 3 * lanes), d);
+            for (var i = 0; left < _panel && i < left; i++)
+                output[at + i] += whole[i];
         }
 
         void Two(int at, ReadOnlySpan<float> input, Span<float> output)
@@ -422,24 +433,22 @@ public sealed class PolicyModel
                 d = Plus(d, x, four);
                 h = Plus(h, y, four);
             }
-            Put(output[at..], a, b, c, d);
-            Put(output[(Outputs + at)..], e, f, g, h);
+            ref var to = ref output.Slice(at, _panel)[0];
+            Put(ref to, a);
+            Put(ref Unsafe.Add(ref to, lanes), b);
+            Put(ref Unsafe.Add(ref to, 2 * lanes), c);
+            Put(ref Unsafe.Add(ref to, 3 * lanes), d);
+            to = ref output.Slice(Outputs + at, _panel)[0];
+            Put(ref to, e);
+            Put(ref Unsafe.Add(ref to, lanes), f);
+            Put(ref Unsafe.Add(ref to, 2 * lanes), g);
+            Put(ref Unsafe.Add(ref to, 3 * lanes), h);
         }
 
-        static void Put(Span<float> output, Vector<float> a, Vector<float> b, Vector<float> c, Vector<float> d)
-        {
-            var lanes = Vector<float>.Count;
-            if (output.Length >= _panel)
-            {
-                (new Vector<float>(output) + a).CopyTo(output);
-                (new Vector<float>(output[lanes..]) + b).CopyTo(output[lanes..]);
-                (new Vector<float>(output[(2 * lanes)..]) + c).CopyTo(output[(2 * lanes)..]);
-                (new Vector<float>(output[(3 * lanes)..]) + d).CopyTo(output[(3 * lanes)..]);
-                return;
-            }
-            for (var i = 0; i < output.Length; i++)
-                output[i] += (i / lanes) switch { 0 => a[i % lanes], 1 => b[i % lanes], 2 => c[i % lanes], _ => d[i % lanes] };
-        }
+        /// <summary>Adds a vector to what is there. (The sums mustn't be handed to a method as they are: they would be kept in memory all through the loop, not in the processor.)</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void Put(ref float output, Vector<float> x) =>
+            Unsafe.WriteUnaligned(ref Unsafe.As<float, byte>(ref output), At(ref output, 0) + x);
 
         /// <summary>sum + x * y, in one step where the processor has it.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
