@@ -9,7 +9,17 @@ public class CallFromTheGraveLine : Glyph, ICardSpecific
 
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
-            new Ir.ChooseEffect(You, ["RandomPlayer"]),
+            // (A graveyard with a creature card in it.)
+            new Ir.ChooseEffect(
+                You,
+                ["RandomPlayer"],
+                [
+                    new Ir.PlayerSelector(
+                        Ir.PlayerKind.EachPlayer,
+                        Where: new Ir.ThereAre(
+                            new Ir.ObjectSelector(
+                                Ir.Quantifier.Any,
+                                new([Ir.ObjectKind.Card], [CardType.Creature], Zone: new("Graveyard", Player(Ir.PlayerKind.ThatPlayer))))))]),
             new Ir.ChooseEffect(
                 You,
                 ["RandomObject"],

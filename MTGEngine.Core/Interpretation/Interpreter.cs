@@ -7431,7 +7431,8 @@ public static class Interpreter
             // "Choose a player at random. That player exiles …": either player, chosen by no one.
             if (kind == "RandomPlayer")
             {
-                var everyone = state.PlayersInGame.ToImmutableList();
+                // "A random creature from a random graveyard": one of the players with such a card, where the choice names them.
+                var everyone = (choose.From is [PlayerSelector amongThem] ? Resolver.Players(amongThem, ctx).Distinct() : state.PlayersInGame).ToImmutableList();
                 if (everyone.Count == 0)
                     return ctx;
                 var drawn = everyone[game.Rng.Next(everyone.Count)];
