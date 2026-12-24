@@ -4282,6 +4282,7 @@ public sealed partial class Game
             if (mutating && item.Targets.FirstOrDefault(x => x.IsObject && TargetStillLegal(x)) is { IsObject: true } mutateTarget && State.Object(mutateTarget.Object.Value) is { Zone: Zone.Battlefield } mutateHost)
             {
                 Mutate(spell, mutateHost);
+                EndUsedAsTheyEnter();
                 Emit(new Resolved(item.Id));
                 return;
             }
@@ -4291,6 +4292,7 @@ public sealed partial class Game
             // A permanent's promised gift is given as it enters ("if you do, when it enters, they draw a card": Scrapshooter).
             if (State.Object(spellId) is { Zone: Zone.Battlefield } entered && entered.WasCastWith("GiftPromised"))
                 GiveGift(entered);
+            EndUsedAsTheyEnter();
             Emit(new Resolved(item.Id));
             return;
         }
@@ -4329,6 +4331,7 @@ public sealed partial class Game
             }
         }
 
+        EndUsedAsTheyEnter();
         Emit(new Resolved(item.Id));
     }
 
@@ -5741,6 +5744,16 @@ public sealed partial class Game
                 MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
     }
 
+    /// <summary>"The next time one or more creatures enter this turn": what has applied to one of them and goes once the others have entered too, as what put them there finishes resolving.</summary>
+    readonly List<TemporaryEffect> _usedAsTheyEnter = [];
+
+    void EndUsedAsTheyEnter()
+    {
+        foreach (var held in _usedAsTheyEnter)
+            Emit(new TemporaryEffectEnded(held));
+        _usedAsTheyEnter.Clear();
+    }
+
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
     {
         // 708.2: what enters face down (manifested, cloaked, a face-down spell resolving) has no text of its own: "this land enters
@@ -5920,9 +5933,14 @@ public sealed partial class Game
                 {
                     var (before, wasTapped) = (onEntry.Count, tapped);
                     Consider(replacement, holder with { Controller = held.WhileController ?? holder.Controller });
-                    // "The next time one or more … enter this turn": used up once it has applied (to the first of them).
+                    // "The next time one or more … enter this turn": used up once it has applied to what entered together.
                     if (replacement.Effect is EntersBattlefield { NextTime: true } && (onEntry.Count > before || tapped != wasTapped))
-                        Emit(new TemporaryEffectEnded(held));
+                    {
+                        if (_resolvingItem > 0)
+                            _usedAsTheyEnter.Add(held);
+                        else
+                            Emit(new TemporaryEffectEnded(held));
+                    }
                 }
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
         {
