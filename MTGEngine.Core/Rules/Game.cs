@@ -1475,6 +1475,11 @@ public sealed partial class Game
             if (lastColors.Any(cardColors.Contains))
                 return true;
         }
+        // "You can't cast this spell unless there are seven or more cards in your graveyard": the card's own rule, wherever it's cast from.
+        foreach (var own in card.Card.Abilities.Select(x => x is LabeledAbility labeled ? labeled.Ability : x).OfType<StaticAbility>())
+            if (own.Effect is CantPlay { Verb: "Cast", What: Self }
+                && (own.While is null || Conditions.Evaluate(own.While, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true))
+                return true;
         foreach (var restriction in RestrictionsOn(player))
         {
             if (restriction.Verb is not ("Cast" or "Play") || restriction.Verb == "Cast" && card.Card.IsLand)
