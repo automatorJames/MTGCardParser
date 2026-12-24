@@ -6396,6 +6396,9 @@ public static class Interpreter
         // "Both on top of your library or both on the bottom of your library": where the places are what tells the options apart.
         if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To: not null }) && options.Select(x => PlaceWords(((ChangeZone)x).To)).ToImmutableList() is var places && places.Distinct().Count() == places.Count)
             labels = places;
+        // "Return this card … to the battlefield face up or face down" (Deathmist Raptor).
+        if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To.Zone: nameof(Zone.Battlefield) }))
+            labels = options.Select(x => ((ChangeZone)x).States?.Contains("FaceDown") == true ? "Face down" : "Face up").ToImmutableList();
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
