@@ -813,6 +813,9 @@ public static class Resolver
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)
             return filter.Kinds.Any(x => x.Value == nameof(ObjectKind.Permanent) || x is { Vocabulary: "CardType", Value: "Artifact" or "Creature" or "Enchantment" or "Land" or "Planeswalker" }) ? state.InZone(Zone.Stack).Concat(state.Battlefield) : state.InZone(Zone.Stack);
         // "Any number of other spells and/or abilities": the spells among them (the abilities are Resolver.Abilities).
+        // "Choose a source you control" (Desperate Gambit): a permanent or a spell (609.7a).
+        if (filter?.Kinds is { Count: > 0 } sources && sources.All(x => x is { Value: "Source", Vocabulary: "SourceNoun" }))
+            return state.Battlefield.Concat(state.InZone(Zone.Stack));
         if (filter?.Kinds is { Count: > 0 } onStack && onStack.All(x => x.Vocabulary == "StackAbilityKind"))
             return state.InZone(Zone.Stack);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Card)) == true)
@@ -847,7 +850,7 @@ public static class Resolver
                     return named;
                 // "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of
                 // those creatures": no player was named, so it is the one who controls what was.
-                var controllers = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Controller).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
+                var controllers = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => ControllerThen(x.Object.Value, ctx)).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
                 return controllers.Count == 1 ? controllers : [];
             }
             case Union union when ctx.TargetsBySelector.TryGetValue(union, out var pickedPlayers):
@@ -1020,11 +1023,18 @@ public static class Resolver
         if (targeted.Count == 1)
             return targeted;
         // "Target creature an opponent controls deals damage to each other creature that player controls": its controller.
-        var controllers = ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => ctx.State.Object(x.Object.Value)?.Controller).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
+        var controllers = ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => ControllerThen(x.Object.Value, ctx)).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
         if (targeted.Count == 0 && controllers.Count == 1)
             return controllers;
         return ctx.TriggerSubject is { } subject && ControllerOf(subject, ctx) is { } who ? [who] : [];
     }
+
+    /// <summary>
+    /// Who controls an object, or did as it last was where this very effect has moved it: "exile target creature an opponent controls. That
+    /// player reveals cards …" (Blessed Reincarnation) is about its controller, not the owner whose card it is now (608.2h).
+    /// </summary>
+    static PlayerId? ControllerThen(ObjectId id, EffectContext ctx) =>
+        (ctx.State.Object(id) is { Zone: not (Zone.Battlefield or Zone.Stack) } && ctx.Game?.MovedWhileResolving(id) == true && ctx.State.LastKnownOf(id) is { } was ? was : ctx.State.Object(id))?.Controller;
 
     /// <summary>The player controlling what a reference points at: a permanent or card (its controller), or a spell or ability on the stack.</summary>
     static PlayerId? ControllerOf(TargetRef what, EffectContext ctx) =>

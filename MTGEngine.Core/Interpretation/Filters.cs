@@ -973,6 +973,9 @@ public static class Filters
             case ActedOn { Action: "EnteredFromExile", Span: "ThisTurn" or null }:
                 return state is not null && obj.Zone == Zone.Battlefield
                     && state.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x is { From: Zone.Exile, To: Zone.Battlefield } && x.Object == obj.Id);
+            // "You may cast the exiled cards this turn", several of them exiled one after another (Sanar): exiled this turn.
+            case ActedOn { Action: "Exiled", Span: "ThisTurn" or null }:
+                return state is not null && obj.Zone == Zone.Exile && state.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.To == Zone.Exile && x.Object == obj.Id);
             case ActedOn { Action: "ActivatedAbility", Span: "ThisTurn" or null }:
                 return state is not null && state.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Source == obj.Id);
             // "A creature dealt damage by this creature this turn".

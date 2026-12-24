@@ -3183,6 +3183,12 @@ public static class Interpreter
                                 foreach (var (color, symCount) in milled.Card.ManaCost.Colored)
                                     if (symCount > 0)
                                         game.Emit(new ManaAdded(ctx.Controller, color, symCount, Source: ctx.Source));
+                            // "If you flip over a hybrid card, you get one of either color mana, not both, for each mana symbol."
+                            foreach (var either in milled?.Card.ManaCost is { } itsCost ? itsCost.Hybrid.Concat(itsCost.Phyrexians).Concat(itsCost.TwoOrColors.Select(x => ImmutableArray.Create(x))) : [])
+                            {
+                                var one = either.Length == 1 ? 0 : game.Decide(new ChooseOne(ctx.Controller, "Choose a color", either.Select(x => x.ToString()).ToImmutableList())).Index;
+                                game.Emit(new ManaAdded(ctx.Controller, either[Math.Clamp(one, 0, either.Length - 1)], 1, Source: ctx.Source));
+                            }
                             break;
                         }
                         default:
@@ -3818,6 +3824,9 @@ public static class Interpreter
             case CopySpell copy:
             {
                 var spells = copy.Spell is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Spell, ctx);
+                // "You may copy the spell countered this way" (Psychic Rebuttal), copied before it's gone: none where it can't be countered.
+                if (copy.Spell is Reference { Text: "the spell countered this way" } && !spells.Any(x => game.Counterable(x, ctx.Source)))
+                    return ctx with { Affected = [] };
                 // (What the copy is of where nothing was named: the spell that set the trigger off, a spell, not a card.)
                 var named = copy.Spell is not Self && spells.Count > 0;
                 // ("All other abilities you control" with none there is none, not the spell.)
@@ -7047,10 +7056,20 @@ public static class Interpreter
     /// </summary>
     static bool RegenerationBarredAfter(Game game, Destroy destroy)
     {
-        if (destroy.Objects is not ObjectSelector { Binding: { } binding } || game.State.Stack.LastOrDefault(x => x.Id == game.ResolvingItem) is not { } item)
+        if (game.State.Stack.LastOrDefault(x => x.Id == game.ResolvingItem) is not { } item)
             return false;
-        return (item.Effects ?? []).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CantBeRegenerated>()
-            .Any(x => x is { Duration: null or ThisTurn, Objects: Reference { Binding: var named } } && named == binding);
+        var said = (item.Effects ?? []).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Where(x => x is Destroy or CantBeRegenerated).ToList();
+        if (destroy.Objects is ObjectSelector { Binding: { } binding }
+            && said.OfType<CantBeRegenerated>().Any(x => x is { Duration: null or ThisTurn, Objects: Reference { Binding: var named } } && named == binding))
+            return true;
+        // "They can't be regenerated", "a creature destroyed this way can't be regenerated", "it can't be regenerated" of what this
+        // very ability is about: with no time given, the sentence is of the destruction it follows, however it names what that took
+        // (Damn, Do or Die, Phage the Untouchable, Mageta the Lion).
+        var at = said.FindIndex(x => ReferenceEquals(x, destroy));
+        if (at < 0 && said.OfType<Destroy>().Count() == 1)
+            at = said.FindIndex(x => x is Destroy);
+        return at >= 0 && said.ElementAtOrDefault(at + 1) is CantBeRegenerated { Duration: null } barred
+            && barred.Objects is not ObjectSelector { Filter.Qualifiers: [{ Quality: "DealtDamageThisWay" }, ..] };
     }
 
     static Ability ResolvingAbility(Game game) =>

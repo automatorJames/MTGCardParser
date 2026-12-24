@@ -7,7 +7,7 @@ public class VulpineHarvesterLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever one or more phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power"];
 
-    // As Angrath sums them.
+    // Any artifact card may be the target; the power is counted as the ability resolves (ruling).
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(
             new Ir.ObjectSelector(
@@ -16,18 +16,15 @@ public class VulpineHarvesterLine : Glyph, ICardSpecific
                 new Ir.Special("OneOrMore"),
                 Binding: "#1"),
             ["Attacks"]),
-        new Ir.ChangeZone(
-            new Ir.ObjectSelector(
-                Ir.Quantifier.Target,
-                new(
-                    [Ir.ObjectKind.Card],
-                    [CardType.Artifact],
-                    With: [
-                        new Ir.CharacteristicBound(
-                            ["ManaValue"],
-                            new Ir.TotalOf(new Ir.Reference("#1", "their"), "Power"),
-                            Ir.Comparison.LessOrEqual)],
-                    Zone: new("Graveyard", You)),
-                Binding: "#2"),
-            new("Battlefield")));
+        new Ir.Conditional(
+            new Ir.CompareCount(
+                new Ir.CharacteristicOf(new Ir.Reference("#2", "its", "card"), "ManaValue"),
+                Ir.Comparison.LessOrEqual,
+                new Ir.TotalOf(new Ir.Reference("#1", "their"), "Power")),
+            new Ir.ChangeZone(
+                new Ir.ObjectSelector(
+                    Ir.Quantifier.Target,
+                    new([Ir.ObjectKind.Card], [CardType.Artifact], Zone: new("Graveyard", You)),
+                    Binding: "#2"),
+                new("Battlefield"))));
 }

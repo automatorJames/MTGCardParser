@@ -525,6 +525,9 @@ public sealed partial class Game
         // The amount as it is now, for what is only done later ("at the beginning of the next end step, … for each 1 damage prevented this way").
         then = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(then, node =>
             node is AmountThisWay { Kind: "DamagePrevented" } or DamageOrLifeTotal { Unit: "Damage", Change: "Prevented", When: "ThisWay" } ? new Fixed(prevented) : node);
+        // "Remove that many +1/+1 counters from Sekki, and create that many …": as much as the damage, however many counters there were.
+        if (then is Sequence)
+            then = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(then, node => node is CreateTokens { Count: Special { Kind: "ThatMuch" } } made ? made with { Count = new Fixed(prevented) } : node);
         // "When damage is prevented this way, this creature deals that much damage to any other target" (Phyrexian Vindicator): a trigger of its own, which chooses its target.
         if ((then as DealDamage ?? (then is Sequence { Steps: [DealDamage alone] } ? alone : null)) is { } only
             && MTGRulesIR.Lowering.NodeWalker.Nodes(only).Any(x => x is ObjectSelector { Quantifier: Quantifier.Target }))
