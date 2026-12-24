@@ -5838,12 +5838,26 @@ public sealed partial class Game
         return together;
     }
 
-    /// <summary>What was exiled until something happened comes back, those still where they were put.</summary>
+    /// <summary>
+    /// What was exiled until something happened comes back, those still where they were put. An instant or sorcery card
+    /// (exiled as a face-down creature) stays in exile (400.4a), an aura enchants what its owner chooses, and stays too where
+    /// there's nothing it could (303.4f).
+    /// </summary>
     void ReturnLinked(LinkedExile link)
     {
         foreach (var (card, changes) in link.Exiled)
-            if (State.Object(card) is { Zone: Zone.Exile } exiled && exiled.ZoneChangeCount == changes)
-                MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
+        {
+            if (State.Object(card) is not { Zone: Zone.Exile } exiled || exiled.ZoneChangeCount != changes)
+                continue;
+            if (link.FromHand?.Contains(card) == true)
+                MoveToZone(card, Zone.Hand, exiled.Owner);
+            else if (!exiled.Card.IsPermanentCard)
+                continue;
+            else if (!exiled.Card.IsAura)
+                MoveToZone(card, Zone.Battlefield, exiled.Owner);
+            else if (ChooseEnteringHost(exiled, exiled.Owner) is var (host, player) && (host is not null || player is not null))
+                MoveToZone(card, Zone.Battlefield, exiled.Owner, attachTo: host, attachToPlayer: player);
+        }
     }
 
     /// <summary>"The next time one or more creatures enter this turn": what has applied to one of them and goes once the others have entered too, as what put them there finishes resolving.</summary>
