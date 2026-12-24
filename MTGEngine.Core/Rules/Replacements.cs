@@ -162,6 +162,9 @@ public sealed partial class Game
         // "The next time you would draw a card this turn, … instead": waits for the player's next draw (Game.ReplaceDraw).
         if (IsDrawReplacement(replacement) && replacement.Would is WouldHappen { Subject: var drawer })
         {
+            // "{x}, {t}: … instead look at the top x cards of your library" (Aladdin's Lamp): the x paid.
+            if (ctx.X > 0 && !MTGRulesIR.Lowering.NodeWalker.Nodes(replacement.Instead).Any(n => n is LetVariable))
+                replacement = replacement with { Instead = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(replacement.Instead, n => n is Variable { Name: "X" or "x" } ? new Fixed(ctx.X) : n) };
             var players = Resolver.Players(drawer ?? new PlayerSelector(PlayerKind.You), ctx);
             foreach (var player in players.Count > 0 ? players : [ctx.Controller])
                 Emit(new DrawReplacementCreated(new DrawReplacement(player, replacement.Instead, ctx.Source, ctx.Controller, expires, Repeats: !replacement.NextTime)));
