@@ -633,6 +633,9 @@ public static class ManaPayment
                         case ManaChoice { Choice: "TheChosenColor" } when Colors.OfName(obj.Chosen("Color")) is { } chosen:
                             made.Add(chosen);
                             break;
+                        case ManaChoice { Choice: "TheChosenColor" } when obj.Chosen("Color") == Game.ColorlessNoted:
+                            made.Add(null);
+                            break;
                     }
                 foreach (var color in made.Skip(madeBefore))
                     if (color is { } madeColor)

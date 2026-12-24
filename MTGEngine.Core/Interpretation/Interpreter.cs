@@ -1366,8 +1366,11 @@ public static class Interpreter
             case NoteManaType:
                 if (ctx.Source is { } manaNoter && ctx.SpentColors is { Count: > 0 } spentTypes)
                     game.Emit(new ChoiceRecorded(manaNoter, "Color", spentTypes.First().ToString()));
+                // (The type of mana, not its color: colorless is one, Jeweled Amulet.)
+                else if (ctx.Source is { } typeNoter && state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate is { Colorless: > 0 })
+                    game.Emit(new ChoiceRecorded(typeNoter, "Color", Game.ColorlessNoted));
                 else
-                    game.Skip(new NoteManaType(), "no colored mana spent");
+                    game.Skip(new NoteManaType(), "no mana spent");
                 return ctx;
 
             // "Note your life total": recorded on the source as its chosen number.
@@ -3047,6 +3050,8 @@ public static class Interpreter
                             var count = Quantities.Evaluate(chosen.Count, ctx) ?? 1;
                             if (ctx.Source is { } chooser && Colors.OfName(state.Object(chooser)?.Chosen("Color")) is { } color)
                                 game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
+                            else if (ctx.Source is { } noted && state.Object(noted)?.Chosen("Color") == Game.ColorlessNoted)
+                                game.Emit(new ManaAdded(ctx.Controller, null, count, Source: ctx.Source));
                             else
                                 game.Skip(option, "no chosen color");
                             break;

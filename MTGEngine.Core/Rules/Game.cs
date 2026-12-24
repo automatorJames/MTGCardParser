@@ -669,6 +669,9 @@ public sealed partial class Game
     /// <summary>The choice kind on a source that noted the mana spent to activate it ("note the type and amount of mana spent to pay this activation cost").</summary>
     public const string NotedMana = "NotedMana";
 
+    /// <summary>What a permanent that notes the type of mana spent notes where a color would be, when the mana was colorless.</summary>
+    public const string ColorlessNoted = "Colorless";
+
     /// <summary>
     /// What the game emits as a player leaves something to chance: discards at random, targets or modes picked at random, coins
     /// flipped, dice rolled; once for all those of one instruction (Chira, All In).
