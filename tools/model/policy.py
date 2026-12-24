@@ -201,6 +201,10 @@ def fit(net, sources, steps, rate, opts, out):
                     means = [sum(n * v[k] for n, v in held) / sum(n for n, _ in held) for k in range(len(s.weights))]
                     score += sum(w * m for w, m in zip(s.weights, means))
                     told.append(s.what + " " + " ".join(f"{m:.4f}" for m in means))
+                    if s.what == "games":  # (the same few of those it learns from, to see how far it only remembers)
+                        some = s.learn[:: max(1, len(s.learn) // 6000)]
+                        seen = [(len(q), [float(v) for v in s.losses(net, q)]) for q in some.split(2048)]
+                        told[-1] += " (learned " + " ".join(f"{sum(n * v[k] for n, v in seen) / len(some):.4f}" for k in range(1, 3)) + ")"
             print(f"  step {step:>6}: {score:.4f} = {'; '.join(told)}   {time.time() - began:.0f} s", flush=True)
             if score < best or opts.get("keep") == "last":
                 best, kept = score, {k: t.detach().clone() for k, t in net.state_dict().items()}
@@ -212,6 +216,10 @@ def fit(net, sources, steps, rate, opts, out):
             loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step(), plan.step()
+    if float(opts.get("tests", 1)):
+        net.eval()
+        print("as it stood at the last step:")
+        tell(net, sources)
     net.load_state_dict(kept)
     net.eval()
 
@@ -303,6 +311,16 @@ def restore(path):
     return net
 
 
+def tell(net, sources):
+    for s in sources:
+        if s.what != "leaves":  # (leaves.py test)
+            report(net, s)
+        if s.what == "games":
+            # (The same on what it learned from: alike and poor means the network is too small or doesn't see enough, better there means too few games.)
+            print("on decisions it learned from:")
+            report(net, s, s.learn[torch.randperm(len(s.learn), generator=torch.Generator().manual_seed(0))[:20000]])
+
+
 def main():
     out, opts = sys.argv[1], dict(a.split("=", 1) for a in sys.argv[2:])
     num = lambda k, d: type(d)(opts.get(k, d))
@@ -359,13 +377,8 @@ def main():
     if os.path.exists(out + ".state"):
         os.remove(out + ".state")
     if num("tests", 1):
-        for s in sources:
-            if s.what != "leaves":  # (leaves.py test)
-                report(net, s)
-            if s.what == "games":
-                # (The same on what it learned from: alike and poor means the network is too small or doesn't see enough, better there means too few games.)
-                print("on decisions it learned from:")
-                report(net, s, s.learn[torch.randperm(len(s.learn))[:20000]])
+        print("as it stood at its best:")
+        tell(net, sources)
 
 
 if __name__ == "__main__":
