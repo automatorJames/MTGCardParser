@@ -5,11 +5,14 @@ using MTGEngine.Core;
 namespace MTGEngine.Agents.Evaluation;
 
 /// <summary>
-/// What a creature is worth over its body (<see cref="EvaluationTerms.CreatureValue"/>, which counts any ability as 0.2), as learned from
-/// played games: how much a value model trained on 80,000 of the search bot's games with the Duskmourn draft decks changes its mind when
-/// the creature is put on either side of 89 middling positions, on the scale of the body's worth (Worths.json: that less the body's).
+/// What a creature is worth over its body (<see cref="EvaluationTerms.CreatureValue"/>, which counts any ability as 0.2): half as learned from
+/// played games, half by what its text does (Worths.json: that less the body's). Learned is how much two value models trained on 80,000 of the
+/// search bot's games with the Duskmourn draft decks change their minds when the creature is put on either side of 89 middling positions, on the
+/// scale of the body's worth; but those games play some cards badly (Screaming Nemesis came out below Shrewd Storyteller), so it corrects and
+/// doesn't decide. The text is each effect in cards times how often it is to be expected in the next two or three turns, one rule for all cards.
+/// A creature with flying, first strike, double strike or deathtouch is never worth less than its body.
 /// Arabella, Abandoned Doll, a 1/3 whose attacks drain, had been worth less than Ragged Playmate, and lived. A card not in the
-/// table is worth its body: weighing its text by hand (effects times how often they come) told no more of the learned worth than that.
+/// table is worth its body: the text alone told no more of the learned worth than that.
 /// </summary>
 public static class Worths
 {
