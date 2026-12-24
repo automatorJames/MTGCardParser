@@ -6790,6 +6790,11 @@ public static class Interpreter
     /// </summary>
     static Selector NameRead(Selector what, EffectContext ctx)
     {
+        // "Choose a card name. Until your next turn, your opponents can't cast spells with the chosen name": the name a spell noted,
+        // which it has no more once it's in the graveyard.
+        if (what is ObjectSelector { Filter.With: { Count: > 0 } named } byName && ctx.Source is { } speaking && ctx.State.Object(speaking) is { Zone: Zone.Stack } spell
+            && spell.Chosen("CardName") is { } chosen && named.Any(x => x is OfChosen { Characteristic: "Name", Negated: false }))
+            what = byName with { Filter = byName.Filter with { With = named.Select(x => x is OfChosen { Characteristic: "Name", Negated: false } ? new Named(chosen) : x).ToList() } };
         if (what is not ObjectSelector { Filter.With: { Count: > 0 } with } selector
             || !with.Any(x => x is SharesCharacteristic { Characteristic: "Name" or "ManaValue", Negated: false, With: Reference or ObjectSelector { Quantifier: Quantifier.Those } }))
             return what;
