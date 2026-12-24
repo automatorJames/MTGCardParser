@@ -8,10 +8,10 @@ using MTGEngine.Core;
 namespace MTGDuel.Server.Audit;
 
 /// <summary>
-/// <c>MTGDuel.Server rethink LOG turn=9 [seeds=10] [bot=search] [step=Main2] [study=200] [trace=64] [onward=1 [holds=400]] [--Duel:Setting=value ...]</c>: a saved game (a report's copy of its log
+/// <c>MTGDuel.Server rethink LOG turn=9 [seeds=10] [bot=search] [step=Main2] [study=200] [each=1] [trace=64] [onward=1 [holds=400]] [--Duel:Setting=value ...]</c>: a saved game (a report's copy of its log
 /// too) played again up to a turn, and there each choice of an action the bot made put to today's bot, with as many seeds:
 /// what it did then, what it does now and what its search made of the candidates. A misplay reported by a player is mended when
-/// this no longer shows it. With <c>study</c>, how often each plan wins, played to the end that many times by the quick agents on both sides; with <c>trace</c>, what the rollouts' player goes on to do with each candidate;
+/// this no longer shows it. With <c>study</c>, how often each plan wins, played to the end that many times by the quick agents on both sides; with <c>each</c>, every seed's choice and its best four candidates; with <c>trace</c>, what the rollouts' player goes on to do with each candidate;
 /// with <c>onward</c>, the rest of the turn as the bot plays it from there, and with
 /// <c>holds</c>, mana it keeps for an instant and the permanent it would have cast played to the end that many times each.
 /// </summary>
@@ -73,6 +73,9 @@ public static class RethinkCommand
                 Console.WriteLine($"decision {index}, turn {turn} {game.State.Step}: then {Named(replay.Answers[index].Response.Index)}; now {string.Join(", ", asked.GroupBy(x => x.Choice).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
                 foreach (var plan in asked.SelectMany(x => x.Search).GroupBy(x => x.Plan).OrderByDescending(x => x.Average(y => y.WinChance)))
                     Console.WriteLine($"    {plan.Average(x => x.WinChance):P1}  {plan.Average(x => x.Rollouts),5:F1} rollouts  best {asked.Count(x => x.Search.Count > 0 && x.Search[0].Plan == plan.Key),2}  {plan.Key}");
+                if (Number("each", 0) > 0)
+                    foreach (var one in asked)
+                        Console.WriteLine($"    {one.Choice} <= {string.Join(" | ", one.Search.Take(4).Select(x => $"{x.Plan} {x.WinChance:P1}/{x.Rollouts}"))}");
                 foreach (var (plan, share, count) in (asked[0].Studied is { } studied ? studied.Plans.Zip(studied.Playouts, (plan, played) => (plan, Share: played.Average(x => x.Won is { } won ? won ? 1 : 0 : 0.5), played.Count)) : []).OrderByDescending(x => x.Share))
                     Console.WriteLine($"    played to the end: {share:P1} ±{1.96 * Math.Sqrt(share * (1 - share) / count):P1}  {plan}");
                 Trace(game, choose);
