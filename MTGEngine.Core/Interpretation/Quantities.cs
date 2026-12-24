@@ -615,17 +615,19 @@ public static class Quantities
                 return ctx.Source is { } emerged && (ctx.State.Object(emerged) ?? ctx.State.LastKnownOf(emerged))?.CastWith?.FirstOrDefault(x => x.StartsWith("EmergedToughness:", StringComparison.Ordinal)) is { } noted
                     && int.TryParse(noted["EmergedToughness:".Length..], out var eatenToughness) ? eatenToughness : 0;
             // "1 plus the number of instant and sorcery spells cast before that spell this turn" (Sentinel Tower): by any player.
-            case Special { Kind: "OneMoreThanInstantsAndSorceriesCastBeforeIt" }:
+            case Special { Kind: "OneMoreThanInstantsAndSorceriesCastBeforeIt" or "YourInstantsAndSorceriesCastBeforeIt" } countedBefore:
             {
+                // "Each other instant and sorcery spell you've cast before it this turn" (Thousand-Year Storm): yours alone.
+                var yours = countedBefore.Kind == "YourInstantsAndSorceriesCastBeforeIt";
                 var castBefore = 0;
                 foreach (var each in ctx.State.ThisTurnEventList.OfType<SpellCast>())
                 {
                     if (each.Item.Spell is not { } thatSpell || ctx.TriggerSubject is { IsObject: true } castNow && castNow.Object == thatSpell && !castAgainLater(each))
                         break;
-                    if ((ctx.State.Object(thatSpell) ?? ctx.State.LastKnownOf(thatSpell)) is { } earlier && earlier.Card.Types.Any(x => x is "Instant" or "Sorcery"))
+                    if ((ctx.State.Object(thatSpell) ?? ctx.State.LastKnownOf(thatSpell)) is { } earlier && (!yours || each.Item.Controller == ctx.Controller) && earlier.Card.Types.Any(x => x is "Instant" or "Sorcery"))
                         castBefore++;
                 }
-                return castBefore + 1;
+                return yours ? castBefore : castBefore + 1;
                 // The same card cast twice this turn (flashback): the later cast is the one the trigger is about.
                 bool castAgainLater(SpellCast cast) =>
                     ctx.State.ThisTurnEventList.OfType<SpellCast>().Reverse().First(x => x.Item.Spell == cast.Item.Spell) is { } last && !ReferenceEquals(last, cast);

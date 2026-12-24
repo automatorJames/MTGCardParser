@@ -11,6 +11,7 @@ public class ComeuppanceLine : Glyph, ICardSpecific
         new Ir.PreventDamage(
             new Ir.Special("All"),
             To: new Ir.Union([You, new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Planeswalker], Controller: YouControl))]),
+            Source: new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Source], Controller: new(You, Negated: true))),
             Duration: new Ir.ThisTurn(),
             Then: new Ir.Conditional(
                 new Ir.IsKind(new Ir.Reference("#dealer", "it"), [CardType.Creature]),
