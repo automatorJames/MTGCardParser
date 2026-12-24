@@ -1,5 +1,5 @@
 """policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
-          [width=128] [layers=3] [across=1] [joint=0] [words=0] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
+          [width=128] [layers=3] [across=1] [joint=0] [words=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
 The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
   quick   positions of many quick games (decisions.py … positions=): who wins
   games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
@@ -10,6 +10,7 @@ The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (opt
 the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
 large a part of the games only, the test staying the same).
 judge= weighs what a recording holds of each option: the hand-made and the learned judge after the next turn, and both one turn later (in thirds: all but the first). All numbers with 95% intervals over deals."""
+import json
 import os
 import sys
 import time
@@ -307,6 +308,7 @@ def main():
     num = lambda k, d: type(d)(opts.get(k, d))
     torch.manual_seed(num("seed", 1)), np.random.seed(num("seed", 1))
     folders = {k: [f for f in opts.get(k, "").split(",") if f] for k in ("quick", "games", "leaves")}
+    facts = json.load(open(opts["facts"], encoding="utf-8")) if "facts" in opts else None
     names = [""]
     for f in sum(folders.values(), []):
         known = set(names)
@@ -320,10 +322,12 @@ def main():
             grown = PolicyNet(net.names + new, net.mean, net.std, **net.shape)
             state = net.state_dict()
             state["card.weight"] = torch.cat([state["card.weight"], state["card.weight"][:1].expand(len(new), -1)])
+            if "facts" in state:
+                state["facts"] = torch.cat([state["facts"], state["facts"][:1].expand(len(new), -1)])
             grown.load_state_dict(state)
             net = grown
         names = net.names
-        more = {k: num(k, 0) for k in ("joint", "words") if num(k, 0) and not net.shape.get(k)}
+        more = {k: num(k, 0) for k in ("joint", "words") if num(k, 0) and not net.shape.get(k)} | ({"facts": len(facts["facts"])} if facts and not net.shape.get("facts") else {})
         if more:
             grown = PolicyNet(net.names, net.mean, net.std, **net.shape | more)
             grown.load_state_dict(net.state_dict(), strict=False)
@@ -331,7 +335,13 @@ def main():
     else:
         first = Data(sum(folders.values(), [])[0], dev, names, "cpu")
         some = first.rows["feats"][torch.randperm(len(first))[:200000]].float()
-        net = PolicyNet(names, some.mean(0), some.std(0).clamp_min(1e-2), num("width", 128), num("layers", 3), num("across", 1), num("drop", 0.1), joint=num("joint", 0), words=num("words", 0))
+        net = PolicyNet(names, some.mean(0), some.std(0).clamp_min(1e-2), num("width", 128), num("layers", 3), num("across", 1), num("drop", 0.1), joint=num("joint", 0), words=num("words", 0), facts=len(facts["facts"]) if facts else 0)
+    if facts:
+        net.facts.copy_(torch.tensor([facts["cards"].get(n) or [0.0] * len(facts["facts"]) for n in net.names]))
+    if "drop" in opts:
+        for m in net.modules():
+            if hasattr(m, "drop"):
+                m.drop = num("drop", 0.1)
     net.to(dev)
     place = opts.get("rows", dev)
     sources = [Quick(Data(f, dev, names, place), opts) for f in folders["quick"]] + [Games(Data(f, dev, names, place), opts) for f in folders["games"]] + [Leaf(f, names, opts) for f in folders["leaves"]]

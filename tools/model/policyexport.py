@@ -53,6 +53,9 @@ def main():
     state = net.state_dict()
     for k in ("weight", "bias"):
         state["worth." + k] = net.trust * state.pop("guess." + k) + state["worth." + k]
+    # So are a card's own vector and what it shares with cards alike.
+    if "facts" in state:
+        state["card.weight"] = state["card.weight"] + state.pop("facts") @ state.pop("fact.weight").T
     text = lambda t: base64.b64encode(t.detach().float().cpu().numpy().astype("<f4").tobytes()).decode()
     json.dump({"kind": "policymodel", "width": net.width, "cards": net.names, "features": features, "tensors": {k: text(v) for k, v in state.items()}}, open(sys.argv[2], "w", encoding="utf-8", newline="\n"), ensure_ascii=False)
     if lines:

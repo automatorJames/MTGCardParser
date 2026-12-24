@@ -100,12 +100,17 @@ class Attend(nn.Module):
 
 
 class PolicyNet(nn.Module):
-    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03, joint=0, words=0):
+    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03, joint=0, words=0, facts=0):
         super().__init__()
         self.names, self.width, self.forget = names, width, forget
-        self.shape = {"width": width, "layers": layers, "across": across} | ({"joint": joint} if joint else {}) | ({"words": words} if words else {})
+        self.shape = {"width": width, "layers": layers, "across": across} | ({"joint": joint} if joint else {}) | ({"words": words} if words else {}) | ({"facts": facts} if facts else {})
         self.register_buffer("mean", mean), self.register_buffer("std", std), self.register_buffer("scale", torch.tensor(SCALE))
         self.card = nn.Embedding(len(names), width)  # 0: a card it doesn't know
+        # facts: what a card is and does (facts.py), beside the vector of its own.
+        self.fact = nn.Linear(facts, width, bias=False) if facts else None
+        if facts:
+            self.register_buffer("facts", torch.zeros(len(names), facts))
+            nn.init.zeros_(self.fact.weight)
         self.zone = nn.Embedding(8, width)  # zone and whose
         self.state = nn.Sequential(nn.Linear(11, width), nn.GELU(), nn.Linear(width, width))
         self.host, self.blocked = nn.Linear(width, width, bias=False), nn.Linear(width, width, bias=False)
@@ -142,7 +147,12 @@ class PolicyNet(nn.Module):
     def named(self, card):
         if self.training and self.forget > 0:
             card = torch.where(torch.rand(card.shape, device=card.device) < self.forget, 0, card)
-        return self.card(card)
+        if self.fact is None:
+            return self.card(card)
+        own = self.card(card)
+        if self.training:  # (now and then a card is only what it is and does)
+            own = own * (torch.rand(card.shape, device=card.device) > 0.1)[..., None]
+        return own + self.fact(self.facts)[card]
 
     def position(self, b):
         """The position's tokens (its numbers, the stack, the cards), which of them are there, and the vectors links point at: cards, then player, opponent, other."""
