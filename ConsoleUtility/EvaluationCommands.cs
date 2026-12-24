@@ -39,7 +39,8 @@ static class EvaluationCommands
     sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null, double? Value = null, List<PositionCards.Entry> Cards = null);
 
     /// <summary>One game's part: whether it threw, whether someone won, and the positions (none unless someone won).</summary>
-    sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions);
+    /// <param name="Studies">With <c>study</c>: the decisions studied, a line of JSON each.</param>
+    sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions, List<string> Studies = null);
 
     static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
 
@@ -48,8 +49,10 @@ static class EvaluationCommands
     /// with <c>every</c>, each decision a search made, with the search's estimate of the decider's chance to win
     /// (<see cref="SearchAgent.LastValue"/>). A searching agent is handed the game.
     /// </summary>
-    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every, int replays = 0, int seed = 0) : IGameDecisionMaker
+    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every, int replays = 0, int seed = 0, int study = 0, double share = 0.1, List<string> studies = null) : IGameDecisionMaker
     {
+        readonly Random _drawn = new(seed);
+
         /// <summary>
         /// The share of the games the player choosing wins from here, the hidden cards dealt again and both sides played by the simple
         /// bot to the end: what a judge of the position is after, where one game's winner is that and luck. Null if few were decided.
@@ -101,6 +104,15 @@ static class EvaluationCommands
                     samples.Add(new Noted(game.State, game.State.Turn, first.Player, share));
                 return inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision);
             }
+            // study=48: now and then a searched decision's plans are each played to the end that many times.
+            if (study > 0 && inner is SearchAgent studying)
+            {
+                (studying.StudyPlayouts, studying.Studied) = (_drawn.NextDouble() < share ? study : 0, null);
+                var chosen = studying.Decide(game, decision);
+                if (studying.Studied is { } studied)
+                    studies.Add(Studied(seed, studied, studying.LastSearch));
+                return chosen;
+            }
             Note(game.State);
             if (inner is not IGameDecisionMaker searching)
                 return inner.Decide(game.State, decision);
@@ -111,6 +123,28 @@ static class EvaluationCommands
                     samples.Add(new Noted(state, state.Turn, choose.Player, Math.Clamp(value, 0, 1)));
             return response;
         }
+    }
+
+    /// <summary>
+    /// A studied decision as a line: its plans, what the search made of them, and for each plan's playouts who won, after how many turns,
+    /// what the standard evaluation gave the player at the first decision after this turn, the next and the one after that (null once the
+    /// game was over), and the position after the next turn, where a search's rollout ends, as a dump has positions.
+    /// </summary>
+    static string Studied(int seed, SearchAgent.StudiedDecision x, IReadOnlyList<(string Plan, int Rollouts, double WinChance)> searched)
+    {
+        var me = x.Player;
+        static double Short(double v) => Math.Round(v, 4);
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            study = seed, turn = x.State.Turn, step = x.State.Step.ToString(), own = x.State.ActivePlayer == me, plans = x.Plans,
+            searched = searched.Select(s => new object[] { s.Plan, s.Rollouts, Short(s.WinChance) }),
+            playouts = x.Playouts.Select(plan => plan.Select(p => new
+            {
+                won = p.Won is { } won ? won ? 1 : 0 : (int?)null, turns = p.Turns, at = p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))),
+                features = p.At[1] is { } f ? BoardEvaluator.Default.Features(f, me).Select(Short) : null, rich = p.At[1] is { } r ? PositionFeatures.Of(r, me).Select(Short) : null,
+                cards = p.At[1] is { } c ? PositionCards.Of(c, me).Select(Row) : null,
+            })),
+        }, Json);
     }
 
     /// <summary>A noted position: with the search's value, whose decision it was (the value is that player's).</summary>
@@ -130,13 +164,16 @@ static class EvaluationCommands
         var seed = Number("seed", 1);
         var agent = options.GetValueOrDefault("agent", "heuristic");
         var coherent = Number("coherent", 1) != 0;
+        var serviceDecks = new Lazy<DeckModel>(() => new DeckModel(NetDecks.Load(rulesPath, "decks").Where(x => x.Format == options.GetValueOrDefault("decks") && x.Playable).Select(x => x.Deck).ToList()));
         IDecisionMaker Make(int agentSeed) =>
             agent switch
             {
                 "random" => new RandomAgent(agentSeed),
                 "heuristic" => new HeuristicAgent(agentSeed),
+                // The search bot with the duel service's settings.
+                "service" => SelfPlayCommands.Service(agentSeed, serviceDecks.Value, Number("threads", Environment.ProcessorCount)),
                 "search" => new SearchAgent(new HeuristicAgent(agentSeed), new SearchOptions(Seed: agentSeed, RolloutPolicy: s => new HeuristicAgent(s))),
-                _ => throw new ArgumentException($"unknown agent {agent}: random, heuristic or search"),
+                _ => throw new ArgumentException($"unknown agent {agent}: random, heuristic, search or service"),
             };
 
         var format = options.GetValueOrDefault("decks");
@@ -150,12 +187,16 @@ static class EvaluationCommands
         var every = Number("every", 0) != 0;
         // replays=32 (with dump): only a few positions a game, each from the side of the player to act, its value the share won of that many games played on from it.
         var replays = Number("replays", 0);
+        // study=48 (with agent=service and dump): of a tenth of the searched decisions (studyshare=10, in hundredths) each plan is played to the
+        // end that many times (SearchAgent.StudiedDecision); the dump is those decisions, a line each.
+        var (study, studyShare) = (Number("study", 0), Number("studyshare", 10) / 100.0);
 
         FitGame PlayOne(int g)
         {
             var gameSeed = seed + g;
             var noted = new List<Noted>();
-            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every, replays, gameSeed), new Sampler(Make(gameSeed + 7919), noted, every, replays, gameSeed)], gameSeed, mulligans: Number("mulligans", 1) != 0);
+            var studies = new List<string>();
+            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every, replays, gameSeed, study, studyShare, studies), new Sampler(Make(gameSeed + 7919), noted, every, replays, gameSeed + (study > 0 ? 500_000 : 0), study, studyShare, studies)], gameSeed, mulligans: Number("mulligans", 1) != 0);
             try
             {
                 game.Run(maxTurns: 40);
@@ -166,6 +207,8 @@ static class EvaluationCommands
             }
             if (game.State.Winner is not { } winner)
                 return new FitGame(g, false, false, []);
+            if (study > 0)
+                return new FitGame(g, false, true, [], studies);
             var positions = new List<Position>();
             foreach (var (state, turn, decider, value) in noted)
                 foreach (var player in state.Players.Where(x => replays == 0 || x.Id == decider))
@@ -219,7 +262,7 @@ static class EvaluationCommands
                 if (queue.Finish(result.Game))
                     Record(result, machine);
                 return result.Game;
-            }, Rounds: agent == "search" ? 2 : 60), Math.Max(0, here), queue, CancellationToken.None).Wait();
+            }, Rounds: study > 0 ? 1 : agent is "search" or "service" ? 2 : 60), Math.Max(0, here), queue, CancellationToken.None).Wait();
             // Every box gave up: the rest are played here.
             Parallel.For(0, games, g =>
             {
@@ -232,6 +275,13 @@ static class EvaluationCommands
         if (options.GetValueOrDefault("dump") is { } dumpPath)
         {
             using var writer = new StreamWriter(dumpPath);
+            if (study > 0)
+            {
+                foreach (var line in collected.Values.OrderBy(x => x.Game).SelectMany(x => x.Studies ?? []))
+                    writer.WriteLine(line);
+                Console.WriteLine($"{collected.Values.Sum(x => x.Studies?.Count ?? 0):N0} decisions studied, saved to {dumpPath}.");
+                return;
+            }
             writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
             foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
                 writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value, cards = x.Cards?.Select(Row) }, Json));
