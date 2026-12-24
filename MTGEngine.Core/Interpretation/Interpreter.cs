@@ -6035,6 +6035,9 @@ public static class Interpreter
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
             case Conditional { Then: not null } conditional:
                 return conditional with { Then = WithDuration(conditional.Then, duration) };
+            // "Until end of turn, target permanent … becomes your choice of a 1/1 frog or a 4/4 octopus": each of them for that long.
+            case ChoiceOf { Options: { } eachOption } choice:
+                return choice with { Options = eachOption.Select(x => WithDuration(x, duration)).ToList() };
             // A granted ability has no time of its own: it is held under the one it is given for.
             case GrantAbility grant when duration is not null:
                 return new Lasting(grant, duration);
