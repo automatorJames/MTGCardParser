@@ -7,21 +7,20 @@ public class AdrestiaLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever ", Nib.This, " attacks, if an assassin crewed it this turn, draw a card. ", Nib.This, " becomes an assassin in addition to its other types until end of turn"];
 
-    // The draw last: a leading condition would be read as the trigger's own.
+    // With no Assassin among its crew it doesn't trigger, and stays what it is (ruling).
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["Attacks"]),
         Steps(
+            new Ir.Draw(You, 1),
             new Ir.BecomesAspect(
                 ThisCard,
                 [CreatureType.Assassin],
                 true,
                 Duration: new Ir.UntilPhase(new("EndOfTurn")),
-                Verb: "BecomesA"),
-            new Ir.Conditional(
-                new Ir.CompareCount(
-                    // (As they were when they crewed it.)
-                    new Ir.Special("AssassinsThatCrewedIt"),
-                    Ir.Comparison.GreaterOrEqual,
-                    1),
-                new Ir.Draw(You, 1))));
+                Verb: "BecomesA")),
+        new Ir.CompareCount(
+            // (As they were when they crewed it.)
+            new Ir.Special("AssassinsThatCrewedIt"),
+            Ir.Comparison.GreaterOrEqual,
+            1));
 }
