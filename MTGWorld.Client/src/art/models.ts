@@ -77,19 +77,24 @@ export class Model {
   }
 
   /**
-   * A smooth body: an egg or a cushion as it is, and with some wear given, a boulder, on which broad faces have been worn
-   * flat and the edges between them rounded off.
+   * A smooth body: an egg or a cushion as it is, and with some wear given, a boulder of broad faces with worn edges. The
+   * keener, the narrower the edge between one face and the next.
    */
-  soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, worn = 0, moss?: RGB) {
+  soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, worn = 0, moss?: RGB, keen = 14) {
     const g = new THREE.IcosahedronGeometry(1, worn > 0.15 ? 3 : 2).getAttribute('position'), n = g.count
-    const cuts = worn > 0 ? Array.from({ length: 9 }, () => { const d = new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).normalize(); return { d, at: 1 - worn * (0.35 + r() * 0.65) } }) : []
-    const pts: THREE.Vector3[] = [], key: string[] = [], turned = new Map<string, THREE.Vector3>()
+    // A keen one is cut on every side, so that no part of it is left a ball.
+    const cuts = keen > 14 ? Array.from({ length: 13 }, (_, i) => {
+      const up = 1 - ((i + 0.5) / 13) * 2, a = i * 2.4 + r() * 0.7, w = Math.sqrt(1 - up * up)
+      return { d: new THREE.Vector3(Math.cos(a) * w + (r() - 0.5) * 0.4, up + (r() - 0.5) * 0.4, Math.sin(a) * w + (r() - 0.5) * 0.4).normalize(), at: 1 - worn * (0.4 + r() * 0.6) }
+    }) : worn > 0 ? Array.from({ length: 9 }, () => { const d = new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).normalize(); return { d, at: 1 - worn * (0.35 + r() * 0.65) } }) : []
+    const pts: THREE.Vector3[] = [], cut: number[] = [], key: string[] = [], turned = new Map<string, THREE.Vector3>()
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3().fromBufferAttribute(g, i)
       // The nearest cut decides how far out the surface lies, and two that meet are blended.
-      let sum = Math.exp(-14)
-      for (const { d, at } of cuts) { const f = v.dot(d); if (f > 0.05) sum += Math.exp((-14 * at) / f) }
-      const far = -Math.log(sum) / 14
+      let sum = Math.exp(-keen), least = 1, on = 0
+      cuts.forEach(({ d, at }, c) => { const f = v.dot(d); if (f <= 0.05) return; sum += Math.exp((-keen * at) / f); if (at / f < least) { least = at / f; on = c + 1 } })
+      const far = -Math.log(sum) / keen
+      cut.push(on)
       key.push(`${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`)
       pts.push(new THREE.Vector3(v.x * rx * far, v.y * ry * far, v.z * rz * far))
     }
@@ -101,7 +106,11 @@ export class Model {
     const at = (k: number): V3 => [x + pts[k].x, y + pts[k].y, z + pts[k].z], nor = (k: number): V3 => { const t = turned.get(key[k])!; return [t.x, t.y, t.z] }
     for (let i = 0; i < n; i += 3) {
       const up = (nor(i)[1] + nor(i + 1)[1] + nor(i + 2)[1]) / 3
-      this.tri(at(i), at(i + 1), at(i + 2), moss && up > 0.72 ? moss : lit(c, 0.9 + up * 0.14), 'plain', [nor(i), nor(i + 1), nor(i + 2)])
+      // Each face of a keen one has a shade of its own, as cut stone does.
+      const shade = keen > 14 ? 0.86 + ((cut[i] * 37) % 11) * 0.025 : 1, face = keen > 14 && cut[i] && cut[i] === cut[i + 1] && cut[i] === cut[i + 2] ? cuts[cut[i] - 1].d : null
+      // Lit as the one flat thing it is, and only its edges as round.
+      const flat: V3 | null = face && ((n: THREE.Vector3): V3 => [n.x, n.y, n.z])(new THREE.Vector3(face.x / rx, face.y / ry, face.z / rz).normalize())
+      this.tri(at(i), at(i + 1), at(i + 2), moss && up > (keen > 14 ? 0.86 : 0.72) ? moss : lit(c, (0.9 + up * 0.14) * shade), 'plain', flat ? [flat, flat, flat] : [nor(i), nor(i + 1), nor(i + 2)])
     }
   }
 

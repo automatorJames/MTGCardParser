@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GUARD_SIZE, type Behavior, rollMob, sizeOf } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
+import { WALK } from '../src/world/sim.ts'
 import { DT, field, gap, until } from './field.ts'
 
-test('roaming mobs run at many paces: some a little faster than the player, some far slower', () => {
+test('roaming mobs run at many paces: many a little faster than the player, some far slower', () => {
   const r = rng(1), paces: number[] = []
   for (let i = 0; i < 1000; i++) paces.push(rollMob('roam', i % 5, 1 + (i % 5), r).pace)
   const share = (f: (p: number) => boolean) => paces.filter(f).length / paces.length
-  assert.ok(share(p => p > 1) > 0.1 && share(p => p > 1) < 0.4, `faster: ${share(p => p > 1)}`)
-  assert.ok(share(p => p < 0.65) > 0.15, `much slower: ${share(p => p < 0.65)}`)
-  assert.ok(Math.max(...paces) < 1.2)
+  assert.ok(share(p => p > 1) > 0.4 && share(p => p > 1) < 0.7, `faster: ${share(p => p > 1)}`)
+  assert.ok(share(p => p < 0.8) > 0.12, `much slower: ${share(p => p < 0.8)}`)
+  assert.ok(Math.max(...paces) <= 1.2)
 })
 
 test('more life is a bigger mob, within a range', () => {
@@ -28,7 +29,8 @@ test('a faster mob gains on the player and a slower one falls behind', () => {
     a.traits!.pace = pace; a.traits!.wind = 99
     until(sim, () => a.mood === 'chase', 2)
     const before = gap(sim, a)
-    until(sim, () => !!sim.encounter, 1.5, () => ({ x: 1, y: 0 }))
+    // Long enough for its surges and its breathers to even out.
+    until(sim, () => !!sim.encounter, 4, () => ({ x: 1, y: 0 }))
     assert.equal(gap(sim, a) < before, gains, `pace ${pace}: ${before} to ${gap(sim, a)}`)
   }
 })
@@ -153,4 +155,31 @@ test('a courier chased too long bolts out of reach and is gone, some sooner than
     took.push(bolted)
   }
   assert.ok(took.length >= 6 && Math.max(...took) - Math.min(...took) > 3, took.map(t => t.toFixed(1)).join())
+})
+
+test('a pursuit is never even: it surges and flags, and a player who only runs is caught more often than not', () => {
+  let caught = 0, chases = 0, surges = 0
+  for (let i = 0; i < 80; i++) {
+    const sim = field(), p = sim.player, color = i % 5
+    for (let k = 0; k < i; k++) (sim as unknown as { random(): number }).random()
+    sim.world.region.fill(color)
+    const a = sim.spawn('roam', 0, p.y, 1 + (i >> 4), color)
+    a.x = a.hx = p.x - a.traits!.sight + 0.05
+    const paces: number[] = []
+    until(sim, () => { if (a.mood === 'chase') paces.push(Math.hypot(a.vx, a.vy) / WALK / a.traits!.pace); return !!sim.encounter || a.mood === 'home' }, 20, () => ({ x: 1, y: 0 }))
+    chases++
+    if (sim.encounter) caught++
+    if (Math.max(...paces) > 1.25 && Math.min(...paces.slice(40)) < 0.95) surges++
+  }
+  assert.ok(caught / chases > 0.55 && caught / chases < 0.85, `caught ${caught} of ${chases}`)
+  assert.ok(surges / chases > 0.65, `${surges} of ${chases} varied`)
+})
+
+test('a mob in pursuit goes round what lies between, rather than stopping at it', () => {
+  const sim = field(), p = sim.player, a = sim.spawn('roam', p.x - 5, p.y, 1), w = sim.world.w
+  // A wall like a cup, open away from the player.
+  for (let j = 77; j <= 83; j++) sim.world.blocked[j * w + 78] = 1
+  for (let i = 76; i <= 78; i++) sim.world.blocked[77 * w + i] = sim.world.blocked[83 * w + i] = 1
+  a.traits!.sight = 9; a.traits!.pace = 1; a.mood = 'chase'; a.traits!.jumps = false
+  assert.ok(until(sim, () => !!sim.encounter, 8) < 8, `${gap(sim, a)} off`)
 })

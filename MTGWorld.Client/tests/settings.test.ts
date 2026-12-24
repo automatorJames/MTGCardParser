@@ -7,6 +7,7 @@ test('settings kept from another time are read without trusting them', () => {
   assert.deepEqual(parse(null), FINEST)
   assert.deepEqual(parse('not json'), FINEST)
   assert.deepEqual(parse('null'), FINEST)
+  assert.deepEqual(parse('{"music":0,"sounds":9}'), { ...FINEST, music: 0 })
   assert.deepEqual(parse('{"bloom":false,"resolution":7,"cap":30,"shadows":"no"}'), { ...FINEST, bloom: false, cap: 30 })
 })
 

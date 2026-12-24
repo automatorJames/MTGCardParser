@@ -4,13 +4,14 @@ import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
+import { Sound } from './sound/sound.ts'
 import { type Encounter, type Interest, isActor, Sim, SLASH, type Steer } from './world/sim.ts'
 
 export interface Hud {
   place: string
   region: number
   prompt: string | null
-  /** The town or house the player is in, if they are in one, as one would say where they are leaving. */
+  /** The town, house or dungeon the player is in, if they are in one, as one would say where they are leaving. */
   town: string | null
   indoors: boolean
   encounter: Encounter | null
@@ -30,6 +31,7 @@ export class Game {
   private readonly stage: HTMLElement
   private readonly view: Diorama
   private readonly overlay: Overlay
+  private readonly sound = new Sound()
   private readonly input: Input
   private readonly watch: ResizeObserver
   private readonly pacer = new Pacer()
@@ -70,6 +72,7 @@ export class Game {
     this.view.apply(s)
     this.overlay.particles = s.particles
     this.pacer.cap = s.cap
+    this.sound.apply(s)
   }
 
   /** Holds the world still and stops listening to the player, or goes on. */
@@ -135,7 +138,7 @@ export class Game {
     return this.under()
   }
 
-  /** Leaves the house or the town the player is in. */
+  /** Leaves the house, the town or the dungeon the player is in. */
   leave() { this.sim.leave() }
 
   private prompt(): string | null {
@@ -148,6 +151,13 @@ export class Game {
       if (t.kind === 'exit') return 'Go outside'
       if (t.kind === 'door') return `Enter ${theName(t.name)}`
       return `${t.piece === 'chest' ? (this.sim.chestOpen ? 'Close' : 'Open') : (t.verb ?? 'Look at')} the ${t.name.toLowerCase()}`
+    }
+    if (n && this.sim.area.kind === 'dungeon') {
+      const den = this.sim.area.den!
+      if (n.kind === 'exit') return 'Go outside'
+      if (n.piece === 'chest') return `${this.sim.chestOpen ? 'Close' : 'Open'} the chest`
+      if (n.piece === 'fire' && den.fires.some(f => f.site === n && !f.lit)) return 'Strike the brazier'
+      return `${n.verb ?? 'Look at'} the ${n.name.toLowerCase()}`
     }
     return guard ? `Challenge the ${guard.name}` : n ? `Enter ${n.name}` : null
   }
@@ -207,6 +217,7 @@ export class Game {
     if (sim.happenings.length) {
       view.react(sim.happenings)
       this.overlay.react(sim.happenings, sim)
+      this.sound.react(sim.happenings, sim)
       sim.happenings = []
     }
     const hover = this.hovered()
@@ -214,14 +225,15 @@ export class Game {
     this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     view.frame(sim, dt)
     this.overlay.frame(sim, view, dt, hover)
+    this.sound.frame(sim)
     // A meeting is brief, so its coming and going is shown at once.
     const news = this.met !== sim.encounter
     this.met = sim.encounter
     if (this.tick++ % 6 === 0 || news) {
-      if (this.map && sim.area.kind !== 'room') drawMinimap(this.map, sim, this.largeMap)
+      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.largeMap)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'room' ? theName(sim.area.name) : null, indoors: sim.area.kind === 'room',
+        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
       })
     }
   }
@@ -233,6 +245,7 @@ export class Game {
     this.input.dispose()
     this.view.dispose()
     this.overlay.dispose()
+    this.sound.dispose()
     this.stage.remove()
   }
 }

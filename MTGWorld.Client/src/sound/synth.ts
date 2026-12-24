@@ -1,0 +1,79 @@
+// Every sound in the game is made here, out of plain waves and hiss; there are no recordings. All of it can be written
+// to any audio context, so that it can also be rendered without being heard.
+
+export interface Tone { type?: OscillatorType; from: number; to?: number; long: number; vol: number; attack?: number; at?: number; /** Wavers so many times a second, by so much of the pitch. */ waver?: [number, number] }
+export interface Hiss { from: number; to?: number; q?: number; type?: BiquadFilterType; long: number; vol: number; attack?: number; at?: number }
+
+export class Synth {
+  readonly ctx: BaseAudioContext
+  readonly out: AudioNode
+  private readonly noise: AudioBuffer
+
+  constructor(ctx: BaseAudioContext, out: AudioNode, noise = hissing(ctx)) {
+    this.ctx = ctx
+    this.out = out
+    this.noise = noise
+  }
+
+  /** The same voices, heard from somewhere else and softer. */
+  at(out: AudioNode): Synth { return new Synth(this.ctx, out, this.noise) }
+
+  private env(t: number, vol: number, attack: number, long: number): GainNode {
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(vol, t + attack)
+    g.gain.exponentialRampToValueAtTime(0.0008, t + Math.max(attack + 0.01, long))
+    g.connect(this.out)
+    return g
+  }
+
+  tone({ type = 'sine', from, to = from, long, vol, attack = 0.004, at = 0, waver }: Tone, t0 = this.ctx.currentTime) {
+    const t = t0 + at, o = this.ctx.createOscillator()
+    o.type = type
+    o.frequency.setValueAtTime(from, t)
+    if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + long)
+    if (waver) {
+      const l = this.ctx.createOscillator(), d = this.ctx.createGain()
+      l.frequency.value = waver[0]
+      d.gain.value = from * waver[1]
+      l.connect(d).connect(o.frequency)
+      l.start(t); l.stop(t + long)
+    }
+    o.connect(this.env(t, vol, attack, long))
+    o.start(t); o.stop(t + long + 0.02)
+  }
+
+  hiss({ from, to = from, q = 1, type = 'bandpass', long, vol, attack = 0.004, at = 0 }: Hiss, t0 = this.ctx.currentTime) {
+    const t = t0 + at, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter()
+    s.buffer = this.noise
+    s.loop = true
+    f.type = type
+    f.Q.value = q
+    f.frequency.setValueAtTime(from, t)
+    if (to !== from) f.frequency.exponentialRampToValueAtTime(to, t + long)
+    s.connect(f).connect(this.env(t, vol, attack, long))
+    s.start(t, Math.random()); s.stop(t + long + 0.02)
+  }
+
+  /** A little bell: a clear note with a bright one over it that is gone at once. */
+  bell(f: number, long: number, vol: number, at = 0, t0 = this.ctx.currentTime) {
+    this.tone({ from: f, long, vol, at }, t0)
+    this.tone({ from: f * 4, long: long * 0.3, vol: vol * 0.22, at }, t0)
+    this.tone({ from: f * 6.8, long: 0.06, vol: vol * 0.12, at }, t0)
+  }
+}
+
+function hissing(ctx: BaseAudioContext): AudioBuffer {
+  const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  return b
+}
+
+/** The sound of a room, made of hiss that dies away. */
+export function room(ctx: BaseAudioContext, long: number): ConvolverNode {
+  const n = Math.floor(ctx.sampleRate * long), b = ctx.createBuffer(2, n, ctx.sampleRate)
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3 }
+  const v = ctx.createConvolver()
+  v.buffer = b
+  return v
+}

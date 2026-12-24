@@ -9,7 +9,7 @@ import { shining } from './three.ts'
 
 // The room as it is drawn: its furniture, and what moves in it, which is the fire, the cat and the lid of the chest.
 
-const pixelated = (p: Pixels) => {
+export const pixelated = (p: Pixels) => {
   const t = new THREE.CanvasTexture(p.canvas())
   t.magFilter = t.minFilter = THREE.NearestFilter
   t.generateMipmaps = false
@@ -106,7 +106,7 @@ export class Interior {
 }
 
 /** A sheet of light that is bright along one edge and gone at the other. */
-function shaft(near: [number[], number[]], far: [number[], number[]], color: string): THREE.BufferGeometry {
+export function shaft(near: [number[], number[]], far: [number[], number[]], color: string): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(), c = new THREE.Color(color)
   g.setAttribute('position', new THREE.Float32BufferAttribute([...near[0], ...near[1], ...far[1], ...far[0]], 3))
   g.setAttribute('color', new THREE.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, 0, 0, 0, 0, 0, 0], 3))
@@ -114,7 +114,7 @@ function shaft(near: [number[], number[]], far: [number[], number[]], color: str
   return g
 }
 
-function flame(n: number): Pixels {
+export function flame(n: number): Pixels {
   const p = new Pixels(14, 18), lean = [-1, 1, 0][n]
   const tongue = (w: number, h: number, c: string) => p.poly([[7 - w, 18], [7 - w * 0.9, 18 - h * 0.4], [7 + lean, 18 - h], [7 + w * 0.8, 18 - h * 0.5], [7 + w, 18]], hex(c))
   tongue(6, 17, '#e8541f'); tongue(4.6, 12 + n, '#ff9a2e'); tongue(3, 8, '#ffd95a'); tongue(1.6, 4, '#fff6cf')
@@ -122,7 +122,7 @@ function flame(n: number): Pixels {
 }
 
 /** The card in the chest. */
-function prize(): Pixels {
+export function prize(): Pixels {
   const p = new Pixels(15, 21)
   p.rect(0, 0, 15, 21, hex('#2a1c30')); p.rect(1, 1, 13, 19, hex('#f0c040')); p.rect(2, 2, 11, 17, hex('#fff0c0'))
   p.rect(3, 4, 9, 7, (_, y) => lit(hex('#5a8fd0'), 1.3 - (y - 4) * 0.07)); p.ellipse(7.5, 7, 2.2, 2.2, hex('#fff6cf')); p.poly([[3, 11], [6, 7.5], [8, 10], [10, 8], [12, 11]], hex('#4f8a4a'))

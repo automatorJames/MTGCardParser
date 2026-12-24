@@ -8,7 +8,7 @@ import { type Actor, type Happening, type Interest, isActor, type Sim, SURFACE }
 
 interface Bit { x: number; y: number; up: number; vx: number; vy: number; vup: number; age: number; life: number; size: number; color: RGB }
 
-const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), LOOT_COLOR = ['', '#ffffff', '#bfe3ff', '#ffe066', '#ff9a4d'], STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff'), STEAM: RGB = [244, 244, 250]
+const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), LOOT_COLOR = ['', '#ffffff', '#bfe3ff', '#ffe066', '#ff9a4d'], STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff'), SOOT = hex('#3a323e'), CLAY = hex('#c8744a'), STEAM: RGB = [244, 244, 250]
 /** What an angry mob mutters. */
 const STRAINS = ['Nngh!', 'Hup!', 'Tight fit!', 'Squeeze!'], TAUNTS = ['Phew!', 'Hee hee!', 'Too slow!', 'Made it!'], GRUMBLES = ['Grr!', 'Hmph!', 'No fair!', 'Hey!', 'Come here!', 'Bah!']
 
@@ -36,11 +36,11 @@ export class Overlay {
     host.appendChild(this.canvas)
   }
 
-  private burst(x: number, y: number, n: number, color: RGB, speed: number, lift: number, size = 5) {
+  private burst(x: number, y: number, n: number, color: RGB, speed: number, lift: number, size = 5, up = 0.15) {
     if (!this.particles) return
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, s = speed * (0.4 + Math.random() * 0.6)
-      this.bits.push({ x, y, up: 0.15, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vup: lift * (0.4 + Math.random() * 0.8), age: 0, life: 0.35 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color })
+      this.bits.push({ x, y, up, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vup: lift * (0.4 + Math.random() * 0.8), age: 0, life: 0.35 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color })
     }
   }
 
@@ -74,6 +74,21 @@ export class Overlay {
           this.burst(h.x, h.y, 14, [255, 255, 255], 0.9, 7, 5)
           break
         case 'purr': for (const [u, v] of [[-0.25, 0], [0.2, 0.1], [0, 0.3]]) this.cries.push({ text: '\u2665', x: h.x + u, y: h.y, age: -v, up: 0.35, size: 22, color: '#ff8fa8' }); break
+        case 'surge': this.burst(h.x, h.y, 5, DUST, 1.6, 1, 6); break
+        case 'kindle': this.burst(h.x, h.y + 0.25, 7, SPARK, 0.8, 2.6, 4, 1.2); break
+        case 'lit': this.burst(h.x, h.y, 34, SPARK, 2.2, 5, 6, 0.9); break
+        case 'smash': this.burst(h.x, h.y, 16, CLAY, 2.8, 3, 7); this.burst(h.x, h.y, 5, hex('#f0c040'), 1.6, 4, 5); break
+        case 'jingle': this.burst(h.x, h.y, 2, hex('#ffe58a'), 1, 1.6, 4); break
+        // Her snores rise from her nose, and the last of them is a small one.
+        case 'snore': this.cries.push({ text: 'Z', x: h.x - 2.1, y: h.y + 1.6, age: 0, up: 1.2, size: 30, color: '#d6e4ff' }); break
+        case 'whistle': this.cries.push({ text: 'z\u2026', x: h.x - 2.1, y: h.y + 1.6, age: 0, up: 1.2, size: 20, color: '#d6e4ff' }); break
+        case 'ah': this.cries.push({ text: ['Ah\u2026', 'Aah\u2026', 'AAAH\u2026'][Math.max(0, (sim.area.den?.dragon.voiced ?? 1) - 1)], x: h.x - 2, y: h.y + 1.6, age: 0, up: 1.5, size: 24 + (sim.area.den?.dragon.voiced ?? 1) * 5, color: '#ffb48a' }); break
+        case 'sneeze':
+          this.cries.length = 0
+          this.cries.push({ text: 'CHOO!', x: h.x - 2, y: h.y + 1.6, age: -0.05, up: 1.6, size: 54, color: '#ff8a5c' })
+          this.burst(h.x - 2, h.y + 2.4, 60, SOOT, 7, 3, 12, 0.6); this.burst(h.x - 2, h.y + 2.4, 24, SPARK, 8, 3, 6, 0.6)
+          break
+        case 'tame': for (const [u, v] of [[-2.5, 0], [-1.7, 0.15], [-2.1, 0.3]]) this.cries.push({ text: '\u2665', x: h.x + u, y: h.y + 1.6, age: -v, up: 1.4, size: 24, color: '#ff8fa8' }); break
         case 'wriggle': this.burst(h.x, h.y, 5, MOODS[h.region].leaf, 2, 3.4, 5); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
@@ -95,6 +110,8 @@ export class Overlay {
       } else if (this.particles && me.stride > this.last) this.bits.push({ x: me.x - Math.cos(me.facing) * 0.15, y: me.y - Math.sin(me.facing) * 0.15, up: 0.05, vx: 0, vy: 0, vup: 0.4, age: 0, life: 0.45, size: 5, color: DUST })
       this.last = me.stride
     }
+    // Soot comes off them as they go.
+    if (this.particles && sim.soot > 0 && Math.random() < dt * 14) this.burst(me.x, me.y, 1, SOOT, 0.4, 0.3, 5, 0.5 + Math.random() * 0.9)
     this.bits = this.bits.filter(p => (p.age += dt) < p.life)
     for (const p of this.bits) {
       p.x += p.vx * dt
@@ -129,7 +146,7 @@ export class Overlay {
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
       if (s === hover || s === of || s.kind === 'thing') continue
-      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? (sim.area.kind === 'room' ? 2.6 : 6) : 11
+      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? (sim.area.kind === 'room' || sim.area.kind === 'dungeon' ? 2.6 : 6) : 11
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))
       if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
@@ -149,8 +166,11 @@ export class Overlay {
       if (!at) continue
       if (a.stun > 0) this.stars(at.x, at.y, a.size)
       else if (a.mood === 'notice') this.text('!', at.x, at.y - 9 - Math.sin(Math.max(0, a.timer) * 7) * 8, 28, 1, '#ff5a3c')
-      // Two marks mean it is faster than the player.
-      else if (a.mood === 'chase') this.text(t.pace > 1 ? '!!' : '!', at.x, at.y - 9, 24, 1, '#ff5a3c')
+      // Two marks mean it is gaining on the player just now, and drops of sweat that it is out of breath.
+      else if (a.mood === 'chase') {
+        this.text(t.pace * a.gaitPace > 1.02 ? '!!' : '!', at.x, at.y - 9, a.gait === 'surge' ? 30 : 24, 1, '#ff5a3c')
+        if (a.gait === 'flag') { g.globalAlpha = 1; this.sweat(at.x, at.y, view.project(a.x, a.y, a.z)) }
+      }
       else if (a.mood === 'fume') this.fury(a, at.x, at.y, dt)
       if (t.behavior === 'flee') {
         if (a.mood === 'bolt' && Math.random() < dt * 40) this.burst(a.x, a.y, 1, DUST, 0.8, 1.2, 7)
@@ -189,7 +209,7 @@ export class Overlay {
   /** What someone says, or what is to be seen in a thing, in a bubble over it that stays on the screen. */
   private bubble(of: Interest, words: string, view: Diorama) {
     // Clear of what rises out of the chest, and of a purring cat's hearts.
-    const at = view.project(of.x, of.y, topOf(of) + (!isActor(of) && (of.piece === 'chest' || of.piece === 'cat') ? 0.6 : 0))
+    const at = view.project(of.x, of.y, topOf(of) + (!isActor(of) && (of.piece === 'chest' || of.piece === 'cat' || of.piece === 'dragon') ? 0.6 : 0))
     if (!at) return
     const { g } = this, font = '16px Georgia, serif', head = 'bold 14px Georgia, serif', high = 21
     g.font = font

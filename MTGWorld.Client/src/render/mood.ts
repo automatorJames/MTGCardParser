@@ -7,6 +7,11 @@ export const INDOORS: ReturnType<MoodBlend['update']> = {
   light: [255, 214, 160], sky: [214, 176, 158], bright: 0.62, fog: [30, 21, 36], haze: 0, mote: [255, 226, 160], moteFall: 0.05, motes: 0.3,
 }
 
+/** Far from any window, with only a breath of the land above. */
+export const underground = (region: number): ReturnType<MoodBlend['update']> => ({
+  light: mix([132, 146, 214], MOODS[region].light, 0.25), sky: mix([96, 92, 150], MOODS[region].sky, 0.3), bright: 0.36, fog: [12, 8, 18], haze: 0.15, mote: mix([255, 214, 150], MOODS[region].mote, 0.5), moteFall: -0.06, motes: 0.35,
+})
+
 /** The mood of the land around the player, which drifts from one to the next as they walk. */
 export class MoodBlend {
   private readonly weight = [0, 0, 0, 0, 0]

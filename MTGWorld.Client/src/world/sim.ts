@@ -1,8 +1,9 @@
 import { type Area, Black, groundAt, GROWTH, Ground, Hurdle, REGIONS, type Site, SOLID, tileAt, WATER, wetAt } from './area.ts'
-import { type Behavior, LOOT, rollMob, runningPace, type Traits } from './mobs.ts'
+import { breathe, type Den, makeDungeon, TIPTOE } from './dungeon.ts'
+import { type Behavior, type Gait, GAITS, LOOT, nextGait, rollMob, runningPace, type Traits } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import { townsfolk } from './people.ts'
-import { findPath, type Point } from './path.ts'
+import { findPath, findTiles, type Point } from './path.ts'
 import { rng } from './rng.ts'
 import { makeRoom } from './room.ts'
 import { makeTown } from './town.ts'
@@ -21,6 +22,8 @@ const PATIENCE = 1.2
 /** How long nothing can touch the player after a meeting, and how far everyone keeps from one who hasn't stirred since. */
 export const SHIELD = 2.5
 const BERTH = 3
+/** How far from home a mob will follow someone. */
+const LEASH = 34
 
 export interface Actor {
   id: number
@@ -50,6 +53,14 @@ export interface Actor {
   stun: number
   numb: number
   running: number
+  /** How it is running at this moment of a chase, what that makes of its pace, and how long it will go on so. */
+  gait: Gait
+  gaitPace: number
+  gaitGoal: number
+  gaitLeft: number
+  /** The way round what lies between it and the player, if anything does, and seconds until it looks again. */
+  route: Point[]
+  replan: number
   /** How far it has lately gone along a road. */
   road: number
   /** Seconds of being chased that a courier has left in it before it bolts. */
@@ -67,6 +78,8 @@ export interface Actor {
   best: number
   vain: number
   antic: Antic
+  /** The one before that. */
+  anticWas: Antic
   /** Settles the looks of one of the townsfolk; what they have to say, and how much of it they have said. */
   variant: number
   lines: string[]
@@ -87,7 +100,7 @@ export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' 
 const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'purr'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
@@ -170,6 +183,13 @@ export class Sim {
   private street: { area: Area; actors: Actor[]; door: Site } | null = null
   private readonly rooms = new Map<string, Area>()
   private readonly opened = new Set<Area>()
+  /** The dungeon the player is down, by its door, and those they have been down, as they left them. */
+  private delve: Site | null = null
+  private readonly dungeons = new Map<Site, { area: Area; actors: Actor[] }>()
+  /** A flight through the air that isn't the player's idea, and seconds left of being black with soot after it. */
+  private blown: { x: number; y: number; t: number } | null = null
+  soot = 0
+  private jingled = 0
   private readonly seen = new Map<Site, number>()
   /** The way the player was going as they jumped off a path, until they land. */
   private coast: { x: number; y: number } | null = null
@@ -213,8 +233,8 @@ export class Sim {
   private actor(look: Look, region: number, name: string, traits: Traits | null, x: number, y: number): Actor {
     return {
       id: this.nextId++, look, region, name, traits, size: traits?.size ?? 1, x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0,
-      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, running: 0, road: 0, nerve: 16 + this.random() * 12, side: 1,
-      hx: x, hy: y, tx: x, ty: y, safeX: x, safeY: y, best: Infinity, vain: 0, antic: 'glare', variant: 0, lines: [], said: 0, waits: 0,
+      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, running: 0, gait: 'press', gaitPace: 1, gaitGoal: 1, gaitLeft: 0, route: [], replan: 0, road: 0, nerve: 16 + this.random() * 12, side: 1,
+      hx: x, hy: y, tx: x, ty: y, safeX: x, safeY: y, best: Infinity, vain: 0, antic: 'glare', anticWas: 'glare', variant: 0, lines: [], said: 0, waits: 0,
     }
   }
 
@@ -281,10 +301,10 @@ export class Sim {
   }
 
   /** Whether the player is among friends, where no blade is drawn. */
-  get calm(): boolean { return this.area.kind !== 'world' }
+  get calm(): boolean { return this.area.kind === 'town' || this.area.kind === 'room' }
 
   get placeName(): string {
-    return this.calm ? this.area.name : `${REGIONS[this.regionHere]} lands`
+    return this.area.kind !== 'world' ? this.area.name : `${REGIONS[this.regionHere]} lands`
   }
 
   /** Sends the player walking to a point; to a place's entrance, and in, if the point is on that place. */
@@ -341,7 +361,7 @@ export class Sim {
 
   private leap(): boolean {
     const p = this.player
-    if (this.encounter || p.mood === 'fallen' || !this.grounded(p)) return false
+    if (this.encounter || this.blown || p.mood === 'fallen' || !this.grounded(p)) return false
     this.stir()
     this.soaked = this.wading
     p.vz = LEAP
@@ -360,7 +380,7 @@ export class Sim {
     const p = this.player
     // No blades are drawn in town.
     if (this.calm) { this.reachOut(toward); return }
-    if (this.encounter || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
+    if (this.encounter || this.blown || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
     this.stir()
     this.sinceSwing = 0
     this.struck.clear()
@@ -382,6 +402,7 @@ export class Sim {
   private sweep() {
     const frame = slashFrame(this.sinceSwing), to = sweptTo(frame), p = this.player
     if (!frame) return
+    if (this.area.den) this.strikeThings(this.area.den, to)
     for (const a of this.actors) {
       if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || this.struck.has(a.id) || !this.slashed(a, to)) continue
       this.struck.add(a.id)
@@ -395,6 +416,33 @@ export class Sim {
       a.numb = a.stun + 1.6
       this.freeze = 0.05
       this.happen('hit', a)
+    }
+  }
+
+  /** Fires that a spark will light, and pots, which were asking for it. */
+  private strikeThings(den: Den, to: number) {
+    const p = this.player
+    const touched = (x: number, y: number) => {
+      const off = turnTo(this.swungAt, Math.atan2(y - p.y, x - p.x))
+      return Math.hypot(x - p.x, y - p.y) < SLASH.reach + 0.3 && off > -SLASH.half - 0.25 && off < to + 0.25
+    }
+    for (const f of den.fires) {
+      if (f.lit || !touched(f.site.x, f.site.y)) continue
+      f.lit = true
+      f.site.name = 'Brazier'
+      this.happenAt('lit', f.site)
+      if (den.open || den.fires.some(o => !o.lit)) continue
+      den.open = true
+      for (const k of den.gate) this.area.blocked[k] = 0
+      const k = den.gate[1]
+      this.happenAt('gate', { x: (k % this.area.w) + 0.5, y: Math.floor(k / this.area.w) + 0.5, region: f.site.region })
+      this.notice = 'Somewhere to the north, a gate goes down.'
+    }
+    for (const q of den.pots) {
+      if (!q.whole || !touched(q.x, q.y)) continue
+      q.whole = false
+      this.area.blocked[q.k] = 0
+      this.happenAt('smash', { x: q.x, y: q.y, region: this.regionHere })
     }
   }
 
@@ -454,14 +502,22 @@ export class Sim {
     if (isActor(to)) {
       to.waits = 0
       this.say(to, to.lines[to.said++ % to.lines.length])
-    } else if (to.piece === 'chest') this.useChest(to)
+    } else this.use(to)
+  }
+
+  /** Does with a thing or a door what one does with it. */
+  private use(to: Site) {
+    const den = this.area.den
+    if (to.kind === 'exit') this.leave()
+    else if (to.kind === 'door') this.enterHouse(to)
+    else if (to.piece === 'chest') this.useChest(to)
+    else if (den?.fires.some(f => f.site === to && !f.lit)) this.swing(Math.atan2(to.y - this.player.y, to.x - this.player.x))
     else if (to.lines) {
-      if (to.piece === 'cat') this.happenAt('purr', to)
+      if (to.piece === 'cat' || (to.piece === 'dragon' && den?.dragon.tame)) this.happenAt('purr', to)
       const n = this.seen.get(to) ?? 0
       this.seen.set(to, n + 1)
       this.say(to, to.lines[n % to.lines.length])
-    } else if (to.kind === 'exit') this.leave()
-    else this.enterHouse(to)
+    }
   }
 
   /** Whether the chest in the room the player is in stands open. It stays as it was left. */
@@ -471,15 +527,23 @@ export class Sim {
     const open = !this.chestOpen
     if (open) this.opened.add(this.area)
     else this.opened.delete(this.area)
-    if (open) this.happenAt('chest', chest)
+    this.happenAt(open ? 'chest' : 'shut', chest)
     this.say(chest, chest.lines![open ? 0 : 1])
+    const d = this.area.den?.dragon
+    if (!open || !d || d.tame) return
+    d.tame = true
+    d.tickle = d.voiced = 0
+    d.speak = 3.2
+    Object.assign(d.site, { name: 'Dragon', verb: 'Pet', lines: ['She leans into it. The floor hums.', 'Her scales are as warm as a stove.', 'One wing lifts, to let you at the good spot.'] })
   }
 
   private say(of: Interest, text: string) { this.speech = { of, text, left: 1.8 + text.length * 0.055 } }
 
-  /** Goes out of the house or the town the player is in, from wherever in it they are. */
+  /** Goes out of the house, the town or the dungeon the player is in, from wherever in it they are. */
   leave() {
-    if (this.area.kind === 'room') this.leaveHouse()
+    if (this.encounter) return
+    if (this.area.kind === 'dungeon') this.leaveDungeon()
+    else if (this.area.kind === 'room') this.leaveHouse()
     else if (this.area.kind === 'town') this.leaveTown()
   }
 
@@ -500,14 +564,73 @@ export class Sim {
     this.actors = actors
   }
 
+  private enterDungeon(site: Site) {
+    let down = this.dungeons.get(site)
+    if (!down) {
+      const area = makeDungeon(site)
+      down = { area, actors: [] }
+      this.dungeons.set(site, down)
+      for (const [x, y] of area.den.posts) {
+        const t = rollMob('roam', site.region, 2, this.random)
+        down.actors.push(this.actor(t.look, site.region, t.name, t, x, y))
+      }
+    }
+    this.delve = site
+    this.move(down.area)
+    this.actors = down.actors
+    this.grace = 2
+  }
+
+  private leaveDungeon() {
+    const site = this.delve!
+    this.delve = null
+    this.move(this.world, site.ex, site.ey + 0.8)
+    this.actors = this.mobs
+    this.grace = 2
+  }
+
+  /** Lights the torches as the player comes by, and sees to the dragon and what she makes of them. */
+  private stepDen(den: Den, dt: number) {
+    const p = this.player, d = den.dragon, here = p.y < den.threshold && !this.blown
+    for (const t of den.torches) if (!t.lit && Math.hypot(t.x - p.x, t.y - p.y) < 6.5) { t.lit = true; this.happenAt('kindle', { x: t.x, y: t.y, region: this.regionHere }) }
+    if (den.coins.has(tileAt(this.area, p.x, p.y)) && this.grounded(p) && Math.abs(p.stride - this.jingled) > 0.6) { this.jingled = p.stride; this.happenAt('jingle', { x: p.x, y: p.y, region: this.regionHere }) }
+    const v = Math.hypot(p.vx, p.vy), noise = !here ? 0 : v > TIPTOE || !this.grounded(p) ? Math.max(0.5, v / WALK) : this.sinceSwing < SLASH.time ? 0.8 : 0
+    const heard = breathe(d, dt, noise, this.random)
+    if (heard) this.happenAt(heard, d.site)
+    if (heard === 'sneeze') {
+      this.stop()
+      this.blown = { x: p.x, y: p.y, t: 0 }
+      this.soot = 9
+    }
+    if (d.speak > 0 && (d.speak -= dt) <= 0) { this.say(d.site, 'Mm? Oh. Take it, dear. I have two.'); this.happenAt('tame', d.site) }
+  }
+
+  /** Tumbles through the air to the mat at the door of her chamber. */
+  private fly(dt: number) {
+    const p = this.player, b = this.blown!, { x, y } = this.area.den!.mat
+    b.t = Math.min(1, b.t + dt / 0.85)
+    p.x = p.safeX = b.x + (x - b.x) * b.t
+    p.y = p.safeY = b.y + (y - b.y) * b.t
+    p.z = Math.sin(b.t * Math.PI) * 2.4
+    p.vx = p.vy = p.vz = p.kx = p.ky = 0
+    p.facing = -Math.PI / 2
+    if (b.t < 1) return
+    p.z = 0
+    this.blown = null
+    this.happen('land', p)
+  }
+  get tumbling(): number { return this.blown ? Math.max(0.001, this.blown.t) : 0 }
+
   /** Challenges the guard, or enters the site, that the player stands before. */
   enter() {
     if (this.calm) { this.reachOut(); return }
     const s = this.near
     if (this.guard) { this.meet(this.guard, 'challenge'); return }
     if (!s) return
-    if (s.kind === 'town') { this.enterTown(s); return }
-    this.notice = s.kind === 'dungeon' ? `${s.name} is sealed for now.` : `${s.name}: closed for now.`
+    if (this.area.kind === 'dungeon') this.use(s)
+    else if (s.kind === 'town') this.enterTown(s)
+    else if (s.kind === 'dungeon') this.enterDungeon(s)
+    else this.notice = `${s.name}: closed for now.`
   }
 
   private meet(foe: Actor, how: Encounter['how']) {
@@ -547,6 +670,7 @@ export class Sim {
     p.x = p.safeX = x
     p.y = p.safeY = y
     p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
+    this.blown = null
     p.facing = facing
     this.near = this.guard = this.target = this.speech = this.coast = null
     this.stop()
@@ -573,7 +697,7 @@ export class Sim {
   }
 
   /** As much, but of a thing and not of anyone. */
-  private happenAt(kind: Happening['kind'], s: Site) { this.happenings.push({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force: 0 }) }
+  private happenAt(kind: Happening['kind'], s: { x: number; y: number; region: number }) { this.happenings.push({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force: 0 }) }
 
   step(dt: number, steer: Steer) {
     if (this.encounter) {
@@ -587,6 +711,7 @@ export class Sim {
     if (Math.hypot(steer.x, steer.y) > 0.05 || this.path.length) this.stir()
     this.sinceSwing += dt
     this.sinceReach += dt
+    this.soot = Math.max(0, this.soot - dt)
     // While a blow lasts, pointing elsewhere turns the blow and not the walk, which goes on as it was.
     const striking = this.sinceSwing < SLASH.time, reaching = this.sinceReach < REACH_TIME, busy = striking || reaching
     if (!busy || steer.released) this.course = steer
@@ -599,7 +724,8 @@ export class Sim {
       this.player.facing = this.swungAt
     } else if (reaching) this.player.facing = this.reachedTo
     this.sweep()
-    if (this.speech && ((this.speech.left -= dt) <= 0 || Math.hypot(this.speech.of.x - this.player.x, this.speech.of.y - this.player.y) > 4.5)) this.speech = null
+    if (this.area.den) this.stepDen(this.area.den, dt)
+    if (this.speech && ((this.speech.left -= dt) <= 0 || Math.hypot(this.speech.of.x - this.player.x, this.speech.of.y - this.player.y) > ((!isActor(this.speech.of) && this.speech.of.reach) || 0) + 4.5)) this.speech = null
     for (const a of [...this.actors]) {
       this.stepActor(a, dt)
       if (this.encounter) return
@@ -615,7 +741,7 @@ export class Sim {
 
   private footing(a: Actor): number {
     if (this.over(a) && this.grounded(a)) return WADE
-    const plain = this.area.region[tileAt(this.area, a.x, a.y)] === Black ? 0.85 : 1
+    const plain = this.area.kind !== 'dungeon' && this.area.region[tileAt(this.area, a.x, a.y)] === Black ? 0.85 : 1
     return this.onRoad(a) ? plain + (ROAD.pace - plain) * Math.max(0, Math.min(1, (a.road - ROAD.after) / ROAD.over)) : plain
   }
 
@@ -637,6 +763,7 @@ export class Sim {
 
   private stepPlayer(dt: number, steer: Steer) {
     const p = this.player
+    if (this.blown) { this.fly(dt); return }
     if (p.mood === 'fallen') { this.climbOut(p, dt); return }
     let { x, y } = steer
     const push = Math.hypot(x, y)
@@ -725,17 +852,23 @@ export class Sim {
         // A short pause of surprise gives the player a moment to see it coming.
         a.facing = Math.atan2(p.y - a.y, p.x - a.x)
         this.drive(a, 0, 0, dt, 10)
-        if (a.timer < 0) { a.mood = t.behavior === 'flee' ? 'flee' : 'chase'; a.timer = 1.2 + this.random() * 1.2 }
+        if (a.timer < 0) { a.mood = t.behavior === 'flee' ? 'flee' : 'chase'; a.timer = 1.2 + this.random() * 1.2; a.gait = 'press'; a.gaitPace = a.gaitGoal = 1; a.gaitLeft = 0.5 }
         return
       case 'chase': {
-        const lost = t.behavior === 'ambush' ? 14 : 9
-        if (toPlayer > lost || Math.hypot(a.hx - a.x, a.hy - a.y) > lost + 8) { a.mood = 'home'; a.timer = 5; return }
+        // A roamer goes a long way from home before it thinks better of it.
+        const lost = t.behavior === 'ambush' ? 14 : 10
+        // Nor does it while it is hard on their heels.
+        if (toPlayer > lost || (toPlayer > (t.behavior === 'ambush' ? 0 : 3.5) && Math.hypot(a.hx - a.x, a.hy - a.y) > (t.behavior === 'ambush' ? 22 : LEASH))) { a.mood = 'home'; a.timer = 5; return }
         if (this.touch(a, toPlayer)) return
         // Coming no nearer to someone who isn't even moving, it gives up trying, though not gladly.
         if (this.astir || toPlayer < a.best - 0.15) { a.best = toPlayer; a.vain = 0 }
         else if ((a.vain += dt) > PATIENCE && this.grounded(a)) { a.mood = 'fume'; a.antic = 'glare'; a.timer = ANTICS.glare; this.happen('fume', a); return }
         if (t.behavior === 'ambush' && !this.grounded(a)) this.spring(a, dt)
-        else this.run(a, p.x - a.x, p.y - a.y, dt)
+        else {
+          if (t.behavior === 'roam') this.vary(a, toPlayer, dt)
+          const [x, y] = this.pursue(a, dt)
+          this.run(a, x, y, dt)
+        }
         return
       }
       case 'fume':
@@ -803,9 +936,55 @@ export class Sim {
     if (wary && toPlayer < t.sight && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush') {
       a.mood = 'notice'
       a.timer = t.behavior === 'flee' ? 0.25 : 0.45
+      this.happen('notice', a)
       return
     }
     this.stroll(a, dt, 1.6)
+  }
+
+  /** Which way to go after the player: straight at them, or round whatever is between. */
+  private pursue(a: Actor, dt: number): [number, number] {
+    const p = this.player, { w } = this.area
+    if ((a.replan -= dt) < 0) {
+      a.replan = 0.4 + this.random() * 0.15
+      a.route = []
+      if (!this.wayClear(a, p.x, p.y)) {
+        a.route = findTiles(this.area, tileAt(this.area, a.x, a.y), tileAt(this.area, p.x, p.y), {
+          enter: (k, from) => (this.shut(a, k) || (this.barred(a, k) && !a.traits!.jumps) ? Infinity : this.area.hurdle[k] ? 2 : groundAt(this.area, k % w, (k / w) | 0) > groundAt(this.area, from % w, (from / w) | 0) ? 1.4 : 1),
+          diagonal: true, least: 1, limit: 1500,
+        }).slice(1).map(k => ({ x: (k % w) + 0.5, y: ((k / w) | 0) + 0.5 }))
+        // As far along it as can be gone to straight.
+        let n = Math.min(a.route.length, 8) - 1
+        while (n > 0 && !this.wayClear(a, a.route[n].x, a.route[n].y)) n--
+        if (n > 0) a.route.splice(0, n)
+      }
+    }
+    while (a.route.length && Math.hypot(a.route[0].x - a.x, a.route[0].y - a.y) < 0.35) a.route.shift()
+    const to = a.route[0] ?? p
+    return [to.x - a.x, to.y - a.y]
+  }
+
+  /** Whether a mob could go straight to a point, its shoulders included. */
+  private wayClear(a: Actor, x: number, y: number): boolean {
+    const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy) || 1, r = 0.3
+    for (let s = 0.4; s < d; s += 0.4) for (const u of [-r, r]) {
+      const k = tileAt(this.area, a.x + (dx / d) * s - (dy / d) * u, a.y + (dy / d) * s + (dx / d) * u)
+      if (this.shut(a, k) || (this.barred(a, k) && !a.traits!.jumps)) return false
+    }
+    return true
+  }
+
+  /** Changes how it runs as the chase goes on. */
+  private vary(a: Actor, gap: number, dt: number) {
+    if ((a.gaitLeft -= dt) < 0) {
+      const was = a.gait
+      a.gait = nextGait(was, gap, this.random)
+      const { pace, time } = GAITS[a.gait]
+      a.gaitGoal = pace[0] + this.random() * (pace[1] - pace[0])
+      a.gaitLeft = time[0] + this.random() * (time[1] - time[0])
+      if (a.gait === 'surge') this.happen('surge', a)
+    }
+    a.gaitPace += (a.gaitGoal - a.gaitPace) * (1 - Math.exp(-7 * dt))
   }
 
   /** Whether the player is moving at all. */
@@ -815,7 +994,8 @@ export class Sim {
   private fume(a: Actor, dt: number) {
     const p = this.player
     if (a.timer < 0 && this.grounded(a)) {
-      const next = (Object.keys(ANTICS) as Antic[]).filter(k => k !== a.antic)
+      const next = (Object.keys(ANTICS) as Antic[]).filter(k => k !== a.antic && k !== a.anticWas)
+      a.anticWas = a.antic
       a.antic = next[Math.floor(this.random() * next.length)]
       a.timer = ANTICS[a.antic]
       if (a.antic === 'turn') this.happen('fume', a)
@@ -883,7 +1063,7 @@ export class Sim {
     const t = a.traits!
     a.running += dt
     const pace = WALK * (a.mood === 'bolt' ? BOLT : 1) * runningPace(t, {
-      footing: this.footing(a), running: a.running, onHomeGround: this.area.region[tileAt(this.area, a.x, a.y)] === a.region,
+      gait: a.mood === 'chase' && t.behavior === 'roam' ? a.gaitPace : 1, footing: this.footing(a), running: a.running, onHomeGround: this.area.region[tileAt(this.area, a.x, a.y)] === a.region,
     })
     const want = Math.atan2(dy, dx)
     let go = want

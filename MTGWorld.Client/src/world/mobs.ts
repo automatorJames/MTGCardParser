@@ -62,24 +62,24 @@ function rollLoot(r: Rng): number {
 /** Who roams each land. White, blue, black, red, green. */
 const ROAMERS: Kind[][] = [
   [
-    { look: 'knight', name: 'Errant Knight', pace: [0.78, 1.0], life: [18, 32], poise: 0.4 },
-    { look: 'cleric', name: 'Sun Cleric', pace: [0.6, 0.85], life: [14, 26], poise: 0.1 },
+    { look: 'knight', name: 'Errant Knight', pace: [0.96, 1.12], life: [18, 32], poise: 0.4 },
+    { look: 'cleric', name: 'Sun Cleric', pace: [0.82, 1.02], life: [14, 26], poise: 0.1 },
   ],
   [
-    { look: 'merfolk', name: 'Merfolk Raider', pace: [0.82, 1.06], life: [14, 24], poise: 0.15 },
-    { look: 'wizard', name: 'Tide Mage', pace: [0.55, 0.8], life: [10, 22], poise: 0 },
+    { look: 'merfolk', name: 'Merfolk Raider', pace: [0.98, 1.16], life: [14, 24], poise: 0.15 },
+    { look: 'wizard', name: 'Tide Mage', pace: [0.78, 1.0], life: [10, 22], poise: 0 },
   ],
   [
-    { look: 'skeleton', name: 'Bone Duelist', pace: [0.8, 1.04], life: [10, 20], poise: 0 },
-    { look: 'zombie', name: 'Shambler', pace: [0.38, 0.58], life: [20, 40], poise: 0.35 },
+    { look: 'skeleton', name: 'Bone Duelist', pace: [0.96, 1.14], life: [10, 20], poise: 0 },
+    { look: 'zombie', name: 'Shambler', pace: [0.52, 0.74], life: [20, 40], poise: 0.35 },
   ],
   [
-    { look: 'goblin', name: 'Goblin Hothead', pace: [0.95, 1.14], life: [8, 16], poise: 0, jumps: true },
-    { look: 'brute', name: 'Crag Brute', pace: [0.48, 0.76], life: [26, 40], poise: 0.6 },
+    { look: 'goblin', name: 'Goblin Hothead', pace: [1.04, 1.18], life: [8, 16], poise: 0, jumps: true },
+    { look: 'brute', name: 'Crag Brute', pace: [0.66, 0.92], life: [26, 40], poise: 0.6 },
   ],
   [
-    { look: 'elf', name: 'Elvish Ranger', pace: [0.9, 1.1], life: [12, 22], poise: 0.1, jumps: true },
-    { look: 'wolf', name: 'Dire Wolf', pace: [1.02, 1.16], life: [10, 26], poise: 0.15, jumps: true },
+    { look: 'elf', name: 'Elvish Ranger', pace: [1.0, 1.16], life: [12, 22], poise: 0.1, jumps: true },
+    { look: 'wolf', name: 'Dire Wolf', pace: [1.07, 1.2], life: [10, 26], poise: 0.15, jumps: true },
   ],
 ]
 
@@ -110,7 +110,7 @@ const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 /** Makes one mob of a behaviour, at home in a land, about as hard as asked. */
 export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
-    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 6 + r() * 4, loot: 0, jumps: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
+    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
   switch (behavior) {
     case 'roam': {
       const k = pick(r, ROAMERS[region])
@@ -128,6 +128,27 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
   }
 }
 
+/**
+ * How a mob runs from one moment to the next in a pursuit. It presses on, then surges, then flags, over and over, so that
+ * no two chases go alike and none is over until it is over.
+ */
+export type Gait = 'press' | 'surge' | 'flag'
+export const GAITS: Record<Gait, { pace: [number, number]; time: [number, number] }> = {
+  press: { pace: [1, 1.14], time: [0.6, 1.3] },
+  surge: { pace: [1.35, 1.65], time: [0.7, 1.4] },
+  flag: { pace: [0.6, 0.82], time: [0.4, 0.8] },
+}
+
+/** What comes after a gait, with the player so far off. */
+export function nextGait(was: Gait, gap: number, r: Rng): Gait {
+  const t = r()
+  // Having got its breath back, it comes on with a will.
+  if (was === 'flag') return t < 0.75 ? 'surge' : 'press'
+  // It may snatch too soon and stumble, just as it has them.
+  if (was === 'surge') return t < (gap < 1.7 ? 0.3 : 0.4) ? 'flag' : 'press'
+  return t < (gap > 3 ? 0.7 : 0.55) ? 'surge' : t < 0.8 ? 'flag' : 'press'
+}
+
 /** What is so at the moment a mob takes a step. Add to this whatever a new rule needs to know. */
 export interface PaceContext {
   /** How the ground suits running: the player gets the same. */
@@ -136,6 +157,8 @@ export interface PaceContext {
   running: number
   /** Whether it stands on its own colour of land. */
   onHomeGround: boolean
+  /** How it is running just now in a pursuit; 1 is its own pace. */
+  gait: number
 }
 
 type PaceRule = (m: Traits, c: PaceContext) => number
@@ -143,7 +166,8 @@ type PaceRule = (m: Traits, c: PaceContext) => number
 /** Everything that bears on how fast a mob runs. Each rule is a factor, and they are multiplied together. */
 export const PACE_RULES: Record<string, PaceRule> = {
   footing: (_, c) => c.footing,
-  tired: (m, c) => (c.running > m.wind ? 0.7 : 1),
+  tired: (m, c) => (c.running > m.wind ? 0.8 : 1),
+  gait: (_, c) => c.gait,
   homeGround: (_, c) => (c.onHomeGround ? 1 : 0.94),
 }
 

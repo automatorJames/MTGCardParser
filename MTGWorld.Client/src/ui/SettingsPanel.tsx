@@ -1,6 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
+/** How it looks, and never how it sounds. */
+const looks = ({ music: _, sounds: __, ...rest }: Settings) => rest
+
 // The costliest first.
 const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
   ['shadows', 'Shadows'],
@@ -22,6 +25,11 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   return (
     <section className="settings" role="dialog" aria-label="Settings">
       <h2>Settings</h2>
+      {([['music', 'Music'], ['sounds', 'Sounds']] as const).map(([key, label]) => (
+        <label key={key} className="pick">{label}
+          <input type="range" min={0} max={100} step={5} value={Math.round(s[key] * 100)} onChange={e => settings.set({ [key]: Number(e.target.value) / 100 })} />
+        </label>
+      ))}
       <p>Turn things off if the game runs slowly or the fan spins up.</p>
       {EFFECTS.map(([key, label]) => (
         <label key={key}><input type="checkbox" checked={s[key]} onChange={e => settings.set({ [key]: e.target.checked })} />{label}</label>
@@ -37,8 +45,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </select>
       </label>
       <div className="row">
-        <button onClick={() => settings.set(FINEST)}>Best looking</button>
-        <button onClick={() => settings.set(LIGHTEST)}>Fastest</button>
+        <button onClick={() => settings.set(looks(FINEST))}>Best looking</button>
+        <button onClick={() => settings.set(looks(LIGHTEST))}>Fastest</button>
         <button className="done" autoFocus onClick={onClose}>Done</button>
       </div>
     </section>

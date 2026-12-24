@@ -32,12 +32,14 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 | Behavior | What it does |
 |---|---|
-| `roam` | Wanders, and gives chase. Some kinds are a little faster than the player, some far slower. |
+| `roam` | Wanders, and gives chase. Most kinds are a little faster than the player, a few far slower. |
 | `guard` | Never leaves its post before a keep, a dungeon or a ring of stones. It fights when challenged. |
 | `ambush` | Lies hidden beside a road, in a plant or stone that stirs a little when the player is near; then it springs, too fast to outrun. Attacking in the half second before it lands parries it, whichever way one aims, and kills it. A blow just before it shows itself leaves no time for another. |
 | `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. After 16 to 28 seconds of being chased it bolts, far too fast to follow, and is gone for good. Cornered, it forces its way through trees and rocks, where no one can follow (`squeeze` in `sim.ts`), wriggling and shaking them as it goes. |
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
+
+**A pursuit** is never even: a roamer presses on, surges, flags and surges again (`GAITS` and `nextGait` in `mobs.ts`), which shows in how it leans, in dust and in sweat; `!!` over it means it is gaining just now. It goes round what lies in the way (`pursue` in `sim.ts`) and doesn't turn for home while it is close behind. The speeds are set so that a player who only runs is caught more often than not, about six times in ten on real maps; a blow, water or a slow kind of mob is what saves them. A test holds it between 55 and 85 percent on open ground.
 
 **Roads** are quicker, but only for one who has followed one for a tile and a half; crossing it changes nothing (`ROAD` in `sim.ts`). It is the same for mobs.
 
@@ -65,6 +67,18 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 
 Every door in a town leads into the same cottage for now (`src/world/room.ts`: what stands in it, where, and what there is to say of it). It is drawn like a doll's house, open at the front: the models are in `src/art/cottage.ts`, and the fire, the cat, the lid of the chest and the daylight in `src/render/interior.ts`. The chest opens and closes, and stays as it was left; there is a card in it, which can't be taken until there is somewhere to keep one. Leaving puts the player back in the street as it was.
 
+## Dungeons
+
+Every dungeon has the same plan for now, drawn as text in `src/world/dungeon.ts` and built in the stone of its own land (`src/art/dungeon.ts`, `src/render/cavern.ts`). Its guard has to be beaten first. It is dark: the player has a lantern, and torches catch as they come by. Three cold braziers, two behind holes in the floor, are lit by striking them, and the third opens the gate. Pots break.
+
+Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: the cursor held close to the player), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done until the page is loaded again.
+
+## Sound
+
+Everything is made in code, with no recordings: `src/sound/synth.ts` has the voices, `effects.ts` what each thing sounds like, `sound.ts` what is heard when. The names of the effects are those of the simulation's happenings, so a new one of either needs only the other.
+
+Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays what in which order. There is one track. A track for each land is one more entry in `TRACKS` and a line in `trackFor`. Indoors the music is muffled, and at the dragon's door it all but stops, as her snoring is what one has to listen to.
+
 ## Decisions
 
 | Question | Decision |
@@ -83,9 +97,10 @@ Every door in a town leads into the same cottage for now (`src/world/room.ts`: w
 | Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`), after which the mob is dead as though beaten. Nothing takes its place yet |
 | Ambushes | Nothing on the screen says which button to press |
 | Directions | The player has eight; everyone else has four. The painter can do eight for all but wolves |
+| Zoom | The wheel works outdoors; houses and dungeons keep to one distance |
 | Audience, devices | The user and friends; desktop browsers |
 | Art so far | All made in code |
-| Scenery | A mix: trees, rocks and mountains are low-poly (`src/art/scenery.ts`), with rocks rounded off; wheat, reeds, flowers and the like are cutouts. A setting turns the solid ones back into cutouts, which are quicker to draw |
+| Scenery | A mix: trees, rocks and mountains are low-poly (`src/art/scenery.ts`), rocks with flat faces and worn edges, between the angular and the round ones that were tried; wheat, reeds, flowers and the like are cutouts. A setting turns the solid ones back into cutouts, which are quicker to draw |
 
 ## Light
 
@@ -93,11 +108,12 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 
 ## Settings
 
-The Settings button, on the menu and in play, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once.
+The Settings button, on the menu and in play, sets how loud the music and the other sounds are, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once.
 
 ## How it is put together
 
 - `src/world/`: the map, the towns, the mobs and the simulation, with no idea of how they are drawn.
 - `src/render/`: the diorama. `src/overlay.ts` draws names, warnings and sparks flat over it.
+- `src/sound/`: the music and every other sound.
 - `src/art/`: palettes, sprites, tiles and models, all painted by code.
 - `src/game.ts`: the loop that joins them to the input. `src/ui/` is the menu and the HUD, in React, so that the duel client's `DuelView` can be mounted here later.

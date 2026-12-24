@@ -53,6 +53,7 @@ kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; c
 .settings p { margin: 4px 0 12px; color: #cfc3b4; font-size: 14px; }
 .settings label { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
 .settings input { width: 17px; height: 17px; margin: 0; accent-color: #ffd98a; }
+.settings input[type=range] { width: 170px; height: 20px; cursor: pointer; }
 .settings .pick { justify-content: space-between; }
 .settings select { font: inherit; font-size: 15px; background: #17131f; color: inherit; border: 1px solid #55465f; border-radius: 4px; padding: 5px 7px; }
 .settings .row { display: flex; gap: 7px; margin-top: 14px; }

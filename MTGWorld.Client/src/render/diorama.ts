@@ -16,13 +16,16 @@ import { plant, variantOf } from '../art/plants.ts'
 import { isSolid, solidModel } from '../art/scenery.ts'
 import type { Settings } from '../settings.ts'
 import { Interior } from './interior.ts'
-import { INDOORS, MoodBlend } from './mood.ts'
+import { Cavern } from './cavern.ts'
+import { INDOORS, MoodBlend, underground } from './mood.ts'
 import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
 const PX = 16
 /** How far out the camera starts, and how near and far it goes. */
+/** Indoors it keeps to one distance: what suits a room, and what suits a dungeon. */
+const ROOM = 0.92, DEEP = 1.08
 const START = 1.4, NEAREST = 0.55, FURTHEST = 2.3
 const UP = new THREE.Vector3(0, 1, 0)
 const LOOKS = [
@@ -120,8 +123,12 @@ export class Diorama {
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
   private water: Water | null = null
   private interior: Interior | null = null
+  private cavern: Cavern | null = null
+  private sooty = false
   private area!: Area
   private look = 0
+  /** How far through a flight across a dragon's chamber the player is. */
+  private tumble = 0
   private near = START
   /** What is picked out, the ring round it if it is a sprite, and the wash of light over it if it is a building. */
   private marked: Interest | null = null
@@ -187,14 +194,15 @@ export class Diorama {
     this.built.length = 0
     this.marked = null
     this.water = null
-    if (this.interior) { this.scene.remove(this.interior.group); this.interior.dispose(); this.interior = null }
-    if (area.kind === 'room') {
+    for (const inside of [this.interior, this.cavern]) if (inside) { this.scene.remove(inside.group); inside.dispose() }
+    this.interior = this.cavern = null
+    if (area.kind === 'room' || area.kind === 'dungeon') {
       clear(this.greenery)
       this.planted.clear()
       this.shaken.clear()
-      this.interior = new Interior(area, this.skins)
-      this.scene.add(this.interior.group)
-      this.built.push(...this.interior.built)
+      const inside = area.den ? (this.cavern = new Cavern(area, this.skins)) : (this.interior = new Interior(area, this.skins))
+      this.scene.add(inside.group)
+      this.built.push(...inside.built)
       return
     }
     this.terrain()
@@ -393,11 +401,12 @@ export class Diorama {
     const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
-    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}`
+    const sooty = eight && this.sooty
+    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}`
     let m = this.sprites.get(key)
     if (!m) {
       const drawn = paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
-      const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide })
+      const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
         body: shining(body, shine, true),
         ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
@@ -499,6 +508,13 @@ export class Diorama {
     f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
     f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
+    // Head over heels.
+    if (hero && this.tumble > 0) { f.body.rotation.z = -this.tumble * Math.PI * 4; f.body.position.y += 0.5 }
+    // Surging, a mob throws itself forward; flagging, it sags.
+    if (o.mood === 'chase' && o.stun <= 0 && o.traits?.behavior === 'roam') {
+      f.body.rotation.z = -Math.sign(o.vx) * Math.min(1, Math.abs(o.vx) / 3) * Math.max(-0.4, Math.min(1, (o.gaitPace - 1) * 2)) * 0.2
+      if (o.gait === 'flag') f.body.scale.y *= 0.95 + Math.sin(this.clock * 15) * 0.03
+    }
     if (o.mood === 'fume' && o.stun <= 0) {
       const beat = Math.sin(this.clock * 22), left = Math.cos(o.facing) < 0 ? 1 : -1
       if (o.antic === 'stamp') { f.body.rotation.z = beat * 0.1; f.body.position.y += Math.abs(beat) * 0.07 }
@@ -547,7 +563,7 @@ export class Diorama {
   }
 
   /** How far out the camera is zoomed. */
-  get distance(): number { return this.near }
+  get distance(): number { return this.interior ? ROOM : this.cavern ? DEEP : this.near }
 
   /** How steeply the camera looks down, as rise over run. */
   get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
@@ -583,8 +599,8 @@ export class Diorama {
   private markThing() {
     const it = this.marked
     // A room is small, and what is marked in it may be moving.
-    if (this.interior) for (const o of this.washed.children) o.matrix.copy((o.userData.of as THREE.Object3D).matrixWorld)
-    this.wash.opacity = 0.17 + Math.sin(this.clock * 5) * 0.05
+    if (this.interior || this.cavern) for (const o of this.washed.children) o.matrix.copy((o.userData.of as THREE.Object3D).matrixWorld)
+    this.wash.opacity = (0.17 + Math.sin(this.clock * 5) * 0.05) * (this.cavern ? 0.45 : 1)
     if (!it || isActor(it) || it.kind !== 'thing') return
     const p = this.area.props.find(o => o.x === it.x && o.y === it.y)
     if (!p) return
@@ -609,6 +625,8 @@ export class Diorama {
       if (h.kind === 'pop' || h.kind === 'land' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
       if (h.kind === 'pop') this.shake = 0.3
+      if (h.kind === 'sneeze') { this.shake = 0.7; this.cavern?.sneeze() }
+      if (h.kind === 'gate') this.shake = 0.5
       if (h.kind === 'wriggle') {
         const k = tileAt(this.area, h.x, h.y)
         if (this.planted.has(k) && !this.shaken.has(k)) this.shaken.set(k, this.clock)
@@ -630,6 +648,8 @@ export class Diorama {
     const me = sim.player, a = this.area
     this.clock += dt
     const seen = new Set<number>()
+    this.sooty = sim.soot > 0
+    this.tumble = sim.tumbling
     this.ring.visible = false
     for (const o of [me, ...sim.actors]) {
       if (Math.abs(o.x - me.x) + Math.abs(o.y - me.y) > 50) continue
@@ -670,12 +690,13 @@ export class Diorama {
 
     const l = LOOKS[this.look]
     const at = new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
-    // In a room the whole of it is in view, and the camera only leans the player's way.
+    // In a room the whole of it is in view, and the camera only leans the player's way; down a dungeon it looks ahead.
+    if (this.cavern) at.z -= 1.6
     if (this.interior) at.lerp(new THREE.Vector3(a.w / 2, STEP + 0.75, a.h / 2 + 0.1), 0.8)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
     else this.eye.lerp(at, 1 - Math.exp(-dt * 5))
     this.pitch += (l.pitch - this.pitch) * (1 - Math.exp(-dt * 5))
-    const p = (this.pitch * Math.PI) / 180, d = l.far * this.near * (this.interior ? 0.66 : 1)
+    const p = (this.pitch * Math.PI) / 180, d = l.far * (this.interior ? ROOM : this.cavern ? DEEP : this.near)
     this.camera.position.set(this.eye.x, this.eye.y + Math.sin(p) * d, this.eye.z + Math.cos(p) * d)
     this.camera.lookAt(this.eye)
     if (this.shake > 0) {
@@ -687,14 +708,15 @@ export class Diorama {
     this.camera.updateMatrixWorld()
 
     this.interior?.frame(this.clock, dt, sim.chestOpen)
-    const m = this.interior ? INDOORS : this.mood.update(a, me.x, me.y, dt)
+    this.cavern?.frame(sim, this.clock, dt)
+    const m = this.interior ? INDOORS : this.cavern ? underground(a.region[0]) : this.mood.update(a, me.x, me.y, dt)
     this.air.update(m, this.eye, dt, 2.7, 1.5)
     const haze = color(m.fog)
     this.fog.color.copy(haze)
     this.fog.near = d * (1.25 - m.haze * 0.9)
     this.fog.far = d * (3.4 - m.haze * 2.2)
     this.scene.background = haze
-    this.lens.uniforms.amount.value = this.focus ? l.blur * (this.interior ? 0.55 : 1) : 0
+    this.lens.uniforms.amount.value = this.focus ? l.blur * (this.interior || this.cavern ? 0.55 : 1) : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
     this.water?.tick(dt)
     this.composer.render(dt)
@@ -730,7 +752,7 @@ export class Diorama {
 
   pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => groundAt(this.area, x, y) * STEP) }
   project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, groundAt(this.area, x, y) * STEP + up, y) }
-  zoom(by: number) { this.near = Math.max(NEAREST, Math.min(FURTHEST, this.near * (by > 0 ? 0.88 : 1.13))) }
+  zoom(by: number) { if (!this.interior && !this.cavern) this.near = Math.max(NEAREST, Math.min(FURTHEST, this.near * (by > 0 ? 0.88 : 1.13))) }
   /** Steps through the camera's settings, and names the one now in use. */
   variant() { this.look = (this.look + 1) % LOOKS.length; return LOOKS[this.look].name }
 

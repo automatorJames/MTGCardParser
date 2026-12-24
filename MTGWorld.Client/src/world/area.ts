@@ -1,3 +1,5 @@
+import type { Den } from './dungeon.ts'
+
 // The data every renderer draws: an overworld or a town is the same kind of Area, a grid of tiles with things on it.
 // x runs east and y runs south, one unit to a tile; tile (i, j) covers i..i+1, j..j+1.
 
@@ -64,8 +66,8 @@ export interface Site {
 }
 
 export interface Area {
-  /** The overworld, a town, or the inside of a house in one. */
-  kind: 'world' | 'town' | 'room'
+  /** The overworld, a town, the inside of a house in one, or a dungeon. */
+  kind: 'world' | 'town' | 'room' | 'dungeon'
   name: string
   seed: number
   w: number
@@ -82,6 +84,8 @@ export interface Area {
   houses: House[]
   sites: Site[]
   start: { x: number; y: number }
+  /** What there is in a dungeon, and how things stand there. */
+  den?: Den
 }
 
 export const tileAt = (a: Area, x: number, y: number): number => {
