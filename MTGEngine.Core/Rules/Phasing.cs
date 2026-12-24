@@ -39,13 +39,20 @@ public sealed partial class Game
         if (State.Battlefield.Any(x => Characteristics.AbilitiesOf(State, x).Any(a => a is StaticAbility { Effect: CantPhase { Direction: "In", Duration: null, Objects: ObjectSelector { Filter: var held } } }
             && Filters.Matches(State, held, obj, x.Controller, x.Id))))
             return false;
-        Emit(new PhaseChanged(id, Out: false));
+        // (Phasing in tapped isn't becoming tapped: no ability triggers on it.)
+        var tapped = obj.Chosen(PhasesInTapped) == "true";
+        Emit(new PhaseChanged(id, Out: false, Tapped: tapped));
+        if (tapped)
+            Emit(new ChoiceRecorded(id, PhasesInTapped, ""));
         if (State.Object(id)?.Chosen("PhasedOutUntil") is not null)
             Emit(new ChoiceRecorded(id, "PhasedOutUntil", ""));
         foreach (var attachment in State.Objects.Values.Where(x => x is { Zone: Zone.Battlefield, PhasedOut: true } && x.AttachedTo == id).Select(x => x.Id).ToList())
             Emit(new PhaseChanged(attachment, Out: false));
         return true;
     }
+
+    /// <summary>Recorded on a phased-out permanent that phases in tapped (Oubliette).</summary>
+    public const string PhasesInTapped = "PhasesInTapped";
 
     /// <summary>The restrictions <see cref="CantPhase"/> puts on a permanent: it can't phase in, or can't phase out.</summary>
     public const string CantPhaseIn = "PhaseIn", CantPhaseOut = "PhaseOut";

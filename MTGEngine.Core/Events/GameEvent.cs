@@ -260,7 +260,7 @@ public sealed record DungeonCompleted(PlayerId Player, string Dungeon = null) : 
 /// <summary>A door of a room was unlocked: the front or the back half's, as the room entered or by paying for it later; <see cref="Fully"/> when it was the second.</summary>
 public sealed record DoorUnlocked(ObjectId Room, bool Back, bool Fully, PlayerId Player) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
-public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
+public sealed record PhaseChanged(ObjectId Object, bool Out, bool Tapped = false) : GameEvent;
 public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom, bool Surveil = false) : GameEvent;
 
 /// <summary>Applies an event to a state. The only place state changes; the rules kernel only decides which events happen.</summary>
@@ -1131,7 +1131,7 @@ public static class Reducer
             }
 
             case PhaseChanged phase:
-                return state.Object(phase.Object) is { } phased ? state.WithObject(phased with { PhasedOut = phase.Out, Attacking = phase.Out ? false : phased.Attacking, Blocking = phase.Out ? null : phased.Blocking }) : state;
+                return state.Object(phase.Object) is { } phased ? state.WithObject(phased with { PhasedOut = phase.Out, Tapped = phased.Tapped || phase.Tapped, Attacking = phase.Out ? false : phased.Attacking, Blocking = phase.Out ? null : phased.Blocking }) : state;
 
             // "If this is the second time this ability has resolved this turn": abilities' resolutions this turn, by source and
             // ability (Omnath, Locus of Creation's draw as it entered isn't its landfall ability).

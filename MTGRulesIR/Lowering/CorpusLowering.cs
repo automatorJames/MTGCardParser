@@ -138,7 +138,7 @@ public sealed class CorpusLowering
     /// <summary>The abilities a hand-written line gives, as the lowering takes them.</summary>
     static List<Ability> AsWritten(IReadOnlyList<Ability> written, string text) =>
         // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
-        ClosingIf.Restore(CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.ToList(), text), text), text), text), text), text), text);
+        XNotZero.Restore(ClosingIf.Restore(CastNotPlay.Restore(NeverUntaps.Restore(DoneOnce.Restore(InterveningIf.Restore(QuotedLimits.Restore(WhoSearches.Restore(written.ToList(), text), text), text), text), text), text), text), text);
 
     /// <summary>
     /// A lowered line with a hand-written one in its place, as lowering the card again with that override would give it: for trying
@@ -425,6 +425,8 @@ public sealed class CorpusLowering
         abilities = WhatItAttacks.Restore(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
+        // "X can't be 0": a limit of the ability or the spell (XNotZero).
+        abilities = XNotZero.Restore(abilities, line.SourceText.FormattedText);
         // "Do this only once each turn": a limit on doing it, not on triggering (DoneOnce).
         abilities = DoneOnce.Restore(abilities, line.SourceText.FormattedText);
         // "Draw a card if you control a Demon": asked as the ability resolves only (ClosingIf).

@@ -7,6 +7,5 @@ public class OublietteRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["tap that creature as it phases in this way"];
 
-    // The creature is not tapped as it phases back in.
-    public Ir.IrNode Means => Nothing;
+    public Ir.IrNode Means => new Ir.PhasesInTapped(new Ir.Reference(null, "that creature"));
 }

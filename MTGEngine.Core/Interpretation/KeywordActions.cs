@@ -122,7 +122,8 @@ public static class KeywordActions
                     List<TargetRef> gone = [];
                     foreach (var id in Resolver.ForEffect(airbent, ctx))
                     {
-                        if (game.State.Object(id) is not { Zone: Zone.Battlefield })
+                        // ("Airbend up to one other target creature or spell": a spell from the stack too, Aang, Swift Savior.)
+                        if (game.State.Object(id) is not { Zone: Zone.Battlefield or Zone.Stack })
                             continue;
                         game.MoveToZone(id, Zone.Exile);
                         if (game.State.Object(id) is not { Zone: Zone.Exile } exiled)

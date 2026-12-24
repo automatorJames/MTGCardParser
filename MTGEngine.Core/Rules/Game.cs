@@ -1594,7 +1594,8 @@ public sealed partial class Game
             }
             // A card with no mana cost can't be cast by paying it (rule 202.1b): Restore Balance only by suspend (or a free cast).
             if (!card.NoManaCost && CanAffordToCast(obj, player) && (xCost.X > 0 ? PayableXOrNone(obj, player, MaxXReduced(obj, player, xCost))
-                    : XInAdditionalCost(card) ? AdditionalX(obj, player) : KickerX(card) is { } kickerX ? KickerXMax(obj, player, kickerX) : 0) is >= 0 and var payableX)
+                    : XInAdditionalCost(card) ? AdditionalX(obj, player) : KickerX(card) is { } kickerX ? KickerXMax(obj, player, kickerX) : 0) is >= 0 and var payableX
+                && (payableX > 0 || !XCantBeZero(card)))
                 actions.Add(new CastSpell(id, payableX));
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's
             // standing permission, offered beside paying for it ("any player may …": the permission of whoever controls it, for each player).
@@ -1704,7 +1705,8 @@ public sealed partial class Game
             var card = obj.Card;
             if (card.IsLand)
             {
-                if (sorcerySpeed && playerState.LandsPlayedThisTurn < LandPlays(player))
+                // ("Your opponents can't play land cards from graveyards": whatever would let them, Tomik.)
+                if (sorcerySpeed && playerState.LandsPlayedThisTurn < LandPlays(player) && !Forbidden(player, obj))
                     actions.Add(new PlayLand(obj.Id));
                 continue;
             }

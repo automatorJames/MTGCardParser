@@ -1322,6 +1322,10 @@ public static class Conditions
                 when said.OfType<Related>().FirstOrDefault(x => x is { Relation: Relation.Is, To: not Self }) is { } same:
                 return Resolver.Objects(same.To, ctx).Select(state.Object).Any(x => x is not null
                     && Filters.Matches(state, asking with { Kinds = [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With = said.Where(p => p != same).ToList() }, x, ctx.Controller, ctx.Source, ctx: ctx));
+            // "If this permanent is attached to a creature you control": what it's attached to must be one (Springheart Nantuko on an
+            // opponent's creature copied it).
+            case ThereAre { Objects: ObjectSelector { Quantifier: Quantifier.Attached, Filter: { } worn } attached }:
+                return Resolver.Objects(attached, ctx).Select(state.Object).Any(x => x is not null && Filters.Matches(state, worn, x, ctx.Controller, ctx.Source, ctx: ctx));
             case ThereAre exist:
             {
                 var objects = Resolver.Objects(exist.Objects is ObjectSelector { Count: Fixed { Value: 0 } } none ? none with { Quantifier = Quantifier.All, Count = null } : exist.Objects, ctx);

@@ -1383,7 +1383,7 @@ public sealed record CardDefinition(
                 "{2}, {T}, Sacrifice this token: You gain 3 life."),
             "Clue" => Noted([new ActivatedAbility([new PayMana(["{2}"]), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))],
                 "{2}, Sacrifice this token: Draw a card."),
-            // Blood, map, lander, mutagen, gold, shard, heartwood, and the roles.
+            // Blood, map, junk, lander, mutagen, gold, shard, heartwood, and the roles.
             _ => PredefinedTokens.Abilities(predefined),
         };
 

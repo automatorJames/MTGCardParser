@@ -172,6 +172,9 @@ public sealed partial class Game
         // "Can't cast spells with even mana values", "… with mana value greater than …": the X's it could be cast for, X in its mana value.
         var openX = !free && maxX > 0 && card.ManaCost.X > 0 && RestrictionsOn(player).Any(r => r.Verb is "Cast" or "Play")
             ? Enumerable.Range(0, maxX + 1).Where(n => !Forbidden(player, obj, n)).ToList() : null;
+        // "X can't be 0" (Mind Grind).
+        if (!free && maxX > 0 && XCantBeZero(card))
+            openX = (openX ?? Enumerable.Range(0, maxX + 1).ToList()).Where(n => n > 0).ToList();
         if (openX is { Count: 0 })
             return;
         if (openX is not null)
@@ -376,7 +379,9 @@ public sealed partial class Game
 
         // Kicker: an optional additional mana cost, decided as the spell is cast ("kicker {x}": with the x chosen).
         foreach (var (listedKicker, symbols) in Kickers(card))
-            if ((listedKicker.X > 0 ? KickerWithX(card, listedKicker, x, player, obj, mana) : listedKicker) is { } kicker
+            // ("Kicker {x}. X can't be 0": Thieving Skydiver isn't kicked for nothing.)
+            if ((listedKicker.X == 0 || x > 0 || !card.Abilities.OfType<ActivationLimits>().Any(a => a.Timings.Any(t => t is { Kind: "XCantBeZero", Keyword: "Kicker" })))
+                && (listedKicker.X > 0 ? KickerWithX(card, listedKicker, x, player, obj, mana) : listedKicker) is { } kicker
                 && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes)
             {
                 mana = mana.Plus(kicker);
@@ -936,6 +941,9 @@ public sealed partial class Game
                 yield return (ManaCost.Parse(second), second);
         }
     }
+
+    /// <summary>"X can't be 0", said of a spell.</summary>
+    static bool XCantBeZero(CardDefinition card) => card.Abilities.OfType<ActivationLimits>().Any(x => x.ForCasting && x.Timings.Any(t => t is { Kind: "XCantBeZero", Keyword: null }));
 
     /// <summary>A kicker with x in it ("kicker {x}", "kicker {x}{2}"), if the card has one.</summary>
     internal static ManaCost KickerX(CardDefinition card) => Kickers(card).Select(k => k.Cost).FirstOrDefault(k => k.X > 0);

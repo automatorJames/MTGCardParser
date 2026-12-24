@@ -2342,8 +2342,16 @@ public static class Interpreter
                 return ctx;
             }
             // "Target creature phases out", "… phases out until this enchantment leaves the battlefield".
+            case PhasesInTapped tapped:
+                foreach (var id in (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).Where(x => state.Object(x) is { PhasedOut: true }))
+                    game.Emit(new ChoiceRecorded(id, Game.PhasesInTapped, "true"));
+                return ctx;
+
             case Phasing phasing when phasing.Duration is null or UntilThisLeaves:
             {
+                // Gone already, its time is over before it begins (611.2b): nothing phases out (Oubliette).
+                if (phasing is { Direction: "Out", Duration: UntilThisLeaves } && (ctx.Source is not { } keeper || state.Object(keeper) is not { Zone: Zone.Battlefield }))
+                    return ctx with { Affected = [] };
                 var objects = phasing.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(phasing.Objects, ctx);
                 foreach (var id in objects)
                     if (phasing.Direction == "In")
@@ -4223,6 +4231,10 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(holding, 0, 0, [], state.Turn, Abilities: [new StaticAbility(fromTop with { Duration = null })])));
                 return ctx;
 
+            // "You may play a card you own from outside the game this turn" (Wish): one of those there are.
+            case MayPlayFrom { From.Zone: "OutsideTheGame", Free: false, Plays: [{ What: ObjectSelector { Count: Fixed { Value: 1 } } }] } outside:
+                game.GrantPlay(new PlayCard(outside.Player, new Self(), outside.From.Zone, false, null, outside.Duration), state.OutsideOf(ctx.Controller).Select(x => x.Id).ToImmutableList(), ctx.Controller, ctx, oneOf: true);
+                return ctx;
             case MayPlayFrom { From.Zone: "OutsideTheGame" }:
                 return ctx;
 
@@ -6480,6 +6492,10 @@ public static class Interpreter
         if (options.All(x => x is CombatRestriction { By: ObjectSelector { Filter.Controller.Player: not null } })
             && options.Select(x => Resolver.Players(((ObjectSelector)((CombatRestriction)x).By).Filter.Controller.Player, ctx)).ToList() is var each && each.All(x => x.Count == 1) && each.Select(x => x[0]).Distinct().Count() == options.Count)
             return each.Select(x => ctx.State.Player(x[0]).Name).ToImmutableList();
+        // "Each opponent chooses fame or fortune. For each player who chose fame, …" (Seize the Spotlight offered "Sequence" and "Sequence"): the names.
+        if (options.Count == 2 && labels[0] == labels[1] && LineText.TryGetValue(choice, out var saying)
+            && System.Text.RegularExpressions.Regex.Match(saying, @"\bchooses? (\w+) or (\w+)\.", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } named)
+            return [.. named.Groups.Values.Skip(1).Select(x => char.ToUpperInvariant(x.Value[0]) + x.Value[1..])];
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
