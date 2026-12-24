@@ -1913,4 +1913,48 @@ public sealed class HandWrittenLinesTests11
         Cast(game, "Spell Swindle", P1);
         Assert.Equal(4, Tokens(game, P1).Count);
     }
+
+    [Fact]
+    public void Evolving_Door_finds_one_more_color_and_forgets_the_card_before()
+    {
+        var game = Start(new Do("Green|Two Colors", yes: false));
+        CardDefinition Hued(string name, params Color[] colors) => Creature(name) with { Colors = [.. colors] };
+        var green = Put(game, Hued("Green", Color.Green));
+        var second = Put(game, Hued("Green", Color.Green));
+        var one = Top(game, Hued("Two Colors", Color.Green, Color.White));
+        var two = Top(game, Hued("Two Colors", Color.Red, Color.White));
+        Top(game, Hued("Three Colors", Color.Red, Color.White, Color.Blue));
+        var door = Put(game, "Evolving Door");
+        Use(game, door);
+        game.Emit(new Untapped(door));
+        Use(game, door);
+        Assert.Equal("Graveyard,Graveyard,Exile,Exile", Zones(game, green, second, one, two));
+        Mana(game);
+        Assert.False(May(game, one) || May(game, two));
+    }
+
+    [Theory]
+    [InlineData("One", 3)]
+    [InlineData("Two", 0)]
+    [InlineData("", 0)]
+    public void Modify_Memory_draws_where_you_control_neither(string gone, int drawn)
+    {
+        var game = Start(new Do("One|Two"));
+        var (one, two) = (Put(game, Creature("One")), Put(game, Creature("Two"), P1));
+        Cast(game, "Modify Memory", settle: false);
+        if (gone != "") game.MoveToZone(gone == "One" ? one : two, Zone.Graveyard);
+        var hand = Hand(game);
+        Settle(game);
+        Assert.Equal((hand + drawn, gone == "" ? P1 : P0, gone == "" ? P0 : P1), (Hand(game), It(game, one).Controller, It(game, two).Controller));
+    }
+
+    [Fact]
+    public void A_blinked_permanents_old_delayed_trigger_leaves_it_alone()
+    {
+        var game = Start();
+        var it = Cast(game, "Ball Lightning");
+        Blink(game, it);
+        Begin(game, Step.End);
+        Assert.Equal(Zone.Graveyard, In(game, it));
+    }
 }
