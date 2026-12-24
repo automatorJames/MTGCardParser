@@ -3707,6 +3707,28 @@ public sealed partial class Game
                 counts.Add(apart.Count);
                 continue;
             }
+            // "Up to six target creature cards with different names", "any number of target creature cards that each have a different
+            // mana value": one at a time, each unlike all those before.
+            if (slot.Count > 1 && slot.Selector is ObjectSelector { Filter: { With: { } differing } unlike } && differing.Any(x => x is Distinct))
+            {
+                List<TargetRef> unalike = [];
+                var left = candidates.Where(c => c.IsObject).ToImmutableList();
+                while (unalike.Count < slot.Count && left.Count > 0)
+                {
+                    var picked = Ask(new ChooseTargets(picker, "Choose a target", left, slot.UpTo ? 0 : 1, 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
+                    if (picked.Count == 0 && slot.UpTo)
+                        break;
+                    unalike.Add(picked.Count > 0 ? picked[0] : left[0]);
+                    left = left.Where(c => unalike.All(u => Filters.DistinctBy([u, c], unlike, State, t => State.Object(t.Object.Value)).Count() == 2)).ToImmutableList();
+                }
+                if (unalike.Count < exactly)
+                    return null;
+                targets.AddRange(unalike);
+                if (unalike.Count > 0)
+                    chosenSoFar[slot.Selector] = unalike.ToImmutableList();
+                counts.Add(unalike.Count);
+                continue;
+            }
             // "Two target creatures controlled by the same player": the first chosen settles whose the rest must be.
             if (candidates.Count > 1 && shared is "SamePlayer" or "SameOpponent")
             {
