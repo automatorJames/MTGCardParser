@@ -33,6 +33,14 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Doors">In its second main phase a room's door it can unlock isn't passed over, as a permanent it can cast isn't.</param>
 /// <param name="EquipOnce">Equipment moves between its creatures once a turn at most, and not after combat.</param>
 /// <param name="Careful">Not tried: an aura that can only go on its own or a warded creature, a spell's damage that kills nothing, a counterspell's other mode on its own turn, an instant in answer to its own trigger.</param>
+/// <param name="Scaled">The margins by which one plan must be better than another shrink as the game is all but won or lost, where plans differ by little (<see cref="SearchAgent.Scale"/>).</param>
+/// <param name="Timely">No spell is cast on the fallback's word at a stop that isn't searched (its own upkeep, the opponent's main phase), nor a flash card on its own turn when keeping it scores higher, and a counterspell's other mode isn't cast in answer to its own spell.</param>
+/// <param name="Unforced">In its second main phase a permanent with nothing to do as it arrives isn't tried when another can be cast, and one cast to remove something may be kept.</param>
+/// <param name="Thrift">Removal spent on a creature worth less than those the opponent is likely to play still costs something (<see cref="Spending"/>).</param>
+/// <param name="Gangs">Block plans also with two blockers that may both die for a better attacker, three on one attacker, and a chump block when little life would be left.</param>
+/// <param name="Fuller">With five plans or more, each gets four rollouts a round at the least, not two.</param>
+/// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
+/// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
     int Horizon = 1,
@@ -61,7 +69,15 @@ public sealed record SearchOptions(
     bool HoldMana = true,
     bool Doors = true,
     bool EquipOnce = true,
-    bool Careful = true);
+    bool Careful = true,
+    bool Scaled = true,
+    bool Timely = true,
+    bool Unforced = true,
+    bool Thrift = true,
+    bool Gangs = true,
+    bool Fuller = true,
+    bool CardWards = true,
+    bool Already = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -212,7 +228,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var action = (ChooseAction)decision;
         Stats.Decisions++;
         if (_options.KeyStops && !KeyStop(state, action.Player))
-            return fallback.Decide(state, decision);
+            return Unsearched(state, action);
         // How it attacks is settled here, at the start of its combat: when there's one way at most, that one, not the fallback's
         // (which now and then sends one attacker more, for its rollouts' sake: Cryptid Inspector went into a deathtouch blocker).
         if (_options.Declare && _options.Combat && state.ActivePlayer == action.Player && state.Step == Step.BeginCombat && state.StackIsEmpty)
@@ -225,7 +241,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             return Take(state, action, plans[0]);
         // An action that wins on its own (Seal of Fire at an opponent on 2): taken, whatever the rollouts would make of
         // passing, which against a random opponent wins too, only later.
-        if (plans.FirstOrDefault(p => WinsNow(game, action, p)) is { } winning)
+        // (Already: with an attack declared that would win unblocked, the first spell of any kind passed for one that wins:
+        // Glimmerburst, Vanish from Sight and Live or Die, cast in the middle of its own attack.)
+        if (plans.FirstOrDefault(p => WinsNow(game, action, p)) is { } winning
+            && !(_options.Already && action.Options.FindIndex(x => x is PassPriority) is var nothingMore and >= 0 && Wins(game, action.Player, new Plan(nothingMore))))
         {
             (_targetPlan, _modePlan) = (winning.Targets, winning.Mode);
             return DecisionResponse.Choose(winning.Action);
@@ -242,6 +261,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         bool Idle(Plan p) => _options.Patient && !crowded && Heuristics.Restraint.ArrivesIdle(state, action.Player, action.Options[p.Action]);
         bool Deploys(Plan p) => action.Options[p.Action] is CastSpell { Card: var cast } && state.Object(cast) is { Card: { IsLand: false, IsInstant: false, IsSorcery: false } permanent }
                 && !permanent.Keywords.Contains("Flash") && !Heuristics.Restraint.FindsNothing(state, action.Player, action.Options[p.Action]) && !Idle(p)
+                && !(_options.Unforced && !crowded && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action]))
             || _options.Doors && action.Options[p.Action] is UnlockDoor && !Idle(p);
         var weighed = false;
         if (last && plans.Any(Deploys))
@@ -250,15 +270,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (!weighed)
                 plans.RemoveAll(p => action.Options[p.Action] is PassPriority);
         }
+        // Unforced: where passing isn't among the plans (taken out just now, or for a land to play), nor is whatever would arrive idle,
+        // which has only passing to be weighed against (a second Trapped in the Screen with nothing to exile tied with Grasping
+        // Longneck and was cast).
+        if (_options.Unforced && state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty
+            && !plans.Any(p => action.Options[p.Action] is PassPriority) && plans.Any(p => !Idle(p)))
+            plans.RemoveAll(Idle);
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
+        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks) : 0;
         var clock = Stopwatch.StartNew();
-        var best = Search(game, action.Player, action.Options, plans, Stats.Decisions);
+        var best = Search(game, action.Player, action.Options, plans, Stats.Decisions, Spent);
+        var scale = _options.Scaled ? Scale(_means) : 1;
         if (_options.PriorMargin > 0 && best.Attackers is null && best.Blocks is null
             && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
             && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
-            && candidate.Mean >= _means.Max(x => x.Mean) - _options.PriorMargin)
+            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 ? 0 : _options.PriorMargin * scale))
         {
             best = prior;
             Stats.PriorChoices++;
@@ -267,10 +295,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.
         if ((last || state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty) && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } keep } kept)
         {
-            if (Idle(best) && kept.Mean >= _means.Max(x => x.Mean) - PatientMargin)
+            if (Idle(best) && kept.Mean >= _means.Max(x => x.Mean) - PatientMargin * scale)
                 best = keep;
             else if (weighed && best == keep && _means.Where(x => Deploys(x.Plan)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } deploy } near
-                && near.Mean >= kept.Mean - HoldingMargin)
+                && near.Mean >= kept.Mean - HoldingMargin * scale)
                 best = deploy;
         }
         // Every plan scored a loss, its own main phase, the opponent's next attack lethal: the plan that leaves the least of that
@@ -288,7 +316,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             && action.Options[best.Action] is CastSpell deferrable && CastFace(state, deferrable) is { IsLand: false, IsInstant: false, IsSorcery: false } permanent
             && !permanent.Keywords.Contains("Haste") && !permanent.Keywords.Contains("Flash")
             && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } wait } passing
-            && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02))
+            && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02) * scale)
         {
             best = wait;
             Stats.Deferred++;
@@ -309,6 +337,29 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             Stats.BlockPlans++;
         }
         return Take(state, action, best);
+    }
+
+    /// <summary>
+    /// What a margin counts for where the best plan wins with chance p: 4p(1 − p), all of it at an even game and a tenth at the
+    /// least. With .003 against .001 a fixed .02 decided, not the rollouts (Glimmerburst held against a discard at a lost
+    /// position, and discarded).
+    /// </summary>
+    static double Scale(IEnumerable<(Plan Plan, double Mean)> means) => Scale(means.Select(x => x.Mean).DefaultIfEmpty(0.5).Max());
+
+    public static double Scale(double chance) => Math.Max(0.1, 4 * Math.Clamp(chance, 0, 1) * (1 - Math.Clamp(chance, 0, 1)));
+
+    /// <summary>
+    /// The fallback's choice at a stop that isn't searched, but no spell with <see cref="SearchOptions.Timely"/>: it knows a spell by its
+    /// role alone (Vanish from Sight cast at its own draw step, Shardmage's Rescue with nothing aimed at anything), and the next stop
+    /// searched can still cast it. Except a card it would discard at the end of this turn.
+    /// </summary>
+    DecisionResponse Unsearched(GameState state, ChooseAction action)
+    {
+        var response = fallback.Decide(state, action);
+        if (!_options.Timely || action.Options.ElementAtOrDefault(response.Index) is not CastSpell
+            || state.ActivePlayer == action.Player && state.Step == Step.End && state.Player(action.Player).Hand.Count > 7)
+            return response;
+        return action.Options.FindIndex(x => x is PassPriority) is var pass and >= 0 ? DecisionResponse.Choose(pass) : response;
     }
 
     /// <summary>How much better, as a chance of winning, casting a permanent that arrives idle must score than keeping it.</summary>
@@ -396,7 +447,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
         }
-        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks) is { Count: > 1 } blocks)
+        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs) is { Count: > 1 } blocks)
         {
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));
@@ -501,18 +552,18 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     List<Plan> WithTargets(int action, Probe probe)
     {
         // Only warded targets whose ward it couldn't pay after the spell: the spell would just be countered. Not a candidate.
-        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } found && found.Candidates.All(c => Heuristics.Restraint.WardUnaffordable(probe.State, found.Player, c, found.Source, found.Slot)))
+        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } found && found.Candidates.All(c => Heuristics.Restraint.WardUnaffordable(probe.State, found.Player, c, found.Source, found.Slot, _options.CardWards)))
             return [];
         // Every target it must take would only hurt it (its own creature bounced for nothing, a pump for the opponent's): not a candidate.
         if (probe.Found is { Candidates.Count: > 0, Min: > 0, Prompt: "Choose a target" } must && Heuristics.TargetIntent.Of(probe.State, must).Intent != Heuristics.Intent.Unknown
             && (Heuristics.TargetIntent.Alone(probe.State, must)
                 // (An aura spell has only the one: Stay Hidden, Stay Silent went on its own creature, the opponent's warded.)
                 || _options.Careful && must.Source is { } aura && probe.State.Object(aura) is { Card.IsAura: true, Zone: not Zone.Battlefield })
-            && HeuristicAgent.Rank(probe.State, must).All(x => x.Score < 0))
+            && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
-            return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only)) ? [] : [new Plan(action)];
-        var ranked = HeuristicAgent.Rank(probe.State, prompt);
+            return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only, _options.CardWards)) ? [] : [new Plan(action)];
+        var ranked = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards);
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
@@ -549,6 +600,12 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (!game.State.Players.Any(p => p.Id != me && !p.Lost && p.Life <= 10)
             && !wins.Any(n => n is MTGRulesIR.Model.GameOutcome { Result: "Win", Cant: false, Player: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } }))
             return false;
+        return Wins(game, me, plan);
+    }
+
+    /// <summary>Whether the plan, with no one doing anything else, leaves every opponent lost by the end of the turn.</summary>
+    static bool Wins(Game game, PlayerId me, Plan plan)
+    {
         var agents = game.State.Players.Select(p => p.Id == me ? new Forced(plan, game.State.Turn, new PassiveAgent()) : (IDecisionMaker)new PassiveAgent()).ToList();
         try
         {
@@ -647,7 +704,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     sealed class ProbeDone : Exception;
 
-    Plan Search(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int decision)
+    Plan Search(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int decision, Func<Plan, double> spent)
     {
         var through = game.State.Turn + _options.Horizon;
         // A card it could cast at instant speed later, cast on its own turn with nothing on the stack, gives up what
@@ -655,14 +712,20 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // don't see that, so casting it now must be better by a point to be chosen. Nowhere to Run on a creature that
         // couldn't attack or block yet tied with passing and was cast.
         var canWait = plans.Select(p => CouldWait(game.State, actions[p.Action])).ToArray();
+        // A unit of the evaluation as a chance of winning, at an even game (its logistic's slope there).
+        var spending = plans.Select(p => spent(p) / (4 * _evaluator.Scale)).ToArray();
         var total = new double[plans.Count];
         var counts = new int[plans.Count];
         var remaining = Enumerable.Range(0, plans.Count).ToList();
         var rounds = (int)Math.Ceiling(Math.Log2(plans.Count));
+        var fuller = _options.Fuller && plans.Count >= 5;
         var next = 0;
         while (true)
         {
-            var each = Math.Max(2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
+            // (Fuller: after two rollouts Cathartic Parting on a lifelinker, .381, was dropped for a card drawn at .277. Replayed over
+            // decisions with 64 rollouts a plan, two a round lost .41 points of win chance a decision of five plans or more, four .33,
+            // for a seventh more rollouts over all decisions; three, .36.)
+            var each = Math.Max(fuller ? 4 : 2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
             var jobs = remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray();
             var results = new double?[jobs.Length];
             Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount },
@@ -679,7 +742,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 counts[jobs[i].Candidate]++;
             }
             next += each;
-            double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c] - (canWait[c] ? WaitingWorth : 0);
+            var even = Scale(counts.Select((n, c) => n == 0 ? 0 : total[c] / n).Max());
+            var scale = _options.Scaled ? even : 1;
+            double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c] - (canWait[c] ? WaitingWorth * scale : 0) - spending[c] * even;
             // Best first; ties go to the earlier candidate (the engine lists passing first).
             int Prior(int c) => _options.KeepPrior && plans[c].Action == _preferred && plans[c].Attackers is null && plans[c].Blocks is null ? 0 : 1;
             remaining = [.. remaining.OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)];
@@ -822,6 +887,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // A flash creature whose enters trigger answers a spell or ability ("counter target spell") wastes it cast on its
         // own turn with the stack empty: it waits for something to answer, or the end of the opponent's turn.
         var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer && !Heuristics.Restraint.SorcerySpeedOnly(state, state.Priority);
+        var ownOnStack = !state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Stack.All(x => x.Controller == state.Priority);
         var discarding = state.Step == Step.End && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Player(state.Priority).Hand.Count > 7
             && options.Any(x => x is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand);
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
@@ -896,7 +962,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             // A counterspell with another mode ("or manifest dread", Twist Reality): on its own turn with nothing to answer it's kept
             // for the opponent's, whose end step still has the other mode.
-            if (_options.Careful && holdAnswers && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
+            if (_options.Careful && (holdAnswers || _options.Timely && ownOnStack) && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
                 continue;
             // Equipment goes from one creature to another once a turn, and not after combat (Glimmerlight, moved seven times in a
             // turn for the mana of the Murder in hand).

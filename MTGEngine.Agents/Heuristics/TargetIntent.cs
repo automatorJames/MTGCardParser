@@ -10,9 +10,9 @@ public enum Intent { Unknown, Harm, Help }
 /// <summary>
 /// What a target is chosen for: harm or help, and for damage, how much (when it's a fixed amount). <paramref name="Saves"/>:
 /// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand). <paramref name="Taps"/>:
-/// the harm is tapping it, which does nothing to what's tapped already.
+/// the harm is tapping it, which does nothing to what's tapped already. <paramref name="Weakens"/>: the harm is power lost, no toughness.
 /// </summary>
-public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false)
+public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false, bool Weakens = false)
 {
     public static readonly TargetPurpose Unknown = new(Intent.Unknown);
 }
@@ -232,7 +232,7 @@ public static class TargetIntent
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             // "+3/-3" (Spatial Contortion, Nameless Inversion and 14 more): toughness lost can kill, whatever power comes with it
             // (Search killed its own Eldrazi Scion with it).
-            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
+            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help, Weakens: !pump.Remove && Sign(pump.Power) < 0 && Sign(pump.Toughness) == 0),
             // "When this equipment enters, attach it to target creature you control" (Embercleave): its own creature, the best one.
             Attach { Attachment: Self, To: ObjectSelector { Filter.Controller.Player: PlayerSelector { Kind: PlayerKind.You } } } => new(Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),

@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = true, bool cardWards = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -676,7 +676,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Delve: the payment's own picks, offered first (cards that work from the graveyard kept).
         if (targets.Prompt == Game.DelvePrompt)
             return targets.Candidates.Take(targets.Max).ToList();
-        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers);
+        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers, cardWards);
         if (wiseDiscards && targets.Prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase)
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Hand } held && held.Owner == targets.Player))
             score = x => -Keeping(state, targets.Player, state.Object(x.Object.Value).Card);
@@ -686,14 +686,14 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     /// <summary>The candidates best first, ties in the order offered: for a search choosing among the likeliest targets.</summary>
-    public static List<(TargetRef Target, double Score)> Rank(GameState state, ChooseTargets targets)
+    public static List<(TargetRef Target, double Score)> Rank(GameState state, ChooseTargets targets, bool cardWards = true)
     {
-        var score = Scorer(state, targets, true, true);
+        var score = Scorer(state, targets, true, true, false, cardWards);
         return targets.Candidates.Select(x => (x, score(x))).OrderByDescending(x => x.Item2).ToList();
     }
 
     /// <summary>How good each candidate is to choose: by what the effect does to it when that's known, else by the prompt.</summary>
-    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands, bool combat = false)
+    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands, bool combat = false, bool cardWards = true)
     {
         var me = targets.Player;
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
@@ -707,7 +707,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             var redundant = TargetIntent.RedundantRemoval(state, targets);
             // A second Disenchant can take Rest in Peace while the one on the stack handles Leyline of Sanctity.
-            score = x => x == redundant ? -10 : Aim(state, me, x, purpose, combat, targets.Source, targets.Slot);
+            score = x => x == redundant ? -10 : Aim(state, me, x, purpose, combat, targets.Source, targets.Slot, cardWards);
             // A target its own condition leaves untouched (Fatal Push at a mana value 5 creature) only when one is required.
             if (targets.Slot is ObjectSelector slot && targets.Source is { } from && state.Object(from) is { } source)
             {
@@ -717,7 +717,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
-            score = x => Restraint.WardUnaffordable(state, me, x, targets.Source, targets.Slot) ? -3 : Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
+            score = x => Restraint.WardUnaffordable(state, me, x, targets.Source, targets.Slot, cardWards) ? -3 : Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
         else if (targets.Prompt.StartsWith("Legend rule", StringComparison.Ordinal))
             // Which of two copies to keep: the untapped one, which can still be used this turn (Search kept its tapped Nykthos
             // over the one it had just played), then the one with more counters on it and less damage.
@@ -974,10 +974,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         || prompt.Contains("sacrifice", StringComparison.Ordinal) || prompt is "Tap" || prompt.StartsWith("Exploit") || prompt.StartsWith("Emerge");
 
     /// <summary>How good a target is for an effect that harms or helps it.</summary>
-    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false, ObjectId? source = null, IrNode slot = null)
+    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false, ObjectId? source = null, IrNode slot = null, bool cardWards = true)
     {
         // A warded permanent whose ward it couldn't pay after the spell: the spell would only be countered.
-        if (Restraint.WardUnaffordable(state, me, target, source, slot))
+        if (Restraint.WardUnaffordable(state, me, target, source, slot, cardWards))
             return -3;
         var harm = purpose.Intent == Intent.Harm;
         if (target.IsPlayer)
@@ -1043,6 +1043,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (purpose.Damage is { } amount && target.IsObject && state.Object(target.Object.Value) is { } obj && Characteristics.Of(state, obj) is { IsCreature: true } traits
             && traits.Toughness - obj.Damage > amount)
             return Math.Min(0.3, 0.2 * worth);
+        // Power taken for a turn from what's tapped takes nothing (Fear of Falling's -2/-0 at a tapped, stunned Spectral Snatcher), and a
+        // ward paid with a card takes that card off what the target is worth.
+        if (cardWards && target.Object is { } aimed && state.Object(aimed) is { } hit)
+            return (purpose.Weakens && hit.Tapped ? 0.1 : 1) * (1 + worth) - (Restraint.WardTakesCard(state, hit) ? 1.5 : 0);
         return 1 + worth;
     }
 
@@ -1443,7 +1447,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<ObjectId> Attacking(GameState state, ChooseAttackers attackers)
     {
-        var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates);
+        var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates, pairs);
         // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang); and none beside an
         // attacker exalted rewards for attacking alone (Search's 0/1 Noble Hierarchs joined Qasali Pridemage's attack).
         if (plan.Count > 0 && state.Battlefield.Any(x => x.Controller == attackers.Player && Characteristics.Of(state, x).HasKeyword("Exalted")))
@@ -1453,9 +1457,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             || _rng.NextDouble() < extraAttackerChance && (extras ??= CombatPlans.Attacks(state, attackers.Player)).Any(p => p.Contains(id))).ToList();
     }
 
-    static ImmutableList<(ObjectId, ObjectId)> Block(GameState state, ChooseBlockers blockers)
+    ImmutableList<(ObjectId, ObjectId)> Block(GameState state, ChooseBlockers blockers)
     {
         var used = new HashSet<ObjectId>();
-        return CombatPlans.Sensible(state, blockers.Player).Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Item1)).ToImmutableList();
+        return CombatPlans.Sensible(state, blockers.Player, pairs).Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Item1)).ToImmutableList();
     }
 }

@@ -23,7 +23,8 @@ namespace ConsoleUtility;
 /// agent's chance of attacking with a creature its plan leaves out).
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
-/// (see <see cref="SearchOptions"/>) and <c>discards</c> (what the heuristic agent discards).
+/// <c>scaled</c>, <c>timely</c>, <c>unforced</c>, <c>thrift</c>, <c>gangs</c>, <c>fuller</c> (see <see cref="SearchOptions"/>), <c>discards</c> (what the heuristic
+/// agent discards), <c>pairs</c> (it blocks one attacker with two creatures, and attacks with that in mind), <c>wards</c> (what a ward paid with a card takes off a target) and <c>already</c> (a spell isn't taken for one that wins when the attack wins without it).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
@@ -68,9 +69,9 @@ static class ArenaCommands
             var (fetch, animate, ramp, reanimate, tricks) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0, Whole("tricks", 0) != 0);
             var (names, discard, scaling, mullColors) = (Whole("names", 1) != 0, Whole("discard", 1) != 0, Whole("scaling", 1) != 0, Whole("mullcolors", 0) != 0);
             var curve = Whole("curve", 0) != 0;
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0, pairs: Whole("pairs", 1) != 0, cardWards: Whole("wards", 1) != 0);
             // The agent's own decisions, held back from what a sensible player wouldn't do (restrain=1, as the duel service's bot), not its rollouts'.
-            HeuristicAgent Own(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, restrain: Whole("restrain", 0) != 0, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0);
+            HeuristicAgent Own(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, restrain: Whole("restrain", 0) != 0, saveTricks: Whole("savetricks", 1) != 0, doors: Whole("doors", 1) != 0, wiseDiscards: Whole("discards", 1) != 0, pairs: Whole("pairs", 1) != 0, cardWards: Whole("wards", 1) != 0);
             var searching = kind is "search" or "search-random" or "tree";
             var options = !searching ? null : search with
             {
@@ -95,6 +96,14 @@ static class ArenaCommands
                 Doors = Whole("doors", 1) != 0,
                 EquipOnce = Whole("equiponce", 1) != 0,
                 Careful = Whole("careful", 1) != 0,
+                Scaled = Whole("scaled", 1) != 0,
+                Timely = Whole("timely", 1) != 0,
+                Unforced = Whole("unforced", 1) != 0,
+                Thrift = Whole("thrift", 1) != 0,
+                Gangs = Whole("gangs", 1) != 0,
+                Fuller = Whole("fuller", 1) != 0,
+                CardWards = Whole("wards", 1) != 0,
+                Already = Whole("already", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
@@ -126,6 +135,8 @@ static class ArenaCommands
                 if (kind != "tree")
                 {
                     (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
+                    (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
+                    (shown["pairs"], shown["wards"]) = (Whole("pairs", 1) != 0, Whole("wards", 1) != 0);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
                 }
                 shown["eval"] = own.GetValueOrDefault("eval") ?? "standard";
