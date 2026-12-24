@@ -216,6 +216,8 @@ static class ArenaCommands
         var queue = new ArenaWorkers.GameQueue(pairs * 2);
 
         var recording = Text("record", "") is not ("" or "0");
+        static SearchStats Of(IDecisionMaker agent) => agent switch { SearchAgent s => s.Stats, TreeSearchAgent s => s.Stats, _ => null };
+        var (searchedByA, secondsOfA) = (0, 0.0);
         GameResult Play(int g)
         {
             var pairSeed = seed + g / 2;
@@ -246,7 +248,7 @@ static class ArenaCommands
                     Console.WriteLine($"game {g}: {ex.Message}{(char)10}{string.Join((char)10, (ex.StackTrace ?? "").Split((char)10).Take(6))}");
             }
             var stats = new SearchStats();
-            foreach (var searched in new[] { agentA, agentB }.Select(x => x switch { SearchAgent s => s.Stats, TreeSearchAgent s => s.Stats, _ => null }).OfType<SearchStats>())
+            foreach (var searched in new[] { agentA, agentB }.Select(Of).OfType<SearchStats>())
             {
                 stats.Searched += searched.Searched;
                 stats.Seconds += searched.Seconds;
@@ -258,7 +260,7 @@ static class ArenaCommands
             if (searchedDecisions.Count > 0 && error is null)
                 record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
                     game.State.Winner is not { } winner ? 0.5 : winner == x.Player ? 1 : 0, game.State.Turn, Teacher(x.Player == seatA ? a : b)) + "\n")), packed: true);
-            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0);
+            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, seconds, record, recording ? Math.Round(writing.Elapsed.TotalSeconds, 3) : 0, SearchedByA: Of(agentA)?.Searched ?? 0, SecondsOfA: Of(agentA)?.Seconds ?? 0);
         }
 
         GameRecordFile records = null;
@@ -274,7 +276,7 @@ static class ArenaCommands
             if (records is not null && result.Lines is not null)
                 records.Add(result.Lines);
             lock (played)
-                (playing, recordingTook) = (playing + result.Wall, recordingTook + result.Recording);
+                (playing, recordingTook, searchedByA, secondsOfA) = (playing + result.Wall, recordingTook + result.Recording, searchedByA + result.SearchedByA, secondsOfA + result.SecondsOfA);
             played[g] = (result.Outcome, result.Turn, new SearchStats { Searched = result.Searched, Seconds = result.Seconds, Rollouts = result.Rollouts, FailedRollouts = result.FailedRollouts });
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
             Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}) on {machine}: {result.Outcome} on turn {result.Turn}");
@@ -454,6 +456,10 @@ static class ArenaCommands
         Say($"  Score {(games == 0 ? 0 : (wins + draws / 2.0) / games):P1} (draws half); decided games won {(decided == 0 ? 0 : wins / (double)decided):P1} (95% interval {low:P1} to {high:P1}).");
         if (total.Searched > 0)
             Say($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
+        // (Finished games of unfinished pairs count here too.)
+        var (searchedByB, secondsOfB) = (played.Sum(x => x.Stats?.Searched ?? 0) - searchedByA, played.Sum(x => x.Stats?.Seconds ?? 0) - secondsOfA);
+        if (searchedByA > 0 && searchedByB > 0)
+            Say($"  A took {secondsOfA / searchedByA * 1000:N0} ms a searched decision ({searchedByA:N0}), B {secondsOfB / searchedByB * 1000:N0} ms ({searchedByB:N0}).");
         if (records is not null)
             Say($"  Recorded {records.Games} games{(records.Before.Count > 0 ? $" beside the {records.Before.Count} there" : "")} in {Text("record", null)}, {records.Bytes / 1024.0 / Math.Max(1, records.Games):N0} KB a game; writing them out took {recordingTook / Math.Max(0.1, playing):P2} of the games' time.");
         if (byDeck.Count <= 60)
@@ -525,4 +531,4 @@ static class ArenaCommands
 
 /// <summary>One arena game's result, as a worker reports it.</summary>
 /// <param name="Lines">With <c>record</c>, the game's searched decisions (<see cref="DecisionRecord"/>), packed.</param>
-sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0);
+sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0, byte[] Lines = null, double Recording = 0, int SearchedByA = 0, double SecondsOfA = 0);
