@@ -261,7 +261,7 @@ public sealed class BotJudgementTests3
     {
         int Attacked(bool doubled) => Count(12, seed =>
         {
-            var game = Board(Bot(seed, x => x with { Doubled = doubled, Ganged = false }), new HeuristicAgent(seed), "Forest", 3, ("Savior of the Small", P0, Zone.Battlefield), ("Wall of Stone", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            var game = Board(Bot(seed, x => x with { Doubled = doubled }), new HeuristicAgent(seed), "Forest", 3, ("Savior of the Small", P0, Zone.Battlefield), ("Wall of Stone", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
             var start = game.Log.Count;
             game.PlayTurn(P0);
             return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0);
@@ -312,8 +312,8 @@ public sealed class BotJudgementTests3
     {
         List<string> Turned(bool unhurried) => Enumerable.Range(1, 16).SelectMany(seed =>
         {
-            // (Ganged off: where both sides block with two, the Centipede is worth no more turned up here, .697 against .698, and stays as it is.)
-            var game = Board(Bot(seed, x => x with { Unhurried = unhurried, Ganged = false }), null, "Forest", 4, ("Oblivious Bookworm", P0, Zone.Battlefield), ("Craw Wurm", P1, Zone.Battlefield));
+            // (With Ganged the Centipede is worth no more turned up here, .697 against .698, and stays as it is.)
+            var game = Board(Bot(seed, x => x with { Unhurried = unhurried }), null, "Forest", 4, ("Oblivious Bookworm", P0, Zone.Battlefield), ("Craw Wurm", P1, Zone.Battlefield));
             Manifested(game, "Spineseeker Centipede", P0);
             game.PlayTurn(P0);
             return When(game, e => e is TurnedFace { FaceDown: false });
@@ -448,7 +448,7 @@ public sealed class BotJudgementTests3
 
         int Spent(bool dear) => Count(12, seed =>
         {
-            var game = Board(Bot(seed, x => x with { Dear = dear, Decks = overlords }), null, "Island", 3, [("Unable to Scream", P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), ("Wall of Stone", P0, Zone.Battlefield),
+            var game = Board(Bot(seed, x => x with { Dear = dear, Decks = overlords, Level = false }), null, "Island", 3, [("Unable to Scream", P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), ("Wall of Stone", P0, Zone.Battlefield),
                 ("Tunnel Surveyor", P1, Zone.Battlefield), .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 5)]);
             var start = game.Log.Count;
             game.PlayTurn(P0);
@@ -601,5 +601,137 @@ public sealed class BotJudgementTests3
         // One that would only hold it off kills it with another beside it, and both are given for one worth nearly as much.
         Assert.Equal((2, 1), (Blockers(true, "Savior of the Small", "Savior of the Small", "Grizzly Bears"), Blockers(false, "Savior of the Small", "Savior of the Small", "Grizzly Bears")));
         Assert.Equal((2, 0), (Blockers(true, "Craw Wurm", "Hill Giant", "Grizzly Bears"), Blockers(false, "Craw Wurm", "Hill Giant", "Grizzly Bears")));
+    }
+
+    // Unable to Scream at Tunnel Surveyor, 33.9% and passing 33.9%, was cast 20 times of 32: there were two Surveyors, so two plans that were
+    // the same, and passing had been dropped before the last round.
+    [Fact]
+    public void Of_two_targets_alike_one_is_tried()
+    {
+        int Tried(bool twins, params string[] creatures)
+        {
+            var said = new List<string>();
+            var bot = Bot(1, x => x with { Twins = twins });
+            var game = Board(new Searched(bot, said), null, "Island", 1, [("Unable to Scream", P0, Zone.Hand), .. creatures.Select(x => (x, P1, Zone.Battlefield))]);
+            game.PlayTurn(P0);
+            return said.Count(x => x.StartsWith("cast Unable to Scream at"));
+        }
+        Assert.Equal((1, 2), (Tried(true, "Hill Giant", "Hill Giant"), Tried(false, "Hill Giant", "Hill Giant")));
+        Assert.Equal(2, Tried(true, "Hill Giant", "Craw Wurm"));
+
+        // Alike in everything: not one tapped, one with a counter, or one with an aura on it.
+        var board = Board(null, null, "Forest", 1, ("Hill Giant", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield));
+        var giants = board.State.Battlefield.Where(x => x.Card.Name == "Hill Giant").Select(x => x.Id).ToList();
+        bool Same() => SearchAgent.Alike(board.State, TargetRef.Of(giants[0])) == SearchAgent.Alike(board.State, TargetRef.Of(giants[1]));
+        Assert.True(Same());
+        board.Emit(new Tapped(giants[0]));
+        Assert.False(Same());
+        board.Emit(new Tapped(giants[1]));
+        Assert.True(Same());
+        board.Emit(new Attached(Put(board, Named("Unable to Scream"), P0), giants[0]));
+        Assert.False(Same());
+    }
+
+    /// <summary>Attacks with everything, and does nothing else.</summary>
+    sealed class AttacksWithAll : IDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAttackers attackers ? DecisionResponse.Of(attackers.Candidates) : _rest.Decide(state, decision);
+    }
+
+    // "Fear of Infinity, Glimmer" was weighed twice, once for each of two Glimmers; so are blocks by two alike, or of two alike.
+    [Fact]
+    public void Attacks_and_blocks_that_differ_only_in_which_of_two_alike_are_one()
+    {
+        List<string> Tried(bool mirrors, bool attacking, params (string, PlayerId, Zone)[] cards)
+        {
+            var said = new List<string>();
+            var game = Board(new Searched(Bot(1, x => x with { Mirrors = mirrors }), said), new AttacksWithAll(), "Forest", 1, cards);
+            game.PlayTurn(attacking ? P0 : P1);
+            return said;
+        }
+        (string, PlayerId, Zone)[] Creatures(string[] mine, string[] theirs) => [.. mine.Select(x => (x, P0, Zone.Battlefield)), .. theirs.Select(x => (x, P1, Zone.Battlefield))];
+        var attacks = Creatures(["Hill Giant", "Hill Giant", "Craw Wurm"], ["Wall of Stone"]);
+        var (with, without) = (Tried(true, true, attacks), Tried(false, true, attacks));
+        Assert.Equal((6, 6), (with.Count, with.Distinct().Count()));
+        Assert.Equal((8, 6), (without.Count, without.Distinct().Count()));
+        // Two alike blocking two alike: neither, one, each one, or both one (which reads as each one does).
+        var blocks = Creatures(["Hill Giant", "Hill Giant"], ["Hill Giant", "Hill Giant"]);
+        (with, without) = (Tried(true, false, blocks), Tried(false, false, blocks));
+        Assert.Equal((4, 6), (with.Count, without.Count));
+        Assert.Equal(without.Distinct(), with.Distinct());
+    }
+
+    // Passing within .02 of a creature that can wait for the second main phase is taken, but only if it lasted to the last round.
+    [Fact]
+    public void Passing_lasts_to_the_final_round_in_its_own_main_phase()
+    {
+        int Lasted(bool staying) => Count(12, seed =>
+        {
+            var bot = Bot(seed, x => x with { Staying = staying, Rollouts = 24 });
+            var last = false;
+            var game = Board(new First(bot, () => last = bot.LastSearch.Any(x => x.Plan == "pass" && x.Rollouts == bot.LastSearch.Max(y => y.Rollouts))), null, "Forest", 3,
+                ("Grizzly Bears", P0, Zone.Hand), ("Glimmer Seeker", P0, Zone.Hand), ("Cynical Loner", P0, Zone.Hand), ("Ragged Playmate", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield));
+            foreach (var land in new[] { "Plains", "Swamp" })
+                Put(game, Cards.Basic(land), P0);
+            // (No land drawn: with one to play passing isn't weighed.)
+            game.MoveToZone(Put(game, Named("Craw Wurm"), P0, Zone.Hand), Zone.Library, position: 0);
+            game.PlayTurn(P0);
+            return last;
+        });
+        var (with, without) = (Lasted(true), Lasted(false));
+        Assert.True(with == 12 && without < 12, $"{with} against {without}");
+    }
+
+    /// <summary>Tells when the bot has made its first search.</summary>
+    sealed class First(SearchAgent bot, Action searched) : IGameDecisionMaker
+    {
+        bool _done;
+
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var response = bot.Decide(game, decision);
+            if (!_done && bot.LastSearch.Count > 0)
+            {
+                _done = true;
+                searched();
+            }
+            return response;
+        }
+    }
+
+    /// <summary>Notes the plans of the first search the bot makes.</summary>
+    sealed class Searched(SearchAgent bot, List<string> said) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var response = bot.Decide(game, decision);
+            if (said.Count == 0)
+                said.AddRange(bot.LastSearch.Select(x => x.Plan));
+            return response;
+        }
+    }
+
+    // Removal that isn't well spent has to be better than keeping it by the margin (a wide one here, for these boards leave the rollouts in no doubt); well spent, it hasn't.
+    [Fact]
+    public void Removal_at_next_to_nothing_loses_a_tie_with_keeping_it()
+    {
+        var overlords = new DeckModel([Cards.DeckOf("B", [(Named("Overlord of the Floodpits"), 6), (Named("Craw Wurm"), 6), (Named("Tunnel Surveyor"), 11), (Cards.Basic("Forest"), 17)])]);
+        int Spent(bool level, string target) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Level = level, Dear = false, PriorMargin = 0.2, Decks = overlords }), null, "Island", 3, [("Unable to Scream", P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), ("Wall of Stone", P0, Zone.Battlefield),
+                (target, P1, Zone.Battlefield), .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 5)]);
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains(target);
+        });
+        var (with, without) = (Spent(true, "Tunnel Surveyor"), Spent(false, "Tunnel Surveyor"));
+        Assert.True(with + 6 < without, $"{with} against {without}");
+        Assert.True(Spent(true, "Overlord of the Floodpits") >= 10);
     }
 }

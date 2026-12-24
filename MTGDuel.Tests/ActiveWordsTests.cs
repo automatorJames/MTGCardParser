@@ -51,6 +51,8 @@ public sealed class ActiveWordsTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal("", Active(game, card, P0));
         Put(game, corpus.Catalog.Definition("Divination"), Zone.Graveyard, P0);
         Assert.Equal("Delirium", Active(game, card, P0));
+        // Only on the battlefield: not on one in hand.
+        Assert.Equal("", Active(game, Put(game, corpus.Catalog.Definition(name), Zone.Hand, P0), P0));
         // The opponent sees it too.
         Assert.Equal("Delirium", Active(game, card, P1));
     }

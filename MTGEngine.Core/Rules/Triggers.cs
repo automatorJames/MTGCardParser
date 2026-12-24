@@ -192,7 +192,11 @@ public static class Triggers
             var judged = ReferenceEquals(source, leaving) || ReferenceEquals(source, phasedOut) ? before : lookedBack.TryGetValue(source, out var then) ? then : after;
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
-            var abilities = inGraveyards.Contains(source.Id) ? source.Card.Abilities : Characteristics.AbilitiesOf(judged, source);
+            var inGraveyard = inGraveyards.Contains(source.Id);
+            var traits = inGraveyard ? null : Characteristics.Of(judged, source);
+            if (traits is { Facts.Triggers: false })
+                continue;
+            var abilities = inGraveyard ? source.Card.Abilities : traits.Abilities;
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not TriggeredAbility ability)
@@ -326,14 +330,14 @@ public static class Triggers
 
         // "When the creature it haunts dies": the haunting card's ability, from exile.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } hauntedDeath && before.Object(hauntedDeath.Object) is { } hauntedOne)
-            foreach (var haunter in after.Objects.Values.Where(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{hauntedOne.Id.Value}:{hauntedOne.ZoneChangeCount}").ToList())
+            foreach (var haunter in after.All.Where(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{hauntedOne.Id.Value}:{hauntedOne.ZoneChangeCount}").ToList())
                 for (var index = 0; index < haunter.Card.Abilities.Count; index++)
                     if (haunter.Card.Abilities[index] is TriggeredAbility hauntAbility && HauntCreature.Fires(hauntAbility.Trigger))
                         yield return new PendingTrigger(haunter, hauntAbility, TargetRef.Of(hauntedOne.Id), haunter.Owner, AbilityIndex: index);
 
         // Cipher: "whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost."
         if (evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } encoder } && after.Object(encoder) is { Zone: Zone.Battlefield } host)
-            foreach (var encoded in after.Objects.Values.Where(x => x.Zone == Zone.Exile && x.Chosen("EncodedOn") == host.Id.Value.ToString()).ToList())
+            foreach (var encoded in after.All.Where(x => x.Zone == Zone.Exile && x.Chosen("EncodedOn") == host.Id.Value.ToString()).ToList())
                 yield return new PendingTrigger(encoded, new TriggeredAbility(new NamedEvent("Cipher"), new Optional(new KeywordAction([new KeywordInstance("Cipher")]), new PlayerSelector(PlayerKind.You))), null, host.Controller);
 
         // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.

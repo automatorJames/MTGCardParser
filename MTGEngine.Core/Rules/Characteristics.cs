@@ -35,6 +35,10 @@ public sealed record Characteristics(
 
     public bool IsCreature => Types.Contains("Creature");
 
+    // (Taken along by a copy with other abilities, which makes its own.)
+    GameState.Aside<AbilityFacts> _facts;
+    internal AbilityFacts Facts => _facts.Value is { } known && ReferenceEquals(known.Of, Abilities) ? known : _facts.Value = new(Abilities);
+
     static readonly string[] _numberWords = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 
     /// <summary>How many more creatures "can block an additional seven creatures", "up to two additional creatures" allows; 1 for "an additional creature".</summary>
@@ -224,10 +228,10 @@ public sealed record Characteristics(
         if (_judgingCondition > 0 || Filters.Comparing > 0 || WhereItReallyIs)
             return Compute(state, obj, withStatics);
         var known = state.Answers.Traits;
-        if (known.TryGetValue((obj, withStatics), out var cached))
+        if (known.Of(obj, withStatics) is { } cached)
             return cached;
         var computed = Compute(state, obj, withStatics);
-        known[(obj, withStatics)] = computed;
+        known.Add(obj, withStatics, computed);
         return computed;
     }
 
@@ -250,7 +254,51 @@ public sealed record Characteristics(
         };
     }
 
+    /// <summary>Whether a card says what it is in every zone: a characteristic-defining ability (604.3).</summary>
+    internal static bool DefinesItself(CardDefinition card) => card.Abilities.OfType<StaticAbility>().Where(x => x.While is null).SelectMany(x => Continuous(x.Effect))
+        .Any(x => x is SetStats { Objects: null or Self } or BecomesAspect { Objects: Self, Duration: null } or WhileElsewhere);
+
+    /// <summary>
+    /// Whether an object is just what its card says: no counters, no choice of how it was cast, nothing that lasts on it and no static that
+    /// reaches it. So most are, most of the time, and what <see cref="Work"/> makes of them is the card's alone. (What it reads of
+    /// an object or a state has to be asked about here: with VERIFY_QUIET defined, both are worked out and held against each other.)
+    /// </summary>
+    static bool Alone(GameState state, GameObject obj, bool withStatics, CardFacts card)
+    {
+        var there = obj.Zone == Zone.Battlefield;
+        if (obj.FaceDown || obj.CastWith is { Count: > 0 } || !obj.CounterMap.IsEmpty || card.Leveled || obj.BothHalves || there && (Game.IsRoom(obj) || Game.RingLevel(state, obj) > 0))
+            return false;
+        foreach (var held in state.Temporary)
+            if (held.Target == obj.Id)
+                return false;
+        if (!withStatics)
+            return !(_judgingCondition > 0 && !_readingPlain && there && PlainStatics(state).Count > 0);
+        if (!there && card.DefinesItself)
+            return false;
+        var statics = StaticEffects(state);
+        for (var i = 0; i < statics.Count; i++)
+            // (Those that read types or sizes as they end up reach it by what they become, below.)
+            if (there && (ReadsTypes(statics[i].Objects) || statics[i].Effect is CombatRestriction && SizeBounds(statics[i].Objects).Count > 0) || Applies(state, statics[i].Objects, statics[i].Source, obj))
+                return false;
+        return there || obj.Zone is not (Zone.Hand or Zone.Graveyard) || !Game.GrantedInZone(state, obj).Any();
+    }
+
     static Characteristics Compute(GameState state, GameObject obj, bool withStatics)
+    {
+        var card = CardFacts.Of(obj.Card);
+        if (!Alone(state, obj, withStatics, card))
+            return Work(state, obj, withStatics);
+#if VERIFY_QUIET
+        var worked = Work(state, obj, withStatics);
+        if (card.Traits is { } kept && Told(kept) != Told(worked))
+            throw new InvalidOperationException($"VERIFY_QUIET: {obj.Card.Name} isn't what its card says: {Told(kept)}; {Told(worked)}");
+        static string Told(Characteristics x) => string.Join(" ", x.Power, x.Toughness, x.LostAbilities, x.BasePower, x.BaseToughness, x.NoIntrinsicMana, x.Rules.Count, string.Join(",", x.Keywords.Order()), string.Join(",", x.Types.Order()),
+            string.Join(",", x.Subtypes.Order()), string.Join(",", x.Supertypes.Order()), string.Join(",", x.Colors.Order()), string.Join(",", x.Restrictions.Order()), string.Join(",", x.Abilities.Select(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode)));
+#endif
+        return card.Traits ??= Work(state, obj, withStatics);
+    }
+
+    static Characteristics Work(GameState state, GameObject obj, bool withStatics)
     {
         // A face-down spell or permanent is a nameless, colorless 2/2 creature with no abilities.
         if (obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
@@ -998,7 +1046,7 @@ public sealed record Characteristics(
         List<(Effect Effect, Selector Objects, GameObject Source)> losses = [];
         foreach (var source in state.Battlefield)
         {
-            if (source.FaceDown)
+            if (source.FaceDown || !CardFacts.Of(source.Card).States && !Game.IsRoom(source))
                 continue;
             foreach (var ability in Game.PrintedAbilities(source).OfType<StaticAbility>())
                 if (ability.While is null)
@@ -1145,11 +1193,30 @@ public sealed record Characteristics(
     static bool IsHeldRule(TemporaryEffect held) =>
         held is { Standing: true, WhileController: not null, Abilities: [StaticAbility { Effect: CombatRestriction or CantBeTargeted }] };
 
+    /// <summary>Whether a permanent states nothing: its card has no static ability, and it was given none.</summary>
+    static bool StatesNothing(GameState state, GameObject source)
+    {
+        if (CardFacts.Of(source.Card).States || Game.IsRoom(source) || Game.RingLevel(state, source) > 0)
+            return false;
+        foreach (var held in state.Temporary)
+            if (held.Target == source.Id)
+                return false;
+        return true;
+    }
+
+    /// <summary>What a static states with what each is about (<see cref="Continuous"/>), the same at any time; null where the time says (<see cref="During"/>).</summary>
+    static (Effect Effect, Selector Objects)[] StatedAlways(Effect effect) => _statedAlways.GetValue(effect, x => new(OfAPhase(x) ? null :
+        Continuous(x).Select(said => (Effect: said, Objects: ObjectsOf(said))).Where(said => said.Objects is not null).ToArray())).Value;
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Effect, System.Runtime.CompilerServices.StrongBox<(Effect, Selector)[]>> _statedAlways = new();
+
+    static bool OfAPhase(Effect effect) =>
+        effect is Sequence sequence ? sequence.Steps.Any(OfAPhase) : effect.GetType().GetProperty("Duration")?.GetValue(effect) is DuringPhase;
+
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
-            if (source.FaceDown)
+            if (source.FaceDown || StatesNothing(state, source))
                 continue;
             // Printed and temporarily granted statics, and a Ring-bearer's from the Ring; statics granted by other statics would recurse, so only those.
             var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && !IsHeldRule(x) && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
@@ -1172,9 +1239,13 @@ public sealed record Characteristics(
                     else if (holds != true)
                         continue;
                 }
-                foreach (var effect in Continuous(During(stated, state, source)))
-                    if (ObjectsOf(effect) is { } objects)
+                if (StatedAlways(stated) is { } always)
+                    foreach (var (effect, objects) in always)
                         yield return (effect, objects, source);
+                else
+                    foreach (var effect in Continuous(During(stated, state, source)))
+                        if (ObjectsOf(effect) is { } objects)
+                            yield return (effect, objects, source);
             }
         }
 
@@ -1534,7 +1605,7 @@ public sealed record Characteristics(
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
-            if (source.FaceDown)
+            if (source.FaceDown || StatesNothing(state, source))
                 continue;
             var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && !IsHeldRule(x) && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
             foreach (var ability in abilities.OfType<StaticAbility>())

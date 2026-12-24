@@ -2,6 +2,8 @@ import { SavedMatches } from './SavedMatches'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, hubConnection, prefetchCards } from '../duel'
 import type { DeckEntry } from '../duel'
+import { inGroup, listGroups, type DeckGroup } from '../decks/groups'
+import { GroupEditor } from './GroupEditor'
 import { getDeck, listDecks, saveShowBotDecks, savedShowBotDecks, type DeckSummary as MyDeck } from '../decks/api'
 
 interface DeckList { id: string; format: string; archetype: string; source: string | null; main: DeckEntry[]; sideboard: DeckEntry[]; missing: string[]; mainCount: number; playable: boolean }
@@ -28,6 +30,8 @@ interface Setup {
   debug?: boolean
   /** Each seat gets a deck drawn at random as the match starts (a playable one, or any in debug mode); the pickers aren't used. */
   randomDecks?: boolean
+  /** The deck group the pickers and the random draw are narrowed to, by its id (none: every deck). */
+  deckGroup?: string
 }
 
 const SAVED = 'mtgduel.setup'
@@ -50,16 +54,27 @@ export function SetupScreen({ onStart, onReplays, onDecks, onPlaytest }: { onSta
   useEffect(() => {
     fetch('/api/bots').then((x) => x.json()).then(setBots).catch(() => {})
   }, [])
+  const [groups, setGroups] = useState<DeckGroup[]>([])
+  // The group being made (new) or changed.
+  const [editing, setEditing] = useState<DeckGroup | 'new' | null>(null)
   useEffect(() => {
-    saveShowBotDecks(botDecks)
-    listDecks(botDecks).then(setMine).catch((e) => setError(`Can't reach the duel server: ${e}`))
-  }, [botDecks])
+    listGroups().then(setGroups).catch(() => {})
+  }, [])
+  useEffect(() => { saveShowBotDecks(botDecks) }, [botDecks])
+  // A group may hold bot playtest decks, and any deck can be put in one.
+  const every = botDecks || !!setup.deckGroup || editing != null
+  useEffect(() => {
+    listDecks(every).then(setMine).catch((e) => setError(`Can't reach the duel server: ${e}`))
+  }, [every])
   useEffect(() => { localStorage.setItem(SAVED, JSON.stringify(setup)) }, [setup])
 
   // A debug match plays any deck: limits aren't enforced, and cards the engine can't run are left out.
   const debug = setup.debug ?? false
   const decks = mine ?? []
-  const playable = decks.filter((x) => x.problems.length === 0)
+  const group = groups.find((x) => x.id === setup.deckGroup) ?? null
+  // What the pickers list and a random deck is drawn from: the group's decks, or all of them (the bot playtests' only when asked for).
+  const listed = group ? inGroup(decks, group) : botDecks ? decks : decks.filter((d) => !d.tags?.includes('bot-playtest'))
+  const playable = listed.filter((x) => x.problems.length === 0)
   const bot = bots.find((x) => x.kind === setup.botKind)
   const update = (patch: Partial<Setup>) => setSetup((s) => ({ ...s, ...patch }))
 
@@ -108,17 +123,33 @@ export function SetupScreen({ onStart, onReplays, onDecks, onPlaytest }: { onSta
     }
   }
   const random = setup.randomDecks ?? false
-  const randomPool = debug ? decks : playable
+  const randomPool = debug ? listed : playable
   const blocked = (random
-    ? [mine === null ? "The decks haven't loaded (is the duel server running?)." : randomPool.length === 0 ? `There's no ${debug ? '' : 'playable '}deck to draw from.` : null]
+    ? [mine === null ? "The decks haven't loaded (is the duel server running?)." : randomPool.length === 0 ? `There's no ${debug ? '' : 'playable '}deck ${group ? `in ${group.name} ` : ''}to draw from.` : null]
     : [notReady(setup.you, 'your'), notReady(setup.bot, "the bot's")]).filter((x): x is string => x != null)
 
   return (
     <div className="setup">
       <h1>Duel</h1>
+      <div className="group-bar">
+        <label title="Only this group's decks are listed below, and random decks are drawn from it">Decks
+          <select value={group?.id ?? ''} onChange={(e) => update({ deckGroup: e.target.value || undefined })}>
+            <option value="">All decks</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.deckIds.length})</option>)}
+          </select>
+        </label>
+        {group ? <button onClick={() => setEditing(group)}>Change group</button> : null}
+        <button onClick={() => setEditing('new')}>New group</button>
+      </div>
+      {editing ? (
+        <GroupEditor group={editing === 'new' ? null : editing} decks={decks}
+          onSaved={(g) => { setGroups((all) => [...all.filter((x) => x.id !== g.id), g].sort((a, b) => a.name.localeCompare(b.name))); update({ deckGroup: g.id }); setEditing(null) }}
+          onDeleted={(id) => { setGroups((all) => all.filter((x) => x.id !== id)); update({ deckGroup: undefined }); setEditing(null) }}
+          onClose={() => setEditing(null)} />
+      ) : null}
       <div className="setup-columns">
-        <DeckPicker title="Your deck" mine={decks} debug={debug} random={random ? randomPool.length : null} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
-        <DeckPicker title="Bot's deck" mine={decks} debug={debug} random={random ? randomPool.length : null} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Your deck" group={group?.name ?? null} mine={listed} debug={debug} random={random ? randomPool.length : null} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Bot's deck" group={group?.name ?? null} mine={listed} debug={debug} random={random ? randomPool.length : null} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
         <div className="setup-panel">
           <h2>Match</h2>
           <label title="Also list the decks the bot playtests play (tagged bot-playtest, as imported net decks are); a random deck may then be one of them"><span><input type="checkbox" checked={botDecks} onChange={(e) => setBotDecks(e.target.checked)} /> Show bot playtest decks</span></label>
@@ -150,7 +181,7 @@ export function SetupScreen({ onStart, onReplays, onDecks, onPlaytest }: { onSta
               <option value={50}>50 minutes</option>
             </select>
           </label>
-          <label title="Each player is dealt a deck drawn at random as the match starts (a playable one; any in debug mode), whatever is chosen on the left"><span><input type="checkbox" checked={random} onChange={(e) => update({ randomDecks: e.target.checked })} /> 🎲 Select random decks</span></label>
+          <label title="Each player is dealt a deck drawn at random as the match starts (a playable one; any in debug mode) from the group chosen at the top, whatever is chosen on the left"><span><input type="checkbox" checked={random} onChange={(e) => update({ randomDecks: e.target.checked })} /> 🎲 Select random decks</span></label>
           <label><input type="checkbox" checked={setup.mulligans} onChange={(e) => update({ mulligans: e.target.checked })} /> Mulligans</label>
           <label>Seed <input placeholder="random" value={setup.seed} onChange={(e) => update({ seed: e.target.value.replace(/[^0-9]/g, '') })} /></label>
           <label title="Logs the whole game state at each of your decisions and adds a bug report button (F8) to the duel screen"><span><input type="checkbox" checked={setup.debug ?? false} onChange={(e) => update({ debug: e.target.checked })} /> Debug mode (playtesting)</span></label>
@@ -159,7 +190,7 @@ export function SetupScreen({ onStart, onReplays, onDecks, onPlaytest }: { onSta
             <button className="primary big" disabled={starting || blocked.length > 0} onClick={start}>{starting ? 'Starting' : 'Start'}</button>
           </span>
           {error ? <div className="error-text">{error}</div> : null}
-          <p className="hint">{debug ? `Debug mode: all ${decks.length} decks can be played; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} decks are playable with the engine as it stands (debug mode plays them all).`}</p>
+          <p className="hint">{debug ? `Debug mode: all ${listed.length} decks${group ? ` in ${group.name}` : ''} can be played; cards the engine can't run are left out of them.` : `${playable.length} of ${listed.length} decks${group ? ` in ${group.name}` : ''} are playable with the engine as it stands (debug mode plays them all).`}</p>
           <SavedMatches onContinue={onStart} />
           <button className="link" onClick={onReplays}>Game logs and replays</button>
           <button className="link" onClick={() => onDecks()}>Deck builder</button>
@@ -177,7 +208,7 @@ type SortKey = 'name' | 'modified' | 'cards' | 'set'
 const SORT = 'mtgduel.deckSort'
 
 /** `random`: the seat gets a random deck from that many, so what's chosen here isn't used (null: it is). */
-function DeckPicker({ title, mine, debug, random, choice, onChange, onHover, onDecks }: { title: string; mine: MyDeck[]; debug: boolean; random: number | null; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
+function DeckPicker({ title, group, mine, debug, random, choice, onChange, onHover, onDecks }: { title: string; group: string | null; mine: MyDeck[]; debug: boolean; random: number | null; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
   const source = sourceOf(choice)
   const setSource = (s: DeckSource) => onChange({ ...choice, source: s, usePasted: s === 'paste' })
   const [list, setList] = useState<DeckList | null>(null)
@@ -225,7 +256,7 @@ function DeckPicker({ title, mine, debug, random, choice, onChange, onHover, onD
   return (
     <div className={`setup-panel deck-picker${random != null ? ' random' : ''}`}>
       <h2>{title}</h2>
-      {random != null ? <div className="random-note">🎲 A random deck, drawn from {random} {debug ? '' : 'playable '}deck{random === 1 ? '' : 's'} as the match starts: what's chosen below isn't used.</div> : null}
+      {random != null ? <div className="random-note">🎲 A random deck, drawn from {random} {debug ? '' : 'playable '}deck{random === 1 ? '' : 's'}{group ? ` in ${group}` : ''} as the match starts: what's chosen below isn't used.</div> : null}
       <div className="tabs">
         <button className={source === 'mine' ? 'on' : ''} onClick={() => setSource('mine')}>My decks</button>
         <button className={source === 'paste' ? 'on' : ''} onClick={() => setSource('paste')}>Paste a list</button>
@@ -233,7 +264,7 @@ function DeckPicker({ title, mine, debug, random, choice, onChange, onHover, onD
       </div>
       {source === 'mine' ? (
         mine.length === 0 ? (
-          <div className="hint">No saved decks yet. <button className="link" onClick={() => onDecks()}>Build one</button></div>
+          <div className="hint">{group ? `No deck of ${group} is among the saved ones.` : 'No saved decks yet.'} <button className="link" onClick={() => onDecks()}>Build one</button></div>
         ) : (
           // Double-clicking a deck opens it in the deck builder.
           <div className="deck-table-wrap">
