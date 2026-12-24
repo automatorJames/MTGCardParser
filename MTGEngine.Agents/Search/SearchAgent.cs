@@ -522,7 +522,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 || action.Options[best.Action] is CastSpell deferrable && CastFace(state, deferrable) is { IsLand: false, IsInstant: false, IsSorcery: false } permanent
                     && !permanent.Keywords.Contains("Haste") && !permanent.Keywords.Contains("Flash"))
             && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } wait } passing
-            && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02) * scale)
+            && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02) * scale
+            // (Trapped in the Screen, scored ahead of passing with every seed, waited till the one blocker it exiled had blocked.)
+            && !(AttackPlans(state, action.Player).Any(x => x.Count > 0) && HelpsTheAttack(game, action.Player, best)))
         {
             best = wait;
             Stats.Deferred++;
@@ -980,6 +982,19 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return null;
         }
         return settled.State;
+    }
+
+    /// <summary>Whether the plan carried out leaves the opponent a creature fewer to block with, or a creature of the player's already there stronger or with a keyword more: before combat, not after.</summary>
+    static bool HelpsTheAttack(Game game, PlayerId me, Plan plan)
+    {
+        var state = game.State;
+        if (After(game, me, plan) is not { } after)
+            return false;
+        static bool Blocks(GameState s, GameObject x) => !x.Tapped && Characteristics.Of(s, x) is { IsCreature: true } traits && CombatPlans.MayBlock(s, x, traits);
+        static bool Better(Characteristics was, Characteristics now) => was.IsCreature && now.IsCreature && (now.Power > was.Power || now.Toughness > was.Toughness || now.Keywords.Any(k => !was.HasKeyword(k)));
+        return state.Battlefield.Any(x => after.Object(x.Id) is var now && (x.Controller != me
+            ? Blocks(state, x) && !(now is { Zone: Zone.Battlefield } && now.Controller != me && Blocks(after, now))
+            : now is { Zone: Zone.Battlefield } && Better(Characteristics.Of(state, x), Characteristics.Of(after, now))));
     }
 
     /// <summary>Whether all but one permanent is as it was: no life or card came or went, and nothing new but creatures that can't attack this turn.</summary>

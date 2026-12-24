@@ -495,6 +495,21 @@ public sealed class BotJudgementTests3
             }).FirstOrDefault(x => x is not null) ?? "nothing";
         }).Distinct().OrderBy(x => x).ToList();
 
+    // The user's report: Arabella attacked, Broodspinner blocked her, and only then did the bot exile it with Trapped in the Screen.
+    [Fact]
+    public void What_removes_a_blocker_comes_before_the_attack()
+    {
+        int First(string blocker) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed), new PassiveAgent(), "Plains", 3, ("Trapped in the Screen", P0, Zone.Hand), ("Arabella, Abandoned Doll", P0, Zone.Battlefield), (blocker, P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            var turn = game.Log.Skip(start).ToList();
+            return turn.FindIndex(x => x is SpellCast) is >= 0 and var cast && turn.FindIndex(x => x is AttackersDeclared { Attackers.Count: > 0 }) is var attack && attack > cast;
+        });
+        Assert.Equal(12, First("Broodspinner"));
+    }
+
     // The user's report: Piggy Bank attacked into Fear of Isolation, which blocked and was left with one toughness, and the bot, with Scorching Dragonfire and
     // the mana for it, passed its second main phase: an instant can wait, but the damage can't.
     [Fact]
