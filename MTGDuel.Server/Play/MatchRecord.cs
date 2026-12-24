@@ -62,6 +62,26 @@ public sealed class MatchStore(string folder)
         }
     }
 
+    /// <summary>
+    /// The server stops with someone at the match: it was in play until <paramref name="now"/>, however long ago its last move was. (A game
+    /// left open for three hours without one was forgotten at the next publish, since only its log's last line was asked.)
+    /// </summary>
+    public void InPlayUntil(string id, DateTime now)
+    {
+        lock (_saving.GetOrAdd(id, _ => new object()))
+            if (All().FirstOrDefault(x => x.Id == id) is { } record)
+                Save(record with { UpdatedUtc = now });
+    }
+
+    /// <summary>Whether a match was last saved, moved on or in play longer than <paramref name="within"/> ago.</summary>
+    public static bool LongAgo(MatchRecord record, DateTime now, TimeSpan within)
+    {
+        var touched = record.UpdatedUtc;
+        if (record.CurrentLog is { } log && File.Exists(log) && File.GetLastWriteTimeUtc(log) > touched)
+            touched = File.GetLastWriteTimeUtc(log);
+        return now - touched > within;
+    }
+
     /// <summary>Whether a match is saved to be resumed.</summary>
     public bool Has(string id) => id.All(char.IsAsciiLetterOrDigit) && File.Exists(PathOf(id));
 

@@ -190,6 +190,34 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         return (record, sink.Waiting, board, store);
     }
 
+    // The user's game stood open for three hours without a move; a publish then forgot it as one left long ago.
+    [Fact]
+    public void A_match_someone_is_at_when_the_server_stops_is_taken_up_again_however_long_ago_its_last_move_was()
+    {
+        var folder = Directory.CreateTempSubdirectory("matches").FullName;
+        try
+        {
+            var (store, now, hour) = (new MatchStore(folder), DateTime.UtcNow, TimeSpan.FromHours(1));
+            var log = Path.Combine(folder, "game.jsonl");
+            File.WriteAllText(log, "{}\n");
+            File.SetLastWriteTimeUtc(log, now.AddHours(-3));
+            foreach (var id in new[] { "open", "left" })
+                store.Save(new MatchRecord(id, new MatchSetup([]), [], [], [], log, now.AddHours(-3)));
+            MatchRecord Of(string id) => store.All().Single(x => x.Id == id);
+            Assert.True(MatchStore.LongAgo(Of("open"), now, hour));
+            store.InPlayUntil("open", now);
+            store.InPlayUntil("gone", now);
+            Assert.False(MatchStore.LongAgo(Of("open"), now.AddMinutes(2), hour));
+            Assert.True(MatchStore.LongAgo(Of("open"), now.AddHours(2), hour));
+            Assert.True(MatchStore.LongAgo(Of("left"), now, hour));
+            Assert.Equal((log, 2), (Of("open").CurrentLog, store.All().Count()));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void A_match_saved_and_left_is_kept_and_goes_on_where_it_was()
     {
