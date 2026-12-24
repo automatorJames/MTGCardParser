@@ -489,6 +489,18 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>How many events of a kind have come since the trigger now resolving, of <paramref name="source"/>, went on the stack; none where that isn't what resolves.</summary>
+    internal int SinceItTriggered(ObjectId? source, Func<GameEvent, bool> counts)
+    {
+        var since = 0;
+        for (var i = _resolvingItem < 0 ? -1 : _log.Count - 1; i >= 0 && _log[i] is not TurnBegan; i--)
+            if (_log[i] is Triggered { Item: var item } && item.Id == _resolvingItem)
+                return item.Source == source ? since : 0;
+            else if (counts(_log[i]))
+                since++;
+        return 0;
+    }
+
     /// <summary>What the item now resolving has exiled so far, in order ("puts all cards they exiled this way onto the battlefield").</summary>
     internal List<ObjectId> ExiledWhileResolving()
     {
