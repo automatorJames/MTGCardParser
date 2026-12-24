@@ -899,6 +899,51 @@ public sealed partial class Game
             assignments.Add((attacker.Id, at, amount));
         }
 
+        // What each is best dealt where there isn't enough for all: lethal to those that together are worth most (power and toughness,
+        // the earlier ones where it's the same; nothing for one that damage doesn't destroy), and what's over to the first of the others.
+        int[] MostKilled(IReadOnlyList<GameObject> among, IReadOnlyList<int> lethal, int damage)
+        {
+            var seen = among.Take(10).Select(x => Characteristics.Of(state, x)).ToList();
+            var worth = seen.Select(x => x.HasKeyword("Indestructible") ? 0 : 1 + Math.Max(0, x.Power) + Math.Max(0, x.Toughness)).ToList();
+            var (best, most) = (0, 0);
+            // (Counted down, with the first creature the highest bit: of equals the one that has the earlier creatures is met first.)
+            for (var set = (1 << worth.Count) - 1; set > 0; set--)
+            {
+                var (cost, value) = (0, 0);
+                for (var i = 0; i < worth.Count; i++)
+                    if ((set >> (worth.Count - 1 - i) & 1) != 0)
+                        (cost, value) = (cost + lethal[i], value + worth[i]);
+                if (cost <= damage && value > most)
+                    (best, most) = (set, value);
+            }
+            var plan = among.Select((_, i) => i < worth.Count && (best >> (worth.Count - 1 - i) & 1) != 0 ? lethal[i] : 0).ToArray();
+            plan[Math.Max(0, Array.IndexOf(plan, 0))] += damage - plan.Sum();
+            return plan;
+        }
+
+        // A creature's combat damage among the creatures it fights, as its controller chooses (510.1c-d): asked where it
+        // isn't enough to be lethal to each of them; where it is, each is dealt that much. What an agent with no opinion
+        // answers kills the most it can (MostKilled). The last of them has the rest where it
+        // <paramref name="keepsRest"/>; with trample it's for what the attacker attacks, and is the answer here.
+        int Divided(GameObject from, Characteristics traits, IReadOnlyList<GameObject> among, int damage, bool keepsRest)
+        {
+            var lethal = among.Select(x => Math.Max(0, LethalThreshold(Characteristics.Of(state, x)) - x.Damage))
+                .Select(x => Math.Max(1, traits.HasKeyword("Deathtouch") ? Math.Min(x, 1) : x)).ToList();
+            var scarce = among.Count > 1 && damage < lethal.Sum();
+            var plan = scarce ? MostKilled(among, lethal, damage) : null;
+            for (var i = 0; i < among.Count && damage > 0; i++)
+            {
+                var last = i == among.Count - 1;
+                var amount = last && (keepsRest || scarce) ? damage : Math.Min(damage, lethal[i]);
+                if (scarce && !last)
+                    amount = Math.Clamp(Decide(new ChooseNumber(from.Controller, $"Assign how much of {from.Card.Name}'s {damage} damage to {among[i].Card.Name} ({lethal[i]} is lethal)? The rest goes to {string.Join(", ", among.Skip(i + 1).Select(x => x.Card.Name))}", 0, damage, from.Id) { Suggested = Math.Min(damage, plan[i]) }).Number, 0, damage);
+                if (amount > 0)
+                    assignments.Add((from.Id, TargetRef.Of(among[i].Id), amount));
+                damage -= amount;
+            }
+            return damage;
+        }
+
         bool Deals(GameObject obj)
         {
             var traits = Characteristics.Of(state, obj);
@@ -994,19 +1039,7 @@ public sealed partial class Game
                 continue;
             }
 
-            var remaining = power;
-            foreach (var blocker in blockers)
-            {
-                if (remaining <= 0)
-                    break;
-                var blockerTraits = Characteristics.Of(state, blocker);
-                var lethal = Math.Max(0, LethalThreshold(blockerTraits) - blocker.Damage);
-                if (traits.HasKeyword("Deathtouch"))
-                    lethal = Math.Min(lethal, 1);
-                var amount = blocker == blockers[^1] && !tramples ? remaining : Math.Min(remaining, Math.Max(lethal, 1));
-                assignments.Add((attacker.Id, TargetRef.Of(blocker.Id), amount));
-                remaining -= amount;
-            }
+            var remaining = Divided(attacker, traits, blockers, power, keepsRest: !tramples);
             if (remaining > 0 && tramples)
                 ToWhatItAttacks(attacker, traits, remaining);
         }
@@ -1026,19 +1059,8 @@ public sealed partial class Game
                 var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Banding: the band member {blocker.Card.Name} deals its combat damage to", members, 1, 1)).Targets?.Where(members.Contains).Select(x => (TargetRef?)x).FirstOrDefault() ?? members[0];
                 attacked = attacked.Where(a => a.Id == picked.Object.Value).ToList();
             }
-            // A creature blocking several attackers divides its damage among them in order, lethal to each before the next.
-            var remaining = CombatDamageOf(traits);
-            foreach (var attacker in attacked)
-            {
-                if (remaining <= 0)
-                    break;
-                var lethal = Math.Max(0, LethalThreshold(Characteristics.Of(state, attacker)) - attacker.Damage);
-                if (traits.HasKeyword("Deathtouch"))
-                    lethal = Math.Min(lethal, 1);
-                var amount = attacker == attacked[^1] ? remaining : Math.Min(remaining, Math.Max(lethal, 1));
-                assignments.Add((blocker.Id, TargetRef.Of(attacker.Id), amount));
-                remaining -= amount;
-            }
+            // A creature blocking several attackers divides its damage among them in the same way.
+            Divided(blocker, traits, attacked, CombatDamageOf(traits), keepsRest: true);
         }
 
         // Combat damage is dealt all at once: one damage event.

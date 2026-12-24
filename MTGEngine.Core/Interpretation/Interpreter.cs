@@ -3789,7 +3789,8 @@ public static class Interpreter
             case CanAsThough asThough:
             {
                 var objects = asThough.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(asThough.Objects, ctx);
-                var until = UntilTurn(asThough.Duration, state, ctx.Controller);
+                // ("This creature can attack this turn as though …": the "this turn" of what it can do, Stalked Researcher.)
+                var until = UntilTurn(asThough.Duration ?? asThough.During, state, ctx.Controller);
                 if (Characteristics.AsThough(asThough) is not { } allowance || until is null)
                     return Skipped(game, asThough, "as though", ctx);
                 // "Until end of turn, this creature can be the target of spells and abilities controlled by target player as
