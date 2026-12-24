@@ -72,10 +72,14 @@ public static class InsteadRewrite
             // "Return target creature to its owner's hand. If that creature is attacking, you may put it on top of its owner's library
             // instead.": under the condition the replacement is offered, and the step stands if it's declined. (A "you may choose both
             // instead" of modes is the modal rewrite's.)
-            else if (list[i] is SpellAbility { Effect: Conditional { Then: Optional { Effect: var maybe, Chooser: null or PlayerSelector { Kind: PlayerKind.You } } may, Else: null } offered }
+            // ("Search your library for a basic land card, reveal it, put it into your hand, then shuffle. Morbid — You may put that card onto
+            // the battlefield instead of putting it into your hand if …", Caravan Vigil: offered as the card found is put somewhere.)
+            else if ((list[i] is LabeledAbility { Ability: SpellAbility worded } ? worded : list[i]) is SpellAbility { Effect: Conditional { Then: Optional { Effect: var maybe, Chooser: null or PlayerSelector { Kind: PlayerKind.You } } may, Else: null } offered }
                      && InsteadOf(maybe) is { } replacement and not ChooseModes && list[i - 1] is SpellAbility before)
             {
-                Effect Offer(Effect step) => new Conditional(offered.If,
+                Effect Offer(Effect step) => step is SearchLibrary { Placement: ChangeZone put } search && replacement is ChangeZone { Objects: Reference { Binding: null } } otherwise
+                    ? search with { Placement = OfferOf(otherwise with { Objects = put.Objects }, put) } : OfferOf(replacement, step);
+                Effect OfferOf(Effect replacement, Effect step) => new Conditional(offered.If,
                     new Sequence([may with { Effect = Fill(replacement, step) }, new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "DidNot"), step)]), step);
                 // "Clash with an opponent, then return target creature to its owner's hand. If you win, you may put that creature on top
                 // of its owner's library instead.": the last step is the one replaced.
