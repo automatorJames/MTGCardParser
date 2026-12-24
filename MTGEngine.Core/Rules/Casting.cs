@@ -652,6 +652,9 @@ public sealed partial class Game
         {
             if (CantPayLifeAsCost(player) || State.Player(player).Life < standingLife)
                 return;
+        // "Tap two untapped creatures and/or lands you control": chosen before the mana is paid, so none of it comes from them.
+        if (!ChooseTapped(actions, obj, player, x, () => ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay))))
+            return;
             actions.Add(new PayCost(new PayLife(new Fixed(standingLife))));
         }
         _lastSpent = ManaPool.Empty;
@@ -786,7 +789,8 @@ public sealed partial class Game
         // "Costs {2} less for each creature sacrificed this way": as many as it takes, none of them making mana for it too.
         if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
             return FewestForCost(obj, player, mana, ExilableForCost(obj, player), true) >= 0;
-        return AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)))
+        // (What is tapped for the cost makes none of the mana: Fear of Exposure off two lands and two more.)
+        return HoldingTapped(obj, player, () => AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player))))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
 
