@@ -1480,4 +1480,25 @@ public sealed class RandomSampleTests3
         var me = new Do(says: "empower"); var game = Start(me); Cast(game, "Vraska's Final Mercy"); var first = Tokens(game).Single().Id; var second = game.CreateToken(new MTGRulesIR.Model.TokenSpec(Types: ["Planeswalker"], Subtypes: ["Jace"]), P0); game.Emit(new CountersChanged(second, "loyalty", 1)); Cast(game, "Vraska's Final Mercy"); Assert.Equal((13, 2, true), (Counters(game, first, "loyalty") + Counters(game, second, "loyalty"), Tokens(game).Count, Asks(me, "choose a Jace token")));
     }
 
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "Foe>Mine")]
+    public void Become_the_Pilot_hides_who_attacks_another(bool theirs, string blocks)
+    {
+        var them = new Do(); var game = Start(null, them); var it = Put(game, Creature("Mine"), theirs ? P1 : P0); if (theirs) { game.Emit(new ControlChanged(it, P0)); game.Emit(new SummoningSicknessCleared(P0)); } Dress(game, "Become the Pilot", it); Foe(game); Assert.Equal(("4/4", blocks), (PT(game, it), Blocks(game, them, it)));
+    }
+
+    [Fact]
+    public void Suppression_Field_taxes_a_fetch_but_not_mana()
+    {
+        var game = Start(null, new Do("Plains")); Put(game, "Suppression Field"); var wilds = Put(game, "Evolving Wilds", P1); Only(game, "C", P1); Assert.False(Can(game, wilds, P1)); Only(game, "CC", P1); game.Take(Abilities(game, wilds, P1).Single(), P1); Settle(game); Assert.Equal((1, 0), (On(game, "Plains", P1), Pool(game, P1)));
+        var drum = Put(game, "Springleaf Drum"); Mine(game); Only(game, ""); Assert.True(Can(game, drum));
+    }
+
+    [Fact]
+    public void Etched_Slith_takes_a_players_counter()
+    {
+        var game = Start(new Do("P1")); var it = Put(game, "Etched Slith"); game.Emit(new EnergyChanged(P1, 3)); Hit(game, it, P1, 1); Assert.Equal((1, 2), (Counters(game, it), game.P1().Energy));
+    }
+
 }
