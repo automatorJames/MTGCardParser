@@ -366,7 +366,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal("3/3", PT(no, Cast(no, "Dominion Saboteur")));
     }
 
-    [Fact(Skip = "fault: The Master keeps tokens from a delayed trigger")]
+    [Fact]
     public void The_Master_keeps_tokens_from_a_delayed_trigger()
     {
         var game = Start(new Do("Test Bear"));
@@ -427,7 +427,7 @@ public sealed class HandWrittenLinesTests9
         }
     }
 
-    [Theory(Skip = "fault: Torgaar halves a player or no one")]
+    [Theory]
     [InlineData("", 7, 7)]
     [InlineData("P1", 7, 10)]
     [InlineData("P0", 10, 7)]
@@ -467,7 +467,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((Math.Min(2, creatures), 4 - Math.Min(2, creatures)), (Hand(game) - hand, Library(game)));
     }
 
-    [Fact(Skip = "fault: Brilliant Ultimatum plays from the pile you pick")]
+    [Fact]
     public void Brilliant_Ultimatum_plays_from_the_pile_you_pick()
     {
         var (me, them) = (new Do(says: "Island"), new Do("Island|Ape", few: true));
@@ -501,14 +501,16 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((4, 1, 13), (game.P1().Graveyard.Count, Hand(game) - hand, Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: Denry Klin sees himself enter")]
+    [Fact]
     public void Denry_Klin_sees_himself_enter()
     {
         var game = Start(new Do(says: "+1/+1"));
         var it = Cast(game, "Denry Klin, Editor in Chief");
         Assert.Equal(2, Counters(game, it));
         Assert.Equal(2, Counters(game, Cast(game, Bear)));
-        Assert.Equal(0, Counters(game, Cast(game, Bear, P1)));
+        var foe = Put(game, Bear, P1);
+        Settle(game);
+        Assert.Equal(0, Counters(game, foe));
         Assert.All(new[] { Put(game, Bear with { IsToken = true }, P0) }, x => { Settle(game); Assert.Equal(0, Counters(game, x)); });
     }
 
@@ -571,7 +573,7 @@ public sealed class HandWrittenLinesTests9
         Assert.False(May(game, mine));
     }
 
-    [Theory(Skip = "fault: Nikos shards are angels until the end step")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Nikos_shards_are_angels_until_the_end_step(bool token)
@@ -646,7 +648,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((18, 18), (Life(game), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: Shirei knows the card and herself")]
+    [Theory]
     [InlineData("shirei")]
     [InlineData("card")]
     [InlineData("stolen")]
@@ -678,12 +680,12 @@ public sealed class HandWrittenLinesTests9
         Assert.Empty(Tokens(game));
     }
 
-    [Theory(Skip = "fault: Dubious Challenge offers one to the opponent")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Dubious_Challenge_offers_one_to_the_opponent(bool takes)
     {
-        var game = Start(new Do(picks: "Big|Small"), new Do(yes: takes, picks: "Big", few: true));
+        var game = Start(new Do(picks: "Big|Small"), new Do(yes: takes, picks: takes ? "Big" : "", few: true));
         var (big, small) = (Top(game, Creature("Big", 9, 9)), Top(game, Creature("Small", 1, 1)));
         Cast(game, "Dubious Challenge");
         Assert.Equal((takes ? P1 : P0, P0, "Battlefield,Battlefield"), (game.State.Object(big).Controller, game.State.Object(small).Controller, Zones(game, big, small)));
@@ -704,7 +706,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((life, left), (Life(game), Counters(game, it, "echo")));
     }
 
-    [Fact(Skip = "fault: The Rani investigates for her marked ally")]
+    [Fact]
     public void The_Rani_investigates_for_her_marked_ally()
     {
         var game = Start(new Do("Test Bear"));
@@ -715,7 +717,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Contains(Tokens(game), x => x.Card.Subtypes.Contains("Clue"));
     }
 
-    [Theory(Skip = "fault: Make an Example of the pile you pick")]
+    [Theory]
     [InlineData("A", "A", "Graveyard,Battlefield,Battlefield")]
     [InlineData("A", "B", "Battlefield,Graveyard,Battlefield")]
     [InlineData("", "no cards", "Battlefield,Battlefield,Battlefield")]
@@ -772,7 +774,9 @@ public sealed class HandWrittenLinesTests9
         for (var i = 0; i < before; i++) Count(game, Put(game, Bear, P1, Zone.Exile), "hit", 1);
         for (var i = 0; i < creatures; i++) Put(game, Bear, P1);
         Hit(game, it, P1, 3);
-        Assert.Equal((creatures == 0 ? Zone.Battlefield : Zone.Library, lost), (In(game, it), game.P1().Lost));
+        Assert.Equal(lost, game.P1().Lost);
+        // (With the third hit the game is over, and nothing is left to shuffle.)
+        if (!lost) Assert.Equal(creatures == 0 ? Zone.Battlefield : Zone.Library, In(game, it));
     }
 
     [Fact]
@@ -916,7 +920,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((23, Zone.Graveyard), (Life(game), In(game, angel)));
     }
 
-    [Theory(Skip = "fault: Iridescent Hornbeetle counts what you put")]
+    [Theory]
     [InlineData("died", 2)]
     [InlineData("removed", 2)]
     [InlineData("theirs", 0)]
@@ -1006,7 +1010,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((Zone.Graveyard, true, 7, 7), (In(game, it), game.P1().Library.Contains(lent) || game.P1().Hand.Contains(lent), Hand(game), Hand(game, P1)));
     }
 
-    [Theory(Skip = "fault: Niko Defies Destiny counts foretold cards")]
+    [Theory]
     [InlineData("foretold", 22)]
     [InlineData("exiled", 20)]
     [InlineData("valkyrie", 22)]
@@ -1640,7 +1644,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal("3/3", PT(game, Tokens(game).Single().Id));
     }
 
-    [Theory(Skip = "fault: The Ghoul irradiates a player")]
+    [Theory]
     [InlineData("P0", "ghoul", 1)]
     [InlineData("P1", "zombie", 0)]
     [InlineData("P0", "token", 0)]
@@ -1800,7 +1804,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((Zone.Battlefield, 2, Zone.Graveyard), (In(game, dino), Hurt(game, dino), In(game, foe)));
     }
 
-    [Fact(Skip = "fault: Endless Whispers hands the dead across")]
+    [Fact]
     public void Endless_Whispers_hands_the_dead_across()
     {
         var game = Start();
@@ -2192,7 +2196,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((2, 16), (Tokens(game).Count, Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: Taskmaster is a human mercenary and no angel")]
+    [Theory]
     [InlineData("")]
     [InlineData("Serra Angel")]
     public void Taskmaster_is_a_human_mercenary_and_no_angel(string wants)
@@ -2244,7 +2248,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((1, 1), (Counters(game, it, "flying"), Counters(game, it, "vigilance")));
     }
 
-    [Fact(Skip = "fault: Peace Talks lets triggered abilities target")]
+    [Fact]
     public void Peace_Talks_lets_triggered_abilities_target()
     {
         var game = Start(new Do("Foe"));
@@ -2438,7 +2442,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal(size == "" ? [] : [size], Tokens(game).Select(x => PT(game, x.Id)));
     }
 
-    [Theory(Skip = "fault: Khorvaths Fury sorts players")]
+    [Theory]
     [InlineData("friend", "friend", 3, 3, 20, 20)]
     [InlineData("friend", "foe", 3, 2, 20, 18)]
     [InlineData("foe", "foe", 2, 2, 18, 18)]
@@ -2527,7 +2531,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal((Math.Min(2, exiled), Math.Max(0, exiled - 2)), (ids.Count(x => In(game, x) == Zone.Battlefield), ids.Count(x => In(game, x) == Zone.Library)));
     }
 
-    [Fact(Skip = "fault: Colfenors Urn remembers those that left")]
+    [Fact]
     public void Colfenors_Urn_remembers_those_that_left()
     {
         var game = Start();
@@ -2540,7 +2544,7 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal("Hand,Battlefield,Battlefield", Zones(game, ids));
         Assert.Equal(Zone.Graveyard, In(game, it));
     }
-    [Theory(Skip = "fault: Up to one target player may be none")]
+    [Theory]
     [InlineData("Veteran Ice Climber", "")]
     [InlineData("Veteran Ice Climber", "P1")]
     [InlineData("Endurance", "")]
@@ -2558,19 +2562,36 @@ public sealed class HandWrittenLinesTests9
         Assert.Equal(card == "Endurance" && who == "P1" ? Zone.Library : Zone.Graveyard, In(game, dead));
     }
 
-    [Fact(Skip = "fault: What an impetus goads is goaded")]
-    public void What_an_impetus_goads_is_goaded()
+    [Theory]
+    [InlineData("Shiny Impetus")]
+    [InlineData("Bloodthirsty Blade")]
+    public void What_an_impetus_goads_is_goaded(string card)
     {
         var game = Start();
         Enter(game, "Vengeful Ancestor");
         var foe = Put(game, Bear, P1);
-        game.Emit(new Attached(Put(game, "Shiny Impetus"), foe));
+        game.Emit(new Attached(Put(game, card), foe));
         Next(game, P1);
         Attack(game, foe);
         Assert.Equal(19, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: Twins of Discord bind creatures that come later")]
+    /// <summary>A rule for the turn about the creatures of a player named, or all others: those that come later too, not the one left out nor the other player's.</summary>
+    [Theory]
+    [InlineData("Ember Gale", "Block", true, false)]
+    [InlineData("Headliner Scarlett", "Block", true, false)]
+    [InlineData("Goblin War Cry", "Block", false, false)]
+    [InlineData("Mark for Death", "Block", false, false)]
+    [InlineData("Intimidation Bolt", "Attack", false, true)]
+    public void A_rule_for_the_turn_binds_what_comes_later(string card, string cant, bool first, bool mine)
+    {
+        var game = Start(new Do("P1|Giant"), new Do("Giant", picks: "Giant"));
+        var giant = Put(game, Creature("Giant", 5, 5), P1);
+        if (card == "Headliner Scarlett") Enter(game, card); else Cast(game, card);
+        Assert.Equal((first, true, mine), (Now(game, giant).Cant(cant), Now(game, Put(game, Bear, P1)).Cant(cant), Now(game, Put(game, Bear, P0)).Cant(cant)));
+    }
+
+    [Fact]
     public void Twins_of_Discord_bind_creatures_that_come_later()
     {
         var game = Start(new Do(says: "Even"));
@@ -2579,7 +2600,7 @@ public sealed class HandWrittenLinesTests9
         Assert.True(Now(game, Put(game, Bear, P1)).Cant("Block"));
     }
 
-    [Fact(Skip = "fault: Peace Talks covers what comes later")]
+    [Fact]
     public void Peace_Talks_covers_what_comes_later()
     {
         var game = Start();
