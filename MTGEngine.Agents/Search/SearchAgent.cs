@@ -47,7 +47,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Reveals">Turning up a creature that is fighting isn't given up for the fallback's pass within a margin.</param>
 /// <param name="Hidden">The evaluation counts a face-down creature for some of what it can be turned up to (<see cref="Standing.Hidden"/>).</param>
 /// <param name="Doubled">Nor into two blockers that together kill it and lose at most one worth less (<see cref="CombatPlans.OfferedToTwo"/>), as with <paramref name="Trades"/>.</param>
-/// <param name="Partial">With four attackers or more, attacks by some of them are plans too.</param>
+/// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
+/// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -91,9 +92,10 @@ public sealed record SearchOptions(
     bool Held = true,
     bool Exiled = true,
     bool Reveals = true,
-    bool Partial = true,
+    bool Partial = false,
     bool Hidden = true,
-    bool Doubled = true);
+    bool Doubled = true,
+    bool Unhurried = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -110,7 +112,8 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 {
     public string Describe(GameState state, ImmutableList<LegalAction> actions)
     {
-        string Name(ObjectId id) => state.Object(id)?.Card.Name ?? id.ToString();
+        // (Face down, by its number: the words are shown and recorded, and an opponent's isn't known.)
+        string Name(ObjectId id) => state.Object(id) is not { } named ? id.ToString() : named.FaceDown && named.Zone == Zone.Battlefield ? $"face-down {id}" : named.Card.Name;
         var text = actions[Action] switch
         {
             CastSpell cast => $"cast {Name(cast.Card)}",
@@ -308,6 +311,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             && action.Options.FindIndex(x => x is PassPriority) is var toPass and >= 0 && AttackPlans(state, action.Player).Any(x => x.Count > 0)
             && plans.RemoveAll(p => NothingForCombat(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
             plans.Insert(0, new Plan(toPass));
+        // Unhurried: nor is what could be done as well later, with the mana free and the opponent guessing till then (Spineseeker Centipede
+        // turned up in its first main phase, and then Oblivious Bookworm attacked alone).
+        if (_options.Unhurried && state.ActivePlayer == action.Player && state.StackIsEmpty && (state.IsMainPhase || state.Step == Step.BeginCombat)
+            && action.Options.FindIndex(x => x is PassPriority) is var toWait and >= 0
+            && plans.RemoveAll(p => p.Attackers is null && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
+            && !(last && plans.Any(Deploys)))
+            plans.Insert(0, new Plan(toWait));
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
@@ -320,7 +330,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (_options.PriorMargin > 0 && best.Attackers is null && best.Blocks is null
             && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
             && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
-            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 || _options.Reveals && RevealsFighter(state, action.Options[best.Action]) ? 0 : _options.PriorMargin * scale))
+            && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 || _options.Reveals && RevealsFighter(state, action.Options[best.Action])
+                || _options.Unhurried && state.Step == Step.End && action.Options[best.Action] is TurnFaceUp ? 0 : _options.PriorMargin * scale))
         {
             best = prior;
             Stats.PriorChoices++;
@@ -406,7 +417,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     DecisionResponse Unsearched(GameState state, ChooseAction action)
     {
         var response = fallback.Decide(state, action);
-        if (!_options.Timely || action.Options.ElementAtOrDefault(response.Index) is not CastSpell
+        if (!(_options.Timely && action.Options.ElementAtOrDefault(response.Index) is CastSpell || _options.Unhurried && action.Options.ElementAtOrDefault(response.Index) is TurnFaceUp)
             || state.ActivePlayer == action.Player && state.Step == Step.End && state.Player(action.Player).Hand.Count > 7)
             return response;
         return action.Options.FindIndex(x => x is PassPriority) is var pass and >= 0 ? DecisionResponse.Choose(pass) : response;
@@ -708,6 +719,74 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return state.Players.All(p => after.Player(p.Id).Life == p.Life) && after.Player(me).Hand.Count == state.Player(me).Hand.Count - (actions[plan.Action] is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand ? 1 : 0)
             && state.Battlefield.All(x => x.Id == id || after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(state, x) == Seen(after, now))
             && !after.Battlefield.Any(x => (x.Id == id || state.Object(x.Id) is not { Zone: Zone.Battlefield }) && CanJoin(x));
+    }
+
+    /// <summary>
+    /// Whether the plan is something it could do at any time that changes nothing about the position yet (see <see cref="SearchOptions.Unhurried"/>):
+    /// a flash creature, a creature turned up that attacks no better for it, or an ability of a permanent after which every creature is as it
+    /// was and no life, card, mana or land came of it (what it makes, a creature that can't attack yet, is as good at the end of the opponent's turn).
+    /// </summary>
+    static bool ChangesNothingYet(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
+    {
+        var state = game.State;
+        switch (actions[plan.Action])
+        {
+            case CastSpell cast:
+                return state.Player(me).Hand.Count <= 7 && state.Object(cast.Card) is { } card && card.Card.Keywords.Contains("Flash") && NothingForCombat(game, me, actions, plan);
+            case TurnFaceUp { Permanent: var id }:
+                return state.Object(id) is { } hidden && hidden.Card.Abilities.All(x => (x is MTGRulesIR.Model.LabeledAbility labeled ? labeled.Ability : x) is MTGRulesIR.Model.StaticAbility || Quiet(x, hidden.Card))
+                    && After(game, me, plan) is { } turned
+                    && LeavesTheRest(state, turned, me, id) && turned.Object(id) is { Zone: Zone.Battlefield } shown && !AttacksBetter(state, hidden, turned, shown);
+            case ActivateAbility { Source: var from, Index: var index }:
+                return state.Object(from) is { Zone: Zone.Battlefield } source && Characteristics.AbilitiesOf(state, source) is var abilities
+                    && abilities.ElementAtOrDefault(index) is MTGRulesIR.Model.ActivatedAbility && abilities.ElementAtOrDefault(index + 1) is not MTGRulesIR.Model.ActivationLimits
+                    && After(game, me, plan) is { } after && LeavesTheRest(state, after, me, default) && after.PermissionList.Count == state.PermissionList.Count && after.Temporary.Count == state.Temporary.Count
+                    && after.Player(me).Pool.Total <= state.Player(me).Pool.Total;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Whether a creature that could attack this turn does it better turned up: stronger, or harder to block.</summary>
+    static bool AttacksBetter(GameState before, GameObject hidden, GameState after, GameObject shown)
+    {
+        if (before.Step is not (Step.Main1 or Step.BeginCombat) || shown.Tapped || Characteristics.Of(after, shown) is not { IsCreature: true } traits || traits.Cant("Attack") || shown.EnteredThisTurn && !traits.HasKeyword("Haste"))
+            return false;
+        var down = Characteristics.Of(before, hidden);
+        return traits.Power > down.Power || Game.FewestBlockers(after, shown) > Game.FewestBlockers(before, hidden) || traits.Cant("BeBlocked") && !down.Cant("BeBlocked")
+            || traits.Keywords.Any(k => k is not ("Defender" or "Reach" or "Flash" or "Ward") && !down.HasKeyword(k));
+    }
+
+    /// <summary>The position once the plan is carried out on a copy and what it put on the stack has resolved; null if it can't be told.</summary>
+    static GameState After(Game game, PlayerId me, Plan plan)
+    {
+        var settled = new Settled();
+        try
+        {
+            game.Copy(game.State.Players.Select(p => p.Id == me ? new Forced(plan, game.State.Turn, settled) : (IDecisionMaker)settled).ToList(), seed: 0)
+                .Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+        }
+        catch (ProbeDone)
+        {
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        return settled.State;
+    }
+
+    /// <summary>Whether all but one permanent is as it was: no life or card came or went, and nothing new but creatures that can't attack this turn.</summary>
+    static bool LeavesTheRest(GameState state, GameState after, PlayerId me, ObjectId but)
+    {
+        static string Seen(GameState s, GameObject x)
+        {
+            var traits = Characteristics.Of(s, x);
+            return $"{x.Controller.Value} {x.FaceDown} {traits.IsCreature} {(traits.IsCreature ? $"{x.Tapped} {traits.Power}/{traits.Toughness} {x.Damage} {traits.Cant("Attack")} {traits.Cant("Block")} {traits.Cant("BeBlocked")} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))}" : "")} {string.Join(",", (x.Counters ?? ImmutableDictionary<string, int>.Empty).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}{c.Value}"))}";
+        }
+        return state.Players.All(p => after.Player(p.Id).Life == p.Life && after.Player(p.Id).Hand.Count == p.Hand.Count)
+            && state.Battlefield.All(x => x.Id == but || after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(state, x) == Seen(after, now))
+            && after.Battlefield.All(x => state.Object(x.Id) is { Zone: Zone.Battlefield } || x.Controller == me && Characteristics.Of(after, x) is { IsCreature: true } traits && !traits.HasKeyword("Haste"));
     }
 
     /// <summary>An ability with no word about attacks, or about anything another permanent or spell of this turn would have of it.</summary>

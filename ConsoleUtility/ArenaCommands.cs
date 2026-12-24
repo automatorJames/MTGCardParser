@@ -24,7 +24,7 @@ namespace ConsoleUtility;
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
 /// <c>scaled</c>, <c>timely</c>, <c>unforced</c>, <c>thrift</c>, <c>gangs</c>, <c>fuller</c> (see <see cref="SearchOptions"/>), <c>discards</c> (what the heuristic
-/// agent discards), <c>picks</c> (which card it puts into its hand), <c>held</c>, <c>exiled</c>, <c>reveals</c>, <c>partial</c>, <c>hidden</c>, <c>doubled</c>, <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it), and <c>trades</c> (a creature isn't attacked with into a blocker worth less that kills it unless that is clearly better).
+/// agent discards), <c>picks</c> (which card it puts into its hand), <c>held</c>, <c>exiled</c>, <c>reveals</c>, <c>partial</c> (off unless set to 1), <c>hidden</c>, <c>doubled</c>, <c>unhurried</c>, <c>pairs</c> (off unless set to 1: it blocks one attacker with two creatures, and attacks with that in mind; the simple bot won 48.4% of 4,000 games with it), <c>wards</c> (what a ward paid with a card takes off a target) <c>already</c> (a spell isn't taken for one that wins when the attack wins without it), <c>later</c> (a permanent that changes nothing about this turn's combat is cast after it), and <c>trades</c> (a creature isn't attacked with into a blocker worth less that kills it unless that is clearly better).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
@@ -105,7 +105,7 @@ static class ArenaCommands
                 CardWards = Whole("wards", 1) != 0,
                 Already = Whole("already", 1) != 0,
                 Later = Whole("later", 1) != 0, Trades = Whole("trades", 1) != 0,
-                Held = Whole("held", 1) != 0, Exiled = Whole("exiled", 1) != 0, Reveals = Whole("reveals", 1) != 0, Partial = Whole("partial", 1) != 0, Hidden = Whole("hidden", 1) != 0, Doubled = Whole("doubled", 1) != 0,
+                Held = Whole("held", 1) != 0, Exiled = Whole("exiled", 1) != 0, Reveals = Whole("reveals", 1) != 0, Partial = Whole("partial", 0) != 0, Hidden = Whole("hidden", 1) != 0, Doubled = Whole("doubled", 1) != 0, Unhurried = Whole("unhurried", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
@@ -138,7 +138,7 @@ static class ArenaCommands
                 {
                     (shown["holdinstants"], shown["restrain"], shown["savetricks"], shown["subsets"], shown["declare"], shown["moreblocks"], shown["patient"], shown["holdmana"], shown["equiponce"], shown["careful"]) = (options.HoldInstants, Whole("restrain", 0) != 0, options.SaveTricks, options.Subsets, options.Declare, options.MoreBlocks, options.Patient, options.HoldMana, options.EquipOnce, options.Careful);
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
-                    (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, Whole("picks", 1) != 0);
+                    (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, Whole("picks", 1) != 0);
                     (shown["pairs"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("wards", 1) != 0);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
                 }

@@ -45,7 +45,7 @@ public static class Standing
             .DistinctBy(x => x.Card.Id).ToList();
         if (cards.Count == 0)
             return 0;
-        var mana = state.Battlefield.Count(x => x.Controller == player && x.Card.IsLand);
+        var mana = state.Battlefield.Count(x => x.Controller == player && x.Card.IsLand && !x.FaceDown);
         var (worth, land) = (0.0, false);
         foreach (var (permission, card) in cards.OrderBy(x => x.Card.Card.ManaCost.ManaValue))
         {
@@ -68,7 +68,7 @@ public static class Standing
     {
         if (Game.PrintedFaceUpMana(creature) is not { } cost || !creature.Card.IsCreature)
             return 0;
-        var lands = state.Battlefield.Count(x => x.Controller == creature.Controller && x.Card.IsLand);
+        var lands = state.Battlefield.Count(x => x.Controller == creature.Controller && x.Card.IsLand && !x.FaceDown);
         return (cost.ManaValue <= lands ? 0.5 : cost.ManaValue <= lands + 2 ? 0.25 : 0) * Math.Max(0, Spending.Printed(creature.Card) - 1.4);
     }
 

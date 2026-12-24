@@ -277,4 +277,105 @@ public sealed class BotJudgementTests3
         Assert.False(Offered("Hill Giant", "Grizzly Bears"));
         Assert.False(Offered("Craw Wurm", "Grizzly Bears", "Raging Goblin"));
     }
+
+    /// <summary>Puts a card on the battlefield face down, manifested, able to attack.</summary>
+    static ObjectId Manifested(Game game, string card, PlayerId owner)
+    {
+        var hidden = Put(game, Named(card), owner);
+        game.Emit(new SummoningSicknessCleared(owner));
+        game.Emit(new ChoiceRecorded(hidden, "Manifested", "true"));
+        game.Emit(new TurnedFace(hidden, FaceDown: true));
+        return hidden;
+    }
+
+    /// <summary>The steps of the turns played in which the event asked about happened, by turn and step.</summary>
+    static List<string> When(Game game, Func<GameEvent, bool> what)
+    {
+        List<string> when = [];
+        var (turn, step) = (0, "");
+        foreach (var e in game.Log)
+        {
+            if (e is TurnBegan began)
+                turn = began.Turn;
+            if (e is StepBegan stepped)
+                step = stepped.Step.ToString();
+            if (what(e))
+                when.Add($"{turn} {step}");
+        }
+        return when;
+    }
+
+    // The user's report: Spineseeker Centipede turned up in the first main phase, three lands tapped, then Oblivious Bookworm attacked alone.
+    // Bookworm's end step asks whether anything was turned up this turn: then is soon enough.
+    [Fact]
+    public void A_creature_that_attacks_no_better_for_it_isnt_turned_up_before_the_attack()
+    {
+        List<string> Turned(bool unhurried) => Enumerable.Range(1, 16).SelectMany(seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Unhurried = unhurried }), null, "Forest", 4, ("Oblivious Bookworm", P0, Zone.Battlefield), ("Craw Wurm", P1, Zone.Battlefield));
+            Manifested(game, "Spineseeker Centipede", P0);
+            game.PlayTurn(P0);
+            return When(game, e => e is TurnedFace { FaceDown: false });
+        }).ToList();
+        var (with, without) = (Turned(true), Turned(false));
+        Assert.DoesNotContain(with, x => x.EndsWith("Main1") || x.EndsWith("BeginCombat") || x.EndsWith("Main2"));
+        Assert.Contains(without, x => x.EndsWith("Main1") || x.EndsWith("BeginCombat") || x.EndsWith("Main2"));
+        Assert.True(with.Count(x => x.EndsWith("End")) >= 12, string.Join(", ", with));
+    }
+
+    // What an ability makes that can't attack yet is made at the end of the opponent's turn; the mana is free until then.
+    [Fact]
+    public void A_token_is_made_at_the_end_of_the_opponents_turn()
+    {
+        List<string> Made(bool unhurried) => Enumerable.Range(1, 12).SelectMany(seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Unhurried = unhurried }), null, "Plains", 3, ("Mobilization", P0, Zone.Battlefield));
+            game.PlayTurn(P0);
+            game.PlayTurn(P1);
+            return When(game, e => e is ObjectCreated { Object.Card.IsToken: true });
+        }).ToList();
+        var (with, without) = (Made(true), Made(false));
+        Assert.DoesNotContain(with, x => x.StartsWith("4 "));
+        Assert.Contains(without, x => x.StartsWith("4 "));
+        Assert.True(with.Count >= 10, string.Join(", ", with));
+    }
+
+    // What an opponent's face-down creature is, the bot can't know: whatever it hides, every plan scores the same.
+    [Fact]
+    public void An_opponents_face_down_card_changes_nothing_of_the_choice()
+    {
+        var list = Cards.DeckOf("B", [(Named("Grizzly Bears"), 8), (Named("Hill Giant"), 8), (Named("Craw Wurm"), 8), (Cards.Basic("Forest"), 16)]);
+        string Judged(string hidden, int seed)
+        {
+            var bot = Bot(seed, x => x with { Decks = new DeckModel([list]) });
+            var said = new List<string>();
+            var game = Board(new Told(bot, said), null, "Mountain", 5, ("Lightning Bolt", P0, Zone.Hand), ("Grizzly Bears", P0, Zone.Hand), ("Hill Giant", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            foreach (var _ in Enumerable.Range(0, 6))
+                Put(game, Cards.Basic("Forest"), P1);
+            Manifested(game, hidden, P1);
+            game.PlayTurn(P0);
+            return string.Join("\n", said);
+        }
+        foreach (var seed in Enumerable.Range(1, 6))
+        {
+            var bears = Judged("Grizzly Bears", seed);
+            Assert.Contains("/", bears);
+            Assert.Equal(bears, Judged("Craw Wurm", seed));
+            Assert.Equal(bears, Judged("Forest", seed));
+        }
+    }
+
+    /// <summary>Notes what the bot chose at each action, and what its search made of every plan.</summary>
+    sealed class Told(SearchAgent bot, List<string> said) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var response = bot.Decide(game, decision);
+            if (decision is ChooseAction { Paying: null })
+                said.Add($"{game.State.Step} {response.Index}: {string.Join(" | ", bot.LastSearch.Select(x => $"{x.Plan} {x.WinChance:R}/{x.Rollouts}"))}");
+            return response;
+        }
+    }
 }
