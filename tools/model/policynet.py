@@ -135,6 +135,9 @@ class PolicyNet(nn.Module):
         # An option's worth: what the hand-made evaluation would make of it, as far as that can be trusted, and what is to be added to that.
         self.guess, self.worth, self.trust = nn.Linear(width, 1), nn.Linear(width, 1), 0.84
         # words: the judges' word on what each option leaves behind.
+        # (Recorded from the same deal as the label they share its luck: blunt, noise added in learning (in chance), and deaf, the share of decisions
+        # learned without them, keep the network from trusting them for that.)
+        self.blunt, self.deaf = 0.0, 0.0
         self.heard, self.straight = (nn.Linear(3, width), nn.Linear(2, 1, bias=False)) if words else (None, None)
         for e in (self.card, self.zone, self.step, self.stacked, self.places, self.kind, self.ability, self.mode, self.says):
             nn.init.normal_(e.weight, std=0.1)
@@ -199,6 +202,10 @@ class PolicyNet(nn.Module):
         words = None
         if self.heard is not None:
             words, known = b["words"], ~b["words"].isnan().any(-1)
+            if self.training and self.deaf > 0:
+                known = known & (torch.rand(len(x), device=x.device) >= self.deaf)[owner]
+            if self.training and self.blunt > 0:
+                words = words + self.blunt * torch.randn_like(words)
             words = torch.stack([centered(w.nan_to_num(0.5), owner, len(x), known) for w in words.unbind(1)], 1) * known[:, None] * 10
             y = y + self.heard(torch.cat([words, known[:, None]], 1).clamp(-6, 6).to(y.dtype))
         for layer in self.across:

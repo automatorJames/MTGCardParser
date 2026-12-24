@@ -1,5 +1,5 @@
 """policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
-          [width=128] [layers=3] [across=1] [joint=0] [words=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
+          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
 The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
   quick   positions of many quick games (decisions.py … positions=): who wins
   games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
@@ -342,6 +342,7 @@ def main():
         for m in net.modules():
             if hasattr(m, "drop"):
                 m.drop = num("drop", 0.1)
+    net.blunt, net.deaf = num("blunt", 0.0), num("deaf", 0.0)
     net.to(dev)
     place = opts.get("rows", dev)
     sources = [Quick(Data(f, dev, names, place), opts) for f in folders["quick"]] + [Games(Data(f, dev, names, place), opts) for f in folders["games"]] + [Leaf(f, names, opts) for f in folders["leaves"]]

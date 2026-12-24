@@ -42,7 +42,7 @@ def main():
         torch.manual_seed(5)
         names = [""] + sorted({c[0] for l in lines for c in json.loads(l)["cards"]})[::2]
         x = torch.tensor([json.loads(l)["features"] + json.loads(l)["rich"] for l in lines])
-        net = PolicyNet(names, x.mean(0), x.std(0).clamp_min(0.1), width=16, layers=2, across=2)
+        net = PolicyNet(names, x.mean(0), x.std(0).clamp_min(0.1), width=16, layers=2, across=2, words=1)
         for p in net.parameters():
             torch.nn.init.normal_(p, std=0.3)
     else:
@@ -56,6 +56,9 @@ def main():
     # So are a card's own vector and what it shares with cards alike.
     if "facts" in state:
         state["card.weight"] = state["card.weight"] + state.pop("facts") @ state.pop("fact.weight").T
+    # (What is heard goes into the guess too.)
+    if "straight.weight" in state:
+        state["straight.weight"] = net.trust * state["straight.weight"]
     text = lambda t: base64.b64encode(t.detach().float().cpu().numpy().astype("<f4").tobytes()).decode()
     json.dump({"kind": "policymodel", "width": net.width, "cards": net.names, "features": features, "tensors": {k: text(v) for k, v in state.items()}}, open(sys.argv[2], "w", encoding="utf-8", newline="\n"), ensure_ascii=False)
     if lines:
@@ -65,7 +68,7 @@ def main():
                 x = json.loads(l)
                 x["features"][THEIR_LANDS] = 0
                 keep = {k: x[k] for k in ("turn", "step", "own", "features", "rich", "cards", "combat", "onstack") if k in x}
-                keep["options"] = [{"source": decisions.source_of(o, x["cards"])} | {k: v for k, v in o.items() if k in ("kind", "card", "ability", "targets", "attack", "block", "mode")} for o in x["options"]]
+                keep["options"] = [{"source": decisions.source_of(o, x["cards"])} | {k: v for k, v in o.items() if k in ("kind", "card", "ability", "targets", "attack", "block", "mode", "leaf0", "value0")} for o in x["options"]]
                 f.write(json.dumps(keep | {"wins": wins, "worth": worth}, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
