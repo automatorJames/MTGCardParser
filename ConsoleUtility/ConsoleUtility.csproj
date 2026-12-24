@@ -7,6 +7,8 @@
     <Nullable>disable</Nullable>
     <!-- As the app runs: the engine allocates heavily, and under workstation GC its timings come out several times the app's. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
+    <!-- Left to itself, .NET keeps the server GC's budget down to a small heap's size, whatever DOTNET_GCgen0size says: with many games at once it collected hundreds of times a minute, each time for longer, up to most of the time. With 0 each core has a heap with the whole budget: more memory (some GB with DOTNET_GCgen0size=0x8000000), all but no pauses. -->
+    <GarbageCollectionAdaptationMode>0</GarbageCollectionAdaptationMode>
   </PropertyGroup>
 
   <ItemGroup>
