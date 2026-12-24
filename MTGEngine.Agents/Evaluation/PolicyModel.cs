@@ -75,6 +75,9 @@ public sealed class PolicyModel
     public (double Value, double[] Options) Evaluate(GameState state, PlayerId player, IReadOnlyList<Search.Plan> plans, ImmutableList<LegalAction> actions) =>
         Evaluate(PolicyInput.Of(state, player, plans, actions));
 
+    /// <summary>The chance that the player wins, with no plans to weigh: for the position a rollout ends in.</summary>
+    public double Value(GameState state, PlayerId player) => Evaluate(state, player, [], []).Value;
+
     public (double Value, double[] Options) Evaluate(PolicyInput input)
     {
         var (wins, worth) = Raw(input);

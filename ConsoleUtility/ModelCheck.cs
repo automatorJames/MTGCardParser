@@ -55,7 +55,13 @@ static class ModelCheck
         for (; clock.Elapsed.TotalSeconds < 3; asked += inputs.Count)
             foreach (var x in inputs)
                 model.Evaluate(x);
-        Console.WriteLine($"{inputs.Count} decisions, {inputs.Average(x => x.Cards.Count):F0} cards and {inputs.Average(x => x.Options.Count):F1} options each: the largest difference is {worst:F6} (log-odds); {clock.Elapsed.TotalMilliseconds / asked:F3} ms a decision on one core");
+        var decision = clock.Elapsed.TotalMilliseconds / asked;
+        var bare = inputs.Select(x => x with { Options = [] }).ToList();
+        clock.Restart();
+        for (asked = 0; clock.Elapsed.TotalSeconds < 3; asked += bare.Count)
+            foreach (var x in bare)
+                model.Evaluate(x);
+        Console.WriteLine($"{inputs.Count} decisions, {inputs.Average(x => x.Cards.Count):F0} cards and {inputs.Average(x => x.Options.Count):F1} options each: the largest difference is {worst:F6} (log-odds); {decision:F3} ms a decision on one core, {clock.Elapsed.TotalMilliseconds / asked:F3} ms a position with no options");
     }
 
     /// <summary>A card as evalcheck saves it.</summary>
