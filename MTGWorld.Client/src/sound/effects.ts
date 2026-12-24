@@ -1,3 +1,4 @@
+import type { Gait } from '../gaits.ts'
 import type { Synth } from './synth.ts'
 
 // What each thing sounds like: small, round and a bit silly.
@@ -9,7 +10,9 @@ export const EFFECTS = {
   road: s => { s.hiss({ from: any(1700, 2300), q: 1.5, long: 0.04, vol: 0.07 }); s.tone({ from: any(150, 180), to: 90, long: 0.05, vol: 0.09 }) },
   boards: s => { s.tone({ from: any(190, 230), to: 120, long: 0.08, vol: 0.16 }); s.hiss({ from: 700, q: 2, long: 0.04, vol: 0.05 }) },
   stone: s => { s.tone({ from: any(420, 520), to: 260, long: 0.05, vol: 0.07 }); s.hiss({ from: 2600, q: 2, long: 0.035, vol: 0.06 }) },
-  wade: s => s.hiss({ from: any(500, 700), to: 1300, q: 1.6, long: 0.2, vol: 0.5, attack: 0.05 }),
+  // The left foot in water, and the right: always the same two.
+  blorp: s => { s.tone({ from: 165, to: 430, long: 0.13, vol: 0.2, attack: 0.012 }); s.hiss({ from: 480, to: 850, q: 1.4, long: 0.1, vol: 0.16, attack: 0.02 }) },
+  shlup: s => { s.hiss({ from: 650, to: 2100, q: 2.2, long: 0.14, vol: 0.42, attack: 0.045 }); s.tone({ from: 520, to: 230, long: 0.08, vol: 0.13, at: 0.06 }) },
   jump: s => s.tone({ from: 300, to: 720, long: 0.17, vol: 0.17, attack: 0.01 }),
   land: s => { s.tone({ from: 170, to: 70, long: 0.1, vol: 0.22 }); s.hiss({ from: 700, q: 0.7, long: 0.07, vol: 0.07 }) },
   swing: s => s.hiss({ from: 900, to: 3600, q: 1.8, long: 0.17, vol: 0.2, attack: 0.04 }),
@@ -58,6 +61,8 @@ export const EFFECTS = {
   sneeze: s => { s.tone({ type: 'sawtooth', from: 520, to: 90, long: 0.35, vol: 0.22 }); s.hiss({ from: 2600, to: 280, q: 0.5, long: 0.9, vol: 0.6, attack: 0.01 }); s.tone({ from: 120, to: 45, long: 0.5, vol: 0.5 }); s.tone({ from: 700, to: 1500, long: 0.7, vol: 0.09, at: 0.12, waver: [11, 0.04] }) },
   // Over it, and the heels come together.
   clear: s => { s.bell(note(7), 0.32, 0.055); s.bell(note(12), 0.42, 0.065, 0.055) },
+  // Into a rock, and what one says to that.
+  oof: s => { s.tone({ from: 230, to: 85, long: 0.13, vol: 0.34 }); s.hiss({ from: 900, q: 0.8, long: 0.06, vol: 0.16 }); s.tone({ type: 'triangle', from: 400, to: 215, long: 0.17, vol: 0.2, at: 0.05, attack: 0.012 }) },
   // Oh, forget it.
   quit: s => { s.tone({ type: 'triangle', from: note(2), to: note(1), long: 0.1, vol: 0.13 }); s.tone({ type: 'triangle', from: note(-2), to: note(-7), long: 0.26, vol: 0.14, at: 0.11 }) },
   tame: s => [0, 4, 7, 9, 12].forEach((n, i) => s.bell(note(n - 5), 1.1, 0.12, i * 0.12)),
@@ -80,4 +85,17 @@ export function mumble(s: Synth, text: string, pitch: number) {
     s.tone({ type: 'triangle', from: f * 1.22, to: f, long: 0.05, vol: 0.2, at: i * 0.062, attack: 0.003 })
     s.hiss({ from: f * 6, q: 1.2, long: 0.014, vol: 0.05, at: i * 0.062, attack: 0.002 })
   }
+}
+
+/** What each manner of walking adds to the sound of the ground: a hint of what it is like, and no more. */
+export const TREADS: Partial<Record<Gait, (s: Synth, firm: boolean, left: boolean) => void>> = {
+  // Half a boot, half a snare.
+  march: (s, firm) => { s.hiss({ from: 2500, q: 0.8, long: firm ? 0.085 : 0.055, vol: 0.06 }); s.tone({ type: 'triangle', from: 215, to: 165, long: 0.045, vol: 0.035 }) },
+  // The wash of a small wave.
+  sway: s => s.hiss({ from: 600, to: 1500, q: 0.9, long: 0.15, vol: 0.075, attack: 0.05 }),
+  // A thud, and a scuff.
+  shamble: (s, firm) => { if (firm) s.tone({ from: 125, to: 72, long: 0.09, vol: 0.1 }); else s.hiss({ from: 480, to: 1050, q: 1, long: 0.17, vol: 0.15, attack: 0.06 }) },
+  // Clogs.
+  skip: (s, firm, left) => s.tone({ from: left ? 540 : 640, to: left ? 400 : 480, long: 0.045, vol: firm ? 0.055 : 0.042 }),
+  prance: (s, _, left) => { s.tone({ from: left ? 780 : 920, long: 0.04, vol: 0.035 }); s.hiss({ from: 3400, q: 1.4, long: 0.03, vol: 0.05 }) },
 }

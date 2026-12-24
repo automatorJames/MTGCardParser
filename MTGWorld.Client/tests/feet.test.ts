@@ -1,47 +1,110 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Feet } from '../src/feet.ts'
+import { Feet, fit, type Footfall, type Pulse } from '../src/feet.ts'
+import { WALKS } from '../src/gaits.ts'
 import { Clock, halves, swing } from '../src/sound/clock.ts'
-import { type Track, TRACKS } from '../src/sound/score.ts'
+import { beatsOf, type Track, TRACKS } from '../src/sound/score.ts'
 import { WALK } from '../src/world/sim.ts'
 
-/** Walks for a while to a track, and tells when each step was to be heard. */
-function walk(track: Track | null, speed: number, fps: number, tempo = track?.tempo ?? 100, from = 0.37) {
-  const feet = new Feet(), clock = new Clock(), dt = 1 / fps, late = track?.swing ?? 0.5, heard: { at: number; strong: boolean; off: number }[] = []
-  clock.tempo = tempo
-  let fell = 0
+const ALL = Object.entries(TRACKS as Record<string, Track>)
+
+/** Where a track is at a moment, having begun at none. */
+function pulse(name: string, t: number, dark = false): Pulse {
+  const track = (TRACKS as Record<string, Track>)[name], c = new Clock()
+  c.tempo = dark ? track.night.tempo : track.tempo
+  return { at: halves(c.beatAt(t), track.swing), until: h => c.when(swing(h / 2, track.swing)) - t, rate: c.tempo / 30, meter: track.meter, dark, walk: WALKS[name as keyof typeof WALKS] ?? null }
+}
+/** Walks for a while to a track, and tells when each step was to be heard, and where in the music that is. */
+function walk(name: string | null, speed: number, fps: number, { dark = false, from = 0.37, wet = false } = {}) {
+  const feet = new Feet(), dt = 1 / fps, heard: (Footfall & { at: number; half: number })[] = []
+  let fell = 0, highest = 0
   for (let t = from; t < from + 14; t += dt) {
-    feet.step(dt, speed, true, track && { halves: halves(clock.beatAt(t), late), rate: tempo / 30 })
+    feet.step(dt, speed, true, wet, name === null ? null : pulse(name, t, dark))
     if (feet.fell) fell++
-    if (feet.heard) { const at = t + feet.heard.wait, h = halves(clock.beatAt(at), late); heard.push({ at, strong: feet.heard.strong, off: h }) }
+    highest = Math.max(highest, feet.pose.up)
+    if (feet.heard) { const at = t + feet.heard.wait; heard.push({ ...feet.heard, at, half: name === null ? 0 : pulse(name, at, dark).at }) }
   }
-  return { heard, fell }
+  return { heard, fell, highest }
 }
 
-test('the first step falls at once, and within a second and a half every one is on the beat, at any frame rate', () => {
-  for (const [name, t] of Object.entries(TRACKS as Record<string, Track>)) for (const tempo of [t.tempo, t.night.tempo]) for (const fps of [30, 60, 144]) for (const from of [0.1, 0.37, 0.62]) {
-    const { heard, fell } = walk(t, WALK, fps, tempo, from)
-    assert.ok(heard[0].at - from < 0.05, `${name}: late off the mark`)
+test('the first step falls at once and every other one where the pattern has it, at any frame rate, by day and by night', () => {
+  for (const [name, t] of ALL) for (const dark of [false, true]) for (const fps of [30, 60, 144]) for (const from of [0.1, 0.37, 0.62]) {
+    const { heard, fell } = walk(name, WALK, fps, { dark, from }), w = WALKS[name as keyof typeof WALKS], what = `${name}${dark ? ' by night' : ''} at ${fps}`
+    assert.ok(heard[0].at - from < 0.05, `${what}: late off the mark`)
+    assert.ok(Math.abs(fell - heard.length) <= 1, `${what}: ${fell} fell and ${heard.length} were heard`)
     const rate = heard.length / 14
-    assert.ok(rate > 2.2 && rate < 5.2, `${name} at ${tempo}: ${rate} steps a second`)
-    assert.ok(Math.abs(fell - heard.length) <= 1, `${name}: ${fell} fell and ${heard.length} were heard`)
-    for (const h of heard) {
-      if (h.at < from + 1.5) continue
-      const per = Math.round(rate / (tempo / 30)) >= 2 ? 2 : 1, off = Math.abs(h.off * per - Math.round(h.off * per)) / per / (tempo / 30)
-      assert.ok(off < 0.02, `${name} at ${tempo}, ${fps} fps: ${(off * 1000).toFixed(0)} ms off the beat at ${h.at.toFixed(2)}`)
+    assert.ok(rate > 1.9 && rate < 6, `${what}: ${rate} steps a second`)
+    heard.forEach((h, i) => {
+      if (!i) return
+      assert.ok(h.at - heard[i - 1].at > 0.08, `${what}: two steps on top of each other`)
+      const six = Math.round(h.half * 2), bar = t.meter * 4, off = Math.abs(pulse(name, h.at, dark).until(six / 2))
+      assert.ok(off < 0.001, `${what}: ${off * 1000} ms off`)
+      if (w) assert.match(w.bars[Math.floor(six / bar) % w.bars.length][six % bar], dark ? /[Xx+]/ : /[Xx.+]/, `${what}: a step where there is none`)
+    })
+    // And none of them is missed out, but for one or two on top of the first.
+    if (w) {
+      let want = 0
+      const last = Math.round(heard.at(-1)!.half * 2)
+      for (let six = Math.ceil(pulse(name, from + 0.3, dark).at * 2); six <= last; six++) if ((dark ? 'Xx+' : 'Xx.+').includes(w.bars[Math.floor(six / bar(t)) % w.bars.length][six % bar(t)])) want++
+      assert.ok(Math.abs(heard.filter(h => h.at > from + 0.3).length - want) <= 1, `${what}: ${heard.length} of ${want}`)
     }
+  }
+  function bar(t: Track) { return t.meter * 4 }
+})
+
+test('a pattern comes round with the sections of its tune, and is written right', () => {
+  for (const [name, w] of Object.entries(WALKS)) {
+    const t = (TRACKS as Record<string, Track>)[name]
+    for (const b of w.bars) { assert.equal(b.length, t.meter * 4, `${name}: ${b}`); assert.match(b, /^X[-Xx.+]*$/) }
+    for (const v of [t, t.night]) for (const f of v.form) assert.equal(v.parts[f.part].bars % w.bars.length, 0, name)
+    assert.ok(beatsOf(t, t.meter) > 0)
   }
 })
 
-test('walking slowly takes fewer steps, still on the beat; with no beat the ground covered settles it', () => {
-  const t = TRACKS.wander
-  assert.ok(walk(t, WALK * 0.4, 60).heard.length < walk(t, WALK, 60).heard.length * 0.6)
-  assert.ok(Math.abs(walk(null, WALK, 60).heard.length - (14 * WALK) / 0.8) < 3)
+test('the skipper hops twice on each foot, and the shambler always comes down hard on the same one', () => {
+  const skip = walk('jig', WALK, 60).heard.slice(2, 8).map(h => h.left)
+  assert.ok(skip.some((l, i) => i > 0 && l === skip[i - 1]) && skip.includes(true) && skip.includes(false))
+  for (const h of walk('tiptoe', WALK, 60).heard) assert.equal(h.left, h.force === 2)
+  // No one's feet leave the ground by much in no-man's land.
+  assert.equal(walk('flats', WALK, 60).highest, 0)
+  assert.ok(walk('jig', WALK, 60).highest > 0.15)
+})
+
+test('in water it is always the left and then the right, in pairs, whatever the tune, or with none', () => {
+  for (const name of [...ALL.map(([n]) => n), null]) for (const dark of [false, true]) {
+    const { heard } = walk(name, WALK / 2, 60, { wet: true, dark })
+    assert.ok(heard.length > 14, `${name}: ${heard.length}`)
+    heard.forEach((h, i) => {
+      assert.equal(h.gait, 'wade')
+      assert.equal(h.left, i % 2 === 0, `${name}: out of turn`)
+      if (i > 2 && h.left) assert.ok(h.at - heard[i - 1].at > (heard[i - 1].at - heard[i - 2].at) * 1.3, `${name}: no pairs to be heard`)
+    })
+    assert.equal(new Set(heard.slice(1).map(h => h.force)).size, 1)
+  }
+})
+
+test('going slowly it is a plain walk; with no beat the ground covered settles it', () => {
+  assert.ok(walk('parade', WALK * 0.4, 60).heard.every(h => h.gait === 'plain'))
+  assert.ok(walk('parade', WALK * 0.4, 60).heard.length < walk('parade', WALK, 60).heard.length * 0.7)
+  assert.ok(Math.abs(walk(null, WALK, 60).heard.length - (14 * WALK) / 0.8) < 4)
+})
+
+test('a jump is made to come down with the music, and never lasts much longer or shorter for it', () => {
+  const natural = 0.562
+  let beats = 0, n = 0, missed = 0
+  for (const [name] of ALL) for (const dark of [false, true]) for (const least of [0.88, 1]) for (let t = 0.05; t < 6; t += 0.037) {
+    const p = pulse(name, t, dark), long = fit(natural, least, 1.27, p), down = pulse(name, t + long, dark).at * 2
+    assert.ok(long >= natural * least - 1e-9 && long <= natural * 1.27 + 1e-9)
+    if (least < 1) { if (Math.abs(down - Math.round(down)) > 1e-6) missed++; n++; if (Math.abs(down / 2 - Math.round(down / 2)) < 1e-6) beats++ }
+  }
+  // Where the music is very slow there may be nothing near enough.
+  assert.ok(missed / n < 0.04, `${missed} of ${n} missed`)
+  assert.ok(beats / n > 0.6, `only ${beats} of ${n} on a beat or the and of one`)
 })
 
 test('the clock glides from one tempo to another without skipping a beat, and swing can be undone', () => {
   const c = new Clock()
   let was = c.beatAt(0)
   for (let t = 0.05; t < 10; t += 0.05) { c.turn(t, 138 - t * 7); const b = c.beatAt(t); assert.ok(b > was && b - was < 0.13); was = b; assert.ok(Math.abs(c.when(c.beatAt(t + 1)) - t - 1) < 1e-9) }
-  for (const late of [0.5, 0.6, 0.64]) for (let b = 0; b < 6; b += 0.13) assert.ok(Math.abs(halves(swing(b, late), late) - b * 2) < 1e-9)
+  for (const late of [0.5, 0.6, 0.64]) for (let b = -2; b < 6; b += 0.13) assert.ok(Math.abs(halves(swing(b, late), late) - b * 2) < 1e-9)
 })

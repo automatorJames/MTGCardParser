@@ -11,6 +11,7 @@ interface Bit { x: number; y: number; up: number; vx: number; vy: number; vup: n
 
 const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), LOOT_COLOR = ['', '#ffffff', '#bfe3ff', '#ffe066', '#ff9a4d'], STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff'), SOOT = hex('#3a323e'), CLAY = hex('#c8744a'), STEAM: RGB = [244, 244, 250]
 /** What an angry mob mutters. */
+const OOFS = ['Oof!', 'Oof!', 'Ow!', 'Too big!', 'Nope!']
 const HURT = ['Ow! Fine!', 'Not worth it!', 'I give up!', 'Meanie!'], FAR = ['Too far!', 'Bah, forget it.', 'I\u2019m going home.', 'Not past here.']
 const STRAINS = ['Nngh!', 'Hup!', 'Tight fit!', 'Squeeze!'], TAUNTS = ['Phew!', 'Hee hee!', 'Too slow!', 'Made it!'], GRUMBLES = ['Grr!', 'Hmph!', 'No fair!', 'Hey!', 'Come here!', 'Bah!']
 
@@ -55,6 +56,7 @@ export class Overlay {
         case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 5, DUST, 1.5, 0.5, 4); break
         case 'clear': this.burst(h.x, h.y, 5, SPARK, 1.1, 1.5, 4, 0.1); break
+        case 'oof': this.burst(h.x, h.y, 9, DUST, 2, 1.8, 5); this.cries.push({ text: OOFS[Math.floor(Math.random() * OOFS.length)], x: h.x, y: h.y, age: 0, up: 2.2, size: 22, color: '#ffe0b0' }); break
         case 'quit': { const said = h.actor.numb > 10 ? HURT : FAR; this.cries.push({ text: said[Math.floor(Math.random() * said.length)], x: h.x, y: h.y, age: -0.05, up: 2.1 * h.actor.size, size: 18, color: '#e6dcf2' }); break }
         case 'splash': {
           // A step off the bank slops; a jump throws up a crown of water.

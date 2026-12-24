@@ -2,6 +2,7 @@ import type { Look } from '../world/sim.ts'
 import { type Hat, tradeOf } from '../world/people.ts'
 import { pick, rng } from '../world/rng.ts'
 import { hex, lit, Pixels, type RGB } from './pixels.ts'
+import { BOUND, DRAG, KNEE, REEL, SAT } from './legs.ts'
 
 // Small pixel people, painted once for each look, view and step of the walk.
 
@@ -97,15 +98,16 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
   const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look]
-  const swing = step === 1 ? 1 : step === 3 ? -1 : 0
-  const bob = swing ? 1 : 0
+  const knee = step === KNEE[0] || step === KNEE[1], bound = step === BOUND[0] || step === BOUND[1], drag = step === DRAG
+  const swing = step === 1 || step === KNEE[0] || step === BOUND[0] ? 1 : step === 3 || step === KNEE[1] || step === BOUND[1] ? -1 : 0
+  const bob = step === 1 || step === 3 || drag ? 1 : 0
   const cx = 10, foot = 25, wide = c.wide ?? 0
-  const crouch = step === CROUCH, aloft = step === TUCK || step === SPLIT || step === CLICK
-  const legLen = (c.short ? 4 : 6) - (crouch ? 2 : 0)
+  const crouch = step === CROUCH, aloft = step === TUCK || step === SPLIT || step === CLICK || step === REEL, sat = step === SAT, sore = sat || step === REEL
+  const legLen = (c.short ? 4 : 6) - (crouch ? 2 : sat ? 4 : 0)
   const torso = c.short ? 6 : 7
   const hip = foot - legLen
   const top = hip - torso + bob
-  const headTop = top - 7
+  const headTop = top - (drag ? 6 : 7)
   const back = view === 'back' || view === 'away', side = view === 'side'
   // Half turned: the chest, the face and what is worn shift towards where the body points.
   const half = view === 'quarter' || view === 'away', turn = half ? 1 : 0
@@ -115,6 +117,14 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   if (c.cape && !back) p.rect(cx - 5 - wide, top + 1, side ? 5 : half ? 8 + wide : 10 + wide * 2, torso + 3, lit(c.cape, 0.8))
   if (far && !struck) weapon()
   if (aloft && !c.robe) antics()
+  else if ((knee || bound || drag) && !c.robe) gait()
+  else if (sat && !c.robe) {
+    // Legs straight out in front, and toes up.
+    const shoe = lit(c.legs, 0.5)
+    if (side || half) { p.rect(cx, foot - 3, 6, 2, lit(c.legs, 0.76)); p.rect(cx - 2, foot - 2, 8, 2, c.legs); p.rect(cx + 6, foot - 5, 2, 5, shoe) }
+    else if (back) p.rect(cx - 4, foot - 2, 8, 2, c.legs)
+    else { p.rect(cx - 4, foot - 2, 3, 2, c.legs); p.rect(cx + 1, foot - 2, 3, 2, lit(c.legs, 0.8)); p.rect(cx - 5, foot - 1, 3, 3, shoe); p.rect(cx + 2, foot - 1, 3, 3, shoe) }
+  }
   else if (c.robe) {
     p.rect(cx - 3, hip - 1, 6, legLen, shade(c.body))
     p.rect(cx - 4, foot - 2, 8, 1, c.trim)
@@ -152,9 +162,9 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     p.rect(x, top + torso - 1 + s, 2, 2, lit(c.skin, f))
   }
   // Off the ground they fly up a little.
-  const up = aloft ? -2 : 0, right = back !== far
-  if (side) { if (!reach && !struck) arm(cx - 1 - swing * 2, up, 1.1) }
-  else { if (!struck || right) arm(cx - bw / 2 - 1 + (aloft ? -1 : 0), swing + up, 1.05); if (!struck || !right) arm(cx + bw / 2 - 1 + (aloft ? 1 : 0), -swing + up, 0.75) }
+  const up = aloft ? -2 : bound ? -1 : drag ? 1 : 0, pump = knee ? 2 : 1, right = back !== far
+  if (side) { if (!reach && !struck) arm(cx - 1 - swing * (knee ? 3 : 2) + (drag ? 2 : 0), up, 1.1) }
+  else { if (!struck || right) arm(cx - bw / 2 - 1 + (aloft ? -1 : 0), swing * pump + up, 1.05); if (!struck || !right) arm(cx + bw / 2 - 1 + (aloft ? 1 : 0), -swing * pump + up, 0.75) }
   if (c.cape && back) p.rect(cx - 4 - wide - turn, top, 8 + wide * 2 - turn, torso + 3 - bob, shade(c.cape))
   if (c.pack && back) { p.rect(cx - 4, top - 1, 8, 7, shade(hex('#7a5a3a'))); p.rect(cx - 4, top - 3, 8, 2, hex('#b8a888')) }
 
@@ -191,6 +201,8 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     const eye = look === 'golem' ? hex('#8ff0e0') : look === 'zombie' || look === 'goblin' ? hex('#ffe066') : hex('#20182a')
     const ey = hy + 4, big = c.head === 'skull' ? 2 : 1
     if (c.head === 'helm') { p.set(cx - 2 + turn, hy + 3, hex('#ffffff')); p.set(cx + 1 + turn, hy + 3, hex('#ffffff')) }
+    // Screwed shut.
+    else if (sore) { if (side) p.rect(hx + 5, ey, 3, 1, eye); else { p.rect(cx - 3 + turn * 2, ey, 2, 1, eye); p.rect(cx + 1 + turn * 2, ey, 2, 1, eye) } }
     else if (side) p.rect(hx + 6, ey, big, 2, eye)
     else { p.rect(cx - 2 + turn * 2, ey, big, 2, eye); p.rect(cx + 1 + turn * 2, ey, big, 2, eye) }
   }
@@ -210,6 +222,28 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   }
   return p.outline()
 
+  /** The legs in one of the livelier ways of walking (gaits.ts). The near one leads if it swings forward, and the far one if not. */
+  function gait() {
+    const near = c.legs, dim = lit(c.legs, 0.76), lead = swing > 0 ? near : dim, other = swing > 0 ? dim : near, shoe = lit(c.legs, 0.5)
+    // Seen from in front or behind, they are side by side.
+    const at = swing > 0 ? cx - 3 : cx, rest = swing > 0 ? cx : cx - 3, out = swing > 0 ? -1 : 1
+    if (drag) {
+      if (side || half) { p.line(cx - 2, hip, cx - 6, foot - 3, dim, 2); p.rect(cx - 8, foot - 2, 3, 2, shoe); p.rect(cx - 1, hip, 3, legLen, near); p.rect(cx, foot - 1, 3, 1, shoe) }
+      else { p.rect(cx - 3, hip, 3, legLen, near); p.line(cx + 1, hip, cx + 3, foot - 3, dim, 2); p.rect(cx + 3, foot - 2, 3, 2, shoe) }
+    } else if (knee) {
+      if (side || half) {
+        p.rect(cx - 2, hip, 3, legLen, other); p.rect(cx - 2, foot - 1, 4, 1, shoe)
+        p.rect(cx - 1, hip - 1, 8, 3, lit(c.legs, 1.3)); p.rect(cx + 5, hip + 1, 2, 2, lit(c.legs, 1.1)); p.rect(cx + 5, hip + 3, 3, 2, shoe)
+      } else { p.rect(rest, hip, 3, legLen, other); p.rect(at, hip - 1, 3, back ? 2 : 3, lit(lead, back ? 1 : 1.2)); p.rect(at, hip + (back ? 1 : 2), 3, 2, shoe) }
+    } else if (side || half) {
+      p.line(cx - 2, hip, cx - 5, hip + 2, other, 2); p.rect(cx - 7, hip + 1, 2, 3, shoe)
+      p.line(cx, hip, cx + 4, hip + 3, lead, 2); p.rect(cx + 5, hip + 3, 3, 2, shoe)
+    } else {
+      p.rect(rest, hip, 3, legLen - 1, other)
+      p.line(at + 1, hip, at + 1 + out * 2, hip + 2, lead, 3); p.rect(at + out * 3, hip + 3, 3, 2, shoe)
+    }
+  }
+
   /** The legs in a jump over something. All but front and back face right, so behind is to the left. */
   function antics() {
     const near = c.legs, off = lit(c.legs, 0.74), sole = lit(c.legs, 0.5)
@@ -223,7 +257,7 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
         p.rect(cx - 3, hip, 3, 4, near); p.rect(cx, hip, 3, 4, off)
         if (back) { p.rect(cx - 3, hip + 1, 2, 3, sole); p.rect(cx + 1, hip + 1, 2, 3, sole) } else { p.rect(cx - 3, hip + 3, 2, 1, lit(near, 1.25)); p.rect(cx + 1, hip + 3, 2, 1, near) }
       }
-    } else if (step === SPLIT) {
+    } else if (step === SPLIT || step === REEL) {
       p.line(cx - 2, hip, cx - 5, hip + 4, near, 2); p.line(cx + 1, hip, cx + 4, hip + 4, off, 2)
       p.rect(cx - 7, hip + 4, 3, 2, sole); p.rect(cx + 4, hip + 4, 3, 2, sole)
     } else {

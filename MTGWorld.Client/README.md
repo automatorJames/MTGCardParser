@@ -51,7 +51,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 **Home** is where a mob was put down, and it is loath to go far from it (`TETHER` in `mobs.ts`). From 18 tiles off it runs ever slower, and at 30 it gives up. It is warier still of leaving the land it lives in: it slows with every step over the border, and turns back after four and a half tiles.
 
-**Low things**, knee-high stones, stumps, bushes and graves (`Hurdle.Low`), can be jumped, though nothing says so; the big rocks are plainly too big. In a jump over one, or over a barrier, the hero kicks their heels up behind or clicks them together (`trick` in `sim.ts`, the poses in `characters.ts`). A walk to a clicked spot goes round them. In a plain jump the legs do no more than stride, and on landing the knees give for a moment; the sprite itself is hardly stretched.
+**Low things**, knee-high stones, stumps, bushes and graves (`Hurdle.Low`), can be jumped, though nothing says so; the big rocks are plainly too big. In a jump over one, or over a barrier, the hero kicks their heels up behind or clicks them together (`trick` in `sim.ts`, the poses in `characters.ts`). A walk to a clicked spot goes round them. Jumping square at something that looks as though it might be jumped and can't be (`TOO_BIG`: the big rocks, bones, cogs, pillars, a well, a stall) ends in an oof: the hero is thrown back, sits there dazed for a moment, and gets up. Trees and glancing touches don't count, and a walk to a clicked spot never does it. In a plain jump the legs do no more than stride, and on landing the knees give for a moment; the sprite itself is hardly stretched.
 
 **Water** can be waded by the player, and by no one else: waist-deep, at half speed (`WADE` in `sim.ts`), in with a splash, and out by jumping up the bank; a jump begun in water carries no faster than wading. Nothing on the bank can take hold of someone in the water. A walk sent by a click goes through water where that is quicker than going round.
 
@@ -97,7 +97,13 @@ Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays wh
 
 Every track has a night version (`night`): the same tune, slower, sparser and in the minor, with accompaniment of its own. One gives way to the other between two sections, never in the middle of a phrase, so it can come some seconds after dusk or dawn.
 
-All music keeps to one beat (`src/sound/clock.ts`), whose tempo glides when the track changes. The player's footsteps can keep to it too (`src/feet.ts`): a foot comes down on the beat, or on the halves or quarters of it, whichever is nearest a natural step for the speed, and it is the stride that gives, never the speed. The first step always falls at once and the next few ease into time. This is a trial: "Walk to the beat of the music" in the settings turns it off, and to drop it for good, give `feet.step` no pulse in `game.ts`.
+All music keeps to one beat (`src/sound/clock.ts`), whose tempo glides when the track changes. The player's footsteps keep to it (`src/feet.ts`): the first falls at once, and every other one where the music has it. It is the stride that gives, never the speed. "Walk and jump to the music" in the settings turns all of this off.
+
+**Gaits** (`src/gaits.ts`): each color's tune, and the towns', has a pattern of steps, written as text, a sixteenth to a letter, and a manner of walking. The plains march to what a snare drum would play, the islands roll, the swamp shuffles with one leg dragging, the mountains skip, the forest prances. No-man's land and dungeons have none of their own, nor has anyone going slowly: that is a plain step to the beat. By night the light strokes are left out. A pattern has one, two, four or eight bars so as to come round with the sections of its tune, which a test sees to. How a gait looks is in `carry` in `feet.ts` and the pictures of the legs in `characters.ts`; what it adds to the sound of the ground is in `TREADS` in `effects.ts`, and is meant to be a hint and no more.
+
+In water it is the same two sounds everywhere, left and right: blorp, shlup, and a rest.
+
+**A jump** goes as high as ever, but lasts up to a quarter longer or an eighth shorter so as to land on the beat, or on a half or a quarter of it (`fit` in `feet.ts`). One made a hair before the beat is heard on it. When there is something to clear it is never made shorter.
 
 People speak in a mutter of two to five quick notes (`mumble` in `effects.ts`), under a third of a second in all.
 
@@ -132,7 +138,7 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 
 ## Settings
 
-The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps keep to the beat and what time of day it is, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once.
+The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps and jumps keep to it, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once. The part marked Developer is for working on the game: it sends the mobs away, all of them and wherever they were until they are wanted back, and holds the time of day.
 
 ## How it is put together
 

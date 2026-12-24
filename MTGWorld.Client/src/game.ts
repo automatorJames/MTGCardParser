@@ -1,4 +1,4 @@
-import { Feet } from './feet.ts'
+import { Feet, fit, type Pulse } from './feet.ts'
 import { Input } from './input.ts'
 import { drawMinimap } from './minimap.ts'
 import { Overlay } from './overlay.ts'
@@ -76,7 +76,11 @@ export class Game {
     this.overlay.particles = s.particles
     this.pacer.cap = s.cap
     this.sound.apply(s)
+    this.sim.peace(!s.mobs)
   }
+
+  /** The music, if steps and jumps are to keep to it. */
+  private get pulse(): Pulse | null { return settings.get().beat ? this.sound.pulse : null }
 
   /** What time it is, or is held at. */
   get hour(): number { const { day } = settings.get(); return day === 'passes' ? this.sim.hour : HELD[day] }
@@ -215,6 +219,9 @@ export class Game {
   private advance(dt: number) {
     const { sim, view } = this
     this.show()
+    const pulse = this.pulse
+    // A jump lasts a little longer or shorter so as to land with the music; not shorter if there is something to clear.
+    sim.airs = pulse && ((natural, clearing) => fit(natural, clearing ? 1 : 0.88, 1.27, pulse))
     sim.slope = view.slope
     sim.horizon = 15 * Math.max(1, view.distance)
     if (!this.held) sim.step(dt, { ...this.steer(), aim: this.aim() })
@@ -223,15 +230,15 @@ export class Game {
     if (sim.happenings.length) {
       view.react(sim.happenings)
       this.overlay.react(sim.happenings, sim)
-      this.sound.react(sim.happenings, sim)
+      this.sound.react(sim.happenings, sim, pulse)
       sim.happenings = []
     }
     const hover = this.hovered()
     view.mark(hover)
     this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     const p = sim.player, { hour } = this
-    this.feet.step(dt, sim.encounter || this.held ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), settings.get().beat ? this.sound.pulse : null)
-    view.frame(sim, dt, this.feet.frame, hour)
+    this.feet.step(dt, sim.encounter || this.held || sim.oof !== null ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), sim.wading, sim.area.kind === 'dungeon' && pulse ? { ...pulse, walk: null } : pulse)
+    view.frame(sim, dt, this.feet.pose, hour)
     this.overlay.frame(sim, view, dt, hover, this.feet)
     this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
     // A meeting is brief, so its coming and going is shown at once.

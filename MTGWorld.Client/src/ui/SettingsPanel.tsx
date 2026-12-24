@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
-const looks = ({ music: _, sounds: __, beat: ___, day: ____, ...rest }: Settings) => rest
+const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, ...rest }: Settings) => rest
 
 // The costliest first.
 const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
@@ -30,12 +30,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <input type="range" min={0} max={100} step={5} value={Math.round(s[key] * 100)} onChange={e => settings.set({ [key]: Number(e.target.value) / 100 })} />
         </label>
       ))}
-      <label><input type="checkbox" checked={s.beat} onChange={e => settings.set({ beat: e.target.checked })} />Walk to the beat of the music</label>
-      <label className="pick">Time of day
-        <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>
-          <option value="passes">Goes by</option><option value="morning">Early morning</option><option value="noon">Noon</option><option value="evening">Evening</option><option value="night">Night</option>
-        </select>
-      </label>
+      <label><input type="checkbox" checked={s.beat} onChange={e => settings.set({ beat: e.target.checked })} />Walk and jump to the music</label>
       <p>Turn things off if the game runs slowly or the fan spins up.</p>
       {EFFECTS.map(([key, label]) => (
         <label key={key}><input type="checkbox" checked={s[key]} onChange={e => settings.set({ [key]: e.target.checked })} />{label}</label>
@@ -50,6 +45,15 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <option value={0}>As fast as the screen</option><option value={60}>At most 60</option><option value={30}>At most 30</option>
         </select>
       </label>
+      <fieldset>
+        <legend>Developer</legend>
+        <label><input type="checkbox" checked={s.mobs} onChange={e => settings.set({ mobs: e.target.checked })} />Mobs</label>
+        <label className="pick">Time of day
+          <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>
+            <option value="passes">Goes by</option><option value="morning">Early morning</option><option value="noon">Noon</option><option value="evening">Evening</option><option value="night">Night</option>
+          </select>
+        </label>
+      </fieldset>
       <div className="row">
         <button onClick={() => settings.set(looks(FINEST))}>Best looking</button>
         <button onClick={() => settings.set(looks(LIGHTEST))}>Fastest</button>

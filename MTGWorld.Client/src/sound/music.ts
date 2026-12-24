@@ -157,6 +157,9 @@ export class Player {
 
   get version(): Version { return this.dark ? this.track.night : this.track }
 
+  /** The beat of the clock on which the section began that is being played, or is about to be. */
+  get began(): number { return this.from ?? 0 }
+
   /** Writes down whatever is due before a moment, by day in one hand and by night in the other. To be called often. Day turns to night only between two sections, as a band would do it. */
   upTo(hands: readonly [Synth, Synth], clock: Clock, until: number, dark: boolean) {
     const now = hands[0].ctx.currentTime

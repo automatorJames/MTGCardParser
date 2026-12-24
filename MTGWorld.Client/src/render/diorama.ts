@@ -6,8 +6,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
-import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP } from '../world/sim.ts'
+import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
 import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H, SPRITE_W, TUCK, type View } from '../art/characters.ts'
+import { REEL, SAT } from '../art/legs.ts'
+import type { Pose } from '../feet.ts'
 import { gloom, lampAt } from '../world/day.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
@@ -145,7 +147,7 @@ export class Diorama {
   private readonly arm: THREE.Mesh
   private readonly arms = new Map<string, THREE.Material>()
   /** The hero's legs, and how the hero stands, as last drawn. */
-  private legs = 0
+  private gait: Pose = { legs: 0, up: 0, tilt: 0, lean: 0, aside: 0 }
   /** Lamps along the streets, of which the nearest few cast light after dark. */
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffb866, 0, 9, 1.4))
   private readonly card: THREE.BufferGeometry
@@ -157,6 +159,7 @@ export class Diorama {
   private look = 0
   /** How far through a flight across a dragon's chamber the player is. */
   private tumble = 0
+  private oof: number | null = null
   private near = START
   /** What is picked out, the ring round it if it is a sprite, and the wash of light over it if it is a building. */
   private marked: Interest | null = null
@@ -454,6 +457,7 @@ export class Diorama {
 
   /** The legs of someone in the air, or just down: the hero makes something of it when there is something to clear. */
   private poise(a: Actor, f: Stand, trick: number): number | null {
+    if (this.oof !== null && a.look === 'hero') return a.z > 0.05 && this.oof < 0.6 ? REEL : this.oof < OOF - 0.16 ? SAT : CROUCH
     if (a.mood === 'fallen' || a.mood === 'trip') return null
     if (a.z > 0.05 && !(a.vz === 0)) {
       if (Math.abs(a.vz) > 4.6) return 1
@@ -473,7 +477,7 @@ export class Diorama {
       if (off > 0.62) f.dir = ((Math.round(at) % 8) + 8) % 8
       ;({ view, left } = TURN[f.dir])
     }
-    const step = this.poise(a, f, trick) ?? (eight ? this.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
+    const step = this.poise(a, f, trick) ?? (eight ? this.gait.legs : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0)
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
     const sooty = eight && this.sooty
@@ -594,6 +598,16 @@ export class Diorama {
     f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
     f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
+    if (hero) {
+      f.body.position.x += this.gait.aside
+      f.body.position.y += this.gait.up
+      f.body.rotation.z += this.gait.tilt - this.gait.lean * Math.cos(o.facing)
+    }
+    // Thrown back off a rock, head first, and then swaying where it sits.
+    if (hero && this.oof !== null) {
+      const away = Math.abs(Math.cos(o.facing)) > 0.3 ? Math.sign(Math.cos(o.facing)) : 0.4, sat = this.oof - 0.4
+      f.body.rotation.z = away * (o.z > 0.05 ? Math.min(0.55, this.oof * 3.2) : sat < 0.5 ? 0.16 * Math.exp(-Math.max(0, sat) * 3) + Math.sin(this.clock * 9) * 0.05 : 0)
+    }
     // Head over heels.
     if (hero && this.tumble > 0) { f.body.rotation.z = -this.tumble * Math.PI * 4; f.body.position.y += 0.5 }
     // Surging, a mob throws itself forward; flagging, it sags.
@@ -732,14 +746,15 @@ export class Diorama {
   }
 
   /** Draws a moment: the hero's legs come from their footsteps, and the light from the hour. */
-  frame(sim: Sim, dt: number, legs: number, hour: number) {
-    this.legs = legs
+  frame(sim: Sim, dt: number, gait: Pose, hour: number) {
+    this.gait = gait
     const striking = sim.sinceSwing < SLASH.time
     const me = sim.player, a = this.area
     this.clock += dt
     const seen = new Set<number>()
     this.sooty = sim.soot > 0
     this.tumble = sim.tumbling
+    this.oof = sim.oof
     this.ring.visible = false
     for (const o of [me, ...sim.actors]) {
       if (Math.abs(o.x - me.x) + Math.abs(o.y - me.y) > 50) continue

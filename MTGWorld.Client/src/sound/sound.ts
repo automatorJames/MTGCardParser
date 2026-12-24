@@ -1,8 +1,9 @@
 import { Ground, landsAround, tileAt } from '../world/area.ts'
-import type { Feet, Pulse } from '../feet.ts'
+import { type Feet, nudge, type Pulse } from '../feet.ts'
+import { WALKS } from '../gaits.ts'
 import { type Encounter, type Happening, isActor, type Sim, type Speech } from '../world/sim.ts'
-import { type Effect, EFFECTS, mumble } from './effects.ts'
-import { Clock, halves } from './clock.ts'
+import { type Effect, EFFECTS, mumble, TREADS } from './effects.ts'
+import { Clock, halves, swing } from './clock.ts'
 import { Player } from './music.ts'
 import { TOWN, type Track, type TrackName, TRACKS } from './score.ts'
 import { loudness, Seams } from './seams.ts'
@@ -114,7 +115,12 @@ export class Sound {
     this.smooth()
     let lead: TrackName | null = null, most = 0
     for (const [name, level] of this.seams.levels) if (level > most) { most = level; lead = name }
-    return lead && { halves: halves(this.beat.beatAt(this.even), TRACKS[lead].swing), rate: this.beat.tempo / 30 }
+    if (!lead) return null
+    const { player } = this.voice(lead), { swing: late, meter } = TRACKS[lead] as Track, { beat, even } = this, { began } = player
+    return {
+      at: halves(beat.beatAt(even) - began, late), until: half => beat.when(began + swing(half / 2, late)) - even,
+      rate: beat.tempo / 30, meter, dark: player.dark, walk: WALKS[lead] ?? null,
+    }
   }
 
   private voice(name: TrackName) {
@@ -139,13 +145,13 @@ export class Sound {
     for (const [name, p] of this.players) if (!this.seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, 0.05)
   }
 
-  private play(name: Effect, vol = 1, pan = 0) {
+  private play(name: Effect, vol = 1, pan = 0, later = 0) {
     if (this.ctx.state !== 'running' || vol < 0.03) return
     // The same thing twice at once is only louder.
     const now = this.ctx.currentTime
     if (now - (this.last.get(name) ?? -1) < 0.05) return
     this.last.set(name, now)
-    EFFECTS[name](this.from(vol, pan))
+    EFFECTS[name](this.from(vol, pan, later))
   }
 
   private from(vol: number, pan: number, later = 0): Synth {
@@ -160,13 +166,16 @@ export class Sound {
     return this.synth.at(g, later)
   }
 
-  react(happenings: readonly Happening[], sim: Sim) {
+  /** pulse is what the player's jumps are to keep to, if anything. */
+  react(happenings: readonly Happening[], sim: Sim, pulse: Pulse | null) {
     const me = sim.player
     for (const h of happenings) {
       const dx = h.x - me.x, d = Math.hypot(dx, h.y - me.y), near = CARRIES.has(h.kind) ? Math.max(0.12, 1 - d / 34) : Math.max(0, 1 - d / 13), pan = dx / 9
       if (h.kind === 'splash') this.play(h.force > 4 ? 'splash' : 'slop', near, pan)
       const name = h.kind in HEARD ? HEARD[h.kind] : h.kind
-      if (name && name in EFFECTS) this.play(name as Effect, near, pan)
+      // The player's own hop and landing wait for the beat, if they come just before it.
+      const later = h.actor === me && (h.kind === 'jump' || h.kind === 'land') ? nudge(pulse, h.kind === 'jump' ? 0.06 : 0.03) : 0
+      if (name && name in EFFECTS) this.play(name as Effect, near, pan, later)
     }
   }
 
@@ -191,11 +200,19 @@ export class Sound {
       else if (s && 'piece' in s.of && s.of.piece === 'dragon' && den?.dragon.tame && s.text.startsWith('Mm')) mumble(this.from(1.4, 0), s.text, 105)
       else if (s && !isActor(s.of) && s.of.piece !== 'chest' && s.of.piece !== 'cat' && !(s.of.piece === 'dragon')) this.play('read')
     }
-    if (feet.heard && this.ctx.state === 'running') EFFECTS[this.step(sim)](this.from(feet.heard.strong ? 0.85 : 0.55, 0, Math.max(0, feet.heard.wait + (this.seen > performance.now() / 1000 - 0.1 ? this.even - this.ctx.currentTime : 0))))
+    if (feet.heard && this.ctx.state === 'running') {
+      const { wait, force, left, gait } = feet.heard, later = Math.max(0, wait + (this.seen > performance.now() / 1000 - 0.1 ? this.even - this.ctx.currentTime : 0))
+      if (gait === 'wade') EFFECTS[left ? 'blorp' : 'shlup'](this.from(0.8, 0, later))
+      else {
+        // The ground is heard first, and the manner of walking only colors it.
+        const tread = TREADS[gait], vol = [0.36, 0.55, 0.85][force]
+        EFFECTS[this.step(sim)](this.from(tread ? vol * 0.75 : vol, 0, later))
+        tread?.(this.from(vol, 0, later), force === 2, left)
+      }
+    }
   }
 
   private step(sim: Sim): Effect {
-    if (sim.wading) return 'wade'
     if (sim.area.kind === 'dungeon') return 'stone'
     if (sim.area.kind === 'room') return 'boards'
     const g = sim.area.ground[tileAt(sim.area, sim.player.x, sim.player.y)]

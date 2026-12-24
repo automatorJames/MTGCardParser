@@ -1,4 +1,4 @@
-import { type Area, Black, groundAt, GROWTH, Ground, Hurdle, REGIONS, type Site, SOLID, tileAt, WATER, wetAt } from './area.ts'
+import { type Area, Black, groundAt, GROWTH, Ground, Hurdle, REGIONS, type Site, SOLID, tileAt, WATER, wetAt, type PropType } from './area.ts'
 import { hourAt } from './day.ts'
 import { breathe, type Den, makeDungeon, TIPTOE } from './dungeon.ts'
 import { type Behavior, type Gait, GAITS, GRIT, LOOT, nextGait, rollMob, runningPace, strayedBy, SULK, TETHER, type Traits } from './mobs.ts'
@@ -105,13 +105,17 @@ export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' 
 const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
 const LEAP = 6.1
 /** How fast a jump over something carries, beside a walk: a little further than it might, so that what looks as if it can be cleared is. */
 const HOP = 1.18
+/** What looks as though it might be jumped, and can't be. Nobody would try it with a tree. */
+const TOO_BIG = new Set<PropType>(['rock', 'peak', 'bones', 'cog', 'pillar', 'well', 'stall'])
+/** How long the player is about it when they have tried: thrown back, sat there, and up again. */
+export const OOF = 1.05
 /** How high one must be to clear a low obstacle, and how high its top is to stand on. */
 const CLEARS = 0.2
 export const LEDGE = 0.4
@@ -222,6 +226,15 @@ export class Sim {
   private away = false
   /** Whether the jump the player is in began in water, which is no way to get along faster. */
   private soaked = false
+  /** How long the player's jump is to last, given how long it would, for whoever has a reason to stretch it a little; and whether there is something to clear, when it mustn't be less. */
+  airs: ((natural: number, clearing: boolean) => number) | null = null
+  /** Whether the jump is the player's own idea, and not a clicked walk's; and seconds since it came to grief on something too big, or null. */
+  private bold = false
+  oof: number | null = null
+  private bounced = { x: 0, y: 0 }
+  private heft = GRAVITY
+  /** The mobs that have been sent away, if they have. */
+  private banished: Actor[] | null = null
   private freeze = 0
   private reached: Uint8Array = new Uint8Array(0)
   private nextId = 0
@@ -247,6 +260,13 @@ export class Sim {
       facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, grit: 0, fedUp: false, running: 0, gait: 'press', gaitPace: 1, gaitGoal: 1, gaitLeft: 0, route: [], replan: 0, road: 0, nerve: 16 + this.random() * 12, side: 1,
       hx: x, hy: y, tx: x, ty: y, bx: x, by: y, safeX: x, safeY: y, best: Infinity, vain: 0, antic: 'glare', anticWas: 'glare', variant: 0, lines: [], said: 0, waits: 0,
     }
+  }
+
+  /** Sends every mob in the overworld away, or has them back where they were. */
+  peace(on: boolean) {
+    if (on === !!this.banished) return
+    if (on) this.banished = this.mobs.splice(0)
+    else { this.mobs.push(...this.banished!); this.banished = null; this.grace = Math.max(this.grace, 1.5) }
   }
 
   /** Puts one mob into the overworld. */
@@ -360,7 +380,7 @@ export class Sim {
       this.stop()
       this.coast = v > 0.5 ? { x: p.vx / v, y: p.vy / v } : null
     }
-    this.leap()
+    this.bold = this.leap()
   }
 
   /** Shows that there is someone at the mouse. */
@@ -373,13 +393,17 @@ export class Sim {
 
   private leap(): boolean {
     const p = this.player
-    if (this.encounter || this.blown || p.mood === 'fallen' || !this.grounded(p)) return false
+    if (this.encounter || this.blown || this.oof !== null || p.mood === 'fallen' || !this.grounded(p)) return false
     this.stir()
+    this.bold = false
     this.soaked = this.wading
-    p.vz = LEAP
     this.passed = false
     const v = Math.hypot(p.vx, p.vy), dx = v > 0.5 ? p.vx / v : Math.cos(p.facing), dy = v > 0.5 ? p.vy / v : Math.sin(p.facing)
     this.trick = [0.4, 0.7, 1, 1.3, 1.6, 1.9, 2.2].some(d => this.area.hurdle[tileAt(this.area, p.x + dx * d, p.y + dy * d)]) ? (this.random() < 0.6 ? 1 : 2) : 0
+    // It goes as high however long it is to last.
+    const long = (2 * LEAP) / GRAVITY, longer = this.airs ? this.airs(long, this.trick > 0 || this.soaked) / long : 1
+    p.vz = LEAP / longer
+    this.heft = GRAVITY / longer ** 2
     this.happen('jump', p)
     return true
   }
@@ -395,7 +419,7 @@ export class Sim {
     const p = this.player
     // No blades are drawn in town.
     if (this.calm) { this.reachOut(toward); return }
-    if (this.encounter || this.blown || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
+    if (this.encounter || this.blown || this.oof !== null || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
     this.stir()
     this.sinceSwing = 0
     this.struck.clear()
@@ -688,7 +712,7 @@ export class Sim {
     p.x = p.safeX = x
     p.y = p.safeY = y
     p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
-    this.blown = null
+    this.blown = this.oof = null
     p.facing = facing
     this.near = this.guard = this.target = this.speech = this.coast = null
     this.stop()
@@ -784,7 +808,8 @@ export class Sim {
   private stepPlayer(dt: number, steer: Steer) {
     const p = this.player
     if (this.blown) { this.fly(dt); return }
-    if (p.mood === 'fallen') { this.climbOut(p, dt); return }
+    if (p.mood === 'fallen') { this.oof = null; this.climbOut(p, dt); return }
+    if (this.oof !== null) { this.recover(dt); return }
     let { x, y } = steer
     const push = Math.hypot(x, y)
     if (push > 1) { x /= push; y /= push }
@@ -807,6 +832,7 @@ export class Sim {
     if (this.grounded(p)) this.soaked = false
     const pace = WALK * (this.grounded(p) ? this.footing(p) : this.soaked ? WADE : Math.max(this.trick ? HOP : 1.05, this.footing(p)))
     this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 14 : 6)
+    if (this.bold && !this.grounded(p) && Math.hypot(x, y) > 0.3) this.bump(x, y)
     const under = this.area.hurdle[tileAt(this.area, p.x, p.y)]
     if (!this.grounded(p)) this.passed ||= under > 0
     else {
@@ -822,6 +848,35 @@ export class Sim {
         if (this.free(p, nx, ny)) this.place(p, nx, ny)
       }
     }
+  }
+
+  /** Sees whether a jump has come up square against something too big for it, once it is far enough off the ground to have been a fair try. */
+  private bump(x: number, y: number) {
+    const p = this.player, d = Math.hypot(x, y), dx = x / d, dy = y / d, i = Math.floor(p.x + dx * 0.45), j = Math.floor(p.y + dy * 0.45), k = j * this.area.w + i
+    if (p.z - this.floor(p) < 0.3 || p.mood === 'fallen' || !this.area.blocked[k] || this.area.blocked[k] === WATER) return
+    const tx = i + 0.5 - p.x, ty = j + 0.5 - p.y
+    if ((tx * dx + ty * dy) / (Math.hypot(tx, ty) || 1) < 0.75) return
+    if (!this.area.props.some(o => TOO_BIG.has(o.type) && Math.abs(o.x - i - 0.5) < 0.75 && Math.abs(o.y - j - 0.5) < 0.75)) return
+    this.stop()
+    this.bold = this.passed = false
+    this.coast = null
+    this.trick = this.oof = 0
+    this.bounced = { x: -dx, y: -dy }
+    this.heft = GRAVITY
+    p.vz = 2.4
+    p.vx = -dx * 2.6
+    p.vy = -dy * 2.6
+    this.happen('oof', p)
+  }
+
+  /** Flies back from it, sits there, and gets up again. */
+  private recover(dt: number) {
+    const p = this.player, up = !this.grounded(p), { x, y } = this.bounced
+    this.oof! += dt
+    this.drive(p, up ? x * 2.6 : 0, up ? y * 2.6 : 0, dt, up ? 6 : 12)
+    // Looking at what did it all the while.
+    p.facing = Math.atan2(-y, -x)
+    if (this.oof! >= OOF && !up) this.oof = null
   }
 
   /** Which way to push to keep to the path. Sent somewhere by a click, the player sees to the jumping. */
@@ -1299,7 +1354,7 @@ export class Sim {
     const wet = this.over(a), pit = !wet && this.area.hurdle[tileAt(this.area, a.x, a.y)] === Hurdle.Pit
     const floor = this.floor(a), was = a.z
     if (a.vz > 0 || a.z > floor || pit) {
-      a.vz -= GRAVITY * dt
+      a.vz -= (a === this.player ? this.heft : GRAVITY) * dt
       a.z += a.vz * dt
       if (wet && was > SURFACE !== a.z > SURFACE) this.happen('splash', a, a.vz < 0 ? -a.vz : 1)
       if (pit && a.z < -0.05) { a.mood = 'fallen'; a.timer = 0.55; this.stopFor(a); this.happen('fall', a); return }
@@ -1307,6 +1362,7 @@ export class Sim {
         if (a.vz < -3 && !wet) this.happen('land', a)
         a.z = floor
         a.vz = 0
+        if (a === this.player) this.heft = GRAVITY
       }
     } else a.z = floor
     if (a.z === 0 && !this.touchesHurdle(a, 0.24)) { a.safeX = a.x; a.safeY = a.y }
