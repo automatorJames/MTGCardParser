@@ -13,14 +13,17 @@ public class SayItsNameLine : Glyph, ICardSpecific
                 [
                     new Ir.ActionCost(
                         new Ir.Exile(
-                            new Ir.Union(
-                                [
-                                    ThisCard,
-                                    new Ir.ObjectSelector(
-                                        Ir.Quantifier.Count,
-                                        new([Ir.ObjectKind.Card], [Ir.Distinction.NamedThis], Zone: new("Graveyard", You)),
-                                        2,
-                                        Other: true)])))],
+                            new Ir.ObjectSelector(
+                                Ir.Quantifier.Any,
+                                new(With: [new Ir.Related(Ir.Relation.Is, ThisCard)], Zone: new("Graveyard", You)),
+                                1))),
+                    new Ir.ActionCost(
+                        new Ir.Exile(
+                            new Ir.ObjectSelector(
+                                Ir.Quantifier.Count,
+                                new([Ir.ObjectKind.Card], [Ir.Distinction.NamedThis], Zone: new("Graveyard", You)),
+                                2,
+                                Other: true)))],
                 new Ir.SearchLibrary(
                     You,
                     "GraveyardHandAndOrLibrary",

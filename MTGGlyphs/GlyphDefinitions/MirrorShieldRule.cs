@@ -18,11 +18,11 @@ public class MirrorShieldRule : Glyph, ICardSpecific
                 new Ir.Reference("#1", "equipped creature"),
                 new Ir.TriggeredAbility(
                     new Ir.CombatEncounterEvent(
+                        ThisCard,
+                        "BlocksOrBecomesBlockedBy",
                         new Ir.ObjectSelector(
                             Ir.Quantifier.Any,
                             new([CardType.Creature], With: [new Ir.HasKeywords(["Deathtouch"])]),
-                            Binding: "#2"),
-                        "BlocksOrBecomesBlockedBy",
-                        ThisCard),
+                            Binding: "#2")),
                     new Ir.Destroy(new Ir.Reference("#2", "that creature"))))));
 }
