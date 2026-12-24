@@ -3408,6 +3408,9 @@ public sealed partial class Game
                 }
                 case ActionCost { Action: var action }:
                 {
+                    // "Remove a +1/+1 counter or a charge counter from a permanent you control" (Ion Storm): only what can be paid is chosen.
+                    if (action is ChoiceOf either && either.Options.Where(o => ActionPayable(o, player, source, x)).ToList() is { Count: > 0 } payableOnes && payableOnes.Count < either.Options.Count)
+                        action = payableOnes.Count == 1 ? payableOnes[0] : either with { Options = payableOnes };
                     // "Exile x creature cards from your graveyard": the x chosen as it's activated.
                     var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
