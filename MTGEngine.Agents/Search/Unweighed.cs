@@ -23,7 +23,7 @@ public sealed partial class SearchAgent
         {
             if (CombatPlans.EveryAttack(state, me, most) is not { } attacks)
                 tooMany.Add("attack");
-            else
+            else if (attacks.Count > 1)
             {
                 var weighed = plans.Where(x => x.Attackers is not null).Select(x => CombatPlans.Shape(state, x.Attackers)).ToHashSet();
                 others.AddRange(attacks.Where(x => !weighed.Contains(CombatPlans.Shape(state, x))).Select(x => ("attack", new Plan(pass, Attackers: x))));
@@ -46,27 +46,33 @@ public sealed partial class SearchAgent
             if (options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
             var key = Key(state, options[i]);
-            if (seen.Add(key))
-                others.Add((options[i] switch { PassPriority => "pass", PlayLand => "land", _ => "action" }, new Plan(i)));
-            else if (!acted.Remove(key))
+            if (options[i] is PassPriority && plans.Any(x => options[x.Action] is PlayLand))
+                continue;
+            var held = seen.Add(key);
+            if (!held && !acted.Remove(key))
                 continue;
             if (options[i] is not (CastSpell or ActivateAbility) || Run(game, choose, i, null) is not { } probe)
+            {
+                if (held)
+                    others.Add((options[i] switch { PassPriority => "pass", PlayLand => "land", _ => "held back" }, new Plan(i)));
                 continue;
+            }
             var weighed = plans.Where(x => Key(state, options[x.Action]) == key).ToList();
             var modes = probe.Modes is { Options.Count: > 1 } asked ? asked.Options.Select((text, mode) => (Mode: (int?)mode, Text: text)).ToList() : [(null, null)];
             foreach (var (mode, text) in modes)
             {
                 var tried = weighed.Where(x => x.Mode == mode).ToList();
                 var alone = new Plan(i, Mode: mode, ModeText: text);
-                if (tried.Count == 0 && mode is not null)
-                    others.Add(("mode", alone));
+                var asks = (mode is null ? probe : Run(game, choose, i, mode))?.Found is { Candidates.Count: > 1 };
+                if (tried.Count == 0 && (held || mode is not null) && !asks)
+                    others.Add((held ? "held back" : "mode", alone));
                 if ((mode is null ? probe : Run(game, choose, i, mode))?.Found is not { Candidates.Count: > 1 } prompt)
                     continue;
                 var ranked = HeuristicAgent.Rank(state, prompt, _options.CardWards).Select(x => x.Target).ToList();
                 var shapes = tried.Where(x => x.Targets is { Count: > 0 }).Select(x => Like(state, x.Targets[0])).ToHashSet();
                 foreach (var target in prompt.Candidates)
                     if (shapes.Add(Like(state, target)))
-                        others.Add(("target", alone with { Targets = [target, .. ranked.Where(x => !x.Equals(target)).Take(Math.Max(0, prompt.Min - 1))] }));
+                        others.Add((held ? "held back" : tried.Count == 0 && mode is not null ? "mode" : "target", alone with { Targets = [target, .. ranked.Where(x => !x.Equals(target)).Take(Math.Max(0, prompt.Min - 1))] }));
             }
         }
         return others;

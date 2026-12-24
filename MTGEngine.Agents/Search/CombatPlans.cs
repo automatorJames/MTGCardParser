@@ -211,7 +211,7 @@ public static class CombatPlans
     /// <summary>A permanent as it is on the table but for its number: two that look alike are one to choose from.</summary>
     internal static string Looks(GameState state, GameObject it) =>
         it.Zone != Core.Zone.Battlefield ? $"{it.Zone} {it.Owner} {it.Card.Name}"
-            : Characteristics.Of(state, it) is var c ? $"{it.Controller} {(it.FaceDown ? $"face-down {it.Card.Name}" : it.Card.Name)} {c.Power}/{c.Toughness} {it.Damage} {it.Tapped} {it.EnteredThisTurn} {string.Join(",", it.Counters.OrderBy(x => x.Key).Select(x => $"{x.Key}{x.Value}"))} {state.Battlefield.Count(x => x.AttachedTo == it.Id)}" : null;
+            : Characteristics.Of(state, it) is var c ? $"{it.Controller} {(it.FaceDown ? $"face-down {it.Card.Name}" : it.Card.Name)} {c.Power}/{c.Toughness} {it.Damage} {it.Tapped} {it.EnteredThisTurn} {(it.Counters is null ? "" : string.Join(",", it.Counters.OrderBy(x => x.Key).Select(x => $"{x.Key}{x.Value}")))} {state.Battlefield.Count(x => x.AttachedTo == it.Id)}" : null;
 
     /// <summary>An attack by what attacks, not by which of two alike.</summary>
     internal static string Shape(GameState state, IEnumerable<ObjectId> attack) => string.Join("|", attack.Select(state.Object).Where(x => x is not null).Select(x => Looks(state, x)).Order(StringComparer.Ordinal));
