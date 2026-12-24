@@ -609,6 +609,16 @@ public static class Restraint
             && NodeWalker.Nodes(t.Effect).OfType<ObjectSelector>().Any(s => s.Quantifier == Quantifier.Target && OnBattlefield(s.Filter)));
     }
 
+    /// <summary>
+    /// Whether the aura being cast takes all abilities and power from a creature that has none any more (a second Unable to Scream went
+    /// on the Osseous Sticktwister the first was on).
+    /// </summary>
+    public static bool NothingLeft(GameState state, ObjectId? aura, TargetRef target) =>
+        aura is { } casting && state.Object(casting) is { Card: { IsAura: true } card, Zone: not Zone.Battlefield } && target.Object is { } id && state.Object(id) is { Zone: Zone.Battlefield } held
+        && card.Abilities.OfType<StaticAbility>().Any(a => NodeWalker.Nodes(a.Effect) is var nodes && nodes.OfType<LoseAllAbilities>().Any() && nodes.OfType<Animate>().Any(x => x.BaseStats?.Power is Fixed { Value: 0 }))
+        && Characteristics.Of(state, held) is { IsCreature: true, Power: <= 0 } traits && traits.Abilities.Count == 0
+        && state.Battlefield.Any(x => x.AttachedTo == id && x.Card.Abilities.OfType<StaticAbility>().Any(a => NodeWalker.Nodes(a.Effect).OfType<LoseAllAbilities>().Any()));
+
     /// <summary>What the action puts on the battlefield, or the face of the room whose door it unlocks.</summary>
     internal static (ObjectId Id, CardDefinition Face) Arriving(GameState state, LegalAction action) =>
         action switch

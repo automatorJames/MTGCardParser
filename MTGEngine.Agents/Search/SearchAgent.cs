@@ -42,6 +42,10 @@ namespace MTGEngine.Agents.Search;
 /// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
 /// <param name="Later">In its first main phase, with a creature that can attack, a permanent that changes nothing about this turn's combat waits for the second.</param>
 /// <param name="Trades">A creature isn't attacked with into a blocker worth less that kills it (<see cref="CombatPlans.OfferedForLess"/>) unless that's clearly better.</param>
+/// <param name="WiseLands">Of its lands that only make mana, the one <see cref="Heuristics.LandChoice"/> thinks best is the only one weighed: rollouts score them alike and chose by luck.</param>
+/// <param name="Second">A plan dropped while the plans were halved whose mean is above the winner's at the end is played out as often as the winner before the choice.</param>
+/// <param name="Safer">What <paramref name="Trades"/> weighs an attack against may be one dropped while the plans were halved.</param>
+/// <param name="Pinned">An aura that takes everything from a creature (Unable to Scream) isn't put on one that has nothing left (<see cref="Heuristics.Restraint.NothingLeft"/>).</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -81,7 +85,11 @@ public sealed record SearchOptions(
     bool CardWards = true,
     bool Already = true,
     bool Later = true,
-    bool Trades = true);
+    bool Trades = true,
+    bool WiseLands = true,
+    bool Second = true,
+    bool Safer = true,
+    bool Pinned = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -156,6 +164,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The last search's final-round candidates and their means, for the prior.</summary>
     List<(Plan Plan, double Mean)> _means = [];
+
+    /// <summary>Every plan of the last search with its mean, those dropped on the way too (over fewer rollouts).</summary>
+    List<(Plan Plan, double Mean)> _all = [];
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
@@ -317,7 +328,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
         if (_options.Trades && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
             && sent.Where(x => CombatPlans.OfferedForLess(state, action.Player, x)).ToList() is { Count: > 0 } offered
-            && _means.Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
+            && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - TradeMargin * scale)
             best = safer;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
@@ -592,9 +603,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 || _options.Careful && must.Source is { } aura && probe.State.Object(aura) is { Card.IsAura: true, Zone: not Zone.Battlefield })
             && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
+        if (_options.Pinned && probe.Found is { Candidates.Count: > 0, Min: > 0 } pinned && pinned.Candidates.All(x => Heuristics.Restraint.NothingLeft(probe.State, pinned.Source, x)))
+            return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return _options.Careful && probe.Found is { Candidates.Count: 1 } only && NoKill(probe.State, only, HeuristicAgent.Rank(probe.State, only, _options.CardWards)) ? [] : [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards);
+        if (_options.Pinned)
+            ranked.RemoveAll(x => Heuristics.Restraint.NothingLeft(probe.State, prompt.Source, x.Target));
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
@@ -818,13 +833,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var rounds = (int)Math.Ceiling(Math.Log2(plans.Count));
         var fuller = _options.Fuller && plans.Count >= 5;
         var next = 0;
-        while (true)
+        var played = new int[plans.Count];
+        void Play((int Candidate, int Rollout)[] jobs)
         {
-            // (Fuller: after two rollouts Cathartic Parting on a lifelinker, .381, was dropped for a card drawn at .277. Replayed over
-            // decisions with 64 rollouts a plan, two a round lost .41 points of win chance a decision of five plans or more, four .33,
-            // for a seventh more rollouts over all decisions; three, .36.)
-            var each = Math.Max(fuller ? 4 : 2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
-            var jobs = remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray();
             var results = new double?[jobs.Length];
             Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount },
                 i => results[i] = Rollout(game, me, plans[jobs[i].Candidate], Seed(decision, jobs[i].Rollout), through));
@@ -839,7 +850,17 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 total[jobs[i].Candidate] += value;
                 counts[jobs[i].Candidate]++;
             }
+        }
+        while (true)
+        {
+            // (Fuller: after two rollouts Cathartic Parting on a lifelinker, .381, was dropped for a card drawn at .277. Replayed over
+            // decisions with 64 rollouts a plan, two a round lost .41 points of win chance a decision of five plans or more, four .33,
+            // for a seventh more rollouts over all decisions; three, .36.)
+            var each = Math.Max(fuller ? 4 : 2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
+            Play(remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray());
             next += each;
+            foreach (var c in remaining)
+                played[c] = next;
             var even = Scale(counts.Select((n, c) => n == 0 ? 0 : total[c] / n).Max());
             var scale = _options.Scaled ? even : 1;
             double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c] - (canWait[c] ? WaitingWorth * scale : 0) - spending[c] * even;
@@ -851,10 +872,22 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             // The fallback's choice, kept, makes a third.
             if (remaining.Count <= 2 || remaining.Count == 3 && Prior(remaining[2]) == 0 || counts.Sum() >= _options.Rollouts * 2)
             {
+                // Second: the winner's mean fell as it was played on, below what a plan dropped early stood at (Withering Torment for a
+                // face-down Centipede, .41, with the Overlord of the Hauntwoods it had passed over at .49): such a plan is played on the
+                // same deals as the winner and weighed again, two at most.
+                for (var seconds = 0; _options.Second && seconds < 2; seconds++)
+                {
+                    if (Enumerable.Range(0, plans.Count).Where(c => !remaining.Contains(c) && Mean(c) > Mean(remaining[0])).OrderByDescending(Mean).Cast<int?>().FirstOrDefault() is not { } again)
+                        break;
+                    Play(Enumerable.Range(played[again], next - played[again]).Select(j => (again, j)).ToArray());
+                    played[again] = next;
+                    remaining = [.. remaining.Append(again).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)];
+                }
                 LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)
                     .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
+                _all = Enumerable.Range(0, plans.Count).Select(c => (plans[c], Mean(c))).ToList();
                 return plans[remaining[0]];
             }
             var halved = remaining.Take((remaining.Count + 1) / 2).ToList();
@@ -862,6 +895,17 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 halved.Add(remaining[prior]);
             remaining = halved;
         }
+    }
+
+    /// <summary>Takes out every land that only makes mana (<see cref="Heuristics.LandChoice.Plain"/>) but the best of them (see <see cref="SearchOptions.WiseLands"/>).</summary>
+    static void BestLandOnly(GameState state, ImmutableList<LegalAction> options, List<int> candidates)
+    {
+        var lands = candidates.Where(i => options[i] is PlayLand play && state.Object(play.Card) is { } land && Heuristics.LandChoice.Plain(land.Card)).ToList();
+        if (lands.Count < 2)
+            return;
+        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true);
+        var best = lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
+        candidates.RemoveAll(i => i != best && lands.Contains(i));
     }
 
     /// <summary>
@@ -1127,6 +1171,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);
         }
+        if (_options.WiseLands)
+            BestLandOnly(state, options, distinct);
         if (distinct.Count <= _options.MaxCandidates)
             return distinct;
         return distinct

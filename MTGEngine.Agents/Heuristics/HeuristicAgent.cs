@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true, bool wiseLands = true, bool wiseCosts = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -74,6 +74,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
             // "You may shuffle" after looking at the top cards and putting them back (Ponder): not with a card it wants on top
             // (Search shuffled away Emrakul and Griselbrand with Sneak Attack out).
+            YesNo back when wiseCosts && GivingUp.ShuffleBack(state, back) is { } shuffled => new DecisionResponse(Yes: shuffled),
+            YesNo rummage when wiseCosts && GivingUp.Rummage(state, rummage, x => Keeping(state, rummage.Player, x)) is { } discards => new DecisionResponse(Yes: discards),
             YesNo shuffle when shuffle.Prompt.Contains("you may shuffle", StringComparison.OrdinalIgnoreCase) && state.Player(decision.Player).Library is { Count: > 0 } library
                 => new DecisionResponse(Yes: DrawValue(state, decision.Player, state.Object(library[0]).Card) < 1),
             // Torment of Scarabs: at comfortable life with no redundant land to discard, take 3 life rather than sacrifice a creature.
@@ -90,6 +92,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne { Options: ["Odd", "Even"] } parity when ParitySweep(state, parity.Player) is { } best => DecisionResponse.Choose(best),
             ChooseOne { Subject: { } subject, Options: ["Tap", "Untap"] } when state.Object(subject) is { } it => DecisionResponse.Choose(it.Controller == decision.Player ? 1 : 0),
             ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
+            ChooseOne extra when wiseCosts && GivingUp.AdditionalCost(state, extra, x => Worth(state, TargetRef.Of(x.Id), discarding: true) - GivingUp.Return(state, x)) is { } chosen => DecisionResponse.Choose(chosen),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
@@ -530,7 +533,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// </summary>
     int BestLand(GameState state, PlayerId me, IReadOnlyList<LegalAction> options)
     {
-        var score = LandScorer(state, me, fetchLands, animateLands, scalingLands);
+        var score = LandScorer(state, me, fetchLands, animateLands, scalingLands, wiseLands);
         var best = -1;
         var bestScore = double.MinValue;
         for (var i = 0; i < options.Count; i++)
@@ -552,8 +555,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// With <paramref name="scaling"/>, a land whose mana counts permanents (Gaea's Cradle: one for each creature) counts
     /// as making none while the player controls fewer than two of them, so a basic is played first.
     /// </summary>
-    static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands, bool scaling = false)
+    internal static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands, bool scaling = false, bool wise = false)
     {
+        var spells = wise ? LandChoice.Scorer(state, me) : null;
         var plenty = creatureLands && state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) >= 3;
         IEnumerable<Color> ColorsOf(CardDefinition land) => fetches ? LandColors(land).Colors.Concat(FetchColors(land)) : LandColors(land).Colors;
         var needed = new HashSet<Color>();
@@ -584,7 +588,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Crop Rotation and Expedition Map should find a missing Urza's land before a third Shimmering Grotto.
             var tronBonus = TronPiece(land) is { } piece && !urzaOnBoard.Contains(piece)
                 ? (urzaOnBoard.Count > 0 ? 6 : 2) : 0;
-            return 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) + (LandColors(land).MakesMana ? 0.5 : 0)
+            return (spells is null ? 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) : 4 * Math.Min(3, spells(land))) + (LandColors(land).MakesMana ? 0.5 : 0)
                 + (plenty && land.Abilities.Any(a => CardRoles.Animation(a) is not null) ? 1 : 0) + tronBonus;
         };
     }
@@ -677,7 +681,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Delve: the payment's own picks, offered first (cards that work from the graveyard kept).
         if (targets.Prompt == Game.DelvePrompt)
             return targets.Candidates.Take(targets.Max).ToList();
-        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers, cardWards);
+        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers, cardWards, wiseLands, wiseCosts);
         if (wiseDiscards && targets.Prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase)
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Hand } held && held.Owner == targets.Player))
             score = x => -Keeping(state, targets.Player, state.Object(x.Object.Value).Card);
@@ -694,7 +698,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     /// <summary>How good each candidate is to choose: by what the effect does to it when that's known, else by the prompt.</summary>
-    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands, bool combat = false, bool cardWards = true)
+    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands, bool combat = false, bool cardWards = true, bool wiseLands = false, bool wiseCosts = false)
     {
         var me = targets.Player;
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
@@ -728,7 +732,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else if (IsLoss(targets.Prompt) || OwnHandExiled(state, targets))
             // Discarding, sacrificing, tapping for a cost: its least valuable things first. (So too a card exiled from its
             // own hand for an effect: Forsaken City's upkeep, which took the only land.)
-            score = x => -Worth(state, x, discarding: true);
+            score = x => -Worth(state, x, discarding: true)
+                + (wiseCosts && targets.Prompt.Contains("Sacrifice", StringComparison.OrdinalIgnoreCase) && x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Battlefield } given ? GivingUp.Return(state, given) : 0);
         else if (targets.Candidates.Count > 0 && targets.Candidates.All(x => x.Object is { } && !Mine(state, x, me)))
             // Choosing among the opponent's cards only ("look at target player's hand, choose a nonland card, that player
             // discards it", a card from their library to take, a search of their graveyard, hand and library for up to four cards
@@ -741,7 +746,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // A ritual found with the mana there is lets it cast the spell in hand it can't yet (Dark Petition's spell mastery
             // {b}{b}{b} and a Dark Ritual for Ad Nauseam; Search fetched a Polluted Delta, and the mana went unused).
             score = x => x == ritual ? 100 : (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
-        else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true, animateLands) is var land)
+        else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true, animateLands, wise: wiseLands) is var land)
             // Searching (a fetch land, a tutor): its own most valuable cards, and of lands, the one that adds the colours it needs.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x))
                 + (x.Object is { } id && state.Object(id) is { Card.IsLand: true } card ? 0.1 * land(card.Card) : 0);

@@ -11,6 +11,11 @@ namespace ConsoleUtility;
 /// file for reading: the hands and boards, every choice either side had with more than one answer, what the search made
 /// of the candidates, what was chosen, and what then happened. The deck pairs go round the format so that every deck is
 /// played about equally. With <c>without</c>, the switches named (those of <see cref="SearchOptions"/>, and <c>wards</c>) are off.
+/// <para>
+/// <c>again=FILE</c> plays those same games (the same <c>seed</c> and <c>without</c>) up to the decisions the file names, a line each ("82000001 81",
+/// the game and the number in brackets; anything after is a note), and puts each to <c>bots</c> (8) bots with every switch on and to one with
+/// <c>deep</c> (1600) rollouts: whether a misplay is mended, and on what margin. Nothing but these is written, to the console.
+/// </para>
 /// </summary>
 static class SelfPlayCommands
 {
@@ -24,14 +29,19 @@ static class SelfPlayCommands
         var decks = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).ToList();
         var model = new DeckModel(decks.Select(x => x.Deck).ToList());
         var without = options.GetValueOrDefault("without", "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (seed, threads) = (Number("seed", 1), Number("threads", 4));
+        var (seed, threads, rollouts) = (Number("seed", 1), Number("threads", 4), Number("rollouts", 24));
+        if (options.GetValueOrDefault("again") is { } again)
+        {
+            Again(again, decks, model, seed, threads, rollouts, without, options.GetValueOrDefault("off", "").Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase), Number("bots", 8), Number("deep", 1600), Number("parallel", 2));
+            return;
+        }
         var summaries = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
         Parallel.For(0, Number("games", 20), new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Number("parallel", 6), 1, 8) }, g =>
         {
             // Each deck meets the next, then the one after that, …: ten games play each of ten decks twice.
             var (first, second) = (g % decks.Count, (g + 1 + g / decks.Count) % decks.Count);
             var gameSeed = seed + g;
-            var search = new[] { Service(gameSeed + 7919, model, threads, without), Service(gameSeed + 2 * 7919, model, threads, without) };
+            var search = new[] { Service(gameSeed + 7919, model, threads, without, rollouts), Service(gameSeed + 2 * 7919, model, threads, without, rollouts) };
             using var writer = new StreamWriter(Path.Combine(folder, $"g{gameSeed:00}.txt"));
             var log = new Log(writer);
             var game = Game.Start([decks[first].Deck, decks[second].Deck], search.Select(x => (IDecisionMaker)new Watched(x, log)).ToArray(), gameSeed, mulligans: true);
@@ -56,19 +66,65 @@ static class SelfPlayCommands
             Console.WriteLine(line);
     }
 
+    static void Again(string file, List<NetDeck> decks, DeckModel model, int seed, int threads, int rollouts, IReadOnlySet<string> without, IReadOnlySet<string> off, int bots, int deep, int parallel)
+    {
+        var asked = File.ReadLines(file).Select(x => x.Split([' ', '\t'], 3, StringSplitOptions.RemoveEmptyEntries)).Where(x => x.Length > 1 && int.TryParse(x[0], out _) && int.TryParse(x[1], out _))
+            .Select(x => (Game: int.Parse(x[0]), Number: int.Parse(x[1]), Note: x.ElementAtOrDefault(2) ?? "")).GroupBy(x => x.Game).ToList();
+        Parallel.ForEach(asked, new ParallelOptions { MaxDegreeOfParallelism = parallel }, of =>
+        {
+            var g = of.Key - seed;
+            var text = new StringBuilder();
+            var last = of.Max(x => x.Number);
+            var log = new Log(TextWriter.Null);
+            var agents = new[] { 1, 2 }.Select(i => (IDecisionMaker)new Watched(Service(of.Key + i * 7919, model, threads, without, rollouts), log, (game, decision, line) =>
+            {
+                foreach (var one in of.Where(x => x.Number == log.Decisions))
+                {
+                    text.AppendLine($"## {of.Key} [{one.Number}] {one.Note}\n   was: {line.Replace("\n", "\n   ")}");
+                    string Answer(int s, int n, out SearchAgent bot)
+                    {
+                        bot = Service(s, model, threads, off, n);
+                        var seen = new StringWriter();
+                        new Log(seen, true).Decision(game, decision, bot.Decide(game, decision), null);
+                        return bot.LastSearch.Count > 0 ? bot.LastTaken ?? "wins now" : seen.ToString().Split("=>").Last().Trim();
+                    }
+                    foreach (var same in Enumerable.Range(1, bots).Select(s => Answer(1000 + s, rollouts, out _)).GroupBy(x => x).OrderByDescending(x => x.Count()))
+                        text.AppendLine($"   {same.Count()}/{bots}: {same.Key}");
+                    if (deep > 0 && decision is ChooseAction)
+                    {
+                        var answer = Answer(77, deep, out var bot);
+                        text.AppendLine($"   deep: {answer}\n      {string.Join("\n      ", bot.LastSearch.Take(8).Select(x => $"{x.WinChance:F3}/{x.Rollouts} {x.Plan}"))}");
+                    }
+                }
+                if (log.Decisions >= last)
+                    throw new OperationCanceledException();
+            })).ToArray();
+            var playing = Game.Start([decks[g % decks.Count].Deck, decks[(g + 1 + g / decks.Count) % decks.Count].Deck], agents, of.Key, mulligans: true);
+            try
+            {
+                playing.Run(40);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            lock (asked)
+                Console.Write(text);
+        });
+    }
+
     /// <summary>The search bot as the duel service builds it.</summary>
-    public static SearchAgent Service(int seed, DeckModel decks, int threads, IReadOnlySet<string> without = null)
+    public static SearchAgent Service(int seed, DeckModel decks, int threads, IReadOnlySet<string> without = null, int rollouts = 24)
     {
         bool On(string name) => without?.Contains(name) != true;
-        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, cardWards: On("wards"));
-        var options = new SearchOptions(Seed: seed, RolloutPolicy: s => Heuristic(s), Decks: decks, Parallelism: threads, HoldTricks: true, HoldInstants: true, CardWards: On("wards"));
+        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, cardWards: On("wards"), wiseLands: On("wiselands"), wiseCosts: On("wisecosts"));
+        var options = new SearchOptions(Rollouts: rollouts, Seed: seed, RolloutPolicy: s => Heuristic(s), Decks: decks, Parallelism: threads, HoldTricks: true, HoldInstants: true, CardWards: On("wards"));
         // (A new record, so its switches can still be set by name.)
         foreach (var property in typeof(SearchOptions).GetProperties().Where(x => x.PropertyType == typeof(bool) && !On(x.Name)))
             property.SetValue(options, false);
         return new(Heuristic(seed, restrain: true), options);
     }
 
-    sealed class Watched(SearchAgent inner, Log log) : IGameDecisionMaker
+    sealed class Watched(SearchAgent inner, Log log, Action<Game, Decision, string> then = null) : IGameDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);
 
@@ -76,12 +132,13 @@ static class SelfPlayCommands
         {
             var before = inner.LastSearch;
             var response = inner.Decide(game, decision);
-            log.Decision(game, decision, response, ReferenceEquals(before, inner.LastSearch) ? null : inner.LastSearch);
+            if (log.Decision(game, decision, response, ReferenceEquals(before, inner.LastSearch) ? null : inner.LastSearch) is { } line)
+                then?.Invoke(game, decision, line);
             return response;
         }
     }
 
-    sealed class Log(TextWriter writer)
+    sealed class Log(TextWriter writer, bool alone = false)
     {
         int _events;
         string _shown;
@@ -146,7 +203,7 @@ static class SelfPlayCommands
             writer.WriteLine(text);
         }
 
-        public void Decision(Game game, Decision decision, DecisionResponse response, IReadOnlyList<(string Plan, int Rollouts, double WinChance)> search)
+        public string Decision(Game game, Decision decision, DecisionResponse response, IReadOnlyList<(string Plan, int Rollouts, double WinChance)> search)
         {
             var s = game.State;
             string Picked(IEnumerable<TargetRef> of) => string.Join(", ", (of ?? []).Select(x => Name(s, x)));
@@ -164,13 +221,16 @@ static class SelfPlayCommands
                 _ => null,
             };
             if (line is null)
-                return;
-            Events(game);
+                return null;
+            if (!alone)
+                Events(game);
             Decisions++;
             State(game);
             if (search is not null)
                 line = line.Replace("\n  =>", $"\n  searched: {string.Join(" | ", search.Select(x => $"{x.Plan} {x.WinChance:F3}/{x.Rollouts}"))}\n  =>");
-            writer.WriteLine($"[{Decisions}] T{s.Turn} {s.Step} P{decision.Player.Value}: {line}");
+            line = $"[{Decisions}] T{s.Turn} {s.Step} P{decision.Player.Value}: {line}";
+            writer.WriteLine(line);
+            return line;
         }
 
         /// <summary>What has happened since the last line, less the bookkeeping.</summary>
