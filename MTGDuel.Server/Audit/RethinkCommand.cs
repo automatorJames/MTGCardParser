@@ -8,12 +8,14 @@ using MTGEngine.Core;
 namespace MTGDuel.Server.Audit;
 
 /// <summary>
-/// <c>MTGDuel.Server rethink LOG turn=9 [seeds=10] [bot=search] [step=Main2] [trace=64] [onward=1 [holds=400]] [--Duel:Setting=value ...]</c>: a saved game (a report's copy of its log
+/// <c>MTGDuel.Server rethink LOG turn=9 [seeds=10] [bot=search] [step=Main2] [study=200] [trace=64] [onward=1 [holds=400]] [--Duel:Setting=value ...]</c>: a saved game (a report's copy of its log
 /// too) played again up to a turn, and there each choice of an action the bot made put to today's bot, with as many seeds:
 /// what it did then, what it does now and what its search made of the candidates. A misplay reported by a player is mended when
-/// this no longer shows it. With <c>trace</c>, what the rollouts' player goes on to do with each candidate;
+/// this no longer shows it. With <c>study</c>, how often each plan wins, played to the end that many times by the quick agents on both sides; with <c>trace</c>, what the rollouts' player goes on to do with each candidate;
 /// with <c>onward</c>, the rest of the turn as the bot plays it from there, and with
 /// <c>holds</c>, mana it keeps for an instant and the permanent it would have cast played to the end that many times each.
+/// <c>Duel:DecksFolder</c> is the repository's <c>decks</c>, which the bot guesses the opponent's deck from, not the player's own decks.
+/// Exits with 1 and says why when there was no choice to show, with 2 when it couldn't start.
 /// </summary>
 public static class RethinkCommand
 {
@@ -24,12 +26,30 @@ public static class RethinkCommand
         var builder = WebApplication.CreateBuilder([.. args.Where(x => x.StartsWith("--", StringComparison.Ordinal))]);
         var settings = builder.Configuration.GetSection("Duel").Get<DuelSettings>() ?? new DuelSettings();
         settings.ResolveAgainst(builder.Environment.ContentRootPath);
-        var log = args.First(x => !x.Contains('='));
-        var replay = GameReplay.Read(new[] { log, Path.Combine(settings.ReportsFolder, log), Path.Combine(settings.LogsFolder, log) }.First(File.Exists));
+        int Failed(int code, string why)
+        {
+            Console.WriteLine($"rethink: {why}");
+            return code;
+        }
+        if (args.FirstOrDefault(x => !x.Contains('=')) is not { } log)
+            return Failed(2, "no log given: rethink LOG turn=9 [seeds=10] [step=Main2] ...");
+        var places = new[] { log, Path.Combine(settings.ReportsFolder, log), Path.Combine(settings.LogsFolder, log) };
+        if (places.FirstOrDefault(File.Exists) is not { } file)
+            return Failed(2, $"no such log: {string.Join(", ", places)}");
+        if (!File.Exists(settings.RulesPath))
+            return Failed(2, $"no rules at {settings.RulesPath} (--Duel:RulesPath=...)");
+        var replay = GameReplay.Read(file);
         var catalog = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
-        var bot = replay.Header.Players.First(x => x.Kind == "bot");
+        if (replay.Header.Players.FirstOrDefault(x => x.Kind == "bot") is not { } bot)
+            return Failed(2, "no bot played in this game");
         var decks = Bots.BotFactory.LikelyDecks(catalog, null, bot.Cards);
         Console.WriteLine($"{bot.Name} ({bot.Bot}) with {bot.DeckId}, guessing among {decks.Count} decks");
+        if (decks.Count == 0)
+            Console.WriteLine($"rethink: no format under {settings.DecksFolder} holds the bot's deck, so it guesses the opponent's from nothing and may choose otherwise than in the game: --Duel:DecksFolder is the repository's decks folder.");
+        // (What the bot was asked, by turn and step, and how much of what was asked for was shown.)
+        var met = new List<(int Turn, Step Step)>();
+        var (shown, unsearched) = (0, 0);
+        string stopped = null;
         var (turn, seeds, step) = (Number("turn", 0), Number("seeds", 10), options.GetValueOrDefault("step"));
         IDecisionMaker Bot(int seed) => Bots.BotFactory.Create(new BotSpec(options.GetValueOrDefault("bot", "search")), seed, decks);
         IDecisionMaker Holding(IDecisionMaker bot)
@@ -53,24 +73,34 @@ public static class RethinkCommand
         {
             replay.Run(catalog, (game, index, decision) =>
             {
+                if (decision is ChooseAction { Paying: null } && decision.Player.Value == bot.Player)
+                    met.Add((game.State.Turn, game.State.Step));
                 if (game.State.Turn > turn)
                     throw new OperationCanceledException();
-                if (game.State.Turn != turn || decision is not ChooseAction { Paying: null } choose || decision.Player.Value != bot.Player || step is not null && game.State.Step.ToString() != step)
+                if (game.State.Turn != turn || decision is not ChooseAction { Paying: null } choose || decision.Player.Value != bot.Player || step is not null && !game.State.Step.ToString().Equals(step, StringComparison.OrdinalIgnoreCase))
                     return;
                 string Named(int i) => i >= 0 && i < choose.Options.Count ? new Plan(i).Describe(game.State, choose.Options) : "?";
                 var asked = Enumerable.Range(1, seeds).Select(seed =>
                 {
                     var agent = Bot(seed * 7919);
-                    var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
                     var search = agent as SearchAgent;
-                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? []);
+                    if (seed == 1 && search is not null)
+                        search.StudyPlayouts = Number("study", 0);
+                    var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
+                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? [], search?.Studied);
                 }).ToList();
                 if (asked.All(x => x.Search.Count == 0) && asked.All(x => x.Choice == Named(replay.Answers[index].Response.Index)))
+                {
+                    unsearched++;
                     return;
+                }
+                shown++;
                 Console.WriteLine();
                 Console.WriteLine($"decision {index}, turn {turn} {game.State.Step}: then {Named(replay.Answers[index].Response.Index)}; now {string.Join(", ", asked.GroupBy(x => x.Choice).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
                 foreach (var plan in asked.SelectMany(x => x.Search).GroupBy(x => x.Plan).OrderByDescending(x => x.Average(y => y.WinChance)))
                     Console.WriteLine($"    {plan.Average(x => x.WinChance):P1}  {plan.Average(x => x.Rollouts),5:F1} rollouts  best {asked.Count(x => x.Search.Count > 0 && x.Search[0].Plan == plan.Key),2}  {plan.Key}");
+                foreach (var (plan, share, count) in (asked[0].Studied is { } studied ? studied.Plans.Zip(studied.Playouts, (plan, played) => (plan, Share: played.Average(x => x.Won is { } won ? won ? 1 : 0 : 0.5), played.Count)) : []).OrderByDescending(x => x.Share))
+                    Console.WriteLine($"    played to the end: {share:P1} ±{1.96 * Math.Sqrt(share * (1 - share) / count):P1}  {plan}");
                 Trace(game, choose);
                 if (Number("onward", 0) > 0)
                     try
@@ -87,7 +117,17 @@ public static class RethinkCommand
         catch (OperationCanceledException)
         {
         }
-        return 0;
+        catch (Exception ex) when (ex is GameReplay.Diverged or InvalidDataException)
+        {
+            stopped = $"the replay stopped{(met.Count == 0 ? "" : $" after turn {met[^1].Turn} {met[^1].Step}")}: {ex.Message}";
+        }
+        if (shown > 0)
+            return stopped is null ? 0 : Failed(1, stopped);
+        var there = met.Where(x => x.Turn == turn).Select(x => x.Step).Distinct().ToList();
+        return Failed(1, stopped is not null ? stopped
+            : unsearched > 0 ? $"{unsearched} choices at turn {turn}{(step is null ? "" : $" {step}")}, none of them searched, and the bot does what it did then"
+            : there.Count > 0 ? $"the bot chose nothing at turn {turn} {step}; that turn it chose at {string.Join(", ", there)}"
+            : $"the bot chose no action on turn {turn}; it did on {string.Join(", ", met.Select(x => x.Turn).Distinct())}{(met.Count > 0 && met[^1].Turn > turn ? " (the game was read no further)" : "")}");
     }
 
     /// <summary>Plays a bot's turn on from a decision and prints each action it searches for.</summary>

@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Evaluation\Worths.json" LogicalName="Worths.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MTGEngine.Core\MTGEngine.Core.csproj" />
   </ItemGroup>
 

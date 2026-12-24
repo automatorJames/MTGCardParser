@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
 import type { MayPlayView, ObjectView, PlayerView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
+import { makeRoom } from '../align'
 import { useBlockPreview } from '../useBlockPreview'
 import { sideOf } from '../sides'
 
@@ -63,11 +64,6 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
     e.stopPropagation()
     actions.clickObject(object, { x: e.clientX, y: e.clientY })
   }
-  // Right-click shows the card's choices, as a left click does for a card with several.
-  const onContextMenu = (e: MouseEvent) => {
-    e.stopPropagation()
-    actions.menuFor(object, { x: e.clientX, y: e.clientY })
-  }
   const onHover = (on: boolean) => actions.hover(on ? { object: object.id } : null)
   // A tapped card turns sideways, and a Room lies sideways, so its slot is as wide as the card is tall.
   const height = Math.round(width * 1.395)
@@ -78,7 +74,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
       data-oid={object.id}
       style={{ width: wide ? height : width, height: wide ? width : height }}
     >
-      <Card object={object} width={width} highlight={highlight} onClick={onClick} onContextMenu={onContextMenu} onHover={onHover} />
+      <Card object={object} width={width} highlight={highlight} onClick={onClick} onHover={onHover} />
       {taking ? <div className={`damage-preview${dies ? ' lethal' : ''}`} title={dies ? 'Would be destroyed' : 'Damage it would take'}>{taking}</div> : null}
     </div>
   )
@@ -247,7 +243,6 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
               data-strip={i < cards.length - 1 ? step : undefined}>
               <Card object={o} width={width} highlight={live ? highlight : null}
                 onClick={(e) => { if (!live) return; e.stopPropagation(); actions.clickObject(o, { x: e.clientX, y: e.clientY }) }}
-                onContextMenu={(e) => { if (!live) return; e.stopPropagation(); actions.menuFor(o, { x: e.clientX, y: e.clientY }) }}
                 onHover={(on) => actions.hover(on ? { object: o.id } : null)} />
             </div>
           )
@@ -320,7 +315,8 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
 
 /**
  * Blockers stand opposite what they block: each blocking creature (declared, or picked while declaring) is moved sideways
- * until it's centred on its attacker, several blockers of one attacker side by side around it; the arrows stay. Measured
+ * until it's centred on its attacker, several blockers of one attacker side by side around it, and what lies there makes
+ * room (a Glimmer under the creature that moved over it looked gone); the arrows stay. Measured
  * from where the rows put the cards, again whenever the board or the window changes.
  */
 export function BlockAlignment() {
@@ -346,7 +342,7 @@ export function BlockAlignment() {
     }
     for (const o of view?.objects ?? []) if (o.zone === 'Battlefield') for (const attacker of o.blocking ?? []) add(o.id, attacker)
     for (const b of pending) add(b.blocker, b.attacker)
-    const moves: [HTMLElement, number][] = []
+    const wanted = new Map<HTMLElement, number>()
     for (const [attacker, blockers] of byAttacker) {
       const target = document.querySelector(`.battlefield [data-oid="${attacker}"]`)?.getBoundingClientRect()
       if (!target) continue
@@ -355,10 +351,20 @@ export function BlockAlignment() {
       const total = widths.reduce((a, b) => a + b, 0) + GAP * Math.max(0, els.length - 1)
       let left = target.left + target.width / 2 - total / 2
       els.forEach((el, i) => {
-        const at = el.getBoundingClientRect()
-        moves.push([el, left - at.left])
+        wanted.set(el, left)
         left += widths[i] + GAP
       })
+    }
+    const moves: [HTMLElement, number][] = []
+    for (const row of new Set([...wanted.keys()].map((el) => el.closest<HTMLElement>('.bf-row')))) {
+      if (!row) continue
+      // (Lands in a pile lie over each other on purpose: only the blocker among them moves.)
+      const piled = [...row.children].some((g) => g.children.length > 1)
+      const cards = [...row.querySelectorAll<HTMLElement>('.bf-host')].filter((el) => !piled || wanted.has(el))
+      const rects = cards.map((el) => el.getBoundingClientRect())
+      const room = row.getBoundingClientRect()
+      const at = makeRoom(cards.map((el, i) => ({ left: rects[i].left, width: rects[i].width, wanted: wanted.get(el) })), room.left, room.right, GAP)
+      cards.forEach((el, i) => moves.push([el, at[i] - rects[i].left]))
     }
     for (const [el, dx] of moves) {
       if (Math.abs(dx) < 1) continue

@@ -378,4 +378,82 @@ public sealed class BotJudgementTests3
             return response;
         }
     }
+
+    // The user's report: Monstrous Emergence went to Ragged Playmate, a 2/2, and Arabella, a 1/3 whose every attack drains, lived.
+    [Fact]
+    public void Removal_goes_to_the_creature_worth_more_than_its_body()
+    {
+        int Taken(bool valued) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Valued = valued }), null, "Forest", 3, ("Monstrous Emergence", P0, Zone.Hand), ("Hill Giant", P0, Zone.Battlefield), ("Arabella, Abandoned Doll", P1, Zone.Battlefield), ("Ragged Playmate", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Arabella, Abandoned Doll");
+        });
+        var (with, without) = (Taken(true), Taken(false));
+        Assert.True(with > without && with >= 6, $"{with} against {without}");
+    }
+
+    // Known by its card, and only where the card and its abilities are there to know it by.
+    [Fact]
+    public void What_a_creature_is_worth_over_its_body_is_known_by_its_card()
+    {
+        Assert.True(Worths.Extra(Named("Arabella, Abandoned Doll")) > 0.5);
+        Assert.True(Worths.Extra(Named("Ragged Playmate")) < 0);
+        Assert.Equal(0, Worths.Extra(Named("Grizzly Bears")));
+        // What was learned only corrects: deathtouch isn't worth less than its body for the simple bot's playing it badly.
+        Assert.True(Worths.Extra(Named("Flesh Burrower")) >= 0);
+        var game = Board(null, null, "Forest", 1, ("Arabella, Abandoned Doll", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        double Worth(ObjectId id) => Spending.Worth(game.State, game.State.Object(id), standing: true, learned: true);
+        Assert.True(Worth(The(game, "Arabella, Abandoned Doll")) > Worth(The(game, "Grizzly Bears")));
+        var hidden = Manifested(game, "Arabella, Abandoned Doll", P1);
+        Assert.Equal(Spending.Worth(game.State, game.State.Object(hidden), standing: true), Worth(hidden));
+    }
+
+    // Three 2/2s against four at home and 5 life were "dead in one turn", and any trade better than staying home.
+    [Fact]
+    public void A_clock_that_counts_blockers_doesnt_run_on_a_stalled_board()
+    {
+        double Clock(bool through, string[] mine, string[] theirs)
+        {
+            var game = Board(null, null, "Forest", 1, [.. mine.Select(x => (x, P0, Zone.Battlefield)), .. theirs.Select(x => (x, P1, Zone.Battlefield))]);
+            game.Emit(new LifeChanged(P0, -15, "test"));
+            var term = BoardEvaluator.Default.Terms.First(x => x.Name == "Clock");
+            return term.Value(new BoardView(game.State, through: through), P1);
+        }
+        string[] three = ["Grizzly Bears", "Grizzly Bears", "Grizzly Bears"];
+        Assert.Equal(2, Clock(false, [.. three, "Grizzly Bears"], three));
+        Assert.Equal(0, Clock(true, [.. three, "Grizzly Bears"], three));
+        Assert.True(Clock(true, ["Grizzly Bears"], three) > 0);
+        Assert.True(Clock(true, three, ["Air Elemental"]) > 0);
+    }
+
+    // The user's turn 9 asked again: with the mana free, Unable to Scream went to a spent 2/2 and Cathartic Parting to a 1/1 token, 39% against 35% for passing.
+    [Fact]
+    public void Removal_for_any_creature_isnt_spent_on_next_to_nothing()
+    {
+        var overlords = new DeckModel([Cards.DeckOf("B", [(Named("Overlord of the Floodpits"), 6), (Named("Craw Wurm"), 6), (Named("Tunnel Surveyor"), 11), (Cards.Basic("Forest"), 17)])]);
+        double Cost(string spell, string target, bool dear)
+        {
+            var game = Board(null, null, "Island", 3, [(spell, P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), (target, P1, Zone.Battlefield), .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 5)]);
+            var card = game.State.Player(P0).Hand.First(x => game.State.Object(x).Card.Name == spell);
+            return Spending.Cost(game.State, P0, new CastSpell(card), [TargetRef.Of(The(game, target))], overlords, dear: dear);
+        }
+        Assert.True(Cost("Unable to Scream", "Tunnel Surveyor", true) > 2 * Cost("Unable to Scream", "Tunnel Surveyor", false));
+        Assert.Equal(0, Cost("Unable to Scream", "Overlord of the Floodpits", true));
+        // Shuffling away an artifact or enchantment waits for one worth it: the deck's enchantment creature.
+        Assert.Equal(0, Cost("Cathartic Parting", "Inquisitive Glimmer", false));
+        Assert.True(Cost("Cathartic Parting", "Inquisitive Glimmer", true) > 1);
+
+        int Spent(bool dear) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Dear = dear, Decks = overlords }), null, "Island", 3, [("Unable to Scream", P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), ("Wall of Stone", P0, Zone.Battlefield),
+                ("Tunnel Surveyor", P1, Zone.Battlefield), .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 5)]);
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Tunnel Surveyor");
+        });
+        var (with, without) = (Spent(true), Spent(false));
+        Assert.True(with <= 2 && without > with + 3, $"{with} against {without}");
+    }
 }

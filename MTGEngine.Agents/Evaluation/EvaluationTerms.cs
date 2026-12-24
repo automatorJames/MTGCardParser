@@ -28,7 +28,7 @@ public static class EvaluationTerms
             "Each creature by its current power and toughness, its keywords (evasion counting with its power) and its other abilities."),
         new("Planeswalkers", 0.57, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
             "Each planeswalker, more with more loyalty."),
-        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => 0.5 + 0.25 * x.Object.Card.ManaCost.ManaValue),
+        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => OtherPermanent(x.Object.Card)),
             "Artifacts, enchantments and battles that aren't creatures or lands, by mana value as a stand-in for what they do."),
         new("Clock", 3.68, (board, p) => ClockValue(board, p),
             "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
@@ -51,6 +51,9 @@ public static class EvaluationTerms
 
     public static bool IsManaSource(GameObject obj, Characteristics traits) =>
         traits.Types.Contains("Land") || traits.Abilities.Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana));
+
+    /// <summary>What an artifact or enchantment that is no creature counts, before the term's weight.</summary>
+    public static double OtherPermanent(CardDefinition card) => 0.5 + 0.25 * card.ManaCost.ManaValue;
 
     static bool IsOtherPermanent(Characteristics traits) =>
         !traits.IsCreature && !traits.Types.Contains("Land") && !traits.Types.Contains("Planeswalker");
@@ -109,15 +112,23 @@ public static class EvaluationTerms
     }
 
     /// <summary>2 / turns to kill: the player's attacking power (creatures that can attack) against the opponents' lowest life.</summary>
+    /// <summary>
+    /// What is left of the clock's weight where it counts only what gets past the blockers. Of 1,201 decisions with every plan played to the
+    /// end, a clock of 1 so counted orders the plans best (.705 against .675 with the plain one of 3.68; no clock at all, .701).
+    /// </summary>
+    const double ThroughShare = 1 / 3.68;
+
     static double ClockValue(BoardView board, PlayerId player)
     {
         var opponents = board.Opponents(player);
         if (opponents.Count == 0)
             return 0;
         var life = opponents.Min(x => Math.Max(1, board.State.Player(x).Life));
-        var power = board.Creatures(player)
-            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && board.Share(x) >= Standing.HeldDown)
-            .Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
+        var attackers = board.Creatures(player)
+            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && board.Share(x) >= Standing.HeldDown);
+        if (board.Through)
+            return board.Reaching(player, opponents.MinBy(x => board.State.Player(x).Life), attackers) is > 0 and var reaching ? ThroughShare * 2 / Math.Ceiling(life / reaching) : 0;
+        var power = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
         if (power == 0)
             return 0;
         var turns = Math.Ceiling(life / (double)power);

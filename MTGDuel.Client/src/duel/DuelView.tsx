@@ -349,12 +349,21 @@ function useHotkeys() {
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    // So does the right one, wherever the pointer is, except to put away an open menu. (Held with the left button it shows the
+    // card large; useBigPreview keeps that click from getting here.)
+    const onRight = (e: MouseEvent) => {
+      if (e.button !== 2 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane, input, textarea'))) return
+      e.preventDefault()
+      if (!actions.closeMenu()) actions.submit()
+    }
     window.addEventListener('mousedown', onMiddle)
+    window.addEventListener('contextmenu', onRight)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('mousedown', onMiddle)
+      window.removeEventListener('contextmenu', onRight)
     }
   }, [actions])
 }
