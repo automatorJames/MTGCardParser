@@ -97,6 +97,36 @@ public sealed class SearchPolicyTests
         Assert.NotEqual(plain.LastSearch, turned.LastSearch);
     }
 
+    /// <summary>Keeps the turn and step of each position it's asked to judge.</summary>
+    sealed class Notes(List<(int Turn, Step Step)> seen) : IPolicy
+    {
+        public (double Value, double[] Options) Evaluate(SearchAgent search, Game game, PlayerId player, IReadOnlyList<Plan> plans, ImmutableList<LegalAction> actions) =>
+            throw new InvalidOperationException("asked for more than its value");
+
+        public double Value(GameState state, PlayerId player)
+        {
+            seen.Add((state.Turn, state.Step));
+            return 0.5;
+        }
+    }
+
+    // The game is searched in turn 4. A rollout of horizon 2 ends with turn 6; the learned judge is shown the first decision of turn 6, after turn 5.
+    [Fact]
+    public void The_learned_judge_can_look_earlier_than_the_rollouts_end()
+    {
+        List<(int Turn, Step Step)> early = [], late = [];
+        SearchOptions With(SearchOptions x, List<(int, Step)> seen, int at) => x with { Policy = new Notes(seen), PolicyWeight = 0, ValueWeight = 0.5, Horizon = 2, LeafAt = at };
+        FirstCast(x => With(x, late, 0), out _);
+        FirstCast(x => With(x, early, 1), out _);
+        Assert.All(early, x => Assert.True(x.Step < Step.Main1, x.ToString()));
+        Assert.Contains(early, x => x.Turn == 6);
+        Assert.All(late, x => Assert.True(x.Step > Step.Main2, x.ToString()));
+        Assert.Contains(late, x => x.Turn == 6);
+        FirstCast(x => x with { Horizon = 2 }, out var plain);
+        FirstCast(x => With(x, [], 1) with { ValueWeight = 0 }, out var nothing);
+        Assert.Equal(plain.LastSearch, nothing.LastSearch);
+    }
+
     /// <summary>At its first main phase's choice of an action, shows the game.</summary>
     sealed class AtMain(Action<Game, ChooseAction> see) : IGameDecisionMaker
     {

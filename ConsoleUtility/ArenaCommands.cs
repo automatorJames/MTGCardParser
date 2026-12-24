@@ -24,7 +24,7 @@ namespace ConsoleUtility;
 /// What a search may be given beside that, off by default: <c>leaf</c> (a second judge where a rollout ends, a model's file) and its share <c>leafweight</c> (0.5);
 /// <c>policy</c> (a learned policy's file, or <c>long:64:2:0.04</c>, a stand-in: 64 rollouts a plan two turns on, with noise of 0.04), <c>policyweight</c> (the rollouts its word
 /// counts for, 8), <c>policycut</c> (plans it puts that far below its best get no rollouts), <c>valueweight</c> (its value's share where a rollout ends), <c>policyrolls=1</c> (it plays the rollouts),
-/// <c>rollouts=0</c> (it alone chooses); <c>lines=1</c> (before combat each play is judged with the best attack to follow it).
+/// <c>leafat=1</c> (with horizon=2: those two judge the position after the next turn, the evaluation the one where the rollout ends), <c>rollouts=0</c> (it alone chooses); <c>lines=1</c> (before combat each play is judged with the best attack to follow it).
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
 /// <c>scaled</c>, <c>timely</c>, <c>unforced</c>, <c>thrift</c>, <c>gangs</c>, <c>fuller</c> (see <see cref="SearchOptions"/>), <c>discards</c> (what the heuristic
@@ -132,6 +132,7 @@ static class ArenaCommands
                 PolicyWeight = Real("policyweight", 8),
                 PolicyCut = Real("policycut", 0),
                 ValueWeight = Real("valueweight", 0),
+                LeafAt = Whole("leafat", 0),
                 Lines = Whole("lines", 0) != 0,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
@@ -166,7 +167,7 @@ static class ArenaCommands
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Fuller);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, Whole("picks", 1) != 0);
                     shown["explore"] = options.Explore;
-                    (shown["leaf"], shown["leafweight"], shown["policy"], shown["policyweight"], shown["policycut"], shown["valueweight"], shown["policyrolls"], shown["lines"]) = (own.GetValueOrDefault("leaf") ?? "none", options.LeafWeight, own.GetValueOrDefault("policy") ?? "none", options.PolicyWeight, options.PolicyCut, options.ValueWeight, Whole("policyrolls", 0) != 0, options.Lines);
+                    (shown["leaf"], shown["leafweight"], shown["policy"], shown["policyweight"], shown["policycut"], shown["valueweight"], shown["policyrolls"], shown["lines"], shown["leafat"]) = (own.GetValueOrDefault("leaf") ?? "none", options.LeafWeight, own.GetValueOrDefault("policy") ?? "none", options.PolicyWeight, options.PolicyCut, options.ValueWeight, Whole("policyrolls", 0) != 0, options.Lines, options.LeafAt);
                     (shown["pairs"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("wards", 1) != 0);
                     (shown["wiselands"], shown["wisecosts"], shown["second"], shown["safer"], shown["pinned"], shown["returns"], shown["gives"], shown["open"], shown["used"]) = (options.WiseLands, Whole("wisecosts", 1) != 0, options.Second, options.Safer, options.Pinned, options.Returns, options.Gives, options.Open, options.Used);
                     (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);

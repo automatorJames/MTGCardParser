@@ -65,6 +65,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="PolicyWeight">How many rollouts the policy's word on a plan counts for. Its differences between plans are used, on the level the rollouts give.</param>
 /// <param name="PolicyCut">Plans the policy puts this far below its best get no rollouts; 0 for all of them.</param>
 /// <param name="ValueWeight">The share of the policy's value of the position where a rollout ends, 0 to 1.</param>
+/// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -127,6 +128,7 @@ public sealed record SearchOptions(
     double PolicyWeight = 8,
     double PolicyCut = 0,
     double ValueWeight = 0,
+    int LeafAt = 0,
     bool Lines = false);
 
 /// <summary>What <see cref="PolicyModel"/> answers, for a search to ask: a trained model (<see cref="LearnedPolicy"/>), or the stand-in that searches long (<see cref="LongSearchPolicy"/>).</summary>
@@ -1177,7 +1179,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>One rollout: a copy of the game with the hidden cards dealt again, the plan carried out, played on and scored as a chance of winning; null if the copy failed.</summary>
     double? Rollout(Game game, PlayerId me, Plan plan, int seed, int through)
     {
-        var copy = CopyFor(game, me, plan, seed);
+        var from = game.State.Turn;
+        var passed = _options.LeafAt > 0 && from + _options.LeafAt < through ? new GameState[_options.LeafAt + 1] : null;
+        var copy = CopyFor(game, me, plan, seed, passed is null ? null : x => new Watching(x, from, passed));
         try
         {
             copy.Continue(maxTurns: int.MaxValue, throughTurn: through, pastSkips: _options.PastSkips);
@@ -1186,19 +1190,22 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         {
             return null;
         }
-        return Outcome(copy.State, game.State.Turn, me, Judge(copy.State, me));
+        if (passed?[^1] is not { } first)
+            return Outcome(copy.State, from, me, Judge(copy.State, copy.State, me));
+        // Won or lost between the two: that's the later look's word, the first keeps its share.
+        return Judge(copy.State, first, me, Outcome(copy.State, from, me, _evaluator.WinProbability(copy.State, me)));
     }
 
-    /// <summary>Where a rollout ends, as a chance of winning: the evaluation's, with the second judge's and the policy's shares.</summary>
-    double Judge(GameState end, PlayerId me)
+    /// <summary>A rollout's worth as a chance of winning: the evaluation's of where it ends, with the second judge's and the policy's shares, theirs of <paramref name="learned"/> (see <see cref="SearchOptions.LeafAt"/>).</summary>
+    double Judge(GameState end, GameState learned, PlayerId me, double? told = null)
     {
-        var worth = _evaluator.WinProbability(end, me);
-        if (end.Over)
+        var worth = told ?? _evaluator.WinProbability(end, me);
+        if (learned.Over)
             return worth;
         if (_options.Leaf is { } second && _options.LeafWeight > 0)
-            worth += _options.LeafWeight * (second.WinProbability(end, me) - worth);
+            worth += _options.LeafWeight * (second.WinProbability(learned, me) - worth);
         if (_options.Policy is { } policy && _options.ValueWeight > 0)
-            worth += _options.ValueWeight * (policy.Value(end, me) - worth);
+            worth += _options.ValueWeight * (policy.Value(learned, me) - worth);
         return worth;
     }
 
