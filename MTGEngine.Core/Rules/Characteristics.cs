@@ -1099,11 +1099,23 @@ public sealed record Characteristics(
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
+    /// <summary>The rules held for a time (<see cref="IsHeldRule"/>), each with what made it, controlled by who made it.</summary>
+    static IEnumerable<(Effect Effect, GameObject Maker)> HeldRules(GameState state) =>
+        from held in state.Temporary
+        where IsHeldRule(held) && held.ActiveIn(state)
+        let maker = state.Object(held.Target) ?? state.LastKnownOf(held.Target)
+        where maker is not null
+        select (((StaticAbility)held.Abilities[0]).Effect, maker with { Controller = held.WhileController.Value });
+
+    /// <summary>Whether <paramref name="held"/> is a rule about whatever fits it, made for a time by a spell or ability (Interpreter.IsRuleAboutAny).</summary>
+    static bool IsHeldRule(TemporaryEffect held) =>
+        held is { Standing: true, WhileController: not null, Abilities: [StaticAbility { Effect: CombatRestriction or CantBeTargeted }] };
+
         {
             if (source.FaceDown)
                 continue;
             // Printed and temporarily granted statics, and a Ring-bearer's from the Ring; statics granted by other statics would recurse, so only those.
-            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
+            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && !IsHeldRule(x) && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
                 .Concat(Game.RingLevel(state, source) is > 0 and var ringLevel ? Game.RingAbilities(ringLevel) : []).ToList();
             for (var i = 0; i < abilities.Count; i++)
             {
@@ -1132,6 +1144,11 @@ public sealed record Characteristics(
         foreach (var (ability, source) in FromGraveyards(state).Concat(FromStack(state)))
             foreach (var effect in Continuous(During(ability.Effect, state, source)))
                 if (ObjectsOf(effect) is { } objects)
+        // "Creatures without flying can't block this turn": the rule, held for its time by what made it, wherever that is now.
+        foreach (var (effect, maker) in HeldRules(state))
+            if (Continuous(effect).Any() && ObjectsOf(effect) is { } objects)
+                yield return (effect, objects, maker);
+
                     yield return (effect, objects, source);
     }
 
@@ -1478,7 +1495,7 @@ public sealed record Characteristics(
         {
             if (source.FaceDown)
                 continue;
-            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
+            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && !IsHeldRule(x) && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
             foreach (var ability in abilities.OfType<StaticAbility>())
             {
                 if (ability.While is { } condition)
@@ -1501,6 +1518,9 @@ public sealed record Characteristics(
 
         foreach (var (ability, source) in FromStack(state))
             yield return (ability.Effect, source);
+        foreach (var (effect, source) in HeldRules(state))
+            yield return (effect, source);
+
     }
 
     /// <summary>

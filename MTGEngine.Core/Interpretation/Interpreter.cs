@@ -4278,7 +4278,14 @@ public static class Interpreter
                 var until = UntilTurn(cantBe.Duration, state, ctx.Controller);
                 if (until is null || restriction is null)
                     return Skipped(game, cantBe, "duration", ctx);
-                foreach (var id in Resolver.Objects(cantBe.Objects, ctx))
+                List<Selector> about = cantBe.Objects is Union { Members: var parts } ? [.. parts] : [cantBe.Objects];
+                if (until != -1 && !by.Contains("Countered") && ctx.Source is { } ruling)
+                    foreach (var general in about.OfType<ObjectSelector>().Where(IsRuleAboutAny).ToList())
+                    {
+                        game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(ruling, 0, 0, [], until, Abilities: [new StaticAbility(cantBe with { Objects = general, Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                        about.Remove(general);
+                    }
+                foreach (var id in about.SelectMany(x => Resolver.Objects(x, ctx)).Distinct())
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
                 // "Players and permanents can't be the targets of spells or activated abilities" (Peace Talks): shroud on those players.
                 if (restriction != "BeCountered")
@@ -4890,6 +4897,11 @@ public static class Interpreter
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: restriction.Cant.ToImmutableList()), effect, ctx)));
                 return ctx;
+                if (until != -1 && restriction.Objects is ObjectSelector general && IsRuleAboutAny(general) && ctx.Source is { } stated)
+                {
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(stated, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                    return ctx;
+                }
             }
 
             // Collect evidence: exile cards from your graveyard, the greatest mana values first, until their total is enough.
@@ -6816,6 +6828,17 @@ public static class Interpreter
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {
         var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
+    /// <summary>
+    /// Whether a rule made for a time about <paramref name="objects"/> is about whatever fits as it's applied: "creatures without
+    /// flying can't block this turn" changes no characteristic and no controller, so it holds for a creature that comes later too
+    /// (611.2c). Only where the words need nothing of the effect that made it - kinds, colors, keywords, power, whose they are.
+    /// </summary>
+    static bool IsRuleAboutAny(ObjectSelector objects) =>
+        objects is { Quantifier: Quantifier.All, Count: null, Other: false, Filter: { Zone: null } filter }
+        && (filter.Qualifiers ?? []).All(q => q.Vocabulary is "CardType" or "ManaColor" or "CreatureType" or "Supertype" or "Colorfulness")
+        && filter.Controller is null or { Player: PlayerSelector { Kind: PlayerKind.You or PlayerKind.YourOpponents or PlayerKind.EachOpponent or PlayerKind.AnyOpponent, Of: null, Where: null }, Relation: "Control" }
+        && (filter.With ?? []).All(w => w is HasKeywords or CharacteristicBound { Value: Fixed });
+
         return duration switch
         {
             // "For as long as that land has a blight counter on it": a condition about the object the effect is on, judged of
