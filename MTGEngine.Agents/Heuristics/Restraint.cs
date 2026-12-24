@@ -546,8 +546,9 @@ public static class Restraint
     public static bool SpendsTrick(GameState state, PlayerId me, LegalAction action, bool overOwn = false)
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Zone: Zone.Hand, Card: { IsInstant: true } card } || !OnlyForAFight(card)
-            // (With overOwn, its own spells and triggers waiting to resolve are no reason to cast one.)
-            || (overOwn ? state.Stack.Any(x => x.Controller != me) : !state.StackIsEmpty) || UnderThreat(state, me))
+            // (With overOwn, spells and triggers waiting to resolve that threaten none of its creatures are no reason to cast one: Search
+            // answered an opponent's Growing Dread, which manifests, with Jump Scare in their main phase.)
+            || !overOwn && !state.StackIsEmpty || UnderThreat(state, me))
             return false;
         // (A card it would discard at the end of the turn is better cast.)
         if (state.Step == Step.End && state.ActivePlayer == me && state.Player(me).Hand.Count > 7)

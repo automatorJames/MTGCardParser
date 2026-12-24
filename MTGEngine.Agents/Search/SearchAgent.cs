@@ -40,6 +40,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Gangs">Block plans also with two blockers that may both die for a better attacker, three on one attacker, and a chump block when little life would be left.</param>
 /// <param name="Fuller">With five plans or more, each gets four rollouts a round at the least, not two.</param>
 /// <param name="CardWards">A target whose ward is paid with a card isn't tried with no card to pay, and counts for less.</param>
+/// <param name="Later">In its first main phase, with a creature that can attack, a permanent that changes nothing about this turn's combat waits for the second.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -77,7 +78,8 @@ public sealed record SearchOptions(
     bool Gangs = true,
     bool Fuller = true,
     bool CardWards = true,
-    bool Already = true);
+    bool Already = true,
+    bool Later = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -276,6 +278,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (_options.Unforced && state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty
             && !plans.Any(p => action.Options[p.Action] is PassPriority) && plans.Any(p => !Idle(p)))
             plans.RemoveAll(Idle);
+        // Patient: what removes something as it arrives is never cast with nothing to remove, whatever it scores (Trapped in the Screen
+        // on an empty board: the evaluation takes any permanent for something, 51% against 47% for keeping it). Any other
+        // permanent that arrives idle is weighed against passing (PatientMargin).
+        if (state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty && action.Options.FindIndex(x => x is PassPriority) is var keepIt and >= 0
+            && plans.RemoveAll(p => Idle(p) && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action])) > 0 && plans.Count == 0)
+            plans.Add(new Plan(keepIt));
+        // Later: what does nothing for this combat isn't cast before it (Vicious Clown shown to the opponent before Piggy Bank attacked, the
+        // mana for a trick gone with it). The second main phase casts it. Passing scored within a margin had been the only test, and
+        // two rollouts' luck passes that.
+        if (_options.Later && state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty
+            && action.Options.FindIndex(x => x is PassPriority) is var toPass and >= 0 && AttackPlans(state, action.Player).Any(x => x.Count > 0)
+            && plans.RemoveAll(p => NothingForCombat(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
+            plans.Insert(0, new Plan(toPass));
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
@@ -618,6 +633,73 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the plan casts a permanent (or opens a door) that leaves this turn's combat as it was: carried out on a copy, every other
+    /// creature is as strong, as able to attack and block, and on the same side as before, no life or card came of it, what came can't
+    /// attack, and nothing it says speaks of attacks or of other permanents.
+    /// </summary>
+    static bool NothingForCombat(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
+    {
+        var state = game.State;
+        var (id, face) = actions[plan.Action] is CastSpell or UnlockDoor ? Heuristics.Restraint.Arriving(state, actions[plan.Action]) : (default, null);
+        if (face is null || face.IsInstant || face.IsSorcery || face.IsLand || !face.Abilities.All(x => Quiet(x, face)))
+            return false;
+        var settled = new Settled();
+        try
+        {
+            game.Copy(state.Players.Select(p => p.Id == me ? new Forced(plan, state.Turn, settled) : (IDecisionMaker)settled).ToList(), seed: 0)
+                .Continue(maxTurns: int.MaxValue, throughTurn: state.Turn);
+        }
+        catch (ProbeDone)
+        {
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        if (settled.State is not { } after)
+            return false;
+        static string Seen(GameState s, GameObject x)
+        {
+            var traits = Characteristics.Of(s, x);
+            return $"{x.Controller.Value} {traits.IsCreature} {(traits.IsCreature ? $"{x.Tapped} {traits.Power}/{traits.Toughness} {x.Damage} {traits.Cant("Attack")} {traits.Cant("Block")} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))}" : "")}";
+        }
+        bool CanJoin(GameObject x) => Characteristics.Of(after, x) is { IsCreature: true } traits && x.Controller == me && traits.HasKeyword("Haste");
+        return state.Players.All(p => after.Player(p.Id).Life == p.Life) && after.Player(me).Hand.Count == state.Player(me).Hand.Count - (actions[plan.Action] is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand ? 1 : 0)
+            && state.Battlefield.All(x => x.Id == id || after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(state, x) == Seen(after, now))
+            && !after.Battlefield.Any(x => (x.Id == id || state.Object(x.Id) is not { Zone: Zone.Battlefield }) && CanJoin(x));
+    }
+
+    /// <summary>An ability with no word about attacks, or about anything another permanent or spell of this turn would have of it.</summary>
+    static bool Quiet(MTGRulesIR.Model.Ability ability, CardDefinition face) => ability switch
+    {
+        MTGRulesIR.Model.LabeledAbility labeled => Quiet(labeled.Ability, face),
+        MTGRulesIR.Model.TriggeredAbility { Trigger: MTGRulesIR.Model.ObjectEvent { Subject: MTGRulesIR.Model.Self } or MTGRulesIR.Model.NamedEvent { Kind: "UnlockThisDoor" } } => true,
+        MTGRulesIR.Model.TriggeredAbility { Trigger: MTGRulesIR.Model.ObjectEvent { Events: var events } } => events.All(x => x == "EntersTheBattlefield"),
+        MTGRulesIR.Model.TriggeredAbility { Trigger: MTGRulesIR.Model.PhaseEvent phase } => !phase.At.Phase.Contains("Combat"),
+        MTGRulesIR.Model.TriggeredAbility => false,
+        MTGRulesIR.Model.ActivatedAbility activated => face.IsCreature && activated.Costs.Any(x => x is MTGRulesIR.Model.TapSelf),
+        MTGRulesIR.Model.StaticAbility => !MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Any(x => x is MTGRulesIR.Model.ObjectFilter),
+        _ => true,
+    };
+
+    /// <summary>Lets the spell on the stack and what it triggers resolve, answering what's asked, and stops with the position then.</summary>
+    sealed class Settled : IDecisionMaker
+    {
+        readonly HeuristicAgent _meanwhile = new(0);
+        public GameState State { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is not ChooseAction { Paying: null })
+                return _meanwhile.Decide(state, decision);
+            if (!state.StackIsEmpty)
+                return DecisionResponse.Pass;
+            State = state;
+            throw new ProbeDone();
         }
     }
 

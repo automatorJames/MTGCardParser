@@ -136,6 +136,7 @@ public sealed class BotJudgementTests
     [InlineData("Glassworks", "Mountain", 1), InlineData("Glassworks", "Mountain", 2), InlineData("Glassworks", "Mountain", 3)]
     [InlineData("Chainsaw", "Mountain", 1), InlineData("Chainsaw", "Mountain", 2), InlineData("Chainsaw", "Mountain", 3)]
     [InlineData("Baseball Bat", "Forest", 1), InlineData("Baseball Bat", "Forest", 2), InlineData("Baseball Bat", "Forest", 3)]
+    [InlineData("Trapped in the Screen", "Plains", 1), InlineData("Trapped in the Screen", "Plains", 2), InlineData("Trapped in the Screen", "Plains", 3)]
     public void A_permanent_with_nothing_to_do_as_it_enters_is_kept(string card, string land, int seed)
     {
         var name = card == "Glassworks" ? "Glassworks // Shattered Yard" : card;

@@ -178,7 +178,8 @@ public sealed class BotJudgementTests2
             return Casts(game, start).Contains("Trapped in the Screen");
         });
         Assert.Equal(0, Wasted(true));
-        Assert.True(Wasted(false) > 0);
+        // (Nor without Unforced any more: what only removes something is never cast with nothing to remove.)
+        Assert.Equal(0, Wasted(false));
     }
 
     // Unable to Scream on a creature stunned for two turns: in the second main phase it had to go on something.
@@ -331,5 +332,73 @@ public sealed class BotJudgementTests2
         Assert.False(Restraint.WardUnaffordable(game.State, P0, TargetRef.Of(snatcher), murder, cards: false));
         Put(game, Cards.Basic("Island"), P0, Zone.Hand);
         Assert.False(Restraint.WardUnaffordable(game.State, P0, TargetRef.Of(snatcher), murder));
+    }
+
+    // The user's report: Vicious Clown cast before Piggy Bank attacked, a land still to play, so that not casting it wasn't weighed; it could do nothing
+    // for that attack. What does something for it is still cast first.
+    [Theory]
+    [InlineData("Vicious Clown", "Mountain", true)]
+    [InlineData("Glimmer Seeker", "Plains", true)]
+    [InlineData("Glorious Anthem", "Plains", false)]
+    [InlineData("Raging Goblin", "Mountain", false)]
+    public void A_permanent_that_changes_nothing_for_combat_is_cast_after_it(string card, string land, bool waits)
+    {
+        (int Before, int After) Cast(bool later)
+        {
+            int Of(Step step) => Count(12, seed =>
+            {
+                var game = Board(Bot(seed, x => x with { Later = later }), new HeuristicAgent(seed), land, 3, (card, P0, Zone.Hand), (land, P0, Zone.Hand), ("Piggy Bank", P0, Zone.Battlefield),
+                    ("Flesh Burrower", P1, Zone.Battlefield), ("Oblivious Bookworm", P1, Zone.Battlefield));
+                var start = game.Log.Count;
+                game.PlayTurn(P0);
+                var log = game.Log.Skip(start).ToList();
+                return log.FindIndex(x => x is SpellCast) is >= 0 and var cast && log.Take(cast).OfType<StepBegan>().Last().Step == step;
+            });
+            return (Of(Step.Main1), Of(Step.Main2));
+        }
+        var (before, after) = Cast(true);
+        if (waits)
+        {
+            Assert.Equal((0, 12), (before, after));
+            // (The Clown, on this board, waited by luck.)
+            Assert.True(card == "Vicious Clown" || Cast(false).Before > 0);
+        }
+        else
+            Assert.Equal(Cast(false).Before, before);
+    }
+
+    // The user's report: Jump Scare cast on the bot's Fear of Surveillance in the user's main phase, in answer to Growing Dread's trigger: what
+    // waits on the stack and threatens none of its creatures is no fight.
+    [Theory]
+    [InlineData("Divination", "Island", true)]
+    [InlineData("Pyroclasm", "Mountain", false)]
+    public void A_trick_isnt_cast_in_answer_to_what_threatens_nothing(string theirs, string land, bool kept)
+    {
+        var asked = 0;
+        var answers = new InAnswer((game, choose) =>
+        {
+            asked++;
+            var trick = choose.Options.OfType<CastSpell>().Single(x => game.State.Object(x.Card).Card.Name == "Jump Scare");
+            Assert.Equal(kept, Restraint.SpendsTrick(game.State, P1, trick, overOwn: true));
+        });
+        var game = Board(new OverItsOwnSpell((_, _) => { }), answers, land, 3, (theirs, P0, Zone.Hand), ("Jump Scare", P1, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield),
+            ("Plains", P1, Zone.Battlefield), ("Plains", P1, Zone.Battlefield), ("Plains", P1, Zone.Battlefield));
+        game.PlayTurn(P0);
+        Assert.True(asked > 0);
+    }
+
+    /// <summary>Shows its choices while a spell or an ability of the opponent's waits to resolve, and passes.</summary>
+    sealed class InAnswer(Action<Game, ChooseAction> see) : IGameDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) => _rest.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction { Paying: null } choose && game.State.Stack.Any(x => x.Controller == P0))
+                see(game, choose);
+            return _rest.Decide(game.State, decision);
+        }
     }
 }

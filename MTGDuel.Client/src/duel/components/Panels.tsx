@@ -159,6 +159,8 @@ export function ChoiceTray() {
   const count = selected.length
   const ok = count >= prompt.min && count <= prompt.max
   const sorting = sortingOf(prompt.text)
+  // Cards found by searching a library are anywhere in it; those looked at or revealed are on top.
+  const searching = /^search\b/i.test(prompt.text)
   const offTable = (prompt.candidates ?? [])
     .map((x) => (x.object != null ? view.objects.find((o) => o.id === x.object) : undefined))
     .filter((o): o is ObjectView => !!o && o.zone !== 'Battlefield' && o.zone !== 'Stack' && !(o.zone === 'Hand' && o.owner === view.viewer))
@@ -188,7 +190,7 @@ export function ChoiceTray() {
         {shownOffTable.map((o) => (
           <div key={o.id} className="choice-tray-card">
             <CardSlot object={o} width={width} />
-            <div className="choice-tray-zone">{o.zone === 'Library' ? `top of ${whose(o)} library` : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
+            <div className="choice-tray-zone">{o.zone === 'Library' ? (searching ? `${whose(o)} library` : `top of ${whose(o)} library`) : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
             {sorting ? <div className={`choice-tray-fate ${selected.some((x) => x.object === o.id) ? 'away' : ''}`}>{selected.some((x) => x.object === o.id) ? sorting.away : sorting.kept}</div> : null}
           </div>
         ))}

@@ -148,7 +148,9 @@ public sealed class Match
         _submitted = new bool[2];
         // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
         var format = _decks.FirstOrDefault(x => x.Format is not ("pasted" or "my"))?.Format;
-        _botDeckModel = catalog.NetDecks.Where(x => x.Format == format && x.Playable).Select(x => new Deck(x.Archetype, catalog.Cards(x.Main))).ToList();
+        // With two decks of the player's own neither says, so the bot goes by its own cards: without lists it would deal its opponent's hand
+        // from the very deck the opponent plays.
+        _botDeckModel = Bots.BotFactory.LikelyDecks(catalog, format, setup.Seats.ToList().FindIndex(x => !x.Human) is var bot and >= 0 ? _decks[bot].Main.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)) : []);
 
         var seed = setup.Seed ?? Random.Shared.Next();
         _seats = setup.Seats.Select((s, i) => s.Human

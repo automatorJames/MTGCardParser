@@ -1,3 +1,4 @@
+using MTGDuel.Server.Decks;
 using System.Globalization;
 using MTGEngine.Agents;
 using MTGEngine.Agents.Heuristics;
@@ -35,7 +36,7 @@ public static class BotFactory
 
     static readonly BotSetting[] Search =
     [
-        new("rollouts", "Rollouts per option", "int", 24),
+        new("rollouts", "Rollouts per decision", "int", 64),
         new("horizon", "Horizon (turns)", "int", 1),
         new("threads", "Threads (0: all cores)", "int", 0),
     ];
@@ -47,6 +48,23 @@ public static class BotFactory
         new("heuristic", "Heuristic", "Rule-of-thumb play: curve out, attack when it's good, remove threats. Instant.", Heuristic),
         new("random", "Random", "Picks among legal actions at random.", []),
     ];
+
+    /// <summary>
+    /// The lists a searching bot takes its opponent to be playing one of: the format's, or with none given those of the format whose
+    /// lists hold the most of its own nonland cards (<paramref name="own"/>), three quarters of them at the least; else none.
+    /// </summary>
+    public static List<Deck> LikelyDecks(DeckCatalog catalog, string format, IEnumerable<string> own)
+    {
+        if (format is null)
+        {
+            var mine = own.Distinct(StringComparer.OrdinalIgnoreCase).Where(x => catalog.Definition(x) is { IsLand: false }).ToList();
+            format = catalog.NetDecks.Where(x => x.Playable).GroupBy(x => x.Format)
+                .Select(g => (Format: g.Key, Held: g.SelectMany(x => x.Main).Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                .Select(x => (x.Format, Share: mine.Count == 0 ? 0 : mine.Count(x.Held.Contains) / (double)mine.Count))
+                .Where(x => x.Share >= 0.75).OrderByDescending(x => x.Share).Select(x => x.Format).FirstOrDefault();
+        }
+        return format is null ? [] : catalog.NetDecks.Where(x => x.Format == format && x.Playable).Select(x => new Deck(x.Archetype, catalog.Cards(x.Main))).ToList();
+    }
 
     /// <summary>The agent for <paramref name="spec"/>; <paramref name="format"/>'s playable decks are what a search guesses the opponent's deck from.</summary>
     public static IDecisionMaker Create(BotSpec spec, int seed, IReadOnlyList<Deck> formatDecks)
@@ -66,7 +84,7 @@ public static class BotFactory
             "random" => new RandomAgent(seed),
             "heuristic" => Restrained(seed),
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
-                Rollouts: Whole("rollouts", 24), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
+                Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),
