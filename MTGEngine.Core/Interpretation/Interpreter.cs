@@ -4537,6 +4537,10 @@ public static class Interpreter
                 if (options.Count > 1 && ctx.Source is { } chooser && state.Object(chooser) is not { Zone: Zone.Battlefield }
                     && options.Where(x => x is not PutCounters { Objects: Self }).ToList() is { Count: > 0 } possible && possible.Count < options.Count)
                     options = possible;
+                // "Turn that creature face up or put a +1/+1 counter on it" (Staff Room): one that's face up already can't be turned up (608.2d).
+                if (options.Count > 1 && options.Where(x => x is not TurnFace { Direction: "Up" or "FaceUp" } up || Resolver.Objects(up.Objects, ctx).Any(id => state.Object(id) is { FaceDown: true })).ToList() is { Count: > 0 } turnable
+                    && turnable.Count < options.Count)
+                    options = turnable;
                 if (options.Count == 1)
                     return Execute(options[0], ctx);
                 var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", ChoiceLabels(choice, options, ctx)));
