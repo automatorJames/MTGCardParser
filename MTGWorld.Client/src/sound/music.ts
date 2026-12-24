@@ -118,7 +118,7 @@ const KITS: Record<Backing, [number, Do][]> = {
 
 interface Event { beat: number; do: Do }
 /** One section of a track: how long it is, and everything there is to play in it, in order. */
-interface Section { beats: number; events: Event[] }
+interface Section { beats: number; events: Event[]; chords: string[] }
 
 function arrange(v: Version, meter: number): Section[] {
   return v.form.map(f => {
@@ -136,7 +136,7 @@ function arrange(v: Version, meter: number): Section[] {
       for (const [b, play] of BACKINGS[v.backing](under)) events.push({ beat: i * span + b, do: play })
     })
     if (f.drums) for (let b = 0; b < beats; b += meter * 2) for (const [at, play] of KITS[v.backing]) events.push({ beat: b + at, do: play })
-    return { beats, events: events.sort((a, b) => a.beat - b.beat) }
+    return { beats, events: events.sort((a, b) => a.beat - b.beat), chords: p.chords }
   })
 }
 
@@ -147,6 +147,8 @@ export class Player {
   /** The beat of the clock on which the section now being played began, if it is playing. */
   private from: number | null = null
   private section = 0
+  /** The section before, which may still be sounding when the next is already being written down. */
+  private before: { from: number; of: Section } | null = null
   private next = 0
   dark = false
 
@@ -168,6 +170,7 @@ export class Player {
     for (;;) {
       const { beats, events } = this.books[Number(this.dark)][this.section]
       if (this.next === events.length) {
+        this.before = { from: this.from, of: this.books[Number(this.dark)][this.section] }
         this.from += beats
         this.section = (this.section + 1) % this.books[0].length
         this.next = 0
@@ -182,5 +185,12 @@ export class Player {
   }
 
   /** Leaves off. When it is next wanted it takes up from the start of the section it was in, not from the middle of a phrase. */
-  rest() { this.from = null }
+  rest() { this.from = this.before = null }
+
+  /** The chord at some beat of the clock not far from now, if it is playing. */
+  chordAt(beat: number): string | null {
+    if (this.from === null) return null
+    const { from, of } = beat < this.from && this.before ? this.before : { from: this.from, of: this.books[Number(this.dark)][this.section] }
+    return of.chords[Math.max(0, Math.min(of.chords.length - 1, Math.floor(((beat - from) / of.beats) * of.chords.length + 1e-6)))]
+  }
 }

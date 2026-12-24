@@ -5,6 +5,17 @@ import type { Synth } from './synth.ts'
 
 const C = 523.25, note = (n: number) => C * 2 ** (n / 12), any = (a: number, b: number) => a + Math.random() * (b - a)
 
+/** A hop, and the higher the more have gone before it without a pause, up to an octave. */
+export const hop = (s: Synth, chain: number) => { const up = 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, chain)] / 12); s.tone({ from: 300 * up, to: 720 * up, long: 0.17, vol: 0.17 / up ** 0.4, attack: 0.01 }) }
+
+/** A blade drawn through the air like a thumb across a string: a swish, and a clear plucked note that is there at once, so that it can be played in time. */
+export const slash = (s: Synth, f: number) => {
+  s.hiss({ from: 1300, to: 4200, q: 1.6, long: 0.12, vol: 0.11, attack: 0.02 })
+  s.tone({ type: 'triangle', from: f, long: 0.34, vol: 0.17, attack: 0.003 })
+  s.tone({ from: f * 2, long: 0.2, vol: 0.055, attack: 0.003 })
+  s.tone({ from: f * 3.01, long: 0.07, vol: 0.03, attack: 0.002 })
+}
+
 export const EFFECTS = {
   grass: s => s.hiss({ from: any(900, 1300), q: 0.8, long: 0.07, vol: 0.13, attack: 0.012 }),
   road: s => { s.hiss({ from: any(1700, 2300), q: 1.5, long: 0.04, vol: 0.07 }); s.tone({ from: any(150, 180), to: 90, long: 0.05, vol: 0.09 }) },
@@ -13,9 +24,9 @@ export const EFFECTS = {
   // The left foot in water, low, and the right, high: always the same two, and as loud as each other.
   blorp: s => { s.tone({ from: 125, to: 270, long: 0.14, vol: 0.2, attack: 0.012 }); s.hiss({ from: 420, to: 700, q: 1.4, long: 0.11, vol: 0.2, attack: 0.025 }) },
   shlup: s => { s.tone({ from: 290, to: 610, long: 0.12, vol: 0.13, attack: 0.012 }); s.hiss({ from: 900, to: 1700, q: 1.6, long: 0.11, vol: 0.26, attack: 0.025 }) },
-  jump: s => s.tone({ from: 300, to: 720, long: 0.17, vol: 0.17, attack: 0.01 }),
+  jump: s => hop(s, 0),
   land: s => { s.tone({ from: 170, to: 70, long: 0.1, vol: 0.22 }); s.hiss({ from: 700, q: 0.7, long: 0.07, vol: 0.07 }) },
-  swing: s => s.hiss({ from: 900, to: 3600, q: 1.8, long: 0.17, vol: 0.2, attack: 0.04 }),
+  swing: s => slash(s, C),
   // A coconut.
   hit: s => { s.tone({ from: 640, to: 210, long: 0.13, vol: 0.32 }); s.tone({ type: 'square', from: 960, to: 420, long: 0.05, vol: 0.06 }); s.hiss({ from: 1800, long: 0.05, vol: 0.14 }) },
   block: s => { s.tone({ from: 1850, long: 0.22, vol: 0.1 }); s.tone({ from: 2790, long: 0.14, vol: 0.06 }) },

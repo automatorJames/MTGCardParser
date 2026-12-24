@@ -221,7 +221,7 @@ export class Feet {
 }
 
 /** How much shorter and longer than it would be a jump may be made: less short, if there is something to clear. */
-export const STRETCH = { short: 0.56, clearing: 1, long: 1.34 }
+export const STRETCH = { short: 0.56, clearing: 1, long: 1.38 }
 
 /**
  * How long a jump should last so as to come down with the music: on a beat for choice, or half of one, or else a quarter.
@@ -233,7 +233,7 @@ export function fit(natural: number, shortest: number, longest: number, p: Pulse
   for (let i = Math.floor(p.at * 2); ; i++) {
     const t = p.until(i / 2)
     if (t > natural * longest) return best
-    const cost = Math.abs((t + p.late) / natural - 1) + (i % 4 === 0 ? 0 : i % 2 === 0 ? 0.21 : 0.45)
+    const cost = Math.abs((t + p.late) / natural - 1) + (i % 4 === 0 ? 0 : i % 2 === 0 ? 0.21 : 0.55)
     if (t >= natural * shortest && cost < least) { least = cost; best = t }
   }
 }

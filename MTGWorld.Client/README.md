@@ -107,6 +107,10 @@ In water it is the same everywhere: left and right, low and high, one to a beat 
 
 **A jump** goes as high as ever, but lasts up to a third longer or not much over half as long so as to land on the beat, or failing that on a half or a quarter of it (`fit` and `STRETCH` in `feet.ts`). It is reckoned from the beat as the player hears it, which is some hundredths of a second after it is played (`late` in `Pulse`, from the browser's own figure): a jump made right on what one hears had counted as late, and in quick tunes missed the next beat for the half after it. One made a hair before the beat is heard on it. When there is something to clear it is never made shorter.
 
+A jump asked for in the last 0.16 seconds of another (`AGAIN` in `sim.ts`) follows as soon as the player is down, and comes down with the music as well; one asked for just after coming down does much the same. A row of them hops higher and higher in pitch. There is one try to a jump, so that hammering at the key won't do, and holding it does nothing.
+
+**The slash** sounds a note of whatever chord the music is on (`src/sound/slash.ts`), going up through the chord and down again from blow to blow, and beginning anew after a rest. Like a hop it waits for the beat if it comes just before it, and there is time for one to every beat of the quickest tune (`SWING_EVERY`).
+
 People speak in a mutter of two to five quick notes (`mumble` in `effects.ts`), under a third of a second in all.
 
 Where one land gives way to another, so does the music (`src/sound/seams.ts`): once most of the ground about the player has belonged to the new land for a moment, the old track fades out over four seconds and the new one comes up under it. Walking along a seam changes nothing. A track that is come back to takes up from the start of the section it left off in. The three tracks of no-man's land are sparse on purpose, as they lie between all the others. Indoors the music is muffled, and at the dragon's door it all but stops, as her snoring is what one has to listen to.
@@ -140,7 +144,7 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 
 ## Settings
 
-The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps and jumps keep to it, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once. The part marked Developer is for working on the game: it sends the mobs away, all of them and wherever they were until they are wanted back, and holds the time of day.
+The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps and jumps keep to it, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once. The part marked Developer is for working on the game: it sends the mobs away, all of them and wherever they were until they are wanted back, and holds the time of day. It can also have a click on the map, small or large, take one there at once. The wheel over the small map zooms it, apart from the world.
 
 ## How it is put together
 

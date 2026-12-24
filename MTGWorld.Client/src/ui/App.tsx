@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { COLOR_ACCENT } from '../art/palette.ts'
 import { Game, type Hud } from '../game.ts'
+import { settings } from '../settings.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
@@ -35,8 +36,8 @@ export function App() {
       <dl className="keys">
         <dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd>
         <dt>Attack, enter</dt><dd>Right button. The slash follows the cursor, even behind you, while you run on. Press it as an ambusher springs to parry. In town it holds out a hand, to talk to people and look at things</dd>
-        <dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked</dd>
-        <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
+        <dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked. Press it again just as you come down to go straight into another</dd>
+        <dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd>
       </dl>
     </main>
   )
@@ -48,6 +49,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
   const game = useRef<Game | null>(null)
   const [hud, setHud] = useState<Hud | null>(null)
   const [large, setLarge] = useState(false)
+  const { teleport } = useSyncExternalStore(settings.subscribe, settings.get)
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
@@ -56,7 +58,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
     const g = new Game(host.current!, color, seed)
     game.current = g
     ;(window as unknown as { game: Game }).game = g
-    g.map = map.current
+    g.mapOn(map.current!)
     g.onHud = setHud
     let n = 0
     g.onSay = text => setSaid({ text, n: ++n })
@@ -88,7 +90,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
         <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
-      <canvas ref={map} hidden={hud?.indoors} className={large ? 'map large' : 'map'} width={large ? 1000 : 200} height={large ? 1000 : 200} />
+      <canvas ref={map} hidden={hud?.indoors} className={`map${large ? ' large' : ''}${teleport ? ' there' : ''}`} width={large ? 1000 : 200} height={large ? 1000 : 200} />
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">

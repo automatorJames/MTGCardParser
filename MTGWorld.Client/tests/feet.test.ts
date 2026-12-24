@@ -146,6 +146,18 @@ test('a jump made on a beat as it is heard comes down on the next, or where that
   }
 })
 
+test('a jump that follows another at once keeps on coming down with the music', () => {
+  for (const [name, t] of ALL) for (const dark of [false, true]) {
+    let now = (40 * 60) / (dark ? t.night.tempo : t.tempo)
+    for (let i = 0; i < 6; i++) {
+      now += fit(0.562, STRETCH.short, STRETCH.long, { ...pulse(name, now + 1e-6, dark), late: 0 })
+      const at = pulse(name, now, dark).at
+      assert.ok(Math.abs(at - Math.round(at)) < 1e-3, `${name} ${dark}: jump ${i} at ${at / 2}`)
+      if (60 / t.tempo < 0.7 && !dark) assert.ok(Math.abs(at / 2 - Math.round(at / 2)) < 1e-3, `${name}: jump ${i} off the beat at ${at / 2}`)
+    }
+  }
+})
+
 test('the clock glides from one tempo to another without skipping a beat, and swing can be undone', () => {
   const c = new Clock()
   let was = c.beatAt(0)

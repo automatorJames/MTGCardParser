@@ -23,24 +23,34 @@ function base(a: Area): HTMLCanvasElement {
   return c
 }
 
-export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean) {
+/** How many tiles across the small map shows to begin with, and at the least. */
+export const SPAN = { usual: 96, least: 24 }
+
+/** What a map shows: from which corner of the land, and how many of its pixels to a tile. */
+export function framed(a: Area, x: number, y: number, size: number, span: number) {
+  const whole = Math.max(a.w, a.h), wide = Math.min(whole, span), s = size / wide
+  const from = (n: number, at: number) => (wide >= n ? (n - wide) / 2 : Math.max(0, Math.min(n - wide, at - wide / 2)))
+  return { ox: from(a.w, x), oy: from(a.h, y), s }
+}
+
+/** span is how many tiles across it shows, where that isn't the whole of the land. */
+export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean, span: number) {
   const g = canvas.getContext('2d')!, a = sim.area, size = canvas.width
-  g.imageSmoothingEnabled = false
-  // The small one shows the neighbourhood; the large one, everything.
-  const span = large || a.kind === 'town' ? Math.max(a.w, a.h) : 96
-  const s = size / span
-  const ox = large || a.kind === 'town' ? (a.w - span) / 2 : Math.max(0, Math.min(a.w - span, sim.player.x - span / 2))
-  const oy = large || a.kind === 'town' ? (a.h - span) / 2 : Math.max(0, Math.min(a.h - span, sim.player.y - span / 2))
+  const { ox, oy, s } = framed(a, sim.player.x, sim.player.y, size, large ? Infinity : span)
+  // Shrunk, it has to be smoothed, or roads come and go.
+  g.imageSmoothingEnabled = s < 1
   g.fillStyle = '#1b2430'
   g.fillRect(0, 0, size, size)
   g.drawImage(base(a), -ox * s, -oy * s, a.w * s, a.h * s)
-  const dot = (x: number, y: number, r: number, fill: string, square = false) => {
-    const u = (x - ox) * s, v = (y - oy) * s
+  // What is marked on it is drawn smaller the more there is of it to see.
+  const shrink = large ? 1 : Math.max(0.5, Math.min(1, Math.sqrt((s * SPAN.usual) / size)))
+  const dot = (x: number, y: number, full: number, fill: string, square = false) => {
+    const r = full * shrink, u = (x - ox) * s, v = (y - oy) * s
     g.beginPath()
     if (square) g.rect(u - r, v - r, r * 2, r * 2)
     else g.arc(u, v, r, 0, 7)
     g.fillStyle = fill; g.fill()
-    g.strokeStyle = '#1d1426'; g.lineWidth = 1.5; g.stroke()
+    g.strokeStyle = '#1d1426'; g.lineWidth = 1.5 * shrink; g.stroke()
   }
   const named: [number, number, number][] = []
   for (const t of [...a.sites].sort((p, q) => Number(q.kind === 'keep') - Number(p.kind === 'keep'))) {

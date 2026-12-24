@@ -1,7 +1,7 @@
 import { Feet, fit, type Pulse, STRETCH } from './feet.ts'
 import { Input } from './input.ts'
 import { Lead } from './lead.ts'
-import { drawMinimap } from './minimap.ts'
+import { drawMinimap, framed, SPAN } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
@@ -29,7 +29,10 @@ export class Game {
   onHud: (h: Hud) => void = () => {}
   onSay: (text: string) => void = () => {}
   onKey: (code: string) => void = () => {}
-  map: HTMLCanvasElement | null = null
+  private map: HTMLCanvasElement | null = null
+  private readonly unmapped = new AbortController()
+  /** How many tiles across the small map shows, out in the world and in a town. */
+  private readonly spans = { world: SPAN.usual, town: Infinity }
   largeMap = false
   private readonly stage: HTMLElement
   private readonly view: Diorama
@@ -81,6 +84,26 @@ export class Game {
     this.pacer.cap = s.cap
     this.sound.apply(s)
     this.sim.peace(!s.mobs)
+  }
+
+  private get span(): number { return this.spans[this.sim.area.kind === 'town' ? 'town' : 'world'] }
+
+  /** Draws the map on this from now on. The wheel over it, while it is small, brings it nearer or further, and the land stays as it is; and a click goes there, for whoever is working on the game. */
+  mapOn(c: HTMLCanvasElement) {
+    this.map = c
+    const { signal } = this.unmapped
+    c.addEventListener('wheel', e => {
+      e.preventDefault()
+      const { area } = this.sim, whole = Math.max(area.w, area.h)
+      if (this.largeMap || !e.deltaY) return
+      this.spans[area.kind === 'town' ? 'town' : 'world'] = Math.max(SPAN.least, Math.min(whole, Math.min(whole, this.span) * (e.deltaY < 0 ? 0.8 : 1.25)))
+      drawMinimap(c, this.sim, false, this.span)
+    }, { signal, passive: false })
+    c.addEventListener('click', e => {
+      if (!settings.get().teleport || this.held) return
+      const { area, player } = this.sim, { ox, oy, s } = framed(area, player.x, player.y, c.width, this.largeMap ? Infinity : this.span), k = c.width / c.clientWidth
+      if (this.sim.teleport(ox + (e.offsetX * k) / s, oy + (e.offsetY * k) / s)) this.view.fresh = true
+    }, { signal })
   }
 
   /** The music, if steps and jumps are to keep to it. */
@@ -222,7 +245,7 @@ export class Game {
     this.show()
     const pulse = this.pulse
     // A jump lasts a little longer or shorter so as to land with the music; not shorter if there is something to clear.
-    sim.airs = pulse && ((natural, clearing) => fit(natural, clearing ? STRETCH.clearing : STRETCH.short, STRETCH.long, pulse))
+    sim.airs = pulse && ((natural, clearing, atOnce) => fit(natural, clearing ? STRETCH.clearing : STRETCH.short, STRETCH.long, atOnce ? { ...pulse, late: 0 } : pulse))
     sim.slope = view.slope
     sim.horizon = 15 * Math.max(1, view.distance)
     if (!this.held) sim.step(dt, { ...this.steer(dt), aim: this.aim() })
@@ -248,7 +271,7 @@ export class Game {
     const news = this.met !== sim.encounter
     this.met = sim.encounter
     if (this.tick++ % 6 === 0 || news) {
-      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.largeMap)
+      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.largeMap, this.span)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
         prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
@@ -260,6 +283,7 @@ export class Game {
     cancelAnimationFrame(this.raf)
     this.watch.disconnect()
     this.unheard()
+    this.unmapped.abort()
     this.input.dispose()
     this.view.dispose()
     this.overlay.dispose()

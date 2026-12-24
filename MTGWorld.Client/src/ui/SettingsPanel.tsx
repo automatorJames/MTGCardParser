@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
-const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, ...rest }: Settings) => rest
+const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, teleport: ______, ...rest }: Settings) => rest
 
 // The costliest first.
 const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
@@ -48,6 +48,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <fieldset>
         <legend>Developer</legend>
         <label><input type="checkbox" checked={s.mobs} onChange={e => settings.set({ mobs: e.target.checked })} />Mobs</label>
+        <label><input type="checkbox" checked={s.teleport} onChange={e => settings.set({ teleport: e.target.checked })} />Click the map to go there at once</label>
         <label className="pick">Time of day
           <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>
             <option value="passes">Goes by</option><option value="morning">Early morning</option><option value="noon">Noon</option><option value="evening">Evening</option><option value="night">Night</option>

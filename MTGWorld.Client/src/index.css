@@ -30,7 +30,9 @@ kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; c
 .fps { font: 12px ui-monospace, Consolas, monospace; margin-left: 6px; text-shadow: 0 1px 2px #000; }
 .place { top: 64px; left: 50%; transform: translateX(-50%); font-size: 30px; pointer-events: none; text-transform: capitalize; padding-bottom: 5px; border-bottom: 3px solid var(--c); text-shadow: 0 2px 0 #1d1426, 0 0 10px #1d1426; animation: place 3.4s forwards; }
 @keyframes place { 0% { opacity: 0 } 12%, 65% { opacity: 1 } 100% { opacity: 0 } }
-.map { right: 14px; bottom: 14px; border: 3px solid #1d1426; outline: 1px solid #a48b5f; border-radius: 4px; pointer-events: none; }
+.map { right: 14px; bottom: 14px; border: 3px solid #1d1426; outline: 1px solid #a48b5f; border-radius: 4px; }
+.map.there { cursor: cell; }
+.map.large:not(.there) { pointer-events: none; }
 .map.large { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(80vw, 80vh); height: min(80vw, 80vh); }
 .help { left: 14px; bottom: 14px; background: #1d1628d9; padding: 8px 13px; border-radius: 4px; font-size: 14px; color: #cfc3b4; pointer-events: none; max-width: calc(50% - 130px); line-height: 1.5; }
 .exit { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: #1d1628a6; border: 1px solid #55465f; border-radius: 4px; padding: 6px 14px; font-size: 14px; color: #cfc3b4; opacity: .75; transition: opacity .15s; }

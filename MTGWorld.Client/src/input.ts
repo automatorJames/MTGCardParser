@@ -35,6 +35,8 @@ export class Input {
       if (e.button === 0) { this.held = true; this.since = performance.now(); this.onLeft() }
       else if (e.button === 2) this.onRight()
     }, { signal })
+    // Nor does the map or a button under the cursor keep whoever is leading from striking.
+    addEventListener('mousedown', e => { if (this.held && this.enabled && e.button === 2 && e.target !== on) this.onRight() }, { signal })
     on.addEventListener('contextmenu', e => e.preventDefault(), { signal })
     on.addEventListener('auxclick', e => e.preventDefault(), { signal })
     on.addEventListener('wheel', e => { e.preventDefault(); this.onWheel(-Math.sign(e.deltaY)) }, { signal, passive: false })

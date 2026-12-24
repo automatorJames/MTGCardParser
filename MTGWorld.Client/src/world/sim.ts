@@ -119,7 +119,10 @@ const CLEARS = 0.2
 export const LEDGE = 0.4
 /** How near in height a mob must be to take hold of the player. */
 const HOLD = 0.55
-const SWING_EVERY = 0.5
+/** No sooner than the last blow is over, which leaves time for one to every beat of the quickest tune. */
+const SWING_EVERY = 0.4
+/** For how long before the player comes down a jump may already be asked for, to follow at once; for how long after, one still counts as following; and for how long after taking off a press is only the finger bouncing. */
+export const AGAIN = { early: 0.16, late: 0.2, bounce: 0.12 }
 /** How near one must be to talk to someone. */
 const TALK = 1.3
 /** How long the player holds out a hand. */
@@ -223,7 +226,13 @@ export class Sim {
   /** Whether the jump the player is in began in water, which is no way to get along faster. */
   private soaked = false
   /** How long the player's jump is to last, given how long it would, for whoever has a reason to stretch it a little; and whether there is something to clear, when it mustn't be less. */
-  airs: ((natural: number, clearing: boolean) => number) | null = null
+  airs: ((natural: number, clearing: boolean, atOnce: boolean) => number) | null = null
+  /** Whether another jump is to follow as soon as the player is down; whether they have had their one try at asking for it in this jump; how long they have been down; and how many jumps have followed one another so far. */
+  private again = false
+  private tried = false
+  private down = 9
+  private aloft = 0
+  private chain = 0
   /** Whether the jump is the player's own idea, and not a clicked walk's; and seconds since it came to grief on something too big, or null. */
   private bold = false
   oof: number | null = null
@@ -376,7 +385,19 @@ export class Sim {
       this.stop()
       this.coast = v > 0.5 ? { x: p.vx / v, y: p.vy / v } : null
     }
-    this.bold = this.leap()
+    if (this.airborne) this.ask()
+    else this.bold = this.leap()
+  }
+
+  /** Whether the player is in a jump, and not falling down a hole or being thrown about. */
+  private get airborne(): boolean { return !this.encounter && !this.blown && this.oof === null && this.player.mood !== 'fallen' && !this.grounded(this.player) }
+
+  /** Asks in mid-air for another jump. It has to be done just before coming down, and there is one try to a jump, or hammering away at the key would do as well as good timing. */
+  private ask() {
+    const p = this.player, fall = p.z - this.floor(p), left = (p.vz + Math.sqrt(p.vz ** 2 + 2 * this.heft * Math.max(0, fall))) / this.heft
+    if (this.aloft < AGAIN.bounce) return
+    if (!this.tried && p.vz < 0 && left <= AGAIN.early) this.again = true
+    this.tried = true
   }
 
   /** Shows that there is someone at the mouse. */
@@ -387,7 +408,7 @@ export class Sim {
     if (this.shield <= 0) this.grace = Math.max(this.grace, 0.8)
   }
 
-  private leap(): boolean {
+  private leap(atOnce = false): boolean {
     const p = this.player
     if (this.encounter || this.blown || this.oof !== null || p.mood === 'fallen' || !this.grounded(p)) return false
     this.stir()
@@ -397,10 +418,14 @@ export class Sim {
     const v = Math.hypot(p.vx, p.vy), dx = v > 0.5 ? p.vx / v : Math.cos(p.facing), dy = v > 0.5 ? p.vy / v : Math.sin(p.facing)
     this.trick = [0.4, 0.7, 1, 1.3, 1.6, 1.9, 2.2].some(d => this.area.hurdle[tileAt(this.area, p.x + dx * d, p.y + dy * d)]) ? (this.random() < 0.6 ? 1 : 2) : 0
     // It goes as high however long it is to last.
-    const long = (2 * LEAP) / GRAVITY, longer = this.airs ? this.airs(long, this.trick > 0 || this.soaked) / long : 1
+    const long = (2 * LEAP) / GRAVITY, longer = this.airs ? this.airs(long, this.trick > 0 || this.soaked, atOnce) / long : 1
     p.vz = LEAP / longer
     this.heft = GRAVITY / longer ** 2
-    this.happen('jump', p)
+    // Whoever asked too soon has broken off the row, though they may of course jump.
+    this.chain = atOnce || (this.down < AGAIN.late && !this.tried) ? this.chain + 1 : 0
+    this.again = this.tried = false
+    this.aloft = 0
+    this.happen('jump', p, this.chain)
     return true
   }
 
@@ -753,6 +778,12 @@ export class Sim {
     const striking = this.sinceSwing < SLASH.time, reaching = this.sinceReach < REACH_TIME, busy = striking || reaching
     if (!busy || steer.released) this.course = steer
     this.stepPlayer(dt, busy && Math.hypot(this.course.x, this.course.y) > 0.05 ? this.course : steer)
+    if (this.airborne) { this.down = 0; this.aloft += dt }
+    else {
+      if (this.again && this.grounded(this.player)) this.bold = this.leap(true)
+      this.again = false
+      this.down += dt
+    }
     if (striking) {
       if (steer.aim !== undefined && !this.steady) {
         const turn = turnTo(this.swungAt, steer.aim), most = SLASH.turn * dt
@@ -770,6 +801,30 @@ export class Sim {
       if (this.encounter) return
     }
     this.look(steer.aim)
+  }
+
+  /** For whoever is working on the game: puts the player down at a spot, or as near it as anyone can stand. */
+  teleport(x: number, y: number): boolean {
+    const { w, h, blocked, hurdle } = this.area, p = this.player
+    if (this.encounter) return false
+    let best = Infinity, at = -1
+    for (let far = 0; far < 40 && best === Infinity; far += 6)
+      for (let j = Math.max(1, Math.floor(y) - far); j <= Math.min(h - 2, Math.floor(y) + far); j++)
+        for (let i = Math.max(1, Math.floor(x) - far); i <= Math.min(w - 2, Math.floor(x) + far); i++) {
+          const k = j * w + i, d = Math.hypot(i + 0.5 - x, j + 0.5 - y)
+          if (d < best && !hurdle[k] && (!blocked[k] || blocked[k] === WATER)) { best = d; at = k }
+        }
+    if (at < 0) return false
+    this.stop()
+    this.blown = this.oof = this.speech = this.coast = null
+    this.again = false
+    p.mood = 'idle'
+    p.x = p.safeX = (at % w) + 0.5
+    p.y = p.safeY = Math.floor(at / w) + 0.5
+    p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
+    // As after coming out of a town, there is a moment to look about.
+    this.grace = Math.max(this.grace, 1.5)
+    return true
   }
 
   /** Whether the player is over water; only they ever go in. */

@@ -1,8 +1,9 @@
+import { Arpeggio } from './slash.ts'
 import { Ground, landsAround, tileAt } from '../world/area.ts'
 import { type Feet, nudge, type Pulse } from '../feet.ts'
 import { WALKS } from '../gaits.ts'
 import { type Encounter, type Happening, isActor, type Sim, type Speech } from '../world/sim.ts'
-import { type Effect, EFFECTS, FLOURISHES, mumble, TREADS } from './effects.ts'
+import { type Effect, EFFECTS, FLOURISHES, mumble, TREADS, hop, slash } from './effects.ts'
 import { Clock, halves, swing } from './clock.ts'
 import { Player } from './music.ts'
 import { TOWN, type Track, type TrackName, TRACKS } from './score.ts'
@@ -40,6 +41,7 @@ export class Sound {
   private seen = 0
   private dark = false
   private readonly seams = new Seams()
+  private readonly arpeggio = new Arpeggio()
   private clock = 0
   private readonly timer: number
   private readonly stop = new AbortController()
@@ -149,13 +151,13 @@ export class Sound {
     for (const [name, p] of this.players) if (!this.seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, 0.05)
   }
 
-  private play(name: Effect, vol = 1, pan = 0, later = 0) {
+  private play(name: Effect, vol = 1, pan = 0, later = 0, how: (s: Synth) => void = EFFECTS[name]) {
     if (this.ctx.state !== 'running' || vol < 0.03) return
     // The same thing twice at once is only louder.
     const now = this.ctx.currentTime
     if (now - (this.last.get(name) ?? -1) < 0.05) return
     this.last.set(name, now)
-    EFFECTS[name](this.from(vol, pan, later))
+    how(this.from(vol, pan, later))
   }
 
   private from(vol: number, pan: number, later = 0): Synth {
@@ -170,6 +172,15 @@ export class Sound {
     return this.synth.at(g, later)
   }
 
+  /** What a blow of the player's sounds, over whatever the music is on by then. */
+  private blow(later: number): (s: Synth) => void {
+    const t = this.ctx.currentTime + later + 0.01
+    let chord: string | null = null, most = 0
+    if (this.playing) for (const [name, level] of this.seams.levels) if (level > most) { most = level; chord = this.voice(name).player.chordAt(this.beat.beatAt(t)) }
+    const f = 440 * 2 ** ((this.arpeggio.next(chord ?? 'C', t) - 69) / 12)
+    return s => slash(s, f)
+  }
+
   /** pulse is what the player's jumps are to keep to, if anything. */
   react(happenings: readonly Happening[], sim: Sim, pulse: Pulse | null) {
     const me = sim.player
@@ -177,8 +188,10 @@ export class Sound {
       const dx = h.x - me.x, d = Math.hypot(dx, h.y - me.y), near = CARRIES.has(h.kind) ? Math.max(0.12, 1 - d / 34) : Math.max(0, 1 - d / 13), pan = dx / 9
       if (h.kind === 'splash') this.play(h.force > 4 ? 'splash' : 'slop', near, pan)
       const name = h.kind in HEARD ? HEARD[h.kind] : h.kind
-      // The player's own hop and landing wait for the beat, if they come just before it.
-      const later = h.actor === me && (h.kind === 'jump' || h.kind === 'land') ? nudge(pulse, h.kind === 'jump' ? 0.06 : 0.03) : 0
+      // The player's own hop, blow and landing wait for the beat, if they come just before it.
+      const mine = h.actor === me, later = mine && (h.kind === 'jump' || h.kind === 'swing' || h.kind === 'land') ? nudge(pulse, h.kind === 'land' ? 0.03 : 0.06) : 0
+      if (mine && h.kind === 'swing') { this.play('swing', 1, 0, later, this.blow(later)); continue }
+      if (mine && h.kind === 'jump') { this.play('jump', 1, 0, later, s => hop(s, h.force)); continue }
       if (name && name in EFFECTS) this.play(name as Effect, near, pan, later)
     }
   }

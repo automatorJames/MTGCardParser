@@ -110,7 +110,7 @@ const stageFor = (area: Area, solid: boolean): Stage => ({ area, solid, ground: 
 /** The ground is made in squares this many tiles wide, so that only those in view need be drawn. */
 const CHUNK = 48
 /** The light of the cursor: how far it reaches and how high it hangs, in tiles, and how strong it is by day, when the sun drowns most of it, and by night. */
-const SPARK = { reach: 4.5, up: 1, day: 6, night: 4 }
+const SPARK = { reach: 3.6, up: 0.9, day: 4, night: 2.6 }
 
 /** What an ambusher lies in, in each land. */
 const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush']
@@ -180,7 +180,8 @@ export class Diorama {
   private w = 1
   private h = 1
   private readonly eye = new THREE.Vector3()
-  private fresh = true
+  /** Whether the camera is to be where the player is at once, and not to glide there. */
+  fresh = true
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
