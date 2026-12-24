@@ -341,4 +341,22 @@ public sealed class BotJudgementTests4
         Assert.False(Attacks(true, "Hill Giant"));
         Assert.False(Attacks(true, "Raging Goblin", "Raging Goblin"));
     }
+
+    // Fourteen cards left, then ten, five and one: the bot went on filling its graveyard and drew from an empty library, ahead on life.
+    [Fact]
+    public void A_library_counts_before_its_last_five_cards()
+    {
+        double Worth(int library, bool dwindling)
+        {
+            var game = Board();
+            while (game.State.Player(P0).Library.Count > library)
+                game.MoveToZone(game.State.Player(P0).Library[0], Zone.Exile);
+            return MTGEngine.Agents.Evaluation.BoardEvaluator.Default.Seeing(true, true, dwindling: dwindling).WinProbability(game.State, P0);
+        }
+        Assert.Equal(Worth(14, false), Worth(10, false));
+        Assert.True(Worth(14, true) > Worth(10, true) + 0.01);
+        Assert.True(Worth(10, true) > Worth(6, true) + 0.05);
+        Assert.Equal(Worth(33, false), Worth(33, true), 3);
+        Assert.Equal(Worth(1, false), Worth(1, true), 6);
+    }
 }

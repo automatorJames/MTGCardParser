@@ -20,7 +20,7 @@ public static class EvaluationTerms
             "Poison counters, worse as they near ten."),
         new("Hand", 0.77, (board, p) => HandValue(board.State.Player(p).Hand.Count) + board.Playable(p),
             "Cards in hand, the unit of the scale; past seven each counts half (they'll be discarded or sit uncast)."),
-        new("Library", 2.75, (board, p) => -DeckingCost(board.State.Player(p).Library.Count),
+        new("Library", 2.75, (board, p) => -(board.Dwindling ? DwindlingCost(board.State.Player(p).Library.Count) : DeckingCost(board.State.Player(p).Library.Count)),
             "Running out of cards to draw: nothing until fewer than five are left."),
         new("ManaSources", 1.16, (board, p) => ManaValue(board.Permanents(p).Count(x => IsManaSource(x.Object, x.Traits))),
             "Lands and other permanents that make mana, with diminishing returns past six."),
@@ -46,6 +46,13 @@ public static class EvaluationTerms
     public static double HandValue(int cards) => cards <= 7 ? cards : 7 + 0.5 * (cards - 7);
 
     public static double DeckingCost(int library) => library >= 5 ? 0 : 2 * (5 - library);
+
+    /// <summary>
+    /// <see cref="DeckingCost"/>, and before the last five cards the chance that the game is still going when they are drawn: with fourteen left
+    /// a tenth of a card, with ten a third, with six one and a half. (A bot that filled its graveyard turn after turn went from fourteen cards
+    /// to none in six turns, ahead on life, and lost to it; the four a spell put there had cost nothing.)
+    /// </summary>
+    public static double DwindlingCost(int library) => Math.Max(DeckingCost(library), 10 * Math.Exp(-library / 3.0));
 
     public static double ManaValue(int sources) => sources <= 6 ? sources : 6 + 0.25 * (sources - 6);
 

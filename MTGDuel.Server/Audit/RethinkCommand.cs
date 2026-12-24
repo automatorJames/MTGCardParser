@@ -15,7 +15,7 @@ namespace MTGDuel.Server.Audit;
 /// with <c>onward</c>, the rest of the turn as the bot plays it from there, and with
 /// <c>holds</c>, mana it keeps for an instant and the permanent it would have cast played to the end that many times each.
 /// With <c>against=search,people=1</c>, two bots at every choice of the whole game: where they part, a line with both plays and how often each won, played to the end
-/// <c>played</c> times (200) first by the players <c>bot</c> looks ahead with, then by the other's.
+/// <c>played</c> times (200) first by the players <c>bot</c> looks ahead with, then by the other's; with <c>step=BeginCombat</c> only at its choices in that step of its own turns.
 /// With <c>all=1</c>, the whole game told as text, with what today's bot would do at each of its searched choices.
 /// <c>Duel:DecksFolder</c> is the repository's <c>decks</c>, which the bot guesses the opponent's deck from, not the player's own decks.
 /// Exits with 1 and says why when there was no choice to show, with 2 when it couldn't start.
@@ -102,7 +102,7 @@ public static class RethinkCommand
             {
                 replay.Run(catalog, (game, index, decision) =>
                 {
-                    if (decision is not ChooseAction { Paying: null } choose || decision.Player.Value != bot.Player || !game.CanCopy)
+                    if (decision is not ChooseAction { Paying: null } choose || decision.Player.Value != bot.Player || !game.CanCopy || step is not null && !(game.State.Step.ToString() == step && game.State.ActivePlayer == decision.Player))
                         return;
                     (string Taken, SearchAgent Agent) Most(BotSpec of)
                     {
