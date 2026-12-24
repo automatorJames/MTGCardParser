@@ -1239,7 +1239,7 @@ public static class ManaPayment
             plan.Add((sources[index], sources[index].Options[0]));
         }
         if (cost.Snow == 0 && !plan.Any(x => x.Item1.ColorsOnly))
-            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id), HandCosts(state, player, purpose?.Spell?.Id), state);
+            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id, Within(state, player, sources, plan)), HandCosts(state, player, purpose?.Spell?.Id), state);
         return plan.ToImmutableList();
     }
 
@@ -1531,6 +1531,14 @@ public static class ManaPayment
     static IReadOnlyList<ManaCost> HandCosts(GameState state, PlayerId player, ObjectId? paying) =>
         [.. state.InZone(Zone.Hand, player).Where(x => x.Id != paying && !x.Card.IsLand && x.Card.ManaCost is { X: 0 }).Select(x => x.Card.ManaCost)];
 
+    /// <summary>The most mana <paramref name="player"/> could still spend this turn once <paramref name="plan"/> is paid: what each other source makes, and one more for a land in hand they may still play.</summary>
+    static int Within(GameState state, PlayerId player, ImmutableList<Source> sources, List<(Source Source, Color? Color)> plan)
+    {
+        var tapped = plan.Select(x => x.Source.Id).ToHashSet();
+        return sources.Where(x => !tapped.Contains(x.Id)).GroupBy(x => x.Id).Sum(x => x.Max(y => Math.Max(1, y.Total)))
+            + (state.Player(player).LandsPlayedThisTurn == 0 && state.InZone(Zone.Hand, player).Any(x => x.Card.IsLand) ? 1 : 0);
+    }
+
     /// <summary>Whether one mana from each of <paramref name="left"/> pays <paramref name="cost"/>'s colored and colorless ({C}) symbols and its value (hybrid as generic).</summary>
     static bool Covers(List<Source> left, ManaCost cost)
     {
@@ -1560,15 +1568,17 @@ public static class ManaPayment
     /// <summary>
     /// The colored and colorless ({C}) mana the cards in <paramref name="player"/>'s hand ask for, but the one being paid for:
     /// for each kind, the most of it one card's cost has ({1}{u}{u}: two blue; {1}{c}: one colorless) and the total over them all,
-    /// hybrid symbols counting for each of their colors.
+    /// hybrid symbols counting for each of their colors. Only of cards that <paramref name="within"/> mana could still cast this
+    /// turn: with two Mountains and two Forests, Flesh Burrower's {1}{g} was paid with both Forests to keep {r}{r} for a Fear of
+    /// Burning Alive that costs six.
     /// </summary>
-    static IReadOnlyList<(Color? Key, (int Most, int Total) Value)> Wanted(GameState state, PlayerId player, ObjectId? paying)
+    static IReadOnlyList<(Color? Key, (int Most, int Total) Value)> Wanted(GameState state, PlayerId player, ObjectId? paying, int within)
     {
         var wanted = new Dictionary<Color, (int Most, int Total)>();
         var colorless = (Most: 0, Total: 0);
         foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
         {
-            if (card.Card.ManaCost is not { } cost)
+            if (card.Card.ManaCost is not { } cost || cost.ManaValue > within)
                 continue;
             var each = cost.Colored.ToDictionary(x => x.Key, x => x.Value);
             foreach (var color in cost.Hybrid.SelectMany(h => h))
