@@ -1048,14 +1048,17 @@ public static class ManaPayment
     /// </summary>
     public static ManaCost AsPayable(GameState state, PlayerId player, ManaCost cost)
     {
-        if (cost is null || cost.Colored.GetValueOrDefault(Color.Black) == 0 && !cost.Hybrid.Any(x => x.Contains(Color.Black))
+        if (cost is null || cost.Colored.GetValueOrDefault(Color.Black) == 0 && !cost.Hybrid.Any(x => x.Contains(Color.Black)) && !cost.TwoOrColors.Contains(Color.Black)
             || !state.Battlefield.Any(x => x.Controller == player && x.Card.Abilities.Any(a => a is StaticAbility { Effect: PayLifeForMana }) && !x.PhasedOut && !Characteristics.Of(state, x).LostAbilities))
             return cost;
+        // {2/B}: taken as {B}, its mana or the life, before as two generic mana, which the life never costs more than.
+        var either = cost.TwoOrColors.Count(x => x == Color.Black);
         return cost with
         {
+            TwoOrColor = cost.TwoOrColors.RemoveAll(x => x == Color.Black),
             Colored = cost.Colored.Remove(Color.Black),
             Hybrid = cost.Hybrid.RemoveAll(x => x.Contains(Color.Black)),
-            Phyrexian = [.. cost.Phyrexians, .. Enumerable.Repeat(ImmutableArray.Create(Color.Black), cost.Colored.GetValueOrDefault(Color.Black)), .. cost.Hybrid.Where(x => x.Contains(Color.Black))],
+            Phyrexian = [.. cost.Phyrexians, .. Enumerable.Repeat(ImmutableArray.Create(Color.Black), cost.Colored.GetValueOrDefault(Color.Black) + either), .. cost.Hybrid.Where(x => x.Contains(Color.Black))],
         };
     }
 
