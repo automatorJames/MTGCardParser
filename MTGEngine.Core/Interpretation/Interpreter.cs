@@ -687,6 +687,7 @@ public static class Interpreter
                 {
                     game.LastOptionalTaken = false;
                     game.LastOptionalTaker = null;
+                    game.NoFlip |= FlipsCoin(optional.Effect);
                     // "May put a creature card from among them onto the battlefield, then puts the rest into their graveyard": declined,
                     // the rest is all of them.
                     if (optional.Effect is ChangeZone { Objects: ObjectSelector { Filter.With: { } among } }
@@ -772,6 +773,8 @@ public static class Interpreter
                     return ctx;
                 }
                 game.LastConditionHeld = holds.Value;
+                // ("You may sacrifice an artifact. If you do, flip a coin. When you lose the flip, …", Breeches, the Blastmaker: not sacrificed, not flipped.)
+                game.NoFlip |= !holds.Value && FlipsCoin(conditional.Then);
                 // "If you sacrificed one or more permanents this turn, this creature deals that much damage" (Sawblade
                 // Skinripper): "that much" is how many.
                 if (holds.Value && conditional.If is Happened { Event: PlayerAction } && game.LastHappenedCount is { } happened)
@@ -7235,6 +7238,8 @@ public static class Interpreter
         var into = to.Zone switch { nameof(Zone.Hand) => "into your hand", nameof(Zone.Battlefield) => "onto the battlefield", nameof(Zone.Graveyard) => "into your graveyard", _ => $"into {to.Zone.ToLowerInvariant()}" };
         return $"You may put {article} {name} card from among {among} {into}?";
     }
+
+    static bool FlipsCoin(Effect effect) => effect is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(x => x is FlipCoin);
 
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {

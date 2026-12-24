@@ -125,7 +125,14 @@ public sealed partial class Game
     internal ImmutableHashSet<PlayerId> SearchersThisWay { get; set; } = [];
 
     /// <summary>Whether the last coin flip was won, for "if you win the flip".</summary>
-    public bool WonLastFlip { get; set; }
+    public bool WonLastFlip
+    {
+        get;
+        set => (field, NoFlip) = (value, false);
+    }
+
+    /// <summary>"You may flip a coin. If you win the flip, … if you lose the flip, …" (Chaotic Goo), declined: no flip was won or lost, whatever the one before did.</summary>
+    internal bool NoFlip { get; set; }
 
     /// <summary>The turn a lingering stand-in (<see cref="LingersUntilEndOfTurn"/>) lasts through.</summary>
     public const string LingersUntilTurn = "LingersUntilTurn";
