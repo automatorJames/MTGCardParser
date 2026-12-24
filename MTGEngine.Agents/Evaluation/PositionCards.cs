@@ -16,10 +16,10 @@ public static class PositionCards
     /// <summary>
     /// One card: its name, zone (B battlefield, H hand, G graveyard, X exile), whether it is the player's (who controls it;
     /// off the battlefield, who owns it), and of a permanent its state. <c>Loyalty</c> holds a planeswalker's or a battle's
-    /// counters, <c>Counters</c> all others; <c>On</c> is the place in the list of what it is attached to, -1 for nothing.
+    /// counters, <c>Counters</c> all others; <c>On</c> is the place in the list of what it is attached to, -1 for nothing; <c>Id</c> is the object itself, for finding it in the list.
     /// </summary>
     public sealed record Entry(string Card, char Zone, bool Mine, bool Tapped = false, bool Creature = false, int Power = 0, int Toughness = 0, int Damage = 0,
-        int Counters = 0, int Loyalty = 0, bool New = false, bool FaceDown = false, int Doors = 0, int On = -1);
+        int Counters = 0, int Loyalty = 0, bool New = false, bool FaceDown = false, int Doors = 0, int On = -1, ObjectId Id = default);
 
     public static List<Entry> Of(GameState state, PlayerId player)
     {
@@ -29,20 +29,23 @@ public static class PositionCards
         {
             var traits = Characteristics.Of(state, x);
             var loyalty = x.CounterMap.GetValueOrDefault("loyalty") + x.CounterMap.GetValueOrDefault("defense");
-            return new Entry(x.FaceDown && x.Controller != player ? Unknown : NameOf(x), 'B', x.Controller == player, x.Tapped, traits.IsCreature,
+            return new Entry(NameFor(x, player), 'B', x.Controller == player, x.Tapped, traits.IsCreature,
                 traits.IsCreature ? traits.Power : 0, traits.IsCreature ? traits.Toughness : 0, x.Damage, x.CounterMap.Values.Sum() - loyalty, loyalty,
                 x.EnteredThisTurn, x.FaceDown, Game.IsRoom(x) ? Game.UnlockedDoorsOf(x) : 0,
-                x.AttachedTo is { } to && places.TryGetValue(to, out var place) ? place : -1);
+                x.AttachedTo is { } to && places.TryGetValue(to, out var place) ? place : -1, x.Id);
         }).ToList();
         foreach (var x in state.Objects.Values)
         {
             var zone = x.Zone switch { Zone.Hand => 'H', Zone.Graveyard => 'G', Zone.Exile => 'X', _ => ' ' };
             var known = x.Zone == Zone.Graveyard || x.Zone == Zone.Exile && !x.FaceDown || x.IsKnownTo(player);
             if (zone != ' ' && known)
-                entries.Add(new Entry(NameOf(x), zone, x.Owner == player));
+                entries.Add(new Entry(NameOf(x), zone, x.Owner == player, Id: x.Id));
         }
         return entries;
     }
+
+    /// <summary>What the player calls a permanent or something on the stack: one of the opponent's that is face down is only that.</summary>
+    public static string NameFor(GameObject x, PlayerId player) => x.FaceDown && x.Controller != player ? Unknown : NameOf(x);
 
     // (A token that is a copy, or a permanent that has become one, is what it is a copy of: that is what it does.)
     static string NameOf(GameObject x) => (x.FaceDown ? x.OriginalCard ?? x.FrontFace ?? x.Card : x.Transformed && x.FrontFace is { } front ? front : x.Card).Name;
