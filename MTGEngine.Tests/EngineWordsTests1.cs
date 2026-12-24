@@ -1956,4 +1956,80 @@ public sealed class EngineWordsTests1
         Settle(game);
         Assert.Equal((true, true), (Now(game, it).IsCreature, Now(game, it).Types.Contains("Land")));
     }
+
+    [Fact]
+    public void Flash_of_Insight_does_not_pay_for_itself()
+    {
+        var game = Start(new Do(number: 1));
+        var it = Put(game, "Flash of Insight", P0, Zone.Graveyard);
+        Mana(game);
+        game.Emit(new PriorityGiven(P0));
+        var most = game.LegalActions(P0).OfType<CastSpell>().Where(x => x.Card == it).Select(x => x.MaxX).DefaultIfEmpty(0).Max();
+        Assert.Equal(0, most);
+        var blue = Put(game, Creature("Drake", 2, 2, "Drake", "{U}"), Zone.Graveyard);
+        CastIt(game, it);
+        Assert.Equal((Zone.Exile, Zone.Exile, 1), (In(game, it), In(game, blue), Hand(game)));
+    }
+
+    [Fact]
+    public void Rover_Blades_fall_off_as_they_are_crewed()
+    {
+        var game = Start(new Do("Test Bear"));
+        var it = Put(game, "Rover Blades");
+        var bear = Put(game, Bear);
+        Put(game, Creature("Driver"));
+        game.Emit(new Attached(it, bear));
+        Settle(game);
+        Assert.True(Has(game, bear, "DoubleStrike"));
+        Use(game, it, "crew");
+        Assert.Equal((true, false), (Now(game, it).IsCreature, Has(game, bear, "DoubleStrike")));
+    }
+
+    [Theory]
+    [InlineData("P1", true)]
+    [InlineData("Test Bear", false)]
+    public void Play_with_Fire_scries_where_a_player_was_hit(string at, bool scries)
+    {
+        var game = Start(new Do(at));
+        Put(game, Bear, P1);
+        var before = game.Log.Count;
+        Cast(game, "Play with Fire");
+        Assert.Equal(scries, game.Log.Skip(before).Any(x => x.GetType().Name.StartsWith("Scr")));
+    }
+
+    [Theory]
+    [InlineData("Ruham Djinn", "{W}", "3/3")]
+    [InlineData("Ruham Djinn", "{G}", "5/5")]
+    [InlineData("Sulam Djinn", "{G}", "4/4")]
+    [InlineData("Zanam Djinn", "{U}", "3/4")]
+    public void The_other_djinns_shrink_too(string card, string cost, string size)
+    {
+        var game = Start();
+        var it = Put(game, card);
+        Put(game, Creature("One", cost: cost), P1);
+        Put(game, Creature("Two", cost: cost), P1);
+        Assert.Equal(size, PT(game, it));
+    }
+
+    [Theory]
+    [InlineData("Pegasus Refuge", "Pegasus")]
+    [InlineData("Trading Post", "Goat")]
+    [InlineData("Caribou Range", "Caribou")]
+    [InlineData("Gargoyle Castle", "Gargoyle")]
+    [InlineData("Diamond Kaleidoscope", "Prism")]
+    [InlineData("Urza's Factory", "AssemblyWorker")]
+    [InlineData("Sacred Mesa", "Pegasus")]
+    public void Tokens_have_their_type(string card, string type)
+    {
+        var game = Start();
+        Put(game, Bear, Zone.Hand);
+        var land = Put(game, "Plains");
+        var it = Put(game, card);
+        if (card == "Caribou Range") game.Emit(new Attached(it, land));
+        Mana(game, 8);
+        var holder = card == "Caribou Range" ? land : it;
+        game.Take(Abilities(game, holder).First(x => x.Text.Contains("create", StringComparison.OrdinalIgnoreCase) || card is "Caribou Range"), P0);
+        Settle(game);
+        Assert.Contains(type, Assert.Single(Tokens(game)).Card.Subtypes);
+    }
 }
