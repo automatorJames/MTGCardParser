@@ -25,20 +25,26 @@ namespace ConsoleUtility;
 /// before its decisions are begun, on copies of it kept from when they were made. A decision is written as soon as its last playout is done. A decision whose playouts would take more than <c>cap</c> seconds of one thread (<c>endcap=1200</c> to the end),
 /// going by the first two deals of all its plans, has fewer deals, all plans alike; a playout that takes more than <c>most</c> seconds (<c>endmost=300</c>) is given up, and stands in its place without a word. What they come to has no say in either.
 /// </para>
+/// <para>
+/// <c>minutes=5</c> stops a run on boxes so long after the first has begun, its jobs with it. <c>fail=throw</c>, <c>fail=loop</c> and <c>fail=game</c> make a playout of each game's first decision throw or never end, or one game in four throw, to see that the job goes on.
+/// </para>
 /// </summary>
 static class StrongCommands
 {
     /// <summary>What a box prints of a decision done, and of a game with all of them done.</summary>
-    sealed record Decided(int Game, int Number, bool End, byte[] Line, int Playouts, int Failed, double Seconds);
+    sealed record Decided(int Game, int Number, bool End, byte[] Line, int Playouts, int Failed, double Seconds, byte[] Leaves = null);
     sealed record Played(int Game, int Decisions, double Seconds, string Error = null);
+
+    /// <summary>How busy a box's process was: the processor time it took since it last said so, of what its threads could have had.</summary>
+    sealed record Busy(int Process, int Threads, double At, double Seconds, double Cpu);
 
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    sealed record Settings(string Decks, int Games, int Seed, double Share, double EndShare, int Deals, int Rolls, int Horizon, double Cap, double EndCap, double Most, double EndMost, double Explore, int Rollouts, string Leaf, string Judge)
+    sealed record Settings(string Decks, int Games, int Seed, double Share, double EndShare, int Deals, int Rolls, int Horizon, double Cap, double EndCap, double Most, double EndMost, double Explore, int Rollouts, string Leaf, string Judge, string Fail, bool Leaves)
     {
         static string S(double x) => x.ToString(CultureInfo.InvariantCulture);
 
-        public string Teacher(bool end) => $"service,rolls={Rolls},deals={Deals},{(end ? "end" : $"horizon={Horizon}")},hand,c80={Path.GetFileName(Leaf)},p96={Path.GetFileName(Judge)},cap={S(end ? EndCap : Cap)},most={S(end ? EndMost : Most)},games=service:{Rollouts},explore={S(Explore)},carried=other";
+        public string Teacher(bool end) => $"service,rolls={Rolls},deals={Deals},{(end ? "end" : $"horizon={Horizon}")},hand,c80={Path.GetFileName(Leaf)},p96={Path.GetFileName(Judge)},cap={S(end ? EndCap : Cap)},most={S(end ? EndMost : Most)},games=service:{Rollouts},explore={S(Explore)},carried=other{(Fail is null ? "" : $",fail={Fail}")}";
     }
 
     /// <summary>A decision taken, with the game as it stood.</summary>
@@ -68,6 +74,42 @@ static class StrongCommands
             if (_searched is { } searched && searched.Options.Count > 1 && game.CanCopy && _draw(searched) is (true, var end))
                 _taken.Add(new(game.Copy(game.State.Players.Select(_ => (IDecisionMaker)_bot).ToList()), _bot, _taken.Count, searched, end));
             return response;
+        }
+    }
+
+    /// <summary>A player who throws from a turn on (<c>fail=game</c>).</summary>
+    sealed class Halting(IDecisionMaker inner, int turn) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => state.Turn >= turn ? throw new InvalidOperationException("made to fail") : inner.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision) =>
+            game.State.Turn >= turn ? throw new InvalidOperationException("made to fail") : inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision);
+    }
+
+    /// <summary>To see that a job goes on (<c>fail=throw</c>, <c>fail=loop</c>): a player whose fourth decision throws, or never comes.</summary>
+    sealed class Faulty(IDecisionMaker inner, bool loops) : IGameDecisionMaker
+    {
+        int _asked;
+
+        void Fail()
+        {
+            if (++_asked < 4)
+                return;
+            while (loops)
+                Thread.SpinWait(1000);
+            throw new InvalidOperationException("made to fail");
+        }
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            Fail();
+            return inner.Decide(state, decision);
+        }
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            Fail();
+            return inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision);
         }
     }
 
@@ -183,14 +225,16 @@ static class StrongCommands
     {
         given = given.ToList();
         var options = given.Select(x => x.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0], x => x[1]);
-        string[] known = ["record", "ends", "leaf", "judge", "decks", "games", "seed", "share", "endshare", "deals", "rolls", "horizon", "cap", "endcap", "most", "endmost", "explore", "rollouts", "parallel", "workers", "fill", "rounds", "play", "why"];
+        string[] known = ["record", "ends", "leaf", "judge", "decks", "games", "seed", "share", "endshare", "deals", "rolls", "horizon", "cap", "endcap", "most", "endmost", "explore", "rollouts", "parallel", "workers", "fill", "rounds", "minutes", "fail", "leaves", "play", "why"];
         if (options.Keys.Except(known).ToList() is { Count: > 0 } unknown)
             throw new ArgumentException($"strongplay has no {string.Join(", ", unknown)}");
         int Number(string key, int fallback) => options.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
         double Real(string key, double fallback) => options.TryGetValue(key, out var v) ? double.Parse(v, CultureInfo.InvariantCulture) : fallback;
         var s = new Settings(options.GetValueOrDefault("decks", "dsk"), Number("games", 1000), Number("seed", 1), Real("share", 0.04), Real("endshare", 0), Math.Max(2, Number("deals", 8)), Number("rolls", 8), Math.Max(1, Number("horizon", 2)),
             Real("cap", 300), Real("endcap", 1200), Real("most", 120), Real("endmost", 300), Real("explore", 0.1), Number("rollouts", 24),
-            options.GetValueOrDefault("leaf") ?? throw new ArgumentException("leaf=MODEL.json, the learned evaluation (c80)"), options.GetValueOrDefault("judge") ?? throw new ArgumentException("judge=MODEL.json, the policy model whose value judges (p96)"));
+            options.GetValueOrDefault("leaf") ?? throw new ArgumentException("leaf=MODEL.json, the learned evaluation (c80)"), options.GetValueOrDefault("judge") ?? throw new ArgumentException("judge=MODEL.json, the policy model whose value judges (p96)"), options.GetValueOrDefault("fail"), options.GetValueOrDefault("leaves", "0") != "0");
+        if (s.Fail is not (null or "throw" or "loop" or "game"))
+            throw new ArgumentException($"fail={s.Fail}? It is throw, loop or game.");
 
         if (options.TryGetValue("play", out var only))
         {
@@ -205,7 +249,14 @@ static class StrongCommands
                     Console.Out.Flush();
                 }
             }
-            Play(rulesPath, s, Math.Max(1, Number("parallel", 4)), () => games.TryDequeue(out var g) ? g : null, x => Say("DECIDED", x), x => Say("PLAYED", x));
+            var (threads, clocked, cpu, at) = (Math.Max(1, Number("parallel", 4)), Stopwatch.StartNew(), 0.0, 0.0);
+            using var telling = new Timer(_ =>
+            {
+                var (now, took) = (clocked.Elapsed.TotalSeconds, Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds);
+                Say("BUSY", new Busy(Environment.ProcessId, threads, now, now - at, took - cpu));
+                (at, cpu) = (now, took);
+            }, null, 15000, 15000);
+            Play(rulesPath, s, threads, () => games.TryDequeue(out var g) ? g : null, x => Say("DECIDED", x), x => Say("PLAYED", x));
             // (A thread given up may still be going round.)
             Environment.Exit(0);
         }
@@ -213,6 +264,8 @@ static class StrongCommands
         var wantsEnds = s.EndShare > 0;
         using var records = new DecisionFile(options.GetValueOrDefault("record") ?? throw new ArgumentException("record=FILE says where the decisions go."), s.Seed, s.Teacher(false));
         using var ends = wantsEnds ? new DecisionFile(options.GetValueOrDefault("ends") ?? throw new ArgumentException("ends=FILE says where the decisions played to the end go."), s.Seed, s.Teacher(true)) : null;
+        // leaves=FILE: the positions leaf0 and value0 are of (DecisionRecord.Leaf, "after" 0), to check those words by; a file of this run alone.
+        using var leaves = s.Leaves ? new FileStream(options["leaves"], FileMode.CreateNew, FileAccess.Write, FileShare.Read) : null;
         // The games with all their decisions written: a line for each beside the record. Others are played again, and what is there already isn't written twice.
         var finished = options["record"] + ".games";
         var queue = new ArenaWorkers.GameQueue(s.Games);
@@ -233,6 +286,7 @@ static class StrongCommands
             {
                 if (!(x.End ? ends : records).Add($"{s.Seed}-{x.Game}", x.Number, x.Line))
                     return;
+                leaves?.Write(x.Leaves);
                 (decisions, toTheEnd, playouts, failed, seconds) = (decisions + 1, toTheEnd + (x.End ? 1 : 0), playouts + x.Playouts, failed + x.Failed, seconds + x.Seconds);
                 if (clock.Elapsed.TotalSeconds > said + 60)
                 {
@@ -255,7 +309,17 @@ static class StrongCommands
                 File.AppendAllText(finished, $"{x.Game}\n");
             }
         }
-        void PlayHere() => Play(rulesPath, s, Math.Max(1, here), () => queue.TryTake(out var g) ? g : null, Decision, x =>
+        // minutes=5: so long after the first box has begun, the run stops and ends its jobs; the same command goes on another time.
+        using var stop = new CancellationTokenSource();
+        var limit = Real("minutes", 0);
+        var begun = 0;
+        var (cpuSeconds, threadSeconds) = (0.0, 0.0);
+        void Begun()
+        {
+            if (limit > 0 && Interlocked.Exchange(ref begun, 1) == 0)
+                stop.CancelAfter(TimeSpan.FromMinutes(limit));
+        }
+        void PlayHere() => Play(rulesPath, s, Math.Max(1, here), () => !stop.IsCancellationRequested && queue.TryTake(out var g) ? g : null, Decision, x =>
         {
             GameDone(x);
             queue.Release([x.Game]);
@@ -264,22 +328,39 @@ static class StrongCommands
             PlayHere();
         else
         {
-            var passed = given.Where(x => x.Split('=', 2)[0] is not ("workers" or "fill" or "rounds" or "parallel" or "record" or "ends" or "play" or "why")).ToList();
-            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("strongplay", "play", passed, [$"strongplay,leaf={s.Leaf},eval={s.Judge}"], (line, _) =>
+            var passed = given.Where(x => x.Split('=', 2)[0] is not ("workers" or "fill" or "rounds" or "parallel" or "record" or "ends" or "minutes" or "leaves" or "play" or "why")).Concat(s.Leaves ? ["leaves=1"] : []).ToList();
+            try
             {
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("strongplay", "play", passed, [$"strongplay,leaf={s.Leaf},eval={s.Judge}"], (line, machine) =>
+            {
+                if (line.StartsWith("BUSY ") && JsonSerializer.Deserialize<Busy>(line[5..], Json) is { } busy)
+                {
+                    Begun();
+                    Console.Error.WriteLine($"  {machine} {busy.Process} at {busy.At:F0} s: {busy.Cpu / busy.Seconds / busy.Threads:P0} of {busy.Threads} threads");
+                    // (From minute one on: before it, programs start and the first games are played.)
+                    if (busy.At > 65)
+                        lock (writing)
+                            (cpuSeconds, threadSeconds) = (cpuSeconds + busy.Cpu, threadSeconds + busy.Seconds * busy.Threads);
+                }
                 if (line.StartsWith("DECIDED ") && JsonSerializer.Deserialize<Decided>(line[8..], Json) is { } decided)
                     Decision(decided);
                 if (!line.StartsWith("PLAYED ") || JsonSerializer.Deserialize<Played>(line[7..], Json) is not { } result)
                     return null;
                 GameDone(result);
                 return result.Game;
-            }, Rounds: Number("rounds", 4), Fill: Real("fill", 1), Jobs: options["record"] + ".jobs"), Math.Max(0, here), queue, CancellationToken.None).Wait();
-            if (!queue.AllDone)
+            }, Rounds: Number("rounds", 4), Fill: Real("fill", 1), Jobs: options["record"] + ".jobs"), Math.Max(0, here), queue, stop.Token).Wait();
+            }
+            catch (AggregateException e) when (stop.IsCancellationRequested && e.Flatten().InnerExceptions.All(x => x is OperationCanceledException))
+            {
+            }
+            if (!queue.AllDone && !stop.IsCancellationRequested)
                 PlayHere();
         }
         var summary = $"{decisions:N0} decisions ({toTheEnd:N0} to the end) from {done:N0} games, {playouts:N0} playouts ({failed} failed) in {clock.Elapsed.TotalMinutes:N1} min: {decisions / clock.Elapsed.TotalHours:N0} decisions an hour, {seconds / Math.Max(1, decisions):N0} thread-seconds each with its share of the games; {(records.Bytes + (ends?.Bytes ?? 0)) / 1024.0 / Math.Max(1, decisions):N1} KB a decision";
         if (options.GetValueOrDefault("workers", "0") is "0" or "")
             summary += $"; {Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds / clock.Elapsed.TotalSeconds / Math.Max(1, here):P0} of {here} threads kept busy";
+        else if (threadSeconds > 0)
+            summary += $"; {cpuSeconds / threadSeconds:P0} of the boxes' threads kept busy after their first minute";
         Console.WriteLine(summary);
         foreach (var (error, times) in errors.OrderByDescending(x => x.Value))
             Console.WriteLine($"  threw {times}×: {error}");
@@ -308,6 +389,9 @@ static class StrongCommands
             (bool, bool) Draw(SearchedDecision _) => (drawn.NextDouble() < s.Share, drawn.NextDouble() < s.EndShare);
             // Games 2n and 2n + 1 are the same decks and deal, played by bots with other luck.
             var players = Enumerable.Range(0, 2).Select(i => (IDecisionMaker)new Player(SelfPlayCommands.Service(s.Seed + g + 250_000_000 + 500_000_000 * i, model, 1, rollouts: s.Rollouts, explore: s.Explore), Draw, taken)).ToArray();
+            // (fail=game: one of every four games stops in the middle.)
+            if (s.Fail == "game" && g % 4 == 1)
+                players[1] = new Halting(players[1], 9);
             Game game = null;
             string error = null;
             try
@@ -349,6 +433,7 @@ static class StrongCommands
         readonly List<(Plan Plan, double? Mean, int Rollouts)> _plans = [.. taken.Decision.Options];
         readonly IReadOnlyDictionary<string, object>[][] _entries = taken.Decision.Options.Select(_ => new IReadOnlyDictionary<string, object>[shared.S.Deals]).ToArray();
         readonly (double? Hand, double? P96)[] _carried = new (double?, double?)[taken.Decision.Options.Count];
+        readonly GameState[] _there = new GameState[taken.Decision.Options.Count];
         readonly object _gate = new();
         int _left, _deals, _failed;
         double _seconds;
@@ -382,6 +467,7 @@ static class StrongCommands
             return () =>
             {
                 _carried[plan] = words;
+                _there[plan] = _s.Leaves ? there : null;
                 Count(clock.Elapsed.TotalSeconds);
             };
         }
@@ -390,10 +476,12 @@ static class StrongCommands
         {
             // (Judged after four turns on the way to the end, as far as it matters how a judge does further off.)
             var horizon = taken.End ? 4 : _s.Horizon;
-            var playout = taken.Bot.PlayOn(taken.Game, Me, _plans[plan].Plan, taken.Asked, deal, horizon, whole: taken.End, x => SelfPlayCommands.Service(x, shared.Model, 1, rollouts: _s.Rolls), TimeSpan.FromSeconds(Most));
+            var playout = taken.Bot.PlayOn(taken.Game, Me, _plans[plan].Plan, taken.Asked, deal, horizon, whole: taken.End, x => Failing(SelfPlayCommands.Service(x, shared.Model, 1, rollouts: _s.Rolls), plan == 0 && deal == 1 && taken.Asked == 0), TimeSpan.FromSeconds(Most));
             var entry = playout.Leaf is null ? null : Entry(playout, deal, horizon);
             return () => Put(plan, deal, entry, playout.Seconds);
         }
+
+        IDecisionMaker Failing(IDecisionMaker player, bool here) => here && _s.Fail is "throw" or "loop" ? new Faulty(player, _s.Fail == "loop") : player;
 
         Dictionary<string, object> Entry(SearchAgent.StudiedPlayout playout, int deal, int horizon)
         {
@@ -461,7 +549,8 @@ static class StrongCommands
                     _plans.Select((p, i) => (IReadOnlyList<(string, double?)>)[("leaf0", _carried[i].Hand), ("value0", _carried[i].P96), ("search", p.Mean), ("rolls", p.Rollouts)]).ToList(), "other",
                     _entries.Select(plan => (IReadOnlyList<IReadOnlyDictionary<string, object>>)plan.Take(_deals).ToList()).ToList(),
                     new Dictionary<string, object> { ["weight"] = Math.Round(weight, 4), ["picked"] = "random", ["deals"] = _deals, ["seconds"] = Math.Round(_seconds, 1) });
-                shared.Decided(new(g, taken.Asked, taken.End, GameRecordFile.Pack(line + "\n", packed: true), _plans.Count * _deals, _failed, _seconds));
+                shared.Decided(new(g, taken.Asked, taken.End, GameRecordFile.Pack(line + "\n", packed: true), _plans.Count * _deals, _failed, _seconds,
+                    !_s.Leaves ? null : GameRecordFile.Pack(string.Concat(_there.Select((at, i) => at is null ? "" : DecisionRecord.Leaf(at, Me, $"{_s.Seed}-{g}", taken.Asked, i, _s.Deals, null, _carried[i].Hand ?? 0, _carried[i].P96, 0) + "\n")), packed: true)));
             }
             catch (Exception ex)
             {
