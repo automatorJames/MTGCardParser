@@ -1808,11 +1808,12 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
         // "Becomes a Human" without "in addition" (Wishful Merfolk, CR 205.1a): replaces existing creature types while
         // keeping its card types and non-creature subtypes. A type word alone ("is an artifact") adds to what it is.
         // A color alone ("becomes the color of your choice", "becomes red") is the object's color instead of its others.
+        // "Is a black Zombie" (Nim Deathmantle): those are all its colors and creature types, while its card types stay.
         var replacesCreatureTypes = !inAddition && types.Count == 0 && subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x) && !OtherSubtypes.Contains(x));
         return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(),
-            inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0 && colors is null,
+            inAddition || types.Count > 0 && subtypes.Count == 0 || colors is null && subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0 && colors is null,
             Supertypes: supertypes.Count > 0 ? supertypes.ToImmutable() : null,
-            RemovesCreatureTypes: replacesCreatureTypes);
+            RemovesCreatureTypes: replacesCreatureTypes, Retains: replacesCreatureTypes && colors is not null);
     }
 
     /// <summary>The type change of "becomes a 3/3 red elemental creature [that's still a land]".</summary>

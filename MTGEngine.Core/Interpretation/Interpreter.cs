@@ -2810,6 +2810,12 @@ public static class Interpreter
                     // (the back's enters triggers, not the front's, see it arrive).
                     var enterTransformed = zone == Zone.Battlefield && change.States?.Contains("Transformed") == true;
                     var turnedFirst = enterTransformed && arriving && game.Transform(id, toBack: true);
+                    // A card with no other face (a Clone that was a copy of Ojer Kaslem) stays where it is (712.14a).
+                    if (enterTransformed && arriving && !turnedFirst && !obj.IsToken && obj.Card.Back is null && !obj.Transformed)
+                    {
+                        stayed.Add(id);
+                        continue;
+                    }
                     // "Return those cards to the battlefield … If a land enters this way, it enters tapped" (Silver Surfer, Cosmic Voyager).
                     // "If that card is an enchantment card, it enters tapped and attacking" (Summoner's Grimoire).
                     var enteringAs = arriving ? (change.With ?? []).OfType<Conditional>().Where(x => x.If is IsKind { Kinds: { } asked, Negated: false } && asked.Any(k => obj.Card.Types.Contains(k.Value)))
@@ -3558,7 +3564,12 @@ public static class Interpreter
                         revealed.Add(TargetRef.Of(id));
                         game.Emit(new Revealed([id]));
                         if (until.Verb == "Exile")
+                        {
                             game.MoveToZone(id, Zone.Exile);
+                            // ("A card exiled with Krang & Shredder": exiled with it as by any other exiling.)
+                            if (ctx.Source is { } exiling && game.State.Object(exiling) is { } exiledBy && game.State.Object(id) is { Zone: Zone.Exile } gone)
+                                game.Emit(new ExiledWith(new ExileLink(exiling, exiledBy.ZoneChangeCount, id, gone.ZoneChangeCount, player, ctx.Controller)));
+                        }
                         if (totalBound is not null)
                         {
                             if (game.State.Object(id) is { } counted)
@@ -4893,7 +4904,8 @@ public static class Interpreter
                             {
                                 for (var time = 0; time < times; time++)
                                 {
-                                    var after = Execute(action, ctx with { Controller = who });
+                                    // ("Unless they put a card from their hand on top of their library": "that player" in what is paid is the payer.)
+                                    var after = Execute(action, ctx with { Controller = who, Acting = who });
                                     // "When you discard a card this way, … the mana value of the discarded card" (Argentum Masticore): the card paid.
                                     if (action is Discard)
                                         ctx = ctx with
@@ -6180,7 +6192,10 @@ public static class Interpreter
                 || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] }
                 // "You may cast an artifact spell from among them this turn" (Chiss-Goria, Forge Tyrant), "you may cast a creature spell from your
                 // graveyard this turn" (Chainer, Nightmare Adept): which one is said as it's cast.
-                || play.Duration is ThisTurn);
+                || play.Duration is ThisTurn or UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } });
+        // "You may play a card exiled with {this}" (Raphael, Most Attitude), "you may cast an instant or sorcery spell from among them" (Muse
+        // Vortex): one of those, whichever it is.
+        var oneOfThose = play.Card is ObjectSelector { Quantifier: Quantifier.Any, Count: null, Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.ExiledWith or Relation.Among });
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
@@ -6208,7 +6223,7 @@ public static class Interpreter
                 game.GrantPlay(play, owned.ToImmutableList(), owned.Key.Value, ctx, rider: rider);
             return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
         }
-        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: oneOf && cards.Count > 1);
+        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: (oneOf || oneOfThose) && cards.Count > 1);
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 

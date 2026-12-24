@@ -2109,7 +2109,7 @@ public sealed partial class Game
     public bool ActionPayable(Effect action, PlayerId player, ObjectId? source, int x)
     {
         var spell = source ?? default;
-        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);
+        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x) { Acting = player };
         int Count(Quantity quantity) => quantity is Special { Kind: "AnyNumber" } ? 0 : Quantities.Evaluate(quantity, ctx) ?? 1;
         int Matching(ObjectSelector objects, Func<GameObject, bool> also = null) =>
             Resolver.Candidates(objects.Filter, ctx).Count(o => (o.Id != spell || o.Zone == Zone.Battlefield) && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx) && (also?.Invoke(o) ?? true));

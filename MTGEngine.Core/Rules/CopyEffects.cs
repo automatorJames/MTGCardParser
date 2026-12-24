@@ -211,7 +211,7 @@ public sealed partial class Game
         var colors = card.Colors;
         var keywords = card.Keywords;
         if (change.Types is { Count: > 0 })
-            types = change.InAddition ? types.Union(change.Types) : change.Types.ToImmutableHashSet();
+            types = change.InAddition || change.Retains ? types.Union(change.Types) : change.Types.ToImmutableHashSet();
         // "It's a Vehicle artifact ... and it loses all other card types": keep only subtypes of the
         // remaining type, including any the original already had, then add the stated subtype.
         if (!change.InAddition && change.Types is ["Artifact" or "Enchantment"])
@@ -220,7 +220,7 @@ public sealed partial class Game
             subtypes = subtypes.Intersect(allowed).Union(change.Subtypes ?? []);
         }
         else if (change.Subtypes is { Count: > 0 })
-            subtypes = change.InAddition ? subtypes.Union(change.Subtypes) : change.Subtypes.ToImmutableHashSet();
+            subtypes = change.InAddition || change.Retains ? subtypes.Union(change.Subtypes) : change.Subtypes.ToImmutableHashSet();
         if (change.Colors is { } newColors)
             colors = change.InAddition ? colors.Union(newColors) : newColors.ToImmutableHashSet();
         if (change.Supertypes is { Count: > 0 } gained)
