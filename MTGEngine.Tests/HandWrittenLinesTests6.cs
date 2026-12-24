@@ -813,7 +813,7 @@ public sealed class HandWrittenLinesTests6
     {
         var game = Start();
         var it = Put(game, "Herald of Anafenza"); Put(game, "Quicksilver Dagger"); var d = game.State.Battlefield.First(x => x.Card.Name == "Quicksilver Dagger").Id; game.Emit(new Attached(d, it)); Settle(game);
-        Mana(game); Assert.True(Abilities(game, it).Any(x => x.Text.Contains("Sequence")), string.Join(";", Abilities(game, it).Select(x => x.Text))); Use(game, it, "Sequence"); Assert.Empty(Tokens(game));
+        Mana(game); Assert.True(Abilities(game, it).Any(x => x.Text.Contains("damage")), string.Join(";", Abilities(game, it).Select(x => x.Text))); Use(game, it, "damage"); Assert.Empty(Tokens(game));
         game.Emit(new Untapped(it)); Use(game, it, "Outlast"); Assert.Single(Tokens(game));
     }
 

@@ -9,8 +9,9 @@ public class SereneMasterRule : Glyph, ICardSpecific
 
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(ThisCard, ["Blocks"]),
+        // No exchange once this has gone.
         new Ir.LetVariable(
-            Steps(
+            new Ir.Conditional(new Ir.IsInZone(ThisCard, new("Battlefield")), Steps(
                 new Ir.Pump(
                     new Ir.Reference("#1", "it"),
                     BaseStats: new(new Ir.CharacteristicOf(ThisCard, "Power"), null),
@@ -18,7 +19,7 @@ public class SereneMasterRule : Glyph, ICardSpecific
                 new Ir.Pump(
                     ThisCard,
                     BaseStats: new(new Ir.Variable("X"), null),
-                    Duration: new Ir.UntilPhase(new("EndOfCombatStep")))),
+                    Duration: new Ir.UntilPhase(new("EndOfCombatStep"))))),
             "X",
             new Ir.CharacteristicOf(
                 new Ir.ObjectSelector(

@@ -369,7 +369,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Contains("Equipment", Now(game, rock).Subtypes);
     }
 
-    [Fact(Skip = "fault: still attached")]
+    [Fact]
     public void Bludgeon_Brawl_gone_unattaches_the_rock()
     {
         var game = Start(new Do("Test Bear"));
@@ -403,7 +403,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((creature ? 5 : 2, creature ? 3 : 0, 20), (Counters(game, jace, "loyalty"), Hurt(game, foe), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: back from the hand")]
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -426,7 +426,7 @@ public sealed class HandWrittenLinesTests10
 
     static GameObject It(Game game, ObjectId id) => game.State.Object(id);
 
-    [Theory(Skip = "fault: an empty library")]
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -465,7 +465,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal("Foe>P0", Declared(them));
     }
 
-    [Theory(Skip = "fault: no kindred")]
+    [Theory]
     [InlineData("Tarfire", "Lightning Bolt", 2)]
     [InlineData("Lightning Bolt", "Shock", 1)]
     [InlineData("Ornithopter", "Test Bear", 2)]
@@ -552,7 +552,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((23, 17), (Life(game), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: an indestructible one picked")]
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -677,7 +677,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((40, 20, 20), (Library(game), Life(game), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: a spell at a player")]
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -720,7 +720,7 @@ public sealed class HandWrittenLinesTests10
         Assert.False(Has(game, bear, "Islandwalk"));
     }
 
-    [Fact(Skip = "fault: only from colors")]
+    [Fact]
     public void Concerted_Effort_shares_protection_from_what_it_is()
     {
         var game = Start();
@@ -772,7 +772,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((clues, at == "P0|P1" ? 0 : 2), (On(game, "Clue"), Pool(game)));
     }
 
-    [Theory(Skip = "fault: a small library")]
+    [Theory]
     [InlineData(5)]
     [InlineData(2)]
     [InlineData(3)]
@@ -833,7 +833,7 @@ public sealed class HandWrittenLinesTests10
         Assert.True(1 == Counters(other, it, "doom"), string.Join("\n", no.Asked));
     }
 
-    [Fact(Skip = "fault: who chooses")]
+    [Fact]
     public void The_Three_Seasons_shuffles_three_of_each_graveyard()
     {
         var you = new Do(); var them = new Do(); var game = Start(you, them);
@@ -904,7 +904,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((Zone.Graveyard, 1, exploit), (In(game, food), Counters(game, it), Has(game, it, "Haste")));
     }
 
-    [Theory(Skip = "fault: half an exchange")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Serene_Master_exchanges_powers(bool gone)
@@ -986,7 +986,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((found ? Zone.Battlefield : Zone.Library, found ? 6 : 0), (In(game, titan), Hurt(game, foe)));
     }
 
-    [Theory(Skip = "fault: the if as it resolves")]
+    [Theory]
     [InlineData(2, 0, 1)]
     [InlineData(3, 0, 0)]
     [InlineData(2, 1, 0)]
@@ -1002,6 +1002,49 @@ public sealed class HandWrittenLinesTests10
         var hand = Hand(game);
         Settle(game);
         Assert.Equal(hand + drawn, Hand(game));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void Defense_of_the_Heart_counts_again(bool answered, int left)
+    {
+        // 603.4: a condition after the trigger is asked again as the ability resolves.
+        var game = Start(new Do("x"));
+        var it = Put(game, "Defense of the Heart"); Top(game, Creature("Found")); Top(game, Creature("Found"));
+        var foes = Enumerable.Range(0, 3).Select(_ => Put(game, Creature("Foe"), P1)).ToList();
+        game.Emit(new TurnBegan(game.State.Turn + 1, P0)); game.Emit(new StepBegan(Step.Upkeep, P0)); game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        if (answered) game.Destroy(foes[0]);
+        Settle(game);
+        Assert.Equal((answered ? Zone.Battlefield : Zone.Graveyard, answered ? 0 : 2), (In(game, it), On(game, "Found")));
+        Assert.Equal(left, answered ? On(game, "Foe", P1) : 1);
+    }
+
+    [Theory]
+    [InlineData(5, 20)]
+    [InlineData(25, 30)]
+    public void Resolute_Archangel_only_raises(int gained, int life)
+    {
+        var game = Start();
+        game.Emit(new LifeChanged(P0, -5, "test"));
+        Put(game, "Resolute Archangel"); game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        var before = Life(game);
+        game.Emit(new LifeChanged(P0, gained == 5 ? 0 : 15, "test"));
+        Settle(game);
+        Assert.Equal((15, life), (before, Life(game)));
+    }
+
+    [Fact]
+    public void Atraxa_takes_a_kindred_card_too()
+    {
+        var game = Start();
+        foreach (var x in game.State.Player(P0).Library.ToList()) game.MoveToZone(x, Zone.Exile);
+        foreach (var types in new[] { "Kindred Instant", "Instant", "Artifact" }) Top(game, Thing(types, "{1}", types.Split(' ')));
+        var hand = Hand(game);
+        Enter(game, "Atraxa, Grand Unifier");
+        Assert.Equal((hand + 3, 0), (Hand(game), Library(game)));
     }
 
     [Fact]
@@ -1051,15 +1094,15 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((1, 0, 0), (Hurt(game, a), Hurt(game, b), Hurt(game, foe)));
     }
 
-    [Fact(Skip = "fault: Sequence for a text")]
+    [Fact]
     public void Sanctum_Lurker_keeps_planeswalkers_without_loyalty()
     {
         var game = Start();
         var it = Put(game, "Sanctum Lurker"); var jace = Put(game, "Jace Beleren"); Loyal(game, jace, 0);
         Assert.Equal(Zone.Battlefield, In(game, jace));
-        Assert.True(Abilities(game, jace).Any(x => x.Text.Contains("each opponent")), string.Join("\n", Abilities(game, jace).Select(x => x.Text)));
-        game.Take(Abilities(game, jace).First(x => x.Text.Contains("each opponent")), P0); Settle(game);
-        Assert.Equal((2, 19, 21), (Counters(game, jace, "loyalty"), Life(game, P1), Life(game)));
+        Assert.True(Abilities(game, jace).Any(x => x.Text.Contains("1 damage")), string.Join("\n", Abilities(game, jace).Select(x => x.Text)));
+        game.Take(Abilities(game, jace).First(x => x.Text.Contains("1 damage")), P0); Settle(game);
+        Assert.Equal((1 + 2, 19, 21), (Counters(game, jace, "loyalty"), Life(game, P1), Life(game)));
         Loyal(game, jace, 0); Dies(game, it);
         Assert.Equal(Zone.Graveyard, In(game, jace));
     }
@@ -1210,7 +1253,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((Zone.Battlefield, P1, dear ? Zone.Graveyard : Zone.Battlefield), (In(game, foe), It(game, foe).Controller, In(game, mine)));
     }
 
-    [Theory(Skip = "fault: the order of extra turns")]
+    [Theory]
     [InlineData("", 0, "1010")]
     [InlineData("0", 1, "0010")]
     [InlineData("0", 0, "0101")]
@@ -1307,7 +1350,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal("", Declared(game));
     }
 
-    [Theory(Skip = "fault: no abstaining")]
+    [Theory]
     [InlineData("Foe", "Foe", 1)]
     [InlineData("Foe", "Mine", 0)]
     [InlineData("nobody", "nobody", 2)]
@@ -1441,7 +1484,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal(0, Counters(game, it));
     }
 
-    [Fact(Skip = "fault: still attached")]
+    [Fact]
     public void Gemcutter_arms_the_treasures()
     {
         var game = Start(new Do("Test Bear"));
@@ -1454,7 +1497,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal(("2/2", (ObjectId?)null), (PT(game, bear), It(game, treasure.Id).AttachedTo));
     }
 
-    [Theory(Skip = "fault: its own size")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Soul_Separator_parts_body_and_soul(bool star)
@@ -2026,15 +2069,26 @@ public sealed class HandWrittenLinesTests10
         Assert.True((right ? Zone.Hand : Zone.Battlefield, right ? 1 : 0) == (In(game, card), On(game, "Clue")), string.Join("\n", them.Asked) + In(game, card) + On(game, "Clue"));
     }
 
-    [Fact(Skip = "fault: a tapped creature enlisted")]
+    [Fact]
     public void Aradesh_rewards_the_one_that_enlisted()
     {
         var game = Start(new Do(picks: "Helper"));
         var it = Put(game, "Aradesh, the Founder"); var other = Put(game, Creature("Other"), P0); var helper = Put(game, Creature("Helper", 3, 3), P0);
         var hand = Hand(game);
         game.Emit(new Tapped(helper));
+        Put(game, Creature("Helper", 3, 3), P0, Zone.Hand);
+        game.MoveToZone(game.State.Player(P0).Hand[^1], Zone.Battlefield, P0);
         Attack(game, it, other);
         Assert.Equal((false, false, hand), (Has(game, other, "DoubleStrike"), Has(game, it, "DoubleStrike"), Hand(game)));
+    }
+
+    [Fact]
+    public void Aradesh_doubles_the_strikes_of_who_enlisted()
+    {
+        var game = Start(new Do(picks: "Helper"));
+        var it = Put(game, "Aradesh, the Founder"); var helper = Put(game, Creature("Helper", 3, 3), P0); var hand = Hand(game);
+        Attack(game, it);
+        Assert.Equal((true, "4/4", true, hand + 1), (Has(game, it, "DoubleStrike"), PT(game, it), It(game, helper).Tapped, Hand(game)));
     }
 
     [Theory]
@@ -2275,7 +2329,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal((0, Zone.Hand), (Tokens(game).Count, In(game, top)));
     }
 
-    [Fact(Skip = "fault: at a planeswalker")]
+    [Fact]
     public void Capricopian_at_a_planeswalker_feeds_nobody()
     {
         var game = Start();

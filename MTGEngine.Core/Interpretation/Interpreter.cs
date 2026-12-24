@@ -466,6 +466,16 @@ public static class Interpreter
 
             // "Repeat this process" (once more, when the condition it sits in held), "repeat this process six more times": asks the outermost run for more passes.
             // "You may repeat this process any number of times" is one more each time it's taken up; "repeat this process once" is one, said the first time through.
+            // "Creatures you control gain flying until end of turn if a creature you control has flying. The same is true for … landwalk,
+            // protection, …" (Concerted Effort): whatever of these there is now, with its quality ("protection from artifacts").
+            case SharesKeywords { Duration: { } lasting } shared:
+            {
+                var names = Resolver.Objects(shared.From, ctx).Select(state.Object).Where(x => x is not null).SelectMany(x => Characteristics.Of(state, x).Keywords)
+                    .Where(k => shared.Keywords.Any(wanted => k == wanted || wanted == "Landwalk" && k.EndsWith("walk", StringComparison.Ordinal) || wanted == "Protection" && k.StartsWith(Keywords.ProtectionFrom, StringComparison.Ordinal)))
+                    .Distinct().Order(StringComparer.Ordinal).ToList();
+                return names.Count == 0 ? ctx : Execute(new Pump(shared.Objects, Keywords: names.Select(x => new KeywordInstance(x)).ToList(), Duration: lasting), ctx);
+            }
+
             case Repeat { ForEach: null } repeat:
                 if (repeat.Times is null or Special { Kind: "AnyNumberOfTimes" or "AsManyTimesAsChosen" })
                     game.RepeatsRemaining += 1;
@@ -3453,7 +3463,7 @@ public static class Interpreter
                 foreach (var player in Resolver.Players(extra.Player, ctx))
                     for (var i = 0; i < extraTurns; i++)
                     {
-                        game.ExtraTurns.Enqueue(player);
+                        game.ExtraTurns.Push(player);
                         // The queue of turns isn't state: the log says one was added, for whoever reads it.
                         game.Emit(new Note($"{player} will take an extra turn"));
                     }
@@ -4602,7 +4612,7 @@ public static class Interpreter
                 {
                     var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
                     for (var i = 0; i < times; i++)
-                        foreach (var id in ChooseFromSelector(candidates, game.VoteChooser(voter), ctx, objectVote.Secret ? "Vote (secretly)" : "Vote", mustControl: false).Take(1))
+                        foreach (var id in ChooseFromSelector(candidates, game.VoteChooser(voter), ctx, objectVote.Secret ? "Vote (secretly)" : "Vote", mustControl: false, mayPass: candidates is ObjectSelector { UpTo: true }).Take(1))
                             votes.Add(new VoteCast(voter, game.State.Object(id)?.Card.Name ?? id.ToString(), id));
                 }
                 game.Emit(new VotesCast(votes.ToImmutable()));
@@ -6235,7 +6245,7 @@ public static class Interpreter
     }
 
     /// <summary>Objects for a selector where a player chooses them ("sacrifice a creature"): the filter's matches narrowed to the player's own, chosen down to the count.</summary>
-    static ImmutableList<ObjectId> ChooseFromSelector(Selector selector, PlayerId player, EffectContext ctx, string prompt, bool mustControl, IReadOnlyCollection<ObjectId> taken = null, IReadOnlyList<Selector> later = null)
+    static ImmutableList<ObjectId> ChooseFromSelector(Selector selector, PlayerId player, EffectContext ctx, string prompt, bool mustControl, IReadOnlyCollection<ObjectId> taken = null, IReadOnlyList<Selector> later = null, bool mayPass = false)
     {
         // "Sacrifice a creature and a swamp", "sacrifice this creature and any number of other creatures": each part in
         // turn, none chosen twice, and each choice one that leaves the parts after it something of their own.
@@ -6278,6 +6288,9 @@ public static class Interpreter
             // "Sacrifices all lands they control except for three" with three or fewer: none.
             if (take <= 0)
                 return [];
+            // "Each player secretly votes for up to one creature": or for none.
+            if (mayPass)
+                return (ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, 0, take)).Targets ?? []).Where(candidates.Contains).Select(x => x.Object.Value).Take(take).ToImmutableList();
             var chosen = candidates.Count <= take ? candidates : ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, take, take)).Targets ?? candidates.Take(take).ToImmutableList();
             return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take).ToImmutableList();
         }
@@ -6419,6 +6432,8 @@ public static class Interpreter
         : node is Untap ? "Untap"
         : node is Tap ? "Tap"
         : node is Destroy ? "Destroy"
+        // "Deal 1 damage, gain 1 life" (what Sanctum Lurker gives planeswalkers), not "Sequence".
+        : node is Sequence { Steps: { Count: > 0 } steps } && steps.Select(Describe).ToList() is var said ? said[0] + string.Concat(said.Skip(1).Select(x => ", " + char.ToLowerInvariant(x[0]) + x[1..]))
         // "Exile the top card of your library" (Thought Lash's cumulative upkeep), not just "Exile".
         : node is Exile { Objects: ObjectSelector { Filter: { Qualifiers: [{ Quality: "Top" }], Zone: { Zone: "Library", Owner: PlayerSelector { Kind: PlayerKind.You } } }, Count: var topCount } }
             ? (topCount is null or Fixed { Value: 1 } ? "Exile the top card of your library" : topCount is Fixed { Value: var top } ? $"Exile the top {top} cards of your library" : "Exile cards from the top of your library")
@@ -6550,7 +6565,7 @@ public static class Interpreter
             && options.Select(x => Resolver.Players(((ObjectSelector)((CombatRestriction)x).By).Filter.Controller.Player, ctx)).ToList() is var each && each.All(x => x.Count == 1) && each.Select(x => x[0]).Distinct().Count() == options.Count)
             return each.Select(x => ctx.State.Player(x[0]).Name).ToImmutableList();
         // "Each opponent chooses fame or fortune. For each player who chose fame, …" (Seize the Spotlight offered "Sequence" and "Sequence"): the names.
-        if (options.Count == 2 && labels[0] == labels[1] && LineText.TryGetValue(choice, out var saying)
+        if (options.Count == 2 && (labels[0] == labels[1] || options.All(x => x is Sequence)) && LineText.TryGetValue(choice, out var saying)
             && System.Text.RegularExpressions.Regex.Match(saying, @"\bchooses? (\w+) or (\w+)\.", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } named)
             return [.. named.Groups.Values.Skip(1).Select(x => char.ToUpperInvariant(x.Value[0]) + x.Value[1..])];
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
