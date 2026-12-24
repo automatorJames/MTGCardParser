@@ -256,6 +256,38 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         Assert.True(dealt > 5 && apart > dealt * 0.8, $"{apart} of {dealt} dealt apart");
     }
 
+    // Decisions drawn by turns: at most one of a turn, any of it as likely as any other, and counted by one over the chance each was taken with, those taken stand for all.
+    [Theory]
+    [InlineData(0, 0.4), InlineData(0, 1), InlineData(0.3, 0)]
+    public void Decisions_drawn_stand_for_all(double share, double perTurn)
+    {
+        // Turn 3 has one decision, turn 4 five, turn 6 two (turn 5 none).
+        int[] turns = [3, 4, 4, 4, 4, 4, 6, 6];
+        const int games = 200_000;
+        var counted = new double[turns.Length];
+        var often = new int[turns.Length];
+        for (var game = 0; game < games; game++)
+        {
+            var took = new List<int>();
+            var draw = new DecisionDraw<int>(new Random(game), share, perTurn, (x, chance) =>
+            {
+                took.Add(x);
+                often[x]++;
+                counted[x] += 1 / chance;
+            });
+            for (var i = 0; i < turns.Length; i++)
+            {
+                var one = i;
+                draw.Meet(turns[i], () => one);
+            }
+            draw.TurnOver();
+            if (perTurn > 0)
+                Assert.Equal(took.Count, took.Select(x => turns[x]).Distinct().Count());
+        }
+        Assert.All(counted, x => Assert.InRange(x / games, 0.97, 1.03));
+        Assert.All(often.Zip(turns), x => Assert.InRange(x.First / (double)games, (perTurn > 0 ? perTurn / turns.Count(t => t == x.Second) : share) * 0.97, (perTurn > 0 ? perTurn / turns.Count(t => t == x.Second) : share) * 1.03));
+    }
+
     // Decisions written one by one: a file cut off anywhere keeps the whole ones, none is written twice, and another run's file is refused.
     [Fact]
     public void Decisions_are_written_one_by_one_and_none_twice()
