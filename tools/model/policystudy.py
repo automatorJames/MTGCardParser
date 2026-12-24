@@ -6,7 +6,8 @@ learn from it (all=1: all games, for models that saw none); with out=, the other
   off      how far its differences are from the true ones, points of win chance a plan (standard deviation; luck taken out)
 True here is how the simple bot plays on from a plan, on both sides, not how a good player would.
 after=FOLDER (made when it isn't there): the models' judgment of who wins as well, on what each plan makes of the position (`after` in ROOTS: once it is
-carried out, and as the next turn begins, on 8 deals): a choice with no rollout and no policy."""
+carried out, and as the next turn begins, on 8 deals): a choice with no rollout and no policy.
+mix=NAME+NAME (as printed): their sum, weighed by the other games."""
 import json
 import os
 import sys
@@ -21,7 +22,7 @@ def main():
     after = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("after=")), None)
     out = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("out=")), None)
 
-    lines, tables, positions, where, outcome = [], [], [], [], []
+    lines, tables, positions, where, outcome, times = [], [], [], [], [], []
     for roots, study in zip(files[::2], files[1::2]):
         with open(roots, encoding="utf-8") as f, open(study, encoding="utf-8") as g:
             for a, b in zip(f, g, strict=True):
@@ -37,6 +38,7 @@ def main():
                 if after:
                     for p, plan in enumerate(a["after"]):
                         for d, y in enumerate(plan):
+                            times += [y["ms"]] if "ms" in y else []
                             for k, when in enumerate(("first", "second")):
                                 if y[when] is not None:
                                     where.append((len(lines), k, p, d))
@@ -84,6 +86,21 @@ def main():
                 for k, when in enumerate(("carried out", "next turn")):
                     for deals in (1, 8):
                         scores[f"{name}, {when}, {deals} deal{'s' * (deals > 1)}"] = [j[k][:, :deals].mean(1) for j in judged]
+    for mix in (a.split("=", 1)[1].split("+") for a in sys.argv[1:] if a.startswith("mix=")):
+        # Each fifth of the games is judged with the weights that serve the other four best.
+        parts = [np.array([v - v.mean() for v in [np.nan_to_num(scores[m][i]) for m in mix]]) for i in range(len(lines))]
+        true, fold, told = [t[0].mean(1) - t[0].mean() for t in tables], game * 2654435761 % 2**32 % 5, []
+        mixed = [None] * len(lines)
+        for f in range(5):
+            learn = [i for i in test if fold[i] != f]
+            x, y = np.concatenate([parts[i] for i in learn], 1), np.concatenate([true[i] for i in learn])
+            told.append(np.linalg.solve(x @ x.T, x @ y))
+            for i in np.flatnonzero(fold == f):
+                mixed[i] = told[-1] @ parts[i]
+        scores[" + ".join(f"{w:.2f} {m}" for w, m in zip(np.mean(told, 0), mix))] = mixed
+    if times:
+        ms = np.array(times)
+        print(f"milliseconds a plan and deal: carried out {ms[:, 0].mean():.2f} (half under {np.median(ms[:, 0]):.2f}), to the next turn {ms[:, 1].mean():.2f} ({np.median(ms[:, 1]):.2f})")
     rng = np.random.default_rng(1)
 
     def rows(score):

@@ -6,7 +6,7 @@ The learned player (policynet.py), from any of three kinds of games at once, a b
           thinks after the next turn (exact, but it is off itself); a study's are games played to the end (true, but one playout is mostly luck).
           The first teach a guess, the second what to add to it.
   leaves  positions a rollout ends in (leaves.py cache): who wins, by the differences between the plans of a decision on the same deal
-The weights of the losses: quick=1 is qw, games pw (options) and vw (who wins), leaves nw (differences) and ew (who wins). An epoch is one pass over
+The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). An epoch is one pass over
 the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
 large a part of the games only, the test staying the same). All numbers with 95% intervals over deals."""
 import os
@@ -94,7 +94,7 @@ class Quick:
 class Games(Quick):
     def __init__(self, data, opts):
         super().__init__(data, opts, "games")
-        self.weights = [float(opts.get("vw", 0.2)), float(opts.get("pw", 1)), float(opts.get("pw", 1)), float(opts.get("pw", 1))]
+        self.weights = [float(opts.get("vw", 0.2)), float(opts.get("pw", 1)), float(opts.get("pw", 1)), float(opts.get("pe", 0.1))]
 
     def losses(self, net, rows):
         b = self.data.batch(rows)
