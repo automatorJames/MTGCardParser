@@ -77,7 +77,7 @@ public static class Prompts
         UndoManaTap undo => new ActionOption(index, "untap", undo.Source.Value, $"Untap {Name(state, undo.Source)}"),
         // A room's locked door, unlocked from the room itself (clicking the room offers it).
         UnlockDoor unlock => new ActionOption(index, "activate", unlock.Room.Value,
-            state.Object(unlock.Room) is { } room && Game.LockedDoor(room) is { } door ? $"Unlock {door.Name}" : "Unlock a door"),
+            state.Object(unlock.Room) is { } room && Game.LockedDoors(room).FirstOrDefault(x => x.Back == unlock.Back).Face is { } door ? $"Unlock {door.Name.Split(" // ")[0]}" : "Unlock a door"),
         // A face-down permanent turned up: named for its controller, who knows what it is, with what turning it costs.
         TurnFaceUp turn => new ActionOption(index, "activate", turn.Permanent.Value,
             state.Object(turn.Permanent) is { } down && Game.PrintedFaceUpMana(down) is { } cost ? $"Turn {Name(state, turn.Permanent)} face up ({cost})" : $"Turn {Name(state, turn.Permanent)} face up"),

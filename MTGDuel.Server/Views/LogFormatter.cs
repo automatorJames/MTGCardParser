@@ -76,7 +76,7 @@ public static class LogFormatter
                 if (log[k] is PriorityGiven)
                     return null;
                 if (log[k] is DoorUnlocked unlocked && unlocked.Room == room && (state.Object(room) ?? state.LastKnownOf(room)) is { } door)
-                    return unlocked.Back ? door.Card.Back?.Name : door.Card.Name.Split(" // ")[0];
+                    return unlocked.Back ? (door.FrontFace ?? door.Card).Back?.Name : (door.FrontFace ?? door.Card).Name.Split(" // ")[0];
             }
             return null;
         }
@@ -160,7 +160,7 @@ public static class LogFormatter
             Countered => ("counter", "An ability was countered", null),
             // A room's door unlocked (Ticket Booth // Tunnel of Hate): which door, by its name.
             DoorUnlocked d => ("door", $"{P(d.Player)} unlocked " + ((state.Object(d.Room) ?? state.LastKnownOf(d.Room)) is { } room
-                ? (d.Back ? room.Card.Back?.Name : room.Card.Name.Split(" // ")[0]) ?? Obj(d.Room) : Obj(d.Room)), Ids(d.Room)),
+                ? (d.Back ? (room.FrontFace ?? room.Card).Back?.Name : (room.FrontFace ?? room.Card).Name.Split(" // ")[0]) ?? Obj(d.Room) : Obj(d.Room)), Ids(d.Room)),
             // "Target artifact phases out" (Vision Charm): the permanent is treated as though it doesn't exist until it phases in.
             PhaseChanged p => ("phase", $"{Obj(p.Object)} phased {(p.Out ? "out" : "in")}", Ids(p.Object)),
             // (The card kept or put back is the payer's own, in hand: named to them alone.)

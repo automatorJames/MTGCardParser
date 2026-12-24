@@ -247,6 +247,10 @@ public sealed record Characteristics(
                 if (effect is BecomeCopy { Verb: "Becomes", Duration: null } copy && Applies(state, objects, source, obj)
                     && CopyModelOf(state, copy, source) is { } model)
                     obj = obj with { Card = Game.WithExceptions(model.Card, obj, copy.Exceptions).Copy };
+        // A room has the abilities and colors of its open doors: both halves' when fully unlocked, none with both locked.
+        if (obj.Zone == Zone.Battlefield && Game.IsRoom(obj) && Game.UnlockedDoorsOf(obj) is not 1 and var doors)
+            obj = obj with { Card = obj.Card with { Abilities = Game.PrintedAbilities(obj), Keywords = doors == 0 ? [] : obj.Card.Keywords,
+                Colors = doors == 0 ? [] : obj.Card.Colors.Union((obj.Transformed ? obj.FrontFace : obj.Card.Back)?.Colors ?? []) } };
         var card = obj.Card;
         var power = card.Power ?? 0;
         var toughness = card.Toughness ?? 0;
@@ -257,9 +261,6 @@ public sealed record Characteristics(
         var restrictions = ImmutableHashSet.CreateBuilder<string>();
         var rules = ImmutableList.CreateBuilder<CombatRule>();
         var abilities = card.Abilities.ToBuilder();
-        // A room with both doors unlocked has both halves' abilities.
-        if (Game.FullyUnlocked(obj) && (obj.Transformed ? obj.FrontFace : card.Back) is { } otherDoor)
-            abilities.AddRange(otherDoor.Abilities);
         var types = card.Types;
         var subtypes = card.Subtypes;
         var supertypes = card.Supertypes;
@@ -896,7 +897,7 @@ public sealed record Characteristics(
             if (having.Latest)
             {
                 // "The last creature card exiled with it": the links are kept in the order the cards were exiled.
-                var latest = state.ExileLinkList.LastOrDefault(x => x.Source == source.Id && from.Contains(x.Card) && state.Object(x.Card)?.ZoneChangeCount == x.CardZoneChanges);
+                var latest = ExileLinks.Of(state, source.Id).LastOrDefault(x => from.Contains(x.Card) && state.Object(x.Card)?.ZoneChangeCount == x.CardZoneChanges);
                 chosen = latest is null ? from[^1] : latest.Card;
             }
             return state.Object(chosen) is { } model ? Of(state, model) : null;
@@ -963,7 +964,7 @@ public sealed record Characteristics(
         {
             if (source.FaceDown)
                 continue;
-            foreach (var ability in source.Card.Abilities.OfType<StaticAbility>())
+            foreach (var ability in Game.PrintedAbilities(source).OfType<StaticAbility>())
                 if (ability.While is null)
                     foreach (var effect in Continuous(ability.Effect))
                         if (effect is BecomesAspect { Duration: null } or Pump { Duration: null, Remove: false, PerEach: null, Keywords.Count: > 0 } or LoseAllAbilities && ObjectsOf(effect) is { } objects)
@@ -1103,7 +1104,7 @@ public sealed record Characteristics(
             if (source.FaceDown)
                 continue;
             // Printed and temporarily granted statics, and a Ring-bearer's from the Ring; statics granted by other statics would recurse, so only those.
-            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
+            var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
                 .Concat(Game.RingLevel(state, source) is > 0 and var ringLevel ? Game.RingAbilities(ringLevel) : []).ToList();
             for (var i = 0; i < abilities.Count; i++)
             {
@@ -1478,7 +1479,7 @@ public sealed record Characteristics(
         {
             if (source.FaceDown)
                 continue;
-            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
+            var abilities = Game.PrintedAbilities(source).Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
             foreach (var ability in abilities.OfType<StaticAbility>())
             {
                 if (ability.While is { } condition)

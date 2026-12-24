@@ -110,7 +110,7 @@ public sealed partial class Game
             if (holder.FaceDown || State.Temporary.Any(x => x.Target == holder.Id && x.LosesAbilities))
                 continue;
             // The replacement as a line of its own, or as a static under a condition ("as long as you have one or fewer cards in hand, if you would draw …").
-            foreach (var (effect, condition) in holder.Card.Abilities.Where(x => Levels.HasAtLevel(x, State, holder)).Select(a => a switch { ReplacementAbility replaces => (replaces.Effect, (Condition)null), StaticAbility { Effect: Replacement } statics => (statics.Effect, statics.While), _ => (null, null) }))
+            foreach (var (effect, condition) in PrintedAbilities(holder).Where(x => Levels.HasAtLevel(x, State, holder)).Select(a => a switch { ReplacementAbility replaces => (replaces.Effect, (Condition)null), StaticAbility { Effect: Replacement } statics => (statics.Effect, statics.While), _ => (null, null) }))
             {
                 if (effect is not Replacement { Would: WouldHappen { What: MTGRulesIR.Model.Draw } would } replacement)
                     continue;

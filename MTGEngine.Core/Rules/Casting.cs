@@ -596,7 +596,8 @@ public sealed partial class Game
         // Targets are chosen after the optional costs are decided (601.2b–c): "for each time this spell was kicked" counts them.
         CastingOptions = options.ToImmutable();
         ImmutableList<TargetRef> targets;
-        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true, cancelable: _takingAction); }
+        var affordable = waivable is null && !options.Contains("FaceDown") ? AffordableTargets(obj, player, slots, mana, x, free) : null;
+        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, allowed: affordable is null ? null : affordable.Contains, flagbearers: true, cancelable: _takingAction); }
         finally { CastingOptions = null; }
         if (targets is null)
             return;
@@ -779,12 +780,18 @@ public sealed partial class Game
         // "Costs {2} less for each creature sacrificed this way": as many as it takes, none of them making mana for it too.
         if (_exiledForCost is null && ReducesPerExiled(obj.Card) && AdditionalCostsOf(obj.Card).Select(KeywordAbilities.CostOf).Any(SacrificesAnyNumber))
             return FewestForCost(obj, player, mana, ExilableForCost(obj, player), true) >= 0;
+        return AffordsMana(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)))
+            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
+    }
+
+    /// <summary>Whether a spell's mana can be paid, with what changes its cost, for some targets it could have.</summary>
+    bool AffordsMana(GameObject obj, PlayerId player, ManaCost mana)
+    {
         bool Affords(Dictionary<IrNode, ImmutableList<TargetRef>> targets) =>
-            ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), targets)), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
+            ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana, targets)), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
         // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if
         // the targets it could be cast with would bring it within reach (the cost is judged again with those chosen).
-        return (Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player) is { } kindest && Affords(kindest))
-            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
+        return Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player) is { } kindest && Affords(kindest);
     }
 
     /// <summary>Whether the life a spell's costs ask for with these targets ("3 life more to cast for each target") is more than its caster can pay.</summary>
@@ -824,6 +831,34 @@ public sealed partial class Game
             targets[slot.Selector] = candidates;
         }
         return targets;
+    }
+
+    /// <summary>
+    /// The targets a spell with a single one can be paid for, where they differ in what it costs: "this spell costs {3} less to cast if it
+    /// targets a tapped creature" (Seized from Slumber), "spells your opponents cast that target this creature cost {2} more". One it
+    /// can't be paid for would undo the cast. Null where any will do, or none would.
+    /// </summary>
+    HashSet<TargetRef> AffordableTargets(GameObject obj, PlayerId player, List<TargetSlot> slots, ManaCost mana, int x, bool free)
+    {
+        if (slots is not [{ Count: 1, UpTo: false } slot])
+            return null;
+        var candidates = TargetSlots.Candidates(slot, this, player, obj.Id, x);
+        if (candidates.Count < 2)
+            return null;
+        // (Most spells cost the same whatever they target: one payment tried for each cost there is.)
+        var payable = new Dictionary<string, bool>();
+        var able = candidates.Where(target =>
+        {
+            var at = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance) { [slot.Selector] = [target] };
+            var cost = CostToCast(obj, player, mana, at, manaCostUnpaid: free);
+            var life = StandingAdditionalLife(obj, player, at);
+            var key = $"{cost} {life}";
+            if (!payable.TryGetValue(key, out var can))
+                payable[key] = can = (life == 0 || !CantPayLifeAsCost(player) && State.Player(player).Life >= life)
+                    && ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, cost), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
+            return can;
+        }).ToHashSet();
+        return able.Count == 0 || able.Count == candidates.Count ? null : able;
     }
 
     /// <summary>A mana cost paid with mana of any type: the same amount, all generic.</summary>
@@ -922,7 +957,7 @@ public sealed partial class Game
         if (alternative.If is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
             return false;
         var mana = new[] { alternative.Cost, alternative.Additional }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative))
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative))
             && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
@@ -997,7 +1032,7 @@ public sealed partial class Game
         // "Emerge from artifact": an artifact, in place of a creature.
         var from = obj.Card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => x.Keyword == "Emerge")?.Parameter ?? "Creature";
         return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).Types.Contains(from)
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj)))
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.ManaValue).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj)))
             .ToImmutableList();
     }
 
@@ -1106,7 +1141,7 @@ public sealed partial class Game
             foreach (var cost in Characteristics.AbilitiesOf(State, holder).OfType<AdditionalCost>().Where(PaysAnyAmountForCounters))
             {
                 if (cost.Spells is not ObjectSelector { Filter: { } filter } || !Resolver.PoolMatches(filter with { Kinds = [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Zone = null }, obj, EffectContext.Snapshot(State, player, holder.Id))
-                    || !holder.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PutCounters { Counters.Count: Special { Kind: "ThatMany" } } or CounterSpec { Count: Special { Kind: "ThatMany" } }))
+                    || !PrintedAbilities(holder).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PutCounters { Counters.Count: Special { Kind: "ThatMany" } } or CounterSpec { Count: Special { Kind: "ThatMany" } }))
                     continue;
                 var most = ManaPayment.MaxX(State, player, CostToCast(obj, player, mana with { X = 1 }, null));
                 if (most <= 0)
@@ -1309,7 +1344,41 @@ public sealed partial class Game
     }
 
     /// <summary>The mana a card's required additional costs add ("waterbend {5}" among them), an X in it counted as none.</summary>
-    static ManaCost RequiredAdditionalMana(CardDefinition card) => AdditionalManaOf(card).WithX(0);
+    /// <remarks>
+    /// Of "sacrifice a creature or enchantment or pay {2}" (Betrayer's Bargain, Lightning Axe), the {2} where nothing else can be paid:
+    /// it is due with the spell's own mana, so the two together must be payable for the spell to be cast.
+    /// </remarks>
+    ManaCost RequiredAdditionalMana(GameObject obj, PlayerId player) =>
+        AdditionalCostsOf(obj.Card).Select(ChoicesOf).Where(x => x is not null)
+            .Select(options => options.Where(x => BesidesManaPayable(x, player, obj.Id)).Select(ManaIn).MinBy(x => x.ManaValue) ?? ManaCost.Free)
+            .Aggregate(AdditionalManaOf(obj.Card), (sum, least) => sum.Plus(least)).WithX(0);
+
+    /// <summary>The costs a cost lets its payer choose among; null where it is no choice.</summary>
+    static IReadOnlyList<Cost> ChoicesOf(Cost cost) =>
+        KeywordAbilities.CostOf(cost) switch
+        {
+            CostChoice choice => choice.Options,
+            ActionCost { Action: ChoiceOf choice } => choice.Options.Select(x => (Cost)new ActionCost(x)).ToList(),
+            _ => null,
+        };
+
+    /// <summary>A cost to choose, in words: "Pay {2}", "Pay 3 life".</summary>
+    static string InWords(Cost cost) =>
+        CostText(cost) is var text && text.StartsWith('{') ? "Pay " + text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    /// <summary>The mana in a cost: all of it, or its parts' beside actions; none in an action.</summary>
+    static ManaCost ManaIn(Cost cost) =>
+        KeywordAbilities.CostOf(cost) switch
+        {
+            PayMana mana => ManaCost.Parse(string.Concat(mana.Symbols)),
+            CompoundCost compound => compound.Parts.Select(ManaIn).Aggregate(ManaCost.Free, (sum, part) => sum.Plus(part)),
+            ActionCost { Action: PayCost { Cost: var wrapped, Times: null } } => ManaIn(wrapped),
+            _ => ManaCost.Free,
+        };
+
+    /// <summary>Whether <paramref name="added"/>'s mana can be paid on top of <paramref name="mana"/>, what the spell being cast costs so far, for some targets it could have.</summary>
+    bool AffordsOnTop(Cost added, ManaCost mana, PlayerId player, ObjectId spell) =>
+        ManaIn(added) is var more && (more.IsFree || State.Object(spell) is not { } obj || AffordsMana(obj, player, mana.Plus(more)));
 
     static ManaCost AdditionalManaOf(CardDefinition card) =>
         AdditionalCostsOf(card).Select(KeywordAbilities.CostOf).OfType<PayMana>().Aggregate(ManaCost.Free, (sum, mana) => sum.Plus(ManaCost.Parse(string.Concat(mana.Symbols))));
@@ -1852,7 +1921,7 @@ public sealed partial class Game
             case ActionCost { Action: Optional optional }:
             {
                 var inner = optional.Effect is PayCost pay ? pay.Cost : new ActionCost(optional.Effect);
-                if (!AdditionalPayable(inner, player, spell, x) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Said(optional, optional.Effect)}?")).Yes)
+                if (!AdditionalPayable(inner, player, spell, x) || !AffordsOnTop(inner, mana, player, spell) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Said(optional, optional.Effect)}?")).Yes)
                     return true;
                 options.Add("AdditionalCost");
                 // "If you revealed a dragon card as you cast this spell": the optional reveal that was.
@@ -1900,11 +1969,13 @@ public sealed partial class Game
 
     bool PlanChoice(IReadOnlyList<Cost> choices, PlayerId player, ObjectId spell, int x, ref ManaCost mana, List<Effect> actions, ImmutableHashSet<string>.Builder options)
     {
-        var payable = choices.Where(c => AdditionalPayable(c, player, spell, x)).ToList();
+        // (A choice of mana is one only where it can be paid with what the spell costs already.)
+        var due = mana;
+        var payable = choices.Where(c => AdditionalPayable(c, player, spell, x) && AffordsOnTop(c, due, player, spell)).ToList();
         if (payable.Count == 0)
             return false;
         // An action as a cost is named by its action ("Discard a card", "Sacrifice a permanent"), not its kind.
-        var pick = payable.Count == 1 ? 0 : Decide(new ChooseOne(player, "Choose an additional cost", payable.Select(c => Interpreter.Describe(c is ActionCost { Action: { } act } ? act : c)).ToImmutableList())).Index;
+        var pick = payable.Count == 1 ? 0 : Decide(new ChooseOne(player, "Choose an additional cost", payable.Select(c => KeywordAbilities.CostOf(c) is MTGRulesIR.Model.PayMana or PayLife or CompoundCost or ActionCost { Action: PayCost } ? InWords(c) : Interpreter.Describe(c is ActionCost { Action: { } act } ? act : c)).ToImmutableList())).Index;
         return PlanAdditional(payable[Math.Clamp(pick, 0, payable.Count - 1)], player, spell, x, ref mana, actions, options);
     }
 
@@ -1912,12 +1983,12 @@ public sealed partial class Game
     /// <summary>
     /// Whether a keyword's cost for casting <paramref name="obj"/> from where it is can be paid: a mana cost as the spell
     /// would cost with what changes it ("spells you cast from your graveyard cost {1} less"), with the mana that may be
-    /// spent on it.
+    /// spent on it; so is one of no mana, or of mana beside something else, that others make cost more ("flashback—sacrifice a
+    /// creature" under Sphere of Resistance: {1} and the creature).
     /// </summary>
     bool KeywordCastPayable(Cost cost, GameObject obj, PlayerId player) =>
-        KeywordAbilities.CostOf(cost) is PayMana symbols
-            ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
-            : AdditionalPayable(cost, player, obj.Id, 0);
+        BesidesManaPayable(cost, player, obj.Id)
+        && ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaIn(KeywordAbilities.CostOf(cost)).Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj));
 
     /// <summary>
     /// The parts of a keyword's cost other than mana ("escape—{3}{g}, exile four other cards"): the mana is judged with what the spell

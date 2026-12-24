@@ -549,6 +549,14 @@ public sealed partial class Game
     {
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
+        // Nothing to choose isn't asked: a discard from an empty hand, none of two cards, an X that can only be 1.
+        switch (decision)
+        {
+            case ChooseTargets nothing when nothing.Candidates.Count == 0 || nothing.Max <= 0:
+                return DecisionResponse.Of(Array.Empty<TargetRef>());
+            case ChooseNumber only when only.Max <= only.Min:
+                return new DecisionResponse(Number: only.Min);
+        }
         // "You control target player during that player's next turn": whoever controls the player decides for them.
         var decider = State.DecidingFor(decision.Player);
         // Asked to choose among particular cards in a library or another player's hand (a search, a scry or surveil,
@@ -1667,7 +1675,7 @@ public sealed partial class Game
                 // "Activate only during your upkeep", "only if you attacked this turn", "only once each turn", "max speed —".
                 if (!limits.All(t => TimingAllows(t, obj, player)))
                     continue;
-                if (limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once)) && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
+                if (limits.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn)) && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0 || UsedOnlyOnce(obj, index, limits))
                     continue;
                 if (Withheld(zoned.Ability.Effect, obj, player))
                     continue;
@@ -1784,7 +1792,7 @@ public sealed partial class Game
                 if (limits.Any(t => t.Kind == OnlyWhileOnStack) != (obj.Zone == Zone.Stack))
                     continue;
                 var sorceryOnly = limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed));
-                var onceEachTurn = limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once));
+                var onceEachTurn = limits.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn));
                 // "Activate no more than twice each turn."
                 var timesEachTurn = limits.FirstOrDefault(t => t.Kind == "TimesEachTurn")?.Times is not { } upTo ? null
                     : upTo is Fixed { Value: var cap } ? cap : Quantities.Evaluate(upTo, new EffectContext(this, obj.Controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -1814,7 +1822,7 @@ public sealed partial class Game
                             continue;
                         if (!isBoast && onceEachTurn && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
                             continue;
-                        if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most)
+                        if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most || UsedOnlyOnce(obj, index, limits))
                             continue;
                         // An exhaust or power-up ability: only once (or more under "can be activated an additional time"), for as long as the permanent stays.
                         if (limits.Any(t => t.Kind is "Exhaust" or "PowerUp"))
@@ -2054,7 +2062,9 @@ public sealed partial class Game
             // "Choose up to one —" (Dreamshackle Geist): none at all is a choice too, offered last.
             var none = min == 0 && i == 0;
             // "Choose one at random —" (Summon: Magus Sisters): no one chooses.
+            // (One mode only that can be chosen, and one to choose: nothing to ask.)
             var pick = count == "OneAtRandom" ? Rng.Next(remaining.Count)
+                : remaining.Count == 1 && !none ? 0
                 : Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])
             { Modes = [.. remaining.Select(m => modal.Modes[m].Effect)], ModeSource = source }).Index;
             if (none && pick == remaining.Count)
@@ -3165,7 +3175,7 @@ public sealed partial class Game
                 TurnUp(turn.Permanent, pay: true);
                 return;
             case UnlockDoor unlock:
-                Unlock(unlock.Room, player);
+                Unlock(unlock.Room, unlock.Back, player);
                 return;
             case EndEffect end:
                 EndEffectByPaying(end.Permanent, player);
@@ -3515,6 +3525,8 @@ public sealed partial class Game
 
         // A mana ability doesn't use the stack ("add {g} for each elf" is one too, and "add one mana of any color. if there are
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
+        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits { Timings: var onlyOnce } && onlyOnce.Any(t => t.Kind == nameof(TimingKind.Once)))
+            Emit(new ChoiceRecorded(source, ActivatedOnceKey(index), "1"));
         if (IsManaEffect(effect) && targets.Count == 0)
         {
             var hasTap = Flatten(ability.Costs).Any(c => c is TapSelf);
@@ -3950,8 +3962,10 @@ public sealed partial class Game
         // "Double the amount of each type of unspent mana you have": the mana in the pool before tapping is kept if the mana tapped pays.
         var kept = ManaPayment.PaysFromSources(purpose) || ManaPayment.CantSpendMana(purpose) ? ManaPayment.Usable(State, player, purpose) : null;
 
+        var at = -1;
         foreach (var (source, color) in plan)
         {
+            at++;
             // A filter (Skycloud Expanse): its cost from the mana the sources before it made, the kind spent being one
             // that leaves the cost payable.
             if (source.Filter)
@@ -3969,7 +3983,16 @@ public sealed partial class Game
                 }
                 if (have.Pay(source.Input) is { } plainly)
                     ways.Add(plainly);
-                if (ways.OrderBy(w => Plus(w, outputs).Pay(cost) is null ? 1 : 0).FirstOrDefault() is not { } left)
+                // With more to come: what the sources after it make, and what the filters among them take, counted in (two Heap Gates for
+                // {2}{U}{U}{U} from one blue: the first spent the blue).
+                var (coming, taking) = (outputs, cost);
+                foreach (var (later, made) in plan.Skip(at + 1).Where(p => !p.Source.Delve))
+                {
+                    coming = later.Own(made).Aggregate(coming, (p, m) => m is { } c ? p.Add(c) : p.AddColorless());
+                    if (later.Filter)
+                        taking = taking.Plus(later.Input);
+                }
+                if (ways.OrderBy(w => Plus(w, coming).Pay(taking) is null ? 1 : 0).FirstOrDefault() is not { } left)
                     return false;
                 Emit(new ManaPaid(player, left));
                 if (source.Untapped)
@@ -4997,6 +5020,7 @@ public sealed partial class Game
         HashSet<PendingTrigger> fromEntering = new(ReferenceEqualityComparer.Instance);
         // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger": the attackers' own triggers.
         HashSet<PendingTrigger> fromAttacking = new(ReferenceEqualityComparer.Instance);
+        Dictionary<PendingTrigger, DamageDealt> ofDamage = new(ReferenceEqualityComparer.Instance);
         // 603.10a: permanents that left the battlefield earlier in the same event (one resolution, or one check of the state-based
         // actions), as each was just before it left.
         List<(GameObject Object, GameState Before)> leftTogether = [];
@@ -5064,6 +5088,9 @@ public sealed partial class Game
             var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
+            if (evt is DamageDealt damage)
+                foreach (var t in fromEvent)
+                    ofDamage[t] = damage;
             if (evt is ZoneMoved { To: Zone.Battlefield })
             {
                 foreach (var t in fromEvent) fromEntering.Add(t);
@@ -5127,22 +5154,9 @@ public sealed partial class Game
                 triggered[i] = triggered[i] with { Amount = 1, Group = about is { } one ? [one] : [] };
             }
         }
-        // "Whenever this creature deals combat damage": combat damage a creature deals to several creatures and players at
-        // once is one event, so it triggers once, for all of it.
-        var dealt = new Dictionary<(ObjectId, TriggeredAbility, ObjectId?, int?), int>();
-        for (var i = 0; i < triggered.Count; i++)
-        {
-            if (triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage" or "DealsDamageToOneOrMore"] } || triggered[i] is { Bound: null, Delayed: null })
-                continue;
-            var key = (triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound, triggered[i].Delayed?.Id);
-            if (dealt.TryGetValue(key, out var first))
-            {
-                triggered[first] = triggered[first] with { Amount = (triggered[first].Amount ?? 0) + (triggered[i].Amount ?? 0) };
-                triggered.RemoveAt(i--);
-            }
-            else
-                dealt[key] = i;
-        }
+        // "Whenever this creature deals combat damage", "whenever this creature is dealt damage": damage dealt at one time is one event.
+        if (ofDamage.Count > 1)
+            PutDamageTogether(triggered, ofDamage);
         // "Whenever a land's ability causes you to add one or more mana of the chosen color": the mana one ability makes
         // ("add {r}{r}", each mana of "two mana in any combination of colors") triggers it once.
         HashSet<(ObjectId, TriggeredAbility, ObjectId?)> adding = [];
@@ -5449,6 +5463,13 @@ public sealed partial class Game
 
     /// <summary>The choice key noting that a permanent's ability at an index, one that "triggers only once", has triggered.</summary>
     internal static string TriggeredOnceKey(int index) => $"TriggeredOnce:{index}";
+
+    /// <summary>The choice key noting that a permanent's ability at an index, one to "activate only once", has been activated.</summary>
+    static string ActivatedOnceKey(int index) => $"ActivatedOnce:{index}";
+
+    /// <summary>"Activate only once" (Possessed Goat): once for as long as the object is that object, not once each turn (a new object after a zone change starts afresh, 400.7).</summary>
+    static bool UsedOnlyOnce(GameObject obj, int index, IReadOnlyList<Timing> limits) =>
+        limits.Any(t => t.Kind == nameof(TimingKind.Once)) && obj.Chosen(ActivatedOnceKey(index)) is not null;
 
     public void MoveToZone(ObjectId id, Zone zone, PlayerId? controller = null, bool tapped = false, int position = -1, ObjectId? attachTo = null, PlayerId? attachToPlayer = null)
     {
@@ -5946,12 +5967,12 @@ public sealed partial class Game
                 }
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
         {
-            foreach (var replacement in other.Card.Abilities.OfType<ReplacementAbility>()
+            foreach (var replacement in PrintedAbilities(other).OfType<ReplacementAbility>()
                 .Concat(State.Temporary.Where(x => x.Target == other.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).OfType<ReplacementAbility>()))
                 Consider(replacement, other);
             // "Each other creature you control enters with an additional +1/+1 counter on it": a standing rule on another permanent.
             // (Or one it was given until end of turn: "until end of turn, … that creature enters with a finality counter on it".)
-            foreach (var standing in other.Card.Abilities.OfType<StaticAbility>()
+            foreach (var standing in PrintedAbilities(other).OfType<StaticAbility>()
                 .Concat(State.Temporary.Where(x => x.Target == other.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).OfType<StaticAbility>())
                 .Where(x => x.Effect is EntersBattlefield { Objects: ObjectSelector or Union }))
                 if (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, other.Controller, other.Id)) == true)

@@ -67,6 +67,48 @@ public sealed partial class Game
         };
     }
 
+    /// <summary>
+    /// Whether <paramref name="payer"/> could pay every tax on one creature attacking (or blocking <paramref name="blocked"/>) by itself.
+    /// Where not, it isn't offered: named, it would stay home (Elephant Grass's {2} with no land untapped).
+    /// </summary>
+    bool TaxPayable(ObjectId id, PlayerId payer, TargetRef? at, ObjectId? blocked = null)
+    {
+        if (State.Object(id) is not { } creature)
+            return false;
+        IEnumerable<(UnlessPaid Tax, GameObject Source)> due = blocked is not { } attacked
+            ? CombatTaxes("Attack").Where(x => Taxed(x.Restriction, x.Source, creature, attacking: true, at)).Select(x => (x.Tax, x.Source))
+            : CombatTaxes("Block").Where(x => Taxed(x.Restriction, x.Source, creature, attacking: false)
+                    && (x.Restriction.By is not ObjectSelector by || State.Object(attacked) is { } attacker && Filters.Matches(State, by.Filter, attacker, x.Source.Controller, x.Source.Id, ctx: Context(x.Source.Controller, x.Source.Id))))
+                .Concat(CombatTaxes("BeBlocked").Where(x => State.Object(attacked) is { } attacker && Taxed(x.Restriction, x.Source, attacker, attacking: false))).Select(x => (x.Tax, x.Source));
+        var (outerAttackers, outerBlockers) = (Filters.DeclaringAttackers, Filters.DeclaringBlockers);
+        if (blocked is null)
+            Filters.DeclaringAttackers = [id];
+        else
+            Filters.DeclaringBlockers = [id];
+        try
+        {
+            var (mana, life) = (ManaCost.Free, 0);
+            foreach (var (tax, source) in due)
+            {
+                var times = tax.Payment.PerEach is not { } each || PerCreatureTax(each) ? 1 : Math.Max(0, Quantities.Evaluate(each, Context(payer, source.Id)) ?? 1);
+                switch (KeywordAbilities.CostOf(tax.Payment.Cost))
+                {
+                    case PayMana symbols:
+                        for (var i = 0; i < times; i++)
+                            mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)));
+                        break;
+                    case PayLife { Amount: var amount }:
+                        life += times * (Quantities.Evaluate(amount, Context(payer, source.Id)) ?? 0);
+                        break;
+                    case ActionCost { Action: var action } when times > 0 && !ActionPayable(action, payer, source.Id, 0):
+                        return false;
+                }
+            }
+            return (life <= 0 || State.Player(payer).Life >= life && !CantPayLife(payer)) && (mana.ManaValue == 0 || ManaPayment.CanPay(State, payer, mana));
+        }
+        finally { (Filters.DeclaringAttackers, Filters.DeclaringBlockers) = (outerAttackers, outerBlockers); }
+    }
+
     /// <summary>The attackers that stay declared once the active player has paid, or not, each attack tax on them.</summary>
     ImmutableList<ObjectId> AfterAttackTaxes(ImmutableList<ObjectId> attackers, PlayerId active, IReadOnlyDictionary<ObjectId, TargetRef> targets)
     {

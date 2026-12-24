@@ -93,7 +93,7 @@ public static class Keywords
             "PermanentsThatWereCastThisTurn" => source.Zone == Zone.Battlefield && state.ThisTurnEventList.OfType<ZoneMoved>().LastOrDefault(x => x.Object == source.Id) is { From: Zone.Stack, To: Zone.Battlefield },
             "InstantSpells" => theirs.Types.Contains("Instant"),
             // "Protection from each of the exiled card's card types" (imprint): the card types of what was exiled with the holder.
-            "TheCardTypesOfTheExiledCard" => holder is not null && state.ExileLinkList.Where(x => x.Source == holder.Id).Select(x => state.Object(x.Card))
+            "TheCardTypesOfTheExiledCard" => holder is not null && ExileLinks.Of(state, holder.Id).Select(x => state.Object(x.Card))
                 .Where(x => x is { Zone: Zone.Exile }).SelectMany(x => x.Card.Types).Any(theirs.Types.Contains),
             "SorcerySpells" => theirs.Types.Contains("Sorcery"),
             _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.Subtypes.Contains(quality[OfType.Length..]),

@@ -776,8 +776,8 @@ public static class Quantities
             {
                 if (ctx.Source is not { } exiler || ctx.TriggerSubject is not { IsObject: true } spellRef || ctx.State.Object(spellRef.Object.Value) is not { } castSpell)
                     return 0;
-                var exiledTypes = ctx.State.ExileLinkList
-                    .Where(l => l.Source == exiler && ctx.State.Object(l.Card) is { Zone: Zone.Exile })
+                var exiledTypes = ExileLinks.Of(ctx.State, exiler, ctx)
+                    .Where(l => ctx.State.Object(l.Card) is { Zone: Zone.Exile })
                     .SelectMany(l => ctx.State.Object(l.Card)!.Card.Types)
                     .ToHashSet();
                 return castSpell.Card.Types.Count(exiledTypes.Contains);
@@ -955,7 +955,7 @@ public static class Quantities
                 // active statics (which compute characteristics) would come back here.
                 if (devotion.Of is null && colors.Count > 0)
                     foreach (var altar in ctx.State.Battlefield.Where(x => !x.FaceDown))
-                        foreach (var more in altar.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<DevotionIncrease>())
+                        foreach (var more in Game.PrintedAbilities(altar).OfType<StaticAbility>().Select(x => x.Effect).OfType<DevotionIncrease>())
                             if (Resolver.Players(ctx.State, more.Player ?? new PlayerSelector(PlayerKind.You), altar.Controller, altar.Id).Contains(ctx.Controller))
                                 devotionTotal += Evaluate(more.Amount, ctx) ?? 0;
                 return devotionTotal;
@@ -1474,8 +1474,9 @@ public static class Conditions
                 if (counters.Counters.Kind == Interpreter.OfTheChosenKind)
                     counters = counters with { Counters = counters.Counters with { Kind = Interpreter.CounterKindOf(counters.Counters.Kind, ctx) } };
                 var holders = Resolver.Targets(counters.Holder, ctx);
-                // "When this creature dies, if it had …" of a token, which has ceased to exist: as it last was.
-                if (holders.Count == 0 && counters is { Tense: "Had", Holder: Self } && ctx.Source is { } ceased && state.LastKnownOf(ceased) is not null)
+                // "When this creature dies, if it had …" of a token, which has ceased to exist: as it last was. So is one that left
+                // with its ability on the stack (Parallax Wave's fading: it had counters or it hadn't, and there is nothing to do it to).
+                if (holders.Count == 0 && counters is { Holder: Self } && ctx.Source is { } ceased && state.LastKnownOf(ceased) is not null)
                     holders = [TargetRef.Of(ceased)];
                 if (holders.Count == 0)
                     return null;

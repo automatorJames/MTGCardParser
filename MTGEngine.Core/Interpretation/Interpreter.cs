@@ -4531,14 +4531,10 @@ public static class Interpreter
             }
 
             // "Unlock a locked door of up to one target Room you control", "lock or unlock a door of target Room you control":
-            // one Room, a locked door of it opening; with both open and "lock or" said, one is locked again.
+            // one Room, a locked door of it opening; where "lock or" is said an open one may be locked again.
             case UnlockDoors doors:
             {
-                var rooms = Resolver.Objects(doors.Rooms, ctx).Select(game.State.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
-                if (rooms.FirstOrDefault(x => Game.LockedDoor(x) is not null) is { } locked)
-                    game.UnlockFree(locked.Id, ctx.Controller);
-                else if (doors.OrLock && rooms.FirstOrDefault(Game.FullyUnlocked) is { } open)
-                    game.LockDoor(open.Id);
+                game.UnlockFree(Resolver.Objects(doors.Rooms, ctx).Select(game.State.Object).ToList(), doors.OrLock, ctx.Controller, ctx.Source);
                 return ctx;
             }
 
@@ -4901,7 +4897,7 @@ public static class Interpreter
 
             case ReturnExiledWithNotedCounters when ctx.Source is { } coffin:
             {
-                var exiled = state.ExileLinkList.Where(x => x.Source == coffin).Select(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges ? card : null)
+                var exiled = ExileLinks.Of(state, coffin, ctx).Select(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges ? card : null)
                     .Where(x => x is not null).DistinctBy(x => x.Id).ToList();
                 // What it noted, as it last was on the battlefield where it has left ("when this artifact leaves the battlefield").
                 var holder = state.Object(coffin) is { Zone: Zone.Battlefield } here ? here : state.LastKnownOf(coffin) ?? state.Object(coffin);
@@ -6522,6 +6518,11 @@ public static class Interpreter
             })
             .Where(e => e is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(e).Any(n => ReferenceEquals(n, choice)))
             .Select(Printed).FirstOrDefault(x => x is not null);
+        // Of a triggered ability that is one sentence, what follows its trigger ("When this creature enters, return an enchantment card
+        // from your graveyard to your hand or unlock a locked door of a Room you control", Ghostly Dancers).
+        if (line is null && LineText.TryGetValue(choice, out var said)
+            && System.Text.RegularExpressions.Regex.Match(said, @"^(?:[^,.]*— )?(?:when|whenever|at) [^,.]*, (?<does>[^.]*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } triggered)
+            line = triggered.Groups["does"].Value;
         if (line is null)
             return labels;
         // The sentence of the choice: what follows its "you may" ("If that permanent or card has a time counter on it, you may
@@ -6844,7 +6845,8 @@ public static class Interpreter
         var state = ctx.State;
         var owners = from.From.Owner is null ? [player] : Resolver.Players(from.From.Owner, ctx);
         return owners.SelectMany(owner => state.InZone(zone, owner))
-            .Where(card => from.Plays.Any(play => play.What is ObjectSelector { Filter: var wanted }
+            // ("You may cast spells from your graveyard this turn", Forgotten Cellar: a land there is no spell to cast.)
+            .Where(card => from.Plays.Any(play => play.What is ObjectSelector { Filter: var wanted } && !(play.Verb == "Cast" && card.Card.IsLand)
                 && Filters.Matches(state, (wanted ?? new ObjectFilter()) with { Zone = null }, card with { Zone = play.Verb == "Play" ? Zone.Battlefield : Zone.Stack, Controller = player }, ctx.Controller, ctx.Source, ctx: ctx)))
             .Select(x => x.Id).ToImmutableList();
     }
@@ -7257,7 +7259,8 @@ public static class Interpreter
                     : kind == "Player" ? state.PlayersInGame : state.OpponentsOf(chooser)).ToImmutableList();
                 if (opponents.Count == 0)
                     return ctx;
-                var picked = opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
+                // (The one opponent of a game of two isn't asked about.)
+                var picked = opponents.Count == 1 ? opponents[0] : opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, "Player", picked.Value.ToString()));
                 return ctx with { Last = [TargetRef.Of(picked)] };

@@ -662,14 +662,14 @@ public sealed partial class Game
                     continue;
                 // The cards this permanent exiled, still in exile, face down too ("exile the top card of that player's library face
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
-                foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
+                foreach (var link in ExileLinks.Of(State, source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
                         && (!theirOwn || (link.By ?? card.Owner) == player) && (!others || card.Owner != player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
             {
-                foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
+                foreach (var link in ExileLinks.Of(State, source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && !card.Card.IsLand)
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, playExiled.Free, AnyMana: anyMana), card);
             }
