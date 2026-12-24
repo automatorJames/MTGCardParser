@@ -1391,10 +1391,28 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         {
             var (plan, deal) = jobs[job];
             var clock = Stopwatch.StartNew();
-            // Apart from the search's own deals: it isn't to be judged on what it has seen.
-            var seen = new GameState[horizon > 0 ? Math.Max(3, horizon + 1) : StudyDepth];
-            var carried = new CarriedOut(plans[plan].Attackers is { Count: > 0 } || plans[plan].Blocks is not null);
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried), players);
+            var playout = PlayOn(game, me, plans[plan], decision, deal, horizon, whole, players);
+            played[plan][deal] = playout.Leaf is null || !elsewhere ? playout
+                : playout with { Elsewhere = CarriedElsewhere(game, me, plans[plan], Seed(-1 - decision, times[plan] + deal)), Seconds = clock.Elapsed.TotalSeconds };
+        });
+        return played;
+    }
+
+    /// <summary>
+    /// One playout of <see cref="Study"/>, on the calling thread: a plan played on on one of a decision's deals, which are the same for every plan of it. The game may be a copy
+    /// kept from when the decision was made (<see cref="Game.Copy"/>), as nothing here changes it or this agent: many may be played at once.
+    /// </summary>
+    /// <param name="most">A playout that has taken longer is given up, as one that failed is: its <see cref="StudiedPlayout.Leaf"/> is null.</param>
+    public StudiedPlayout PlayOn(Game game, PlayerId me, Plan plan, int decision, int deal, int horizon, bool whole, Func<int, IDecisionMaker> players = null, TimeSpan? most = null)
+    {
+        var clock = Stopwatch.StartNew();
+        // Apart from the search's own deals: it isn't to be judged on what it has seen.
+        var seen = new GameState[horizon > 0 ? Math.Max(3, horizon + 1) : StudyDepth];
+        var carried = new CarriedOut(plan.Attackers is { Count: > 0 } || plan.Blocks is not null);
+        Game copy;
+        try
+        {
+            copy = CopyFor(game, me, plan, Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried, most is { } limit ? () => clock.Elapsed > limit : null), players);
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -1402,20 +1420,21 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             catch (HorizonReached)
             {
             }
-            catch (Exception)
-            {
-                played[plan][deal] = new(seen, null, 0);
-                return;
-            }
-            // (A turn that went by with nothing to decide is told by the next.)
-            for (var i = horizon; i > 0; i--)
-                seen[i] ??= i == horizon ? copy.State : seen[i + 1];
-            var over = seen[1] ?? copy.State;
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me),
-                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State, elsewhere ? CarriedElsewhere(game, me, plans[plan], Seed(-1 - decision, times[plan] + deal)) : null, clock.Elapsed.TotalSeconds);
-        });
-        return played;
+        }
+        catch (Exception)
+        {
+            return new(seen, null, 0, Seconds: clock.Elapsed.TotalSeconds);
+        }
+        // (A turn that went by with nothing to decide is told by the next.)
+        for (var i = horizon; i > 0; i--)
+            seen[i] ??= i == horizon ? copy.State : seen[i + 1];
+        var over = seen[1] ?? copy.State;
+        return new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me),
+            carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State, Seconds: clock.Elapsed.TotalSeconds);
     }
+
+    /// <summary>The position a plan leaves behind (<see cref="StudiedPlayout.Carried"/>) on one of a decision's deals, by the rollouts' player; null when the copy failed.</summary>
+    public GameState CarriedOn(Game game, PlayerId me, Plan plan, int decision, int deal) => CarriedElsewhere(game, me, plan, Seed(-1 - decision, deal));
 
     /// <summary>The position each plan leaves behind (<see cref="StudiedPlayout.Carried"/>), all on the same deal of what is hidden, none of a rollout's; null for a plan whose copy failed.</summary>
     public IReadOnlyList<GameState> CarriedOutOnce(Game game, PlayerId me, IReadOnlyList<Plan> plans)
@@ -1502,7 +1521,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>, and where the plan had been <paramref name="carried"/> out. With no positions to keep, it stops there.</summary>
-    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried) : IGameDecisionMaker
+    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried, Func<bool> late = null) : IGameDecisionMaker
     {
         public DecisionResponse Decide(Game game, Decision decision)
         {
@@ -1526,6 +1545,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 seen[past] ??= state;
             if (past >= last)
                 throw new HorizonReached();
+            if (late?.Invoke() == true)
+                throw new TimeoutException("The playout took too long.");
         }
     }
 
