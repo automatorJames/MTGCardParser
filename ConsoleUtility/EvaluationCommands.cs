@@ -211,7 +211,8 @@ static class EvaluationCommands
             // (And what the evaluation and the second judge make of them at each turn's end: less luck in that than in who won.)
             strongAt = x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))))),
             strongLeaf = StudyJudge is not { } second ? null : x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(second.WinProbability(s, me))))),
-             picks = StudyStrong is null ? null : Strong.Picks(x, StudyStrong.More),
+            strongValue = StudyValue is not { } worth ? null : x.Strong?.Select(plan => plan.Select(p => p.At.Select(s => s is null ? (double?)null : Short(worth.Value(s, me))))),
+            picks = StudyStrong is null ? null : Strong.Picks(x, StudyStrong.More),
             weight = x.Strong is null ? 0 : Strong.Picks(x, StudyStrong.More).Distinct().Count() > 1 ? 1 : 1 / StudyStrong.Agree,
             seconds = new[] { x.Playouts.Sum(plan => plan.Sum(p => p.Seconds)), x.Strong?.Sum(plan => plan.Sum(p => p.Seconds)) ?? 0 }.Select(s => Math.Round(s, 1)), machine = Environment.MachineName,
             searched = searched.Select(s => new object[] { s.Plan, s.Rollouts, Short(s.WinChance) }),
