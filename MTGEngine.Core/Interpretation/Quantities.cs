@@ -148,11 +148,16 @@ public static class Quantities
             {
                 var putKind = putThisTurn.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
                 var onto = putFilter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.On)?.To as ObjectSelector;
-                return ctx.State.ThisTurnEventList.OfType<CountersChanged>()
-                    .Where(x => x.Delta > 0 && (putKind is null || x.Kind == putKind) && (x.By is null || x.By == ctx.Controller)
-                        && (onto is null || (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } given
-                            && Filters.Matches(ctx.State, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, given with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)))
-                    .Sum(x => x.Delta);
+                var events = ctx.State.ThisTurnEventList.ToList();
+                // (Whoever controls it now: under your control as the counter was put on it. One that changed hands since was its owner's,
+                // unless the turn says otherwise.)
+                GameObject AsItWas(GameObject given, int at) => events.Skip(at).Any(x => x is ControlChanged later && later.Object == given.Id)
+                    ? given with { Controller = events.Take(at).Reverse().Select(x => x is ControlChanged sooner && sooner.Object == given.Id ? sooner.Controller : (PlayerId?)null).FirstOrDefault(x => x is not null) ?? given.Owner } : given;
+                return events.Select((x, i) => (Put: x as CountersChanged, At: i))
+                    .Where(x => x.Put is { Delta: > 0 } put && (putKind is null || put.Kind == putKind) && (put.By is null || put.By == ctx.Controller)
+                        && (onto is null || (ctx.State.Object(put.Object) ?? ctx.State.LastKnownOf(put.Object)) is { } given
+                            && Filters.Matches(ctx.State, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, AsItWas(given, x.At) with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)))
+                    .Sum(x => x.Put.Delta);
             }
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Qualifiers: { } removedThisWay } } }
                 when removedThisWay.Any(q => q is { Vocabulary: "AffectedThisWay", Quality: "RemovedThisWay" }):
