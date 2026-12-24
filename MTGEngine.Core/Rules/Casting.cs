@@ -169,9 +169,18 @@ public sealed partial class Game
                 if (slot is { Sized: Variable { Name: "X" }, UpTo: false }
                     && !MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } or Reference or ObjectSelector { Quantifier: Quantifier.Target } && !ReferenceEquals(n, slot.Selector)))
                     maxX = Math.Min(maxX, TargetSlots.Candidates(slot with { Count = 1, Sized = null }, this, player, obj.Id).Count);
-        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX, obj.Id)).Number, 0, maxX) :
+        // "Can't cast spells with even mana values", "… with mana value greater than …": the X's it could be cast for, X in its mana value.
+        var openX = !free && maxX > 0 && card.ManaCost.X > 0 && RestrictionsOn(player).Any(r => r.Verb is "Cast" or "Play")
+            ? Enumerable.Range(0, maxX + 1).Where(n => !Forbidden(player, obj, n)).ToList() : null;
+        if (openX is { Count: 0 })
+            return;
+        if (openX is not null)
+            maxX = openX[^1];
+        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", openX?[0] ?? 0, maxX, obj.Id)).Number, openX?[0] ?? 0, maxX) :
             // A flashback cost naming X: chosen as the cost can be paid, and not 0.
             maxX > 0 && alternative == Flashback ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 1, maxX)).Number, 1, maxX) : 0;
+        if (openX is not null && !openX.Contains(x))
+            x = openX.Last(n => n <= x);
         // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.
         if (XCostOf(card).X > 0 && alternative is -1 && XRule(State, obj, player).Exact is { } stated)
             x = free ? stated : Math.Max(0, Math.Min(stated, maxX));

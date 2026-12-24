@@ -1469,7 +1469,7 @@ public sealed partial class Game
     }
 
     /// <summary>Whether a restriction forbids <paramref name="player"/> casting (or playing, for a land) <paramref name="card"/> now.</summary>
-    bool Forbidden(PlayerId player, GameObject card)
+    bool Forbidden(PlayerId player, GameObject card, int x = 0)
     {
         // "You may cast a legendary sorcery only if you control a legendary creature or planeswalker", and a legendary instant
         // likewise (205.4d, Isildur's Fateful Strike).
@@ -1509,6 +1509,9 @@ public sealed partial class Game
                 continue;
             // ("Spells cast from graveyards": as cast from where it is now.)
             var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, CastWith = (card.CastWith ?? []).Add("From" + card.Zone) };
+            // The X it would be cast for counts in its mana value (601.3, 202.3e): Lavinia, Void Winnower, Brisela.
+            if (x > 0)
+                asCast = asCast with { Choices = (card.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(GameObject.PaidX, x.ToString()) };
             // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
             // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
             // ("Cards": any card, as the land or spell it's played as.)
@@ -1538,7 +1541,15 @@ public sealed partial class Game
             var card = obj.Card;
 
             if (Forbidden(player, obj))
+            {
+                // "Can't cast spells with mana value 3 or less": a spell with X in its cost may be cast for an X that makes it more.
+                if (card.ManaCost.X > 0 && !card.IsLand && (sorcerySpeed || card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj))
+                    && card.Abilities.OfType<ActivationLimits>().Where(x => x.ForCasting).SelectMany(x => x.Timings).All(t => TimingAllows(t, obj, player))
+                    && CanAffordToCast(obj, player) && PayableXOrNone(obj, player, MaxXReduced(obj, player, XCostOf(card))) is > 0 and var openX
+                    && Enumerable.Range(1, openX).Any(x => !Forbidden(player, obj, x)) && TargetsAvailable(SpellSlots(card), player, id, openX) && ModesAvailable(card, player, id))
+                    actions.Add(new CastSpell(id, openX));
                 continue;
+            }
             // A modal, split, adventure or omen card's other face, or both halves of a split card fused.
             actions.AddRange(BackFaceActions(obj, player, sorcerySpeed));
             if (card.IsLand)
