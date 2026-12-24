@@ -6538,7 +6538,10 @@ public static class Interpreter
     /// option has no printed text of its own, the printed sentence of the ability holding the choice, split at its "or"s,
     /// when that gives one part for each option.
     /// </summary>
-    static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
+    static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx) =>
+        ChoiceWords.Clear(PrintedLabels(choice, options, ctx), options, LineText.TryGetValue(choice, out var line) ? line : null, options.Count == choice.Options.Count);
+
+    static ImmutableList<string> PrintedLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
     {
         var labels = options.Select(Describe).ToImmutableList();
         // "Each opponent secretly chooses silence or snitch, then the choices are revealed" (Prisoner's Dilemma): the names.
