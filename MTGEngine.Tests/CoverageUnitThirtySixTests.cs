@@ -471,7 +471,7 @@ public sealed class CoverageUnitThirtySixTests
         var game = Start();
         var nexus = Put(game, Named("Planar Nexus"), P0);
         var types = Now(game, nexus).Subtypes;
-        foreach (var each in new[] { "Desert", "Gate", "Cave", "Urza's", "Mine", "Tower", "Power-Plant" })
+        foreach (var each in new[] { "Desert", "Gate", "Cave", "Urzas", "Mine", "Tower", "PowerPlant" })
             Assert.Contains(each, types);
         Assert.DoesNotContain("Forest", types);
     }
