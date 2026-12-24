@@ -235,7 +235,8 @@ public static class Filters
             var kinds = filter.With.OfType<QualifiedKind>().ToList();
             var others = filter.With.Where(x => x is not QualifiedKind).ToList();
             var rest = filter with { With = others.Count == 0 ? null : others };
-            ObjectFilter Of(Term kind, IEnumerable<Qualifier> qualifiers) => rest with { Kinds = [kind], Qualifiers = qualifiers.ToList() };
+            ObjectFilter Of(Term kind, IEnumerable<Qualifier> qualifiers, IReadOnlyList<Predicate> with = null) =>
+                rest with { Kinds = [kind], Qualifiers = qualifiers.ToList(), With = with is null ? rest.With : [.. others, .. with] };
             var top = filter.Qualifiers ?? [];
             // "A knight, aura, equipment, or legendary artifact card" (Acclaimed Contender): "card" is the noun of the list, and not one of its kinds.
             if (filter.Kinds is [{ Value: nameof(ObjectKind.Card) }] && top.Count == 0 && kinds.Count > 1)
@@ -244,7 +245,7 @@ public static class Filters
             {
                 var narrowed = filter.Kinds?.Where(k => !kinds.Any(x => x.Kind.Value == k.Value)).ToList();
                 var first = filter.Kinds is { Count: > 0 } && narrowed.Count == 0 ? [] : new List<ObjectFilter> { rest with { Kinds = filter.Kinds is null ? null : narrowed } };
-                return [.. first, .. kinds.Select(x => Of(x.Kind, x.Qualifiers))];
+                return [.. first, .. kinds.Select(x => Of(x.Kind, x.Qualifiers, x.With))];
             }
             static bool Same(Qualifier a, Qualifier b) => a.Quality == b.Quality && a.Negated == b.Negated;
             var shared = kinds[^1].Qualifiers;
@@ -1012,7 +1013,8 @@ public static class Filters
                     ? choice.Options.All(x => QualifierMatches(x, obj, traits, source, state))
                     : choice.Options.Any(x => QualifierMatches(x, obj, traits, source, state));
             case QualifiedKind qualified:
-                return KindMatches(qualified.Kind, obj, traits, state) && qualified.Qualifiers.All(x => QualifierMatches(x, obj, traits, source, state));
+                return KindMatches(qualified.Kind, obj, traits, state) && qualified.Qualifiers.All(x => QualifierMatches(x, obj, traits, source, state))
+                    && (qualified.With is null || qualified.With.All(x => PredicateMatches(state, x, obj, traits, you, source, ctx)));
             case CastBy { Relation: "Control" } cast when ctx is not null:
                 return Resolver.Players(cast.Player, ctx).Contains(obj.Controller);
             // "Instant and sorcery spells you control have rebound", asked of a spell with no effect resolving.

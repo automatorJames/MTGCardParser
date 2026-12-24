@@ -221,7 +221,20 @@ public sealed partial class Lowerer
             filter.With.AddRange(listed.SkipLast(1).Select(x => new QualifiedKind(new Term(x.Quality, x.Vocabulary), [])).Append(new QualifiedKind(new Term(noun.Quality, noun.Vocabulary), [last])));
         }
 
+        // "Target artifact, enchantment, or creature with flying" (Broken Wings), "… with power 4 or greater" (Exorcise): only a creature
+        // has those, so they narrow the last item alone.
+        else if (filter.Kinds is { Count: >= 2 } listedKinds && listedKinds.All(x => x.Vocabulary == "CardType") && listedKinds[^1] is { Value: "Creature" } creature
+            && filter.With.Where(OfCreatures).ToList() is { Count: > 0 } itsOwn)
+        {
+            filter.With.RemoveAll(x => itsOwn.Contains(x));
+            filter.With.Add(new QualifiedKind(creature, [], itsOwn));
+            filter.Kinds.Remove(creature);
+        }
+
         return filter.ToFilter();
+
+        static bool OfCreatures(Predicate x) => x is CharacteristicBound { Characteristics: { Count: > 0 } asked } && asked.All(c => c is "Power" or "Toughness")
+            || x is HasKeywords { Keywords: { Count: > 0 } keywords } && keywords.All(k => k == "Flying");
 
         static bool TypeLike(Qualifier x) => !x.Negated && x.Vocabulary is "CardType" or "CreatureType" or "PermanentSubtype" or "ArtifactType" or "EnchantmentType" or "LandType";
     }

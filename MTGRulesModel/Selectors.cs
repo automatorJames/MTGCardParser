@@ -253,7 +253,8 @@ public sealed record DividedAmong(Selector Recipients) : Selector;
 public sealed record ChosenBy(Selector Player) : Predicate;
 
 /// <summary>An alternative kind with qualifiers of its own, beside a filter's kinds: "red planeswalker" in "target red creature or red planeswalker".</summary>
-public sealed record QualifiedKind(Term Kind, IReadOnlyList<Qualifier> Qualifiers) : Predicate;
+/// <param name="With">What only a creature is asked: "with flying" in "target artifact, enchantment, or creature with flying".</param>
+public sealed record QualifiedKind(Term Kind, IReadOnlyList<Qualifier> Qualifiers, IReadOnlyList<Predicate> With = null) : Predicate;
 
 /// <summary>Qualifiers any of which may hold: "blue or red", "instant and/or sorcery".</summary>
 public sealed record QualifierChoice(IReadOnlyList<Qualifier> Options, Connective Conjunction = Connective.Or) : Predicate;
