@@ -27,8 +27,9 @@ def one(net, line):
     b = {"head": torch.tensor([[0, 0, 0, x["turn"], *decisions.step_of(x), 0, 0]]), "feats": torch.tensor([x["features"] + x["rich"]], dtype=torch.float32), "cards": whole(cards, 16)[None],
          "stack": torch.cat([whole(stack, 3), torch.ones(len(stack), 1, dtype=torch.long)], 1)[None], "stacklinks": (torch.zeros(len(s), dtype=torch.long), s[:, 0], s[:, 1]),
          "options": o, "owner": torch.zeros(len(o), dtype=torch.long), "links": l, "whose": torch.zeros(len(l), dtype=torch.long)}
+    b["words"] = torch.tensor(value, dtype=torch.float32).reshape(-1, 8)[:, 6:]
     with torch.no_grad():
-        wins, worth = net(b)
+        wins, worth, _ = net(b)
     return float(wins[0]), [] if worth is None else [float(w) for w in worth]
 
 
@@ -41,15 +42,25 @@ def main():
         torch.manual_seed(5)
         names = [""] + sorted({c[0] for l in lines for c in json.loads(l)["cards"]})[::2]
         x = torch.tensor([json.loads(l)["features"] + json.loads(l)["rich"] for l in lines])
-        net = PolicyNet(names, x.mean(0), x.std(0).clamp_min(0.1), width=16, layers=2, across=2)
+        net = PolicyNet(names, x.mean(0), x.std(0).clamp_min(0.1), width=16, layers=2, across=2, words=1)
         for p in net.parameters():
             torch.nn.init.normal_(p, std=0.3)
     else:
         net = policy.restore(sys.argv[1])
     net.eval()
     assert len(features) == len(net.mean)
+    # The guess and what is added to it are one sum: the engine needs only that.
+    state = net.state_dict()
+    for k in ("weight", "bias"):
+        state["worth." + k] = net.trust * state.pop("guess." + k) + state["worth." + k]
+    # So are a card's own vector and what it shares with cards alike.
+    if "facts" in state:
+        state["card.weight"] = state["card.weight"] + state.pop("facts") @ state.pop("fact.weight").T
+    # (What is heard goes into the guess too.)
+    if "straight.weight" in state:
+        state["straight.weight"] = net.trust * state["straight.weight"]
     text = lambda t: base64.b64encode(t.detach().float().cpu().numpy().astype("<f4").tobytes()).decode()
-    json.dump({"kind": "policymodel", "width": net.width, "cards": net.names, "features": features, "tensors": {k: text(v) for k, v in net.state_dict().items()}}, open(sys.argv[2], "w", encoding="utf-8", newline="\n"), ensure_ascii=False)
+    json.dump({"kind": "policymodel", "width": net.width, "cards": net.names, "features": features, "tensors": {k: text(v) for k, v in state.items()}}, open(sys.argv[2], "w", encoding="utf-8", newline="\n"), ensure_ascii=False)
     if lines:
         with open(sys.argv[2].removesuffix(".json") + ".examples.jsonl", "w", encoding="utf-8", newline="\n") as f:
             for l in lines:
@@ -57,7 +68,7 @@ def main():
                 x = json.loads(l)
                 x["features"][THEIR_LANDS] = 0
                 keep = {k: x[k] for k in ("turn", "step", "own", "features", "rich", "cards", "combat", "onstack") if k in x}
-                keep["options"] = [{"source": decisions.source_of(o, x["cards"])} | {k: v for k, v in o.items() if k in ("kind", "card", "ability", "targets", "attack", "block", "mode")} for o in x["options"]]
+                keep["options"] = [{"source": decisions.source_of(o, x["cards"])} | {k: v for k, v in o.items() if k in ("kind", "card", "ability", "targets", "attack", "block", "mode", "leaf0", "value0")} for o in x["options"]]
                 f.write(json.dumps(keep | {"wins": wins, "worth": worth}, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 

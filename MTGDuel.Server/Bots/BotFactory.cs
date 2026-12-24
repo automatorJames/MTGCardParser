@@ -1,6 +1,7 @@
 using MTGDuel.Server.Decks;
 using System.Globalization;
 using MTGEngine.Agents;
+using MTGEngine.Agents.Evaluation;
 using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
@@ -66,6 +67,19 @@ public static class BotFactory
         return format is null ? [] : catalog.NetDecks.Where(x => x.Format == format && x.Playable).Select(x => new Deck(x.Archetype, catalog.Cards(x.Main))).ToList();
     }
 
+    /// <summary>The learned judge published beside the server (<c>bot-models/judge.json</c> in the repository), or null.</summary>
+    static readonly Lazy<PolicyModel> Learned = new(() => Path.Combine(AppContext.BaseDirectory, "judge.json") is var path && File.Exists(path) ? PolicyModel.Load(path) : null);
+
+    /// <summary>
+    /// The learned judge for a match among these decks, or null: one trained on a format's cards has nothing to say of another's, so nine in ten
+    /// of the nonland cards in them must be ones it has seen played.
+    /// </summary>
+    public static PolicyModel JudgeFor(PolicyModel model, IReadOnlyList<Deck> decks)
+    {
+        var cards = decks?.SelectMany(x => x.Cards).Where(x => !x.IsLand).Select(x => x.Name).Distinct().ToList() ?? [];
+        return model is not null && cards.Count > 0 && cards.Count(model.Knows) >= 0.9 * cards.Count ? model : null;
+    }
+
     /// <summary>The agent for <paramref name="spec"/>; <paramref name="format"/>'s playable decks are what a search guesses the opponent's deck from.</summary>
     public static IDecisionMaker Create(BotSpec spec, int seed, IReadOnlyList<Deck> formatDecks)
     {
@@ -81,13 +95,17 @@ public static class BotFactory
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;
         var threads = Whole("threads", 0);
+        // judge=0.5: the learned judge's share where a rollout ends. Off until it has won a match.
+        var share = Real("judge", 0);
+        var judge = share > 0 ? JudgeFor(Learned.Value, formatDecks) : null;
         return spec.Kind switch
         {
             "random" => new RandomAgent(seed),
             "heuristic" => Restrained(seed),
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
-                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false))),
+                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false),
+                Policy: judge is null ? null : new LearnedPolicy(judge), PolicyWeight: 0, ValueWeight: share)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),
             _ => throw new ArgumentException($"Unknown bot {spec.Kind}: {string.Join(", ", Kinds.Select(x => x.Kind))}"),
