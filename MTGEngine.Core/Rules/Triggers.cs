@@ -1516,6 +1516,8 @@ public static class Triggers
                 // Attacking taps a creature without vigilance (508.1f): it becomes tapped (Armored Scrapgorger).
                 "BecomesTapped" when evt is AttackersDeclared tappedToAttack =>
                     AnySubject(trigger, tappedToAttack.Attackers.Where(id => before.Object(id) is { Tapped: false } && after.Object(id) is { Tapped: true }), source, after),
+                // "Becomes tapped, if it isn't being declared as an attacker" (Verity Circle): any other way, later in combat too.
+                "BecomesTappedNotToAttack" when evt is Tapped otherwise => Subject(trigger, otherwise.Object, source, after, before),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "IsTurnedFaceDown" when evt is TurnedFace { FaceDown: true } turnedDown => Subject(trigger, turnedDown.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToOneOfYourOpponents" or "DealsCombatDamageToYou"

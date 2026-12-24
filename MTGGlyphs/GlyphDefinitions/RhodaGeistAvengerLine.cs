@@ -14,7 +14,6 @@ public class RhodaGeistAvengerLine : Glyph, ICardSpecific
                 Ir.Quantifier.Any,
                 new([CardType.Creature], Controller: new(Player(Ir.PlayerKind.AnyOpponent))),
                 Binding: "#1"),
-            ["BecomesTapped"]),
-        new Ir.PutCounters(ThisCard, new("+1/+1", 1)),
-        new Ir.ObjectIs(new Ir.Reference("#1", "it"), [CombatState.Attacking], true, "Is"));
+            ["BecomesTappedNotToAttack"]),
+        new Ir.PutCounters(ThisCard, new("+1/+1", 1)));
 }
