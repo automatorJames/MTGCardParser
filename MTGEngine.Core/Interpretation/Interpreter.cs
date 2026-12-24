@@ -2343,6 +2343,17 @@ public static class Interpreter
                 IReadOnlyList<ObjectId> objects = doubled.On is Self ? (ctx.Source is { } own ? [own] : [])
                     : doubled.On is Reference && ctx.DistributedCounts is { Count: > 0 } distributed ? distributed.Keys.ToList()
                     : Resolver.Objects(doubled.On, ctx);
+                // "Double the number of each kind of counter you have" (Aetheric Amplifier): poison, energy, experience and the like.
+                if (doubled.On is not (null or Self))
+                    foreach (var player in Resolver.Targets(doubled.On, ctx).Where(x => x.IsPlayer).Select(x => state.Player(x.Player.Value)).ToList())
+                    {
+                        if (player.Poison > 0 && (doubled.EachKind || doubled.Kind == "poison"))
+                            game.Emit(new PoisonChanged(player.Id, player.Poison));
+                        if (player.Energy > 0 && (doubled.EachKind || doubled.Kind is "energy" or "{e}"))
+                            game.Emit(new EnergyChanged(player.Id, player.Energy));
+                        foreach (var (kind, count) in player.Counters?.Where(x => x.Value > 0 && (doubled.EachKind || x.Key == doubled.Kind)).ToList() ?? [])
+                            game.Emit(new PlayerCountersChanged(player.Id, kind, count));
+                    }
                 foreach (var obj in objects.Select(state.Object).Where(x => x is not null).ToList())
                     foreach (var (kind, count) in obj.CounterMap.Where(c => (doubled.EachKind || c.Key == doubled.Kind) && !Game.IsMarkerCounter(c.Key) && c.Value > 0).ToList())
                         game.Emit(new CountersChanged(obj.Id, kind, count));
