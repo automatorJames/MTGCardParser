@@ -83,13 +83,19 @@ def deal(game):
     return f"{seed}-{int(n) // 2}" if n.isdigit() else str(game)
 
 
+def held(game):
+    """Kept back for the look at what was learned (BOT-MODEL.md): a fifth of the deals, the same ones whatever run they come from (a deal is drawn from seed + number)."""
+    seed, _, n = str(game).rpartition("-")
+    return (int(seed) + int(n) // 2) % 5 == 3
+
+
 def chunk(lines):
     names, rows = {}, {k: [] for k in WIDTHS}
     ends, head, feats, won, value, games = {k: [] for k in WIDTHS}, [], [], [], [], []
     name = lambda n: names.setdefault(n, len(names) + 1)
     for line in lines:
         x = json.loads(line)
-        if "options" not in x or x.get("won") is None:
+        if "options" not in x or x.get("won") is None or x.get("source_kind", "").startswith("strong") and held(x["game"]):
             continue
         cards, stack, stacklinks, options, links, val = read(x, name)
         for k, r in zip(("cards", "stack", "stacklinks", "options", "links"), (cards, stack, stacklinks, options, links)):

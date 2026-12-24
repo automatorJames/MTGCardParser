@@ -1,11 +1,12 @@
-"""correct.py MODEL.pt OUT.pt DECISIONS.jsonl[.gz] [more …] [judge=hand] [luck=0.27] [few=]: a policy put right by a few decisions of a better teacher (a strong player's playouts), where
+"""correct.py MODEL.pt OUT.pt DECISIONS.jsonl[.gz] [more …] [judge=hand] [luck=0.27] [few=] [look=]: a policy put right by a few decisions of a better teacher (a strong player's playouts), where
 teaching it anew would only make it remember them. DECISIONS: recorded lines (COMMON's form) whose options have `mean` and `n`, how often the better player won and of how many
 playouts (luck=: how far one is off, beyond what a decision's plans share by being played on the same deals: 0.27 for games played to the end, as measured on 1,177 decisions); a line's `weight` counts it so often.
 judge=NAME, or several joined by +: lines that keep each playout (`playouts`: the judges' words where it stopped, or who won) are taught by the mean of these judges' words, or by `won`; the luck
 is then measured on them. A decision where the plans were not played on the same deals is left out.
 What the network makes of an option stays as it is; learned are only how far its answer is to be believed (one number) and a small correction read off the same 128 numbers,
-held back (ridge) as strongly as serves games it hasn't seen best. Both go into the network's last layer: OUT.pt is a policy like any other, and the engine needs nothing new.
-Told, on games not learned from (a tenth of the games at a time): follows, gains, off for the policy as it is, only scaled, and corrected; few=100,300: the same from so many decisions."""
+damped (ridge) as strongly as serves games it hasn't seen best. Both go into the network's last layer: OUT.pt is a policy like any other, and the engine needs nothing new.
+Told, on games not learned from (a tenth of the games at a time): follows, gains, off for the policy as it is, only scaled, and corrected; few=100,300: the same from so many decisions.
+look=1: the deals kept back (decisions.held) teach nothing here, and at the end the corrected policy is told beside the one it came from on them alone: points of the better player's word told, drawn by deal."""
 import gzip
 import json
 import os
@@ -36,6 +37,27 @@ def judged(x, judges):
     return True
 
 
+def told_apart(before, after, lines):
+    """On decisions neither learned from: how many points of the labels' differences go with each policy's word, and the second's less the first's, drawn by deal."""
+    nets = [policy.restore(p).eval() for p in (before, after)]
+    _, game = np.unique([decisions.deal(x["game"]) for x in lines], return_inverse=True)
+    count, sums, same = game.max() + 1, np.zeros((2, game.max() + 1, 3)), []
+    for x, g in zip(lines, game):
+        ok = [i for i, o in enumerate(x["options"]) if o.get("mean") is not None and o.get("n")]
+        y, line = np.array([x["options"][i]["mean"] for i in ok], float), json.dumps(x)
+        y, words = y - y.mean(), [np.array(one(net, line)[1])[ok] / 4 for net in nets]
+        words = [w - w.mean() for w in words]
+        same.append([x.get("weight", 1) * v for v in (words[0] @ words[1], words[0] @ words[0], words[1] @ words[1])])
+        for s, w in zip(sums, words):
+            s[g] += x.get("weight", 1) * np.array([w @ y, w @ w, len(ok) - 1])
+    f = lambda s: 100 * s[..., 0] / np.sqrt(np.maximum(1e-12, s[..., 1] * s[..., 2]))
+    drawn = np.random.default_rng(1).integers(0, count, (2000, count))
+    a, b = (f(s[drawn].sum(1)) for s in sums)
+    p, same = [f(s.sum(0)) for s in sums], np.sum(same, 0)
+    r = lambda v: "%.2f to %.2f" % tuple(np.percentile(v, [2.5, 97.5]))
+    print(f"kept back: {len(lines):,} decisions of {count} deals; points told: before {p[0]:.2f} ({r(a)}), after {p[1]:.2f} ({r(b)}); more {p[1] - p[0]:+.2f} ({r(b - a)}); alike {same[0] / np.sqrt(same[1] * same[2]):.2f}")
+
+
 def main():
     paths = [a for a in sys.argv[3:] if "=" not in a]
     opts = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
@@ -43,18 +65,21 @@ def main():
     net = policy.restore(sys.argv[1]).eval()
     seen = []
     net.finish.register_forward_hook(lambda _, __, out: seen.append(out.detach().numpy().astype(float)))
-    parts, games, lines = [], [], []
+    parts, games, lines, look, apart = [], [], [], float(opts.get("look", 0)) > 0, []
     for path in paths:
         with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
             for line in f:
                 x = json.loads(line)
+                if look and decisions.held(x["game"]):
+                    (apart if not judges or judged(x, judges) else []).append(x)
+                    continue
                 if judges and not judged(x, judges):
                     continue
                 lines.append(x)
     if judges:
         tables = [np.array([o["words"] for o in x["options"]]) for x in lines]
-        apart = [t - t.mean(0) - t.mean(1)[:, None] + t.mean() for t in tables]
-        luck = float(np.sqrt(sum((a**2).sum() for a in apart) / max(1, sum((a.shape[0] - 1) * (a.shape[1] - 1) for a in apart))))
+        over = [t - t.mean(0) - t.mean(1)[:, None] + t.mean() for t in tables]
+        luck = float(np.sqrt(sum((a**2).sum() for a in over) / max(1, sum((a.shape[0] - 1) * (a.shape[1] - 1) for a in over))))
         print(f"taught by {'+'.join(judges)}: the luck of one playout {luck:.3f}")
     for x in lines:
         ok = [i for i, o in enumerate(x["options"]) if o.get("mean") is not None and o.get("n")]
@@ -111,7 +136,7 @@ def main():
         told(f"scaled, from {size:,}", [pairs[t][0] for t in tenth])
         told(f"corrected, from {size:,}", [pairs[t][1] for t in tenth])
     held, w = learned(everything)
-    print(f"for {sys.argv[2]}: the answer times {w[0]:.2f}, " + ("no correction" if held is None else f"corrected (held back by {held:g})"))
+    print(f"for {sys.argv[2]}: the answer times {w[0]:.2f}, " + ("no correction" if held is None else f"corrected (damped by {held:g})"))
     state = net.state_dict()
     state["worth.weight"] = w[0] * state["worth.weight"] + torch.from_numpy(w[1:]).float()[None]
     for k in ("worth.bias", "guess.weight", "guess.bias", "straight.weight"):
@@ -119,6 +144,8 @@ def main():
             state[k] = w[0] * state[k]
     policy.save(net, sys.argv[2])
     torch.save(torch.load(sys.argv[2], weights_only=False) | {"state": state}, sys.argv[2])
+    if look:
+        told_apart(sys.argv[1], sys.argv[2], apart)
 
 
 if __name__ == "__main__":
