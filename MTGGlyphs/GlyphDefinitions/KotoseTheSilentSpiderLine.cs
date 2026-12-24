@@ -16,7 +16,7 @@ public class KotoseTheSilentSpiderLine : Glyph, ICardSpecific
                     Ir.Quantifier.Target,
                     new(
                         [Ir.ObjectKind.Card],
-                        [Not(Supertype.Basic), Not(CardType.Land)],
+                        [Not(Supertype.Basic)],
                         Zone: new("Graveyard", Player(Ir.PlayerKind.AnyOpponent))),
                     Binding: "#1")),
             new Ir.SearchLibrary(

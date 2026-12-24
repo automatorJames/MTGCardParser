@@ -8,7 +8,7 @@ public class VerdantCommandRule : Glyph, ICardSpecific
     public override Nib[] Nibs => ["• counter target loyalty ability of a planeswalker"];
 
     // A loyalty ability on the stack.
-    public Ir.IrNode Means => new Ir.SpellAbility(
+    public Ir.IrNode Means => new Ir.Mode(
         new Ir.CounterSpell(
-            new Ir.ObjectSelector(Ir.Quantifier.Target, new([new("LoyaltyAbility", "StackAbilityKind")]), Binding: "#1")));
+            new Ir.ObjectSelector(Ir.Quantifier.Target, new([new("LoyaltyAbility", "StackAbilityKind")]))));
 }

@@ -17,14 +17,11 @@ public class ReinsOfPowerLine : Glyph, ICardSpecific
                             Ir.Quantifier.All,
                             new([CardType.Creature], Controller: new(Player(Ir.PlayerKind.TargetOpponent))),
                             Binding: "#2")])),
-            new Ir.Lasting(
-                new Ir.ExchangeControl(
-                    [
-                        new Ir.Reference("#1", "all creatures you control"),
-                        new Ir.Reference("#2", "all creatures that opponent controls")]),
-                new Ir.UntilPhase(new("EndOfTurn"))),
+            // All of each, however many the other has; both named before either changes hands.
+            new Ir.GainControl(You, new Ir.Reference("#2", "all creatures that opponent controls"), new Ir.UntilPhase(new("EndOfTurn"))),
+            new Ir.GainControl(Player(Ir.PlayerKind.TargetOpponent), new Ir.Reference("#1", "all creatures you control"), new Ir.UntilPhase(new("EndOfTurn"))),
             new Ir.Pump(
-                new Ir.Reference("#3", "those creatures"),
+                new Ir.Union([new Ir.Reference("#1", "those creatures"), new Ir.Reference("#2", "those creatures")]),
                 Keywords: [new("Haste")],
                 Duration: new Ir.UntilPhase(new("EndOfTurn")))));
 }

@@ -140,7 +140,8 @@ public sealed class EngineRoundTwoHundredNinetySixTests
     [Fact]
     public void KarnTheGreatCreatorMinusTwoReturnsFaceUpExiledArtifactToHand()
     {
-        var game = Started(new EagerAgent(yes: true, pick: _ => 0));
+        // (The option by its words: its place among the options is where it's printed.)
+        var game = Started(new EagerAgent(yes: true, pick: asked => asked.Options.FindIndex(x => x.Contains("face-up"))));
         var karn = Put(game, Cards.Named("Karn, the Great Creator"), 0);
         game.Emit(new CountersChanged(karn, "loyalty", 5));
         var exiledArtifact = Put(game, new CardDefinition("Sol Ring", ManaCost.Parse("{1}"), [], ["Artifact"], [], null, null, null, [], [], []), 0, Zone.Exile);
