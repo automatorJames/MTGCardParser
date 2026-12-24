@@ -29,4 +29,15 @@ public sealed class LearnedJudgeTests
         Assert.Null(BotFactory.JudgeFor(model, []));
         Assert.Null(BotFactory.JudgeFor(null, [Of(known)]));
     }
+
+    [Fact]
+    public void The_trained_policy_speaks_only_of_decks_it_and_its_judge_know()
+    {
+        var model = Small();
+        Assert.NotNull(BotFactory.PolicyFor((model, model), [Of("Arabella, Abandoned Doll", "Bashful Beastie")]));
+        Assert.Null(BotFactory.PolicyFor((model, model), [Of("No Such Card", "Nor This One")]));
+        Assert.Null(BotFactory.PolicyFor(null, [Of("Arabella, Abandoned Doll")]));
+        // Without the files beside the server, asking for it changes nothing: the bot plays as it did.
+        Assert.NotNull(BotFactory.Create(new("search", new Dictionary<string, string> { ["policy"] = "24" }), 1, null));
+    }
 }
