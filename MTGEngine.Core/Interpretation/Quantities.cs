@@ -759,6 +759,9 @@ public static class Quantities
             // "For each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn."
             case Special { Kind: "GuessesAndPilesThisTurn" }:
                 return ctx.State.ThisTurnEventList.OfType<ChoiceMade>().Where(x => x.Prompt == Game.GuessedOrPiled).Select(x => x.Choice).Distinct().Count();
+            // "If three or more cards have been exiled with this artifact" (Colfenor's Urn): over the whole game, wherever they are now.
+            case Special { Kind: "CardsEverExiledWithThis" }:
+                return ExileLinks.Of(ctx.State, ctx.Source, ctx).Count();
             case Special { Kind: "LastDieRoll" }:
                 return ctx.Game?.LastDieRoll ?? 0;
             case Special { Kind: "EvenDieRolls" }:
