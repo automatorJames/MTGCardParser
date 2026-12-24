@@ -74,7 +74,9 @@ public static class BotFactory
         int Whole(string key, int fallback) => own.TryGetValue(key, out var v) && int.TryParse(v, out var x) ? x : fallback;
         bool Flag(string key, bool fallback) => own.TryGetValue(key, out var v) ? v is "1" or "true" or "True" : fallback;
 
-        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true));
+        // (People: in the rollouts both sides fight as people do, two blockers on one attacker and even trades taken, by which the search judges its attacks.)
+        var people = Flag("people", false);
+        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: people, trades: people);
         // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;

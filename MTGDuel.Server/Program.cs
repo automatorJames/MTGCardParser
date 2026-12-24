@@ -21,6 +21,11 @@ if (args is ["rethink", ..])
     Environment.ExitCode = MTGDuel.Server.Audit.RethinkCommand.Run(args[1..]);
     return;
 }
+if (args is ["likeness", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.LikenessCommand.Run(args[1..]);
+    return;
+}
 var builder = WebApplication.CreateBuilder(args);
 // As the MTGDuel Windows service (Service/README.md): started and stopped by Windows, logging to the event log. A no-op otherwise.
 builder.Host.UseWindowsService(o => o.ServiceName = "MTGDuel");

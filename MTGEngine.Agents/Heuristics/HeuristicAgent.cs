@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -1473,7 +1473,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<ObjectId> Attacking(GameState state, ChooseAttackers attackers)
     {
-        var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates, pairs);
+        var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates, pairs, trades);
         // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang); and none beside an
         // attacker exalted rewards for attacking alone (Search's 0/1 Noble Hierarchs joined Qasali Pridemage's attack).
         if (plan.Count > 0 && state.Battlefield.Any(x => x.Controller == attackers.Player && Characteristics.Of(state, x).HasKeyword("Exalted")))
@@ -1486,6 +1486,6 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     ImmutableList<(ObjectId, ObjectId)> Block(GameState state, ChooseBlockers blockers)
     {
         var used = new HashSet<ObjectId>();
-        return CombatPlans.Sensible(state, blockers.Player, pairs).Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Item1)).ToImmutableList();
+        return CombatPlans.Sensible(state, blockers.Player, pairs, trades).Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Item1)).ToImmutableList();
     }
 }
