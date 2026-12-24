@@ -16,6 +16,7 @@ namespace MTGDuel.Server.Audit;
 /// players waste what is held for later, a counterspell above all. A line <c>strong</c> tells the wins of each and how far the play not weighed is ahead of the first and
 /// of the second weighed, with 95% intervals. A playout takes a thread five to twenty seconds, so name the choices: <c>at=113,240</c> (the number each line has)
 /// and <c>only=held back</c> (the kind); those are played on however far behind they were. <c>threads=6</c> is how many threads it takes (all of them otherwise).
+/// <c>passing=1</c> looks only at the attacks and blocks chosen where the player could do nothing but pass; <c>listed=1</c> only names the plans weighed at each choice.
 /// </summary>
 public static class UnweighedCommand
 {
@@ -74,6 +75,12 @@ public static class UnweighedCommand
             var plans = weigher.Plans(game, choose);
             if (plans.Count == 0)
                 return;
+            if (options.GetValueOrDefault("listed") == "1")
+            {
+                choices++;
+                Console.WriteLine($"listed\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{plans.Count}\t{string.Join(" / ", plans.Select(x => x.Describe(state, choose.Options)))}");
+                return;
+            }
             List<string> tooMany = [];
             var others = weigher.Unweighed(game, choose, plans, most, tooMany);
             foreach (var kind in tooMany)
@@ -124,7 +131,9 @@ public static class UnweighedCommand
         {
             replay.Run(catalog, (game, index, decision) =>
             {
-                if (decision is ChooseAction { Paying: null, Options.Count: > 1 } choose && game.CanCopy && SearchAgent.KeyStop(game.State, choose.Player)
+                // (With nothing to do but pass there is still the attack, or the block, to choose: half of the bot's combats, with its mana spent.)
+                if (decision is ChooseAction { Paying: null } choose && (choose.Options.Count > 1 ? options.GetValueOrDefault("passing") != "1" : game.State.StackIsEmpty
+                        && (game.State.ActivePlayer == choose.Player ? game.State.Step == Step.BeginCombat : game.State.Step == Step.DeclareAttackers)) && game.CanCopy && SearchAgent.KeyStop(game.State, choose.Player)
                     && at?.Contains(index) != false && (seat == "both" || seat == "bot" == (choose.Player.Value == bot.Player)))
                     Look(game, index, choose);
             });
