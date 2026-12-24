@@ -84,6 +84,8 @@ def main():
                 for k, when in enumerate(("carried out", "next turn")):
                     for deals in (1, 8):
                         scores[f"{name}, {when}, {deals} deal{'s' * (deals > 1)}"] = [j[k][:, :deals].mean(1) for j in judged]
+    rng = np.random.default_rng(1)
+
     def rows(score):
         r = np.zeros((len(test), 5))
         r[:, 4] = [len(tables[i][0]) - 1 for i in test]
