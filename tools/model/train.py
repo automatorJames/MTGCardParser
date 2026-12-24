@@ -23,7 +23,8 @@ train, stop, test = ((fold < 8).nonzero()[:, 0], (fold == 8).nonzero()[:, 0], (f
 turn = torch.from_numpy(head[:, 1])
 mean, std = feats[train].mean(0), feats[train].std(0).clamp_min(1e-3)
 feats = ((feats - mean) / std).clamp(-8, 8)
-cards, feats, won, decks = cards.to(dev), feats.to(dev), won.to(dev), decks.to(dev)
+# (The cards stay in ordinary memory, a batch sent over at a time: those of 80,000 games fill a card of 16 GB, and it crawls.)
+feats, won, decks = feats.to(dev), won.to(dev), decks.to(dev)
 D = len(decknames)
 print(f"{len(won):,} positions, {len(np.unique(game)):,} games; training on {len(train):,}, tested on {len(test):,}; {dev}", flush=True)
 
@@ -63,9 +64,9 @@ class CardSet(nn.Module):
         self.out = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 1))
 
     def forward(self, i):
-        c = cards[i]
+        c = cards[i.cpu()]
         most = int((c[:, :, 0] > 0).sum(1).max())
-        c = c[:, :most].long()
+        c = c[:, :most].to(dev).long()
         state = c[:, :, 3:13].float() * torch.tensor([1, 1, 0.25, 0.25, 0.25, 0.25, 0.25, 1, 1, 0.5], device=c.device)
         x = self.card(c[:, :, 0]) + self.zone(c[:, :, 1] * 2 + c[:, :, 2]) + self.state(state.clamp(-6, 6))
         x = torch.cat([self.board(feats[i])[:, None], x], 1)
@@ -108,6 +109,8 @@ def fit(name, model, epochs, rate, batch, decay=0.01):
         held = F.binary_cross_entropy_with_logits(answers(model, stop), won[stop.to(dev)]).item()
         if held < best:
             best, kept = held, {k: v.detach().clone() for k, v in model.state_dict().items()}
+        if epochs * len(train) > 5e6 and isinstance(model, CardSet):
+            print(f"  epoch {epoch + 1}: {held:.4f} on the games kept for stopping, {time.time() - began:.0f} s", flush=True)
     model.load_state_dict(kept)
     logit = answers(model, test)
     report(name, logit, test, f"{sum(p.numel() for p in model.parameters()):,} weights, {time.time() - began:.0f} s")
@@ -116,9 +119,10 @@ def fit(name, model, epochs, rate, batch, decay=0.01):
 
 batch = num("batch", 2048)
 print(f"{'judge':<34}{'log loss':>8}{'right':>9}   by turn: 1-4 / 5-8 / 9-14 / 15+")
-fit("the two decks alone", Decks(), 4, 0.02, batch)
-fit("summary features", Numbers(False), 6, 2e-3, batch)
-fit("summary features and the decks", Numbers(True), 6, 2e-3, batch)
+if num("others", 1):  # others=0: the cards alone
+    fit("the two decks alone", Decks(), 4, 0.02, batch)
+    fit("summary features", Numbers(False), 6, 2e-3, batch)
+    fit("summary features and the decks", Numbers(True), 6, 2e-3, batch)
 model = CardSet(num("width", 128), num("layers", 3))
 fit("the cards", model, num("epochs", 6), num("rate", 1e-3), num("batch", 1024))
 if "out" in opts:
