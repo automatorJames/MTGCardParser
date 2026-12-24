@@ -229,7 +229,7 @@ public sealed record CardDefinition(
             spec.ManaCost is null ? ManaCost.Free : ManaCost.Parse(spec.ManaCost),
             // "Create Marit Lage, a legendary 20/20 black avatar creature token."
             // ("Eight colorless snow artifact tokens named replicated ring.")
-            [.. spec.Legendary ? ["Legendary"] : Array.Empty<string>(), .. spec.Snow ? ["Snow"] : Array.Empty<string>()],
+            [.. spec.Legendary ? ["Legendary"] : Array.Empty<string>(), .. spec.Snow == true ? ["Snow"] : Array.Empty<string>()],
             types.Count == 0 && spec.Predefined is not null ? PredefinedTypes(spec.Predefined) : types,
             subtypes.Count == 0 && spec.Predefined is not null ? PredefinedSubtypes(spec.Predefined) : subtypes,
             Stat(spec.Power),
