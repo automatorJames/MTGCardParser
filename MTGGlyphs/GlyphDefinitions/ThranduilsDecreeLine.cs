@@ -18,12 +18,11 @@ public class ThranduilsDecreeLine : Glyph, ICardSpecific
                 new Ir.WasAffectedThisWay(
                     new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Spell], [CardType.Permanent])),
                     "Countered"),
-                new Ir.Optional(
-                    new Ir.MayPlayFrom(
-                        You,
-                        [new("Cast", new Ir.Reference("#1", "that card", "spell"))],
-                        new("Exile"),
-                        true,
-                        Duration: new Ir.While(new Ir.IsInZone(new Ir.Reference("#1", "it", "spell"), new("Exile")))),
-                    You))));
+                // (The "may" is the permission's own: nothing is asked as this resolves.)
+                new Ir.MayPlayFrom(
+                    You,
+                    [new("Cast", new Ir.Reference("#1", "that card", "spell"))],
+                    new("Exile"),
+                    true,
+                    Duration: new Ir.While(new Ir.IsInZone(new Ir.Reference("#1", "it", "spell"), new("Exile")))))));
 }

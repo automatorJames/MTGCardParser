@@ -19,7 +19,9 @@ public class SquallGunbladeDuelistRule : Glyph, ICardSpecific
                             [CardType.Creature],
                             [CombatState.Attacking],
                             YouControl,
-                            [new Ir.CharacteristicBound(["Power"], new Ir.Special("ChosenNumber"), Ir.Comparison.Equal)]))),
+                            [
+                                new Ir.CharacteristicBound(["Power"], new Ir.Special("ChosenNumber"), Ir.Comparison.Equal),
+                                new Ir.InCombatWith(Player(Ir.PlayerKind.EachOpponent), "Attacking")]))),
                 new Ir.ThereAre(
                     new Ir.ObjectSelector(
                         Ir.Quantifier.Any,
@@ -27,5 +29,7 @@ public class SquallGunbladeDuelistRule : Glyph, ICardSpecific
                             [CardType.Creature],
                             [CombatState.Attacking],
                             YouControl,
-                            [new Ir.CharacteristicBound(["Toughness"], new Ir.Special("ChosenNumber"), Ir.Comparison.Equal)])))]));
+                            [
+                                new Ir.CharacteristicBound(["Toughness"], new Ir.Special("ChosenNumber"), Ir.Comparison.Equal),
+                                new Ir.InCombatWith(Player(Ir.PlayerKind.EachOpponent), "Attacking")])))]));
 }
