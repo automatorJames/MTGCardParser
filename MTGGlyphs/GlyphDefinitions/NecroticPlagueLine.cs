@@ -7,7 +7,7 @@ public class NecroticPlagueLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["when enchanted creature dies, its controller chooses target creature one of their opponents controls. return this card from its owner's graveyard to the battlefield attached to that creature"];
 
-    // Its controller picks one of their opponent's creatures, and the aura returns on it.
+    // Its controller picks the target, one of their opponent's creatures, and the aura returns on it.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.ObjectEvent(
             new Ir.ObjectSelector(Ir.Quantifier.Attached, new([CardType.Creature], [AttachedBy.Enchanted]), Binding: "#1"),
@@ -17,7 +17,7 @@ public class NecroticPlagueLine : Glyph, ICardSpecific
                 new Ir.PlayerSelector(Ir.PlayerKind.ControllerOf, new Ir.Reference("#1", "enchanted creature")),
                 From: [
                     new Ir.ObjectSelector(
-                        Ir.Quantifier.Any,
+                        Ir.Quantifier.Target,
                         new(
                             [CardType.Creature],
                             Controller: new(

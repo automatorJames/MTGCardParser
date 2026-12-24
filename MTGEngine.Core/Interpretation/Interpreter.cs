@@ -3680,7 +3680,7 @@ public static class Interpreter
 
             case CantPlay cantPlay:
             {
-                var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state, ctx.Controller);
+                var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(OfThatPlayer(cantPlay.Duration, ctx), state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, cantPlay, "duration", ctx);
                 var what = BoundsRead(NameRead(cantPlay.What, ctx), ctx);
@@ -4897,14 +4897,14 @@ public static class Interpreter
                         game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, CombatRules: rules), effect, ctx)));
                     return ctx;
                 }
-                foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: restriction.Cant.ToImmutableList()), effect, ctx)));
-                return ctx;
                 if (until != -1 && restriction.Objects is ObjectSelector general && IsRuleAboutAny(general) && ctx.Source is { } stated)
                 {
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(stated, 0, 0, [], until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
                     return ctx;
                 }
+                foreach (var id in objects)
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: restriction.Cant.ToImmutableList()), effect, ctx)));
+                return ctx;
             }
 
             // Collect evidence: exile cards from your graveyard, the greatest mana values first, until their total is enough.
@@ -6060,7 +6060,7 @@ public static class Interpreter
 
     /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
     static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>
-        duration is UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: Reference whose } } until && Resolver.Players(whose, ctx) is [var named]
+        duration is UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: (Reference or PlayerSelector { Kind: PlayerKind.OwnerOf }) and var whose } } until && Resolver.Players(whose, ctx) is [var named]
             ? until with { Phase = until.Phase with { Whose = new PinnedTargets([TargetRef.Of(named)]) } } : duration;
 
     /// <summary>The end of a triggered ability that lasts for the combat (CombatEnded).</summary>
@@ -6828,9 +6828,6 @@ public static class Interpreter
         return ctx;
     }
 
-    static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
-    {
-        var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
     /// <summary>
     /// Whether a rule made for a time about <paramref name="objects"/> is about whatever fits as it's applied: "creatures without
     /// flying can't block this turn" changes no characteristic and no controller, so it holds for a creature that comes later too
@@ -6842,6 +6839,9 @@ public static class Interpreter
         && filter.Controller is null or { Player: PlayerSelector { Kind: PlayerKind.You or PlayerKind.YourOpponents or PlayerKind.EachOpponent or PlayerKind.AnyOpponent, Of: null, Where: null }, Relation: "Control" }
         && (filter.With ?? []).All(w => w is HasKeywords or CharacteristicBound { Value: Fixed });
 
+    static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
+    {
+        var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
         return duration switch
         {
             // "For as long as that land has a blight counter on it": a condition about the object the effect is on, judged of

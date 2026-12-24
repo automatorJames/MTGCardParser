@@ -75,8 +75,8 @@ public sealed class EngineRoundThreeHundredSixTests
         var handBefore = game.State.Player(P0).Hand.Count;
         var ctx = new EffectContext(game, P0, null, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
 
-        // 10d6 has minimum total 10, so Farideh always gains flying+menace and draws a card.
-        Interpreter.Execute(new RollDice(new PlayerSelector(PlayerKind.You), new Fixed(10), 6), ctx);
+        // "If any of those results was 10 or higher": of ten d20 one is (ten d6 never show it, whatever they add up to).
+        Interpreter.Execute(new RollDice(new PlayerSelector(PlayerKind.You), new Fixed(10), 20), ctx);
         Settle(game);
 
         var traits = Characteristics.Of(game.State, game.State.Object(farideh));

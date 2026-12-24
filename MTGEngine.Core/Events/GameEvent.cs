@@ -518,6 +518,8 @@ public static class Reducer
                     Damage = 0,
                     EnteredThisTurn = entering,
                     // ("Counters remain on Skullbriar as it moves to any zone other than a player's hand or library.")
+                    // (The Fallen forgets whom it dealt damage to.)
+                    DealtDamageTo = null,
                     Counters = entering ? obj.Counters : moved.KeepsCounters ? obj.CounterMap.RemoveRange(obj.CounterMap.Keys.Where(Game.IsMarkerCounter).ToList()) : null,
                     CounterStamps = entering || moved.KeepsCounters ? obj.CounterStamps : null,
                     AttachedTo = entering ? moved.AttachTo : null,

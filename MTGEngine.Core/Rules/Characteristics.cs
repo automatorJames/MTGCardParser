@@ -1099,9 +1099,6 @@ public sealed record Characteristics(
         }
     }
 
-    static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
-    {
-        foreach (var source in state.Battlefield.Concat(state.Emblems))
     /// <summary>The rules held for a time (<see cref="IsHeldRule"/>), each with what made it, controlled by who made it.</summary>
     static IEnumerable<(Effect Effect, GameObject Maker)> HeldRules(GameState state) =>
         from held in state.Temporary
@@ -1114,6 +1111,9 @@ public sealed record Characteristics(
     static bool IsHeldRule(TemporaryEffect held) =>
         held is { Standing: true, WhileController: not null, Abilities: [StaticAbility { Effect: CombatRestriction or CantBeTargeted }] };
 
+    static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
+    {
+        foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
             if (source.FaceDown)
                 continue;
@@ -1144,14 +1144,14 @@ public sealed record Characteristics(
             }
         }
 
-        foreach (var (ability, source) in FromGraveyards(state).Concat(FromStack(state)))
-            foreach (var effect in Continuous(During(ability.Effect, state, source)))
-                if (ObjectsOf(effect) is { } objects)
         // "Creatures without flying can't block this turn": the rule, held for its time by what made it, wherever that is now.
         foreach (var (effect, maker) in HeldRules(state))
             if (Continuous(effect).Any() && ObjectsOf(effect) is { } objects)
                 yield return (effect, objects, maker);
 
+        foreach (var (ability, source) in FromGraveyards(state).Concat(FromStack(state)))
+            foreach (var effect in Continuous(During(ability.Effect, state, source)))
+                if (ObjectsOf(effect) is { } objects)
                     yield return (effect, objects, source);
     }
 
@@ -1518,15 +1518,15 @@ public sealed record Characteristics(
             }
         }
 
+        foreach (var (effect, source) in HeldRules(state))
+            yield return (effect, source);
+
         foreach (var (ability, source) in FromGraveyards(state))
             foreach (var effect in Flatten(ability.Effect))
                 yield return (effect, source);
 
         foreach (var (ability, source) in FromStack(state))
             yield return (ability.Effect, source);
-        foreach (var (effect, source) in HeldRules(state))
-            yield return (effect, source);
-
     }
 
     /// <summary>
