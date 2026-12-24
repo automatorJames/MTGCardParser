@@ -3558,7 +3558,12 @@ public static class Interpreter
                         revealed.Add(TargetRef.Of(id));
                         game.Emit(new Revealed([id]));
                         if (until.Verb == "Exile")
+                        {
                             game.MoveToZone(id, Zone.Exile);
+                            // ("A card exiled with Krang & Shredder": exiled with it as by any other exiling.)
+                            if (ctx.Source is { } exiling && game.State.Object(exiling) is { } exiledBy && game.State.Object(id) is { Zone: Zone.Exile } gone)
+                                game.Emit(new ExiledWith(new ExileLink(exiling, exiledBy.ZoneChangeCount, id, gone.ZoneChangeCount, player, ctx.Controller)));
+                        }
                         if (totalBound is not null)
                         {
                             if (game.State.Object(id) is { } counted)
