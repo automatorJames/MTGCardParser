@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
+    <!-- The duel server is a program with settings of its own; only its code is wanted here. -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The card pool, the card catalog and reading deck lists; and, one day, the duels themselves. -->
+    <ProjectReference Include="..\MTGDuel.Server\MTGDuel.Server.csproj" />
+  </ItemGroup>
+
+</Project>

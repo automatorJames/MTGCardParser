@@ -13,7 +13,8 @@ function inTown(n = 0): Sim {
   return sim
 }
 const door = (sim: Sim, n: number) => sim.area.sites.filter(s => s.kind === 'door')[n]
-function inHouse(n = 0): Sim {
+/** Indoors in the first town. Its first door is the card shop's, so the houses begin at the second. */
+function inHouse(n = 1): Sim {
   const sim = inTown()
   sim.visit(door(sim, n))
   assert.ok(until(sim, () => sim.area.kind === 'room', 25) < 25, `door ${n}`)
@@ -26,8 +27,8 @@ test('every door in a town leads into a house called after it, and out again to 
     const sim = inTown(n % 4), d = door(sim, n), town = sim.area, folk = sim.actors
     sim.visit(d)
     assert.ok(until(sim, () => sim.area.kind === 'room', 25) < 25, `${town.name}: ${d.name}`)
-    assert.equal(sim.placeName, d.name)
-    assert.equal(sim.actors.length, 0)
+    // The first door is the card shop's, which has a name of its own and people in it.
+    if (n) { assert.equal(sim.placeName, d.name); assert.equal(sim.actors.length, 0) } else { assert.notEqual(sim.placeName, d.name); assert.equal(sim.actors.length, 6) }
     until(sim, () => false, 0.5)
     // Out by walking over the threshold.
     assert.ok(until(sim, () => sim.area.kind === 'town', 3, () => ({ x: 0, y: 1 })) < 3)

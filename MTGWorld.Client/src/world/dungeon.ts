@@ -135,7 +135,7 @@ export function makeDungeon(site: Site): Area & { den: Den } {
     if (c === 'M') den.posts.push([x, y])
     if (c === 'B') den.fires.push({ lit: false, site: thing('Cold Brazier', x, y, { piece: 'fire', tall: 1.5, lines: ['It crackles, pleased with itself.'] }) })
     if (c === 'S') thing('Tablet', x, y, { piece: 'tablet', tall: 1.5, verb: 'Read', lines: TABLETS[tablets++] })
-    if (c === 'C') thing('Dragon\u2019s Chest', x, y, { piece: 'chest', reach: 1.6, ex: x - 1.35, ey: y + 0.35, tall: 1.3, lines: ['A single card, still warm from being slept on.', 'You have nowhere to keep it yet. It will wait here, and so will she.'] })
+    if (c === 'C') thing('Dragon\u2019s Chest', x, y, { piece: 'chest', reach: 1.6, ex: x - 1.35, ey: y + 0.35, tall: 1.3, lines: ['A single card, still warm from being slept on.', 'You lower the lid, very gently.'] })
     if (c === 'X') sites.push({ id: 99, kind: 'exit', name: 'Daylight', region: site.region, x, y, ex: x, ey: y - 0.3, v: 0 })
   }))
   const lady = thing('Sleeping Dragon', 10.5, 5.5, { piece: 'dragon', reach: 4.4, tall: 3.1, ex: 7.5, ey: 8.2, lines: ['You think better of it.', 'She is much bigger from here.'] })

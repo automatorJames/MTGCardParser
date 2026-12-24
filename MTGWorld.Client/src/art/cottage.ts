@@ -12,7 +12,8 @@ const CLAY = hex('#b8653f'), GREEN = hex('#5f9a48'), BRICK = hex('#a09488')
 type V3 = [number, number, number]
 
 /** The floor, the walls, and the scrap of garden it all stands on. */
-export function shellModel(region: number): Model {
+/** The room itself. A shop does without the window behind, where its shelves stand. */
+export function shellModel(region: number, shop = false): Model {
   const m = new Model(), r = rng(12), wall = mix(hex('#ecd9b4'), BUILD[region].wall, 0.35), accent = hex(COLOR_ACCENT[region])
   const grass = MOODS[region].ground
   // The garden, the footing and the boards.
@@ -67,8 +68,10 @@ export function shellModel(region: number): Model {
   m.box(5.02, 0, 7.42, 0.96, 0.025, 0.5, hex('#8a6a45')); m.box(5.08, 0.02, 7.47, 0.84, 0.012, 0.4, hex('#a98556'))
   // Windows: one behind, one over the table and one that lights the chest.
   const pane = hex('#fff3cf'), drape = mix(accent, CREAM, 0.35)
-  m.box(7.12, 1.18, 1, 0.86, 0.86, 0.06, DARK); m.box(7.19, 1.25, 1.03, 0.72, 0.72, 0.05, pane, 'glow'); m.box(7.52, 1.25, 1.05, 0.05, 0.72, 0.05, DARK); m.box(7.19, 1.58, 1.05, 0.72, 0.05, 0.05, DARK)
-  m.box(7, 1.1, 1, 1.1, 0.08, 0.2, PALE); m.box(6.98, 1.14, 1.06, 0.2, 0.98, 0.07, drape); m.box(7.92, 1.14, 1.06, 0.2, 0.98, 0.07, drape); m.box(6.95, 2.1, 1.06, 1.2, 0.09, 0.09, drape)
+  if (!shop) {
+    m.box(7.12, 1.18, 1, 0.86, 0.86, 0.06, DARK); m.box(7.19, 1.25, 1.03, 0.72, 0.72, 0.05, pane, 'glow'); m.box(7.52, 1.25, 1.05, 0.05, 0.72, 0.05, DARK); m.box(7.19, 1.58, 1.05, 0.72, 0.05, 0.05, DARK)
+    m.box(7, 1.1, 1, 1.1, 0.08, 0.2, PALE); m.box(6.98, 1.14, 1.06, 0.2, 0.98, 0.07, drape); m.box(7.92, 1.14, 1.06, 0.2, 0.98, 0.07, drape); m.box(6.95, 2.1, 1.06, 1.2, 0.09, 0.09, drape)
+  }
   for (const s of [-1, 1]) {
     const x = s < 0 ? 1 : 9.94, z = s < 0 ? 5.45 : 3.95, wide = s < 0 ? 0.95 : 1.05, up = s < 0 ? 0.98 : 1.18, tall = s < 0 ? 0.72 : 0.95
     m.box(x, up, z, 0.06, tall, wide, DARK); m.box(x + (s < 0 ? 0.03 : -0.02), up + 0.07, z + 0.07, 0.05, tall - 0.14, wide - 0.14, pane, 'glow')

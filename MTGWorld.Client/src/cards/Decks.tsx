@@ -1,0 +1,34 @@
+import { useCallback, useMemo, useState } from 'react'
+import { CardFace } from '@duel/decks/CardImage'
+import { type BuilderGame, DeckBuilder } from '@duel/decks/DeckBuilder'
+import type { PoolCard } from '@duel/decks/pool'
+import '@duel/decks/decks.css'
+import { useCards } from './hooks.ts'
+import { Coins, PixelCard } from './PixelCard.tsx'
+import { current, decks, FREE, usePlayer, world } from './world.ts'
+
+/** The duel's own deck builder, with the player's cards in it and the game's look on them. */
+export default function Decks({ onClose }: { onClose: () => void }) {
+  const player = usePlayer()!, { values } = useCards(), { id: playerId, deckId: carried, cards } = player
+  const [open, setOpen] = useState<string | null>(() => (current()?.deckId ? String(current()!.deckId) : null))
+  const has = useMemo(() => new Map(cards.map(c => [c.name, c.count])), [cards])
+  const game = useMemo((): BuilderGame => ({
+    key: `world.${playerId}`,
+    back: 'Back to the road',
+    owned: name => (FREE.has(name) ? Infinity : has.get(name) ?? 0),
+    decks,
+    tools: (deck, dirty) => {
+      const id = Number(deck.id)
+      return id && id === carried ? <span className="carried">★ The deck you carry</span> : <button disabled={!id || dirty} title={dirty || !id ? 'Save it first' : 'Play with this deck from now on'} onClick={() => void world.carry(id)}>Carry this deck</button>
+    },
+    about: (card: PoolCard) => (FREE.has(card.name) ? 'Free in any card shop' : <>You have {has.get(card.name) ?? 0} · worth <Coins n={values?.get(card.name)?.price ?? 0} /></>),
+  }), [playerId, carried, has, values])
+  const face = useCallback(({ card, width }: { card: PoolCard; width: number }) => <PixelCard card={card} width={width} rarity={values?.get(card.name)?.rarity} />, [values])
+  return (
+    <div className="duel-ui">
+      <CardFace.Provider value={face}>
+        <DeckBuilder game={game} deckId={open ?? undefined} onOpen={setOpen} onExit={onClose} />
+      </CardFace.Provider>
+    </div>
+  )
+}

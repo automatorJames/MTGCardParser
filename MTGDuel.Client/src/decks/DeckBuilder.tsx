@@ -1,27 +1,50 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { Card } from '../duel'
-import { deleteDeck, getDeck, listDecks, saveDeck, savedShowBotDecks, type DeckSummary } from './api'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, useContext } from 'react'
+import { Card } from '../duel/components/Card'
+import { deleteDeck, getDeck, listDecks, saveDeck, savedShowBotDecks } from './api'
+import { CardFace } from './CardImage'
 import { CollectionGrid } from './CollectionGrid'
 import { DeckListPanel } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
 import { FilterPanel } from './FilterPanel'
 import { ImportDialog } from './ImportDialog'
-import { add, applyBatch, emptyDeck, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, withLandArt, type Batch, type Board, type Deck, type DeckEntry, type Pick } from './deck'
+import { add, applyBatch, copies, emptyDeck, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, withLandArt, type Batch, type Board, type Deck, type DeckEntry, type Pick } from './deck'
 import { applyFilters, NO_FILTERS, upgradeFilters, type Filters } from './filters'
 import { usePool, type PoolCard } from './pool'
 import { PrintingPicker } from './PrintingPicker'
 import { printingFor, printingLabel, printingUrl, usePrintings } from './printings'
 import './decks.css'
 
+/** A larger game the builder is opened in, where the player has cards of their own and decks kept with them. */
+export interface BuilderGame {
+  /** Sets this game's draft and view apart from any other's in the browser. */
+  key: string
+  back: string
+  /** How many of a card the player has; infinitely many of those that are free. */
+  owned: (name: string) => number
+  decks: {
+    list: () => Promise<{ id: string; name: string; mainCount: number; sideboardCount: number; problems: string[] }[]>
+    get: (id: string) => Promise<{ deck: Deck; problems: string[] }>
+    save: (deck: Deck) => Promise<{ deck: Deck; problems: string[] }>
+    remove: (id: string) => Promise<void>
+  }
+  /** What else there is to do with the deck, beside its name. */
+  tools?: (deck: Deck, dirty: boolean) => ReactNode
+  /** What else there is to know about a card, under it. */
+  about?: (card: PoolCard) => ReactNode
+}
+
+const SERVER: BuilderGame['decks'] = { list: () => listDecks(savedShowBotDecks()), get: getDeck, save: saveDeck, remove: deleteDeck }
+
 interface DeckBuilderProps {
+  game?: BuilderGame
   /** The saved deck to open (from the address: #/decks/<id>); none for the draft or a new deck. */
   deckId?: string
   onOpen: (id: string | null) => void
   onExit: () => void
 }
 
-const DRAFT = 'mtgduel.deckDraft'
-const VIEW = 'mtgduel.deckBuilderView'
+const DRAFT_KEY = 'mtgduel.deckDraft'
+const VIEW_KEY = 'mtgduel.deckBuilderView'
 
 interface Draft { deck: Deck; saved: Deck | null }
 interface ViewSettings { filters: Filters; tile: number; pile: number; piles: number }
@@ -42,7 +65,8 @@ function stored<T>(key: string, fallback: T): T {
  * collection above the deck (as piles by mana value), the hovered card and the deck as a list on the right. Decks
  * are saved by name on the server, so either seat of a match can play them.
  */
-export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
+export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) {
+  const kept = game?.decks ?? SERVER, DRAFT = DRAFT_KEY + (game ? `.${game.key}` : ''), VIEW = VIEW_KEY + (game ? `.${game.key}` : '')
   const { pool, error: poolError } = usePool()
   const [draft, setDraft] = useState<Draft>(() => stored<Draft>(DRAFT, { deck: emptyDeck(), saved: null }))
   const deck = draft.deck
@@ -55,15 +79,15 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     setSteps({ undo: undo.length, redo: redo.length })
   }, [])
   const [view, setView] = useState<ViewSettings>(() => {
-    const v = stored<ViewSettings>(VIEW, { filters: NO_FILTERS, tile: 150, pile: 110, piles: 300 })
+    const v = stored<ViewSettings>(VIEW, { filters: { ...NO_FILTERS, mine: !!game }, tile: 150, pile: 110, piles: 300 })
     return { ...v, filters: upgradeFilters(v.filters) }
   })
   const [hover, setHoverState] = useState<{ card: PoolCard; printing: string | null } | null>(null)
   const setHover = useCallback((card: PoolCard | null, printing?: string | null) => setHoverState(card ? { card, printing: printing ?? null } : null), [])
-  const printings = usePrintings()
+  const printings = usePrintings(!game)
   // The card whose art is being chosen.
   const [picking, setPicking] = useState<string | null>(null)
-  const [decks, setDecks] = useState<DeckSummary[]>([])
+  const [decks, setDecks] = useState<Awaited<ReturnType<BuilderGame['decks']['list']>>>([])
   const [importing, setImporting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null)
@@ -71,8 +95,8 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   const dirty = !draft.saved || !sameCards(deck, draft.saved)
   const filters = view.filters
 
-  useEffect(() => { localStorage.setItem(DRAFT, JSON.stringify(draft)) }, [draft])
-  useEffect(() => { localStorage.setItem(VIEW, JSON.stringify(view)) }, [view])
+  useEffect(() => { localStorage.setItem(DRAFT, JSON.stringify(draft)) }, [DRAFT, draft])
+  useEffect(() => { localStorage.setItem(VIEW, JSON.stringify(view)) }, [VIEW, view])
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty && deck.main.length + deck.sideboard.length > 0) e.preventDefault() }
     window.addEventListener('beforeunload', warn)
@@ -84,13 +108,13 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), bad ? 4000 : 2000)
   }, [])
 
-  const refreshDecks = useCallback(() => listDecks(savedShowBotDecks()).then(setDecks).catch(() => {}), [])
+  const refreshDecks = useCallback(() => kept.list().then(setDecks).catch(() => {}), [kept])
   useEffect(() => { void refreshDecks() }, [refreshDecks])
 
   // The deck in the address: opened from the server unless it's the one being edited.
   useEffect(() => {
     if (!deckId || deckId === deck.id) return
-    getDeck(deckId)
+    kept.get(deckId)
       .then(({ deck: loaded }) => { setDraft({ deck: loaded, saved: loaded }); setHistory([], []) })
       .catch((e) => flash(`Couldn't open ${deckId}: ${e}`, true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +162,12 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     setView((v) => ({ ...v, filters: to.filters }))
   }, [])
 
-  const addCard = useCallback((card: PoolCard, board: Board, printing?: string) => edit((d) => add(d, card, board, 1, printing), `${card.name}: a deck may hold ${card.limit}`), [edit])
+  // Keeping to one's own cards, a deck can't take more of one than there are; otherwise it may be planned for.
+  const mine = game && filters.mine ? game.owned : undefined
+  const addCard = useCallback((card: PoolCard, board: Board, printing?: string) => {
+    if (mine && copies(latest.current.deck, card.name) >= mine(card.name)) flash(`${card.name}: you have ${mine(card.name)}`, true)
+    else edit((d) => add(d, card, board, 1, printing), `${card.name}: a deck may hold ${card.limit}`)
+  }, [edit, flash, mine])
   const removeCard = useCallback((name: string, board: Board) => edit((d) => remove(d, name, board)), [edit])
   const moveCard = useCallback((name: string, from: Board) => edit((d) => move(d, name, from)), [edit])
   /** Cards picked together (the lasso), changed in one step: one undo takes it all back. */
@@ -170,7 +199,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     if (busy) return
     setBusy(true)
     try {
-      const { deck: saved, problems } = await saveDeck(deck)
+      const { deck: saved, problems } = await kept.save(deck)
       setDraft({ deck: saved, saved })
       flash(problems.length ? `Saved ${saved.name} (not playable yet: ${problems.length} problem${problems.length > 1 ? 's' : ''})` : `Saved ${saved.name}`)
       void refreshDecks()
@@ -180,7 +209,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     } finally {
       setBusy(false)
     }
-  }, [busy, deck, deckId, flash, onOpen, refreshDecks])
+  }, [busy, deck, deckId, flash, kept, onOpen, refreshDecks])
 
   const leaveDeck = () => !dirty || deck.main.length + deck.sideboard.length === 0 || window.confirm(`${deck.name} has unsaved changes. Leave it anyway?`)
 
@@ -199,7 +228,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   const removeDeck = async () => {
     if (!deck.id || !window.confirm(`Delete ${deck.name}? This can't be undone.`)) return
     try {
-      await deleteDeck(deck.id)
+      await kept.remove(deck.id)
       flash(`Deleted ${deck.name}`)
       setDraft({ deck: emptyDeck(), saved: null })
       void refreshDecks()
@@ -242,10 +271,10 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [save, undoOnce, redoOnce])
 
-  const shown = useMemo(() => (pool ? applyFilters(pool, filters) : []), [pool, filters])
+  const shown = useMemo(() => (pool ? applyFilters(pool, filters, game && ((name) => game.owned(name) > 0)) : []), [pool, filters, game])
   // With sets chosen, each card shows its newest printing among them: a deck built from one set looks like that set.
   const printingOf = useCallback((card: PoolCard) => (filters.sets.length > 0 ? printingFor(printings?.get(card.name), filters.sets) : undefined), [filters.sets, printings])
-  const problems = useMemo(() => (pool ? deckProblems(deck, pool) : []), [pool, deck])
+  const problems = useMemo(() => (pool ? deckProblems(deck, pool, game?.owned) : []), [pool, deck, game])
   const lands = useMemo(() => (pool ? planLands(deck, pool) : ''), [pool, deck])
   const exportBlocked = problems.length > 0 ? `Can't export yet:\n${problems.map((p) => `• ${p}`).join('\n')}` : null
   const resetKey = JSON.stringify(filters)
@@ -272,7 +301,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   return (
     <div className="builder">
       <div className="builder-top">
-        <button onClick={() => { if (leaveDeck()) onExit() }} title="Back to the duel setup">← Duel</button>
+        <button onClick={() => { if (leaveDeck()) onExit() }} title={game ? undefined : 'Back to the duel setup'}>← {game?.back ?? 'Duel'}</button>
         <input className="deck-name" value={deck.name} onChange={(e) => setDraft((d) => ({ ...d, deck: { ...d.deck, name: e.target.value } }))} aria-label="Deck name" />
         <span className={`save-state ${dirty ? 'dirty' : ''}`}>{dirty ? '● unsaved' : 'saved'}</span>
         <button className="primary" disabled={busy} onClick={() => void save()} title="Save (Ctrl+S)">Save</button>
@@ -291,18 +320,19 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
         <button onClick={undoOnce} disabled={steps.undo === 0} title="Undo (Ctrl+Z): cards, filters and search">↶</button>
         <button onClick={redoOnce} disabled={steps.redo === 0} title="Redo (Ctrl+Y)">↷</button>
         <button onClick={() => void removeDeck()} disabled={!deck.id}>Delete</button>
+        {game?.tools?.(deck, dirty)}
         <span className="spacer" />
         <label className="zoom" title="Card size">🔍 <input type="range" min={90} max={260} value={view.tile} onChange={(e) => setView((v) => ({ ...v, tile: Number(e.target.value) }))} /></label>
       </div>
       <div className="builder-body">
-        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} />
+        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} owns={!!game} />
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
-          <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} />
+          <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} owned={game?.owned} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
           <DeckPiles deck={deck} pool={pool} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onBatch={batchCards} onHover={setHover} />
         </div>
         <div className="builder-right">
-          <Preview shown={hover} pool={pool} />
+          <Preview shown={hover} pool={pool} about={game?.about} />
           <DeckListPanel deck={deck} pool={pool} lands={lands} problems={problems}
             onLands={() => edit((d) => {
               const plan = pool && planLands(d, pool)
@@ -310,7 +340,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
               // With sets filtered for, the basics come in the newest of those sets' art (an older one where it has none).
               return { ...d, main: withLandArt(plan, d, (name) => (filters.sets.length > 0 ? printingFor(printings?.get(name), filters.sets) : undefined)) }
             })}
-            onPickArt={setPicking}
+            onPickArt={game ? undefined : setPicking}
             onAdd={addCard} onRemove={removeCard} onMove={moveCard} onHover={setHover} />
         </div>
       </div>
@@ -325,7 +355,8 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
 }
 
 /** The card under the pointer, large, in the printing it's shown in, with that set and how many a deck may hold. */
-function Preview({ shown: now, pool }: { shown: { card: PoolCard; printing: string | null } | null; pool: { setsByCode: Map<string, { name: string }> } }) {
+function Preview({ shown: now, pool, about }: { shown: { card: PoolCard; printing: string | null } | null; pool: { setsByCode: Map<string, { name: string }> }; about?: BuilderGame['about'] }) {
+  const Face = useContext(CardFace)
   const [last, setLast] = useState<{ card: PoolCard; printing: string | null } | null>(null)
   useEffect(() => { if (now) setLast(now) }, [now])
   const shown = now ?? last
@@ -339,9 +370,10 @@ function Preview({ shown: now, pool }: { shown: { card: PoolCard; printing: stri
   const sets = card.sets.length
   return (
     <div className="builder-preview">
-      {src ? <img src={src} alt={card.name} onError={() => setFailed(src)} /> : <Card cardName={card.name} width={400} />}
+      {Face ? <Face card={card} width={330} /> : src ? <img src={src} alt={card.name} onError={() => setFailed(src)} /> : <Card cardName={card.name} width={400} />}
       <div className="hint preview-facts">
         {card.rarity} · {pool.setsByCode.get(setCode)?.name ?? setCode.toUpperCase()}{printing ? ` ${printingLabel(printing).split(' ')[1]}` : ''}{sets > 1 ? ` (${sets} sets)` : ''} · {card.limit == null ? 'any number per deck' : `up to ${card.limit} per deck`}
+        {about ? <div>{about(card)}</div> : null}
       </div>
     </div>
   )

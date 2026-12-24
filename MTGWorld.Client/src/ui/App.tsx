@@ -1,8 +1,20 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import '@fontsource/jersey-10/latin-400.css'
+import '@fontsource/vt323/latin-400.css'
 import { COLOR_ACCENT } from '../art/palette.ts'
+import { Binder } from '../cards/Binder.tsx'
+import '../cards/cards.css'
+import { type Find, Found, Pack } from '../cards/Finds.tsx'
+import { Coins } from '../cards/PixelCard.tsx'
+import { ShopScreen } from '../cards/ShopScreen.tsx'
+import { ASLEEP, current, type Player, type Summary, usePlayer, world } from '../cards/world.ts'
 import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
+import type { Want } from '../world/sim.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
+
+// The deck builder is large, and only fetched when it is opened.
+const Decks = lazy(() => import('../cards/Decks.tsx'))
 
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
 const params = new URLSearchParams(location.search)
@@ -14,7 +26,25 @@ export function App() {
   const [tuning, setTuning] = useState(false)
   const [color, setColor] = useState(saved >= 0 && saved < 5 ? saved : 4)
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
-  if (playing) return <Play color={color} onLeave={() => setPlaying(false)} />
+  const [games, setGames] = useState<Summary[]>([]), [pack, setPack] = useState<Player | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false)
+  // The list of games is as it was left: read again on coming back to the menu.
+  useEffect(() => { if (!playing) world.players().then(g => { setGames(g); setTrouble(null) }, e => setTrouble((e as Error).message)) }, [playing])
+  const open = async (id: number) => {
+    setBusy(true)
+    try { setColor((await world.open(id)).color); setPlaying(true) } catch (e) { setTrouble((e as Error).message) } finally { setBusy(false) }
+  }
+  const begin = async () => {
+    setBusy(true)
+    try { setPack(await world.begin(color, seed)) } catch (e) {
+      // Without its server the world can still be walked in, with no cards.
+      if ((e as Error).message === ASLEEP) { world.close(); setPlaying(true) } else setTrouble((e as Error).message)
+    } finally { setBusy(false) }
+  }
+  const forget = async (g: Summary) => {
+    try { await world.forget(g.id); setGames(games.filter(x => x !== g)) } catch (e) { setTrouble((e as Error).message) }
+  }
+  if (playing) return <Play color={current()?.color ?? color} world={current()?.seed ?? seed} onLeave={() => setPlaying(false)} />
+  if (pack) return <Pack player={pack} onDone={() => { setPack(null); setPlaying(true) }} />
   return (
     <main className="menu">
       <h1>Overworld</h1>
@@ -29,9 +59,16 @@ export function App() {
         ))}
       </div>
       <div className="start">
-        <button className="go" autoFocus onClick={() => setPlaying(true)}>Set out</button>
+        <button className="go" autoFocus disabled={busy} onClick={() => void begin()}>{games.length ? 'New game' : 'Set out'}</button>
         <button onClick={() => setTuning(true)}>Settings</button>
       </div>
+      {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server is asleep, so there are no cards or shops just now. The world can still be walked.' : trouble}</p>}
+      {games.length > 0 && (
+        <section className="games" aria-label="Go on with">
+          <h2>Go on with</h2>
+          <ul>{games.map(g => <SavedGame key={g.id} game={g} busy={busy} onOpen={() => void open(g.id)} onForget={() => void forget(g)} />)}</ul>
+        </section>
+      )}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       <dl className="keys">
         <dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd>
@@ -43,7 +80,20 @@ export function App() {
   )
 }
 
-function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
+function SavedGame({ game: g, busy, onOpen, onForget }: { game: Summary; busy: boolean; onOpen: () => void; onForget: () => void }) {
+  // Forgetting takes a second press, as there is no getting it back.
+  const [sure, setSure] = useState(false), when = new Date(g.played)
+  return (
+    <li style={{ '--c': COLOR_ACCENT[g.color] } as React.CSSProperties}>
+      <button className="on" disabled={busy} onClick={onOpen}><b>{COLORS[g.color]}</b> {g.cards} cards <Coins n={g.coins} /> <small>{when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, {when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small></button>
+      <button className="forget" onClick={() => (sure ? onForget() : setSure(true))} onBlur={() => setSure(false)}>{sure ? 'Really forget it?' : 'Forget'}</button>
+    </li>
+  )
+}
+
+type Panel = { is: 'binder' } | { is: 'decks' } | { is: 'shop'; with: Extract<Want, { kind: 'trade' }> }
+
+function Play({ color, world: seed, onLeave }: { color: number; world: number; onLeave: () => void }) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -53,6 +103,8 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([])
+  const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), [])
 
   useEffect(() => {
     const g = new Game(host.current!, color, seed)
@@ -62,6 +114,11 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
     g.onHud = setHud
     let n = 0
     g.onSay = text => setSaid({ text, n: ++n })
+    let found = 0
+    g.onWant = w => {
+      if (w.kind === 'trade') { if (current()) setPanel({ is: 'shop', with: w }); else g.onSay('There are no cards in this game. They need the game\u2019s server, and a game begun from the menu.') }
+      else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
+    }
     g.onKey = code => {
       if (code === 'KeyM') setLarge(v => !v)
       else if (code === 'KeyH') setHelp(v => !v)
@@ -79,7 +136,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
   }, [said])
 
   // The world waits while one looks at the settings, and shows each change as it is made.
-  useEffect(() => { game.current?.hold(tuning) }, [tuning])
+  useEffect(() => { game.current?.hold(tuning || !!panel) }, [tuning, panel])
   const foe = hud?.encounter?.foe
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
@@ -88,6 +145,11 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       <nav className="bar">
         <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
         <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
+        {player && <>
+          <button onClick={() => setPanel({ is: 'binder' })}>Binder</button>
+          <button onClick={() => setPanel({ is: 'decks' })}>Decks</button>
+          <Coins n={player.coins} />
+        </>}
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
       <canvas ref={map} hidden={hud?.indoors} className={`map${large ? ' large' : ''}${teleport ? ' there' : ''}`} width={large ? 1000 : 200} height={large ? 1000 : 200} />
@@ -99,6 +161,10 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       )}
       {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
       {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
+      {finds[0] && <Found find={finds[0]} onGone={gone} />}
+      {panel?.is === 'binder' && <Binder onClose={shut} />}
+      {panel?.is === 'decks' && <Suspense fallback={<div className="sheet"><p className="trouble">Clearing the table…</p></div>}><Decks onClose={shut} /></Suspense>}
+      {panel?.is === 'shop' && <ShopScreen with={panel.with} onClose={shut} />}
       {said && <div className="said" key={said.n}>{said.text}</div>}
       {foe?.traits && (
         <div className="meet" role="status">

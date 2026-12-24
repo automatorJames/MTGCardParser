@@ -92,6 +92,8 @@ export interface Area {
   houses: House[]
   sites: Site[]
   start: { x: number; y: number }
+  /** How rare a card there is in the chest here, from 0 to 3, if there is one. */
+  prize?: number
   /** What there is in a dungeon, and how things stand there. */
   den?: Den
 }

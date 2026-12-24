@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "MTGWorld.Server": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5392",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    }
+  }
+}

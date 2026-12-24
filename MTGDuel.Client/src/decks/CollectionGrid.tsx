@@ -14,6 +14,8 @@ interface CollectionGridProps {
   onAdd: (card: PoolCard, sideboard: boolean, printing: string | undefined) => void
   onRemove: (card: PoolCard) => void
   onHover: OnHover
+  /** How many of a card the player has, in a game where cards are had: shown on it, and it is faded when there are none left to add. */
+  owned?: (name: string) => number
 }
 
 const GAP = 8
@@ -22,7 +24,7 @@ const GAP = 8
  * The collection as card images, only the rows in view drawn (the pool is tens of thousands of cards). Click adds a
  * copy to the main deck, shift-click to the sideboard, right-click takes one out.
  */
-export function CollectionGrid({ cards, deck, width, resetKey, printingOf, onAdd, onRemove, onHover }: CollectionGridProps) {
+export function CollectionGrid({ cards, deck, width, resetKey, printingOf, onAdd, onRemove, onHover, owned }: CollectionGridProps) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 800, height: 600 })
   const [scroll, setScroll] = useState(0)
@@ -56,6 +58,7 @@ export function CollectionGrid({ cards, deck, width, resetKey, printingOf, onAdd
       const side = countOf(deck.sideboard, card.name)
       const full = card.limit != null && copies(deck, card.name) >= card.limit
       const printing = printingOf(card)
+      const have = owned?.(card.name)
       tiles.push(
         <div key={card.name} className="grid-slot" style={{ top: row * rowHeight + GAP, left: left + col * (width + GAP), width, height }}>
           <CardImage
@@ -63,6 +66,7 @@ export function CollectionGrid({ cards, deck, width, resetKey, printingOf, onAdd
             printing={printing}
             width={width}
             onHover={onHover}
+            dim={have === 0}
             onClick={(e: MouseEvent) => onAdd(card, e.shiftKey, printing)}
             onContextMenu={(e: MouseEvent) => { e.preventDefault(); onRemove(card) }}
             title={full ? `${card.name}: the deck has ${card.limit} (the most it may)` : undefined}
@@ -70,6 +74,7 @@ export function CollectionGrid({ cards, deck, width, resetKey, printingOf, onAdd
             {main + side > 0 ? (
               <div className={`copies ${full ? 'full' : ''}`}>{main > 0 ? main : ''}{side > 0 ? <span className="sb">{main > 0 ? '+' : ''}{side} SB</span> : null}</div>
             ) : null}
+            {have != null && Number.isFinite(have) ? <div className={`owned ${have === 0 ? 'none' : ''}`}>{have === 0 ? 'not yours' : `have ${have}`}</div> : null}
           </CardImage>
         </div>,
       )

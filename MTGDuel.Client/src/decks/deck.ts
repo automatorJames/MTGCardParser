@@ -66,7 +66,7 @@ export function move(deck: Deck, name: string, from: Board): Deck {
 }
 
 /** The cards over their copy limit or not in the pool, as the server would report them. */
-export function problems(deck: Deck, pool: Pool): string[] {
+export function problems(deck: Deck, pool: Pool, owned?: (name: string) => number): string[] {
   const out: string[] = []
   const names = new Set([...deck.main, ...deck.sideboard].map((x) => x.name))
   for (const name of names) {
@@ -74,6 +74,7 @@ export function problems(deck: Deck, pool: Pool): string[] {
     const n = copies(deck, name)
     if (!card) out.push(`${name}: not a card the engine can run`)
     else if (card.limit != null && n > card.limit) out.push(`${name}: ${n} copies (at most ${card.limit})`)
+    else if (owned && n > owned(name)) out.push(`${name}: ${n} in the deck, and you have ${owned(name)}`)
   }
   if (total(deck.main) === 0) out.push('The main deck is empty')
   return out

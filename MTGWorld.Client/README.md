@@ -1,6 +1,6 @@
 # Overworld
 
-The overworld of the Shandalar-style RPG: walking, mobs and places, with no duels, trading or saving yet. A duel is to begin wherever the game now says "a duel would begin here".
+The overworld of the Shandalar-style RPG: walking, mobs and places, and cards to find, trade and build decks of. There are no duels yet: one is to begin wherever the game now says "a duel would begin here".
 
 It is drawn as an HD-2D diorama: pixel-art sprites standing in a lit 3D scene (three.js). Two other styles were tried, a 2D pixel isometric and a low-poly isometric; they are in git at `9c966b87`.
 
@@ -11,9 +11,12 @@ cd MTGWorld.Client
 npm install
 npm run dev      # http://localhost:5391
 npm test
+
+cd ..
+dotnet run --project MTGWorld.Server      # http://localhost:5392, for the cards
 ```
 
-It needs no server. `?play&color=0..4&seed=N` skips the menu (colors are in the order white, blue, black, red, green).
+The world can be walked without its server, but then there are no cards in it. The deck builder is the duel client's, read from `../MTGDuel.Client/src`. `?play&color=0..4&seed=N` skips the menu (colors are in the order white, blue, black, red, green).
 
 The game is played with the mouse. Walking by keyboard or gamepad was taken out on purpose, to get the mouse right first; it is to come back.
 
@@ -25,6 +28,20 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 | Jump | Space. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
 
 F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
+
+## Cards
+
+A new game begins with a set deck of forty Alpha and Beta cards in the player's color, 200 coins, and fourteen cards by chance: eight common, four uncommon and two rare. What a player has is kept by `MTGWorld.Server`, in the tables of the Magic database whose names begin with `World`, which it makes when they are missing. It is a server of its own because a second duel server would take up the matches of the first.
+
+**What a card is worth** is worked out by `tools/world/card_values.py --write` (table `WorldCardValue`). The measure is play: how large a share of the decks in the deck library had the card in its best years, format by format. A card with too little play to go by is judged by what it says, from what cards like it came to. The price climbs steeply with strength: the middle common costs 8, a rare 19, Serra Angel 40, Lightning Bolt 260, Black Lotus 1,950. Rarity is the lowest a card was ordinarily printed at. Run it again when the library has grown much.
+
+**Shops.** Every town's first door is a card shop, of one of three grades (`shopGrades` in `src/world/shop.ts`, `Grades` in `MTGWorld.Server/Market.cs`). Near where the player begins they are corner shops, with fifteen cards and hardly a rare. The best are far off, and keep their case shut until the player's own cards are worth 1,500. A shop gives half of what it asks, and changes its stock after twenty minutes. Basic lands are free.
+
+**Finding cards.** A caught courier drops one, one house in each town has one in its chest, and a dragon's hoard has a mythic. A chest is good once in a game.
+
+**On screen** (`src/cards`): `PixelCard` draws a card, with its art from `assets/pixel`; `Binder` is the collection, in nine pockets to a page (`binder.ts` says what lies where); `ShopScreen` is the counter; `Decks` is the duel client's deck builder with the player's cards in it ("Only my cards" can be unticked, to plan). Settings has a button for 500 coins, for trying things out.
+
+Not there yet: duels for cards or coins, and keeping where the player stood.
 
 ## Mobs
 

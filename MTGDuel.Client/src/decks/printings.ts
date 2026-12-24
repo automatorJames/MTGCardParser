@@ -62,12 +62,13 @@ export function loadPrintings(): Promise<Map<string, Printing[]>> {
 }
 
 /** The printings, once loaded (null until then, or when they couldn't be: cards then show their default art). */
-export function usePrintings(): Map<string, Printing[]> | null {
+export function usePrintings(wanted = true): Map<string, Printing[]> | null {
   const [printings, setPrintings] = useState<Map<string, Printing[]> | null>(null)
   useEffect(() => {
+    if (!wanted) return
     let live = true
     loadPrintings().then((p) => live && setPrintings(p)).catch(() => {})
     return () => { live = false }
-  }, [])
+  }, [wanted])
   return printings
 }

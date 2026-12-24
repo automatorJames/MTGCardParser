@@ -45,6 +45,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGDuel.Tests", "MTGDuel.Te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGRulesModel", "MTGRulesModel\MTGRulesModel.csproj", "{EA554AF3-E8F2-446C-A2D3-0ACAB6F09CF6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGWorld.Server", "MTGWorld.Server\MTGWorld.Server.csproj", "{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGWorld.Tests", "MTGWorld.Tests\MTGWorld.Tests.csproj", "{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -259,6 +263,30 @@ Global
 		{EA554AF3-E8F2-446C-A2D3-0ACAB6F09CF6}.Release|x64.Build.0 = Release|Any CPU
 		{EA554AF3-E8F2-446C-A2D3-0ACAB6F09CF6}.Release|x86.ActiveCfg = Release|Any CPU
 		{EA554AF3-E8F2-446C-A2D3-0ACAB6F09CF6}.Release|x86.Build.0 = Release|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Debug|x64.Build.0 = Debug|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Debug|x86.Build.0 = Debug|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Release|x64.ActiveCfg = Release|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Release|x64.Build.0 = Release|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Release|x86.ActiveCfg = Release|Any CPU
+		{C3BE7237-640D-4058-AA2B-6161EFBAFDF6}.Release|x86.Build.0 = Release|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Debug|x64.Build.0 = Debug|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Debug|x86.Build.0 = Debug|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Release|x64.ActiveCfg = Release|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Release|x64.Build.0 = Release|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Release|x86.ActiveCfg = Release|Any CPU
+		{D262B215-BB0C-4397-8B9D-6B56F3F9F52E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

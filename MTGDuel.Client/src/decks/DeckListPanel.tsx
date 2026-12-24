@@ -16,8 +16,8 @@ interface DeckListPanelProps {
   onRemove: (name: string, board: Board) => void
   onMove: (name: string, from: Board) => void
   onHover: OnHover
-  /** Choosing the art a card shows. */
-  onPickArt: (name: string) => void
+  /** Choosing the art a card shows, where there is a choice. */
+  onPickArt?: (name: string) => void
 }
 
 function landsHint(plan: LandPlan | string) {
@@ -47,7 +47,7 @@ export function DeckListPanel({ deck, pool, lands, problems, onLands, onAdd, onR
               <span className="list-name" title={x.printing ? `Shown as ${printingLabel(x.printing)}` : undefined}>{x.name}</span>
               <ManaCost cost={card?.manaCost} />
               <span className="list-buttons">
-                <button title={x.printing ? `Art: ${printingLabel(x.printing)}. Choose another` : 'Choose its art'} disabled={!card} onClick={() => onPickArt(x.name)}>Art</button>
+                {onPickArt ? <button title={x.printing ? `Art: ${printingLabel(x.printing)}. Choose another` : 'Choose its art'} disabled={!card} onClick={() => onPickArt(x.name)}>Art</button> : null}
                 <button title="One fewer" onClick={() => onRemove(x.name, which)}>−</button>
                 <button title="One more" disabled={!card} onClick={() => card && onAdd(card, which)}>+</button>
                 <button title={which === 'main' ? 'Move one to the sideboard' : 'Move one to the main deck'} onClick={() => onMove(x.name, which)}>{which === 'main' ? '→SB' : '→Main'}</button>

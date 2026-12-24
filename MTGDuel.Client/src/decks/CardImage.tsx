@@ -1,5 +1,5 @@
-import { memo, useState, type MouseEvent, type ReactNode } from 'react'
-import { Card } from '../duel'
+import { createContext, memo, useContext, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react'
+import { Card } from '../duel/components/Card'
 import type { PoolCard } from './pool'
 import { printingUrl } from './printings'
 
@@ -20,6 +20,9 @@ interface CardImageProps {
   title?: string
 }
 
+/** How cards are drawn, for a game with a look of its own: whatever is given here instead of the printed scans. */
+export const CardFace = createContext<ComponentType<{ card: PoolCard; width: number }> | null>(null)
+
 /** A card as its printed scan, in the printing chosen (our own frame when there's no scan or it fails to load). */
 export const CardImage = memo(function CardImage({ card, printing, width, onClick, onContextMenu, onHover, children, dim, title }: CardImageProps) {
   // What failed to load, so a different printing gets its own try.
@@ -28,6 +31,7 @@ export const CardImage = memo(function CardImage({ card, printing, width, onClic
   const fallback = card.scan ? `/assets/${card.scan}` : null
   const src = chosen && failed !== chosen ? chosen : fallback && failed !== fallback ? fallback : null
   const height = Math.round(width * 1.3929)
+  const Face = useContext(CardFace)
   return (
     <div
       className={`deck-card ${dim ? 'dim' : ''}`}
@@ -38,7 +42,7 @@ export const CardImage = memo(function CardImage({ card, printing, width, onClic
       onMouseLeave={onHover ? () => onHover(null) : undefined}
       title={title}
     >
-      {src
+      {Face ? <Face card={card} width={width} /> : src
         ? <img src={src} alt={card.name} loading="lazy" draggable={false} onError={() => setFailed(src)} />
         : <Card cardName={card.name} width={width} />}
       {children}

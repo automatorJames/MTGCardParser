@@ -30,9 +30,11 @@ export class Interior {
   private readonly glow: THREE.Mesh
   private readonly own: { dispose(): void }[] = []
   private opened: number | null = null
+  private readonly holds: boolean
 
   constructor(area: Area, skins: Record<Skin, THREE.Material>) {
     const region = area.region[0], { group } = this
+    this.holds = area.prize !== undefined
     group.position.y = STEP
     const add = (model: Model, to: THREE.Object3D, site?: Site) => {
       for (const { skin, geometry } of model.build()) {
@@ -96,7 +98,7 @@ export class Interior {
     this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-dt * 9))
     const t = this.opened
     this.lid.rotation.x = -1.85 * t
-    this.prize.visible = this.glow.visible = t > 0.05
+    this.prize.visible = this.glow.visible = this.holds && t > 0.05
     this.prize.position.y = 0.32 + t * 0.62 + Math.sin(clock * 2.2) * 0.035 * t
     this.prize.rotation.y = Math.sin(clock * 1.5) * 0.7
     this.glow.scale.y = t

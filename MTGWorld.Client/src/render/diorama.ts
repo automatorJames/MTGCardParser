@@ -20,6 +20,7 @@ import { plant, variantOf } from '../art/plants.ts'
 import { isSolid, solidModel } from '../art/scenery.ts'
 import type { Settings } from '../settings.ts'
 import { Interior } from './interior.ts'
+import { isShop, ShopFloor } from './shopfloor.ts'
 import { Cavern } from './cavern.ts'
 import { atHour, INDOORS, MoodBlend, strengths, underground } from './mood.ts'
 import { Air, BLOOM_FROM_LIGHTS, cardShade, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
@@ -163,7 +164,7 @@ export class Diorama {
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffb866, 0, 9, 1.4))
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
-  private interior: Interior | null = null
+  private interior: Interior | ShopFloor | null = null
   private cavern: Cavern | null = null
   private sooty = false
   private area!: Area
@@ -250,7 +251,7 @@ export class Diorama {
     }
     this.stage = stageFor(area, this.solid)
     if (area.kind === 'room' || area.kind === 'dungeon') {
-      const inside = area.den ? (this.cavern = new Cavern(area, this.skins)) : (this.interior = new Interior(area, this.skins))
+      const inside = area.den ? (this.cavern = new Cavern(area, this.skins)) : (this.interior = isShop(area) ? new ShopFloor(area, this.skins) : new Interior(area, this.skins))
       this.scene.add(inside.group)
       this.stage.built.push(...inside.built)
       return

@@ -1,10 +1,10 @@
 import { type Area, type Site, SOLID } from './area.ts'
 
-// The inside of a house. There is one for now, a cottage, which stands in for every house in every town.
+// The inside of a house: a cottage, which stands in for every house in every town but the card shop (shop.ts).
 
-export type Piece = 'hearth' | 'bed' | 'shelf' | 'kitchen' | 'table' | 'armchair' | 'cat' | 'chest' | 'plant' | 'barrel'
+export type Piece = 'hearth' | 'bed' | 'shelf' | 'kitchen' | 'table' | 'armchair' | 'cat' | 'chest' | 'plant' | 'barrel' | 'boxes' | 'counter' | 'landbox' | 'cabinet' | 'duel1' | 'duel2' | 'fern'
 
-interface Furniture {
+export interface Furniture {
   piece: Piece
   /** Its middle, and the tiles it stands on: from one corner to the other, both included. */
   at: [number, number]
@@ -31,26 +31,36 @@ export const FURNITURE: Furniture[] = [
   { piece: 'table', at: [3, 6.5], on: [1, 6, 4, 6], use: { name: 'Table', from: [3, 5.5], reach: 1.5, tall: 1.5, lines: [
     'Two cups of tea and half a game of cards. Blue was winning.', 'Somebody has carved a tiny dragon into the edge.'] } },
   { piece: 'chest', at: [9, 5.5], on: [8, 5, 9, 5], use: { name: 'Treasure Chest', from: [7.5, 5.6], reach: 1.8, tall: 1.3, lines: [
-    'A single card, wrapped in silk. It hums when you touch it. You have nowhere to keep it yet.', 'You lower the lid, gently. It will keep.'] } },
+    'A single card, wrapped in silk. It hums when you touch it.', 'You lower the lid, gently. It will keep.'] } },
   { piece: 'plant', at: [1.5, 7.5], on: [1, 7, 1, 7] },
   { piece: 'barrel', at: [9.4, 7.4], on: [9, 7, 9, 7] },
 ]
 
-/** The room behind a door, called after it. */
-export function makeRoom(door: Site): Area {
+/** What there is in a chest that has no card in it. */
+const EMPTY = ['Two moths and a button. The moths seem settled.', 'A note: \u201cGone dueling. Soup\u2019s on the stove.\u201d', 'Socks. All of them left ones.', 'Rules, in very small handwriting. Forty pages of them.', 'A deck box, with a biscuit in it.']
+
+/** The room behind a door, called after it. prize is how rare a card its chest holds, if it holds one. */
+export function makeRoom(door: Site, prize?: number): Area {
+  const room = enclose(door, door.name, FURNITURE), chest = room.sites.find(s => s.piece === 'chest')!
+  if (prize === undefined) chest.lines = [EMPTY[Math.floor(door.v * EMPTY.length)], chest.lines![1]]
+  return { ...room, prize }
+}
+
+/** Four walls with furniture in them, open at the front, and one way out. */
+export function enclose(door: Site, name: string, furniture: Furniture[]): Area {
   const w = ROOM_W, h = ROOM_H, blocked = new Uint8Array(w * h)
   const shut = (x0: number, y0: number, x1: number, y1: number) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) blocked[y * w + x] = SOLID }
   shut(0, 0, w - 1, 0); shut(0, 0, 0, h - 1); shut(w - 1, 0, w - 1, h - 1)
   // The front is open to the viewer, but there is only one way out.
   shut(0, h - 1, 4, h - 1); shut(6, h - 1, w - 1, h - 1)
   const sites: Site[] = []
-  FURNITURE.forEach(({ piece, at: [x, y], on, use }, id) => {
+  furniture.forEach(({ piece, at: [x, y], on, use }, id) => {
     shut(...on)
     if (use) sites.push({ id, kind: 'thing', name: use.name, region: door.region, x, y, ex: use.from[0], ey: use.from[1], v: 0.5, lines: use.lines, piece, reach: use.reach, tall: use.tall, verb: use.verb })
   })
   sites.push({ id: 99, kind: 'exit', name: 'Outside', region: door.region, x: 5.5, y: h - 0.5, ex: 5.5, ey: h - 0.8, v: 0 })
   return {
-    kind: 'room', name: door.name, seed: 1, w, h, region: new Uint8Array(w * h).fill(door.region), level: new Uint8Array(w * h).fill(1),
+    kind: 'room', name, seed: 1, w, h, region: new Uint8Array(w * h).fill(door.region), level: new Uint8Array(w * h).fill(1),
     ground: new Uint8Array(w * h), blocked, hurdle: new Uint8Array(w * h), props: [], houses: [], sites, start: { x: 5.5, y: h - 1.9 },
   }
 }

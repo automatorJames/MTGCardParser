@@ -5,8 +5,9 @@ import { type Behavior, type Gait, GAITS, GRIT, LOOT, nextGait, rollMob, running
 import { makeOverworld } from './overworld.ts'
 import { townsfolk } from './people.ts'
 import { findPath, findTiles, type Point } from './path.ts'
-import { rng } from './rng.ts'
+import { hash2, rng } from './rng.ts'
 import { makeRoom } from './room.ts'
+import { type Grade, keeperSays, makeShop, PLACES, shopGrades, shopName, tableTalk } from './shop.ts'
 import { makeTown } from './town.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
@@ -89,7 +90,13 @@ export interface Actor {
   said: number
   /** Seconds it will stand and wait for the player, who is on the way to it. */
   waits: number
+  /** Which way it faces while it stays where it is, if it does; and the counter it serves at, which is what one goes to in order to deal with it. */
+  stays?: number
+  serves?: Site
 }
+
+/** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
+export type Want = { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
 
 /** Something the player can go up to and do something with. */
 export type Interest = Site | Actor
@@ -178,6 +185,8 @@ export class Sim {
   notice: string | null = null
   /** What has happened since whoever draws the world last looked, which it empties. */
   happenings: Happening[] = []
+  /** And what they have come by or asked for, likewise. */
+  wants: Want[] = []
   time = 0
   get hour(): number { return hourAt(this.time) }
   /** Changes whenever the player steps into another area, so a renderer knows to load it. */
@@ -197,6 +206,7 @@ export class Sim {
   private street: { area: Area; actors: Actor[]; door: Site } | null = null
   private readonly rooms = new Map<string, Area>()
   private readonly opened = new Set<Area>()
+  private readonly emptied = new Set<Area>()
   /** The dungeon the player is down, by its door, and those they have been down, as they left them. */
   private delve: Site | null = null
   private readonly dungeons = new Map<Site, { area: Area; actors: Actor[] }>()
@@ -228,6 +238,8 @@ export class Sim {
   slope = 0.84
   private mobs: Actor[] = []
   private town: Site | null = null
+  /** How good a shop each town has. */
+  readonly shops: Map<number, Grade>
   private grace = 2
   /** Seconds left, after a meeting, in which nothing can touch the player or goes after them; and whether they have stood still ever since that meeting, when nothing comes near them for as long as that lasts. */
   shield = 0
@@ -264,6 +276,7 @@ export class Sim {
       .sort((a, b) => Math.hypot(a.x - keep.x, a.y - keep.y) - Math.hypot(b.x - keep.x, b.y - keep.y))[0] ?? keep
     this.player = this.actor('hero', color, 'You', null, home.ex, home.ey + 0.9)
     this.player.facing = Math.PI / 2
+    this.shops = shopGrades(world, home)
     this.populate()
     this.actors = this.mobs
   }
@@ -590,6 +603,10 @@ export class Sim {
     if (to.kind === 'exit') this.leave()
     else if (to.kind === 'door') this.enterHouse(to)
     else if (to.piece === 'chest') this.useChest(to)
+    else if (to.piece === 'counter') {
+      const id = this.town!.id
+      this.wants.push({ kind: 'trade', shop: id, grade: this.shops.get(id) ?? 0, name: this.area.name, keeper: to.name, says: keeperSays(this.random, this.shops.get(id) ?? 0) })
+    }
     else if (den?.fires.some(f => f.site === to && !f.lit)) this.swing(Math.atan2(to.y - this.player.y, to.x - this.player.x))
     else if (to.lines) {
       if (to.piece === 'cat' || (to.piece === 'dragon' && den?.dragon.tame)) this.happenAt('purr', to)
@@ -608,6 +625,11 @@ export class Sim {
     else this.opened.delete(this.area)
     this.happenAt(open ? 'chest' : 'shut', chest)
     this.say(chest, chest.lines![open ? 0 : 1])
+    if (open && !this.emptied.has(this.area)) {
+      this.emptied.add(this.area)
+      if (this.area.den) this.wants.push({ kind: 'found', rarity: 3, place: `den/${this.delve!.id}` })
+      else if (this.area.prize !== undefined) this.wants.push({ kind: 'found', rarity: this.area.prize, place: `chest/${this.town!.id}` })
+    }
     const d = this.area.den?.dragon
     if (!open || !d || d.tame) return
     d.tame = true
@@ -630,9 +652,35 @@ export class Sim {
     this.street = { area: this.area, actors: this.actors, door }
     const key = `${this.town!.id}/${door.id}`
     let room = this.rooms.get(key)
-    if (!room) this.rooms.set(key, (room = makeRoom(door)))
+    if (!room) this.rooms.set(key, (room = door.id === 0 ? makeShop(door, shopName(this.world, this.town!, this.shops)) : makeRoom(door, this.prizeBehind(door))))
     this.move(room)
-    this.actors = []
+    this.actors = door.id === 0 ? this.patrons(room) : []
+  }
+
+  /** One house in each town has a card in its chest: how rare a one, or undefined for the others. */
+  private prizeBehind(door: Site): number | undefined {
+    const { id } = this.town!, luck = hash2(id, 1, 77)
+    return door.id === 1 + Math.floor(hash2(id, 2, 77) * 7) ? (luck < 0.45 ? 0 : luck < 0.85 ? 1 : 2) : undefined
+  }
+
+  /** Who is in a shop: whoever keeps it, two at each table, and someone looking about. The same people each time. */
+  private patrons(room: Area): Actor[] {
+    // They come from all over, so that none is out in the street as well.
+    const { id, region } = this.town!, r = rng(7000 + id * 13), people = townsfolk(r, (region + 1 + (id % 8)) % 9, this.town!.name, 'the next town', 14).filter(o => o.size > 0.85).slice(0, 6)
+    const counter = room.sites.find(s => s.piece === 'counter')!, talk = tableTalk(r, PLACES.seats.length)
+    return people.map((one, i) => {
+      const keeper = i === 0, seat = i === 5 ? null : keeper ? PLACES.keeper : PLACES.seats[i - 1], at = seat ?? PLACES.about
+      const who = Object.assign(this.actor('villager', region, one.name, null, at.x, at.y), { variant: one.variant, lines: one.lines.filter((_, n) => n !== 1), size: one.size })
+      if (seat) who.facing = who.stays = seat.facing
+      if (!keeper && seat) who.lines = [...talk[i - 1], ...one.lines.slice(0, 1)]
+      if (keeper) {
+        // Whatever else they do, they sell cards; and they are dealt with over the counter.
+        who.name = counter.name = `${one.name.split(' ')[0]} the Shopkeeper`
+        who.lines = []
+        who.serves = counter
+      }
+      return who
+    })
   }
 
   /** Back to the street just as it was. */
@@ -716,6 +764,7 @@ export class Sim {
     this.stop()
     this.player.vx = this.player.vy = 0
     this.encounter = { foe, how, left: MEETING }
+    if (how === 'loot') this.wants.push({ kind: 'found', rarity: foe.traits!.loot - 1, place: null })
   }
 
   private enterTown(site: Site) {
@@ -961,10 +1010,11 @@ export class Sim {
     if (this.area.region[tileAt(this.area, a.x, a.y)] === a.region) { a.bx = a.x; a.by = a.y }
     if (!t) {
       a.waits -= dt
-      if (a.waits <= 0 && this.speech?.of !== a) { this.stroll(a, dt, 1.5); return }
+      const idle = a.waits <= 0 && this.speech?.of !== a
+      if (idle && a.stays === undefined) { this.stroll(a, dt, 1.5); return }
       // Spoken to, or about to be, they stop and turn to the player.
       this.drive(a, 0, 0, dt, 10)
-      a.facing += turnTo(a.facing, Math.atan2(p.y - a.y, p.x - a.x)) * (1 - Math.exp(-10 * dt))
+      a.facing += turnTo(a.facing, idle ? a.stays! : Math.atan2(p.y - a.y, p.x - a.x)) * (1 - Math.exp(-10 * dt))
       return
     }
     const toPlayer = Math.hypot(p.x - a.x, p.y - a.y)

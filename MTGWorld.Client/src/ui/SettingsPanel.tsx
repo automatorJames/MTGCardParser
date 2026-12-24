@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { usePlayer, world } from '../cards/world.ts'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
@@ -16,7 +17,7 @@ const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'pa
 ]
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const s = useSyncExternalStore(settings.subscribe, settings.get)
+  const player = usePlayer(), s = useSyncExternalStore(settings.subscribe, settings.get)
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     addEventListener('keydown', key)
@@ -49,6 +50,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         <legend>Developer</legend>
         <label><input type="checkbox" checked={s.mobs} onChange={e => settings.set({ mobs: e.target.checked })} />Mobs</label>
         <label><input type="checkbox" checked={s.teleport} onChange={e => settings.set({ teleport: e.target.checked })} />Click the map to go there at once</label>
+        {player && <div className="row"><button onClick={() => void world.grant()}>500 coins</button></div>}
         <label className="pick">Time of day
           <select value={s.day} onChange={e => settings.set({ day: e.target.value as Settings['day'] })}>
             <option value="passes">Goes by</option><option value="morning">Early morning</option><option value="noon">Noon</option><option value="evening">Evening</option><option value="night">Night</option>

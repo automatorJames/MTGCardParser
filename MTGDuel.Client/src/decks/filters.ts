@@ -29,6 +29,8 @@ export interface Filters {
   /** Set codes: a card printed in any of them. */
   sets: string[]
   sort: SortKey
+  /** Only cards the player has, in a game where cards are had. */
+  mine?: boolean
 }
 
 export const NO_FILTERS: Filters = { text: '', colors: [], colorMode: 'any', types: [], supertypes: [], rarities: [], manaValues: [], sets: [], sort: 'name' }
@@ -40,12 +42,13 @@ export function isFiltered(f: Filters) {
 const RARITY_ORDER: Record<string, number> = { common: 0, uncommon: 1, rare: 2, mythic: 3, special: 4, bonus: 4 }
 
 /** The cards the filters let through, sorted. */
-export function applyFilters(pool: Pool, f: Filters): PoolCard[] {
+export function applyFilters(pool: Pool, f: Filters, has?: (name: string) => boolean): PoolCard[] {
   const words = fold(f.text).split(' ').filter(Boolean)
   const wanted = new Set<string>(f.colors)
   const out: number[] = []
   for (let i = 0; i < pool.cards.length; i++) {
     const card = pool.cards[i]
+    if (f.mine && has && !has(card.name)) continue
     if (words.length > 0) {
       const key = pool.keys[i]
       // Every word must start a word of the name ("light bol" finds Lightning Bolt).

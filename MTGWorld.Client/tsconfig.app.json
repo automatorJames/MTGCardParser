@@ -7,6 +7,12 @@
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
+    /* The duel client's own files are read where they lie, and find their packages here. */
+    "paths": {
+      "@duel/*": ["../MTGDuel.Client/src/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    },
 
     /* Bundler mode */
     "moduleResolution": "bundler",

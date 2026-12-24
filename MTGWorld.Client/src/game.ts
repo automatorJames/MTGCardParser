@@ -8,7 +8,7 @@ import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
 import { Sound } from './sound/sound.ts'
 import { gloom, HELD } from './world/day.ts'
-import { type Encounter, type Interest, isActor, Sim, SLASH, type Steer } from './world/sim.ts'
+import { type Encounter, type Interest, isActor, Sim, SLASH, type Steer, type Want } from './world/sim.ts'
 
 export interface Hud {
   place: string
@@ -29,6 +29,8 @@ export class Game {
   onHud: (h: Hud) => void = () => {}
   onSay: (text: string) => void = () => {}
   onKey: (code: string) => void = () => {}
+  /** A card found, or a shop to trade in, which is for the game's cards to see to. */
+  onWant: (w: Want) => void = () => {}
   private map: HTMLCanvasElement | null = null
   private readonly unmapped = new AbortController()
   /** How many tiles across the small map shows, out in the world and in a town. */
@@ -153,7 +155,7 @@ export class Game {
     }
     const wall = view.over(c.x, c.y)
     const found: Interest[] = [
-      ...sim.actors.filter(a => (a.lines.length || a.traits?.behavior === 'guard') && covers(a.x, a.y, 1.8 * a.size, 0.32)),
+      ...sim.actors.filter(a => (a.lines.length || a.serves || a.traits?.behavior === 'guard') && covers(a.x, a.y, 1.8 * a.size, 0.32)).map(a => a.serves ?? a),
       // Furniture is solid, and found by its own shape.
       ...sim.area.sites.filter(s => s.kind === 'thing' && !s.piece && covers(s.x, s.y, 2, 0.5)),
     ].filter(o => !wall || o.y > wall.y - 0.1)
@@ -187,6 +189,7 @@ export class Game {
       if (isActor(t)) return `Talk to ${t.name}`
       if (t.kind === 'exit') return 'Go outside'
       if (t.kind === 'door') return `Enter ${theName(t.name)}`
+      if (t.piece === 'counter') return `Trade with ${t.name}`
       return `${t.piece === 'chest' ? (this.sim.chestOpen ? 'Close' : 'Open') : (t.verb ?? 'Look at')} the ${t.name.toLowerCase()}`
     }
     if (n && this.sim.area.kind === 'dungeon') {
@@ -253,6 +256,7 @@ export class Game {
     if (!this.held) sim.step(dt, { ...this.steer(dt), aim: this.aim() })
     this.show()
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
+    for (const w of sim.wants.splice(0)) this.onWant(w)
     if (sim.happenings.length) {
       view.react(sim.happenings)
       this.overlay.react(sim.happenings, sim)
