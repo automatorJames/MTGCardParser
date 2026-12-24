@@ -1218,11 +1218,13 @@ public sealed partial class Game
     ObjectId? _beingCycled;
 
     /// <summary>Whether an aura says the protection it grants doesn't remove it (the Ward cycle).</summary>
-    /// <remarks>Or whether another on the same permanent, of the same player's, says so of all of that player's (Benevolent Blessing).</remarks>
+    /// <remarks>Or whether another on the same permanent, of the same player's, says so of all of that player's (Benevolent Blessing), or of every aura (Spectra Ward).</remarks>
     bool ProtectionExempt(GameObject aura) =>
         aura.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any()
         || aura.AttachedTo is { } worn && State.Battlefield.Any(x => x.AttachedTo == worn && x.Controller == aura.Controller
-            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Yours));
+            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Yours))
+        || aura.Card.IsAura && aura.AttachedTo is { } warded && State.Battlefield.Any(x => x.AttachedTo == warded
+            && x.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any(y => y.Auras));
 
     /// <summary>The turn after whose cleanup an "until end of turn" emblem ceases to exist (Interpreter, CreateEmblem).</summary>
     public const string EmblemExpiresAfterTurn = "EmblemExpiresAfterTurn";

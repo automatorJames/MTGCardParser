@@ -884,8 +884,9 @@ public sealed record GainAbilitiesOf(Selector Objects, Selector From, string Cat
 public sealed record HasCharacteristicsOf(Selector Objects, Selector From, IReadOnlyList<string> Characteristics, bool Latest = false, string Still = null) : Effect;
 
 /// <summary>The Ward cycle's exception: the protection this aura grants doesn't make the aura fall off; with
-/// <paramref name="Yours"/>, nor any other aura or equipment its controller controls.</summary>
-public sealed record ProtectionDoesntRemoveThis(bool Yours = false) : Effect;
+/// <paramref name="Yours"/>, nor any other aura or equipment its controller controls; with <paramref name="Auras"/>, nor any aura at all
+/// ("this effect doesn't remove auras", Spectra Ward).</summary>
+public sealed record ProtectionDoesntRemoveThis(bool Yours = false, bool Auras = false) : Effect;
 
 /// <summary>Blocked creatures that assign their combat damage to the player or planeswalker they attack anyway.</summary>
 /// <summary>"If this creature is unblocked, you may have it assign its combat damage to a creature defending player controls" (Cunning Giant).</summary>
