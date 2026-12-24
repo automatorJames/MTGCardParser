@@ -60,8 +60,10 @@ out.
   counterspell, else for the creature. The rule-of-thumb player seldom does that. Two switches built to cast such cards
   sooner were taken out again. So no figure from rule-of-thumb players alone counts as a gain for a play that gives up
   a card the bot was keeping.
-- **Attacks, blocks and the targets of spells are listed well.** In the same games the legal ones the bot never weighed were almost
-  never better than those it did (within half a point a decision).
+- **Targets are listed well; attacks aren't settled.** In the same games the legal targets the bot never weighed were
+  almost never better than those it did. The same look at attacks missed 74 of its 143 combats, those where it had
+  nothing to cast and could only pass, so it says nothing about them. In one of them the bot weighed attacking with
+  all seven creatures or none, and leaving one at home won 47% against 28% for all seven (100 games each way).
 
 ## What's next
 
