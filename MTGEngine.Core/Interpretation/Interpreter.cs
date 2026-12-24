@@ -3173,6 +3173,12 @@ public static class Interpreter
                                 foreach (var (color, symCount) in milled.Card.ManaCost.Colored)
                                     if (symCount > 0)
                                         game.Emit(new ManaAdded(ctx.Controller, color, symCount, Source: ctx.Source));
+                            // "If you flip over a hybrid card, you get one of either color mana, not both, for each mana symbol."
+                            foreach (var either in milled?.Card.ManaCost is { } itsCost ? itsCost.Hybrid.Concat(itsCost.Phyrexians).Concat(itsCost.TwoOrColors.Select(x => ImmutableArray.Create(x))) : [])
+                            {
+                                var one = either.Length == 1 ? 0 : game.Decide(new ChooseOne(ctx.Controller, "Choose a color", either.Select(x => x.ToString()).ToImmutableList())).Index;
+                                game.Emit(new ManaAdded(ctx.Controller, either[Math.Clamp(one, 0, either.Length - 1)], 1, Source: ctx.Source));
+                            }
                             break;
                         }
                         default:
