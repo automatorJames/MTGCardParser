@@ -10,6 +10,9 @@ using MTGDuel.Server.Hubs;
 // The duel server: plays matches between a human in the browser and a bot (or two of either), with the engine
 // authoritative here and each seat sent only what it may see. Serves the client (wwwroot, built from MTGDuel.Client),
 // the card art (the assets folder tools/sync_card_art.py fills) and the saved game logs. See DUEL-GUI.md.
+// (The tools below think as long as a match does: not on the efficiency cores alone, where Windows puts a process without a window.)
+if (args is ["rethink" or "unweighed" or "likeness", ..])
+    ConsoleUtility.FullSpeed.Request();
 // `audit`: read saved games for bugs and file reports (Audit/GameAuditor.cs), without starting the server.
 if (args is ["audit", ..])
 {

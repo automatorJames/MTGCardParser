@@ -32,7 +32,8 @@ public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<Po
     /// <param name="Ability">Which ability is activated; of a spell which alternative cost (-1 for none); of a land or a door 1 for the back.</param>
     /// <param name="Attack">The attackers of a plan that says how to attack (empty: no attack); null for one that doesn't.</param>
     /// <param name="Block">A blocker and the attacker it blocks; null for a plan that doesn't say.</param>
-    public sealed record Option(string Kind, string Card, int Source, int Ability, IReadOnlyList<int> Targets, IReadOnlyList<int> Attack, IReadOnlyList<int[]> Block, int? Mode);
+    /// <param name="Words">What two judges, the hand-made and a learned one, say of the player's chance once the plan is carried out (on a deal of what is hidden, never the real one); null where they weren't asked.</param>
+    public sealed record Option(string Kind, string Card, int Source, int Ability, IReadOnlyList<int> Targets, IReadOnlyList<int> Attack, IReadOnlyList<int[]> Block, int? Mode, IReadOnlyList<double> Words = null);
 
     /// <summary>A line of the recording read back (its position and options; what came of them is the trainer's to read).</summary>
     public static PolicyInput FromJson(string line)
@@ -52,7 +53,8 @@ public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<Po
             [.. List(x["combat"]).Select(c => (c![0]!.GetValue<int>(), Ints(c[1])))],
             [.. List(x["features"]).Select(v => v!.GetValue<double>())], [.. List(x["rich"]).Select(v => v!.GetValue<double>())], [.. List(x["cards"]).Select(c => Card(c!.AsArray()))],
             [.. List(x["options"]).Select(o => new Option(o!["kind"]!.GetValue<string>(), o["card"]?.GetValue<string>(), o["source"]?.GetValue<int>() ?? -1, o["ability"]?.GetValue<int>() ?? -1, Ints(o["targets"]),
-                o["attack"] is { } attack ? Ints(attack) : null, o["block"] is { } block ? [.. List(block).Select(Ints)] : null, o["mode"]?.GetValue<int>()))]);
+                o["attack"] is { } attack ? Ints(attack) : null, o["block"] is { } block ? [.. List(block).Select(Ints)] : null, o["mode"]?.GetValue<int>(),
+                o["leaf0"] is { } hand && o["value0"] is { } learned ? [hand.GetValue<double>(), learned.GetValue<double>()] : null))]);
     }
 
     static readonly int _landsInTheirHand = 2 * BoardEvaluator.Default.Terms.Select(x => x.Name).ToList().IndexOf("LandsInHand") + 1;

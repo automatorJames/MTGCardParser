@@ -12,9 +12,29 @@ namespace MTGDuel.Server.Audit;
 /// them is better than all it weighs. No number of rollouts mends that. All are looked ahead at briefly; the best two of each kind of them, and the best
 /// three weighed, again on other deals; one ahead there by <c>ahead</c> is played to the end against the best two weighed, <c>played</c> times each. A line tells
 /// of each decision and kind: how many weren't weighed, how far the best of them was ahead at the horizon, and, played out, the wins of each.
+/// With <c>strong=40</c>, those are played on so many times by the search bot on both sides too, on the first of the same deals (<c>strongbot=search,rollouts=8</c>), for <c>strongturns=15</c> more turns at the most, what isn't over then counted as the evaluation has it: simple
+/// players waste what is held for later, a counterspell above all. A line <c>strong</c> tells the wins of each and how far the play not weighed is ahead of the first and
+/// of the second weighed, with 95% intervals. A playout takes a thread five to twenty seconds, so name the choices: <c>at=113,240</c> (the number each line has)
+/// and <c>only=held back</c> (the kind); those are played on however far behind they were. <c>threads=6</c> is how many threads it takes (all of them otherwise).
 /// </summary>
 public static class UnweighedCommand
 {
+    /// <summary>Plans played to the end by <paramref name="players"/> on both sides, all on the same deals: the plans, the wins of each, how often, how far the first is ahead of each of the others, with 95% intervals, and what one took on its thread.</summary>
+    public static string Strongly(SearchAgent by, Game game, ChooseAction choose, List<Plan> plans, int times, int index, int turns, Func<int, IDecisionMaker> players)
+    {
+        var played = by.Study(game, choose.Player, choose.Options, plans, times, index, turns, whole: false, players: players);
+        // (A game not over by then, two full boards that can take a thread minutes, counts as the evaluation has it.)
+        double Worth(SearchAgent.StudiedPlayout x) => x.Won is { } winner ? winner ? 1 : 0 : x.At.LastOrDefault(s => s is not null) is { } end ? by.Judged(end, game.State.Turn, choose.Player) : 0.5;
+        var won = played.Select(x => x.Select(Worth).ToList()).ToList();
+        string Ahead(List<double> of)
+        {
+            var apart = won[0].Zip(of, (x, y) => x - y).ToList();
+            var mean = apart.Average();
+            return $"{mean:+0.000;-0.000} ±{1.96 * Math.Sqrt(apart.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, apart.Count - 1) / apart.Count):0.000}";
+        }
+        return $"{string.Join(" / ", plans.Select(x => x.Describe(game.State, choose.Options)))}\t{string.Join("/", won.Select(x => $"{x.Sum():0.0}"))}\t{times}\t{string.Join("\t", won.Skip(1).Select(Ahead))}\t{played.SelectMany(x => x).Average(x => x.Seconds):0.0} s each, {played.Sum(x => x.Count(y => y.Won is null))} not over";
+    }
+
     public static int Run(string[] args)
     {
         var options = args.Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && !x[0].StartsWith("--", StringComparison.Ordinal)).ToDictionary(x => x[0], x => x[1]);
@@ -42,8 +62,11 @@ public static class UnweighedCommand
         var decks = BotFactory.LikelyDecks(catalog, null, bot.Cards);
         var (most, ahead, played, seat) = ((int)Real("most", 64), Real("ahead", 0.02), (int)Real("played", 120), options.GetValueOrDefault("seat", "bot"));
         var weigher = (SearchAgent)BotFactory.Create(Spec(options.GetValueOrDefault("bot", "search")), 7919, decks);
-        var judge = (SearchAgent)BotFactory.Create(Spec(options.GetValueOrDefault("judge", "search,people=1")), 7919, decks);
+        var judge = (SearchAgent)BotFactory.Create(Spec(options.GetValueOrDefault("judge", "search,people=1") + (options.TryGetValue("threads", out var threads) ? $",threads={threads}" : "")), 7919, decks);
         var (name, choices) = (Path.GetFileNameWithoutExtension(file), 0);
+        var (strong, strongBot) = ((int)Real("strong", 0), Spec(options.GetValueOrDefault("strongbot", "search,rollouts=8") + ",threads=1"));
+        var at = options.GetValueOrDefault("at")?.Split(',').Select(int.Parse).ToHashSet();
+        var only = options.GetValueOrDefault("only");
 
         void Look(Game game, int index, ChooseAction choose)
         {
@@ -70,13 +93,13 @@ public static class UnweighedCommand
             var screened = judge.Weigh(game, choose.Player, others.Select(x => x.Plan).ToList(), 0, 16, index).Select(Mean).ToList();
             var known = ranked.Take(3).ToList();
             var known2 = judge.Weigh(game, choose.Player, known, 16, 64, index).Select(Mean).ToList();
-            foreach (var kind in others.Select((x, i) => (x.Kind, x.Plan, Value: screened[i])).GroupBy(x => x.Kind))
+            foreach (var kind in others.Select((x, i) => (x.Kind, x.Plan, Value: screened[i])).GroupBy(x => x.Kind).Where(x => only is null || x.Key == only))
             {
                 var tried = kind.OrderByDescending(x => x.Value).Take(2).Select(x => x.Plan).ToList();
                 var tried2 = judge.Weigh(game, choose.Player, tried, 16, 64, index).Select(Mean).ToList();
                 var (best, lead) = (tried2.IndexOf(tried2.Max()), tried2.Max() - known2.Max());
                 var line = $"\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{kind.Key}\t{plans.Count}\t{kind.Count()}\t{lead:0.000}\t{tried[best].Describe(state, choose.Options)}\t{known[known2.IndexOf(known2.Max())].Describe(state, choose.Options)}";
-                if (lead < ahead)
+                if (lead < ahead && at is null)
                 {
                     Console.WriteLine("behind" + line);
                     continue;
@@ -90,6 +113,10 @@ public static class UnweighedCommand
                     return Part(won[0], half) - Part(won.Skip(1).MaxBy(x => Part(x, 1 - half)), half);
                 });
                 Console.WriteLine($"played{line}\t{string.Join("/", won.Select(x => x.Sum()))}\t{played}\t{gain:0.000}");
+                if (strong > 0)
+                {
+                    Console.WriteLine($"strong\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{kind.Key}\t{Strongly(judge, game, choose, [tried[best], .. two], strong, index, (int)Real("strongturns", 15), s => BotFactory.Create(strongBot, s, decks))}");
+                }
             }
         }
 
@@ -98,7 +125,7 @@ public static class UnweighedCommand
             replay.Run(catalog, (game, index, decision) =>
             {
                 if (decision is ChooseAction { Paying: null, Options.Count: > 1 } choose && game.CanCopy && SearchAgent.KeyStop(game.State, choose.Player)
-                    && (seat == "both" || seat == "bot" == (choose.Player.Value == bot.Player)))
+                    && at?.Contains(index) != false && (seat == "both" || seat == "bot" == (choose.Player.Value == bot.Player)))
                     Look(game, index, choose);
             });
         }
