@@ -127,7 +127,20 @@ if (-not $wasRunning -or $NoStart) {
 }
 Write-Host "Starting $serviceName again..."
 $startwatch = [Diagnostics.Stopwatch]::StartNew()
-$service.Start()
+# Windows gives a service 30 seconds to say it started, which a busy computer can use up: tried again, for it would
+# otherwise stay stopped (its matches are saved and wait for the next start).
+for ($try = 1; $try -le 4; $try++) {
+    try {
+        Start-Service -Name $serviceName -ErrorAction Stop
+        break
+    }
+    catch {
+        if ($try -eq 4) { throw "$serviceName didn't start ($($_.Exception.GetBaseException().Message)): start it again when the computer is less busy (Start-Service $serviceName)." }
+        Write-Host "$serviceName didn't start in time; trying again..."
+        Start-Sleep -Seconds 5
+        $service.Refresh()
+    }
+}
 $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
 # Until it answers (the rules load before it serves): an open page reloads then.
 $port = if ((Get-CimInstance Win32_Service -Filter "Name='$serviceName'").PathName -match '--urls http://localhost:(\d+)') { [int]$Matches[1] }
