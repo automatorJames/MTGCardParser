@@ -61,6 +61,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Clean">Block plans also with what kills an attacker and survives, whatever bigger attacker the same creature could block instead.</param>
 /// <param name="Ganged">The rollouts' players block an attacker with two creatures where they kill it for no more than one of theirs, or two worth little more, as people do, and don't attack into that; they never had, so each such attack came home (off until a match says it helps).</param>
 /// <param name="Twins">Of targets alike in everything (a second Tunnel Surveyor as the first stands) one is tried, not each: two plans that are the same had two chances to score well by luck, and took passing's place among the last.</param>
+/// <param name="Charms">A counterspell with another mode ("or manifest dread", Twist Reality) is weighed for that mode in its own main phases too, and cast when that is better than everything else by more than <see cref="CharmMargin"/>: at 9 life with 8 damage a turn coming it held one that would have made a blocker, and its rules never let the search see it. (Off until a match has measured it.)</param>
 /// <param name="Level">Removal that isn't well spent (<see cref="Spending.Cost"/>) loses a tie: passing is played on as long as the best, and is chosen when it scores within <paramref name="PriorMargin"/> of it.</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
@@ -129,7 +130,8 @@ public sealed record SearchOptions(
     bool Ganged = false,
     bool Clean = true,
     bool Twins = true,
-    bool Level = true);
+    bool Level = true,
+    bool Charms = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -408,6 +410,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (_options.Level && Spent(best) > 0 && _means.Where(x => action.Options[x.Plan.Action] is PassPriority).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } keeping } level
             && level.Mean >= _means.Max(x => x.Mean) - _options.PriorMargin * scale)
             best = keeping;
+        // Charms: a counterspell goes for its other mode only when that's clearly better than keeping it.
+        if (_options.Charms && state.StackIsEmpty && state.IsMainPhase && CountersOrElse(state, action.Options[best.Action])
+            && _means.Where(x => !CountersOrElse(state, action.Options[x.Plan.Action])).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } countering } instead
+            && instead.Mean >= _means.Max(x => x.Mean) - CharmMargin * scale)
+            best = countering;
         // Trades: a creature is attacked with into a blocker worth less that kills it, theirs to take or leave, only when that's clearly
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
         if ((_options.Trades || _options.Doubled) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
@@ -489,6 +496,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     public static double Scale(double chance) => Math.Max(0.1, 4 * Math.Clamp(chance, 0, 1) * (1 - Math.Clamp(chance, 0, 1)));
 
+    /// <summary>A counterspell that can be cast for something else: "choose one", one of them a counter and another not.</summary>
+    static bool CountersOrElse(GameState state, LegalAction action) =>
+        action is CastSpell cast && CastFace(state, cast) is { IsInstant: true } face && CardRoles.Of(face) == Role.Counter
+        && face.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ModalEffect>().FirstOrDefault() is { Modes: { Count: > 1 } modes }
+        && modes.Any(x => !MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is MTGRulesIR.Model.CounterSpell));
+
     /// <summary>
     /// Whether the action turns up a creature that is blocking or blocked: the fight is settled, what the rollouts make of it is no
     /// guess, and the fallback, which seldom turns anything up, has no reason of its own to pass (Shrewd Storyteller, face down and
@@ -515,6 +528,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <summary>How much better, as a chance of winning, casting a permanent that arrives idle must score than keeping it.</summary>
     const double PatientMargin = 0.03;
     const double TradeMargin = 0.03;
+    /// <summary>How much better a counterspell's other mode must score than keeping it: the rollouts' player makes less of a counterspell than the bot does.</summary>
+    const double CharmMargin = 0.05;
 
     /// <summary>
     /// How much better keeping an instant's mana must score than casting a permanent: much, for rollouts value a board built up
@@ -1517,16 +1532,17 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
+            var bothWays = _options.Charms && state.StackIsEmpty && state.IsMainPhase && state.Priority == state.ActivePlayer && CountersOrElse(state, options[i]);
+            if (holdInstants && !bothWays && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
                 continue;
-            if (holdAnswers && options[i] is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card))
+            if (holdAnswers && !bothWays && options[i] is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card))
                 continue;
             // A counterspell with another mode ("or manifest dread", Twist Reality): on its own turn with nothing to answer it's kept
             // for the opponent's, whose end step still has the other mode.
-            if (_options.Careful && (holdAnswers || _options.Timely && ownOnStack) && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
+            if (_options.Careful && !bothWays && (holdAnswers || _options.Timely && ownOnStack) && !discarding && options[i] is CastSpell charm && CastFace(state, charm) is { IsInstant: true } charming && CardRoles.Of(charming) == Role.Counter)
                 continue;
             // Equipment goes from one creature to another once a turn, and not after combat (Glimmerlight, moved seven times in a
             // turn for the mana of the Murder in hand).

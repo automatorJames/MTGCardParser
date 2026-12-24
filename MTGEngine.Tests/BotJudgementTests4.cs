@@ -288,6 +288,21 @@ public sealed class BotJudgementTests4
         Assert.Equal((0, 6), (Kept(false), Kept(true)));
     }
 
+    // Twist Reality, a counterspell "or manifest dread", waited for the opponent's turn whatever the board: at 9 life with 8 damage coming it was
+    // never weighed as the blocker it makes (played to the end: 77% against 35%). Here four 6/4s are lethal but for one blocker.
+    [Fact]
+    public void A_counterspell_is_cast_for_its_other_mode_where_that_saves_the_game()
+    {
+        List<string> Cast(bool charms, int wurms) => Taken(x => x with { Charms = charms }, 3, [.. Out("Island", "Island", "Island"), .. Hand("Twist Reality"),
+            .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Battlefield), wurms)]).Where(x => x.Contains("Twist Reality")).ToList();
+        Assert.Empty(Cast(false, 4));
+        Assert.Equal(3, Cast(true, 4).Count);
+        // With an opponent about to cast 6/4s it's kept for them.
+        var giants = new DeckModel([Cards.DeckOf("Giants", (Cards.Basic("Forest"), 17), (Cards.Named("Craw Wurm"), 12), (Cards.Named("Grizzly Bears"), 11))]);
+        Assert.DoesNotContain(Taken(x => x with { Charms = true, Decks = giants }, 3, [.. Out("Island", "Island", "Island"), .. Hand("Twist Reality"),
+            .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 6), .. Enumerable.Repeat(("Craw Wurm", P1, Zone.Hand), 3)]), x => x.Contains("Twist Reality"));
+    }
+
     // Ghostly Dancers' "return an enchantment card from your graveyard to your hand or unlock a locked door of a room you control" was
     // offered whole, and answered by chance, with no room out: twice in a game nothing came back.
     [Fact]
