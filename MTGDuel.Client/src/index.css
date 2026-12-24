@@ -48,6 +48,15 @@ input, select, textarea { font: inherit; color: var(--text); background: #111317
 .deck-list { max-height: 340px; overflow: auto; font-size: 13px; }
 /* The setup screen's deck table: sortable by any column, the chosen deck highlighted. */
 .deck-random { margin-left: auto; }
+.group-bar { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+.group-bar label { display: flex; gap: 8px; align-items: center; }
+.group-editor { width: min(720px, 90vw); }
+.group-editor > label { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; }
+.group-tools { display: flex; gap: 8px; align-items: center; }
+.group-only { margin-left: auto; }
+.group-list { height: 46vh; max-height: 46vh; }
+.group-check { width: 22px; text-align: center; color: var(--accent, #d6a03c); }
+.group-delete { margin-right: auto; }
 .deck-table-wrap { max-height: 300px; overflow: auto; border: 1px solid var(--line, #333); border-radius: 4px; }
 .deck-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .deck-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); text-align: left; font-weight: 600; padding: 4px 6px; cursor: pointer; user-select: none; white-space: nowrap; }

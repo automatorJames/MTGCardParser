@@ -317,4 +317,46 @@ public sealed class BotJudgementTests4
         Assert.InRange(Below(false), 1, 1000);
         Assert.Equal(0, Below(true));
     }
+
+    // The user blocked with Spineseeker Centipede as with any 2/1, its land found; and attacked with a 2/2 into a 2/2: trade or let it through.
+    [Fact]
+    public void The_player_of_its_rollouts_takes_an_even_trade()
+    {
+        bool Blocks(string blocker, bool trades)
+        {
+            var game = Board(("Grizzly Bears", P1, Zone.Battlefield), (blocker, P0, Zone.Battlefield));
+            game.Emit(new AttackersDeclared(P1, [The(game, "Grizzly Bears")]));
+            return CombatPlans.Sensible(game.State, P0, trades: trades).Count > 0;
+        }
+        Assert.True(Blocks("Spineseeker Centipede", true));
+        Assert.False(Blocks("Spineseeker Centipede", false));
+
+        bool Attacks(bool trades, params string[] blockers)
+        {
+            var game = Board([.. Out("Runeclaw Bear"), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            return CombatPlans.SensibleAttack(game.State, P0, [The(game, "Runeclaw Bear")], pairs: trades, trades: trades).Count > 0;
+        }
+        Assert.True(Attacks(true, "Grizzly Bears"));
+        Assert.False(Attacks(false, "Grizzly Bears"));
+        Assert.False(Attacks(true, "Hill Giant"));
+        Assert.False(Attacks(true, "Raging Goblin", "Raging Goblin"));
+    }
+
+    // Fourteen cards left, then ten, five and one: the bot went on filling its graveyard and drew from an empty library, ahead on life.
+    [Fact]
+    public void A_library_counts_before_its_last_five_cards()
+    {
+        double Worth(int library, bool dwindling)
+        {
+            var game = Board();
+            while (game.State.Player(P0).Library.Count > library)
+                game.MoveToZone(game.State.Player(P0).Library[0], Zone.Exile);
+            return MTGEngine.Agents.Evaluation.BoardEvaluator.Default.Seeing(true, true, dwindling: dwindling).WinProbability(game.State, P0);
+        }
+        Assert.Equal(Worth(14, false), Worth(10, false));
+        Assert.True(Worth(14, true) > Worth(10, true) + 0.01);
+        Assert.True(Worth(10, true) > Worth(6, true) + 0.05);
+        Assert.Equal(Worth(33, false), Worth(33, true), 3);
+        Assert.Equal(Worth(1, false), Worth(1, true), 6);
+    }
 }

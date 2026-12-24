@@ -190,6 +190,8 @@ Track which cards and IR node kinds have been *resolved in a game*, and pick dec
 
 ## Phase 5: the learned opponent
 
+**Under way since 24 December 2026** on the ten "DSK Curated" decks (`decks/dsk`), which the user knows well and plays against the bot: steps 2 and 3 below at once. State and results: `BOT-MODEL.md`, "Training under way". What follows is the plan as agreed.
+
 `BOT-MODEL.md` has the technical plan. What this adds:
 
 **One shared model that is told its deck, not one per archetype to begin with.** Most of the game (combat, mana, tempo, card
@@ -235,6 +237,8 @@ all, so games are the likely limit. That speaks for one base and few specialists
 | This one | RTX 4080, 16 GB | 24 |
 | OMEN | RTX 3090 | 8 |
 | FROST | RTX 5090 | 8 |
+
+(SURFACE and BAMBU play games too, without a GPU of use. Training runs on OMEN for now, through `tools/model/remote.py`, at the user's wish.)
 
 **Open:** which decks to start with (proposed: 8 to 12 varied ones, two of them combo), and how many models. The user leans to whatever
 plays best, specialists or LoRA-like layers for archetypes, combos or decks included; the goal is better than most skilled humans. The

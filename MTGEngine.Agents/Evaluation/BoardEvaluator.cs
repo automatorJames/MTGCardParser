@@ -79,9 +79,12 @@ public sealed class BoardEvaluator
     /// <summary>Whether the clock counts only the power no blocker can stop, and for less (<see cref="BoardView.Reaching"/>).</summary>
     public bool Through { get; private init; }
 
+    /// <summary>Whether a library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</summary>
+    public bool Dwindling { get; private init; }
+
     /// <summary>This evaluator seeing them, or not. A learned model's numbers were made without either, and stay as they are.</summary>
-    public BoardEvaluator Seeing(bool held, bool exiled, bool hidden = false, bool through = false) =>
-        Learned is not null || Cards is not null || held == Held && exiled == Exiled && hidden == Hidden && through == Through ? this : new(Terms, Weights, Scale, RoleWeights) { Held = held, Exiled = exiled, Hidden = hidden, Through = through };
+    public BoardEvaluator Seeing(bool held, bool exiled, bool hidden = false, bool through = false, bool dwindling = false) =>
+        Learned is not null || Cards is not null || held == Held && exiled == Exiled && hidden == Hidden && through == Through && dwindling == Dwindling ? this : new(Terms, Weights, Scale, RoleWeights) { Held = held, Exiled = exiled, Hidden = hidden, Through = through, Dwindling = dwindling };
 
     /// <summary>The same terms with some weights changed.</summary>
     public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null,
@@ -124,7 +127,7 @@ public sealed class BoardEvaluator
             return Scale * Learned.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)]);
         if (Cards is not null)
             return Scale * Cards.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)], PositionCards.Of(state, player));
-        var board = new BoardView(state, Held, Exiled, Hidden, Through);
+        var board = new BoardView(state, Held, Exiled, Hidden, Through, Dwindling);
         var opponents = board.Opponents(player);
         var score = 0.0;
         var role = RoleWeights.Count == 0 ? 0 : Matchup.Role(state, player);
@@ -150,7 +153,7 @@ public sealed class BoardEvaluator
     /// <summary>Each term's value for the player and (averaged) for the opponents, and what it adds to the score: for reading why a position scores as it does.</summary>
     public IReadOnlyList<(string Term, double Mine, double Theirs, double Contribution)> Explain(GameState state, PlayerId player)
     {
-        var board = new BoardView(state, Held, Exiled, Hidden, Through);
+        var board = new BoardView(state, Held, Exiled, Hidden, Through, Dwindling);
         var opponents = board.Opponents(player);
         return Terms.Select(term =>
         {
@@ -194,7 +197,8 @@ public sealed record EvaluationTerm(string Name, double Weight, Func<BoardView, 
 /// <param name="hidden">Face-down creatures count for some of what they can be turned up to.</param>
 /// <param name="exiled">Cards a player may play from exile count as cards.</param>
 /// <param name="through">The clock counts what gets past the blockers.</param>
-public sealed class BoardView(GameState state, bool held = false, bool exiled = false, bool hidden = false, bool through = false)
+/// <param name="dwindling">A library running low counts before its last five cards.</param>
+public sealed class BoardView(GameState state, bool held = false, bool exiled = false, bool hidden = false, bool through = false, bool dwindling = false)
 {
     public GameState State { get; } = state;
 
@@ -228,6 +232,9 @@ public sealed class BoardView(GameState state, bool held = false, bool exiled = 
 
     /// <summary>Whether the clock counts what gets past the blockers.</summary>
     public bool Through => through;
+
+    /// <summary>Whether a library running low counts before its last five cards.</summary>
+    public bool Dwindling => dwindling;
 
     /// <summary>
     /// The power of the attackers left when each creature of the opponent's that can block stops the strongest it can: more attackers than
