@@ -7,15 +7,11 @@ public class HaakonStromgaldScourgeRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["you may cast this card from your graveyard, but not from anywhere else"];
 
-    // 'not from anywhere else' written as a hand restriction.
+    // "Not from anywhere else": it can't be cast while it's anywhere but in the graveyard, whatever would allow it.
     public Ir.IrNode Means => new Ir.AbilityGroup(
         [
             new Ir.StaticAbility(new Ir.MayPlayFrom(You, [new("Cast", ThisCard)], new("Graveyard", You))),
             new Ir.StaticAbility(
-                new Ir.CantPlay(
-                    You,
-                    "Cast",
-                    new Ir.ObjectSelector(
-                        Ir.Quantifier.Any,
-                        new([Ir.ObjectKind.Card], [Ir.Distinction.NamedThis], Zone: new("Hand", You)))))]);
+                new Ir.CantPlay(You, "Cast", ThisCard),
+                new Ir.Not(new Ir.IsInZone(ThisCard, new("Graveyard"))))]);
 }
