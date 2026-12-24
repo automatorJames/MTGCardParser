@@ -165,6 +165,7 @@ public sealed partial class Game
         var asLong = prevent.Duration is While { Condition: Did { Effect: Remains { Objects: Self, State: "OnTheBattlefield" } } remains } ? remains : null;
         var expires = asLong is not null ? null : until is null or -1 ? State.Turn : until;
         var combat = prevent.Kind == "Combat";
+        var noncombat = prevent.Kind == "Noncombat";
         // "If a spell or ability that targets that creature would cause a source to deal damage to that creature, prevent that damage."
         var byTargeting = prevent.Kind == "ByTargeting";
         // "Prevent all combat damage that would be dealt to and dealt by that creature this combat."
@@ -180,13 +181,13 @@ public sealed partial class Game
             var shares = Divide(ctx.Controller, whole, sharers, ctx.Source);
             for (var i = 0; i < sharers.Count; i++)
                 if (shares[i] is > 0 and var share)
-                    Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, share, combat, [sharers[i]], null, null, null, expires)));
+                    Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, share, combat, [sharers[i]], null, null, null, expires, NoncombatOnly: noncombat)));
             return;
         }
 
-        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, Then: Held(prevent.Then, ctx, out var held), ThisCombat: thisCombat, ByTargeting: byTargeting, Holds: asLong) { Held = held }));
+        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, NoncombatOnly: noncombat, Then: Held(prevent.Then, ctx, out var held), ThisCombat: thisCombat, ByTargeting: byTargeting, Holds: asLong) { Held = held }));
         if (prevent.ToAndBy)
-            Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires, ThisCombat: thisCombat)));
+            Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires, NoncombatOnly: noncombat, ThisCombat: thisCombat)));
     }
 
     /// <summary>
@@ -570,7 +571,7 @@ public sealed partial class Game
                     };
                 Selector Later(Selector selector) => FixedOf(selector) is null ? selector : null;
                 var to = FixedOf(prevent.To);
-                var shield = new PreventionShield(0, source.Controller, source.Id, amount, prevent.Kind == "Combat", to, Later(prevent.To), FixedOf(prevent.Source)?.Select(x => x.Object ?? default).ToImmutableList(), Later(prevent.Source), null, Origin: prevent);
+                var shield = new PreventionShield(0, source.Controller, source.Id, amount, prevent.Kind == "Combat", to, Later(prevent.To), FixedOf(prevent.Source)?.Select(x => x.Object ?? default).ToImmutableList(), Later(prevent.Source), null, NoncombatOnly: prevent.Kind == "Noncombat", Origin: prevent);
                 yield return shield;
                 if (prevent.ToAndBy)
                     yield return shield with { To = null, ToSelector = null, From = to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), FromSelector = Later(prevent.To) };
