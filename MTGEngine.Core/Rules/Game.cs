@@ -2527,7 +2527,8 @@ public sealed partial class Game
                         ctx = ctx with { X = value };
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
                         return 0;
-                    var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
+                    // ("... {x} less, where x is the power of the creature it targets": a negative power is 0 here, 107.1b.)
+                    var times = modification.PerEach is null ? 1 : Math.Max(0, Quantities.Evaluate(modification.PerEach, ctx) ?? 0);
                     var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
                     return modification.Change == "Less" ? amount : -amount;
                 }
@@ -2609,7 +2610,7 @@ public sealed partial class Game
                         ctx = ctx with { X = value };
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
                         continue;
-                    var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
+                    var times = modification.PerEach is null ? 1 : Math.Max(0, Quantities.Evaluate(modification.PerEach, ctx) ?? 0);
                     var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
                     if (modification is { AtLeastOne: true, Change: "Less" })
                         floored += amount;
