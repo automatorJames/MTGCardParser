@@ -28,7 +28,13 @@ public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Op
 public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null, bool Cancelable = false) : Decision(Player, Prompt)
 {
     public int TriggerAmount { get; init; }
+
+    /// <summary>For what is given up as a cost: what is done to it, and what the spell or ability being paid for is and aims at (chosen by then). Null otherwise.</summary>
+    public CostPayment Paying { get; init; }
 }
+
+/// <summary>A cost being paid by choosing objects: what happens to them, the spell or the ability's source, and its targets.</summary>
+public sealed record CostPayment(Effect Action, ObjectId Source, ImmutableList<TargetRef> Targets);
 
 /// <summary>
 /// Which creatures attack (any subset of the candidates), and what each attacks (508.1b): the defending player, a

@@ -47,6 +47,8 @@ public static class CompactText
             text.Append(" phased-out");
         if (o.Limits is { Count: > 0 } limits)
             text.Append($" ({string.Join("; ", limits)})");
+        if (o.Active is { Count: > 0 } active)
+            text.Append($" [{string.Join(", ", active)} active]");
         if (o.LostAbilities)
             text.Append(" no-abilities");
         if (o.Owner != o.Controller)

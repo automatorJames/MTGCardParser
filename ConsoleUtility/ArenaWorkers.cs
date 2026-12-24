@@ -12,7 +12,7 @@ namespace ConsoleUtility;
 /// Plays an arena's games on a pool of boxes: this machine, and the bot workers (<c>MTGBotWorker</c>, a Windows service
 /// on other machines). The workers are the machines in <c>%LocalAppData%\MTGBotWorker\keys.json</c> (<c>workers=1</c>,
 /// which deploy-worker.ps1 -Package fills) or in another file of the same shape (<c>workers=path</c>): machine name to API
-/// key.
+/// key. <c>workers=NAME,NAME</c> takes only those machines of the usual file.
 /// <para>
 /// Every box is treated alike. Each takes batches of games from one queue (twice as many as it plays at once: half
 /// its cores, or <c>parallel</c> here), plays a batch as <c>arena … games=…</c> in a process of its own, and reports
@@ -161,10 +161,12 @@ static class ArenaWorkers
 
     static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGBotWorker");
 
-    /// <summary>The workers in the keys file (<c>1</c>: the usual one) by machine name, less this machine.</summary>
+    /// <summary>The workers in the keys file (<c>1</c>: the usual one; machine names: those of the usual one) by machine name, less this machine.</summary>
     static Dictionary<string, string> Keys(string spec)
     {
-        var keysFile = spec == "1" ? Path.Combine(Home, "keys.json") : spec;
+        // (Not a file's path, but names: letters, digits and dashes, no dot or slash.)
+        var only = spec != "1" && !File.Exists(spec) && spec.All(c => char.IsLetterOrDigit(c) || c is '-' or ',') ? spec.Split(',', StringSplitOptions.RemoveEmptyEntries) : null;
+        var keysFile = spec == "1" || only is not null ? Path.Combine(Home, "keys.json") : spec;
         if (!File.Exists(keysFile))
         {
             Console.Error.WriteLine($"No workers: {keysFile} doesn't exist (MTGBotWorker\\deploy-worker.ps1 -Package makes it).");
@@ -173,7 +175,11 @@ static class ArenaWorkers
         var keys = new Dictionary<string, string>(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(keysFile)) ?? [], StringComparer.OrdinalIgnoreCase);
         // This machine is a box of its own (LocalBox), not a worker.
         keys.Remove(Environment.MachineName);
-        return keys;
+        if (only is null)
+            return keys;
+        foreach (var unknown in only.Where(x => !keys.ContainsKey(x)))
+            Console.Error.WriteLine($"No worker {unknown} in {keysFile}.");
+        return only.Where(keys.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(x => x, x => keys[x], StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -185,7 +191,7 @@ static class ArenaWorkers
     public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         // The settings again, for a box: it plays the games it's given, as many at once as it's told.
-        var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose" or "why" or "against" or "record"))
+        var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "fill" or "parallel" or "stop" or "games" or "verbose" or "why" or "against" or "record"))
             .Concat(settings.Any(x => x.StartsWith("record=")) ? ["record=1"] : []).ToList();
         return Run(spec, rulesPath, new Work("arena", "games", passed, [a, b], (line, machine) =>
         {
@@ -193,7 +199,7 @@ static class ArenaWorkers
                 return null;
             record(result, machine);
             return result.Game;
-        }), here, queue, stop);
+        }, Fill: settings.LastOrDefault(x => x.StartsWith("fill=")) is { } fill ? double.Parse(fill[5..], System.Globalization.CultureInfo.InvariantCulture) : 0.5), here, queue, stop);
     }
 
     /// <summary>
@@ -201,8 +207,9 @@ static class ArenaWorkers
     /// <c><paramref name="BatchKey"/>=0-7,12</c>. <paramref name="OnLine"/> reads each line a batch prints, with the box's
     /// machine, and returns the game it finished, if it's a game's result. <paramref name="Agents"/> name any files the
     /// boxes need (an <c>eval=</c> file). A batch is <paramref name="Rounds"/> times the games a process plays at once: many where a game takes a tenth of a second, as starting the process takes longer.
+    /// A worker plays <paramref name="Fill"/> times as many games at once as it has cores (threads, that is): half, where a game's rollouts keep about two busy; all, where a game is one thread's work.
     /// </summary>
-    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine, int Rounds = 2);
+    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine, int Rounds = 2, double Fill = 0.5);
 
     public static async Task Run(string spec, string rulesPath, Work work, int here, GameQueue queue, CancellationToken stop)
     {
@@ -274,7 +281,7 @@ static class ArenaWorkers
             if (!_joined)
             {
                 _joined = true;
-                RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{cores} cores, build {version}", cores, version, parallel = Math.Max(1, cores / 2) });
+                RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{cores} cores, build {version}", cores, version, parallel = AtOnce(cores) });
             }
             if (!_updateTurnedDown && Current.Value is { } current && version != current.Version && answer.GetProperty("running").GetInt32() == 0)
             {
@@ -290,9 +297,11 @@ static class ArenaWorkers
                 using var put = await _http.PutAsync($"api/bundles/{hash}", new StreamContent(file), stop);
                 put.EnsureSuccessStatusCode();
             }
-            // A game averages about a core, its rollouts' bursts using more: half the cores in games keeps them busy.
-            return Math.Max(1, cores / 2);
+            return AtOnce(cores);
         }
+
+        /// <summary>The games to play at once on so many cores.</summary>
+        int AtOnce(int cores) => Math.Max(1, (int)(cores * _work.Fill));
 
         public override async Task<string> Start(IReadOnlyList<int> games, int parallel, CancellationToken stop)
         {

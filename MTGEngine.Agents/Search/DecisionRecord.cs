@@ -25,8 +25,8 @@ public static class DecisionRecord
     /// <summary>The line of a decision.</summary>
     /// <param name="won">1 when the player won the game, 0 when they lost, 0.5 for a draw.</param>
     /// <param name="kind">Where the options' means come from when not from a search ("study": plans played to the end).</param>
-    /// <param name="leaves">For each option of a study, what the hand-made evaluation made of its playouts after the next turn.</param>
-    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher, string kind = null, IReadOnlyList<double?> leaves = null)
+    /// <param name="words">For each option of a study, what was made of its playouts before their end: <c>leaf</c>, the hand-made evaluation's word after the next turn, and others by name.</param>
+    public static string Line(SearchedDecision x, string game, int number, string own, string theirs, double won, int turns, string teacher, string kind = null, IReadOnlyList<IReadOnlyList<(string Name, double? Word)>> words = null)
     {
         var input = PolicyInput.Of(x.State, x.Player, x.Options.Select(o => o.Plan).ToList(), x.Actions);
         var line = new Dictionary<string, object>
@@ -41,8 +41,8 @@ public static class DecisionRecord
                 ["kind"] = o.Kind, ["card"] = o.Card, ["source"] = o.Source, ["ability"] = o.Ability, ["targets"] = o.Targets, ["attack"] = o.Attack, ["block"] = o.Block, ["mode"] = o.Mode,
                 ["text"] = x.Options[i].Plan.Describe(x.State, x.Actions, x.Player), ["mean"] = Rounded(x.Options[i].Mean), ["n"] = x.Options[i].Rollouts,
             };
-            if (leaves is not null)
-                option["leaf"] = Rounded(leaves[i]);
+            foreach (var (name, word) in words?[i] ?? [])
+                option[name] = Rounded(word);
             return option;
         });
         foreach (var (key, value) in new Dictionary<string, object>
@@ -62,10 +62,17 @@ public static class DecisionRecord
     /// whether they won that playout, and the decision (<paramref name="number"/> of the game), plan and deal it came from; a deal is the same cards and luck for every plan of the decision.
     /// </summary>
     /// <param name="state">The position; null when the game was over by then: the line says only who won.</param>
+    /// <param name="won">Null when it wasn't played to its end.</param>
     /// <param name="hand">What the hand-made evaluation made of it.</param>
-    public static string Leaf(GameState state, PlayerId player, string game, int number, int plan, int deal, double won, double hand)
+    /// <param name="value">What a learned judge made of it, where there is one.</param>
+    /// <param name="after">After how many turns past the decision's own, where a playout leaves more than one position.</param>
+    public static string Leaf(GameState state, PlayerId player, string game, int number, int plan, int deal, double? won, double hand, double? value = null, int? after = null)
     {
         var line = new Dictionary<string, object> { ["v"] = 1, ["game"] = game, ["d"] = number, ["plan"] = plan, ["deal"] = deal, ["player"] = player.Value, ["won"] = won, ["hand"] = Rounded(hand) };
+        if (value is not null)
+            line["value"] = Rounded(value);
+        if (after is not null)
+            line["after"] = after;
         if (state is null || state.Over)
             line["over"] = true;
         else

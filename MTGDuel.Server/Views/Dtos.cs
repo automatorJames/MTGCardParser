@@ -97,6 +97,8 @@ public sealed record ObjectView(
     IReadOnlyList<string> Limits = null,
     // It has lost all its abilities (Unable to Scream): its text is greyed out.
     bool LostAbilities = false,
+    // The ability words on it whose condition holds now ("Delirium" with four card types in its controller's graveyard).
+    IReadOnlyList<string> Active = null,
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
     string Text = null);
 

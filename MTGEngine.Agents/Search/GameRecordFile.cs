@@ -110,7 +110,7 @@ public sealed class GameRecordFile : IDisposable
         var x = json.RootElement;
         // (A leaf says less.)
         string Text(string name, int? at = null) => x.TryGetProperty(name, out var value) ? (at is { } i ? value[i] : value).GetString() : null;
-        return new(x.GetProperty("player").GetInt32(), x.GetProperty("won").GetDouble(), x.TryGetProperty("turns", out var turns) ? turns.GetInt32() : 0, Text("teacher"), Text("decks", 0), Text("decks", 1));
+        return new(x.GetProperty("player").GetInt32(), x.TryGetProperty("won", out var won) && won.ValueKind == JsonValueKind.Number ? won.GetDouble() : 0.5, x.TryGetProperty("turns", out var turns) ? turns.GetInt32() : 0, Text("teacher"), Text("decks", 0), Text("decks", 1));
     }
 
     /// <summary>The game a line is of, "1-23".</summary>
