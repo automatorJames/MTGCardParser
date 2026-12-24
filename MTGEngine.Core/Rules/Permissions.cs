@@ -152,7 +152,9 @@ public sealed partial class Game
         }
 
         // ("Until your next turn": the turn of whoever's ability grants it, not of the player it's granted to.)
-        var until = Interpreter.UntilTurn(play.Duration, State, ctx?.Controller ?? player);
+        // "For each of those cards, its owner may play it until the end of their next turn" (Suspend Aggression): their own next turn, whoever grants it.
+        var until = play.Duration is UntilPhase { Phase: { Phase: "Turn", Part: "End", Next: true, Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer or PlayerKind.OwnerOf or PlayerKind.ControllerOf } or Reference } }
+            ? Interpreter.UntilEndOfNextTurnOf(player) : Interpreter.UntilTurn(play.Duration, State, ctx?.Controller ?? player);
         // "You may play that card for as long as it remains exiled": no end of turn (the card's own zone-change count ends
         // it). "… for as long as you control Lightning", "… for as long as Intet remains on the battlefield": likewise, but
         // only while that holds of the permanent it was granted by - that object, not a new one.

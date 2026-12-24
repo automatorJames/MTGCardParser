@@ -2036,7 +2036,7 @@ public static class Interpreter
             // "You gain protection from the color of your choice until end of turn", "from everything until your next turn":
             // the player's protection, held for the time under what it is from (Game.PlayerProtectedFrom).
             case Pump { Objects: PlayerSelector guarded, Remove: false, Keywords: { Count: > 0 } wards, Duration: not null } wardPump
-                when wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(wardPump.Duration, state, ctx.Controller) is { } wardedUntil:
+                when wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(OfThatPlayer(wardPump.Duration, ctx), state, ctx.Controller) is { } wardedUntil:
             {
                 var players = Resolver.Players(guarded, ctx);
                 if (players.Count > 0)
@@ -2230,7 +2230,7 @@ public static class Interpreter
             }
 
             // "Players can't search libraries this turn", "you can't get additional poison counters this turn": held for the turn (Game.Barred).
-            case PlayerCant { Duration: not null } cant when Game.BarredActions.Contains(cant.Action) && UntilTurn(cant.Duration, state, ctx.Controller) is { } barredUntil:
+            case PlayerCant { Duration: not null } cant when Game.BarredActions.Contains(cant.Action) && UntilTurn(OfThatPlayer(cant.Duration, ctx), state, ctx.Controller) is { } barredUntil:
             {
                 var barred = Resolver.Players(cant.Player ?? new PlayerSelector(PlayerKind.You), ctx);
                 // "For as long as this creature remains on the battlefield": while the source, as it is now, stays.
@@ -5965,6 +5965,8 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep" or "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true } } => state.Turn + 1,
             UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => state.Turn + 1,
+            // "Until that player's next turn" (Teferi's Reproach), the player settled (OfThatPlayer): as "until your next turn", for them.
+            UntilPhase { Phase: { Phase: "Turn", Next: true, Part: null, Whose: PinnedTargets { Refs: [{ IsPlayer: true, Player: { } theirs }, ..] } } } => UntilNextTurnOf(theirs),
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
@@ -5988,6 +5990,11 @@ public static class Interpreter
     public static int UntilEndOfNextTurnOf(PlayerId player) => UntilEndOfNextTurnBase - player.Value;
 
     const int UntilEndOfNextTurnBase = int.MaxValue - 128;
+
+    /// <summary>"Until that player's next turn": the duration with the player it names settled, so it can be told which turn ends it.</summary>
+    static Duration OfThatPlayer(Duration duration, EffectContext ctx) =>
+        duration is UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: Reference whose } } until && Resolver.Players(whose, ctx) is [var named]
+            ? until with { Phase = until.Phase with { Whose = new PinnedTargets([TargetRef.Of(named)]) } } : duration;
 
     /// <summary>The end of a triggered ability that lasts for the combat (CombatEnded).</summary>
     public const int UntilCombatEnds = int.MaxValue - 192;
