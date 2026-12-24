@@ -208,6 +208,46 @@ public static class CombatPlans
         yield return strongest.Take(1);
     }
 
+    /// <summary>A permanent as it is on the table but for its number: two that look alike are one to choose from.</summary>
+    internal static string Looks(GameState state, GameObject it) =>
+        it.Zone != Core.Zone.Battlefield ? $"{it.Zone} {it.Owner} {it.Card.Name}"
+            : Characteristics.Of(state, it) is var c ? $"{it.Controller} {(it.FaceDown ? $"face-down {it.Card.Name}" : it.Card.Name)} {c.Power}/{c.Toughness} {it.Damage} {it.Tapped} {it.EnteredThisTurn} {string.Join(",", it.Counters.OrderBy(x => x.Key).Select(x => $"{x.Key}{x.Value}"))} {state.Battlefield.Count(x => x.AttachedTo == it.Id)}" : null;
+
+    /// <summary>An attack by what attacks, not by which of two alike.</summary>
+    internal static string Shape(GameState state, IEnumerable<ObjectId> attack) => string.Join("|", attack.Select(state.Object).Where(x => x is not null).Select(x => Looks(state, x)).Order(StringComparer.Ordinal));
+
+    internal static string Shape(GameState state, IEnumerable<(ObjectId Blocker, ObjectId Attacker)> blocks) =>
+        string.Join(" / ", blocks.GroupBy(x => x.Attacker).Select(x => $"{Looks(state, state.Object(x.Key))} by {Shape(state, x.Select(y => y.Blocker))}").Order(StringComparer.Ordinal));
+
+    /// <summary>Every attack its creatures could make, two alike taken for one; null when they are more than <paramref name="most"/>.</summary>
+    internal static List<ImmutableHashSet<ObjectId>> EveryAttack(GameState state, PlayerId me, int most)
+    {
+        var able = state.Battlefield.Where(x => x.Controller == me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Defender") && May(state, x.Object, x.Traits, "Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste"))).Select(x => x.Object.Id).ToList();
+        if (able.Count > 12)
+            return null;
+        var every = Enumerable.Range(0, 1 << able.Count).Select(mask => able.Where((_, i) => (mask & (1 << i)) != 0).ToImmutableHashSet()).DistinctBy(x => Shape(state, x)).ToList();
+        return every.Count > most ? null : every;
+    }
+
+    /// <summary>Every way its creatures could block, two alike taken for one; null when they are more than <paramref name="most"/>.</summary>
+    internal static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> EveryBlock(GameState state, PlayerId me, int most)
+    {
+        var attackers = state.Battlefield.Where(x => x.Attacking && x.Controller != me).Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature).ToList();
+        var blockers = state.Battlefield.Where(x => x.Controller == me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits)).ToList();
+        List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> every = [[]];
+        foreach (var blocker in blockers)
+        {
+            var able = attackers.Where(a => CanBlock(state, blocker, a)).Select(a => a.Object.Id).ToList();
+            every = [.. every.Concat(every.SelectMany(x => able.Select(a => x.Add((blocker.Object.Id, a))))).DistinctBy(x => Shape(state, x))];
+            if (every.Count > 50 * most)
+                return null;
+        }
+        every.RemoveAll(x => x.GroupBy(y => y.Attacker).Any(y => y.Count() < Game.FewestBlockers(state, state.Object(y.Key))));
+        return every.Count > most ? null : every;
+    }
+
     static bool HasDiesTrigger(Characteristics traits) =>
         traits.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("Dies"));
 

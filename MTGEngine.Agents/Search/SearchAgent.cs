@@ -134,7 +134,7 @@ public sealed class SearchStats
 /// One candidate a search tries: an action by its index among those offered and, with passing just before combat, how
 /// to attack or block when the declaration comes (null: as the fallback agent would).
 /// </summary>
-public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null)
+public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null, PlanAnswer Answer = null)
 {
     /// <param name="viewer">With a player, others' face-down cards aren't named.</param>
     public string Describe(GameState state, ImmutableList<LegalAction> actions, PlayerId? viewer = null)
@@ -154,6 +154,8 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
             text += $" ({ModeText})";
         if (Targets is not null)
             text += $" at {string.Join(", ", Targets.Select(x => x.IsPlayer ? $"player {x.Player}" : x.IsObject ? Name(x.Object.Value) : "a spell"))}";
+        if (Answer is not null)
+            text += $", {Answer.Prompt}: {(Answer.Response.Targets is { } given ? string.Join(", ", given.Select(x => x.IsObject ? Name(x.Object.Value) : x.ToString())) is { Length: > 0 } named ? named : "none" : $"{(Answer.Response.Yes ? "yes" : "no")} {Answer.Response.Index} {Answer.Response.Number}")}";
         if (Attackers is not null)
             text += Attackers.Count == 0 ? ", no attack" : $", attack with {string.Join(", ", Attackers.Select(Name))}";
         if (Blocks is not null)
@@ -179,7 +181,7 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 /// with no plan) goes to <paramref name="fallback"/>.
 /// </para>
 /// </summary>
-public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
+public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
     readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling);
@@ -1285,9 +1287,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker
     {
         bool _acted, _attacked, _blocked, _targeted, _moded;
+        int _asked;
+
+        /// <summary>Which of the choices left to its player the last one was; null when the plan itself answered it.</summary>
+        public int? Asked { get; private set; }
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
+            Asked = null;
             if (!_acted && decision is ChooseAction)
             {
                 _acted = true;
@@ -1314,6 +1321,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 _blocked = true;
                 return new DecisionResponse(Blocks: Legal(blocks, blockers));
+            }
+            if (_acted && decision is YesNo or ChooseOne or ChooseNumber or ChooseTargets)
+            {
+                Asked = _asked++;
+                if (plan.Answer is { } answer && answer.At == Asked && answer.Prompt == decision.Prompt
+                    && (decision is not ChooseTargets asked || answer.Response.Targets.All(asked.Candidates.Contains) && answer.Response.Targets.Count >= asked.Min && answer.Response.Targets.Count <= asked.Max))
+                    return answer.Response;
             }
             return then.Decide(state, decision);
         }
