@@ -4231,6 +4231,10 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(holding, 0, 0, [], state.Turn, Abilities: [new StaticAbility(fromTop with { Duration = null })])));
                 return ctx;
 
+            // "You may play a card you own from outside the game this turn" (Wish): one of those there are.
+            case MayPlayFrom { From.Zone: "OutsideTheGame", Free: false, Plays: [{ What: ObjectSelector { Count: Fixed { Value: 1 } } }] } outside:
+                game.GrantPlay(new PlayCard(outside.Player, new Self(), outside.From.Zone, false, null, outside.Duration), state.OutsideOf(ctx.Controller).Select(x => x.Id).ToImmutableList(), ctx.Controller, ctx, oneOf: true);
+                return ctx;
             case MayPlayFrom { From.Zone: "OutsideTheGame" }:
                 return ctx;
 
