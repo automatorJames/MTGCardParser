@@ -2310,7 +2310,7 @@ public sealed partial class Game
     bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null, bool convoke = false)
     {
         var traits = Characteristics.Of(State, source);
-        foreach (var cost in CostsAsPaid(costs, player, source).Concat(ActivationExtraCosts(source, effect, player)))
+        foreach (var cost in ActivationTax(source, costs, effect).Concat(CostsAsPaid(costs, player, source)).Concat(ActivationExtraCosts(source, effect, player)))
             switch (cost)
             {
                 case TapSelf:
@@ -2642,11 +2642,14 @@ public sealed partial class Game
                         {
                             // "Activated abilities of creatures you control".
                             Related { Relation: Relation.AbilityOf } of => of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id),
-                            // "That target this creature": known once targets are chosen; before that a reduction isn't counted on, and an increase is.
-                            // (Counted on where some target there is would earn it; the cost is judged again with the target chosen.)
-                            Targeting aimed when targets is null => modification.Change != "Less" || effect is not null && TargetSlots.Of([effect]).FirstOrDefault() is { } aimSlot
-                                && TargetSlots.Candidates(aimSlot, this, activator ?? source.Controller, source.Id).Any(x => x.IsObject && State.Object(x.Object.Value) is { } could
-                                    && (aimed.Target is Self ? could.Id == holder.Id : aimed.Target is ObjectSelector wanted && Filters.Matches(State, wanted.Filter, could, holder.Controller, holder.Id, ctx: ctx))),
+                            // "That target this creature": known once targets are chosen, when the cost is judged again. Before that a reduction
+                            // counts where some target there is would earn it, and an increase where every one would (Kopala: "{r}: this
+                            // creature gets +1/+0" targets nothing, and was held back for want of {2} more).
+                            Targeting aimed when targets is null => effect is not null && TargetSlots.Of([effect]).FirstOrDefault() is { } aimSlot
+                                && TargetSlots.Candidates(aimSlot, this, activator ?? source.Controller, source.Id).ToList() is { Count: > 0 } choices
+                                && choices.Count(x => x.IsObject && State.Object(x.Object.Value) is { } could
+                                    && (aimed.Target is Self ? could.Id == holder.Id : aimed.Target is ObjectSelector wanted && Filters.Matches(State, wanted.Filter, could, holder.Controller, holder.Id, ctx: ctx)))
+                                    >= (modification.Change == "Less" ? 1 : choices.Count),
                             Targeting { Target: Self } => targets.Any(x => x.IsObject && x.Object == holder.Id),
                             Targeting { Target: ObjectSelector at } => targets.Any(x => x.IsObject && State.Object(x.Object.Value) is { } hit && Filters.Matches(State, at.Filter, hit, holder.Controller, holder.Id, ctx: ctx)),
                             _ => false,
@@ -2697,6 +2700,17 @@ public sealed partial class Game
     /// ("you activate"), of what ("of creatures you control"), their kind ("equip", "cycling", "ninjutsu", "boast",
     /// "exhaust", "that aren't mana abilities") and what they target.
     /// </summary>
+    /// <summary>
+    /// "Activated abilities cost {2} more to activate" (Suppression Field, Kopala, Oppressive Rays) for an ability with no mana in its cost
+    /// ("{t}: destroy target tapped creature"): a cost of no mana, which <see cref="ActivationCost"/> then raises. Without it nothing was
+    /// added, there being no mana to add to. Paid first, while the source is still what the tax speaks of (Gloom, Seal of Cleansing). (A loyalty ability's is asked for where that is activated.)
+    /// </summary>
+    IEnumerable<Cost> ActivationTax(GameObject source, IReadOnlyList<Cost> costs, Effect effect) =>
+        effect is null || costs.Any(x => x is PayMana)
+            || !State.Battlefield.Any(holder => Characteristics.Of(State, holder).Abilities.OfType<StaticAbility>().SelectMany(CostModifications)
+                .Any(x => x.Modification is { Action: "Activate", Change: not "Less", ExtraCost: null, Spells: ObjectSelector }))
+            ? [] : [_noMana];
+
     /// <summary>Additional non-mana activation costs (e.g. Brutal Suppression: "activated abilities of nontoken Rebels cost an additional 'Sacrifice a land' to activate").</summary>
     List<Cost> ActivationExtraCosts(GameObject source, Effect effect, PlayerId activator)
     {
@@ -3292,7 +3306,7 @@ public sealed partial class Game
         var x = 0;
         var xInCost = false;
         var convoke = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits cl && cl.Timings.Any(t => t.Kind == "Convoke");
-        var costsPaid = CostsAsPaid(ability.Costs, player, obj).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
+        var costsPaid = ActivationTax(obj, ability.Costs, ability.Effect).Concat(CostsAsPaid(ability.Costs, player, obj)).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
         if (!XReadsTargets(ability.Effect) && costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;
