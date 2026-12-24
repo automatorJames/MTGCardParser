@@ -6051,6 +6051,8 @@ public static class Interpreter
                 return new Lasting(grant, duration);
             case LoseAllAbilities lose when duration is not null:
                 return new Lasting(lose, duration);
+            case SetStats set when duration is not null:
+                return new Lasting(set, duration);
         }
         var property = effect.GetType().GetProperty("Duration");
         if (property is null || !property.CanWrite || property.GetValue(effect) is not null)
@@ -6648,8 +6650,8 @@ public static class Interpreter
         var objects = set.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(set.Objects, ctx);
         foreach (var id in objects)
         {
-            var traits = state.Object(id) is { } obj ? Characteristics.Of(state, obj) : null;
-            var stats = new StatsMod(set.Which is "Toughness" ? new Fixed(traits?.Power ?? 0) : new Fixed(amount.Value), set.Which is "Power" ? new Fixed(traits?.Toughness ?? 0) : new Fixed(amount.Value));
+            // (The one set, and nothing said of the other.)
+            var stats = new StatsMod(set.Which is "Toughness" ? null : new Fixed(amount.Value), set.Which is "Power" ? null : new Fixed(amount.Value));
             game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, stats), holding, ctx)));
         }
         return ctx;
