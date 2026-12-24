@@ -445,6 +445,12 @@ public static class Resolver
             }
             // "One pile": the controller chooses between the piles separated before; "the other" is then the rest.
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } pile:
+                // "Only creatures in the pile of their choice can attack this turn" (Fight or Flight): they choose the one, and it is of the rest.
+                if (pile.Quantifier == Quantifier.Rest && pile.Filter.With?.OfType<ChosenBy>().FirstOrDefault() is { } chosenBy && ctx.Game is not null)
+                {
+                    ctx.Game.ChoosePile(ctx, Players(chosenBy.Player, ctx).FirstOrDefault(ctx.Controller));
+                    return ctx.Binds.GetValueOrDefault("#rest")?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() ?? [];
+                }
                 // "Put one onto the battlefield tapped and the other into your hand": with no piles made, one of the cards
                 // the step before found, and the others are the rest.
                 if (pile.Count is not null && ctx.Game is not null && ctx.Bindings?.ContainsKey("#pile1") != true && (ctx.Affected ?? ctx.Last) is { Count: > 0 } found)
