@@ -7,7 +7,6 @@ public class AlhammarretHighArbiterLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["as alhammarret enters, each opponent reveals their hand. you choose the name of a nonland card revealed this way"];
 
-    // The name may be any nonland card name rather than only one revealed.
     public Ir.IrNode Means => new Ir.ReplacementAbility(
         new Ir.AsEventHappens(
             new Ir.ObjectEvent(ThisCard, ["Enters"]),
@@ -17,5 +16,5 @@ public class AlhammarretHighArbiterLine : Glyph, ICardSpecific
                     new Ir.ObjectSelector(
                         Ir.Quantifier.All,
                         new([Ir.ObjectKind.Card], Zone: new("Hand", Player(Ir.PlayerKind.ThatPlayer))))),
-                new Ir.ChooseEffect(You, ["NonlandCardName"]))));
+                new Ir.ChooseEffect(You, ["RevealedNonlandCardName"]))));
 }

@@ -7057,6 +7057,18 @@ public static class Interpreter
                     game.Emit(new ChoiceRecorded(holder, ChosenCounterKind, counter));
                 return ctx with { Last = on };
             }
+            // "Each opponent reveals their hand. You choose the name of a nonland card revealed this way" (Alhammarret): one of those, or none.
+            if (kind == Choices.RevealedNonlandCardName)
+            {
+                var shown = (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Card).Where(x => x is { IsLand: false }).Select(x => x.Name).Distinct().ToImmutableList();
+                if (shown.Count == 0)
+                    return ctx;
+                var name = shown[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the name of a nonland card revealed", shown)).Index, 0, shown.Count - 1)];
+                game.Emit(new ChoiceMade(chooser, kind, name));
+                if (ctx.Source is { } naming)
+                    game.Emit(new ChoiceRecorded(naming, "CardName", name));
+                return ctx;
+            }
             if (kind == "OneOfYourOpponents")
                 kind = "Opponent";
             // "Choose a player at random. That player exiles …": either player, chosen by no one.
