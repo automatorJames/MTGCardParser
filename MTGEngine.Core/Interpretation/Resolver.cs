@@ -424,7 +424,7 @@ public static class Resolver
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // Fixed as the effect that set it up resolved (Interpreter.Pinned).
             case PinnedObjects pinned:
-                return pinned.Ids.Where(id => state.Object(id) is not null).ToImmutableList();
+                return pinned.Ids.Where((id, i) => state.Object(id) is { } still && (pinned.ZoneChanges is null || still.ZoneChangeCount == pinned.ZoneChanges[i])).ToImmutableList();
             case PinnedTargets pinnedTargets:
                 return pinnedTargets.Refs.Where(x => x.IsObject && state.Object(x.Object.Value) is not null).Select(x => x.Object.Value).ToImmutableList();
             case Union union when ctx.TargetsBySelector.TryGetValue(union, out var pickedObjects):

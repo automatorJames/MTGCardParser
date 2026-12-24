@@ -5329,7 +5329,14 @@ public static class Interpreter
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is AmountThisWay { Kind: "ManaLost" } ? new Fixed(ctx.LastAmount) : node);
                 // "Return that card and the sacrificed card to the battlefield … at the beginning of your next upkeep" (Rescue from the Underworld): the one sacrificed for this spell.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfTheSacrifice))
-                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) ? new PinnedObjects(Resolver.Objects((Selector)node, ctx)) : node);
+                {
+                    // (Both as they are now: one that leaves the graveyard and comes back to it is another card.)
+                    PinnedObjects AsTheyAre(Selector named) => Resolver.Objects(named, ctx) is var these ? new(these, these.Select(x => state.Object(x)?.ZoneChangeCount ?? -1).ToImmutableList()) : null;
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) || node is Union { Members: { } together } && together.Any(x => OfTheSacrifice(x) || x is PinnedObjects) ? AsTheyAre((Selector)node) : node);
+                    // (Pinned, it's about none of them: the other still returns where the one it would be about has moved.)
+                    if (!MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<Reference>().Any())
+                        subject = null;
+                }
                 // "Whenever a creature attacks this turn, it gets +1/+0 for each creature card put into your graveyard this way" (Song of Blood): as many as there were.
                 // (Fixed as a number, it's about none of them, and doesn't go when they do.)
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(ReturnedThisWay))
