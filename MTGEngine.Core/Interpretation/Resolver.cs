@@ -391,8 +391,9 @@ public static class Resolver
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
             case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true:
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
-            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary == "StackAbilityKind") == true:
-                return ctx.Game.StackAbilities(filter, ctx).Select(x => x.Id).ToImmutableList();
+            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(Game.IsStackAbility) == true:
+                // "Copy all other activated and triggered abilities you control": not the one resolving (Ulalek copied itself).
+                return ctx.Game.StackAbilities(filter, ctx).Where(x => !((ObjectSelector)selector).Other || x.Id != ctx.Game.ResolvingItem).Select(x => x.Id).ToImmutableList();
             // "Counter that spell or ability": the ability that set the trigger off.
             case ObjectSelector { Quantifier: Quantifier.Those }:
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();

@@ -128,6 +128,9 @@ public static class Quantities
                         .Count(x => x is not null && Filters.Matches(ctx.State, eatenOf.Filter with { With = null, Zone = null }, x, ctx.Controller, devourer));
                 return int.TryParse(eater.Chosen("Devoured"), out var devoured) ? devoured : 0;
             }
+            // "For each spell and ability countered this way" (Glen Elendra's Answer): the abilities among them.
+            case CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: { } counteredKinds, Qualifiers: [{ Quality: "CounteredThisWay" }] } } } when counteredKinds.Any(k => k.Value == nameof(ObjectKind.Ability)):
+                return (ctx.Last ?? []).Count(x => x.IsAbility || x.IsObject && counteredKinds.Any(k => k.Value == nameof(ObjectKind.Spell)));
             // "For each poison counter your opponents have": counters players have; "they have" is the player the ability is about.
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Controller: { Relation: "Has", Player: { } havers } } } had }:
             {
