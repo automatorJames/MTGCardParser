@@ -22,7 +22,7 @@ public class CoverOfWinterRule : Glyph, ICardSpecific
                                     [
                                         You,
                                         new Ir.ObjectSelector(Ir.Quantifier.Any, new([CardType.Creature], Controller: YouControl))],
-                                    Ir.Connective.Or))],
+                                    Ir.Connective.AndOr))],
                         Kind: "Combat")),
                 new Ir.PreventDamage(new Ir.Variable("X"))),
             "X",

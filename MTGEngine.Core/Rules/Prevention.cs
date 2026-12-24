@@ -75,6 +75,11 @@ public sealed partial class Game
     /// </summary>
     readonly Dictionary<(int Id, ObjectId? Source, IrNode Origin, TargetRef Target), (PreventionShield Shield, int Prevented, ObjectId? Dealer)> _appliedThisDamageEvent = [];
 
+    /// <summary>What a "to you and/or one or more creatures you control, prevent x of that damage" has prevented of each source's damage in the event open now, whoever it was dealt to.</summary>
+    readonly Dictionary<(ObjectId? Shield, IrNode Origin, ObjectId Dealer), int> _sharedThisDamageEvent = [];
+
+    static bool SharedAmongRecipients(PreventionShield shield) => shield is { ToSelector: Union { Conjunction: Connective.AndOr }, Remaining: not null, Id: 0 };
+
     static (int, ObjectId?, IrNode, TargetRef) KeyOf(PreventionShield shield, TargetRef target) => (shield.Id, shield.Source, shield.Origin, target);
 
     /// <summary>Opens a simultaneous damage event, closed when the result is disposed.</summary>
@@ -98,6 +103,7 @@ public sealed partial class Game
         _spentThisDamageEvent.Clear();
         var applied = _appliedThisDamageEvent.ToList();
         _appliedThisDamageEvent.Clear();
+        _sharedThisDamageEvent.Clear();
         foreach (var id in spent)
             Emit(new ShieldUsed(id, int.MaxValue));
         foreach (var (key, (shield, prevented, dealer)) in applied)
@@ -417,7 +423,8 @@ public sealed partial class Game
         // "For each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, …": what a permanent's
         // shield prevents in one event is shared among the event's damage.
         shields.AddRange(StaticShields().Concat(ReplacementShields())
-            .Select(x => x.Remaining is { } stated && _appliedThisDamageEvent.TryGetValue(KeyOf(x, target), out var before) ? x with { Remaining = Math.Max(0, stated - before.Prevented) } : x));
+            .Select(x => x.Remaining is { } stated && _appliedThisDamageEvent.TryGetValue(KeyOf(x, target), out var before) ? x with { Remaining = Math.Max(0, stated - before.Prevented) } : x)
+            .Select(x => source is { } dealing && SharedAmongRecipients(x) && _sharedThisDamageEvent.TryGetValue((x.Source, x.Origin, dealing), out var already) ? x with { Remaining = Math.Max(0, x.Remaining.Value - already) } : x));
         shields.AddRange(ShieldCounterShields(target));
         PlayerId? chooser = target.IsPlayer ? target.Player.Value : State.Object(target.Object.Value)?.Controller;
         var redirected = new List<(TargetRef To, int Amount, int Shield)>();
@@ -466,6 +473,8 @@ public sealed partial class Game
                     Emit(new DamagePrevented(source, target, prevented));
             }
             UseShield(shield, prevented);
+            if (_damageEventDepth > 0 && source is { } dealt && SharedAmongRecipients(shield))
+                _sharedThisDamageEvent[(shield.Source, shield.Origin, dealt)] = _sharedThisDamageEvent.GetValueOrDefault((shield.Source, shield.Origin, dealt)) + prevented;
             Prevented(shield, target, prevented, source);
         }
 
