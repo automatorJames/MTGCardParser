@@ -307,7 +307,7 @@ public static class Reducer
     static GameState UntilNextTurnEnds(GameState state, PlayerId player)
     {
         var at = Interpreter.UntilNextTurnOf(player);
-        foreach (var copy in state.Objects.Values.Where(x => x.CopyUntilTurn == at).ToList())
+        foreach (var copy in state.All.Where(x => x.CopyUntilTurn == at).ToList())
             state = state.WithObject(copy with { Card = copy.OriginalCard ?? copy.Card, OriginalCard = null, CopyUntilTurn = null });
         return state with
         {
@@ -334,7 +334,7 @@ public static class Reducer
     {
         var at = Interpreter.UntilEndOfNextTurnOf(player);
         int? Now(int? until) => until == at ? turn : until;
-        foreach (var copy in state.Objects.Values.Where(x => x.CopyUntilTurn == at || x.CopyLayers?.Any(layer => layer.UntilTurn == at) == true).ToList())
+        foreach (var copy in state.All.Where(x => x.CopyUntilTurn == at || x.CopyLayers?.Any(layer => layer.UntilTurn == at) == true).ToList())
             state = state.WithObject(copy with { CopyUntilTurn = Now(copy.CopyUntilTurn), CopyLayers = copy.CopyLayers?.Select(layer => layer with { UntilTurn = Now(layer.UntilTurn) }).ToImmutableList() });
         if (state.Players.Any(x => x.ManaKeptUntilTurn == at))
             state = state with { Players = state.Players.Select(x => x.ManaKeptUntilTurn == at ? x with { ManaKeptUntilTurn = turn } : x).ToImmutableArray() };
@@ -886,10 +886,10 @@ public static class Reducer
 
             // A copy effect "until end of turn" ends: the object is what the copy effects still lasting make it (a clone
             // made a copy of something else until end of turn is the clone's copy again, not the clone).
-            case TemporaryEffectsExpired expired when state.Objects.Values.Any(x => x.CopyLayers?.Any(layer => layer.UntilTurn is { } until && until <= expired.Turn) == true):
+            case TemporaryEffectsExpired expired when state.All.Any(x => x.CopyLayers?.Any(layer => layer.UntilTurn is { } until && until <= expired.Turn) == true):
             {
                 var reverted = state;
-                foreach (var copy in state.Objects.Values.Where(x => x.CopyLayers?.Any(layer => layer.UntilTurn is { } until && until <= expired.Turn) == true))
+                foreach (var copy in state.All.Where(x => x.CopyLayers?.Any(layer => layer.UntilTurn is { } until && until <= expired.Turn) == true))
                     reverted = reverted.WithObject(CopyLayer.Without(copy, layer => layer.UntilTurn is { } until && until <= expired.Turn));
                 return ApplyCore(reverted, expired);
             }
@@ -899,7 +899,7 @@ public static class Reducer
 
             case TemporaryEffectsExpired expired:
                 // A lingering stand-in for a permanent's standing rules goes as the turn's effects end.
-                foreach (var stand in state.Objects.Values.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(Game.LingersUntilTurn), out var through) && through <= expired.Turn).ToList())
+                foreach (var stand in state.All.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(Game.LingersUntilTurn), out var through) && through <= expired.Turn).ToList())
                     state = state with { Objects = state.Objects.Remove(stand.Id) };
                 return state with
                 {

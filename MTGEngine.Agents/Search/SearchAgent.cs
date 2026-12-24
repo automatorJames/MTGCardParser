@@ -1185,12 +1185,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
     /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
     /// <param name="Carried">The position once the plan is carried out: the first one after it where a player may act and the stack is empty, an attack's or block's from combat damage on; the next turn's first at the latest.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null, GameState Carried = null);
+    /// <param name="Elsewhere">The same on another deal and with other luck than the playout's own, where that was asked for: what is made of it shares nothing with what the playout came to. Null when it wasn't, or the copy failed.</param>
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null, GameState Carried = null, GameState Elsewhere = null);
 
     /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
     /// <param name="horizon">The positions to keep: at the first decision after each of so many turns past this one, the game's end standing for those it never came to (0: three, and none for those).</param>
     /// <param name="whole">False: played no further than the last of those, the very positions a whole playout goes through in a quarter of the time or so.</param>
-    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true)
+    /// <param name="elsewhere">Each plan is carried out once more for each playout, on a deal apart (<see cref="StudiedPlayout.Elsewhere"/>), the same for every plan.</param>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true, bool elsewhere = false)
     {
         var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
         Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
@@ -1217,9 +1219,27 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 seen[i] ??= i == horizon ? copy.State : seen[i + 1];
             var over = seen[1] ?? copy.State;
             played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me),
-                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State);
+                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State, elsewhere ? CarriedElsewhere(plans[plan], Seed(-1 - decision, playouts + deal)) : null);
         });
         return played;
+
+        GameState CarriedElsewhere(Plan plan, int seed)
+        {
+            var carried = new CarriedOut(plan.Attackers is { Count: > 0 } || plan.Blocks is not null);
+            var copy = CopyFor(game, me, plan, seed, x => new Watching(x, game.State.Turn, [], 0, carried));
+            try
+            {
+                copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
+            }
+            catch (HorizonReached)
+            {
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            return carried.State ?? copy.State;
+        }
     }
 
     /// <summary>
@@ -1279,12 +1299,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         }
     }
 
-    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>, and where the plan had been <paramref name="carried"/> out.</summary>
+    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>, and where the plan had been <paramref name="carried"/> out. With no positions to keep, it stops there.</summary>
     sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision)
         {
             carried.See(state, decision, from);
+            if (seen.Length == 0 && carried.State is not null)
+                throw new HorizonReached();
             var past = state.Turn - from - 1;
             if (past >= 0 && past < seen.Length)
                 seen[past] ??= state;

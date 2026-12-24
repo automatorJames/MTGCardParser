@@ -38,7 +38,7 @@ public sealed partial class Game
     {
         var asSpell = spell with { Zone = Zone.Stack, Controller = player };
         foreach (var holder in State.Battlefield.Where(x => x.Controller == player))
-            if (OfferOf(holder.Card, holder.Id) is { } offer && Filters.Matches(State, offer.Spells with { Zone = null }, asSpell, player, holder.Id))
+            if (CardFacts.Of(holder.Card).TakesLifeForMana && OfferOf(holder.Card, holder.Id) is { } offer && Filters.Matches(State, offer.Spells with { Zone = null }, asSpell, player, holder.Id))
                 yield return offer;
     }
 

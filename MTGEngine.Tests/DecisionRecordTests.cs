@@ -217,15 +217,24 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
     [Fact]
     public void A_short_playout_is_the_beginning_of_a_whole_one()
     {
-        var (asked, positions, over) = (0, 0, 0);
+        var (asked, positions, over, dealt, apart) = (0, 0, 0, 0, 0);
         Play("r-w-aggro", "g-u-manifest-dread", 6, turns: 10, look: (game, made) =>
         {
             if (asked++ % 5 != 0)
                 return;
             var bot = Bot(5, decks: new DeckModel([Draft("r-w-aggro"), Draft("g-u-manifest-dread")]));
             var plans = made.Options.Select(x => x.Plan).ToList();
-            var (whole, brief) = (bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2), bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2, whole: false));
+            var (whole, brief) = (bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2), bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2, whole: false, elsewhere: true));
             for (var plan = 0; plan < plans.Count; plan++)
+            {
+                // Carried out on a deal apart as well, which is another than the playout's: the opponent's hand tells, where it has cards.
+                var (own, there) = (brief[plan][0].Carried, brief[plan][0].Elsewhere);
+                Assert.Null(whole[plan][0].Elsewhere);
+                Assert.True(there.Over || there.StackIsEmpty || there.Turn > made.State.Turn);
+                Assert.InRange(there.Turn, made.State.Turn, made.State.Turn + 1);
+                string Held(GameState x) => string.Join(", ", x.Player(new(1 - made.Player.Value)).Hand.Select(id => x.Object(id).Card.Name));
+                if (made.State.Player(new(1 - made.Player.Value)).Hand.Count > 1)
+                    (dealt, apart) = (dealt + 1, apart + (Held(own) == Held(there) ? 0 : 1));
                 for (var turn = 0; turn <= 2; turn++)
                 {
                     GameState At(SearchAgent.StudiedPlayout x) => turn == 0 ? x.Carried : x.At[turn];
@@ -240,9 +249,11 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
                     else if (turn == 0)
                         Assert.InRange(At(brief[plan][0]).Turn, made.State.Turn, made.State.Turn + 1);
                 }
+            }
         });
         output.WriteLine($"{positions} positions, {over} of them the game's end");
         Assert.True(positions > 20);
+        Assert.True(dealt > 5 && apart > dealt * 0.8, $"{apart} of {dealt} dealt apart");
     }
 
     // A run killed anywhere in its writing: whatever the file ends on, the games before are kept, the one cut off is played again, and the

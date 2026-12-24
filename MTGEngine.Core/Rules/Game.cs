@@ -477,7 +477,7 @@ public sealed partial class Game
         if (evt is TemporaryEffectAdded && State.Temporary.Count > RunawayObjects)
             throw Runaway("temporary effects: " + string.Join(", ", State.Temporary.GroupBy(x => State.Object(x.Target)?.Card.Name + (x.UntilEndOfTurn is null ? " (no end)" : "")).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} on {x.Key}")) + "; last " + evt);
         if (evt is ObjectCreated && State.Objects.Count > RunawayObjects)
-            throw Runaway("objects: " + string.Join(", ", State.Objects.Values.GroupBy(x => x.Card.Name).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} {x.Key}")));
+            throw Runaway("objects: " + string.Join(", ", State.All.GroupBy(x => x.Card.Name).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} {x.Key}")));
     }
 
     /// <summary>
@@ -748,7 +748,7 @@ public sealed partial class Game
     /// <summary>Space sculptor (rule 704.5): each creature in no sector is assigned to one by its controller, the opponents of the sculptor's controller first.</summary>
     void AssignSectors()
     {
-        if (State.Battlefield.FirstOrDefault(x => Characteristics.AbilitiesOf(State, x).Any(a => a is StaticAbility { Effect: SpaceSculptor })) is not { } sculptor)
+        if (State.Battlefield.FirstOrDefault(x => Characteristics.Of(State, x).Facts.Sculpts) is not { } sculptor)
             return;
         foreach (var creature in State.Battlefield.Where(x => x.Chosen(Sector) is null && Characteristics.Of(State, x).IsCreature).OrderBy(x => x.Controller == sculptor.Controller ? 1 : 0).ToList())
             Emit(new ChoiceRecorded(creature.Id, Sector, Sectors[Math.Clamp(Decide(new ChooseOne(creature.Controller, $"Assign {creature.Card.Name} to which sector?", Sectors)).Index, 0, 2)]));
@@ -774,7 +774,7 @@ public sealed partial class Game
     /// </summary>
     public ImmutableList<TargetRef> RestartGame(PlayerId starter, IReadOnlyCollection<ObjectId> leaveInExile, int handSize = 7)
     {
-        var cards = State.Objects.Values.Where(x => !x.IsToken && x.Zone != Zone.Command)
+        var cards = State.All.Where(x => !x.IsToken && x.Zone != Zone.Command)
             .SelectMany(x => x.MeldedWith is { } melded ? [x, melded] : new[] { x })
             .Select(x => (x.Owner, Card: x.FrontFace ?? x.OriginalCard ?? x.Card, Kept: leaveInExile.Contains(x.Id)))
             .OrderBy(x => x.Owner.Value).ToList();
@@ -1317,7 +1317,7 @@ public sealed partial class Game
         var keptDamage = State.Battlefield.Where(o => Characteristics.Of(State, o).Cant("HaveDamageRemovedDuringCleanup")).Select(o => o.Id).ToImmutableHashSet();
         Emit(new DamageRemoved(keptDamage.Count > 0 ? keptDamage : null));
         Emit(new TemporaryEffectsExpired(State.Turn));
-        foreach (var emblem in State.Objects.Values.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(EmblemExpiresAfterTurn), out var turn) && turn <= State.Turn).ToList())
+        foreach (var emblem in State.All.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(EmblemExpiresAfterTurn), out var turn) && turn <= State.Turn).ToList())
             Emit(new ObjectCeased(emblem.Id));
         EmptyPools();
         CheckStateAndTriggers();
@@ -1806,18 +1806,20 @@ public sealed partial class Game
         // "Any player may activate this ability but only if this is on the stack": a spell's own ability, while it's a spell.
         var spellsWithAbilities = state.Stack.Where(x => x.Spell is not null).Select(x => state.Object(x.Spell.Value))
             .Where(x => x is { Zone: Zone.Stack } && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OnlyWhileOnStack)));
-        foreach (var obj in state.Battlefield.Concat(state.Objects.Values.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Concat(spellsWithAbilities).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
+        foreach (var obj in state.Battlefield.Concat(state.All.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Concat(spellsWithAbilities).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
             || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly))
             || x.Owner == player && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OwnerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
-            if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
+            if (!traits.Facts.Activates || traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
                 continue;
             var abilities = traits.Abilities;
             var index = -1;
             foreach (var ability in abilities)
             {
                 index++;
+                if (ability is not (ActivatedAbility or LoyaltyAbility))
+                    continue;
                 // "This creature loses this ability and becomes an aura …; you may pay {w} to end this effect."
                 if (LostWhileRunning(obj, ability))
                     continue;
@@ -4520,7 +4522,7 @@ public sealed partial class Game
         MoveToZone(resolved.Id, Zone.Exile);
         var name = resolved.Card.Name;
         if (resolved.IsToken || State.Object(resolved.Id) is not { Zone: Zone.Exile }
-            || State.Objects.Values.Any(x => x.Zone == Zone.Command && x.Controller == controller && x.Card.Name == name && x.Chosen(ParadigmCard) is not null))
+            || State.All.Any(x => x.Zone == Zone.Command && x.Controller == controller && x.Card.Name == name && x.Chosen(ParadigmCard) is not null))
             return true;
         var you = new PlayerSelector(PlayerKind.You);
         var id = new ObjectId(State.NextObjectId);
@@ -4903,7 +4905,7 @@ public sealed partial class Game
             }
             _diesTogether = null;
 
-            foreach (var token in State.Objects.Values.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
+            foreach (var token in State.All.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
             {
                 Emit(new ObjectCeased(token.Id));
                 changed = true;
