@@ -58,6 +58,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
 /// <param name="Valued">A creature's worth as a target for removal, and against the ones to expect, is the learned one of its card where that is known (<see cref="Worths"/>), not only its body's.</param>
 /// <param name="Dear">That cost (<paramref name="Thrift"/>) is as measured on decisions played to the end, about double, with other removal in hand too, and is asked for shuffling a permanent away as well (<see cref="Spending"/>).</param>
+/// <param name="Ganged">The rollouts' players block an attacker with two creatures where they kill it for no more than one of theirs, or two worth little more, as people do, and don't attack into that; they never had, so each such attack came home. (Off until a match has measured it: it made a human's position worse, Unable to Scream spent on Tunnel Surveyor.)</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
@@ -119,7 +120,8 @@ public sealed record SearchOptions(
     bool Valued = true,
     bool Through = false,
     bool Dear = true,
-    double Explore = 0);
+    double Explore = 0,
+    bool Ganged = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -1152,9 +1154,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             ? HiddenInformation.Redeal(game.State, me, new Random(seed), decks is null ? null : (opponent, count, rng) => decks.Deal(game.State, me, opponent, count, rng))
             : null;
         var agents = game.State.Players
-            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, _policy(seed ^ 0x5bd1e995)) : _policy(seed + 7919 * (p.Id.Value + 1)))
+            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, Ganging(_policy(seed ^ 0x5bd1e995))) : Ganging(_policy(seed + 7919 * (p.Id.Value + 1))))
             .Select(x => watched is null ? x : watched(x)).ToList();
         return game.Copy(agents, seed: seed, state: state);
+        IDecisionMaker Ganging(IDecisionMaker policy) => _options.Ganged ? new Ganging(policy) : policy;
     }
 
     /// <summary>With more than 0, the next searched decision's plans are each played to the end of the game this many times as well (see <see cref="Studied"/>), unless there are more than eight; it changes no choice.</summary>
@@ -1317,6 +1320,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>Plays as <paramref name="then"/>, but carries out the plan at the decision asked first, and its attack or block when that is declared this turn.</summary>
     public static IDecisionMaker Carrying(Plan plan, int turn, IDecisionMaker then) => new Forced(plan, turn, then);
+
+    /// <summary>
+    /// Plays as the rollout agent, but blocks one attacker with two creatures as well (<see cref="CombatPlans.Sensible"/>), and keeps home
+    /// what would be so blocked. (Both sides: with only the opponent blocking so, its own quick player ran into it next turn, and
+    /// any removal that took a blocker looked the better for it.)
+    /// </summary>
+    sealed class Ganging(IDecisionMaker inner) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                ChooseBlockers blockers => new DecisionResponse(Blocks: Legal(CombatPlans.Sensible(state, blockers.Player, pairs: true, both: true), blockers)),
+                ChooseAttackers attackers when inner.Decide(state, decision) is { Objects: { Count: > 0 } sent } attack =>
+                    sent.Where(x => !CombatPlans.OfferedToTwo(state, attackers.Player, x)).ToList() is var kept && kept.Count < sent.Count ? HeuristicAgent.AtPlaneswalkers(state, attackers, kept) : attack,
+                _ => inner.Decide(state, decision),
+            };
+    }
 
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker

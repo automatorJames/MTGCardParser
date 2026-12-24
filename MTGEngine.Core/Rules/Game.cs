@@ -571,6 +571,8 @@ public sealed partial class Game
     {
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
+        if (_payment is not null && decision is ChooseTargets given)
+            decision = given with { Paying = _payment };
         // Nothing to choose isn't asked: a discard from an empty hand, none of two cards, an X that can only be 1.
         switch (decision)
         {
@@ -3438,7 +3440,7 @@ public sealed partial class Game
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                 {
                     var candidates = SacrificeCandidates(sacrifice, player, source, x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                    var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1)).Targets?.Where(candidates.Contains).ToImmutableList() ?? [];
+                    var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1) { Paying = new CostPayment(sacrifice, source, targets) }).Targets?.Where(candidates.Contains).ToImmutableList() ?? [];
                     // A cost is paid in full: an answer naming none of them (an empty pick, a cancel the choice doesn't allow)
                     // still sacrifices one (Siege-Gang Commander's ability went ahead with no goblin sacrificed).
                     if (chosen.Count == 0)
@@ -3530,7 +3532,7 @@ public sealed partial class Game
                     if (action is ChoiceOf either && either.Options.Where(o => ActionPayable(o, player, source, x)).ToList() is { Count: > 0 } payableOnes && payableOnes.Count < either.Options.Count)
                         action = payableOnes.Count == 1 ? payableOnes[0] : either with { Options = payableOnes };
                     // "Exile x creature cards from your graveyard": the x chosen as it's activated.
-                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)));
+                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)), new CostPayment(action, source, targets));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
                     // "Untap a tapped land an opponent controls: add one mana of any type that land could produce": the cost's own names carry over.
                     foreach (var (name, bound) in costCtx.Binds)

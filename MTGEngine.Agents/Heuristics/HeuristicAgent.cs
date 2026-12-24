@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -92,7 +92,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne { Options: ["Odd", "Even"] } parity when ParitySweep(state, parity.Player) is { } best => DecisionResponse.Choose(best),
             ChooseOne { Subject: { } subject, Options: ["Tap", "Untap"] } when state.Object(subject) is { } it => DecisionResponse.Choose(it.Controller == decision.Player ? 1 : 0),
             ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
-            ChooseOne extra when wiseCosts && GivingUp.AdditionalCost(state, extra, x => Worth(state, TargetRef.Of(x.Id), discarding: true) - GivingUp.Return(state, x)) is { } chosen => DecisionResponse.Choose(chosen),
+            ChooseOne extra when wiseCosts && GivingUp.AdditionalCost(state, extra, x => Lost(state, extra.Player, x)) is { } chosen => DecisionResponse.Choose(chosen),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
@@ -695,6 +695,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (targets.Prompt == Game.DelvePrompt)
             return targets.Candidates.Take(targets.Max).ToList();
         var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers, cardWards, wiseLands, wiseCosts);
+        if (spared && (targets.Paying is { Action: Sacrifice or ChangeZone { To.Zone: "Hand" } } || targets is { Paying: null, Prompt: "Sacrifice" })
+            && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Battlefield } own && own.Controller == targets.Player))
+            score = x => -Lost(state, targets.Player, state.Object(x.Object.Value), targets.Paying);
         if (wiseDiscards && targets.Prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase)
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Hand } held && held.Owner == targets.Player))
             score = x => -Keeping(state, targets.Player, state.Object(x.Object.Value).Card);
@@ -704,6 +707,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
+    }
+
+    /// <summary>What it loses with a permanent of its own given up for a cost (<see cref="GivingUp.Cost"/>).</summary>
+    double Lost(GameState state, PlayerId me, GameObject obj, CostPayment paying = null)
+    {
+        var worth = Worth(state, TargetRef.Of(obj.Id), discarding: true) - (wiseCosts && paying?.Action is not ChangeZone ? GivingUp.Return(state, obj) : 0);
+        return spared ? GivingUp.Cost(state, me, obj, worth, paying) : worth;
     }
 
     /// <summary>The candidates best first, ties in the order offered: for a search choosing among the likeliest targets.</summary>
