@@ -42,6 +42,8 @@ public sealed class EngineRoundNineHundredSixtyFourTests
         for (var i = 0; i < 2; i++)
             Put(game, Cards.Basic("Mountain"), P0);
         Put(game, Cards.Named("Grizzly Bears"), new PlayerId(1));
+        // (An artifact too, so there is a mode to choose: a lone possible one isn't asked about.)
+        Put(game, Cards.Named("Ornithopter"), new PlayerId(1));
         var abrade = Put(game, Cards.Named("Abrade"), P0, Zone.Hand);
         game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == abrade), P0);
         var modes = me.Seen.OfType<ChooseOne>().First(x => x.Prompt.StartsWith("Choose a mode", StringComparison.Ordinal));

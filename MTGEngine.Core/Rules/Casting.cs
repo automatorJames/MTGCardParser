@@ -1344,6 +1344,10 @@ public sealed partial class Game
             _ => null,
         };
 
+    /// <summary>A cost to choose, in words: "Pay {2}", "Pay 3 life".</summary>
+    static string InWords(Cost cost) =>
+        CostText(cost) is var text && text.StartsWith('{') ? "Pay " + text : char.ToUpperInvariant(text[0]) + text[1..];
+
     /// <summary>The mana in a cost: all of it, or its parts' beside actions; none in an action.</summary>
     static ManaCost ManaIn(Cost cost) =>
         KeywordAbilities.CostOf(cost) switch
@@ -1953,7 +1957,7 @@ public sealed partial class Game
         if (payable.Count == 0)
             return false;
         // An action as a cost is named by its action ("Discard a card", "Sacrifice a permanent"), not its kind.
-        var pick = payable.Count == 1 ? 0 : Decide(new ChooseOne(player, "Choose an additional cost", payable.Select(c => Interpreter.Describe(c is ActionCost { Action: { } act } ? act : c)).ToImmutableList())).Index;
+        var pick = payable.Count == 1 ? 0 : Decide(new ChooseOne(player, "Choose an additional cost", payable.Select(c => KeywordAbilities.CostOf(c) is MTGRulesIR.Model.PayMana or PayLife or CompoundCost or ActionCost { Action: PayCost } ? InWords(c) : Interpreter.Describe(c is ActionCost { Action: { } act } ? act : c)).ToImmutableList())).Index;
         return PlanAdditional(payable[Math.Clamp(pick, 0, payable.Count - 1)], player, spell, x, ref mana, actions, options);
     }
 

@@ -3432,7 +3432,7 @@ public sealed class DuskmournDecksTests
     [Fact]
     public void Ghostly_Dancers_opens_the_door_you_name_of_a_shut_room()
     {
-        var me = new Do("none", says: "UnlockDoors|Unlock Shattered Yard");
+        var me = new Do("none", says: "Unlock a locked|Unlock Shattered Yard");
         var game = Start(me);
         var room = ScreenedRoom(game, "Glassworks // Shattered Yard");
         Enter(game, "Ghostly Dancers");
@@ -3546,5 +3546,119 @@ public sealed class DuskmournDecksTests
         if (menace) foreach (var x in game.State.Battlefield.Where(x => x.Card.Name == "Friend").ToList()) game.Emit(new Tapped(x.Id));
         Offered(game, foe);
         Assert.Equal(blocks == "" ? "" : "Beast>A|Friend>A", Said(Offered(game, me, blocks: true)));
+    }
+
+    // "Costs {3} less if it targets a tapped creature", {4}{U}: with two lands' worth only the tapped one can be chosen, with five any.
+    [Theory]
+    [InlineData(2, "Tapped One")]
+    [InlineData(5, "Tapped One|Untapped One")]
+    public void Seized_from_Slumber_names_only_targets_it_can_be_paid_for(int mana, string offered)
+    {
+        var me = new Do("Untapped One|Tapped One");
+        var game = Start(me);
+        var tapped = Put(game, Creature("Tapped One"), P1); game.Emit(new Tapped(tapped));
+        var other = Put(game, Creature("Untapped One"), P1);
+        Assert.Equal((true, Zone.Graveyard, 0), CastWith(game, "Seized from Slumber", mana, Color.White));
+        Assert.Equal(offered, string.Join("|", me.Asked.Single(x => x.Contains("target")).Split(": ").Last().Split('|').Order()));
+        Assert.Equal(Zone.Graveyard, In(game, mana == 2 ? tapped : other));
+    }
+
+    [Fact]
+    public void A_cost_to_choose_is_said_in_words()
+    {
+        var me = new Do(says: "pay");
+        var game = Start(me);
+        var foe = Put(game, Creature("Foe"), P1); Put(game, Bear, P0);
+        CastWith(game, "Betrayer's Bargain", 4, Color.Red);
+        Assert.Contains(me.Asked, x => x.EndsWith("Pay {2}"));
+        Assert.Equal(Zone.Exile, In(game, foe));
+    }
+
+    // "Black creatures can't attack you. Nonblack creatures can't attack you unless their controller pays {2} for each", {2} each attacking you, {W} or 2 life at you.
+    [Theory]
+    [InlineData("Elephant Grass", 1, 20, "")]
+    [InlineData("Elephant Grass", 2, 20, "Test Bear>P1")]
+    [InlineData("Propaganda", 1, 20, "")]
+    [InlineData("Propaganda", 3, 20, "Test Bear>P1")]
+    [InlineData("Propaganda|Ghostly Prison", 3, 20, "")]
+    [InlineData("Propaganda|Ghostly Prison", 4, 20, "Test Bear>P1")]
+    [InlineData("Norn's Annex", 0, 20, "Test Bear>P1")]
+    [InlineData("Norn's Annex", 0, 1, "")]
+    public void An_attack_whose_tax_cant_be_paid_isnt_offered(string taxes, int lands, int life, string offered)
+    {
+        var me = new Do();
+        var game = Start(me);
+        foreach (var tax in taxes.Split('|')) Put(game, tax, P1);
+        for (var i = 0; i < lands; i++) Put(game, "Forest");
+        game.Emit(new LifeChanged(P0, life - 20, "test"));
+        var bear = Put(game, Bear, P0);
+        Assert.Equal(offered, Offered(game, me));
+        Assert.Equal(offered != "", game.State.Object(bear).Attacking);
+    }
+
+    // "Can't block creatures with power 3 or greater unless you pay {1}."
+    [Theory]
+    [InlineData(0, "Hipparion>Small")]
+    [InlineData(1, "Hipparion>Big|Hipparion>Small")]
+    public void A_block_whose_tax_cant_be_paid_isnt_offered(int lands, string offered)
+    {
+        var foe = new Do();
+        var game = Start(null, foe);
+        Put(game, "Hipparion", P1);
+        for (var i = 0; i < lands; i++) Put(game, "Plains", P1);
+        Put(game, Creature("Small"), P0); Put(game, Creature("Big", 3, 3), P0);
+        Offered(game, new Do());
+        Assert.Equal(offered, string.Join("|", Offered(game, foe, blocks: true).Split('|').Order()));
+    }
+
+    // "Flashback—sacrifice a creature" (three for Dread Return), under "spells cost {1} more to cast".
+    [Theory]
+    [InlineData("Cabal Therapy", 1, 0, false)]
+    [InlineData("Cabal Therapy", 1, 1, true)]
+    [InlineData("Dread Return", 3, 0, false)]
+    [InlineData("Dread Return", 3, 1, true)]
+    [InlineData("Dread Return", 2, 1, false)]
+    public void Flashback_for_a_sacrifice_is_taxed_too(string spell, int creatures, int lands, bool offered)
+    {
+        var game = Start();
+        Put(game, "Sphere of Resistance", P1);
+        for (var i = 0; i < creatures; i++) Put(game, Bear, P0);
+        for (var i = 0; i < lands; i++) Put(game, "Swamp");
+        var it = Put(game, spell, P0, Zone.Graveyard); Put(game, Creature("Dead"), P0, Zone.Graveyard);
+        game.Emit(new PriorityGiven(P0));
+        var casts = game.LegalActions(P0).OfType<CastSpell>().Where(x => x.Card == it).ToList();
+        Assert.Equal(offered, casts.Count == 1);
+        if (!offered) return;
+        game.Take(casts[0], P0);
+        Assert.Contains(game.Log, x => x is SpellCast { Item.Spell: { } cast } && cast == it);
+        Settle(game);
+        Assert.Equal(Zone.Exile, In(game, it));
+    }
+
+    // {U} and replicate {2}{U}{U} from one Island, two Heap Gates ("{1}, {T}: Add one mana of any color") and four Forests.
+    [Fact]
+    public void Two_filters_in_one_payment_leave_the_colors_it_needs()
+    {
+        var game = Start(new Do("P1", no: "another"));
+        Put(game, "Island"); Put(game, "Heap Gate"); Put(game, "Heap Gate");
+        for (var i = 0; i < 4; i++) Put(game, "Forest");
+        var stream = Put(game, "Stream of Thought", P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == stream), P0);
+        Assert.Contains(game.Log, x => x is SpellCast { Item.Spell: { } cast } && cast == stream);
+        Assert.All(game.State.Battlefield, x => Assert.True(x.Tapped));
+    }
+
+    [Fact]
+    public void Fading_of_what_has_left_does_nothing_and_is_understood()
+    {
+        var game = Start();
+        var wave = Enter(game, "Parallax Wave");
+        game.Emit(new StepBegan(Step.Upkeep, P0));
+        game.CheckStateAndTriggers();
+        Assert.NotEmpty(game.State.Stack);
+        game.MoveToZone(wave, Zone.Graveyard);
+        Settle(game);
+        Assert.Empty(game.Skips);
     }
 }

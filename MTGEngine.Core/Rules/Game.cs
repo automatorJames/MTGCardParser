@@ -2016,7 +2016,9 @@ public sealed partial class Game
             // "Choose up to one —" (Dreamshackle Geist): none at all is a choice too, offered last.
             var none = min == 0 && i == 0;
             // "Choose one at random —" (Summon: Magus Sisters): no one chooses.
+            // (One mode only that can be chosen, and one to choose: nothing to ask.)
             var pick = count == "OneAtRandom" ? Rng.Next(remaining.Count)
+                : remaining.Count == 1 && !none ? 0
                 : Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])
             { Modes = [.. remaining.Select(m => modal.Modes[m].Effect)], ModeSource = source }).Index;
             if (none && pick == remaining.Count)

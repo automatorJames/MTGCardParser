@@ -6449,6 +6449,11 @@ public static class Interpreter
             })
             .Where(e => e is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(e).Any(n => ReferenceEquals(n, choice)))
             .Select(Printed).FirstOrDefault(x => x is not null);
+        // Of a triggered ability that is one sentence, what follows its trigger ("When this creature enters, return an enchantment card
+        // from your graveyard to your hand or unlock a locked door of a Room you control", Ghostly Dancers).
+        if (line is null && LineText.TryGetValue(choice, out var said)
+            && System.Text.RegularExpressions.Regex.Match(said, @"^(?:[^,.]*— )?(?:when|whenever|at) [^,.]*, (?<does>[^.]*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } triggered)
+            line = triggered.Groups["does"].Value;
         if (line is null)
             return labels;
         // The sentence of the choice: what follows its "you may" ("If that permanent or card has a time counter on it, you may
@@ -7182,7 +7187,8 @@ public static class Interpreter
                     : kind == "Player" ? state.PlayersInGame : state.OpponentsOf(chooser)).ToImmutableList();
                 if (opponents.Count == 0)
                     return ctx;
-                var picked = opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
+                // (The one opponent of a game of two isn't asked about.)
+                var picked = opponents.Count == 1 ? opponents[0] : opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, "Player", picked.Value.ToString()));
                 return ctx with { Last = [TargetRef.Of(picked)] };
