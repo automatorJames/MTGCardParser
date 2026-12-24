@@ -607,6 +607,11 @@ public static class Quantities
             case Special { Kind: "PlayersYouAttackedThisCombat" }:
                 return ctx.State.ThisTurnEventList.OfType<AttackersDeclared>().LastOrDefault(x => x.Player == ctx.Controller) is { } declared
                     && declared.Attackers.Any(a => declared.Targets is null || !declared.Targets.TryGetValue(a, out var at) || at.IsPlayer) ? 1 : 0;
+            // "Repeat this process. {this} deals 1 damage to you for each card put into your hand this way" (Demonlord Belzenlok): all of
+            // them once the last time through is done, and none while the process is to be repeated.
+            case Special { Kind: "CardsPutIntoHandThisWay" }:
+                return ctx.Game is not { RepeatsRemaining: 0 } over ? 0
+                    : over.Log.Reverse().TakeWhile(x => x is not ResolutionBegan).Count(x => x is ZoneMoved { To: Zone.Hand } put && ctx.State.Object(put.Object)?.Owner == ctx.Controller);
             // The toughness of the creature sacrificed for this one's emerge cost.
             case Special { Kind: "EmergeSacrificeToughness" }:
                 return ctx.Source is { } emerged && (ctx.State.Object(emerged) ?? ctx.State.LastKnownOf(emerged))?.CastWith?.FirstOrDefault(x => x.StartsWith("EmergedToughness:", StringComparison.Ordinal)) is { } noted

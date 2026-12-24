@@ -1208,7 +1208,7 @@ public sealed class HandWrittenLinesTests5
         Assert.Equal((hand, 2, 23), (Hand(game, P1), Counters(game, it, "loyalty"), Life(game)));
     }
 
-    [Fact(Skip = "fault: loses every ability")]
+    [Fact]
     public void Glittering_Lynx_loses_only_its_prevention()
     {
         var game = Start();

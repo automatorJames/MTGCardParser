@@ -7,7 +7,7 @@ public class ErtaisMeddlingRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["target spell's controller exiles it with x delay counters on it"];
 
-    // The exiled spell loses a delay counter each of its owner's upkeeps and is cast free with none left.
+    // The exiled spell loses a delay counter each of its owner's upkeeps and goes back onto the stack as it was with none left (not cast)
     public Ir.IrNode Means => new Ir.SpellAbility(
         Steps(
             new Ir.Exile(
@@ -26,9 +26,6 @@ public class ErtaisMeddlingRule : Glyph, ICardSpecific
                             new Ir.RemoveCounters(new Ir.Reference(null, "it"), new("delay", 1)),
                             new Ir.Conditional(
                                 new Ir.HasCountersCondition(new Ir.Reference(null, "it"), new("delay", 0), Tense: "Has"),
-                                new Ir.PlayCard(
-                                    new Ir.PlayerSelector(Ir.PlayerKind.OwnerOf, new Ir.Reference(null, "it")),
-                                    new Ir.Reference(null, "it"),
-                                    Free: true))))),
+                                new Ir.PutBackOntoStack(new Ir.Reference(null, "it")))))),
                 new Ir.RestOfGame())));
 }

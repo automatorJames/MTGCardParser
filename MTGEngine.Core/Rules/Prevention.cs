@@ -456,7 +456,8 @@ public sealed partial class Game
             // "You may have that damage dealt to you instead", "you may prevent x of that damage".
             if (shield.Optional && !Decide(new YesNo(shield.Controller, instead is null ? $"Prevent {prevented} damage to {target}?" : $"Have {prevented} damage to {target} dealt to {instead} instead?")).Yes)
                 continue;
-            if (!shield.KeepDamage)
+            // (Damage that can't be prevented is dealt all the same: only what else the prevention does is done.)
+            if (!shield.KeepDamage && (shield.Redirects || !cantPrevent))
             {
                 amount -= prevented;
                 if (instead is { } redirectTo)
@@ -488,7 +489,7 @@ public sealed partial class Game
                 if (cantRedirect || instead is not { } to || _redirecting.Contains(shield.Id) || to == target || to.IsObject && State.Object(to.Object.Value) is not { Zone: Zone.Battlefield })
                     return false;
             }
-            else if (cantPrevent && !shield.KeepDamage)
+            else if (cantPrevent && !shield.KeepDamage && !StillDoes(shield))
                 return false;
             // "If a source would deal 3 or less damage to this creature": only damage of that size.
             if (shield.Threshold is not null && !MeetsThreshold(shield.Threshold, amount))
@@ -498,6 +499,14 @@ public sealed partial class Game
             return prevents > 0 || shield.OneShot && shield.Half is not null;
         }
     }
+
+    /// <summary>
+    /// Whether a prevention that prevents nothing, the damage being such as can't be, does the rest of what it says (615.12): "remove that many
+    /// +1/+1 counters from it", a shield counter's removal; not what goes by the damage "prevented this way", nor a "next time" shield's.
+    /// </summary>
+    static bool StillDoes(PreventionShield shield) =>
+        shield is { Then: { } then, OneShot: false, Optional: false }
+        && !MTGRulesIR.Lowering.NodeWalker.Nodes(then).Any(x => x is AmountThisWay { Kind: "DamagePrevented" } or DamageOrLifeTotal { Change: "Prevented" } or Conditional);
 
     /// <summary>What a replacement does besides preventing: "prevent that damage. remove a +1/+1 counter from this creature".</summary>
     void AfterPreventing(PreventionShield shield, TargetRef target, int prevented, ObjectId? dealer = null)
@@ -526,12 +535,18 @@ public sealed partial class Game
         Interpreter.Execute(then, ctx);
     }
 
+    /// <summary>What a creature that has lost its own "prevent all damage that would be dealt to this creature" is marked with (LoseAbility).</summary>
+    internal const string LostPrevention = "LostPrevention";
+
     /// <summary>Prevention stated by static abilities on the battlefield ("prevent all damage that would be dealt to this creature by artifact creatures").</summary>
     IEnumerable<PreventionShield> StaticShields()
     {
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
             if (effect is PreventDamage { Duration: null } prevent && prevent.Amount is Special { Kind: "All" } or Fixed)
             {
+                // "Until end of turn, this creature loses 'prevent all damage that would be dealt to this creature'" (Glittering Lion).
+                if (prevent.To is Self && State.Temporary.Any(x => x.Target == source.Id && x.Restrictions?.Contains(LostPrevention) == true && x.ActiveIn(State)))
+                    continue;
                 var amount = prevent.Amount is Fixed fixedAmount ? fixedAmount.Value : (int?)null;
                 ImmutableList<TargetRef> FixedOf(Selector selector) =>
                     selector switch

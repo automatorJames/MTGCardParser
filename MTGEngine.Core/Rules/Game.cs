@@ -2537,7 +2537,8 @@ public sealed partial class Game
                         ctx = ctx with { X = value };
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
                         return 0;
-                    var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
+                    // ("... {x} less, where x is the power of the creature it targets": a negative power is 0 here, 107.1b.)
+                    var times = modification.PerEach is null ? 1 : Math.Max(0, Quantities.Evaluate(modification.PerEach, ctx) ?? 0);
                     var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
                     return modification.Change == "Less" ? amount : -amount;
                 }
@@ -2619,7 +2620,7 @@ public sealed partial class Game
                         ctx = ctx with { X = value };
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
                         continue;
-                    var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
+                    var times = modification.PerEach is null ? 1 : Math.Max(0, Quantities.Evaluate(modification.PerEach, ctx) ?? 0);
                     var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
                     if (modification is { AtLeastOne: true, Change: "Less" })
                         floored += amount;
@@ -4333,10 +4334,11 @@ public sealed partial class Game
         var slots = ResolutionSlots(item);
         var resolving = WithoutIllegalTargets(item, legal, slots?.Count ?? 0);
         var start = EffectContext.For(this, resolving, item.Subject);
-        if (!ReferenceEquals(resolving, item))
-            foreach (var slot in slots)
-                if (slot.Binding is { } named && !start.TargetsBySelector.ContainsKey(slot.Selector))
-                    start.Binds[named] = [];
+        // (So does what named a target nobody chose: "any number of target permanents …. Draw a card for each" with none drew one,
+        // for the permanent whose ability it was: Coveted Falcon.)
+        foreach (var slot in slots ?? [])
+            if (slot.Binding is { } named && !start.TargetsBySelector.ContainsKey(slot.Selector) && (!ReferenceEquals(resolving, item) || !start.Binds.ContainsKey(named)))
+                start.Binds[named] = [];
         var ctx = Interpreter.ExecuteSteps(item.Effects, start);
         if (item.Spell is { } epicId && State.Object(epicId) is { } epic && epic.Card.Keywords.Contains("Epic"))
             BecomeEpic(item, epic.Card.Name);
@@ -5729,7 +5731,8 @@ public sealed partial class Game
 
     Effect CountedBy(Effect effect, GameObject source, GameObject entering = null)
     {
-        if (effect is PutCounters { Counters.Count: CountOf count } put
+        // ("… equal to this creature's power" (Master Biomancer): the holder's own, not the power of the one entering.)
+        if (effect is PutCounters { Counters.Count: CountOf or CharacteristicOf { Of: Self } } put && put.Counters.Count is var count
             && Quantities.Evaluate(count, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } counted)
             return put with { Counters = put.Counters with { Count = new Fixed(counted) } };
         // "Each other angel you control enters with an additional +1/+1 counter on it for each angel you already control" (Giada,

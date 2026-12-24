@@ -15,6 +15,7 @@ public class UltimaOriginOfOblivionLine : Glyph, ICardSpecific
             new Ir.Lasting(
                 Steps(
                     new Ir.LoseAllAbilities(new Ir.Reference("#2", "that land")),
+                    new Ir.BecomesAspect(new Ir.Reference("#2", "that land"), [new Ir.Term("AllLandTypes", "TypeDesignation")], Negated: true),
                     new Ir.GrantAbility(
                         new Ir.Reference("#2", "that land"),
                         new Ir.ActivatedAbility([new Ir.TapSelf()], new Ir.AddMana([new Ir.ManaAmount(["{c}"])])))),

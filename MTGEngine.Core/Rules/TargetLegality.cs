@@ -31,6 +31,15 @@ public sealed partial class Game
                 for (var j = 0; j < mine.Count; j++)
                     if (!candidates.Contains(mine[j]))
                         legal[at + j] = false;
+                // "Any number of target creatures with equal toughness" (V.A.T.S.), "two target permanents that share a card type": where
+                // those still legal no longer are alike, none of them is. (A graveyard's cards stay one owner's.)
+                if (slots[i].Selector is ObjectSelector { Filter.With: { } sharing } && sharing.OfType<ShareAspect>().FirstOrDefault(x => x.Aspect != "Owner")?.Aspect is { } aspect)
+                {
+                    var left = Enumerable.Range(at, mine.Count).Where(j => legal[j] && item.Targets[j].IsObject).Select(j => State.Object(item.Targets[j].Object.Value)).ToList();
+                    if (left.SelectMany((one, j) => left.Skip(j + 1).Select(other => (one, other))).Any(x => !Filters.SharesAspect(State, x.one, x.other, aspect)))
+                        for (var j = 0; j < mine.Count; j++)
+                            legal[at + j] = false;
+                }
             }
             chosenSoFar[slots[i].Selector] = mine;
             at += counts[i];

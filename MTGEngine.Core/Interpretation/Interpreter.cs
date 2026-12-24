@@ -932,6 +932,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Until end of turn, this creature loses 'prevent all damage that would be dealt to this creature'": that ability alone.
+            case Lasting { Effect: LoseAbility { Ability: EffectLine { Effect: PreventDamage { To: Self } } } loses } losesFor when UntilTurn(losesFor.Duration, state, ctx.Controller) is { } losesUntil:
+                foreach (var id in Resolver.Objects(loses.Objects, ctx))
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], losesUntil == -1 ? null : losesUntil, Restrictions: [Game.LostPrevention]), losesFor, ctx)));
+                return ctx;
+
+            // "The player puts it onto the stack as a copy of the original spell" (Ertai's Meddling).
+            case PutBackOntoStack back:
+                foreach (var id in Resolver.Objects(back.Card, ctx))
+                    game.PutBackOntoStack(id);
+                return ctx;
+
             // "Until end of turn, creatures your opponents control … can't have hexproof or shroud" (Arcane Lighthouse).
             case Lasting { Effect: CantHaveKeywords barred } barredFor when UntilTurn(barredFor.Duration, state, ctx.Controller) is { } barredUntil:
             {
@@ -1774,6 +1786,12 @@ public static class Interpreter
                     {
                         game.Emit(new EnergyChanged(player, -energy));
                         lost += energy;
+                    }
+                    // (And rad, experience and any other: Final Act left them.)
+                    foreach (var (kind, have) in (game.State.Player(player).Counters ?? ImmutableDictionary<string, int>.Empty).Where(x => x.Value > 0).ToList())
+                    {
+                        game.Emit(new PlayerCountersChanged(player, kind, -have));
+                        lost += have;
                     }
                 }
                 return ctx with { LastAmount = lost };
@@ -5319,7 +5337,14 @@ public static class Interpreter
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is AmountThisWay { Kind: "ManaLost" } ? new Fixed(ctx.LastAmount) : node);
                 // "Return that card and the sacrificed card to the battlefield … at the beginning of your next upkeep" (Rescue from the Underworld): the one sacrificed for this spell.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(OfTheSacrifice))
-                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) ? new PinnedObjects(Resolver.Objects((Selector)node, ctx)) : node);
+                {
+                    // (Both as they are now: one that leaves the graveyard and comes back to it is another card.)
+                    PinnedObjects AsTheyAre(Selector named) => Resolver.Objects(named, ctx) is var these ? new(these, these.Select(x => state.Object(x)?.ZoneChangeCount ?? -1).ToImmutableList()) : null;
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => OfTheSacrifice(node) || node is Union { Members: { } together } && together.Any(x => OfTheSacrifice(x) || x is PinnedObjects) ? AsTheyAre((Selector)node) : node);
+                    // (Pinned, it's about none of them: the other still returns where the one it would be about has moved.)
+                    if (!MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<Reference>().Any())
+                        subject = null;
+                }
                 // "Whenever a creature attacks this turn, it gets +1/+0 for each creature card put into your graveyard this way" (Song of Blood): as many as there were.
                 // (Fixed as a number, it's about none of them, and doesn't go when they do.)
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(ReturnedThisWay))
@@ -6086,7 +6111,10 @@ public static class Interpreter
         var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
             && (single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true
                 // "You may play a card from exile with a discovery counter on it this turn" (Lara Croft): likewise, whichever it is then.
-                || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] });
+                || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] }
+                // "You may cast an artifact spell from among them this turn" (Chiss-Goria, Forge Tyrant), "you may cast a creature spell from your
+                // graveyard this turn" (Chainer, Nightmare Adept): which one is said as it's cast.
+                || play.Duration is ThisTurn);
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
@@ -6278,12 +6306,17 @@ public static class Interpreter
     /// </summary>
     static Cost Stated(Cost cost, EffectContext ctx)
     {
+        // More mana than there can be: no player is asked for it.
+        const string Unpayable = "{1000000}";
         if (cost is not PayManaCostOf of)
             return cost;
         var named = of.Of is null or Self ? null : Resolver.Objects(of.Of, ctx).Select(ctx.State.Object).FirstOrDefault(x => x is not null);
         var owner = named ?? (ctx.Source is { } source ? ctx.State.Object(source) ?? ctx.State.LastKnownOf(source) : null);
         if (owner is null)
             return cost;
+        // "Unless they pay that creature's mana cost" of one without a mana cost (a token): a cost that can't be paid (118.6).
+        if (owner.Card.NoManaCost || owner.FaceDown && owner.Zone == Zone.Battlefield)
+            return new PayMana([Unpayable]);
         var mana = owner.Card.ManaCost with { X = 0 };
         // "Pay that spell's mana cost": a spell on the stack has its x as chosen.
         if (owner.Zone == Zone.Stack && owner.Card.ManaCost.X > 0 && ctx.State.Stack.LastOrDefault(x => x.Spell == owner.Id) is { X: > 0 } cast)

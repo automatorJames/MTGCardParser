@@ -247,7 +247,9 @@ public sealed record CardDefinition(
             abilities,
             keywords.SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet(),
             colors,
-            IsToken: true);
+            IsToken: true,
+            // ("Unless they pay that creature's mana cost": a token has none to pay, 118.6.)
+            NoManaCost: spec.ManaCost is null);
     }
 
     /// <summary>
