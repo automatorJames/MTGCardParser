@@ -17,7 +17,8 @@ const linear = (c: RGB): V3 => {
 export class Model {
   private readonly parts = new Map<Skin, { pos: number[]; nor: number[]; col: number[]; uv: number[] }>()
 
-  tri(a: V3, b: V3, c: V3, color: RGB, skin: Skin = 'plain') {
+  /** A face, as flat as it is or, given a direction for each corner, rounded. */
+  tri(a: V3, b: V3, c: V3, color: RGB, skin: Skin = 'plain', round?: [V3, V3, V3]) {
     let p = this.parts.get(skin)
     if (!p) this.parts.set(skin, (p = { pos: [], nor: [], col: [], uv: [] }))
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
@@ -25,9 +26,10 @@ export class Model {
     const l = Math.hypot(n[0], n[1], n[2]) || 1
     const rgb = linear(color)
     const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2])
-    for (const q of [a, b, c]) {
+    for (const [i, q] of [a, b, c].entries()) {
       p.pos.push(...q)
-      p.nor.push(n[0] / l, n[1] / l, n[2] / l)
+      if (round) p.nor.push(...round[i])
+      else p.nor.push(n[0] / l, n[1] / l, n[2] / l)
       p.col.push(...rgb)
       if (skin === 'roof') p.uv.push(q[0] + (ax > az ? q[2] : 0), q[1])
       else if (ay > ax && ay > az) p.uv.push(q[0], q[2])
@@ -72,6 +74,35 @@ export class Model {
       return [x + g.getX(i) * rx * k, y + g.getY(i) * ry * k, z + g.getZ(i) * rz * k]
     }
     for (let i = 0; i < g.count; i += 3) this.tri(at(i), at(i + 1), at(i + 2), lit(c, 0.94 + r() * 0.14))
+  }
+
+  /**
+   * A smooth body: an egg or a cushion as it is, and with some wear given, a boulder, on which broad faces have been worn
+   * flat and the edges between them rounded off.
+   */
+  soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, worn = 0, moss?: RGB) {
+    const g = new THREE.IcosahedronGeometry(1, worn > 0.15 ? 3 : 2).getAttribute('position'), n = g.count
+    const cuts = worn > 0 ? Array.from({ length: 9 }, () => { const d = new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).normalize(); return { d, at: 1 - worn * (0.35 + r() * 0.65) } }) : []
+    const pts: THREE.Vector3[] = [], key: string[] = [], turned = new Map<string, THREE.Vector3>()
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(g, i)
+      // The nearest cut decides how far out the surface lies, and two that meet are blended.
+      let sum = Math.exp(-14)
+      for (const { d, at } of cuts) { const f = v.dot(d); if (f > 0.05) sum += Math.exp((-14 * at) / f) }
+      const far = -Math.log(sum) / 14
+      key.push(`${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`)
+      pts.push(new THREE.Vector3(v.x * rx * far, v.y * ry * far, v.z * rz * far))
+    }
+    for (let i = 0; i < n; i += 3) {
+      const f = new THREE.Vector3().subVectors(pts[i + 1], pts[i]).cross(new THREE.Vector3().subVectors(pts[i + 2], pts[i]))
+      for (let k = i; k < i + 3; k++) { const t = turned.get(key[k]); if (t) t.add(f); else turned.set(key[k], f.clone()) }
+    }
+    for (const t of turned.values()) t.normalize()
+    const at = (k: number): V3 => [x + pts[k].x, y + pts[k].y, z + pts[k].z], nor = (k: number): V3 => { const t = turned.get(key[k])!; return [t.x, t.y, t.z] }
+    for (let i = 0; i < n; i += 3) {
+      const up = (nor(i)[1] + nor(i + 1)[1] + nor(i + 2)[1]) / 3
+      this.tri(at(i), at(i + 1), at(i + 2), moss && up > 0.72 ? moss : lit(c, 0.9 + up * 0.14), 'plain', [nor(i), nor(i + 1), nor(i + 2)])
+    }
   }
 
   gable(x: number, y: number, z: number, w: number, d: number, rise: number, roof: RGB, wall: RGB) {

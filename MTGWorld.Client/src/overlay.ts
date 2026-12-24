@@ -15,7 +15,7 @@ const STRAINS = ['Nngh!', 'Hup!', 'Tight fit!', 'Squeeze!'], TAUNTS = ['Phew!', 
 /** How high over the ground a name is written so as to clear what it names. */
 function topOf(o: Interest): number {
   if (isActor(o)) return 1.95 * o.size + 0.1 + o.z
-  return o.kind === 'keep' ? 7.2 : o.kind === 'town' ? 3.9 : o.kind === 'shrine' ? 4.3 : o.kind === 'dungeon' ? 1.9 : o.kind === 'door' ? 1.6 : o.kind === 'thing' ? 2.3 : 0.8
+  return o.tall ?? (o.kind === 'keep' ? 7.2 : o.kind === 'town' ? 3.9 : o.kind === 'shrine' ? 4.3 : o.kind === 'dungeon' ? 1.9 : o.kind === 'door' ? 1.6 : o.kind === 'thing' ? 2.3 : 0.8)
 }
 
 export class Overlay {
@@ -25,7 +25,7 @@ export class Overlay {
   /** Whether dust, leaves and sparks are shown. */
   particles = true
   /** Words that rise from where something happened. */
-  private cries: { text: string; x: number; y: number; age: number; up?: number; size?: number }[] = []
+  private cries: { text: string; x: number; y: number; age: number; up?: number; size?: number; color?: string }[] = []
   /** Rings spreading over water. */
   private ripples: { x: number; y: number; age: number; far: number }[] = []
   private last = 0
@@ -69,6 +69,11 @@ export class Overlay {
           this.cries.push({ text: said[Math.floor(Math.random() * said.length)], x: h.x, y: h.y, age: 0, up: 2.2, size: 18 })
           break
         }
+        case 'chest':
+          this.burst(h.x, h.y, 34, SPARK, 1.7, 5.5, 6)
+          this.burst(h.x, h.y, 14, [255, 255, 255], 0.9, 7, 5)
+          break
+        case 'purr': for (const [u, v] of [[-0.25, 0], [0.2, 0.1], [0, 0.3]]) this.cries.push({ text: '\u2665', x: h.x + u, y: h.y, age: -v, up: 0.35, size: 22, color: '#ff8fa8' }); break
         case 'wriggle': this.burst(h.x, h.y, 5, MOODS[h.region].leaf, 2, 3.4, 5); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
@@ -124,10 +129,10 @@ export class Overlay {
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
       if (s === hover || s === of || s.kind === 'thing') continue
-      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? 6 : 11
+      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? (sim.area.kind === 'room' ? 2.6 : 6) : 11
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))
-      if (at) this.text(s.kind === 'exit' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
+      if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
     }
     // The townsfolk near by, by name.
     for (const a of sim.actors) {
@@ -174,15 +179,17 @@ export class Overlay {
     }
     this.cries = this.cries.filter(c => (c.age += dt) < 0.9)
     for (const c of this.cries) {
+      if (c.age < 0) continue
       const at = view.project(c.x, c.y, (c.up ?? 1.6) + c.age)
-      if (at) this.text(c.text, at.x, at.y, c.size ?? 26, Math.min(1, (0.9 - c.age) * 3), '#ffe08a')
+      if (at) this.text(c.text, at.x, at.y, c.size ?? 26, Math.min(1, (0.9 - c.age) * 3), c.color ?? '#ffe08a')
     }
     if (sim.speech) this.bubble(sim.speech.of, sim.speech.text, view)
   }
 
   /** What someone says, or what is to be seen in a thing, in a bubble over it that stays on the screen. */
   private bubble(of: Interest, words: string, view: Diorama) {
-    const at = view.project(of.x, of.y, topOf(of))
+    // Clear of what rises out of the chest, and of a purring cat's hearts.
+    const at = view.project(of.x, of.y, topOf(of) + (!isActor(of) && (of.piece === 'chest' || of.piece === 'cat') ? 0.6 : 0))
     if (!at) return
     const { g } = this, font = '16px Georgia, serif', head = 'bold 14px Georgia, serif', high = 21
     g.font = font

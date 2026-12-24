@@ -88,14 +88,14 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
         <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
-      <canvas ref={map} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
+      <canvas ref={map} hidden={hud?.indoors} className={large ? 'map large' : 'map'} width={large ? 720 : 200} height={large ? 720 : 200} />
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">
           <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
-      {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.exitTown() }}>Exit {hud.town}</button>}
+      {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
       {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
       {said && <div className="said" key={said.n}>{said.text}</div>}
       {foe?.traits && (

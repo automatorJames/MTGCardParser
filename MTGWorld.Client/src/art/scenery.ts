@@ -79,7 +79,8 @@ export function solidModel(type: PropType, region: number, variant: number): Mod
     }
     case 'rock': {
       const stone = region === 3 ? hex('#9a5a45') : region === 1 ? hex('#8c9aa3') : hex('#8f8c86')
-      m.blob(0, 0.24, 0, 0.52, 0.44 + variant * 0.07, 0.46, stone, r, 0.26); m.blob(0.36, 0.1, 0.2, 0.26, 0.22, 0.24, lit(stone, 0.88), r, 0.26)
+      const moss = region === 4 || region === 0 ? mix(stone, mood.leaf, 0.55) : undefined
+      m.soft(0, 0.2, 0, 0.58, 0.5 + variant * 0.08, 0.5, stone, r, 0.3, moss); m.soft(0.4, 0.08, 0.24, 0.3, 0.26, 0.27, lit(stone, 0.9), r, 0.3)
       break
     }
     case 'peak': {

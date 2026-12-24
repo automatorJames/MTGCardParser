@@ -56,10 +56,16 @@ export interface Site {
   v: number
   /** What there is to read or see at a thing one can look at. */
   lines?: readonly string[]
+  /** For a piece of furniture: which it is, how near its middle one must be, how high its name hangs, and what one does to it if not just look. */
+  piece?: string
+  reach?: number
+  tall?: number
+  verb?: string
 }
 
 export interface Area {
-  kind: 'world' | 'town'
+  /** The overworld, a town, or the inside of a house in one. */
+  kind: 'world' | 'town' | 'room'
   name: string
   seed: number
   w: number

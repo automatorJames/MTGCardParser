@@ -15,7 +15,8 @@ import { lit, Pixels, type RGB } from '../art/pixels.ts'
 import { plant, variantOf } from '../art/plants.ts'
 import { isSolid, solidModel } from '../art/scenery.ts'
 import type { Settings } from '../settings.ts'
-import { MoodBlend } from './mood.ts'
+import { Interior } from './interior.ts'
+import { INDOORS, MoodBlend } from './mood.ts'
 import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
@@ -118,6 +119,7 @@ export class Diorama {
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
   private water: Water | null = null
+  private interior: Interior | null = null
   private area!: Area
   private look = 0
   private near = START
@@ -184,8 +186,18 @@ export class Diorama {
     this.folk.clear()
     this.built.length = 0
     this.marked = null
-    this.terrain()
     this.water = null
+    if (this.interior) { this.scene.remove(this.interior.group); this.interior.dispose(); this.interior = null }
+    if (area.kind === 'room') {
+      clear(this.greenery)
+      this.planted.clear()
+      this.shaken.clear()
+      this.interior = new Interior(area, this.skins)
+      this.scene.add(this.interior.group)
+      this.built.push(...this.interior.built)
+      return
+    }
+    this.terrain()
     if (area.kind === 'world') {
       this.water = new Water(area, SURFACE, PX)
       this.ground.add(this.water.mesh)
@@ -559,7 +571,10 @@ export class Diorama {
     for (const m of this.built) {
       if (m.userData.site !== it) continue
       const over = new THREE.Mesh(m.geometry, this.wash)
-      over.position.copy(m.position)
+      over.userData.of = m
+      m.updateWorldMatrix(true, false)
+      over.matrixAutoUpdate = false
+      over.matrix.copy(m.matrixWorld)
       this.washed.add(over)
     }
   }
@@ -567,6 +582,8 @@ export class Diorama {
   /** Rings a marked thing that stands among the plants. */
   private markThing() {
     const it = this.marked
+    // A room is small, and what is marked in it may be moving.
+    if (this.interior) for (const o of this.washed.children) o.matrix.copy((o.userData.of as THREE.Object3D).matrixWorld)
     this.wash.opacity = 0.17 + Math.sin(this.clock * 5) * 0.05
     if (!it || isActor(it) || it.kind !== 'thing') return
     const p = this.area.props.find(o => o.x === it.x && o.y === it.y)
@@ -653,10 +670,12 @@ export class Diorama {
 
     const l = LOOKS[this.look]
     const at = new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
+    // In a room the whole of it is in view, and the camera only leans the player's way.
+    if (this.interior) at.lerp(new THREE.Vector3(a.w / 2, STEP + 0.75, a.h / 2 + 0.1), 0.8)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
     else this.eye.lerp(at, 1 - Math.exp(-dt * 5))
     this.pitch += (l.pitch - this.pitch) * (1 - Math.exp(-dt * 5))
-    const p = (this.pitch * Math.PI) / 180, d = l.far * this.near
+    const p = (this.pitch * Math.PI) / 180, d = l.far * this.near * (this.interior ? 0.66 : 1)
     this.camera.position.set(this.eye.x, this.eye.y + Math.sin(p) * d, this.eye.z + Math.cos(p) * d)
     this.camera.lookAt(this.eye)
     if (this.shake > 0) {
@@ -667,14 +686,15 @@ export class Diorama {
     }
     this.camera.updateMatrixWorld()
 
-    const m = this.mood.update(a, me.x, me.y, dt)
+    this.interior?.frame(this.clock, dt, sim.chestOpen)
+    const m = this.interior ? INDOORS : this.mood.update(a, me.x, me.y, dt)
     this.air.update(m, this.eye, dt, 2.7, 1.5)
     const haze = color(m.fog)
     this.fog.color.copy(haze)
     this.fog.near = d * (1.25 - m.haze * 0.9)
     this.fog.far = d * (3.4 - m.haze * 2.2)
     this.scene.background = haze
-    this.lens.uniforms.amount.value = this.focus ? l.blur : 0
+    this.lens.uniforms.amount.value = this.focus ? l.blur * (this.interior ? 0.55 : 1) : 0
     this.lens.uniforms.tint.value.copy(color(m.sky))
     this.water?.tick(dt)
     this.composer.render(dt)

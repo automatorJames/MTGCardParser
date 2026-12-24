@@ -10,11 +10,14 @@ export interface Hud {
   place: string
   region: number
   prompt: string | null
-  /** The town the player is in, if they are in one. */
+  /** The town or house the player is in, if they are in one, as one would say where they are leaving. */
   town: string | null
+  indoors: boolean
   encounter: Encounter | null
   fps: number
 }
+
+const theName = (name: string) => `the ${name.replace(/^The /, '')}`
 
 /** One walk through the world: the loop that joins the simulation, the picture and the player's hands. */
 export class Game {
@@ -111,7 +114,8 @@ export class Game {
     const wall = view.over(c.x, c.y)
     const found: Interest[] = [
       ...sim.actors.filter(a => (a.lines.length || a.traits?.behavior === 'guard') && covers(a.x, a.y, 1.8 * a.size, 0.32)),
-      ...sim.area.sites.filter(s => s.kind === 'thing' && covers(s.x, s.y, 2, 0.5)),
+      // Furniture is solid, and found by its own shape.
+      ...sim.area.sites.filter(s => s.kind === 'thing' && !s.piece && covers(s.x, s.y, 2, 0.5)),
     ].filter(o => !wall || o.y > wall.y - 0.1)
     // What stands nearest the viewer is in front.
     return found.sort((a, b) => b.y - a.y)[0] ?? wall?.site ?? null
@@ -131,14 +135,20 @@ export class Game {
     return this.under()
   }
 
-  /** Leaves the town the player is in. */
-  exitTown() { this.sim.exitTown() }
+  /** Leaves the house or the town the player is in. */
+  leave() { this.sim.leave() }
 
   private prompt(): string | null {
-    const { near: n, guard, target: t, ambusher, speech, area } = this.sim
+    const { near: n, guard, target: t, ambusher, speech, calm } = this.sim
     // An ambush is for the player to answer unprompted.
     if (ambusher || speech) return null
-    if (area.kind === 'town') return !t ? null : isActor(t) ? `Talk to ${t.name}` : t.kind === 'thing' ? `Look at the ${t.name.toLowerCase()}` : t.kind === 'exit' ? 'Leave town' : t.name
+    if (calm) {
+      if (!t) return null
+      if (isActor(t)) return `Talk to ${t.name}`
+      if (t.kind === 'exit') return 'Go outside'
+      if (t.kind === 'door') return `Enter ${theName(t.name)}`
+      return `${t.piece === 'chest' ? (this.sim.chestOpen ? 'Close' : 'Open') : (t.verb ?? 'Look at')} the ${t.name.toLowerCase()}`
+    }
     return guard ? `Challenge the ${guard.name}` : n ? `Enter ${n.name}` : null
   }
 
@@ -208,10 +218,10 @@ export class Game {
     const news = this.met !== sim.encounter
     this.met = sim.encounter
     if (this.tick++ % 6 === 0 || news) {
-      if (this.map) drawMinimap(this.map, sim, this.largeMap)
+      if (this.map && sim.area.kind !== 'room') drawMinimap(this.map, sim, this.largeMap)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : null,
+        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'room' ? theName(sim.area.name) : null, indoors: sim.area.kind === 'room',
       })
     }
   }

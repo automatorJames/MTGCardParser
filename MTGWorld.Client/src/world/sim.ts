@@ -4,6 +4,7 @@ import { makeOverworld } from './overworld.ts'
 import { townsfolk } from './people.ts'
 import { findPath, type Point } from './path.ts'
 import { rng } from './rng.ts'
+import { makeRoom } from './room.ts'
 import { makeTown } from './town.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
@@ -86,7 +87,7 @@ export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' 
 const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'purr'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
@@ -165,6 +166,10 @@ export class Sim {
   /** In a town, what is in front of the player and within reach. */
   target: Interest | null = null
   speech: Speech | null = null
+  /** The town outside, while the player is in one of its houses; the rooms they have been in; and those whose chests they left open. */
+  private street: { area: Area; actors: Actor[]; door: Site } | null = null
+  private readonly rooms = new Map<string, Area>()
+  private readonly opened = new Set<Area>()
   private readonly seen = new Map<Site, number>()
   /** The way the player was going as they jumped off a path, until they land. */
   private coast: { x: number; y: number } | null = null
@@ -275,8 +280,11 @@ export class Sim {
     return this.area.region[tileAt(this.area, this.player.x, this.player.y)]
   }
 
+  /** Whether the player is among friends, where no blade is drawn. */
+  get calm(): boolean { return this.area.kind !== 'world' }
+
   get placeName(): string {
-    return this.area.kind === 'town' ? this.area.name : `${REGIONS[this.regionHere]} lands`
+    return this.calm ? this.area.name : `${REGIONS[this.regionHere]} lands`
   }
 
   /** Sends the player walking to a point; to a place's entrance, and in, if the point is on that place. */
@@ -351,7 +359,7 @@ export class Sim {
   swing(toward?: number) {
     const p = this.player
     // No blades are drawn in town.
-    if (this.area.kind === 'town') { this.reachOut(toward); return }
+    if (this.calm) { this.reachOut(toward); return }
     if (this.encounter || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
     this.stir()
     this.sinceSwing = 0
@@ -430,7 +438,7 @@ export class Sim {
   /** The one button for doing things: it strikes at a mob within reach, or else enters or challenges what is near, or else strikes. */
   act(toward?: number) {
     const p = this.player
-    if (this.area.kind === 'town') { this.reachOut(toward); return }
+    if (this.calm) { this.reachOut(toward); return }
     const threatened = this.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < SLASH.reach + a.size * 0.3)
     if (!threatened && !this.ambusher && (this.guard || this.near)) this.enter()
     else this.swing(toward)
@@ -446,22 +454,55 @@ export class Sim {
     if (isActor(to)) {
       to.waits = 0
       this.say(to, to.lines[to.said++ % to.lines.length])
-    } else if (to.lines) {
+    } else if (to.piece === 'chest') this.useChest(to)
+    else if (to.lines) {
+      if (to.piece === 'cat') this.happenAt('purr', to)
       const n = this.seen.get(to) ?? 0
       this.seen.set(to, n + 1)
       this.say(to, to.lines[n % to.lines.length])
-    } else if (to.kind === 'exit') this.exitTown()
-    else this.notice = `${to.name}: closed for now.`
+    } else if (to.kind === 'exit') this.leave()
+    else this.enterHouse(to)
+  }
+
+  /** Whether the chest in the room the player is in stands open. It stays as it was left. */
+  get chestOpen(): boolean { return this.opened.has(this.area) }
+
+  private useChest(chest: Site) {
+    const open = !this.chestOpen
+    if (open) this.opened.add(this.area)
+    else this.opened.delete(this.area)
+    if (open) this.happenAt('chest', chest)
+    this.say(chest, chest.lines![open ? 0 : 1])
   }
 
   private say(of: Interest, text: string) { this.speech = { of, text, left: 1.8 + text.length * 0.055 } }
 
-  /** Leaves the town, from wherever in it the player is. */
-  exitTown() { if (this.area.kind === 'town') this.leaveTown() }
+  /** Goes out of the house or the town the player is in, from wherever in it they are. */
+  leave() {
+    if (this.area.kind === 'room') this.leaveHouse()
+    else if (this.area.kind === 'town') this.leaveTown()
+  }
+
+  private enterHouse(door: Site) {
+    this.street = { area: this.area, actors: this.actors, door }
+    const key = `${this.town!.id}/${door.id}`
+    let room = this.rooms.get(key)
+    if (!room) this.rooms.set(key, (room = makeRoom(door)))
+    this.move(room)
+    this.actors = []
+  }
+
+  /** Back to the street just as it was. */
+  private leaveHouse() {
+    const { area, actors, door } = this.street!
+    this.street = null
+    this.move(area, door.ex, door.ey + 0.35, Math.PI / 2)
+    this.actors = actors
+  }
 
   /** Challenges the guard, or enters the site, that the player stands before. */
   enter() {
-    if (this.area.kind === 'town') { this.reachOut(); return }
+    if (this.calm) { this.reachOut(); return }
     const s = this.near
     if (this.guard) { this.meet(this.guard, 'challenge'); return }
     if (!s) return
@@ -500,13 +541,13 @@ export class Sim {
     this.grace = 2
   }
 
-  private move(area: Area, x = area.start.x, y = area.start.y) {
+  private move(area: Area, x = area.start.x, y = area.start.y, facing = area.kind === 'world' ? Math.PI / 2 : -Math.PI / 2) {
     this.area = area
     const p = this.player
     p.x = p.safeX = x
     p.y = p.safeY = y
     p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
-    p.facing = area.kind === 'town' ? -Math.PI / 2 : Math.PI / 2
+    p.facing = facing
     this.near = this.guard = this.target = this.speech = this.coast = null
     this.stop()
     p.road = 0
@@ -530,6 +571,9 @@ export class Sim {
     this.happenings.push({ kind, x: actor.x, y: actor.y, region: actor.region, actor, force })
     if (this.happenings.length > 60) this.happenings.shift()
   }
+
+  /** As much, but of a thing and not of anyone. */
+  private happenAt(kind: Happening['kind'], s: Site) { this.happenings.push({ kind, x: s.x, y: s.y, region: s.region, actor: this.player, force: 0 }) }
 
   step(dt: number, steer: Steer) {
     if (this.encounter) {
@@ -1064,22 +1108,24 @@ export class Sim {
   /** What is within reach, doing what the player was sent to do there, and walking out of a town across its edge. */
   private look(aim?: number) {
     const p = this.player
+    const within: Site[] = []
     let near: Site | null = null, best = Infinity
     for (const s of this.area.sites) {
       // A thing can be reached from all round it, and anywhere else only from in front.
       const thing = s.kind === 'thing', d = Math.hypot((thing ? s.x : s.ex) - p.x, (thing ? s.y : s.ey) - p.y)
-      const reach = thing ? 1.35 : s.kind === 'keep' ? 1.5 : s.kind === 'exit' ? 0.9 : 1
+      const reach = s.reach ?? (thing ? 1.35 : s.kind === 'keep' ? 1.5 : s.kind === 'exit' ? 0.9 : 1)
+      if (d < reach) within.push(s)
       if (d < reach && d < best) { near = s; best = d }
     }
     this.near = near
     this.guard = this.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + a.size * 0.3) ?? null
     this.target = null
-    if (this.area.kind === 'town') {
+    if (this.calm) {
       // In front is where the player points, or failing that where they face.
       const before = (at: number | undefined): Interest | null => {
         if (at === undefined) return null
         let found: Interest | null = null, least = Infinity
-        for (const o of [...this.actors.filter(a => a.lines.length), ...(near ? [near] : [])]) {
+        for (const o of [...this.actors.filter(a => a.lines.length), ...within]) {
           const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
           if ((isActor(o) && d > TALK) || off > 1.2) continue
           if (d + off < least) { found = o; least = d + off }
@@ -1088,9 +1134,15 @@ export class Sim {
       }
       this.target = before(aim) ?? before(p.facing)
       const to = this.errand
-      if (to && (isActor(to) ? Math.hypot(to.x - p.x, to.y - p.y) < TALK : !this.path.length && to === near)) { this.stop(); this.reachOut(undefined, to); return }
+      if (to && (isActor(to) ? Math.hypot(to.x - p.x, to.y - p.y) < TALK : !this.path.length && within.includes(to))) {
+        this.stop()
+        this.reachOut(undefined, to)
+        // They stay turned to it, so that it is what is in front from then on.
+        p.facing = this.reachedTo
+        return
+      }
     }
-    if (near?.kind === 'exit' && p.y > this.area.h - 1) this.exitTown()
+    if (near?.kind === 'exit' && p.y > this.area.h - 1) this.leave()
     else if (this.errand && (this.errand === this.guard || (!this.path.length && this.errand === near))) { this.stop(); this.enter() }
     else if (!this.path.length) this.errand = null
   }

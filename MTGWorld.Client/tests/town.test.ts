@@ -93,10 +93,10 @@ test('a town can be left from anywhere in it', () => {
   const sim = inTown()
   sim.visit(sim.actors[3])
   until(sim, () => false, 1)
-  sim.exitTown()
+  sim.leave()
   assert.equal(sim.area.kind, 'world')
   assert.ok(!sim.path.length && !sim.speech && !sim.target)
-  sim.exitTown()
+  sim.leave()
   assert.equal(sim.area.kind, 'world')
 })
 

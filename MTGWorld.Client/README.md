@@ -61,6 +61,10 @@ Each town has twelve people, the same ones every visit (`townsfolk` in `src/worl
 
 What can be looked at in a town is in `THINGS`, in the same file: the well, the stalls and the notice board. While the player stands still, whoever or whatever is under the cursor is lit up and named; out in the world too, for places and guards.
 
+## Houses
+
+Every door in a town leads into the same cottage for now (`src/world/room.ts`: what stands in it, where, and what there is to say of it). It is drawn like a doll's house, open at the front: the models are in `src/art/cottage.ts`, and the fire, the cat, the lid of the chest and the daylight in `src/render/interior.ts`. The chest opens and closes, and stays as it was left; there is a card in it, which can't be taken until there is somewhere to keep one. Leaving puts the player back in the street as it was.
+
 ## Decisions
 
 | Question | Decision |
@@ -81,7 +85,7 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 | Directions | The player has eight; everyone else has four. The painter can do eight for all but wolves |
 | Audience, devices | The user and friends; desktop browsers |
 | Art so far | All made in code |
-| Trees and rocks | On trial: solid ones (`src/art/scenery.ts`) in place of the cutouts, which a setting brings back |
+| Scenery | A mix: trees, rocks and mountains are low-poly (`src/art/scenery.ts`), with rocks rounded off; wheat, reeds, flowers and the like are cutouts. A setting turns the solid ones back into cutouts, which are quicker to draw |
 
 ## Light
 

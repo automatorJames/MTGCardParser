@@ -2,6 +2,11 @@ import { type Area, inside } from '../world/area.ts'
 import { MOODS, type Mood } from '../art/palette.ts'
 import { mix, type RGB } from '../art/pixels.ts'
 
+/** By a fire, with the dark outside. */
+export const INDOORS: ReturnType<MoodBlend['update']> = {
+  light: [255, 214, 160], sky: [214, 176, 158], bright: 0.62, fog: [30, 21, 36], haze: 0, mote: [255, 226, 160], moteFall: 0.05, motes: 0.3,
+}
+
 /** The mood of the land around the player, which drifts from one to the next as they walk. */
 export class MoodBlend {
   private readonly weight = [0, 0, 0, 0, 0]
