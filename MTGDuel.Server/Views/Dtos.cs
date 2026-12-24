@@ -144,7 +144,12 @@ public sealed record PromptView(
     // Triggers were put on the stack in the default order and haven't begun to resolve: the player may change the order.
     bool Reorder = false,
     // A number: where the slider starts (an even share of what is divided), when that isn't the least.
-    int? Suggested = null);
+    int? Suggested = null,
+    // "divide": the creatures the source's damage (Max of it) is divided among.
+    IReadOnlyList<ShareView> Shares = null);
+
+/// <summary>A creature damage may be assigned to: the least that is lethal to it, and what is suggested for it.</summary>
+public sealed record ShareView(int Object, int Lethal, int Suggested);
 
 /// <summary>A seat's answer to <see cref="PromptView"/>: the fields its kind reads. <see cref="Cancel"/>: back out of a cancelable targets prompt.</summary>
 public sealed record PromptAnswer(
@@ -157,7 +162,9 @@ public sealed record PromptAnswer(
     int Number = 0,
     bool Cancel = false,
     string Text = null,
-    IReadOnlyList<int> AttackAt = null);
+    IReadOnlyList<int> AttackAt = null,
+    // "divide": the damage for each of the prompt's shares, in their order.
+    IReadOnlyList<int> Amounts = null);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
 /// <summary>

@@ -17,7 +17,7 @@ public sealed record GameHeader(int Version, string MatchId, int GameNumber, int
 
 /// <summary>An engine response exactly as given, so a replay can give it again.</summary>
 public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null,
-    IReadOnlyList<RecordedAttack> Attacks = null)
+    IReadOnlyList<RecordedAttack> Attacks = null, IReadOnlyList<int> Amounts = null)
 {
     public static RecordedResponse From(DecisionResponse r) => new(
         r.Index,
@@ -29,7 +29,8 @@ public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> T
         r.Cancel,
         r.Text,
         // Each attacker with what it attacks: without them a replay sent attacks at a planeswalker at its controller.
-        r.Attacks?.Select(x => new RecordedAttack(x.Attacker.Value, ViewProjector.Target(x.Defender))).ToList());
+        r.Attacks?.Select(x => new RecordedAttack(x.Attacker.Value, ViewProjector.Target(x.Defender))).ToList(),
+        r.Amounts);
 
     public DecisionResponse ToResponse() => new(
         Index,
@@ -40,7 +41,20 @@ public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> T
         Number,
         Attacks: Attacks?.Select(x => (new ObjectId(x.Attacker), Ref(x.Defender))).ToImmutableList(),
         Cancel: Cancel,
-        Text: Text);
+        Text: Text,
+        Amounts: Amounts?.ToImmutableList());
+
+    /// <summary>
+    /// A division of damage from a game played when it was asked as one number for each creature but the last (each out of what was
+    /// left, until none was): <paramref name="next"/> gives those answers in turn.
+    /// </summary>
+    public static DecisionResponse FromNumbers(DivideDamage divide, Func<int> next)
+    {
+        var (amounts, left) = (new int[divide.Among.Count], divide.Total);
+        for (var i = 0; i < amounts.Length && left > 0; i++)
+            left -= amounts[i] = i == amounts.Length - 1 ? left : Math.Clamp(next(), 0, left);
+        return new DecisionResponse(Amounts: [.. amounts]);
+    }
 
     static TargetRef Ref(TargetView x) => new(x.Object is { } o ? new ObjectId(o) : null, x.Player is { } p ? new PlayerId(p) : null, x.Ability);
 }

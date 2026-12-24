@@ -334,6 +334,14 @@ static partial class NoopCheck
                     return DecisionResponse.Choose(_rng.Next(Math.Max(1, one.Options.Count)));
                 case ChooseNumber number:
                     return new DecisionResponse(Number: _rng.Next(number.Min, Math.Max(number.Min, number.Max) + 1));
+                case DivideDamage divide:
+                {
+                    // Each point to any of them.
+                    var amounts = new int[divide.Among.Count];
+                    for (var i = 0; i < divide.Total; i++)
+                        amounts[_rng.Next(amounts.Length)]++;
+                    return new DecisionResponse(Amounts: [.. amounts]);
+                }
                 default:
                     return new DecisionResponse();
             }

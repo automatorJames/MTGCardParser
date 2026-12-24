@@ -266,6 +266,20 @@
 .preview-credit { font-size: 11px; color: var(--muted); text-align: center; }
 .rail-footer { position: relative; display: flex; gap: 4px; }
 .reorder-button { border-color: #d8b24a; color: #ffd27a; }
+/* Dividing a creature's damage: its fighters in a row, dragged into the order they're dealt it. */
+.damage-card { position: relative; box-sizing: border-box; padding: 6px; border: 1px solid transparent; border-radius: 8px; cursor: grab; touch-action: none; transition: transform 0.15s ease-out; }
+.damage-card:focus-visible { outline: 2px solid #4aa3ff; }
+.damage-card.lethal { border-color: #e0484888; background: #e0484822; }
+.damage-card.dragged { z-index: 3; cursor: grabbing; transition: none; filter: drop-shadow(0 8px 14px #000c); }
+.damage-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.damage-row button { min-width: 28px; padding: 2px 6px; font-size: 15px; line-height: 1.2; }
+.damage-amount { min-width: 34px; text-align: center; font: 700 24px/1 system-ui; color: #ffd27a; }
+.damage-card.lethal .damage-amount { color: #ff8a8a; }
+.damage-mark { font-size: 12px; color: var(--muted); }
+.damage-card.lethal .damage-mark { color: #ff8a8a; font-weight: 600; }
+.damage-total { flex: 1; align-self: center; font-size: 13px; color: #cfe3ff; }
+.damage-total.left { color: #ffb36b; font-weight: 600; }
+.damage-hint { font-size: 12px; color: var(--muted); }
 .trigger-order-card { cursor: pointer; }
 .trigger-order-text { max-width: 200px; font-size: 12px; text-align: center; color: #e6e6e6; }
 .prompt-remember { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }

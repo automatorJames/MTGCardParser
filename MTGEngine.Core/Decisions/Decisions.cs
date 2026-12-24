@@ -90,9 +90,30 @@ public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int M
     public int? Suggested { get; init; }
 }
 
-/// <remarks><see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> that is <see cref="ChooseTargets.Cancelable"/> (ignored for any other).</remarks>
+/// <summary>
+/// How a creature's combat damage is divided among the creatures it fights, where it isn't enough to be lethal to each
+/// (510.1c-d): <paramref name="Total"/> damage of <paramref name="From"/>, as the player likes. Answered with
+/// <see cref="DecisionResponse.Amounts"/>, one for each of <paramref name="Among"/> in that order.
+/// </summary>
+public sealed record DivideDamage(PlayerId Player, string Prompt, ObjectId From, int Total, ImmutableList<DamageShare> Among) : Decision(Player, Prompt)
+{
+    /// <summary>What an agent with no opinion answers: what kills the most.</summary>
+    public ImmutableList<int> Suggested => Among.Select(x => x.Suggested).ToImmutableList();
+
+    /// <summary>Whether the amounts divide the damage: one for each creature, none negative, all of it and no more.</summary>
+    public bool Fits(IReadOnlyList<int> amounts) =>
+        amounts is not null && amounts.Count == Among.Count && amounts.All(x => x >= 0) && amounts.Sum(x => (long)x) == Total;
+
+    /// <summary>The division answered, or the suggested one where the answer isn't a division of the damage.</summary>
+    public ImmutableList<int> Divided(DecisionResponse response) => Fits(response?.Amounts) ? response.Amounts : Suggested;
+}
+
+/// <summary>A creature that may be dealt some of the damage of a <see cref="DivideDamage"/>, the least that is lethal to it, and what is suggested for it.</summary>
+public sealed record DamageShare(ObjectId Creature, int Lethal, int Suggested);
+
+/// <remarks><see cref="Amounts"/>: a <see cref="DivideDamage"/>'s division. <see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> that is <see cref="ChooseTargets.Cancelable"/> (ignored for any other).</remarks>
 public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0,
-    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null, bool Cancel = false, string Text = null)
+    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null, bool Cancel = false, string Text = null, ImmutableList<int> Amounts = null)
 {
     public static readonly DecisionResponse Pass = new(0);
     public static DecisionResponse Choose(int index) => new(index);

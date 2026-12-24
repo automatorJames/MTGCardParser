@@ -24,8 +24,7 @@ public sealed class EngineRoundSixtyFourTests
             {
                 ChooseBlockers blockers => new DecisionResponse(Blocks: blockers.LegalBlocks),
                 ChooseAction => DecisionResponse.Pass,
-                // How its damage is divided: lethal to one before the next, as suggested.
-                ChooseNumber { Suggested: { } even } => new DecisionResponse(Number: even),
+                // (How its damage is divided: no opinion, so what kills the most.)
                 _ => new DecisionResponse(),
             };
     }

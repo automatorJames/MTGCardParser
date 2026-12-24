@@ -134,7 +134,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
     public string BotDecisions(
         [Description("How many decisions at most.")] int count = 15,
         [Description("Only this turn's.")] int? turn = null,
-        [Description("Only this kind of decision: action, targets, attackers, blockers, yesno, choose, number, mulligan, bottom.")] string kind = null,
+        [Description("Only this kind of decision: action, targets, attackers, blockers, yesno, choose, number, divide, mulligan, bottom.")] string kind = null,
         [Description("How many plans to show for each search.")] int plans = 6)
     {
         var (match, seat) = Current();
@@ -197,7 +197,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         return await Await(match, seat, assistant, Math.Clamp(waitSeconds, 1, 120), full);
     }
 
-    [McpServerTool(Name = "decide"), Description("Playtest: answers decision seq with the field its \"answer:\" line names, then waits for and returns your next decision (as next_decision). Fields: index (action, choose), picks (targets, bottom, attackers, blockers: option numbers; [] for none), at (attackers: per pick, the \"at\" option it attacks; default the player), yes (yes/no; mulligan: true keeps), number, name (a card name where any may be named), cancel (back out of a spell's targets). Play sensibly but quickly: the goal is finding engine bugs, not winning.")]
+    [McpServerTool(Name = "decide"), Description("Playtest: answers decision seq with the field its \"answer:\" line names, then waits for and returns your next decision (as next_decision). Fields: index (action, choose), picks (targets, bottom, attackers, blockers: option numbers; [] for none), at (attackers: per pick, the \"at\" option it attacks; default the player), yes (yes/no; mulligan: true keeps), number, amounts (divide: the damage for each listed creature), name (a card name where any may be named), cancel (back out of a spell's targets). Play sensibly but quickly: the goal is finding engine bugs, not winning.")]
     public async Task<string> Decide(
         [Description("The decision's seq, as listed.")] long seq,
         [Description("The option's index (action, choose).")] int? index = null,
@@ -207,7 +207,8 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         [Description("Back out of the spell or ability whose targets are being chosen.")] bool cancel = false,
         [Description("A card name, for a choose decision that takes any card's name (\"Name a nonland card\").")] string name = null,
         [Description("Attackers only: for each pick in order, the listed defender it attacks (a planeswalker or battle); the player where left out.")] int[] at = null,
-        [Description("Optional, with index: the start of the chosen option's text as you read it (\"Cast Mulldrifter\"); the answer is refused if that index now says something else.")] string expect = null)
+        [Description("Optional, with index: the start of the chosen option's text as you read it (\"Cast Mulldrifter\"); the answer is refused if that index now says something else.")] string expect = null,
+        [Description("The damage for each listed creature, in order (divide); left out: as suggested.")] int[] amounts = null)
     {
         var (match, seat) = Current();
         var assistant = Playtester(match, seat);
@@ -216,7 +217,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             return "That decision isn't pending any more (the player may have answered it).\n" + await Await(match, seat, assistant, 30, false);
         try
         {
-            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel, name, at, expect));
+            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel, name, at, expect, amounts));
         }
         catch (ArgumentException ex)
         {

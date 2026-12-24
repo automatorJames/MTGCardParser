@@ -255,7 +255,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
 
     static bool Same(DecisionResponse a, DecisionResponse b) =>
         a.Index == b.Index && a.Yes == b.Yes && a.Number == b.Number && (a.Targets ?? []).SequenceEqual(b.Targets ?? []) && (a.Objects ?? []).ToHashSet().SetEquals(b.Objects ?? [])
-        && (a.Blocks ?? []).ToHashSet().SetEquals(b.Blocks ?? []);
+        && (a.Blocks ?? []).ToHashSet().SetEquals(b.Blocks ?? []) && (a.Amounts ?? []).SequenceEqual(b.Amounts ?? []);
 
     /// <summary>The moves of a tree decision, or null when the decision isn't one (it goes to the rollout policy).</summary>
     static List<Move> Moves(GameState state, Decision decision, TreeSearchOptions options)

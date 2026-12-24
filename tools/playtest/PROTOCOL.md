@@ -56,6 +56,7 @@ answer: index
   - `blockers`: `picks` (each option is one blocker–attacker pair).
   - `choose`: `index`, or `name` where any card may be named.
   - `number`: `number` within the range shown.
+  - `divide` (a creature's combat damage among the creatures it fights): `amounts`, one for each creature listed, in order, all of the damage together; left out, as suggested.
   - `mulligan`: `yes=true` keeps, `yes=false` mulligans. `yesno`: `yes`.
 - A wrong answer is refused with the reason, and nothing is chosen. The result `GAME OVER: …` ends play; `STRETCH DONE: …` ends this agent's stretch.
 - `note(text, logIndex)` records a suspicion in one line for the auditor (kept on the server in the match's playtest folder, `notes-seat0.jsonl`). The player doesn't investigate or file.

@@ -3,6 +3,7 @@ import { useDuel, useDuelActions } from '../store'
 import { STEPS } from '../types'
 import { RulesLine } from './Symbols'
 import { sortingOf } from '../sorting'
+import { unassigned } from '../damage'
 
 /** What the game is asking the player, MTGO's prompt box: the question and the buttons to answer it. */
 /** The answers the player told the screen to remember this match, each with a way to forget it. */
@@ -171,6 +172,18 @@ function PromptBody() {
           </div>
           <div className="prompt-buttons">
             <button className="primary" onClick={() => { actions.chooseNumber(value); setNumber(null) }}>OK</button>
+          </div>
+        </div>
+      )
+    }
+    case 'divide': {
+      const left = ui.division ? unassigned(ui.division, prompt.max) : 0
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">{prompt.text}</div>
+          <div className="prompt-hint">{left > 0 ? `${left} left to assign` : 'All assigned'}</div>
+          <div className="prompt-buttons">
+            <button className="primary" disabled={left !== 0} onClick={actions.submit}>Done</button>
           </div>
         </div>
       )

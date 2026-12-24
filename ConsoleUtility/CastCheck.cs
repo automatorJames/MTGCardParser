@@ -34,6 +34,7 @@ static class CastCheck
                 YesNo => new DecisionResponse(Yes: policy != "frugal"),
                 ChooseNumber number when policy == "frugal" => new DecisionResponse(Number: Math.Min(number.Max, Math.Max(number.Min, 1))),
                 ChooseNumber number => new DecisionResponse(Number: number.Suggested ?? number.Max),
+                DivideDamage divide => new DecisionResponse(Amounts: divide.Suggested),
                 ChooseAction => DecisionResponse.Pass,
                 _ => new DecisionResponse(),
             };

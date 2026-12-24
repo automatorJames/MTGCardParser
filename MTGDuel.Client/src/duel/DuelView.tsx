@@ -5,6 +5,7 @@ import type { DuelTransport } from './transport'
 import { BlockAlignment, Battlefield, Hand, ZonePiles } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox, RememberedChoices } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
+import { DamageTray } from './components/DamageTray'
 import { StackView } from './components/Stack'
 import { Arrows, ChoiceTray, LogPanel, MatchOverlay, TriggerOrderTray, ZoneViewer } from './components/Panels'
 import { BugReportDialog } from './components/BugReport'
@@ -140,6 +141,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
         <StackView height={fields} />
         <ChoiceTray />
         <TriggerOrderTray />
+        <DamageTray />
         <BlockAlignment />
       </div>
       <PhaseBar />
