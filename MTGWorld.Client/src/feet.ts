@@ -18,6 +18,8 @@ const APART = 0.085, SLOW = 0.3
 
 /** Where the music is. Everything is counted in half beats from the start of a section, each as long as the swing makes it, so that a whole number is on a beat or on the and of one. */
 export interface Pulse {
+  /** How long after it is played the music is heard and answered, in seconds: what the player does now was meant for so long ago. */
+  late: number
   at: number
   /** In how many seconds one comes, or how long ago it was, if that is less than nothing. */
   until(half: number): number
@@ -218,13 +220,20 @@ export class Feet {
   }
 }
 
-/** How long a jump should last so as to come down with the music: as near as may be to how long it would last, on a beat for choice, or half of one, or else a quarter. */
+/** How much shorter and longer than it would be a jump may be made: less short, if there is something to clear. */
+export const STRETCH = { short: 0.56, clearing: 1, long: 1.34 }
+
+/**
+ * How long a jump should last so as to come down with the music: on a beat for choice, or half of one, or else a quarter.
+ * What the player jumps to is the music as they hear it, which is a little behind what is being played, so the jump is
+ * reckoned from when they meant it. Otherwise one made right on a beat would count as late, and miss the next.
+ */
 export function fit(natural: number, shortest: number, longest: number, p: Pulse): number {
   let best = natural, least = Infinity
   for (let i = Math.floor(p.at * 2); ; i++) {
     const t = p.until(i / 2)
     if (t > natural * longest) return best
-    const cost = Math.abs(t / natural - 1) + (i % 4 === 0 ? 0 : i % 2 === 0 ? 0.04 : 0.22)
+    const cost = Math.abs((t + p.late) / natural - 1) + (i % 4 === 0 ? 0 : i % 2 === 0 ? 0.21 : 0.45)
     if (t >= natural * shortest && cost < least) { least = cost; best = t }
   }
 }

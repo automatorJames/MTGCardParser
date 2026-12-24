@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Feet, fit, type Footfall, type Pulse } from '../src/feet.ts'
+import { Feet, fit, type Footfall, type Pulse, STRETCH } from '../src/feet.ts'
 import { WALKS } from '../src/gaits.ts'
 import { Clock, halves, swing } from '../src/sound/clock.ts'
 import { beatsOf, type Track, TRACKS } from '../src/sound/score.ts'
@@ -12,7 +12,7 @@ const ALL = Object.entries(TRACKS as Record<string, Track>)
 function pulse(name: string, t: number, dark = false): Pulse {
   const track = (TRACKS as Record<string, Track>)[name], c = new Clock()
   c.tempo = dark ? track.night.tempo : track.tempo
-  return { at: halves(c.beatAt(t), track.swing), until: h => c.when(swing(h / 2, track.swing)) - t, rate: c.tempo / 30, meter: track.meter, dark, walk: WALKS[name as keyof typeof WALKS] ?? null }
+  return { at: halves(c.beatAt(t), track.swing), until: h => c.when(swing(h / 2, track.swing)) - t, rate: c.tempo / 30, meter: track.meter, late: 0.06, dark, walk: WALKS[name as keyof typeof WALKS] ?? null }
 }
 /** Walks for a while to a track, and tells when each step was to be heard, and where in the music that is. */
 function walk(name: string | null, speed: number, fps: number, { dark = false, from = 0.37, wet = false } = {}) {
@@ -123,14 +123,27 @@ test('going slowly it is a plain walk; with no beat the ground covered settles i
 test('a jump is made to come down with the music, and never lasts much longer or shorter for it', () => {
   const natural = 0.562
   let beats = 0, n = 0, missed = 0
-  for (const [name] of ALL) for (const dark of [false, true]) for (const least of [0.88, 1]) for (let t = 0.05; t < 6; t += 0.037) {
-    const p = pulse(name, t, dark), long = fit(natural, least, 1.27, p), down = pulse(name, t + long, dark).at * 2
-    assert.ok(long >= natural * least - 1e-9 && long <= natural * 1.27 + 1e-9)
+  for (const [name] of ALL) for (const dark of [false, true]) for (const least of [STRETCH.short, STRETCH.clearing]) for (let t = 0.05; t < 6; t += 0.037) {
+    const p = pulse(name, t, dark), long = fit(natural, least, STRETCH.long, p), down = pulse(name, t + long, dark).at * 2
+    assert.ok(long >= natural * least - 1e-9 && long <= natural * STRETCH.long + 1e-9)
     if (least < 1) { if (Math.abs(down - Math.round(down)) > 1e-6) missed++; n++; if (Math.abs(down / 2 - Math.round(down / 2)) < 1e-6) beats++ }
   }
   // Where the music is very slow there may be nothing near enough.
   assert.ok(missed / n < 0.04, `${missed} of ${n} missed`)
   assert.ok(beats / n > 0.6, `only ${beats} of ${n} on a beat or the and of one`)
+})
+
+test('a jump made on a beat as it is heard comes down on the next, or where that is too far off on the half, for a hand a little early or late as well', () => {
+  const natural = 0.562
+  for (const [name, t] of ALL) for (const dark of [false, true]) {
+    const beat = 60 / (dark ? t.night.tempo : t.tempo), lands = []
+    for (let ms = -40; ms <= 40; ms += 10) {
+      const now = 40 * beat + pulse(name, 0).late + ms / 1000, p = pulse(name, now, dark)
+      lands.push(+(pulse(name, now + fit(natural, STRETCH.short, STRETCH.long, p), dark).at / 2 - 40).toFixed(3))
+    }
+    // The slow ones are between the two.
+    assert.ok(lands.every(l => l === 1 || (l === 0.5 && beat > 0.7)), `${name} ${dark ? 'by night' : ''}: ${lands}`)
+  }
 })
 
 test('the clock glides from one tempo to another without skipping a beat, and swing can be undone', () => {

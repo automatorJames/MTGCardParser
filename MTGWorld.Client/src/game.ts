@@ -1,4 +1,4 @@
-import { Feet, fit, type Pulse } from './feet.ts'
+import { Feet, fit, type Pulse, STRETCH } from './feet.ts'
 import { Input } from './input.ts'
 import { REST } from './stick.ts'
 import { drawMinimap } from './minimap.ts'
@@ -233,7 +233,7 @@ export class Game {
     if (sim.sinceSwing >= SLASH.time) this.led = false
     this.input.striking = this.led
     // A jump lasts a little longer or shorter so as to land with the music; not shorter if there is something to clear.
-    sim.airs = pulse && ((natural, clearing) => fit(natural, clearing ? 1 : 0.88, 1.27, pulse))
+    sim.airs = pulse && ((natural, clearing) => fit(natural, clearing ? STRETCH.clearing : STRETCH.short, STRETCH.long, pulse))
     sim.slope = view.slope
     sim.horizon = 15 * Math.max(1, view.distance)
     if (!this.held) sim.step(dt, { ...this.steer(), aim: this.aim(), slow: this.input.slow })

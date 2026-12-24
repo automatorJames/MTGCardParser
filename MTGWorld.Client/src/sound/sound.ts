@@ -17,6 +17,9 @@ const HEARD: Partial<Record<Happening['kind'], Effect | null>> = { splash: null 
 /** Heard clearly from right across a dragon's chamber. */
 const CARRIES = new Set<Happening['kind']>(['snore', 'whistle', 'ah', 'sneeze', 'gate', 'tame'])
 
+/** How long a key takes to be felt as down and to reach the game, in seconds. */
+const ANSWER = 0.02
+
 export class Sound {
   private readonly ctx = new AudioContext()
   private readonly effects: GainNode
@@ -120,6 +123,7 @@ export class Sound {
     return {
       at: halves(beat.beatAt(even) - began, late), until: half => beat.when(began + swing(half / 2, late)) - even,
       rate: beat.tempo / 30, meter, dark: player.dark, walk: WALKS[lead] ?? null,
+      late: Math.min(0.25, (this.ctx.outputLatency || 0) + ANSWER),
     }
   }
 

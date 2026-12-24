@@ -105,7 +105,7 @@ Each has a flourish of its own as well, once or twice in eight bars, where its t
 
 In water it is the same everywhere: left and right, low and high, one to a beat and quite even, however the tune swings.
 
-**A jump** goes as high as ever, but lasts up to a quarter longer or an eighth shorter so as to land on the beat, or on a half or a quarter of it (`fit` in `feet.ts`). One made a hair before the beat is heard on it. When there is something to clear it is never made shorter.
+**A jump** goes as high as ever, but lasts up to a third longer or not much over half as long so as to land on the beat, or failing that on a half or a quarter of it (`fit` and `STRETCH` in `feet.ts`). It is reckoned from the beat as the player hears it, which is some hundredths of a second after it is played (`late` in `Pulse`, from the browser's own figure): a jump made right on what one hears had counted as late, and in quick tunes missed the next beat for the half after it. One made a hair before the beat is heard on it. When there is something to clear it is never made shorter.
 
 People speak in a mutter of two to five quick notes (`mumble` in `effects.ts`), under a third of a second in all.
 
