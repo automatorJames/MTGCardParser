@@ -6324,9 +6324,9 @@ public static class Interpreter
             // player plays; not a yes or no asked as the effect resolves, whose no would lose it.
             case Optional { Effect: PlayCard or RiddenPlay } mayPlay when duration is not null:
                 return WithDuration(mayPlay.Effect, duration);
-            case Optional optional:
             case Optional { Effect: LookAt { AnyTime: true } } looking when duration is not null:
                 return new Lasting(looking, duration);
+            case Optional optional:
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
             case Conditional { Then: not null } conditional:
@@ -7314,6 +7314,9 @@ public static class Interpreter
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) or nameof(Zone.Exile) } pick } =>
             Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
+        // "You may sacrifice a permanent other than that creature or this equipment" (Saw) with no other there.
+        Sacrifice { Player: null or PlayerSelector { Kind: PlayerKind.You }, Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, UpTo: false } given } =>
+            !Resolver.Objects(given with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Any(id => ctx.State.Object(id)?.Controller == chooser),
         // "You may cast any number of the copies without paying their mana costs" (Bloodthirsty Adversary) with no copy made,
         // its cost paid no times: nothing to cast (the "may" was asked anyway, a second question after declining to pay).
         PlayCard { Duration: null, Card: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } amongCopies } cards }
