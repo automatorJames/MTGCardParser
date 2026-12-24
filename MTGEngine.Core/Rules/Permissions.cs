@@ -796,7 +796,10 @@ public sealed partial class Game
         {
             Self => other.Id == rule.Source,
             ObjectSelector selector => Filters.Matches(State, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null,
-                ctx: about is { } compared && selector.Filter?.With?.Any(x => x is RelativeCharacteristic) == true ? EffectContext.Snapshot(State, rule.Controller, rule.Source) with { TriggerSubject = TargetRef.Of(compared) } : null),
+                ctx: about is { } named && selector.Filter?.With?.OfType<CharacteristicCompared>().Select(x => (x.Other as Reference)?.Binding).FirstOrDefault(x => x is not null) is { } binding
+                    // "Can't block creatures with power equal to or greater than the enchanted creature's toughness" (Ironclaw Curse): the creature the rule is on.
+                    ? EffectContext.Snapshot(State, rule.Controller, rule.Source) with { Bindings = new() { [binding] = [TargetRef.Of(named)] } }
+                    : about is { } compared && selector.Filter?.With?.Any(x => x is RelativeCharacteristic) == true ? EffectContext.Snapshot(State, rule.Controller, rule.Source) with { TriggerSubject = TargetRef.Of(compared) } : null),
             // "Can't be blocked by vampires or zombies", "except by walls and/or creatures with flying".
             Union union => union.Members.Any(member => RuleNames(rule with { By = member }, other, about)),
             // "Creatures in a pile with the chosen label": those the effect bound, fixed as it resolved.
