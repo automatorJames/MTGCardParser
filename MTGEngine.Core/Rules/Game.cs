@@ -1630,7 +1630,7 @@ public sealed partial class Game
                 // "Activate only during your upkeep", "only if you attacked this turn", "only once each turn", "max speed —".
                 if (!limits.All(t => TimingAllows(t, obj, player)))
                     continue;
-                if (limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once)) && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
+                if (limits.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn)) && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0 || UsedOnlyOnce(obj, index, limits))
                     continue;
                 if (Withheld(zoned.Ability.Effect, obj, player))
                     continue;
@@ -1746,7 +1746,7 @@ public sealed partial class Game
                 if (limits.Any(t => t.Kind == OnlyWhileOnStack) != (obj.Zone == Zone.Stack))
                     continue;
                 var sorceryOnly = limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed));
-                var onceEachTurn = limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once));
+                var onceEachTurn = limits.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn));
                 // "Activate no more than twice each turn."
                 var timesEachTurn = limits.FirstOrDefault(t => t.Kind == "TimesEachTurn")?.Times is not { } upTo ? null
                     : upTo is Fixed { Value: var cap } ? cap : Quantities.Evaluate(upTo, new EffectContext(this, obj.Controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -1776,7 +1776,7 @@ public sealed partial class Game
                             continue;
                         if (!isBoast && onceEachTurn && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
                             continue;
-                        if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most)
+                        if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most || UsedOnlyOnce(obj, index, limits))
                             continue;
                         // An exhaust or power-up ability: only once (or more under "can be activated an additional time"), for as long as the permanent stays.
                         if (limits.Any(t => t.Kind is "Exhaust" or "PowerUp"))
@@ -3471,6 +3471,8 @@ public sealed partial class Game
 
         // A mana ability doesn't use the stack ("add {g} for each elf" is one too, and "add one mana of any color. if there are
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
+        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits { Timings: var onlyOnce } && onlyOnce.Any(t => t.Kind == nameof(TimingKind.Once)))
+            Emit(new ChoiceRecorded(source, ActivatedOnceKey(index), "1"));
         if (IsManaEffect(effect) && targets.Count == 0)
         {
             var hasTap = Flatten(ability.Costs).Any(c => c is TapSelf);
@@ -5392,6 +5394,13 @@ public sealed partial class Game
 
     /// <summary>The choice key noting that a permanent's ability at an index, one that "triggers only once", has triggered.</summary>
     internal static string TriggeredOnceKey(int index) => $"TriggeredOnce:{index}";
+
+    /// <summary>The choice key noting that a permanent's ability at an index, one to "activate only once", has been activated.</summary>
+    static string ActivatedOnceKey(int index) => $"ActivatedOnce:{index}";
+
+    /// <summary>"Activate only once" (Possessed Goat): once for as long as the object is that object, not once each turn (a new object after a zone change starts afresh, 400.7).</summary>
+    static bool UsedOnlyOnce(GameObject obj, int index, IReadOnlyList<Timing> limits) =>
+        limits.Any(t => t.Kind == nameof(TimingKind.Once)) && obj.Chosen(ActivatedOnceKey(index)) is not null;
 
     public void MoveToZone(ObjectId id, Zone zone, PlayerId? controller = null, bool tapped = false, int position = -1, ObjectId? attachTo = null, PlayerId? attachToPlayer = null)
     {

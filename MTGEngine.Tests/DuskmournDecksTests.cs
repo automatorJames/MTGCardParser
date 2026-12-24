@@ -926,7 +926,7 @@ public sealed class DuskmournDecksTests
         Assert.Equal(pays ? 38 : 40, Library(game));
     }
 
-    [Fact(Skip = "fault: activate only once is once a turn")]
+    [Fact]
     public void Possessed_Goat_isnt_used_again_on_a_later_turn()
     {
         var game = Start();
@@ -939,7 +939,7 @@ public sealed class DuskmournDecksTests
         Assert.Empty(Abilities(game, it));
     }
 
-    [Fact(Skip = "fault: a cost with a choice of mana is offered without the mana for both")]
+    [Fact]
     public void Betrayers_Bargain_isnt_offered_without_the_mana_for_its_cost()
     {
         var game = Start();
@@ -3225,5 +3225,88 @@ public sealed class DuskmournDecksTests
         var beast = Put(game, Creature("Altanak, the Thrice-Called", 9, 9), P0, Zone.Library);
         game.Take(Abilities(game, it)[0], P0); Settle(game);
         Assert.Equal(Zone.Battlefield, In(game, beast));
+    }
+
+    /// <summary>Whether a card in the hand can be cast with this much mana (green or red) in the pool, and if so what becomes of it and what is left; with what was asked.</summary>
+    static (bool Offered, Zone Now, int Left) CastWith(Game game, string card, int mana, Color color)
+    {
+        var spell = Put(game, card, zone: Zone.Hand);
+        if (mana > 0) game.Emit(new ManaAdded(P0, color, mana));
+        game.Emit(new PriorityGiven(P0));
+        var action = game.LegalActions(P0).OfType<CastSpell>().FirstOrDefault(x => x.Card == spell);
+        if (action is not null) { game.Take(action, P0); Settle(game); }
+        return (action is not null, In(game, spell), Pool(game));
+    }
+
+    // "Discard a card or pay {5}", {R}: 6 mana with nothing to discard; with a card, 1 is enough and 5 pays for the discard only.
+    [Theory]
+    [InlineData(6, false, false, true, 0, 0)]
+    [InlineData(5, false, false, false, 5, 0)]
+    [InlineData(1, true, false, true, 0, 0)]
+    [InlineData(5, true, false, true, 4, 0)]
+    [InlineData(5, false, true, true, 0, 0)]
+    [InlineData(4, false, true, false, 4, 0)]
+    [InlineData(6, true, false, true, 0, 1)]
+    public void Lightning_Axe_is_offered_with_the_mana_or_a_card(int mana, bool card, bool cheaper, bool can, int left, int kept)
+    {
+        var agent = new Do("Foe", says: "pay|5");
+        var game = Start(agent);
+        var foe = Put(game, Creature("Foe", 4, 4), P1);
+        if (cheaper) Put(game, "Goblin Electromancer");
+        if (card) Put(game, Bear, P0, Zone.Hand);
+        var (offered, now, over) = CastWith(game, "Lightning Axe", mana, Color.Red);
+        Assert.Equal((can, can ? Zone.Graveyard : Zone.Hand, left), (offered, now, over));
+        Assert.Equal((can ? Zone.Graveyard : Zone.Battlefield, can ? kept : 1), (In(game, foe), Hand(game)));
+        Assert.Equal(mana == 6 && card, agent.Asked.Any(x => x.StartsWith("Choose an additional cost")));
+    }
+
+    // "Sacrifice a creature or pay {3}", {1}{G}.
+    [Theory]
+    [InlineData(5, false, true, 0)]
+    [InlineData(4, false, false, 4)]
+    [InlineData(2, true, true, 0)]
+    [InlineData(1, true, false, 1)]
+    [InlineData(4, true, true, 2)]
+    public void Bayou_Groff_is_offered_with_the_mana_or_a_creature(int mana, bool fodder, bool can, int left)
+    {
+        var game = Start(new Do(says: "pay"));
+        var it = fodder ? Put(game, Bear, P0) : default;
+        Assert.Equal((can, can ? Zone.Battlefield : Zone.Hand, left), CastWith(game, "Bayou Groff", mana, Color.Green));
+        if (fodder) Assert.Equal(can ? Zone.Graveyard : Zone.Battlefield, In(game, it));
+    }
+
+    [Fact]
+    public void Bayou_Groff_takes_the_creature_that_made_mana_for_it()
+    {
+        var game = Start();
+        var elves = Put(game, "Llanowar Elves");
+        Put(game, "Forest");
+        Assert.Equal((true, Zone.Battlefield, 0), CastWith(game, "Bayou Groff", 0, Color.Green));
+        Assert.Equal(Zone.Graveyard, In(game, elves));
+    }
+
+    // "Activate only once": not on a later turn either, and again once it has left and come back.
+    [Theory]
+    [InlineData("Mild-Mannered Librarian", "", true)]
+    [InlineData("In the Trenches", "", true)]
+    [InlineData("Haunted Screen", "seven", true)]
+    [InlineData("Possessed Goat", "", true)]
+    public void Activated_only_once_in_its_life(string card, string text, bool can)
+    {
+        var game = Start(new Do("Foe"));
+        Put(game, Creature("Foe"), P1);
+        var it = Put(game, card);
+        bool Offers() { Mana(game, 8); return Abilities(game, it).Any(x => x.Text.Contains(text, StringComparison.OrdinalIgnoreCase)); }
+        Put(game, Bear, P0, Zone.Hand);
+        Assert.Equal(can, Offers());
+        Mana(game, 8);
+        Use(game, it, text);
+        Put(game, Creature("Foe"), P1); Put(game, Bear, P0, Zone.Hand);
+        Assert.False(Offers());
+        Next(game, P1); Next(game, P0);
+        Assert.False(Offers());
+        game.MoveToZone(it, Zone.Hand); game.MoveToZone(it, Zone.Battlefield, P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Assert.True(Offers());
     }
 }
