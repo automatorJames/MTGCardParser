@@ -94,6 +94,8 @@ const GUARDS: { look: Look; name: string }[] = [
 
 const LEAST_LIFE = 8, MOST_LIFE = 40
 export const LEAST_SIZE = 0.75, MOST_SIZE = 1.9
+/** Guards all have a great deal of life, and would tower over everything if drawn to it. */
+export const GUARD_SIZE = 0.78
 
 /** A bigger life total is a bigger mob: 20 life stands a little taller than the player. */
 export function sizeOf(life: number): number {
@@ -108,7 +110,7 @@ const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 /** Makes one mob of a behaviour, at home in a land, about as hard as asked. */
 export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
-    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 6 + r() * 4, loot: 0, jumps: false, ...t, size: sizeOf(t.life) })
+    ({ behavior, strength, sight: 4.2 + strength * 0.4, wind: 6 + r() * 4, loot: 0, jumps: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
   switch (behavior) {
     case 'roam': {
       const k = pick(r, ROAMERS[region])

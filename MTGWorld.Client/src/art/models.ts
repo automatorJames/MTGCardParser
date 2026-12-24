@@ -108,18 +108,86 @@ const DARK = hex('#2a1f30')
 const opening = (m: Model, x: number, y: number, z: number, w: number, h: number, c: RGB, glow = true, east = false) =>
   east ? m.box(x - 0.02, y, z, 0.05, h, w, c, glow ? 'glow' : 'plain') : m.box(x, y, z - 0.02, w, h, 0.05, c, glow ? 'glow' : 'plain')
 
+/** A town as a landmark: a square of houses about a tower in the manner of the land, behind a low wall with a gate to the south. It fills three and a half tiles each way. */
 export function townModel(region: number, v: number): Model {
-  const m = new Model(), c = BUILD[region]
-  const hut = (x: number, z: number, w: number, d: number, roof = c.roof) => {
-    m.box(x, 0, z, w, 0.55, d, c.wall); m.gable(x, 0.55, z, w, d, 0.48, roof, c.wall)
-    opening(m, x + w * 0.38, 0, z + d, w * 0.24, 0.34, DARK, false); opening(m, x + w, 0.2, z + d * 0.35, d * 0.28, 0.2, c.glow, true, true)
-    opening(m, x + w * 0.12, 0.22, z + d, w * 0.18, 0.18, c.glow)
+  const m = new Model(), c = BUILD[region], r = rng(region * 31 + (v > 0.5 ? 7 : 3))
+  for (let i = 0; i < 4; i++) r()
+  const house = (x: number, z: number, w: number, d: number, h: number, smoke = false) => {
+    const wall = lit(c.wall, 0.94 + r() * 0.1), roof = lit(c.roof, 0.84 + r() * 0.34), X = x + w, Z = z + d
+    m.box(x, 0, z, w, h, d, wall); m.box(x - 0.025, 0, z - 0.025, w + 0.05, 0.11, d + 0.05, c.stone, 'brick')
+    m.gable(x, h, z, w, d, 0.42, roof, wall)
+    for (const u of [x - 0.01, X - 0.05]) m.box(u, 0, Z - 0.03, 0.06, h, 0.05, c.trim)
+    m.box(x, h - 0.05, Z - 0.02, w, 0.05, 0.04, c.trim)
+    // A door, with a window beside it and more above where there is another floor.
+    const door = x + w * 0.24
+    m.box(door - 0.03, 0, Z - 0.01, 0.23, 0.36, 0.03, c.trim); m.box(door, 0, Z, 0.17, 0.32, 0.035, hex('#7a4a2e'))
+    for (let y = 0.2; y < h - 0.2; y += 0.42) for (const u of y < 0.4 ? [0.66] : [0.2, 0.66]) {
+      m.box(x + w * u - 0.025, y - 0.025, Z - 0.01, 0.2, 0.22, 0.025, c.trim); opening(m, x + w * u, y, Z + 0.012, 0.15, 0.17, c.glow)
+    }
+    for (let y = 0.2; y < h - 0.2; y += 0.42) { m.box(X - 0.01, y - 0.025, z + d * 0.4 - 0.025, 0.025, 0.22, 0.2, c.trim); opening(m, X + 0.012, y, z + d * 0.4, 0.15, 0.17, c.glow, true, true) }
+    if (smoke) { m.box(x + w * 0.72, h + 0.1, z + d * 0.26, 0.13, 0.46, 0.13, c.stone, 'brick'); m.box(x + w * 0.72 - 0.02, h + 0.54, z + d * 0.26 - 0.02, 0.17, 0.05, 0.17, lit(c.stone, 0.8)) }
   }
-  hut(-1.35, -1.3, 0.85, 0.8); hut(0.35, -1.35, 0.9, 0.8, lit(c.roof, 0.85))
-  hut(-1.4, 0.25, 0.95, 0.8, lit(c.roof, v > 0.5 ? 1.12 : 0.92)); hut(0.45, 0.2, 0.95, 0.85)
-  m.box(-0.45, 0, -0.75, 0.85, 1.45, 0.85, c.stone, 'brick'); m.spire(-0.45, 1.45, -0.75, 0.85, 0.85, 1.05, c.spire)
-  opening(m, -0.15, 0.85, 0.1, 0.24, 0.32, c.glow); opening(m, 0.4, 0.85, -0.45, 0.24, 0.32, c.glow, true, true)
+  // Paving, and the way in.
+  m.box(-1.05, 0, -0.75, 2.1, 0.03, 1.75, lit(c.stone, 0.92), 'brick'); m.box(-0.26, 0, 1, 0.52, 0.03, 0.72, lit(c.stone, 0.86), 'brick')
+  house(-1.68, -1.68, 0.82, 0.7, 0.92, true); house(-0.68, -1.72, 0.66, 0.62, 0.56); house(0.86, -1.66, 0.8, 0.72, 0.98)
+  house(-1.7, -0.62, 0.72, 0.68, 0.56); house(1, -0.6, 0.7, 0.7, 0.58, true)
+  house(-1.62, 0.52, 0.86, 0.7, v > 0.5 ? 0.92 : 0.56, v > 0.5); house(0.78, 0.5, 0.88, 0.72, v > 0.5 ? 0.56 : 0.94, v <= 0.5)
+  landmark()
+  // A low wall across the front, with lamps at the gate.
+  for (const s of [-1, 1]) {
+    m.box(s < 0 ? -1.75 : 0.42, 0, 1.42, 1.33, 0.2, 0.12, c.stone, 'brick')
+    for (let i = 0; i < 5; i++) m.box((s < 0 ? -1.72 : 0.46) + i * 0.27, 0.2, 1.42, 0.14, 0.06, 0.12, c.stone)
+    m.box(s * 0.36 - 0.08, 0, 1.4, 0.16, 0.56, 0.16, lit(c.stone, 0.9), 'brick'); m.box(s * 0.36 - 0.055, 0.56, 1.425, 0.11, 0.13, 0.11, c.glow, 'glow'); m.box(s * 0.36 - 0.08, 0.69, 1.4, 0.16, 0.04, 0.16, c.trim)
+  }
+  // A stall in the square, a barrel and some crates.
+  m.box(0.44, 0, 0.5, 0.05, 0.4, 0.05, c.trim); m.box(0.44, 0, 0.8, 0.05, 0.4, 0.05, c.trim); m.box(0.4, 0.14, 0.5, 0.24, 0.05, 0.35, lit(c.trim, 1.3))
+  for (let i = 0; i < 4; i++) m.box(0.36, 0.4 + (i % 2) * 0.005, 0.45 + i * 0.11, 0.34, 0.04, 0.11, i % 2 ? hex('#f3ead0') : c.spire)
+  m.tube([-0.58, 0, 0.86], [-0.58, 0.2, 0.86], 0.08, 0.08, 7, lit(c.trim, 1.25)); m.box(-0.66, 0, 0.58, 0.15, 0.15, 0.15, lit(c.trim, 1.5)); m.box(-0.63, 0.15, 0.6, 0.1, 0.1, 0.1, lit(c.trim, 1.35))
   return m
+
+  /** What the town is known by from afar, which stands behind the square. */
+  function landmark() {
+    const x = 0.12, z = -0.5
+    switch (region) {
+      case 0: {
+        // A bell tower.
+        m.box(x - 0.32, 0, z - 0.32, 0.64, 1.7, 0.64, c.stone, 'brick'); m.box(x - 0.37, 1.7, z - 0.37, 0.74, 0.08, 0.74, c.trim)
+        for (const [u, w] of [[-0.32, -0.32], [0.22, -0.32], [-0.32, 0.22], [0.22, 0.22]]) m.box(x + u, 1.78, z + w, 0.1, 0.36, 0.1, c.stone)
+        m.tube([x, 1.82, z], [x, 2.06, z], 0.15, 0.07, 8, c.spire); m.spire(x - 0.34, 2.14, z - 0.34, 0.68, 0.68, 0.95, c.spire)
+        opening(m, x - 0.09, 1.0, z + 0.32, 0.18, 0.34, c.glow); opening(m, x + 0.32, 1.0, z - 0.09, 0.18, 0.34, c.glow, true, true)
+        break
+      }
+      case 1: {
+        // A lighthouse, banded.
+        for (let i = 0; i < 5; i++) m.tube([x, i * 0.42, z], [x, (i + 1) * 0.42, z], 0.42 - i * 0.035, 0.385 - i * 0.035, 10, i % 2 ? c.spire : c.wall)
+        m.tube([x, 2.1, z], [x, 2.17, z], 0.36, 0.36, 10, c.trim); m.tube([x, 2.17, z], [x, 2.46, z], 0.18, 0.18, 8, c.glow, 'glow'); m.tube([x, 2.46, z], [x, 2.85, z], 0.32, 0, 10, c.spire)
+        break
+      }
+      case 2: {
+        // A tower that has settled, and graves before it.
+        for (let i = 0; i < 4; i++) m.box(x - 0.3 + i * 0.045, i * 0.55, z - 0.3 - i * 0.02, 0.6 - i * 0.03, 0.57, 0.6 - i * 0.03, lit(c.stone, 0.9 + i * 0.07), 'brick')
+        m.spire(x - 0.2, 2.2, z - 0.38, 0.54, 0.54, 1.25, c.spire)
+        for (const y of [0.8, 1.45]) { opening(m, x - 0.05 + y * 0.05, y, z + 0.28 - y * 0.03, 0.16, 0.3, c.glow); opening(m, x + 0.3 + y * 0.04, y, z - 0.12, 0.16, 0.3, c.glow, true, true) }
+        for (const [u, w] of [[-0.5, 0.02], [-0.32, 0.2], [0.4, 0.12]]) m.box(u, 0, w, 0.12, 0.2, 0.05, hex('#8d8996'))
+        break
+      }
+      case 3: {
+        // A forge, whose chimney glows.
+        m.box(x - 0.46, 0, z - 0.34, 0.92, 0.7, 0.68, c.stone, 'brick'); m.box(x - 0.5, 0.7, z - 0.38, 1, 0.07, 0.76, c.trim); opening(m, x - 0.36, 0, z + 0.34, 0.34, 0.36, c.glow)
+        m.tube([x + 0.16, 0.7, z], [x + 0.16, 2.2, z], 0.3, 0.2, 8, lit(c.stone, 0.85), 'brick'); m.tube([x + 0.16, 2.2, z], [x + 0.16, 2.32, z], 0.25, 0.25, 8, c.trim); m.tube([x + 0.16, 2.32, z], [x + 0.16, 2.36, z], 0.17, 0.17, 8, c.glow, 'glow')
+        m.tube([x - 0.3, 0.7, z - 0.1], [x - 0.3, 1.3, z - 0.1], 0.13, 0.1, 7, lit(c.stone, 0.95), 'brick')
+        break
+      }
+      default: {
+        // A great tree that people live in.
+        const bark = hex('#6b4a30'), leaf = hex('#4f9a48')
+        m.tube([x, 0, z], [x, 0.35, z], 0.46, 0.31, 8, lit(bark, 0.9)); m.tube([x, 0.35, z], [x, 1.7, z], 0.31, 0.24, 8, bark); m.tube([x, 1.05, z], [x, 1.12, z], 0.42, 0.42, 9, lit(bark, 1.4))
+        opening(m, x - 0.08, 0, z + 0.36, 0.17, 0.32, DARK, false); opening(m, x - 0.07, 0.66, z + 0.29, 0.14, 0.18, c.glow); opening(m, x + 0.28, 1.22, z - 0.07, 0.14, 0.18, c.glow, true, true)
+        for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4; m.blob(x + Math.cos(a) * 0.5, 1.85, z + Math.sin(a) * 0.5, 0.45, 0.36, 0.45, lit(leaf, 0.85 + r() * 0.1), r, 0.12) }
+        m.blob(x, 2.25, z, 0.66, 0.52, 0.66, lit(leaf, 1.08), r, 0.12)
+      }
+    }
+  }
 }
 
 export function keepModel(region: number): Model {

@@ -10,12 +10,12 @@ interface Bit { x: number; y: number; up: number; vx: number; vy: number; vup: n
 
 const DUST: RGB = [255, 246, 225], SPARK = hex('#ffe08a'), LOOT_COLOR = ['', '#ffffff', '#bfe3ff', '#ffe066', '#ff9a4d'], STEEL = hex('#dfe6f0'), SPLASH = hex('#d8f4ff'), STEAM: RGB = [244, 244, 250]
 /** What an angry mob mutters. */
-const GRUMBLES = ['Grr!', 'Hmph!', 'No fair!', 'Hey!', 'Come here!', 'Bah!']
+const STRAINS = ['Nngh!', 'Hup!', 'Tight fit!', 'Squeeze!'], TAUNTS = ['Phew!', 'Hee hee!', 'Too slow!', 'Made it!'], GRUMBLES = ['Grr!', 'Hmph!', 'No fair!', 'Hey!', 'Come here!', 'Bah!']
 
 /** How high over the ground a name is written so as to clear what it names. */
 function topOf(o: Interest): number {
   if (isActor(o)) return 1.95 * o.size + 0.1 + o.z
-  return o.kind === 'keep' ? 7.2 : o.kind === 'town' ? 2.9 : o.kind === 'shrine' ? 4.3 : o.kind === 'dungeon' ? 1.9 : o.kind === 'door' ? 1.6 : o.kind === 'thing' ? 2.3 : 0.8
+  return o.kind === 'keep' ? 7.2 : o.kind === 'town' ? 3.9 : o.kind === 'shrine' ? 4.3 : o.kind === 'dungeon' ? 1.9 : o.kind === 'door' ? 1.6 : o.kind === 'thing' ? 2.3 : 0.8
 }
 
 export class Overlay {
@@ -64,9 +64,15 @@ export class Overlay {
         }
         case 'stamp': this.burst(h.x, h.y, 3, DUST, 1.5, 0.7, 5); break
         case 'fume': this.cries.push({ text: GRUMBLES[Math.floor(Math.random() * GRUMBLES.length)], x: h.x, y: h.y, age: 0, up: 2.5 * h.actor.size, size: 17 }); break
+        case 'squeeze': case 'phew': {
+          const said = h.kind === 'phew' ? TAUNTS : STRAINS
+          this.cries.push({ text: said[Math.floor(Math.random() * said.length)], x: h.x, y: h.y, age: 0, up: 2.2, size: 18 })
+          break
+        }
+        case 'wriggle': this.burst(h.x, h.y, 5, MOODS[h.region].leaf, 2, 3.4, 5); break
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
-        case 'rustle': this.burst(h.x, h.y, 3, MOODS[h.region].leaf, 0.8, 1.8, 4); break
+        case 'rustle': this.burst(h.x, h.y, 1, MOODS[h.region].leaf, 0.5, 1.2, 4); break
         case 'pop': this.burst(h.x, h.y, 26, MOODS[h.region].leaf, 4, 4.5, 7); break
         case 'fall': { const k = Math.floor(h.y) * sim.area.w + Math.floor(h.x); this.burst(h.x, h.y, 14, sim.area.level[k] === 0 ? SPLASH : DUST, 1.6, 3.4); break }
       }
@@ -144,7 +150,7 @@ export class Overlay {
       if (t.behavior === 'flee') {
         if (a.mood === 'bolt' && Math.random() < dt * 40) this.burst(a.x, a.y, 1, DUST, 0.8, 1.2, 7)
         g.globalAlpha = 1
-        if (a.mood === 'peek') this.sweat(at.x, at.y, view.project(a.x, a.y, a.z))
+        if (a.mood === 'peek' || a.mood === 'squeeze') this.sweat(at.x, at.y, view.project(a.x, a.y, a.z))
         // The better the loot, the more it glitters.
         for (let i = 0; i < 1 + t.loot; i++) {
           const n = Math.floor(this.clock * 2.5 + i / 3), p = (this.clock * 2.5 + i / 3) % 1

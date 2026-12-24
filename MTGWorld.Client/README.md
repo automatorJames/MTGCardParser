@@ -34,8 +34,8 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 |---|---|
 | `roam` | Wanders, and gives chase. Some kinds are a little faster than the player, some far slower. |
 | `guard` | Never leaves its post before a keep, a dungeon or a ring of stones. It fights when challenged. |
-| `ambush` | Lies hidden beside a road, in a plant or stone that stirs now and then; then it springs, too fast to outrun. Attacking in the half second before it lands parries it, whichever way one aims, and kills it. A blow just before it shows itself leaves no time for another. |
-| `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. After 16 to 28 seconds of being chased it bolts, far too fast to follow, and is gone for good. |
+| `ambush` | Lies hidden beside a road, in a plant or stone that stirs a little when the player is near; then it springs, too fast to outrun. Attacking in the half second before it lands parries it, whichever way one aims, and kills it. A blow just before it shows itself leaves no time for another. |
+| `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. After 16 to 28 seconds of being chased it bolts, far too fast to follow, and is gone for good. Cornered, it forces its way through trees and rocks, where no one can follow (`squeeze` in `sim.ts`), wriggling and shaking them as it goes. |
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
 
@@ -47,7 +47,9 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 **A blow** throws back and stuns by as much as the mob lacks poise, never harms, and can't be repeated until the mob has had a moment to recover.
 
-**Water** can be waded by the player, and by no one else: waist-deep, at half speed (`WADE` in `sim.ts`), in with a splash and out without having to jump. Nothing on the bank can take hold of someone in the water. A walk sent by a click goes through water where that is quicker than going round.
+**Water** can be waded by the player, and by no one else: waist-deep, at half speed (`WADE` in `sim.ts`), in with a splash, and out by jumping up the bank; a jump begun in water carries no faster than wading. Nothing on the bank can take hold of someone in the water. A walk sent by a click goes through water where that is quicker than going round.
+
+**After a meeting** the player blinks for 2.5 seconds (`SHIELD`), and nothing can touch them or goes after them; couriers still run. If they haven't stirred by the time it is over, there may be no one there: everyone keeps three tiles off until they do.
 
 **A mob that can't get at the player**, who stands still where it can't go, soon gives up trying and fumes: it glares, hops, stamps, huffs and turns its back, in no set order (`ANTICS`). As soon as the player moves it gives chase again.
 
@@ -69,7 +71,7 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 | Walking | Free in every direction |
 | Geography | Patches of the five colors' land spread naturally over one continent; each color also has one large home region with its keep |
 | Mood | Each color's land has its own |
-| Size | A mob's size goes with its starting life total |
+| Size | A mob's size goes with its starting life total; guards, who all have a lot of it, are drawn smaller than that (`GUARD_SIZE`) |
 | Striking behind | By pointing there while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
 | Melee | Buys time to get away; it never destroys, but for a parry |
 | Controls | The mouse alone for now, holding the left button to lead or clicking where to go. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
@@ -79,6 +81,7 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 | Directions | The player has eight; everyone else has four. The painter can do eight for all but wolves |
 | Audience, devices | The user and friends; desktop browsers |
 | Art so far | All made in code |
+| Trees and rocks | On trial: solid ones (`src/art/scenery.ts`) in place of the cutouts, which a setting brings back |
 
 ## Light
 

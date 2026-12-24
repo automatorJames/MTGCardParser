@@ -2,9 +2,10 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 // The costliest first.
-const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes'), string][] = [
+const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
   ['shadows', 'Shadows'],
   ['smooth', 'Smooth edges'],
+  ['solid', 'Trees and rocks in 3D'],
   ['focus', 'Soft focus at the edges'],
   ['bloom', 'Glow around lights'],
   ['particles', 'Dust, leaves and sparks'],

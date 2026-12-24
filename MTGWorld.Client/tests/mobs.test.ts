@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Behavior, rollMob, sizeOf } from '../src/world/mobs.ts'
+import { GUARD_SIZE, type Behavior, rollMob, sizeOf } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
 import { DT, field, gap, until } from './field.ts'
 
@@ -19,7 +19,7 @@ test('more life is a bigger mob, within a range', () => {
   assert.equal(sizeOf(99), 1.9)
   const r = rng(2)
   for (const b of ['roam', 'guard', 'ambush', 'flee'] as Behavior[])
-    for (let i = 0; i < 200; i++) { const m = rollMob(b, i % 5, 3, r); assert.equal(m.size, sizeOf(m.life)) }
+    for (let i = 0; i < 200; i++) { const m = rollMob(b, i % 5, 3, r); assert.equal(m.size, sizeOf(m.life) * (b === 'guard' ? GUARD_SIZE : 1)) }
 })
 
 test('a faster mob gains on the player and a slower one falls behind', () => {

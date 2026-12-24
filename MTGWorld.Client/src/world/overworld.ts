@@ -1,4 +1,4 @@
-import { type Area, Black, Blue, Green, Ground, Hurdle, type Prop, type PropType, Red, type Site, White, SOLID, WATER } from './area.ts'
+import { type Area, Black, Blue, Green, Ground, Hurdle, type Prop, type PropType, Red, type Site, White, SOLID, WATER, GROWTH } from './area.ts'
 import { dungeonName, KEEPS, shrineName, townName } from './names.ts'
 import { findTiles } from './path.ts'
 import { fbm, hash2, rng } from './rng.ts'
@@ -66,7 +66,7 @@ export function makeOverworld(seed: number): Area {
   const sites: Site[] = []
   const used = new Set<string>()
   const settle = (kind: Site['kind'], x: number, y: number, reg: number, name: string) => {
-    const i = Math.round(x), j = Math.round(y), reach = kind === 'keep' ? 4 : 2
+    const i = Math.round(x), j = Math.round(y), reach = kind === 'keep' ? 4 : kind === 'town' ? 3 : 2
     for (let v = -reach; v <= reach; v++)
       for (let u = -reach; u <= reach; u++) {
         const k = (j + v) * w + i + u
@@ -74,7 +74,7 @@ export function makeOverworld(seed: number): Area {
         level[k] = 1
         if (Math.abs(u) < reach && Math.abs(v) < reach) region[k] = reg
       }
-    const half = kind === 'keep' ? 2 : 1
+    const half = kind === 'keep' || kind === 'town' ? 2 : 1
     sites.push({
       id: sites.length, kind, name, region: reg, x: i + 0.5, y: j + 0.5,
       ex: i + 0.5, ey: j + half + 0.5, v: r(),
@@ -121,7 +121,7 @@ export function makeOverworld(seed: number): Area {
   // Roads: a tree that joins every place to its nearest neighbour, and a few more so that there are loops.
   const footprint = new Uint8Array(w * h)
   for (const s of sites) {
-    const half = s.kind === 'keep' ? 1 : s.kind === 'town' ? 0.5 : 0
+    const half = s.kind === 'keep' || s.kind === 'town' ? 1 : 0
     const i = Math.floor(s.x), j = Math.floor(s.y)
     for (let v = -Math.ceil(half); v <= half; v++)
       for (let u = -Math.ceil(half); u <= half; u++) footprint[(j + v) * w + i + u] = 1
@@ -169,7 +169,7 @@ export function makeOverworld(seed: number): Area {
   // What grows and stands on the land.
   const props: Prop[] = area.props
   const nearSite = (x: number, y: number) =>
-    sites.some(s => { const r = s.kind === 'keep' ? 4 : 2.6; return Math.abs(s.x - x) < r && Math.abs(s.y - y) < r })
+    sites.some(s => { const r = s.kind === 'keep' ? 4 : s.kind === 'town' ? 3.1 : 2.6; return Math.abs(s.x - x) < r && Math.abs(s.y - y) < r })
   for (let y = 2; y < h - 2; y++)
     for (let x = 2; x < w - 2; x++) {
       const k = y * w + x
@@ -184,7 +184,7 @@ export function makeOverworld(seed: number): Area {
         if (block && hides && !capped.has(k)) return
         const j = block ? 0.18 : 0.6
         props.push({ type, x: x + 0.5 + (r() - 0.5) * j, y: y + 0.5 + (r() - 0.5) * j, v, region: region[k] })
-        if (block) blocked[k] = 1
+        if (block) blocked[k] = GROWTH
       }
       // Each end of a barrier is closed off, so that going round it is at least a detour.
       if (capped.has(k)) { put('rock', true); continue }
@@ -255,7 +255,8 @@ export function makeOverworld(seed: number): Area {
       if (!road(k)) continue
       const along = runs(k), bridge = ground[k] === Ground.Bridge
       if (!along || runs(k - along) !== along || runs(k + along) !== along) continue
-      if (!bridge && [k, k - along, k + along].some(n => level[n] !== level[k] || ground[n] !== Ground.Road)) continue
+      // Nor so soon after a step down that one is still in the air when it is time to jump.
+      if (!bridge && [k, k - along, k + along, k - 2 * along, k + 2 * along].some(n => level[n] !== level[k] || ground[n] !== Ground.Road)) continue
       spots.push({ k, along, pit: bridge, rank: r() - (bridge ? 0.35 : 0) })
     }
     spots.sort((p, q) => p.rank - q.rank)

@@ -12,7 +12,7 @@ function river(wide: number): Sim {
   return sim
 }
 
-test('the player walks into water with a splash, wades at half speed waist-deep, and climbs out on the far side', () => {
+test('the player walks into water with a splash, wades at half speed waist-deep, and gets out on the far side only by jumping', () => {
   const sim = river(6), p = sim.player
   sim.happenings = []
   until(sim, () => sim.wading && sim.grounded(p), 3, east)
@@ -20,7 +20,10 @@ test('the player walks into water with a splash, wades at half speed waist-deep,
   assert.ok(SURFACE - p.z > 0.5 && SURFACE - p.z < 0.75, `${SURFACE - p.z} deep`)
   until(sim, () => false, 0.8, east)
   assert.ok(Math.abs(p.vx - WALK / 2) < 0.1, `wades at ${p.vx}`)
-  assert.ok(until(sim, () => p.x > 88.6 && sim.grounded(p), 5, east) < 5, `stuck at ${p.x}`)
+  until(sim, () => false, 4, east)
+  assert.ok(sim.wading && p.x < 88, `walked out, to ${p.x}`)
+  sim.jump(); sim.step(DT, east())
+  assert.ok(until(sim, () => p.x > 88.6 && sim.grounded(p), 1, east) < 1, `stuck at ${p.x}`)
   assert.equal(p.z, 0)
 })
 
@@ -47,6 +50,11 @@ test('one can jump about in the water', () => {
   let top = -1
   until(sim, () => { top = Math.max(top, p.z); return sim.grounded(p) }, 2)
   assert.ok(top > SURFACE && sim.wading)
+  // It is no quicker than wading.
+  let fastest = 0
+  const from = p.x
+  until(sim, () => { if (sim.grounded(p)) sim.jump(); fastest = Math.max(fastest, p.vx); return false }, 1.2, east)
+  assert.ok(sim.wading && fastest <= WALK / 2 + 0.05 && p.x - from < 1.2 * WALK / 2 + 0.05, `at ${fastest}`)
 })
 
 test('a click across a river, or in it, is walked to', () => {

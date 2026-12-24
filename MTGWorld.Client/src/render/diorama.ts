@@ -4,7 +4,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType, type Site, wetAt } from '../world/area.ts'
+import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
@@ -13,6 +13,7 @@ import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, typ
 import { MOODS } from '../art/palette.ts'
 import { lit, Pixels, type RGB } from '../art/pixels.ts'
 import { plant, variantOf } from '../art/plants.ts'
+import { isSolid, solidModel } from '../art/scenery.ts'
 import type { Settings } from '../settings.ts'
 import { MoodBlend } from './mood.ts'
 import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
@@ -22,6 +23,7 @@ import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining
 const PX = 16
 /** How far out the camera starts, and how near and far it goes. */
 const START = 1.4, NEAREST = 0.55, FURTHEST = 2.3
+const UP = new THREE.Vector3(0, 1, 0)
 const LOOKS = [
   { name: 'diorama', pitch: 40, blur: 1, far: 19 },
   { name: 'low camera', pitch: 27, blur: 1.2, far: 17 },
@@ -91,6 +93,11 @@ export class Diorama {
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0)
   private readonly ground = new THREE.Group()
   private readonly people = new THREE.Group()
+  private readonly greenery = new THREE.Group()
+  private solid = true
+  /** Where each tree and rock is drawn, by its tile, and those now being shaken. */
+  private readonly planted = new Map<number, { mesh: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>()
+  private readonly shaken = new Map<number, number>()
   private readonly folk = new Map<number, Stand>()
   private readonly blob = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.5 })
   private readonly flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
@@ -139,7 +146,7 @@ export class Diorama {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     host.appendChild(this.renderer.domElement)
-    this.scene.add(this.ground, this.people)
+    this.scene.add(this.ground, this.people, this.greenery)
     this.scene.fog = this.fog
     this.air = new Air(this.scene, new THREE.Vector3(-13, 22, 15), 26, 0.09)
     this.skins = {
@@ -321,6 +328,9 @@ export class Diorama {
 
   private plant() {
     const a = this.area
+    clear(this.greenery)
+    this.planted.clear()
+    this.shaken.clear()
     const groups = new Map<string, { type: PropType; region: number; variant: number; at: { x: number; y: number; v: number }[] }>()
     for (const p of a.props) {
       const variant = variantOf(p.v), key = `${Math.floor(p.x / 32)},${Math.floor(p.y / 32)}/${p.type}/${p.region}/${variant}`
@@ -329,6 +339,17 @@ export class Diorama {
       g.at.push(p)
     }
     for (const g of groups.values()) {
+      if (this.solid && isSolid(g.type)) {
+        const { geometry, skin } = this.scenery(g.type, g.region, g.variant), m = new THREE.InstancedMesh(geometry, this.skins[skin], g.at.length)
+        g.at.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, groundAt(a, p.x, p.y) * STEP, p.y), new THREE.Quaternion().setFromAxisAngle(UP, ((p.v * 53) % 1) * Math.PI * 2), new THREE.Vector3().setScalar(0.9 + ((p.v * 37) % 1) * 0.25))))
+        m.computeBoundingSphere()
+        this.note(m, g.at)
+        m.castShadow = m.receiveShadow = true
+        m.userData.shared = true
+        this.greenery.add(m)
+        continue
+      }
       const s = plant(g.type, g.region, g.variant)
       const m = new THREE.InstancedMesh(this.card, this.leaf(g.type, g.region, g.variant), g.at.length)
       const big = g.type === 'peak' ? 1.05 : 1
@@ -340,9 +361,10 @@ export class Diorama {
           new THREE.Vector3(w * size, h * size, 1)))
       })
       m.computeBoundingSphere()
+      this.note(m, g.at)
       m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds'].includes(g.type)
       m.userData.shared = true
-      this.ground.add(m)
+      this.greenery.add(m)
     }
   }
 
@@ -366,7 +388,9 @@ export class Diorama {
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide })
       m = {
         body: shining(body, shine, true),
-        ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] }) : null,
+        ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
+          // A courier in the thick of a wood shows through it, or no one would see it struggle.
+          : a.look === 'courier' ? new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0xd8cfb4, depthFunc: THREE.GreaterDepth, depthWrite: false }) : null,
         ring: a.look === 'villager' || a.traits?.behavior === 'guard' ? ringed(p) : null,
       }
       this.sprites.set(key, m)
@@ -382,6 +406,38 @@ export class Diorama {
     return mat
   }
 
+  private note(mesh: THREE.InstancedMesh, at: { x: number; y: number }[]) {
+    at.forEach((p, i) => {
+      const k = tileAt(this.area, p.x, p.y)
+      if (!this.area.blocked[k]) return
+      const base = new THREE.Matrix4()
+      mesh.getMatrixAt(i, base)
+      this.planted.set(k, { mesh, i, base })
+    })
+  }
+
+  /** Sways whatever someone is forcing their way through. */
+  private sway() {
+    for (const [k, since] of this.shaken) {
+      const t = this.clock - since, { mesh, i, base } = this.planted.get(k)!, over = t > 0.6
+      const m = base.clone()
+      if (!over) {
+        const at = new THREE.Vector3().setFromMatrixPosition(base)
+        m.premultiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z)).premultiply(new THREE.Matrix4().makeRotationZ(Math.sin(t * 34) * 0.1 * (1 - t / 0.6))).premultiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z))
+      } else this.shaken.delete(k)
+      mesh.setMatrixAt(i, m)
+      mesh.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  /** A tree or a rock as a solid thing, which is all of one skin. */
+  private scenery(type: PropType, region: number, variant: number) {
+    const key = `solid/${type}/${region}/${variant}`
+    let parts = this.models.get(key)
+    if (!parts) this.models.set(key, (parts = solidModel(type, region, variant).build()))
+    return parts[0]
+  }
+
   private stand(o: Actor, hero: boolean): Stand {
     let f = this.folk.get(o.id)
     if (f) return f
@@ -391,7 +447,7 @@ export class Diorama {
       this.people.add(m)
       return m
     }
-    f = { body: make(hero ? 2 : 0), ghost: hero ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, dir: -1 }
+    f = { body: make(hero ? 2 : 0), ghost: hero || o.look === 'courier' ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, dir: -1 }
     f.body.castShadow = true
     this.people.add(f.blob)
     this.folk.set(o.id, f)
@@ -402,14 +458,28 @@ export class Diorama {
     const f = this.stand(o, hero), ground = groundAt(this.area, o.x, o.y) * STEP
     if (o.mood === 'hidden') {
       const type = COVER[o.region], s = plant(type, o.region, 0), stir = this.clock - (this.stirs.get(o.id) ?? -9)
-      f.body.material = this.leaf(type, o.region, 0)
-      f.body.scale.set(s.pixels.w / PX, (s.pixels.h / PX) * 1.15, 1)
-      f.body.position.set(o.x, ground - 0.04, o.y)
-      f.body.rotation.z = stir < 0.5 ? Math.sin(stir * 45) * 0.16 * (1 - stir * 2) : 0
+      // It must be made just as the rest of its kind are, or it would give itself away.
+      if (this.solid && isSolid(type)) {
+        const { geometry, skin } = this.scenery(type, o.region, 0)
+        f.body.geometry = geometry
+        f.body.material = this.skins[skin]
+        f.body.scale.setScalar(1)
+        f.body.rotation.y = o.id
+        f.body.position.set(o.x, ground, o.y)
+      } else {
+        f.body.geometry = this.card
+        f.body.material = this.leaf(type, o.region, 0)
+        f.body.scale.set(s.pixels.w / PX, (s.pixels.h / PX) * 1.15, 1)
+        f.body.rotation.y = 0
+        f.body.position.set(o.x, ground - 0.04, o.y)
+      }
+      f.body.rotation.z = stir < 0.4 ? Math.sin(stir * 32) * 0.055 * (1 - stir * 2.5) : 0
       f.blob.visible = false
       return
     }
     const mat = this.person(o, f, reach)
+    f.body.geometry = this.card
+    f.body.rotation.y = 0
     f.body.material = mat.body
     // It stretches as it bursts out or leaves the ground, and flattens as it lands or takes a blow.
     const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
@@ -429,6 +499,14 @@ export class Diorama {
       if (o.mood === 'flee') { f.body.position.y += Math.abs(Math.sin(o.stride * 4)) * 0.16 * run; f.body.rotation.z += Math.sin(o.stride * 4) * 0.1 * run }
       // Looking back, it quakes in its boots.
       if (o.mood === 'peek') f.body.position.x += Math.sin(this.clock * 75) * 0.035
+      // Pulled thin, it tugs itself this way and that.
+      if (o.mood === 'squeeze') {
+        const tug = Math.sin(this.clock * 27)
+        f.body.rotation.z = tug * 0.24
+        f.body.position.x += tug * 0.05
+        f.body.scale.x *= 0.8 - Math.abs(tug) * 0.08
+        f.body.scale.y *= 1.06 + Math.cos(this.clock * 27) * 0.09
+      }
       if (o.mood === 'trip') {
         const gone = TRIP - o.timer, down = Math.min(1, gone / 0.16) * Math.min(1, Math.max(0, o.timer) / 0.22)
         f.body.rotation.z = (Math.cos(o.facing) < 0 ? 1 : -1) * down * 1.4 + (gone > 0.35 && o.timer > 0.25 ? Math.sin(this.clock * 26) * 0.05 : 0)
@@ -436,7 +514,7 @@ export class Diorama {
       }
     }
     if (o === this.marked && mat.ring) this.encircle(mat.ring, f.body, SPRITE_W, SPRITE_H)
-    if (f.ghost && mat.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.visible = o.mood !== 'fallen' }
+    if (f.ghost && mat.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.rotation.copy(f.body.rotation); f.ghost.visible = hero ? o.mood !== 'fallen' : o.mood === 'squeeze' }
     f.blob.visible = o.z > (hero && wetAt(this.area, o.x, o.y) ? SURFACE : 0.03)
     const wet = hero && wetAt(this.area, o.x, o.y)
     f.blob.position.set(o.x, ground + 0.03 + (wet ? SURFACE : 0), o.y)
@@ -514,11 +592,16 @@ export class Diorama {
       if (h.kind === 'pop' || h.kind === 'land' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
       if (h.kind === 'pop') this.shake = 0.3
+      if (h.kind === 'wriggle') {
+        const k = tileAt(this.area, h.x, h.y)
+        if (this.planted.has(k) && !this.shaken.has(k)) this.shaken.set(k, this.clock)
+      }
       if (h.kind === 'parry') this.shake = 0.35
       if (h.kind === 'die') {
         const f = this.folk.get(h.actor.id), a = h.actor
         if (!f) continue
         this.folk.delete(a.id)
+        if (f.ghost) this.people.remove(f.ghost)
         this.dying.push({ f, since: this.clock, x: a.x, y: a.y, z: Math.max(0, a.z), way: Math.cos(a.facing) < 0 ? 1 : -1, size: a.size })
       }
       if (h.kind === 'splash' && h.force > 4) { this.shake = 0.18; this.pops.set(h.actor.id, this.clock) }
@@ -539,6 +622,7 @@ export class Diorama {
     for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
 
     this.passing()
+    this.sway()
     this.markThing()
     this.waterline.constant = wetAt(a, me.x, me.y) ? -SURFACE : 100
     this.foam.visible = sim.wading
@@ -554,6 +638,10 @@ export class Diorama {
     hero.body.position.x += Math.cos(sim.swungAt) * lean
     hero.body.position.z += Math.sin(sim.swungAt) * lean
     hero.ghost!.position.copy(hero.body.position)
+    // Out of reach after a meeting, they blink, and quicker as it runs out.
+    const blink = sim.shield > 0 && Math.floor(sim.shield * (sim.shield < 0.8 ? 16 : 9)) % 2 === 1
+    hero.body.visible = !blink
+    if (blink) hero.ghost!.visible = false
     this.slash.visible = opened > 0
     if (opened) {
       const m = this.slash.material as THREE.MeshBasicMaterial
@@ -595,6 +683,10 @@ export class Diorama {
   /** Leaves out what the player has chosen to do without. */
   apply(s: Settings) {
     this.focus = s.focus
+    if (this.solid !== s.solid) {
+      this.solid = s.solid
+      if (this.area) this.plant()
+    }
     this.bloom.enabled = s.bloom
     this.air.sun.castShadow = s.shadows
     this.air.points.visible = s.motes

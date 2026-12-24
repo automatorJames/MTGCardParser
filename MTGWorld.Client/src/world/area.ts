@@ -13,7 +13,7 @@ export const Ground = { Natural: 0, Road: 1, Bridge: 2, Sand: 3 } as const
  */
 export const Hurdle = { None: 0, AlongX: 1, AlongY: 2, Pit: 3 } as const
 
-export const SOLID = 1, WATER = 2
+export const SOLID = 1, WATER = 2, GROWTH = 3
 
 export type PropType =
   | 'oak' | 'pine' | 'dead' | 'palm' | 'rock' | 'peak' | 'bush'
@@ -68,7 +68,7 @@ export interface Area {
   /** 0 is water, 1 is low land, and up from there. Neighbouring land differs by at most one. */
   level: Uint8Array
   ground: Uint8Array
-  /** What can't be walked onto: 0 is open, SOLID stops everyone, and WATER everyone but the player. */
+  /** What can't be walked onto: 0 is open, SOLID stops everyone, WATER everyone but the player, and GROWTH, which is trees and rocks, everyone but a cornered courier. */
   blocked: Uint8Array
   /** A Hurdle value for each tile. */
   hurdle: Uint8Array

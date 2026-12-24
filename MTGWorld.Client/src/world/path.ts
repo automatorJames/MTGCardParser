@@ -1,4 +1,4 @@
-import { type Area, groundAt, SOLID, WATER } from './area.ts'
+import { type Area, groundAt, WATER } from './area.ts'
 
 interface Costs {
   /** The cost of stepping onto a tile, or Infinity. */
@@ -91,7 +91,7 @@ const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: num
     const x = x0 + ((x1 - x0) * s) / n, y = y0 + ((y1 - y0) * s) / n
     for (const m of [-1, 1]) {
       const i = Math.floor(x + px * m), j = Math.floor(y + py * m)
-      if (i < 0 || j < 0 || i >= a.w || j >= a.h || a.blocked[j * a.w + i] === SOLID || (!wade && a.blocked[j * a.w + i])) return false
+      if (i < 0 || j < 0 || i >= a.w || j >= a.h || (a.blocked[j * a.w + i] && !(wade && a.blocked[j * a.w + i] === WATER))) return false
     }
   }
   return true
@@ -104,7 +104,7 @@ export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number
   const goal = at(tx, ty)
   const tiles = findTiles(a, at(sx, sy), goal, {
     // A jump costs a little more than a few steps round, and wading takes twice as long as walking.
-    enter: (k, from) => (a.blocked[k] === SOLID || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : groundAt(a, k % a.w, (k / a.w) | 0) > groundAt(a, from % a.w, (from / a.w) | 0) ? 2.5 : a.blocked[k] === WATER ? 2.2 : 1),
+    enter: (k, from) => ((a.blocked[k] && a.blocked[k] !== WATER) || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : groundAt(a, k % a.w, (k / a.w) | 0) > groundAt(a, from % a.w, (from / a.w) | 0) ? 2.5 : a.blocked[k] === WATER ? 2.2 : 1),
     diagonal: true,
     least: 1,
     limit: 30000,
