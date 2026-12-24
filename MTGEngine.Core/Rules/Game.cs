@@ -3483,6 +3483,10 @@ public sealed partial class Game
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
         bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
+        // "You may discard this card any time you could cast an instant" (Circling Vultures): a cost for nothing is a special action, not an ability, and doesn't use the stack.
+        if (effect is Sequence { Steps.Count: 0 } && obj.Zone == Zone.Hand)
+            return;
+
         // A mana ability doesn't use the stack ("add {g} for each elf" is one too, and "add one mana of any color. if there are
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
         if (IsManaEffect(effect) && targets.Count == 0)
