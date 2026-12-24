@@ -1,0 +1,270 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using MTGEngine.Agents.Evaluation;
+using MTGEngine.Agents.Heuristics;
+using MTGEngine.Agents.Search;
+using Xunit.Abstractions;
+
+namespace MTGEngine.Tests;
+
+/// <summary>What the arena's <c>record=</c> writes: that it is what happened, that nothing in it was hidden from the player, and that a file goes on where it ends.</summary>
+public sealed class DecisionRecordTests(ITestOutputHelper output)
+{
+    static string Root([CallerFilePath] string here = null) => Path.GetDirectoryName(Path.GetDirectoryName(here));
+
+    /// <summary>One of the draft decks in decks/dsk.</summary>
+    static Deck Draft(string name) => new(name, File.ReadLines(Path.Combine(Root(), "decks", "dsk", name, "curated.txt")).Select(x => x.Trim().Split(' ', 2))
+        .TakeWhile(x => !x[0].StartsWith("Sideboard")).Where(x => x.Length == 2 && int.TryParse(x[0], out _))
+        .SelectMany(x => Enumerable.Repeat(x[1] is "Forest" or "Plains" or "Island" or "Swamp" or "Mountain" ? Cards.Basic(x[1]) : Cards.Named(x[1]), int.Parse(x[0]))).ToImmutableList());
+
+    static SearchAgent Bot(int seed, double explore = 0, DeckModel decks = null) => new(new HeuristicAgent(seed, restrain: true),
+        new SearchOptions(Rollouts: 6, Seed: seed, Parallelism: 4, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true, Explore: explore, Decks: decks));
+
+    /// <summary>Notes, beside each searched decision, where the game's log stood, and hands the game itself to <paramref name="look"/>.</summary>
+    sealed class Noting(SearchAgent bot, List<(SearchedDecision Made, int LogAt)> noted, Action<Game, SearchedDecision> look) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            SearchedDecision made = null;
+            bot.OnSearched = x => made = x;
+            var response = bot.Decide(game, decision);
+            if (made is not null)
+            {
+                noted.Add((made, game.Log.Count));
+                look?.Invoke(game, made);
+            }
+            return response;
+        }
+    }
+
+    static (Game Game, List<(SearchedDecision Made, int LogAt)> Noted) Play(string first, string second, int seed, double explore = 0, Action<Game, SearchedDecision> look = null)
+    {
+        var noted = new List<(SearchedDecision, int)>();
+        Deck[] decks = [Draft(first), Draft(second)];
+        var model = new DeckModel(decks);
+        var game = Game.Start(decks, [new Noting(Bot(seed, explore, model), noted, look), new Noting(Bot(seed + 7919, explore, model), noted, look)], seed, mulligans: true);
+        game.Run(maxTurns: 40);
+        return (game, noted);
+    }
+
+    /// <summary>The same position with everything the player can't see changed about: the opponent's hand and library, who is under their face-down cards, the player's own library (unless <paramref name="ownLibrary"/> is false).</summary>
+    static GameState Elsewhere(GameState state, PlayerId me, int seed, bool ownLibrary = true)
+    {
+        var rng = new Random(seed);
+        var other = HiddenInformation.Redeal(state, me, rng);
+        foreach (var down in state.Battlefield.Concat(state.Stack.Where(x => x.Spell is not null).Select(x => state.Object(x.Spell.Value))).Where(x => x is { FaceDown: true } && x.Controller != me))
+        {
+            var hidden = other.Player(down.Owner).Library.Concat(other.Player(down.Owner).Hand).Select(other.Object).Where(x => !x.IsKnownTo(me) && x.Card.IsLand != down.Card.IsLand).ToList();
+            if (hidden.Count == 0)
+                continue;
+            var (under, over) = (hidden[rng.Next(hidden.Count)], other.Object(down.Id));
+            other = other.WithObject(over with { Card = under.Card, OriginalCard = under.OriginalCard, FrontFace = under.FrontFace })
+                .WithObject(under with { Card = over.Card, OriginalCard = over.OriginalCard, FrontFace = over.FrontFace });
+        }
+        if (!ownLibrary)
+            foreach (var id in state.Player(me).Library)
+                other = other.WithObject(state.Object(id));
+        return other;
+    }
+
+    static string Line(SearchedDecision x) => DecisionRecord.Line(x, "1-0", 0, "mine", "theirs", 1, 10, "bot");
+
+    // Each line read back and held against the game's log: what was cast at what, activated, played, attacked with and blocked.
+    [Theory]
+    [InlineData("g-u-manifest-dread", "u-b-eerie-control", 1), InlineData("r-w-aggro", "b-g-delirium", 2), InlineData("u-r-rooms", "w-b-reanimator", 3)]
+    public void A_recorded_game_is_what_the_log_says(string first, string second, int seed)
+    {
+        var (game, noted) = Play(first, second, seed, explore: 0.3);
+        var kinds = new Dictionary<string, int>();
+        var wrong = new List<string>();
+        for (var n = 0; n < noted.Count; n++)
+        {
+            var (made, at) = noted[n];
+            var me = made.Player;
+            using var json = JsonDocument.Parse(DecisionRecord.Line(made, "1-0", n, "mine", "theirs", game.State.Winner == me ? 1 : 0, game.State.Turn, "bot"));
+            var line = json.RootElement;
+            var option = line.GetProperty("options")[line.GetProperty("chosen").GetInt32()];
+            var cards = line.GetProperty("cards");
+            // The rows' objects: on the battlefield, by what only the state itself says of them.
+            var ids = PositionCards.Of(made.State, me).Select(x => x.Id).ToList();
+            Assert.Equal(ids.Count, cards.GetArrayLength());
+            ObjectId At(JsonElement place) => ids[place.GetInt32()];
+            TargetRef? Target(JsonElement place) => place.GetInt32() switch { -1 => TargetRef.Of(me), -2 => TargetRef.Of(made.State.OpponentsOf(me).First()), -3 => null, var i => TargetRef.Of(ids[i]) };
+            // What the player did until they were next asked (by the search), or the next turn began.
+            var after = game.Log.Skip(at).Take((n + 1 < noted.Count ? noted.Skip(n + 1).Where(x => x.Made.Player == me).Select(x => x.LogAt).DefaultIfEmpty(game.Log.Count).First() : game.Log.Count) - at).TakeWhile(x => x is not TurnBegan).ToList();
+            var kind = option.GetProperty("attack").ValueKind != JsonValueKind.Null ? "attack" : option.GetProperty("block").ValueKind != JsonValueKind.Null ? "block" : option.GetProperty("kind").GetString();
+            kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
+            void Same(bool same, string what)
+            {
+                if (!same)
+                    wrong.Add($"decision {n}, turn {made.State.Turn} {made.State.Step}, {option.GetProperty("text")}: {what}");
+            }
+            var source = option.GetProperty("source").GetInt32() is var place && place >= 0 ? ids[place] : (ObjectId?)null;
+            switch (kind)
+            {
+                case "land":
+                    Same(after.OfType<LandPlayed>().FirstOrDefault(x => x.Player == me)?.Land == source, "another land was played");
+                    break;
+                case "cast":
+                    var cast = after.OfType<SpellCast>().FirstOrDefault(x => x.Item.Controller == me)?.Item;
+                    Same(cast?.Spell == source, $"cast {cast?.Spell}");
+                    if (option.GetProperty("targets").GetArrayLength() > 0)
+                        Same(option.GetProperty("targets").EnumerateArray().Select(Target).All(x => x is null || cast?.Targets?.Contains(x.Value) == true), $"at {string.Join(", ", cast?.Targets ?? [])}");
+                    break;
+                case "activate":
+                    var activated = after.OfType<AbilityActivated>().FirstOrDefault(x => x.Item.Controller == me && x.Item.Source == source)?.Item;
+                    Same(activated is not null, "nothing activated");
+                    if (option.GetProperty("targets").GetArrayLength() > 0)
+                        Same(option.GetProperty("targets").EnumerateArray().Select(Target).All(x => x is null || activated?.Targets?.Contains(x.Value) == true), $"at {string.Join(", ", activated?.Targets ?? [])}");
+                    break;
+                case "unlock":
+                    Same(after.OfType<DoorUnlocked>().FirstOrDefault() is { } door && door.Room == source && door.Back == (option.GetProperty("ability").GetInt32() == 1), "another door");
+                    break;
+                case "attack":
+                    var attackers = after.OfType<AttackersDeclared>().FirstOrDefault()?.Attackers ?? [];
+                    Same(option.GetProperty("attack").EnumerateArray().Select(At).ToHashSet().SetEquals(attackers), $"attacked with {string.Join(", ", attackers.Select(x => made.State.Object(x)?.Card.Name))}");
+                    break;
+                case "block":
+                    var blocks = after.OfType<BlockersDeclared>().FirstOrDefault()?.Blocks ?? [];
+                    Same(option.GetProperty("block").EnumerateArray().Select(x => (At(x[0]), At(x[1]))).ToHashSet().SetEquals(blocks), $"blocked {string.Join(", ", blocks)}");
+                    break;
+                case "pass":
+                    Same(!after.TakeWhile(x => x is not StepBegan).Any(x => x is SpellCast { Item.Controller: var who } && who == me || x is LandPlayed { Player: var by } && by == me), "played something");
+                    break;
+            }
+            foreach (var attacker in line.GetProperty("combat").EnumerateArray())
+                Same(made.State.Object(At(attacker[0])).Attacking && attacker[1].EnumerateArray().All(b => made.State.Object(At(b)).Blocks(At(attacker[0]))), "combat");
+        }
+        output.WriteLine($"{noted.Count} decisions: {string.Join(", ", kinds.Select(x => $"{x.Key} {x.Value}"))}; {noted.Count(x => x.Made.Explored)} explored");
+        output.WriteLine(string.Join("\n", wrong));
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    // The same line, word for word, whatever the opponent holds, draws next or has face down, and whatever is on top of the player's own library.
+    [Theory]
+    [InlineData("g-u-manifest-dread", "g-u-manifest-dread", 4), InlineData("u-b-eerie-control", "w-u-eerie", 5)]
+    public void Nothing_the_player_cant_know_is_in_a_line(string first, string second, int seed)
+    {
+        var (told, faceDown) = (0, 0);
+        var (_, noted) = Play(first, second, seed);
+        for (var n = 0; n < noted.Count; n++)
+        {
+            var made = noted[n].Made;
+            var other = Elsewhere(made.State, made.Player, seed + n);
+            Assert.Equal(Line(made), Line(made with { State = other }));
+            // (It would show: the standard evaluation's own numbers do tell the two apart.)
+            told += BoardEvaluator.Default.Features(made.State, made.Player).SequenceEqual(BoardEvaluator.Default.Features(other, made.Player)) ? 0 : 1;
+            faceDown += made.State.Battlefield.Any(x => x.FaceDown && x.Controller != made.Player) ? 1 : 0;
+        }
+        output.WriteLine($"{noted.Count} decisions, {told} where the hand would have shown, {faceDown} with a face-down card of the opponent's");
+        Assert.True(told > 0);
+    }
+
+    // The search itself, asked again with what the opponent hides changed about: the same plans with the same means. (Its own library in another
+    // order is shuffled by the same luck into another, so only its plans are the same then.)
+    [Theory]
+    [InlineData("g-u-manifest-dread", "g-u-manifest-dread", 4), InlineData("u-b-eerie-control", "w-u-eerie", 5)]
+    public void The_searchs_plans_and_means_dont_tell_of_hidden_cards(string first, string second, int seed)
+    {
+        var model = new DeckModel([Draft(first), Draft(second)]);
+        var (asked, differ) = (0, new List<string>());
+        SearchedDecision Again(Game game, GameState state, PlayerId me)
+        {
+            SearchedDecision made = null;
+            var bot = Bot(99, decks: model);
+            bot.OnSearched = x => made = x;
+            try
+            {
+                game.Copy(game.State.Players.Select(p => (IDecisionMaker)new Once(p.Id == me ? bot : null)).ToList(), seed: 1, state: state).Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+            }
+            catch (OperationCanceledException) { }
+            return made;
+        }
+        Play(first, second, seed, look: (game, made) =>
+        {
+            var (here, there) = (Again(game, game.State, made.Player), Again(game, Elsewhere(game.State, made.Player, seed + asked, ownLibrary: false), made.Player));
+            var shuffled = Again(game, Elsewhere(game.State, made.Player, seed + asked), made.Player);
+            asked++;
+            string Told(SearchedDecision x) => x is null ? "not searched" : string.Join(" | ", x.Options.Select(o => $"{o.Plan.Describe(x.State, x.Actions, x.Player)} {o.Mean:F4}/{o.Rollouts}")) + $" -> {x.Chosen}, {x.Prior}";
+            if (here?.Options.Count != shuffled?.Options.Count)
+                differ.Add($"turn {game.State.Turn} {game.State.Step}, its own library in another order: {Told(here)}\n   {Told(shuffled)}");
+            if (Told(here) != Told(there))
+                differ.Add($"turn {game.State.Turn} {game.State.Step} (face down across: {game.State.Battlefield.Count(x => x.FaceDown && x.Controller != made.Player)})\n   {Told(here)}\n   {Told(there)}");
+        });
+        output.WriteLine($"{differ.Count} of {asked} differ\n{string.Join("\n", differ)}");
+        Assert.Empty(differ);
+    }
+
+    /// <summary>Asks the bot once and stops the copy.</summary>
+    sealed class Once(SearchAgent bot) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => throw new OperationCanceledException();
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            bot?.Decide(game, decision);
+            throw new OperationCanceledException();
+        }
+    }
+
+    // A run killed anywhere in its writing: whatever the file ends on, the games before are kept, the one cut off is played again, and the
+    // file is then as if nothing had happened.
+    [Theory]
+    [InlineData(".jsonl.gz"), InlineData(".jsonl")]
+    public void A_recording_goes_on_where_it_ends(string kind)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"recording-{Guid.NewGuid():N}{kind}");
+        string Lines(int game) => string.Concat(Enumerable.Range(0, 3 + game % 2).Select(d => $$"""{"v":1,"game":"5-{{game}}","d":{{d}},"player":{{game % 2}},"decks":["é","b"],"won":{{game % 2}},"turns":{{9 + game}},"teacher":"t","text":"{{new string((char)('a' + d), 20)}}"}""" + "\n"));
+        List<int> Write(params int[] games)
+        {
+            using var file = new GameRecordFile(path, 5);
+            var before = file.Before.Keys.Order().ToList();
+            foreach (var g in games.Where(g => !file.Before.ContainsKey(g)))
+                file.Add(GameRecordFile.Pack(Lines(g), packed: true));
+            return before;
+        }
+        string Text()
+        {
+            using var file = File.OpenRead(path);
+            using var reader = new StreamReader(kind.EndsWith("gz") ? new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress) : file);
+            return reader.ReadToEnd();
+        }
+        try
+        {
+            // (In the order the games finished, not their own.)
+            int[] order = [1, 0, 3, 2];
+            var ends = new List<long>();
+            using (var file = new GameRecordFile(path, 5))
+                foreach (var g in order)
+                {
+                    file.Add(GameRecordFile.Pack(Lines(g), packed: true));
+                    ends.Add(file.Bytes);
+                }
+            var whole = File.ReadAllBytes(path);
+            var wanted = string.Concat(order.Select(Lines));
+            Assert.Equal(wanted, Text());
+            for (var cut = 0; cut <= whole.Length; cut++)
+            {
+                File.WriteAllBytes(path, whole[..cut]);
+                // The games whole in the file are kept, but for the last, which is played again where it can't be told to be whole.
+                var (kept, there) = (Write(order), ends.Count(x => x <= cut));
+                Assert.InRange(kept.Count, Math.Max(0, there - 1), there);
+                Assert.Equal(order.Take(kept.Count).Order(), kept);
+                if (kind.EndsWith("gz") && ends.Contains(cut))
+                    Assert.Equal(there, kept.Count);
+                Assert.Equal(wanted, Text());
+            }
+            // The end of a machine that lost its power: the file as long as it was to be, the last of it zeros.
+            File.WriteAllBytes(path, [.. whole[..(whole.Length - 30)], .. new byte[30]]);
+            Write(order);
+            Assert.Equal(wanted, Text());
+            Assert.Throws<ArgumentException>(() => new GameRecordFile(path, 6));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -329,7 +329,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
         double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
-            Studied = Study(game, action.Player, action.Options, plans);
+            Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions));
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions, Spent);
         var scale = _options.Scaled ? Scale(_means) : 1;
@@ -954,17 +954,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <param name="At">The position at the first decision after this turn, after the next and after the one after that; null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns);
+    /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
 
-    StudiedDecision Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans)
+    /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision)
     {
-        var played = plans.Select(_ => new StudiedPlayout[StudyPlayouts]).ToList();
-        Parallel.For(0, plans.Count * StudyPlayouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
+        var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
+        Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
-            var (plan, deal) = (job / StudyPlayouts, job % StudyPlayouts);
+            var (plan, deal) = (job / playouts, job % playouts);
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
             var seen = new GameState[3];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - Stats.Decisions, deal), x => new Watching(x, game.State.Turn, seen));
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen));
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -974,9 +976,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 played[plan][deal] = new(seen, null, 0);
                 return;
             }
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn);
+            var over = seen[1] ?? copy.State;
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)));
         });
-        return new(game.State, me, plans.Select(p => p.Describe(game.State, actions)).ToList(), played);
+        return played;
     }
 
     /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends.</summary>
@@ -1015,6 +1018,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var used = new HashSet<ObjectId>();
         return plan.Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Blocker)).ToImmutableList();
     }
+
+    /// <summary>Plays as <paramref name="then"/>, but carries out the plan at the decision asked first, and its attack or block when that is declared this turn.</summary>
+    public static IDecisionMaker Carrying(Plan plan, int turn, IDecisionMaker then) => new Forced(plan, turn, then);
 
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker
