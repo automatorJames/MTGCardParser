@@ -27,6 +27,7 @@ def one(net, line):
     b = {"head": torch.tensor([[0, 0, 0, x["turn"], *decisions.step_of(x), 0, 0]]), "feats": torch.tensor([x["features"] + x["rich"]], dtype=torch.float32), "cards": whole(cards, 16)[None],
          "stack": torch.cat([whole(stack, 3), torch.ones(len(stack), 1, dtype=torch.long)], 1)[None], "stacklinks": (torch.zeros(len(s), dtype=torch.long), s[:, 0], s[:, 1]),
          "options": o, "owner": torch.zeros(len(o), dtype=torch.long), "links": l, "whose": torch.zeros(len(l), dtype=torch.long)}
+    b["words"] = torch.tensor(value, dtype=torch.float32).reshape(-1, 8)[:, 6:]
     with torch.no_grad():
         wins, worth, _ = net(b)
     return float(wins[0]), [] if worth is None else [float(w) for w in worth]

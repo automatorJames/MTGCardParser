@@ -7,6 +7,7 @@ learn from it (all=1: all games, for models that saw none); with out=, the other
 True here is how the simple bot plays on from a plan, on both sides, not how a good player would.
 after=FOLDER (made when it isn't there): the models' judgment of who wins as well, on what each plan makes of the position (`after` in ROOTS: once it is
 carried out, and as the next turn begins, on 8 deals): a choice with no rollout and no policy.
+judge=MODEL.pt: whose word on the plan carried out (beside the hand-made one's) a policy hears that was taught with it (words=1).
 mix=NAME+NAME (as printed): their sum, weighed by the other games."""
 import json
 import os
@@ -18,11 +19,11 @@ import numpy as np
 
 def main():
     files = [a for a in sys.argv[1:] if a.endswith(".jsonl")]
-    models = [a for a in sys.argv[1:] if a.endswith(".pt")]
+    models = [a for a in sys.argv[1:] if a.endswith(".pt") and "=" not in a]
     after = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("after=")), None)
     out = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("out=")), None)
 
-    lines, tables, positions, where, outcome, times = [], [], [], [], [], []
+    lines, tables, positions, where, outcome, times, told = [], [], [], [], [], [], []
     for roots, study in zip(files[::2], files[1::2]):
         with open(roots, encoding="utf-8") as f, open(study, encoding="utf-8") as g:
             for a, b in zip(f, g, strict=True):
@@ -44,6 +45,7 @@ def main():
                                     where.append((len(lines), k, p, d))
                                     # (Which step it is differs from plan to plan: the head is asked as at a turn's beginning.)
                                     positions.append({"game": x["game"], "player": a["player"], "options": [], "won": 0.5} | y[when] | ({} if y[when]["onstack"] else {"step": "Untap"}))
+                    told.append(b["playouts"][0][:8])
                     outcome.append([np.array([[0.5 if y["over"] is None else y["over"] for y in plan] for plan in a["after"]], float) for _ in range(2)])
                 lines.append(x)
                 # What the search itself made of each plan: its mean (those it dropped early on few rollouts).
@@ -72,6 +74,20 @@ def main():
                 f.writelines(json.dumps(x) + "\n" for x in positions)
             decisions.record(after, [os.path.join(after, "after.jsonl")], 2)
             os.remove(os.path.join(after, "after.jsonl"))
+        judge = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("judge=")), None)
+        if after and judge:
+            # What a policy that hears the judges is told (leaf0, value0). The hand-made judge is a weighted sum of the first summary numbers, read off its own words.
+            x, y = zip(*((q["features"], q["at"][1]) for t in told for q in t if q["cards"] is not None and 0.01 < q["at"][1] < 0.99))
+            weight = np.linalg.lstsq(np.array(x, float), np.log(np.array(y) / (1 - np.array(y))), rcond=None)[0]
+            net = policy.restore(judge).eval().to(policy.dev)
+            says = 1 / (1 + np.exp(-policy.answers(net, Data(after, policy.dev, net.names), torch.arange(len(positions)))[0]))
+            words = [[o[0].copy(), o[0].copy()] for o in outcome]
+            for (i, k, p, d), v, q in zip(where, says, positions, strict=True):
+                if k == 0:
+                    words[i][0][p, d], words[i][1][p, d] = 1 / (1 + np.exp(-(np.array(q["features"], float) @ weight))), v
+            for x, w in zip(lines, words):
+                for o, h, v in zip(x["options"], w[0].mean(1), w[1].mean(1), strict=True):
+                    o["leaf0"], o["value0"] = float(h), float(v)
         for path in models:
             net = policy.restore(path).eval()
             name = os.path.basename(path)

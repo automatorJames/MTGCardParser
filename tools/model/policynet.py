@@ -33,6 +33,9 @@ class Data:
                 column = 1 if k == "options" else 0
                 t[:, column] = look.to(on)[t[:, column].int()]
             self.rows[k] = t
+        # (What the judges say right after an option is carried out: the player may ask them, so it is something to go by and no label.)
+        if self.rows["value"].ndim == 2 and self.rows["value"].shape[1] == 8:
+            self.rows["words"], self.rows["value"] = self.rows["value"][:, 6:], self.rows["value"][:, :6]
         # (The lands in the opponent's hand, which older files tell: a player doesn't know them, and today's recordings have 0.)
         self.rows["feats"][:, THEIR_LANDS] = 0
         self.at = {k: torch.from_numpy(arrays[k + "_at"].copy()).to(on) for k in decisions.WIDTHS}
@@ -70,6 +73,8 @@ class Data:
         first = torch.cumsum(counts, 0) - counts
         links, whose, _, _ = self.ragged("links", w)
         out |= {"options": rows, "owner": owner, "place": place, "value": self.rows["value"][flat].to(self.dev), "links": torch.cat([first[whose, None] + links[:, :1], links[:, 1:]], 1), "whose": whose}
+        if "words" in self.rows:
+            out["words"] = self.rows["words"][flat].to(self.dev)
         return out
 
 
@@ -95,10 +100,10 @@ class Attend(nn.Module):
 
 
 class PolicyNet(nn.Module):
-    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03, joint=0):
+    def __init__(self, names, mean, std, width=128, layers=3, across=1, drop=0.1, forget=0.03, joint=0, words=0):
         super().__init__()
         self.names, self.width, self.forget = names, width, forget
-        self.shape = {"width": width, "layers": layers, "across": across} | ({"joint": joint} if joint else {})
+        self.shape = {"width": width, "layers": layers, "across": across} | ({"joint": joint} if joint else {}) | ({"words": words} if words else {})
         self.register_buffer("mean", mean), self.register_buffer("std", std), self.register_buffer("scale", torch.tensor(SCALE))
         self.card = nn.Embedding(len(names), width)  # 0: a card it doesn't know
         self.zone = nn.Embedding(8, width)  # zone and whose
@@ -124,11 +129,15 @@ class PolicyNet(nn.Module):
         self.finish = nn.LayerNorm(width)
         # An option's worth: what the hand-made evaluation would make of it, as far as that can be trusted, and what is to be added to that.
         self.guess, self.worth, self.trust = nn.Linear(width, 1), nn.Linear(width, 1), 0.84
+        # words: the judges' word on what each option leaves behind.
+        self.heard, self.straight = (nn.Linear(3, width), nn.Linear(2, 1, bias=False)) if words else (None, None)
         for e in (self.card, self.zone, self.step, self.stacked, self.places, self.kind, self.ability, self.mode, self.says):
             nn.init.normal_(e.weight, std=0.1)
         for z in (self.host, self.blocked, self.aimed, self.worth):
             nn.init.zeros_(z.weight)
         nn.init.zeros_(self.worth.bias)
+        if words:
+            nn.init.zeros_(self.heard.weight), nn.init.zeros_(self.heard.bias), nn.init.zeros_(self.straight.weight)
 
     def named(self, card):
         if self.training and self.forget > 0:
@@ -177,6 +186,11 @@ class PolicyNet(nn.Module):
         first, second = links[b["whose"], spots(a)], links[b["whose"], spots(c.clamp(min=-3))]
         what = self.target(first) * (role == 0)[:, None] + self.attacker(first) * (role == 1)[:, None] + F.gelu(self.pair(torch.cat([first, second], -1))) * (role == 2)[:, None]
         y = y.index_add(0, which, what.to(y.dtype))
+        words = None
+        if self.heard is not None:
+            words, known = b["words"], ~b["words"].isnan().any(-1)
+            words = torch.stack([centered(w.nan_to_num(0.5), owner, len(x), known) for w in words.unbind(1)], 1) * known[:, None] * 10
+            y = y + self.heard(torch.cat([words, known[:, None]], 1).clamp(-6, 6).to(y.dtype))
         for layer in self.across:
             y = layer(y[:, None], there[owner], x[owner])[:, 0]
         if len(self.joint):
@@ -196,6 +210,8 @@ class PolicyNet(nn.Module):
             y = z[:, 0]
         y = self.finish(y)
         guess = self.guess(y)[:, 0]
+        if words is not None:
+            guess = guess + self.straight(words.to(guess.dtype))[:, 0]
         return wins, self.trust * guess + self.worth(y)[:, 0], guess
 
 
