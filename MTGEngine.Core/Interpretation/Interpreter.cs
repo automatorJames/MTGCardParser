@@ -1994,7 +1994,7 @@ public static class Interpreter
                             if (copy.Tapped)
                                 game.Tap(token);
                             if (copy.Attacking)
-                                game.Emit(new EnteredAttacking(token));
+                                game.EnterAttacking(token);
                             if (copy.Stats is { } stats && stats is not { Power: null or Fixed, Toughness: null or Fixed })
                                 game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(token, 0, 0, [], null, stats), effect, ctx)));
                             // "It" in what the copy differs in is the token, whatever the trigger making it is about.
@@ -2372,7 +2372,7 @@ public static class Interpreter
                 {
                     game.Tap(self);
                     if (Game.IsCombatStep(game.State.Step) && game.State.Object(self) is { Zone: Zone.Battlefield })
-                        game.Emit(new EnteredAttacking(self));
+                        game.EnterAttacking(self);
                 }
                 return ctx;
             }
@@ -2831,7 +2831,7 @@ public static class Interpreter
                     // under way; outside combat it just arrives.
                     if (arriving && (change.States?.Contains("Attacking") == true || enteringAs.Any(x => x is "Attacking" or "TappedAndAttacking")) && Game.IsCombatStep(game.State.Step)
                         && game.State.Object(id) is { Zone: Zone.Battlefield } && game.State.Object(id) is var attacker && Characteristics.Of(game.State, attacker).IsCreature)
-                        game.Emit(new EnteredAttacking(id));
+                        game.EnterAttacking(id);
                     // "Put a creature card from your hand onto the battlefield blocking that creature" (Aetherplasm).
                     if (arriving && change.States?.Contains("Blocking") == true && Game.IsCombatStep(game.State.Step)
                         && game.State.Object(id) is { Zone: Zone.Battlefield } blocker && Characteristics.Of(game.State, blocker).IsCreature

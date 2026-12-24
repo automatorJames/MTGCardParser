@@ -127,7 +127,10 @@ public sealed record CardDefinition(
             Cleaved: rules.Cleaved is null ? null : From(rules.Cleaved),
             NoManaCost: string.IsNullOrWhiteSpace(info.ManaCost),
             // A battle's printed defense: the defense counters it enters with (310.4b).
-            Defense: Stat(info.Defense));
+            Defense: Stat(info.Defense))
+        {
+            AttacksThatPlayer = rules.Lines.Any(x => x.Text is { } text && System.Text.RegularExpressions.Regex.IsMatch(text, @"\battacking that (player|opponent)\b(?! or )", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+        };
     }
 
     /// <summary>

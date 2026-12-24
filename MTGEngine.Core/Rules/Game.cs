@@ -6745,7 +6745,7 @@ public sealed partial class Game
                             if (spec.Tapped)
                                 Tap(made);
                             if (spec.Attacking && State.Object(made) is { Zone: Zone.Battlefield })
-                                Emit(new EnteredAttacking(made));
+                                EnterAttacking(made);
                         }
                         return copy;
                     }
@@ -6779,7 +6779,7 @@ public sealed partial class Game
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped));
         // "Create a tapped and attacking 1/1 red Warrior token": it enters the combat already under way.
         if (spec.Attacking)
-            Emit(new EnteredAttacking(id));
+            EnterAttacking(id);
         Entered(id, controller, onEntry);
         CreateExtraTokens(id, controller, wouldBe, () => CreateToken(spec, controller, wouldBe));
         TokenCreated(id, wouldBe);
