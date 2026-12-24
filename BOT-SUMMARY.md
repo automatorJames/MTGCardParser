@@ -51,6 +51,20 @@ out.
   It plays control (Landstill, Psychatog) and combo (Storm, Reanimator) poorly. That's the main weakness against
   skilled humans, who would pick such decks.
 
+- **Held-back plays: no loss shown under strong play; simple players overrate casting now.** (24 December 2026) In
+  21 games against a person, most of the plays that looked better than anything the bot had weighed were spells its
+  own rules keep for later. Played on by the rule-of-thumb player, casting them now looked worth up to 46 points of win
+  chance. Played on by the search bot on both sides, the nine costliest came to +4.7 points ± 11.0 together, with a
+  median of +1.4. On the worst of them (Twist Reality, a counterspell "or manifest dread", at 9 life) the player who
+  kept the card cast it in 39 of 40 games, all but two on the opponent's very next turn: about half the time as the
+  counterspell, else for the creature. The rule-of-thumb player seldom does that. Two switches built to cast such cards
+  sooner were taken out again. So no figure from rule-of-thumb players alone counts as a gain for a play that gives up
+  a card the bot was keeping.
+- **Targets are listed well; attacks aren't settled.** In the same games the legal targets the bot never weighed were
+  almost never better than those it did. The same look at attacks missed 74 of its 143 combats, those where it had
+  nothing to cast and could only pass, so it says nothing about them. In one of them the bot weighed attacking with
+  all seven creatures or none, and leaving one at home won 47% against 28% for all seven (100 games each way).
+
 ## What's next
 
 1. **Finish three pending tests:**
