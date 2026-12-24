@@ -6,7 +6,7 @@ is then measured on them. A decision where the plans were not played on the same
 What the network makes of an option stays as it is; learned are only how far its answer is to be believed (one number) and a small correction read off the same 128 numbers,
 damped (ridge) as strongly as serves games it hasn't seen best. Both go into the network's last layer: OUT.pt is a policy like any other, and the engine needs nothing new.
 Told, on games not learned from (a tenth of the games at a time): follows, gains, off for the policy as it is, only scaled, and corrected; few=100,300: the same from so many decisions.
-look=1: the deals kept back (decisions.held) teach nothing here, and at the end the corrected policy is told beside the one it came from on them alone: points of the better player's word told, drawn by deal."""
+look=1: the deals kept back (decisions.held) teach nothing here, and at the end the corrected policy is told beside the one it came from on them alone (look=only: OUT.pt is there already, however it was taught): points of the better player's word told, drawn by deal."""
 import gzip
 import json
 import os
@@ -65,7 +65,7 @@ def main():
     net = policy.restore(sys.argv[1]).eval()
     seen = []
     net.finish.register_forward_hook(lambda _, __, out: seen.append(out.detach().numpy().astype(float)))
-    parts, games, lines, look, apart = [], [], [], float(opts.get("look", 0)) > 0, []
+    parts, games, lines, look, apart = [], [], [], opts.get("look", "0") != "0", []
     for path in paths:
         with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
             for line in f:
@@ -76,6 +76,8 @@ def main():
                 if judges and not judged(x, judges):
                     continue
                 lines.append(x)
+    if opts.get("look") == "only":
+        return told_apart(sys.argv[1], sys.argv[2], apart)
     if judges:
         tables = [np.array([o["words"] for o in x["options"]]) for x in lines]
         over = [t - t.mean(0) - t.mean(1)[:, None] + t.mean() for t in tables]

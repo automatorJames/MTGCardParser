@@ -29,7 +29,7 @@ WIDTHS = {"cards": 16, "stack": 3, "stacklinks": 2, "options": 7, "links": 4}
 # Per decision: head = deal (two games, the players swapped: they stay together), number, player, turn, step, own turn (2 unknown), chosen (by the search: -1 where it was varied on purpose), prior (-1 unknown); per option: value = the share won where
 # it was played to the end (a study; else unknown), playouts or rollouts, what the hand-made evaluation
 # made of it after the next turn, what the learned one did, both one turn later, and both right after the
-# option is carried out.
+# option is carried out (of strong playouts: the same words after strong turns).
 small = lambda v, most=8: min(max(int(v), -1), most - 2) + 1
 
 
@@ -59,8 +59,13 @@ def read(x, name):
     for n, (card, mine, what, targets) in enumerate(items[-STACK:]):
         stack.append([name(card), int(mine), int(what == "spell")])
         stacklinks += [[n, t] for t in targets]
-    options, links, value, study = [], [], [], x.get("source_kind") in ("study", "short")
+    options, links, value, study = [], [], [], x.get("source_kind") in ("study", "short", "strong", "strongend")
     for n, o in enumerate(x.get("options") or []):
+        if o.get("playouts"):
+            # (Strong playouts are kept one by one: here their means, the hand-made judge's and p96's, after one turn and after two; the end where it came sooner.)
+            word = lambda k: [e["won"] if e.get(k) is None else e[k] for e in o["playouts"] if e.get(k) is not None or e.get("won") is not None]
+            ends = [e["won"] for e in o["playouts"] if e.get("won") is not None] if x["source_kind"] == "strongend" else []
+            o = o | {key: float(np.mean(v)) if v else None for key, v in (("leaf", word("hand1")), ("value", word("p961")), ("leaf2", word("hand")), ("value2", word("p96")), ("mean", ends))}
         attack, block = o.get("attack"), o.get("block")
         options.append([KIND.get(o["kind"], 5), name(o["card"]) if o["card"] else 0, source_of(o, x["cards"]), small(-1 if o.get("ability") is None else o["ability"]), small(-1 if o.get("mode") is None else o["mode"]), int(attack is not None), int(block is not None)])
         links += [[n, 0, t, -9] for t in o.get("targets") or []] + [[n, 1, t, -9] for t in attack or []] + [[n, 2, a, b] for a, b in block or []]

@@ -133,7 +133,7 @@ Written on 24 December 2026 at 13:49, before the first game of it was recorded.
 
 **What is recorded.** Decisions of the live bot's games, at most one for a player and turn, up to about eight a game, each with its `weight`; every plan played on by search bots (8 rollouts) for two turns on 2 deals; the words of three judges, each kept apart (hand-made, c80, p96), at the turn's end and after one and two turns. Beside it two hours of the same played to the end.
 
-**Seeds.** Two turns from 140,000,000, to the end from 150,000,000 (a run begun anew: the next million). Used before: p1 40,000,000, p2 50,000,000, s1 60,000,000, s2 70,000,000, s3 120,000,000, trials 130,000,000 to 131,000,000, the strong study 986,000,000, the match 994,000,000.
+**Seeds.** Two turns from 140,000,000, to the end from 150,000,000 (a run begun anew: the next million). Used before: p1 40,000,000, p2 50,000,000, s1 60,000,000, s2 70,000,000, s3 120,000,000, trials 130,000,000 to 131,200,000, the strong study 986,000,000, the match 994,000,000.
 
 **Kept back:** a fifth of the deals, by one rule for every run: game `SEED-N` is kept back if (SEED + N div 2) mod 5 = 3 (`decisions.held`). They are for the look and nothing else: how strongly a correction is damped, when a training stops, which layers and which seed are chosen on the other four fifths.
 
@@ -142,7 +142,7 @@ Written on 24 December 2026 at 13:49, before the first game of it was recorded.
 - **Stop** if the whole interval lies below 0.2.
 - **Otherwise** record one hour more and look once more, with everything kept back until then; stop unless it then says go on. There is no third look.
 - **If it stops:** strong play to the end for its two hours, then a match with the corrected policy if its gain is above 0, else the comparison of the search bot's mends.
-- Whether the look judges a correction of the last layer or the whole network taught anew is decided before the recording starts, by a test on an invented teacher.
+- The look judges the whole network, taught on from `e-words` (rate 1e-4, judge=0,0,1,0). Decided before the recording started, by a test on an invented teacher: of what a network could learn of it, the whole network got about 80% and 63% (two teachers), a correction of the last layer 49% and 43%.
 - "Go on" says that the correction can be learned, not that it plays better: the label and the measure come from the same judge. Nothing goes live before the strong ends or a match have said so.
 
 ## Notes of 23 December 2026: outside data and other projects
