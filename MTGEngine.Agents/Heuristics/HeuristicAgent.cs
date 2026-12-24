@@ -1496,6 +1496,6 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     ImmutableList<(ObjectId, ObjectId)> Block(GameState state, ChooseBlockers blockers)
     {
         var used = new HashSet<ObjectId>();
-        return CombatPlans.Sensible(state, blockers.Player, pairs, trades: trades).Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Item1)).ToImmutableList();
+        return CombatPlans.Sensible(state, blockers.Player, pairs, both: trades, trades: trades).Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Item1)).ToImmutableList();
     }
 }
