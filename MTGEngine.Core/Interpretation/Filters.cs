@@ -864,6 +864,9 @@ public static class Filters
             // "All curses attached to you": attached to that player.
             case Related { Relation: Relation.AttachedTo, To: PlayerSelector cursed }:
                 return obj.AttachedToPlayer is { } enchanted && (ctx is not null ? Resolver.Players(cursed, ctx) : Resolver.Players(state, cursed, you, source)).Contains(enchanted);
+            // "Auras attached to permanents you control have umbra armor" (Umbra Mystic): a standing rule, with nothing resolving.
+            case Related { Relation: Relation.AttachedTo, To: ObjectSelector { Quantifier: not Quantifier.Attached, Binding: null, Filter: { } holding } } when ctx is null && state is not null:
+                return obj.AttachedTo is { } itsHost && state.Object(itsHost) is { Zone: Zone.Battlefield } hostNow && Matches(state, holding, hostNow, you, source);
             case Related { Relation: Relation.AttachedTo } related:
                 return obj.AttachedTo is { } host && (ctx is null ? host == source : Resolver.Objects(related.To, ctx).Contains(host));
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
