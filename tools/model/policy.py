@@ -1,12 +1,12 @@
 """policy.py OUT.pt [from=MODEL.pt] [quick=POSITIONS_FOLDER] [games=FOLDER[,more]] [leaves=FOLDER[,more]] [steps=N or epochs=3] [rate=1e-3]
-          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [seed=1] [share=1] [tests=1]
+          [width=128] [layers=3] [across=1] [joint=0] [words=0] [blunt=0] [deaf=0] [facts=FACTS.json] [drop=0.1] [batch=1024] [gbatch=] [seed=1] [share=1] [blur=0] [tests=1]
 The learned player (policynet.py), from any of three kinds of games at once, a batch of each in every step:
   quick   positions of many quick games (decisions.py … positions=): who wins
   games   recorded decisions (decisions.py): which option is better, and a little of who wins. A searched game's means are what the hand-made evaluation
           thinks after the next turn (exact, but it is off itself); a study's are games played to the end (true, but one playout is mostly luck).
           The first teach a guess, the second what to add to it.
   leaves  positions a rollout ends in (leaves.py cache): who wins, by the differences between the plans of a decision on the same deal
-The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). keep=last keeps the last weights, not the best (to see how far it can fit). An epoch is one pass over
+Several games folders are one: gbatch= decisions a step of them all together (batch= when not given), each its share. The weights of the losses: quick=1 is qw, games pw (options, as judged), pe (options, as played to the end: mostly luck, so little) and vw (who wins), leaves nw (differences) and ew (who wins). keep=last keeps the last weights, not the best (to see how far it can fit). An epoch is one pass over
 the largest of games and leaves (or of quick alone). A part of each kind's games stops the training, another is the test (share= learns from so
 large a part of the games only, the test staying the same).
 judge= weighs what a recording holds of each option: the hand-made and the learned judge after the next turn, and both one turn later (in thirds: all but the first). All numbers with 95% intervals over deals."""
@@ -106,6 +106,15 @@ class Games(Quick):
             if not mixed.isnan().all():
                 self.luck = MIXED
             data.rows["value"] = torch.stack([v[:, 0], v[:, 1], torch.where(mixed.isnan(), v[:, 2], mixed)], 1)
+        blur = float(opts.get("blur", 0))
+        if blur > 0:
+            # (As if each option had been judged on fewer deals: more luck in the labels it learns from, the same each time; those it is tested by stay as they are.)
+            learns = torch.zeros(len(data), dtype=torch.bool)
+            learns[self.learn] = True
+            count = data.at["options"][:, 1].cpu()
+            of = torch.repeat_interleave(torch.arange(len(data)), count)
+            assert (data.at["options"][:, 0].cpu() == torch.cumsum(count, 0) - count).all()
+            data.rows["value"][:, 2] += (blur * torch.randn(len(of), generator=torch.Generator().manual_seed(int(opts.get("seed", 1)))) * learns[of]).to(data.rows["value"])
         self.weights = [float(opts.get("vw", 0.2)), float(opts.get("pw", 1)), float(opts.get("pw", 1)), float(opts.get("pe", 0.1))]
 
     def losses(self, net, rows):
@@ -201,6 +210,10 @@ def fit(net, sources, steps, rate, opts, out):
                     means = [sum(n * v[k] for n, v in held) / sum(n for n, _ in held) for k in range(len(s.weights))]
                     score += sum(w * m for w, m in zip(s.weights, means))
                     told.append(s.what + " " + " ".join(f"{m:.4f}" for m in means))
+                    if s.what == "games":  # (the same few of those it learns from, to see how far it only remembers)
+                        some = s.learn[:: max(1, len(s.learn) // 6000)]
+                        seen = [(len(q), [float(v) for v in s.losses(net, q)]) for q in some.split(2048)]
+                        told[-1] += " (learned " + " ".join(f"{sum(n * v[k] for n, v in seen) / len(some):.4f}" for k in range(1, 3)) + ")"
             print(f"  step {step:>6}: {score:.4f} = {'; '.join(told)}   {time.time() - began:.0f} s", flush=True)
             if score < best or opts.get("keep") == "last":
                 best, kept = score, {k: t.detach().clone() for k, t in net.state_dict().items()}
@@ -212,6 +225,10 @@ def fit(net, sources, steps, rate, opts, out):
             loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step(), plan.step()
+    if float(opts.get("tests", 1)):
+        net.eval()
+        print("as it stood at the last step:")
+        tell(net, sources)
     net.load_state_dict(kept)
     net.eval()
 
@@ -303,6 +320,16 @@ def restore(path):
     return net
 
 
+def tell(net, sources):
+    for s in sources:
+        if s.what != "leaves":  # (leaves.py test)
+            report(net, s)
+        if s.what == "games":
+            # (The same on what it learned from: alike and poor means the network is too small or doesn't see enough, better there means too few games.)
+            print("on decisions it learned from:")
+            report(net, s, s.learn[torch.randperm(len(s.learn), generator=torch.Generator().manual_seed(0))[:20000]])
+
+
 def main():
     out, opts = sys.argv[1], dict(a.split("=", 1) for a in sys.argv[2:])
     num = lambda k, d: type(d)(opts.get(k, d))
@@ -346,6 +373,11 @@ def main():
     net.to(dev)
     place = opts.get("rows", dev)
     sources = [Quick(Data(f, dev, names, place), opts) for f in folders["quick"]] + [Games(Data(f, dev, names, place), opts) for f in folders["games"]] + [Leaf(f, names, opts) for f in folders["leaves"]]
+    # Several recordings are learned from as one: each has the part of the batch and of the weights that its size is of them all.
+    recorded = [s for s in sources if s.what == "games"]
+    for s in recorded if len(recorded) > 1 else []:
+        part = len(s.learn) / sum(len(r.learn) for r in recorded)
+        s.batch, s.weights = max(8, round(num("gbatch", s.batch) * part)), [w * part for w in s.weights]
     asked = [s for s in sources if s.what != "quick"] or sources
     steps = num("steps", 0) or int(num("epochs", 3.0) * max(len(s) for s in asked))
     print(f"{sum(p.numel() for p in net.parameters()):,} weights, {len(names) - 1} cards known; {steps:,} steps; to learn from: {', '.join(f'{len(s.learn):,} {s.what}' for s in sources)}", flush=True)
@@ -354,13 +386,8 @@ def main():
     if os.path.exists(out + ".state"):
         os.remove(out + ".state")
     if num("tests", 1):
-        for s in sources:
-            if s.what != "leaves":  # (leaves.py test)
-                report(net, s)
-            if s.what == "games":
-                # (The same on what it learned from: alike and poor means the network is too small or doesn't see enough, better there means too few games.)
-                print("on decisions it learned from:")
-                report(net, s, s.learn[torch.randperm(len(s.learn))[:20000]])
+        print("as it stood at its best:")
+        tell(net, sources)
 
 
 if __name__ == "__main__":

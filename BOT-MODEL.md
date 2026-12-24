@@ -140,6 +140,29 @@ The loop: the search bot plays recorded games; a model learns from them which pl
 - **First games of the policy alone** (behind the live bot's filters, 6 ms a decision): 58 to 22 against the simple bot; the search with 8 rollouts 33 to 7.
 - **Faults no training can mend** come from the user's games against the bot, and are worth as much: a play never on the list (a free block beside a bigger attacker), one play listed twice, a tie that spends removal, rollouts whose opponent never blocks with two. Each has a switch in `SearchOptions`, so a match can judge it.
 - **Hidden information.** Three leaks were found by recording: the lands in the opponent's hand among the evaluation's features, a face-down land counted as a land, and the real card under an opponent's face-down permanent in the rollouts (`HiddenInformation.Redeal`; the live bot had it too). All mended. Tests change the opponent's hidden cards and ask the same decisions again: nothing may differ.
+- **Later the same day, on a yardstick grown to 1,177 decisions:** nearly doubling the short recordings (178,000 to 331,000) brings only 0.02 to 0.04 in following the end, training two and a half times as long nothing, twice the width nothing by half its steps. What each plan leaves behind as an input does help (0.51 to 0.60, on ordinary decisions too); the policy is then level with the search with 24 rollouts, and the two added up follow at 0.68. All of that is measured by simple play to the end.
+- **Simple players overrate casting now.** Three findings of the day went when search bots played the positions on: Twist Reality on turn 15 (65 wins to 27 by simple play, 26 to 27 by strong), and most of what holding cards back seemed to cost. No figure from simple players alone counts as a gain for a play that keeps or gives up a held card.
+
+## The night of 24 December: strong play as the teacher, and the rule for the look
+
+Written on 24 December 2026 at 13:49, before the first game of it was recorded.
+
+**Why.** On 414 decisions played on by search bots on both sides, a point of difference between two plans by the simple bot's playing on is worth 0.39 of a point by strong play (95% 0.19 to 0.66): strong play judges otherwise, and the policies so far (`e-words` and before) learned from the simple bot. The hand-made evaluation's word after two strong turns tells about as much of the strong end as the learned judges' (they can't be told apart there), and it never learned from simple play, so it is the label.
+
+**What is recorded.** Decisions of the live bot's games, at most one for a player and turn, up to about eight a game, each with its `weight`; every plan played on by search bots (8 rollouts) for two turns on 2 deals; the words of three judges, each kept apart (hand-made, c80, p96), at the turn's end and after one and two turns. Beside it two hours of the same played to the end.
+
+**Seeds.** Two turns from 140,000,000, to the end from 150,000,000 (a run begun anew: the next million). Used before: p1 40,000,000, p2 50,000,000, s1 60,000,000, s2 70,000,000, s3 120,000,000, trials 130,000,000 to 131,200,000, the strong study 986,000,000, the match 994,000,000.
+
+**Kept back:** a fifth of the deals, by one rule for every run: game `SEED-N` is kept back if (SEED + N div 2) mod 5 = 3 (`decisions.held`). They are for the look and nothing else: how strongly a correction is damped, when a training stops, which layers and which seed are chosen on the other four fifths.
+
+**The look, after two hours** (about 2,000 decisions kept back). Measured: the points of the hand-made word after two strong turns told by the corrected policy, less those told by `e-words`, on the deals kept back, 95% interval drawn by deal (`correct.py … look=1`).
+- **Go on recording** if the gain is at least 0.2 points and its interval lies above 0.
+- **Stop** if the whole interval lies below 0.2.
+- **Otherwise** record one hour more and look once more, with everything kept back until then; stop unless it then says go on. There is no third look.
+- **If it stops:** strong play to the end for its two hours, then a match with the corrected policy if its gain is above 0, else the comparison of the search bot's mends.
+- Two policies are made from the four fifths: the whole network taught on from `e-words` (rate 1e-4, judge=0,0,1,0), and a correction of its last layer. The one that tells more on the two tenths of those four fifths neither learns from (`correct.py … choose=only`) is the one looked at; the other isn't looked at. Decided before the recording started, by a test on two invented teachers: with a whole night's decisions the whole network gets more (80% and 63% of what a network could learn, the last layer 49% and 43%), with only the look's 8,300 it got more of the one (64% against 46%) and less of the other (19% against 39%).
+- **The match's weight** (`policyweight`) is chosen before the match by the guard alone, on the strong study's 525 decisions: the largest of 16, 24 and 32 at which the policy carries the choice to a plan that all rollouts put 5 points lower no more often than `e-words` did at 24 (0.36% of decisions, 3 of them). Not by what it gains, and nothing the match shows changes it afterwards.
+- "Go on" says that the correction can be learned, not that it plays better: the label and the measure come from the same judge. Nothing goes live before the strong ends or a match have said so.
 
 ## Notes of 23 December 2026: outside data and other projects
 
