@@ -2342,8 +2342,16 @@ public static class Interpreter
                 return ctx;
             }
             // "Target creature phases out", "… phases out until this enchantment leaves the battlefield".
+            case PhasesInTapped tapped:
+                foreach (var id in (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).Where(x => state.Object(x) is { PhasedOut: true }))
+                    game.Emit(new ChoiceRecorded(id, Game.PhasesInTapped, "true"));
+                return ctx;
+
             case Phasing phasing when phasing.Duration is null or UntilThisLeaves:
             {
+                // Gone already, its time is over before it begins (611.2b): nothing phases out (Oubliette).
+                if (phasing is { Direction: "Out", Duration: UntilThisLeaves } && (ctx.Source is not { } keeper || state.Object(keeper) is not { Zone: Zone.Battlefield }))
+                    return ctx with { Affected = [] };
                 var objects = phasing.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(phasing.Objects, ctx);
                 foreach (var id in objects)
                     if (phasing.Direction == "In")

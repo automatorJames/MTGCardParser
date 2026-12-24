@@ -90,6 +90,9 @@ public sealed record CantBeActivated(Selector Abilities, bool ExceptMana = false
 /// <summary>Objects phasing out or in.</summary>
 public sealed record Phasing(Selector Objects, string Direction, Duration Duration = null) : Effect;
 
+/// <summary>"Tap that creature as it phases in this way" (Oubliette): what has phased out comes back tapped.</summary>
+public sealed record PhasesInTapped(Selector Objects) : Effect;
+
 /// <summary>
 /// Objects that can't phase in, or can't phase out, for a while: "until your next upkeep, target permanent can't phase
 /// out", "it can't phase in for as long as you control this saga". <paramref name="Direction"/> is "In" or "Out".
