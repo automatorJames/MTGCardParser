@@ -1105,7 +1105,14 @@ public static class Reducer
                 return state with { ControlEffects = state.ControlEffectList.RemoveAll(x => x.Id == ended.Id) };
 
             case ControlChanged control:
-                return state.Object(control.Object) is { } controlled ? state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true }) : state;
+            {
+                if (state.Object(control.Object) is not { } controlled)
+                    return state;
+                // "For as long as you control this creature" ends as control of it is lost, and doesn't begin again once it's regained.
+                bool Ended(TemporaryEffect x) => x.While is Controls { Objects: Self, Negated: false } && x.WhileSource == control.Object && x.WhileController != control.Controller;
+                var underTheirs = state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true });
+                return state.Temporary.Any(Ended) ? underTheirs with { Temporary = underTheirs.Temporary.RemoveAll(Ended) } : underTheirs;
+            }
 
             // An aura or equipment attached to an object gets a new timestamp (613.7e).
             case Attached attached:

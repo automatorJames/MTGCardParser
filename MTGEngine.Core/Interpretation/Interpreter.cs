@@ -5559,7 +5559,7 @@ public static class Interpreter
                         Did { Effect: Remains } => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: source?.ZoneChangeCount ?? -1),
                         // "Each of those creatures doesn't untap … for as long as it has a paralyzation counter on it" (Dread Wight).
                         HasCountersCondition { Tense: "Has", Holder: Self or Reference } counters => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: counters with { Holder = new Self() }, WhileSource: id, WhileController: ctx.Controller),
-                        Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller),
+                        Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller, WhileSourceZoneChanges: control.Objects is Self ? source?.ZoneChangeCount ?? -1 : -1),
                         _ => null,
                     };
                     // "Its controller's next untap step": in that player's next turn, which for the player whose turn it is comes after the others'.
@@ -6782,6 +6782,9 @@ public static class Interpreter
             // that object once the binding that named it is gone.
             While lasting when AboutTarget(lasting.Condition, temporary.Target, ctx) is { } onTarget =>
                 temporary with { UntilEndOfTurn = null, While = onTarget, WhileSource = temporary.Target, WhileController = ctx.Controller },
+            // (Of this one, not of a new object the same card becomes.)
+            While { Condition: Controls { Objects: Self, Negated: false } } ofThis when ctx.Source is { } own && ctx.State.Object(own) is { } mine =>
+                temporary with { UntilEndOfTurn = null, While = ofThis.Condition, WhileSource = own, WhileController = ctx.Controller, WhileSourceZoneChanges = mine.ZoneChangeCount },
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
