@@ -15,6 +15,6 @@ public class AurochsEffect : Glyph, ICardSpecific
         PerEach: new Ir.CountOf(
             new Ir.ObjectSelector(
                 Ir.Quantifier.All,
-                new([CardType.Creature], [CombatState.Attacking, Ir.Distinction.NamedThis]),
+                new([CreatureType.Aurochs], [CombatState.Attacking]),
                 Other: true)));
 }
