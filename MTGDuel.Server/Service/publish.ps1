@@ -79,6 +79,19 @@ if ($service -and $service.Status -eq 'Running') {
         try { $live = @((Invoke-RestMethod "http://localhost:$port/api/matches" -TimeoutSec 5) | Where-Object { $_.here -and $_.phase -in 'playing', 'sideboarding' }).Count } catch { }
     }
 }
+# While the account the service signs in with is locked out (Windows does that for ten minutes after ten wrong passwords), the
+# service couldn't start again: the page was down until the lock ended. So what runs is left running until then.
+function Test-Lockout {
+    $account = (Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction SilentlyContinue).StartName
+    if ($account -notmatch '^(\.|[^\\@]+)\\(.+)$' -or $Matches[1] -notin '.', $env:COMPUTERNAME) { return $false }
+    try { return [bool]([ADSI]"WinNT://$env:COMPUTERNAME/$($Matches[2]),user").InvokeGet('IsAccountLocked') } catch { return $false }
+}
+if ($service -and $service.Status -ne 'Stopped' -and (Test-Lockout)) {
+    Write-Host "The Windows account $serviceName signs in with is locked out: waiting for that to end before stopping anything (12 minutes at most)..."
+    $locked = [Diagnostics.Stopwatch]::StartNew()
+    while ((Test-Lockout) -and $locked.Elapsed.TotalMinutes -lt 12) { Start-Sleep -Seconds 10 }
+    if (Test-Lockout) { throw "The account is still locked out. $serviceName runs on, on the old build; run the publish again later." }
+}
 if ($service -and $service.Status -ne 'Stopped') {
     Write-Host "Stopping $serviceName..."
     try {
