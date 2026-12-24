@@ -495,6 +495,37 @@ public sealed class BotJudgementTests3
             }).FirstOrDefault(x => x is not null) ?? "nothing";
         }).Distinct().OrderBy(x => x).ToList();
 
+    // The user's report: Veteran Survivor wore Baseball Bat, which taps a creature as it attacks, and stayed home from the one 2/2 that could block it.
+    [Fact]
+    public void A_blocker_the_attack_itself_taps_keeps_no_attacker_home()
+    {
+        Game Fight(IDecisionMaker first, bool worn, params string[] blockers)
+        {
+            var game = Board(first, new PassiveAgent(), "Plains", 5, [("Veteran Survivor", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            if (worn)
+                On(game, "Baseball Bat", "Veteran Survivor");
+            return game;
+        }
+        bool Offered(bool worn, params string[] blockers) => Fight(null, worn, blockers) is var game && CombatPlans.OfferedForLess(game.State, P0, The(game, "Veteran"));
+        bool Sent(bool worn, params string[] blockers) => Fight(null, worn, blockers) is var game && CombatPlans.SensibleAttack(game.State, P0, [The(game, "Veteran")]).Count > 0;
+        Assert.True(Offered(false, "Raging Goblin"));
+        Assert.False(Offered(true, "Grizzly Bears"));
+        Assert.True(Offered(true, "Grizzly Bears", "Grizzly Bears"));
+        Assert.True(Sent(true, "Hill Giant"));
+        Assert.False(Sent(false, "Hill Giant"));
+        // It taps the worst of them, and the other still blocks.
+        Assert.True(Sent(true, "Hill Giant", "Raging Goblin"));
+        Assert.False(Sent(true, "Hill Giant", "Grizzly Bears"));
+
+        Assert.Equal(12, Count(12, seed =>
+        {
+            var game = Fight(Bot(seed), true, "Grizzly Bears");
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0) && game.State.Player(P1).Life < 20;
+        }));
+    }
+
     static void On(Game game, string aura, string creature) => game.Emit(new Attached(The(game, aura), The(game, creature)));
 
     // Final Vengeance ("sacrifice a creature or enchantment") at Overlord of the Mistmoors, under Unable to Scream, took the Unable to Scream
