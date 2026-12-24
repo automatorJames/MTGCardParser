@@ -7032,10 +7032,20 @@ public static class Interpreter
     /// </summary>
     static bool RegenerationBarredAfter(Game game, Destroy destroy)
     {
-        if (destroy.Objects is not ObjectSelector { Binding: { } binding } || game.State.Stack.LastOrDefault(x => x.Id == game.ResolvingItem) is not { } item)
+        if (game.State.Stack.LastOrDefault(x => x.Id == game.ResolvingItem) is not { } item)
             return false;
-        return (item.Effects ?? []).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CantBeRegenerated>()
-            .Any(x => x is { Duration: null or ThisTurn, Objects: Reference { Binding: var named } } && named == binding);
+        var said = (item.Effects ?? []).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Where(x => x is Destroy or CantBeRegenerated).ToList();
+        if (destroy.Objects is ObjectSelector { Binding: { } binding }
+            && said.OfType<CantBeRegenerated>().Any(x => x is { Duration: null or ThisTurn, Objects: Reference { Binding: var named } } && named == binding))
+            return true;
+        // "They can't be regenerated", "a creature destroyed this way can't be regenerated", "it can't be regenerated" of what this
+        // very ability is about: with no time given, the sentence is of the destruction it follows, however it names what that took
+        // (Damn, Do or Die, Phage the Untouchable, Mageta the Lion).
+        var at = said.FindIndex(x => ReferenceEquals(x, destroy));
+        if (at < 0 && said.OfType<Destroy>().Count() == 1)
+            at = said.FindIndex(x => x is Destroy);
+        return at >= 0 && said.ElementAtOrDefault(at + 1) is CantBeRegenerated { Duration: null } barred
+            && barred.Objects is not ObjectSelector { Filter.Qualifiers: [{ Quality: "DealtDamageThisWay" }, ..] };
     }
 
     static Ability ResolvingAbility(Game game) =>
