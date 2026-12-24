@@ -894,8 +894,10 @@ public static class Resolver
                 return ctx is null ? [] : Chosen(player, player.Binding, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
             case PlayerKind.ControllerOf or PlayerKind.OwnerOf:
             {
+                // "Creatures enchanted creature's controller doesn't control", in a standing rule of the Aura's.
                 if (ctx is null)
-                    return [];
+                    return player.Of is ObjectSelector { Quantifier: Quantifier.Attached } && source is { } worn && state.Object(worn)?.AttachedTo is { } host && state.Object(host) is { } hosting
+                        ? [player.Kind == PlayerKind.OwnerOf ? hosting.Owner : hosting.Controller] : [];
                 // "The controller of the last red instant or sorcery spell that dealt damage to you this turn": the turn's damage to
                 // you, latest first, by a source that was such a spell as it last was on the stack.
                 if (player.Of is ObjectSelector { Filter: { Qualifiers: { } marks } lastFilter } && marks.Any(x => x.Quality == LastToDamageYou))
