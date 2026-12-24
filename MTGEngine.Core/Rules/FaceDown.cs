@@ -11,6 +11,9 @@ public sealed partial class Game
     static readonly ImmutableHashSet<string> _faceDownKeywords = ["Morph", "Megamorph", "Disguise"];
 
     /// <summary>The cost to turn a card face up, if it has morph, megamorph or disguise.</summary>
+    /// <summary>Whether the card can be cast face down (it has morph, megamorph or disguise).</summary>
+    public static bool CanBeFaceDown(CardDefinition card) => FaceUpKeyword(card) is not null;
+
     static KeywordInstance FaceUpKeyword(CardDefinition card) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => _faceDownKeywords.Contains(CardDefinition.Normalize(x.Keyword)) && x.Cost is not null);
 
