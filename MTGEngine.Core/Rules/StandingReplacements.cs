@@ -426,7 +426,7 @@ public sealed partial class Game
     }
 
     /// <summary>Counter kinds the engine keeps as marks of its own; no card puts them, so nothing replaces them.</summary>
-    public static bool IsMarkerCounter(string kind) => kind is "class-level" or "monstrous" or "renowned" or "regeneration-shield" or "deathtouch-damage" or "echo-paid";
+    public static bool IsMarkerCounter(string kind) => kind is "class-level" or "monstrous" or "renowned" or "regeneration-shield" or "deathtouch-damage" or "echo-paid" or DamageRemovalShield;
 
     /// <summary>
     /// Counters about to be put on a permanent or given to a player, after the standing replacements: the event with

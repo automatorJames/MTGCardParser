@@ -79,6 +79,9 @@ public sealed record GameObject(
 
     public int CountersOf(string kind) => CounterMap.GetValueOrDefault(kind);
 
+    /// <summary>How many counters it has of any kind: what the game marks beside them (a class's level, echo paid, monstrous) is none.</summary>
+    public int CountersInAll => CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).Sum(x => x.Value);
+
     public bool IsToken => Card.IsToken;
 
     /// <summary>
