@@ -803,6 +803,9 @@ public static class Filters
                     _ when ctx is not null => Resolver.Objects(compared.Other, ctx).Select(state.Object).FirstOrDefault(x => x is not null),
                     _ => null,
                 };
+                // "With toughness less than the exploited creature's toughness" (Profaner of the Dead): one that has left, as it last was.
+                if (other is { Zone: not (Zone.Battlefield or Zone.Stack) } && compared.Other is Reference { Text: "the exploited creature" } && state.LastKnownOf(other.Id) is { } asItWas)
+                    other = asItWas;
                 if (other is null || _comparing > 2)
                     return false;
                 _comparing++;

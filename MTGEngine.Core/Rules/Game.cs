@@ -5110,6 +5110,9 @@ public sealed partial class Game
 
                 // The modes are chosen as it goes on the stack, then the chosen modes' targets.
                 var (effect, bindings) = ResolveModes(trigger.Ability.Effect, controller, source: trigger.Source.Id, subject: trigger.Subject);
+                // "When this creature exploits a creature, … the exploited creature's toughness", under whatever name the text has for it.
+                if (trigger.Bound is { } eaten && trigger.Ability.Trigger is ObjectEvent { Events: ["ExploitsACreature"] })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(Resolver.Exploited, [TargetRef.Of(eaten)]);
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
                 // "Whenever an aura you control becomes attached to a nonland permanent …, … that aura … that permanent": the aura is what
                 // the subject's binding names, what it's attached to the other's.

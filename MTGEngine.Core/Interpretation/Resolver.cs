@@ -144,6 +144,9 @@ public sealed record EffectContext(
 /// <summary>Selectors as objects and players in the game now.</summary>
 public static class Resolver
 {
+    /// <summary>The binding of the creature an exploit trigger saw sacrificed ("the exploited creature").</summary>
+    public const string Exploited = "#exploited";
+
     /// <summary>What was chosen for a target selector: its own slot's choice, or the choice for the slot bound to the same name (the same target named again).</summary>
     public static ImmutableList<TargetRef> Chosen(IrNode selector, string binding, EffectContext ctx) =>
         ctx.TargetsBySelector.TryGetValue(selector, out var chosen) ? chosen
@@ -1048,6 +1051,9 @@ public static class Resolver
         if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent"
             && !(reference.Text is "them" && ctx.Chosen is { Count: > 0 } && ctx.Last?.Where(x => x.IsObject).Any() == true))
             return [TargetRef.Of(acting)];
+        // "The exploited creature's toughness": what the trigger saw sacrificed.
+        if (reference.Text is "the exploited creature" && ctx.Binds.TryGetValue(Exploited, out var exploited))
+            return exploited;
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
         // "Create a 0/0 Fractal creature token, then put this creature's counters on that token": the tokens just made, not
