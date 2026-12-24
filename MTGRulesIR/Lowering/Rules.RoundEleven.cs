@@ -6,14 +6,14 @@ namespace MTGRulesIR.Lowering;
 /// becoming something, removing counters and sacrificing as one cost, a card being in a zone, sharing a trait,
 /// several kinds of spells cast, unattaching, repeated actions, counted cards, each card in a zone, several mana
 /// symbols spent, "it's a … in addition to its other types", several counter placements, totals of a
-/// characteristic, and players who would gain or lose life. "X can't be 0" and overload's "change target to each"
-/// lower to nothing: the engine doesn't need them.
+/// characteristic, and players who would gain or lose life. Overload's "change target to each" lowers to nothing: the
+/// engine doesn't need it; "x can't be 0" is read from the line's text (XNotZero).
 /// </summary>
 public sealed partial class Lowerer
 {
     void RegisterRoundEleven()
     {
-        // Text the engine doesn't need.
+        // Text the engine doesn't need, or that is read elsewhere (XNotZero).
         Rule<G.XCantBeZero>((g, ctx) => null);
         Rule<G.ChangeTargetToEach>((g, ctx) => null);
 
