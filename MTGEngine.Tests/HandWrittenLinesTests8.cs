@@ -18,7 +18,7 @@ public sealed partial class HandWrittenLinesTests8
     {
         readonly PassiveAgent _rest = new();
 
-        public string Wants = wants;
+        public string Wants = wants, At = at;
 
         public readonly List<string> Asked = [];
 
@@ -51,7 +51,7 @@ public sealed partial class HandWrittenLinesTests8
                 case ChooseAttackers attackers:
                     Asked.Add("attack: " + string.Join("|", (attackers.LegalAttacks ?? []).Select(x => NameOf(state, TargetRef.Of(x.Attacker)) + ">" + NameOf(state, x.Defender))));
                     if (home) return DecisionResponse.Pass;
-                    if (at is not null) return new DecisionResponse(Attacks: [.. (attackers.LegalAttacks ?? []).Where(x => NameOf(state, x.Defender) == at)]);
+                    if (At is not null) return new DecisionResponse(Attacks: [.. (attackers.LegalAttacks ?? []).Where(x => NameOf(state, x.Defender) == At)]);
                     return DecisionResponse.Of(attackers.Candidates);
                 case ChooseBlockers blockers:
                     Asked.Add("block: " + string.Join("|", blockers.LegalBlocks.Select(x => NameOf(state, TargetRef.Of(x.Blocker)) + ">" + NameOf(state, TargetRef.Of(x.Attacker)))));
@@ -352,7 +352,7 @@ public sealed partial class HandWrittenLinesTests8
         Settle(game);
     }
 
-    [Fact(Skip = "fault: unequal targets still destroyed")]
+    [Fact]
     public void Vats_with_toughnesses_no_longer_equal_does_nothing()
     {
         var game = Start(new Do("A|B"));
@@ -436,7 +436,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.NotEqual("", Offered(game, you, blocks: true));
     }
 
-    [Theory(Skip = "fault: cast anew by its owner")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Ertais_Meddling_puts_back_the_original_spell(bool x)
@@ -451,7 +451,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal((Zone.Graveyard, 17, 20), (In(game, spell), Life(game), Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: cast anew by its owner")]
+    [Fact]
     public void Ertais_Meddling_doesnt_cast_it_again()
     {
         var game = Start(new Do("Lightning Bolt", number: 1), new Do("P0"));
@@ -473,7 +473,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Single(game.Log.Skip(before).OfType<DamageDealt>());
     }
 
-    [Fact(Skip = "fault: one damage at a time")]
+    [Fact]
     public void Demonlord_Belzenlok_deals_its_damage_at_once()
     {
         var game = Start();
@@ -629,7 +629,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal("Graveyard," + (green ? "Battlefield" : "Graveyard") + ",Battlefield", Zones(game, mine, foe, small));
     }
 
-    [Fact(Skip = "fault: no mana cost is paid as nothing")]
+    [Fact]
     public void Tariff_takes_a_token_that_has_no_cost()
     {
         var game = Start();
@@ -659,7 +659,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal((2, 4, 1), (Counters(game, a), Counters(game, b), Counters(game, foe)));
     }
 
-    [Fact(Skip = "fault: players' other counters stay")]
+    [Fact]
     public void Final_Act_takes_every_kind_of_players_counters()
     {
         var game = Start(new Do(says: "counters"));
@@ -680,7 +680,7 @@ public sealed partial class HandWrittenLinesTests8
     }
 
     [Theory]
-    [InlineData(Zone.Hand, false, Skip = "fault: Haakon cast from the hand")]
+    [InlineData(Zone.Hand, false)]
     [InlineData(Zone.Graveyard, true)]
     public void Haakon_is_cast_from_the_graveyard_only(Zone zone, bool may)
     {
@@ -710,7 +710,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal(hand, Hand(game));
     }
 
-    [Fact(Skip = "fault: land types stay")]
+    [Fact]
     public void Ultimas_blight_takes_the_types_of_any_land()
     {
         var game = Start(new Do("Tropical Island"));
@@ -861,7 +861,7 @@ public sealed partial class HandWrittenLinesTests8
 
     [Theory]
     [InlineData("A|B", 2)]
-    [InlineData("nobody", 0, Skip = "fault: a binding with nothing chosen reads as the source")]
+    [InlineData("nobody", 0)]
     public void Coveted_Falcon_turned_up_gives_and_draws(string wants, int gives)
     {
         var game = Start(new Do(wants, few: true));
@@ -909,7 +909,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal(("2/4", "2/2"), (PT(game, bear), PT(game, late)));
     }
 
-    [Fact(Skip = "fault: a negative power makes it dearer")]
+    [Fact]
     public void Belt_of_Giant_Strength_is_cheaper_by_the_power_aimed_at()
     {
         var you = new Do("Big"); var game = Start(you);
@@ -1229,7 +1229,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.False(May(game, Card("Mine"), P1));
     }
 
-    [Fact(Skip = "fault: loses every ability")]
+    [Fact]
     public void Glittering_Lion_loses_only_its_guard()
     {
         var game = Start();
@@ -1425,7 +1425,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal(17, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: a card that moved is returned")]
+    [Fact]
     public void Rescue_from_the_Underworld_forgets_a_token_and_a_card_that_moved()
     {
         var game = Start(new Do("Dead"));
@@ -1435,6 +1435,27 @@ public sealed partial class HandWrittenLinesTests8
         game.MoveToZone(live, Zone.Hand); game.MoveToZone(live, Zone.Graveyard);
         Next(game, P1); Next(game, P0, Step.Upkeep);
         Assert.Equal("Battlefield,Graveyard", Zones(game, dead, live));
+    }
+
+    [Fact]
+    public void Rescue_from_the_Underworld_returns_both_that_stayed()
+    {
+        var game = Start(new Do("Dead"));
+        var dead = Put(game, Creature("Dead"), P0, Zone.Graveyard); var live = Put(game, Creature("Live"), P0);
+        Cast(game, "Rescue from the Underworld");
+        Next(game, P1); Next(game, P0, Step.Upkeep);
+        Assert.Equal("Battlefield,Battlefield", Zones(game, dead, live));
+    }
+
+    [Fact]
+    public void Rescue_from_the_Underworld_forgets_a_target_that_moved()
+    {
+        var game = Start(new Do("Dead"));
+        var dead = Put(game, Creature("Dead"), P0, Zone.Graveyard); var live = Put(game, Creature("Live"), P0);
+        Cast(game, "Rescue from the Underworld");
+        game.MoveToZone(dead, Zone.Exile); game.MoveToZone(dead, Zone.Graveyard);
+        Next(game, P1); Next(game, P0, Step.Upkeep);
+        Assert.Equal("Graveyard,Battlefield", Zones(game, dead, live));
     }
 
     [Fact]
@@ -1546,14 +1567,16 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal((Zone.Graveyard, Zone.Battlefield, 18), (In(game, foe), In(game, late), Life(game, P1)));
     }
 
-    [Fact(Skip = "fault: may attack a planeswalker")]
+    [Fact]
     public void Furygale_Flocking_sends_them_at_the_player()
     {
         var you = new Do(); var game = Start(you);
         Loyal(game, Put(game, "Jace Beleren", P1), 3);
         Cast(game, "Furygale Flocking");
-        Assert.Equal(2, Tokens(game).Count);
-        Assert.DoesNotContain("Jace", Offered(game, you));
+        you.At = "Jace Beleren";
+        Offered(game, you);
+        Assert.Equal((2, 2), (Tokens(game).Count, Tokens(game).Count(x => x.AttackTarget is null || x.AttackTarget == TargetRef.Of(P1))));
+        Assert.All(Tokens(game), x => Assert.True(x.Attacking));
     }
 
     [Fact]
@@ -1680,7 +1703,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal((Zone.Graveyard, put, 0), (In(game, fuel), On(game, "Two") + On(game, "Two B"), On(game, "Walker")));
     }
 
-    [Fact(Skip = "fault: the entering creature's own power counted")]
+    [Fact]
     public void Master_Biomancer_counts_tokens_and_its_power_then()
     {
         var game = Start();
@@ -2010,7 +2033,7 @@ public sealed partial class HandWrittenLinesTests8
         Assert.Equal(attacks && !walker ? (hand, 3) : (hand + 1, 0), (Hand(game), Tokens(game).Count));
     }
 
-    [Fact(Skip = "fault: which card is asked too early")]
+    [Fact]
     public void Chiss_Goria_gives_affinity_to_one()
     {
         var game = Start();
@@ -2049,5 +2072,69 @@ public sealed partial class HandWrittenLinesTests8
         Count(game, it, "charge", 1); Count(game, rock, "charge", 2); Count(game, rock, "oil", 2); Count(game, rock, "time", 1);
         game.Take(Abilities(game, it).First(x => x.Text.Contains("another target permanent you control onto", StringComparison.OrdinalIgnoreCase)), P0); Settle(game);
         Assert.Equal((1, 1, 1, 2, 1, 0), (Counters(game, it, "charge"), Counters(game, it, "oil"), Counters(game, it, "time"), Counters(game, rock, "charge"), Counters(game, rock, "oil"), Counters(game, rock, "time")));
+    }
+
+    [Fact]
+    public void Glittering_Lynx_likewise_loses_only_its_guard()
+    {
+        var game = Start();
+        var it = Put(game, "Glittering Lynx"); var foe = Put(game, Creature("Foe"), P1);
+        Use(game, it); Mana(game);
+        Assert.NotEmpty(Abilities(game, it));
+        Next(game, P1);
+        Hit(game, foe, it, 1);
+        Assert.Equal(0, Hurt(game, it));
+    }
+
+    [Fact]
+    public void Chainers_leave_waits_for_the_card()
+    {
+        var game = Start();
+        var it = Put(game, "Chainer, Nightmare Adept"); Put(game, "Forest", P0, Zone.Hand);
+        var (a, b) = (Put(game, Creature("A"), P0, Zone.Graveyard), Put(game, Creature("B"), P0, Zone.Graveyard));
+        Use(game, it); Mana(game);
+        Assert.Equal((true, true), (May(game, a), May(game, b)));
+        Play(game, a); Mana(game);
+        Assert.False(May(game, b));
+    }
+
+    [Fact]
+    public void Shifting_Loyalties_with_types_no_longer_shared_does_nothing()
+    {
+        var game = Start(new Do("Mine|Foe"));
+        var (mine, foe) = (Put(game, Thing("Mine", "{1}", "Artifact"), P0), Put(game, Thing("Foe", "{1}", "Artifact"), P1));
+        Cast(game, "Shifting Loyalties");
+        Assert.Equal((P1, P0), (game.State.Object(mine).Controller, game.State.Object(foe).Controller));
+    }
+
+    [Fact]
+    public void Ertais_Meddling_lets_a_creature_spell_come_late()
+    {
+        var game = Start(new Do("Beast", number: 1), new Do());
+        Next(game, P1);
+        var spell = Cast(game, Creature("Beast"), P1, settle: false);
+        Cast(game, "Ertai's Meddling", each: 1);
+        Next(game, P0); Next(game, P1, Step.Upkeep);
+        Assert.Equal((Zone.Battlefield, P1), (In(game, spell), game.State.Object(spell).Controller));
+    }
+
+    [Theory]
+    [InlineData("Solitude")]
+    [InlineData("Brightmare")]
+    [InlineData("Captain Marvel, Shooting Star")]
+    public void With_none_chosen_nobody_gains_the_life(string name)
+    {
+        var game = Start(new Do("nobody", few: true));
+        Put(game, Creature("Foe", 5, 5), P1);
+        Enter(game, name);
+        Assert.Equal((20, 20), (Life(game), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Havoc_Eater_with_none_goaded_stays_small()
+    {
+        var game = Start(new Do("nobody", few: true));
+        Put(game, Creature("Foe", 5, 5), P1);
+        Assert.Equal(0, Counters(game, Enter(game, "Havoc Eater")));
     }
 }
