@@ -1901,6 +1901,18 @@ public sealed partial class Game
             ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj))
             : AdditionalPayable(cost, player, obj.Id, 0);
 
+    /// <summary>
+    /// The parts of a keyword's cost other than mana ("escape—{3}{g}, exile four other cards"): the mana is judged with what the spell
+    /// costs less or more (KeywordCastPayable), which AdditionalPayable doesn't know of (Green Goblin's "cost {2} less").
+    /// </summary>
+    bool BesidesManaPayable(Cost cost, PlayerId player, ObjectId spell) =>
+        KeywordAbilities.CostOf(cost) switch
+        {
+            MTGRulesIR.Model.PayMana => true,
+            CompoundCost compound => compound.Parts.All(p => BesidesManaPayable(p, player, spell)),
+            _ => AdditionalPayable(cost, player, spell, 0),
+        };
+
     bool AdditionalPayable(Cost cost, PlayerId player, ObjectId spell, int x)
     {
         var ctx = new EffectContext(this, player, spell, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);
