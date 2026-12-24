@@ -660,12 +660,15 @@ public static class KeywordActions
                             game.MoveToZone(id, Zone.Library, position: int.MaxValue);
                     break;
                 }
-                // Empower N: N loyalty counters on a Jace planeswalker you control; the Jace token is created first if you control none.
+                // Empower N: N loyalty counters on a Jace token you control, of several the one you choose; it is created first if you control
+                // none. (A Jace card isn't one: Jace Beleren had got them.)
                 case "Empower":
                 {
                     var state = game.State;
-                    var jace = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && x.Card.IsPlaneswalker && Characteristics.Of(state, x).Subtypes.Contains("Jace"))?.Id
-                        ?? game.CreateToken(_jaceToken, ctx.Controller);
+                    var jaces = state.Battlefield.Where(x => x.IsToken && x.Controller == ctx.Controller && x.Card.IsPlaneswalker && Characteristics.Of(state, x).Subtypes.Contains("Jace")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var jace = jaces.Count == 0 ? game.CreateToken(_jaceToken, ctx.Controller)
+                        : jaces.Count == 1 ? jaces[0].Object.Value
+                        : (game.Decide(new ChooseTargets(ctx.Controller, "Empower: choose a Jace token", jaces, 1, 1)).Targets?.Where(jaces.Contains).Cast<TargetRef?>().FirstOrDefault() ?? jaces[0]).Object.Value;
                     if (amount > 0)
                         game.Emit(new CountersChanged(jace, "loyalty", amount));
                     ctx = ctx with { Last = [TargetRef.Of(jace)], Affected = [TargetRef.Of(jace)] };
