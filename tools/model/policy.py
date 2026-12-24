@@ -163,12 +163,34 @@ class Leaf:
         return [(gap**2).sum() / (size - 1).clamp(min=0).sum().clamp(min=1), F.binary_cross_entropy_with_logits(wins, won[there])]
 
 
-def fit(net, sources, steps, rate, opts):
+def fit(net, sources, steps, rate, opts, out):
+    """The learning's state goes to OUT.state every save= minutes (2), and when a file OUT.stop appears, which ends the run; the same command goes on from there, on any machine."""
     opt = torch.optim.AdamW(net.parameters(), lr=rate, weight_decay=float(opts.get("decay", 0.02)))
     plan = torch.optim.lr_scheduler.OneCycleLR(opt, rate, total_steps=steps + 1, pct_start=0.1)
     amp = lambda: torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda")
-    best, kept, began, every = 9e9, None, time.time(), max(1, steps // int(opts.get("looks", 6)))
-    for step in range(steps + 1):
+    best, kept, began, every, first = 9e9, None, time.time(), max(1, steps // int(opts.get("looks", 6))), 0
+    file, saved = out + ".state", time.time()
+    if os.path.exists(out + ".stop"):  # (one meant for a run that had ended by then)
+        os.remove(out + ".stop")
+    if os.path.exists(file):
+        x = torch.load(file, map_location=dev, weights_only=False)
+        if x["steps"] != steps:
+            raise SystemExit(f"{file} is of a run of {x['steps']} steps: delete it to begin anew")
+        net.load_state_dict(x["net"]), opt.load_state_dict(x["opt"]), plan.load_state_dict(x["plan"])
+        best, kept, first, began = x["best"], x["kept"], x["step"], began - x["seconds"]
+        # (The order of the games is drawn anew: another order than the one run through so far.)
+        torch.manual_seed(first), np.random.seed(first)
+        net.train()
+        print(f"  goes on from step {first}", flush=True)
+    for step in range(first, steps + 1):
+        stop = os.path.exists(out + ".stop")
+        if step > first and (stop or time.time() - saved > 60 * float(opts.get("save", 2))):
+            torch.save({"steps": steps, "step": step, "net": net.state_dict(), "opt": opt.state_dict(), "plan": plan.state_dict(), "best": best, "kept": kept, "seconds": time.time() - began}, file + ".new")
+            os.replace(file + ".new", file)
+            saved = time.time()
+            if stop:
+                os.remove(out + ".stop")
+                raise SystemExit(f"  stopped at step {step}; the same command goes on")
         if step % every == 0:
             net.eval()
             told, score = [], 0
@@ -316,8 +338,10 @@ def main():
     asked = [s for s in sources if s.what != "quick"] or sources
     steps = num("steps", 0) or int(num("epochs", 3.0) * max(len(s) for s in asked))
     print(f"{sum(p.numel() for p in net.parameters()):,} weights, {len(names) - 1} cards known; {steps:,} steps; to learn from: {', '.join(f'{len(s.learn):,} {s.what}' for s in sources)}", flush=True)
-    fit(net, sources, steps, num("rate", 1e-3), opts)
+    fit(net, sources, steps, num("rate", 1e-3), opts, out)
     save(net, out)
+    if os.path.exists(out + ".state"):
+        os.remove(out + ".state")
     if num("tests", 1):
         for s in sources:
             if s.what != "leaves":  # (leaves.py test)

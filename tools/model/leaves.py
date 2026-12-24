@@ -45,7 +45,7 @@ def cache(folder, files):
                                 number, last = number + 1, (b["game"], b["d"])
                             game = games.setdefault(decisions.deal(b["game"]), len(games))
                             over = bool(b.get("over"))
-                            put(b, b["deal"], b["plan"], game, b["won"], b["won"] if over else b.get("hand", np.nan), over, min(game * 2654435761 % 2**32 % 20, 2))
+                            put(b, b["deal"] * 3 + b.get("after", 1), b["plan"], game, b["won"], b["won"] if over else b.get("hand", np.nan), over, min(game * 2654435761 % 2**32 % 20, 2))
                 except (EOFError, zlib.error):
                     print(f"{file}: cut off at its end")
     decisions.record(folder, [path], 4)
@@ -55,7 +55,7 @@ def cache(folder, files):
 
 
 class Leaves:
-    """The playouts of a folder; `row`: where each one's position is (-1: the game was over by then)."""
+    """The playouts of a folder (a recording's positions at different times count as different deals: plans are compared at the same time only); `row`: where each one's position is (-1: the game was over by then)."""
 
     def __init__(self, folder):
         g = np.load(os.path.join(folder, "groups.npy"))
