@@ -4609,6 +4609,10 @@ public sealed partial class Game
                 changed = true;
 
             foreach (var player in State.Players.Where(x => !x.Lost))
+            {
+                // (704.5b asks about draws since the last check: one that didn't lost the game, a Lich's Mirror or a Platinum Angel there, is past.)
+                if (player.DrewFromEmptyLibrary)
+                    Emit(new EmptyLibraryDrawChecked(player.Id));
                 if (player.Life <= 0 && !OutcomeBarred(player.Id, "Lose", forLife: true) || (player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))
                 {
                     if (ReplaceLoss(player.Id))
@@ -4621,6 +4625,7 @@ public sealed partial class Game
                     Emit(new PlayerLost(player.Id, forLife ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
                     changed = true;
                 }
+            }
 
             var inGame = State.PlayersInGame.ToList();
             if (inGame.Count <= 1)

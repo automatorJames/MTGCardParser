@@ -117,6 +117,8 @@ public sealed record Regenerated(ObjectId Object, int? Shield = null) : GameEven
 public sealed record Exiled(ObjectId Object) : GameEvent;
 public sealed record Milled(PlayerId Player, ObjectId Card) : GameEvent;
 public sealed record PoisonChanged(PlayerId Player, int Delta) : GameEvent;
+/// <summary>State-based actions saw that a player had drawn from an empty library: it isn't held against them at a later check (704.5b), whether it lost them the game or not.</summary>
+public sealed record EmptyLibraryDrawChecked(PlayerId Player) : GameEvent;
 public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
 public sealed record GameEnded(PlayerId? Winner, string Reason) : GameEvent;
 /// <summary>The game restarts (rule 727): the state begins again empty, its players at their starting life, with <paramref name="Starter"/> to take the first turn.</summary>
@@ -588,6 +590,8 @@ public static class Reducer
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 return next with { Objects = next.Objects.Remove(obj.Id) };
             }
+            case EmptyLibraryDrawChecked checkedDraw:
+                return state.WithPlayer(state.Player(checkedDraw.Player) with { DrewFromEmptyLibrary = false });
 
             case LibraryShuffled shuffled:
             {
