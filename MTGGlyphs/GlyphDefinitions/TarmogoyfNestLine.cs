@@ -21,6 +21,7 @@ public class TarmogoyfNestLine : Glyph, ICardSpecific
                         ["Lhurgoyf"],
                         ["Green"],
                         Name: "tarmogoyf",
+                        ManaCost: "{1}{g}",
                         Abilities: [
                             new Ir.StaticAbility(
                                 Steps(

@@ -36,7 +36,7 @@ public static class History
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "CameUnderYourControl", "AttackedYou", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtCombatDamageToYou", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "PutThereFromTheLibrary", "PutThereFromElsewhere", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
-        "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
+        "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "DealtCombatDamage", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
         "DidntAttackOrEnter", "Milled", "WasTurnedFaceUp", "EntersFromAGraveyard", "EntersFromExile", "DealtDamageToAnotherCreature",
     ];
@@ -89,7 +89,7 @@ public static class History
             "Previously" => SinceItBecame(state, ctx.Source),
             "ThisGame" => state.GameEventList,
             // "As long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher): since this permanent entered.
-            null when happened.Event is ObjectEvent { Subject: Self, Events: ["DealtCombatDamageToAPlayer"] } => SinceItBecame(state, ctx.Source),
+            null when happened.Event is ObjectEvent { Subject: Self, Events: ["DealtCombatDamage"] } => SinceItBecame(state, ctx.Source),
             _ => state.ThisTurnEventList,
         };
         var you = ctx.Controller;
@@ -388,6 +388,7 @@ public static class History
                     "EntersFromYourLibrary" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Library, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
                     "DealsCombatDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
                     "DealtCombatDamageToAPlayer" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && about(dealer, Zone.Battlefield)),
+                    "DealtCombatDamage" => events.OfType<DamageDealt>().Count(x => x is { Combat: true, Amount: > 0, Source: { } dealer } && about(dealer, Zone.Battlefield)),
                     "IsPutIntoExile" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Exile && about(x.Object, Zone.Exile)),
                     // "If this creature hasn't been exerted this turn".
                     "Exerted" => events.OfType<KeywordActionTaken>().Count(x => x is { Keyword: "Exert", Object: { } exerted } && about(exerted, Zone.Battlefield)),

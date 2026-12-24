@@ -131,6 +131,9 @@ public sealed record EffectContext(
         foreach (var slot in slots)
             if (slot.Binding is { } binding && bySelector.TryGetValue(slot.Selector, out var chosen))
                 bindings[binding] = chosen;
+            // "Goad up to one target creature … equal to that creature's power" with none chosen: no creature, not what the trigger is about.
+            else if (slot is { UpTo: true, Binding: { } none } && item.TargetCounts?.Count == slots.Count)
+                bindings.TryAdd(none, []);
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
@@ -388,8 +391,9 @@ public static class Resolver
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
             case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true:
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
-            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary == "StackAbilityKind") == true:
-                return ctx.Game.StackAbilities(filter, ctx).Select(x => x.Id).ToImmutableList();
+            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(Game.IsStackAbility) == true:
+                // "Copy all other activated and triggered abilities you control": not the one resolving (Ulalek copied itself).
+                return ctx.Game.StackAbilities(filter, ctx).Where(x => !((ObjectSelector)selector).Other || x.Id != ctx.Game.ResolvingItem).Select(x => x.Id).ToImmutableList();
             // "Counter that spell or ability": the ability that set the trigger off.
             case ObjectSelector { Quantifier: Quantifier.Those }:
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
@@ -419,7 +423,7 @@ public static class Resolver
             }
             // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
             case Creator:
-                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
+                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy.Split('@')[0], out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // Fixed as the effect that set it up resolved (Interpreter.Pinned).
@@ -1265,7 +1269,7 @@ public static class TargetSlots
                         // "Any number of target artifact cards from target player's graveyard": the player is chosen first, the
                         // cards from among theirs.
                         if (objects.Filter?.Zone?.Owner is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } owner && Fresh(owner, owner.Binding))
-                            yield return new TargetSlot(owner, owner.Binding, false, 1);
+                            yield return new TargetSlot(owner, owner.Binding, owner.UpTo == true, 1);
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
@@ -1289,7 +1293,7 @@ public static class TargetSlots
                             distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue));
                         break;
                     case PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player when Fresh(node, player.Binding):
-                        yield return new TargetSlot(player, player.Binding, false, 1);
+                        yield return new TargetSlot(player, player.Binding, player.UpTo == true, 1);
                         break;
                 }
     }
@@ -1370,9 +1374,9 @@ public static class TargetSlots
             // "Target player dealt damage by this creature this turn", "target opponent previously dealt damage by it": only one
             // the condition holds for (one it can't judge is left a target).
             case PlayerSelector { Kind: PlayerKind.TargetOpponent } opponent:
-                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller, source) && Proviso(opponent, p, ctx)).Select(TargetRef.Of).ToImmutableList();
+                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller, source, about is not null) && Proviso(opponent, p, ctx)).Select(TargetRef.Of).ToImmutableList();
             case PlayerSelector player:
-                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source) && Proviso(player, p, ctx)).Select(TargetRef.Of).ToImmutableList();
+                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source, about is not null) && Proviso(player, p, ctx)).Select(TargetRef.Of).ToImmutableList();
             case ObjectSelector objects:
             {
                 var filter = NamingAbilities(objects.Filter);
@@ -1398,7 +1402,7 @@ public static class TargetSlots
                 // "That player chooses target player who controls more creatures than they do and is their opponent": an opponent of the player the ability is about, who chooses.
                 var chooser = filter?.Qualifiers?.Any(q => q is { Vocabulary: "TargetPlayerProviso", Quality: "IsTheirOpponent" }) == true && about is { IsPlayer: true } theirs ? theirs.Player.Value : controller;
                 if (playersToo)
-                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (chooser == controller || p != chooser) && Game.Targetable(state, p, chooser, source) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
+                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (chooser == controller || p != chooser) && Game.Targetable(state, p, chooser, source, about is not null) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
 
                 var objectKinds = filter?.Kinds?.Where(x => !IsPlayerKind(x)).ToList();
                 var objectFilter = anyTarget
@@ -1408,7 +1412,7 @@ public static class TargetSlots
 
                 if (!playersToo || anyTarget || objectKinds is { Count: > 0 })
                     foreach (var obj in Resolver.Candidates(objectFilter, ctx))
-                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other ? source : null, ctx: ctx) && !Protected(state, obj, controller, source)
+                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other ? source : null, ctx: ctx) && !Protected(state, obj, controller, source, about is not null)
                             && !BarredFromOnlyKind(state, obj, objectFilter))
                             candidates.Add(TargetRef.Of(obj.Id));
 
@@ -1436,7 +1440,7 @@ public static class TargetSlots
         return false;
     }
 
-    static bool Protected(GameState state, GameObject obj, PlayerId by, ObjectId? source)
+    static bool Protected(GameState state, GameObject obj, PlayerId by, ObjectId? source, bool triggered = false)
     {
         var traits = Characteristics.Of(state, obj);
         var targeter = source is { } targeting ? state.Object(targeting) : null;
@@ -1451,7 +1455,7 @@ public static class TargetSlots
         // "Can be the target of spells and abilities you control as though it didn't have hexproof", "… shroud": for that player.
         // A hexproof from a quality is a hexproof ability, so it gives way too.
         bool Despite(string keyword) => traits.Restrictions.Contains(Characteristics.TargetableBy("TargetableDespite" + keyword, by));
-        return permanent && traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
+        return permanent && traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind) || !triggered && traits.Cant(Characteristics.TargetedBySpellsOrActivated)
             || (permanent && (traits.Keywords.Contains("Hexproof") || HexproofFrom(state, obj, traits, targeter)) && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
     }
 

@@ -7,10 +7,13 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>A kind that names abilities on the stack ("counter all abilities your opponents control", Kadena's Silencer, says it among the kinds of object).</summary>
+    public static bool IsStackAbility(Term kind) => kind.Vocabulary == "StackAbilityKind" || kind is { Vocabulary: nameof(ObjectKind), Value: nameof(ObjectKind.Ability) or "ActivatedOrTriggeredAbility" };
+
     /// <summary>The abilities on the stack a filter names: by kind (activated, triggered, either), controller, and what they target.</summary>
     public IEnumerable<StackItem> StackAbilities(ObjectFilter filter, EffectContext ctx)
     {
-        var kinds = filter?.Kinds?.Where(k => k.Vocabulary == "StackAbilityKind").Select(k => k.Value).ToList() ?? [];
+        var kinds = filter?.Kinds?.Where(IsStackAbility).Select(k => k.Value).ToList() ?? [];
         if (kinds.Count == 0)
             yield break;
         foreach (var item in State.Stack.ToList())

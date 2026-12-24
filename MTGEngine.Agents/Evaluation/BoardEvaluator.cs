@@ -58,6 +58,17 @@ public sealed class BoardEvaluator
         return new(Terms, Weights, Scale, RoleWeights) { Learned = model };
     }
 
+    /// <summary>A learned model that reads the cards, in place of the weighted terms (<see cref="WithCards"/>), or null.</summary>
+    public CardModel Cards { get; private init; }
+
+    /// <summary>As <see cref="WithLearned"/>, with a model that reads the cards in the position too.</summary>
+    public BoardEvaluator WithCards(CardModel model)
+    {
+        if (!model.Features.SequenceEqual(Terms.SelectMany(x => new[] { $"{x.Name}.mine", $"{x.Name}.theirs" }).Concat(PositionFeatures.Names)))
+            throw new FormatException("the model's summary numbers aren't this build's: train it anew");
+        return new(Terms, Weights, Scale, RoleWeights) { Cards = model };
+    }
+
     /// <summary>The same terms with some weights changed.</summary>
     public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null,
         IReadOnlyDictionary<string, (double Mine, double Theirs)> roleWeights = null) =>
@@ -73,6 +84,8 @@ public sealed class BoardEvaluator
     /// <summary>These terms with the weights and scale read from <see cref="ToJson"/>'s form; terms it doesn't name keep their weights.</summary>
     public BoardEvaluator WithJson(string json)
     {
+        if (CardModel.IsModel(json))
+            return WithCards(CardModel.FromJson(json));
         if (LearnedModel.IsModel(json))
             return WithLearned(LearnedModel.FromJson(json));
         var file = System.Text.Json.JsonSerializer.Deserialize<WeightsFile>(json) ?? throw new FormatException("no weights");
@@ -95,6 +108,8 @@ public sealed class BoardEvaluator
             return final;
         if (Learned is not null)
             return Scale * Learned.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)]);
+        if (Cards is not null)
+            return Scale * Cards.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)], PositionCards.Of(state, player));
         var board = new BoardView(state);
         var opponents = board.Opponents(player);
         var score = 0.0;

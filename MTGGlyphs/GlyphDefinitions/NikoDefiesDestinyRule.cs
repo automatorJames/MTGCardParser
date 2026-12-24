@@ -7,7 +7,7 @@ public class NikoDefiesDestinyRule : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["i — you gain 2 life for each foretold card you own in exile"];
 
-    // 'foretold card' written as an exiled card with foretell.
+    // Cards foretold, not every exiled card with foretell.
     public Ir.IrNode Means => new Ir.ChapterAbility(
         [1],
         new Ir.GainLife(
@@ -19,7 +19,7 @@ public class NikoDefiesDestinyRule : Glyph, ICardSpecific
                         Ir.Quantifier.All,
                         new(
                             [Ir.ObjectKind.Card],
+                            [new("Foretold", Vocabulary: "CardState")],
                             Controller: new(You, "Own"),
-                            With: [new Ir.HasKeywords(["Foretell"])],
                             Zone: new("Exile")))))));
 }

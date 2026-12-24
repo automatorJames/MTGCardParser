@@ -166,6 +166,11 @@ internal class Program
                 ProfileCommands.Check(args[1], args.Skip(2));
                 break;
 
+            // modelcheck model.json positions.jsonl: whether the engine reads a judge written by tools/model/export.py as it was trained (its examples are of that file), and how long an answer takes.
+            case "modelcheck":
+                ModelCheck.Run(args[1], args[2]);
+                break;
+
             // evaltrain positions.jsonl [more.jsonl ...] [hidden=32] [out=model.json]: a learned evaluation (logistic, and a small network on PositionFeatures) against the standard features, on positions saved by evalcheck dump=.
             case "evaltrain":
                 EvalTrainCommands.Run(args.Skip(1));

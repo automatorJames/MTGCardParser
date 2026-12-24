@@ -15,13 +15,19 @@ public class HostileNegotiationsLine : Glyph, ICardSpecific
                     Ir.Quantifier.Count,
                     new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
                     3,
-                    Binding: "#pile1")),
+                    Binding: "#pile1"),
+                Manner: "FaceDown"),
             new Ir.Exile(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Count,
                     new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
                     3,
-                    Binding: "#pile2")),
+                    Binding: "#pile2"),
+                Manner: "FaceDown"),
+            new Ir.ChoiceOf(
+                [
+                    new Ir.TurnFace(new Ir.Reference("#pile1", "that pile"), "FaceUp"),
+                    new Ir.TurnFace(new Ir.Reference("#pile2", "that pile"), "FaceUp")]),
             new Ir.ChangeZone(
                 new Ir.ObjectSelector(
                     Ir.Quantifier.Any,

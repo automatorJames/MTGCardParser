@@ -7,7 +7,7 @@ public class PathOfMettleRule2 : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever you attack with at least two creatures that have first strike, double strike, vigilance, and/or haste, transform path of mettle"];
 
-    // 'at least two' written as two.
+    // At least two of them.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.PlayerAction(
             You,
@@ -15,6 +15,6 @@ public class PathOfMettleRule2 : Glyph, ICardSpecific
             new Ir.ObjectSelector(
                 Ir.Quantifier.Count,
                 new([CardType.Creature], With: [new Ir.HasKeywords(["FirstStrike", "DoubleStrike", "Vigilance", "Haste"])]),
-                2)),
+                new Ir.Bound(2, Ir.Comparison.GreaterOrEqual))),
         new Ir.Transform(ThisCard));
 }

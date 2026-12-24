@@ -11,7 +11,9 @@ public sealed partial class Lowerer
 
         Rule<G.SpecificTarget>((g, ctx) =>
             g.Kind.GetResolvedValue() is G.TargetKind { PlayerIdentity: { } identity } && g.Qualifiers is null && g.Controller is null && g.With is null && g.InCombat is null && g.Stats is null
-                ? new PlayerSelector(identity == G.PlayerIdentity.Opponent ? PlayerKind.TargetOpponent : PlayerKind.TargetPlayer)
+                ? new PlayerSelector(identity == G.PlayerIdentity.Opponent ? PlayerKind.TargetOpponent : PlayerKind.TargetPlayer,
+                    // "Up to one target player puts all the cards from their graveyard …" (Endurance): none will do.
+                    UpTo: g.Prefix is G.TargetPrefix.UpToOne or G.TargetPrefix.UpToOneOther ? true : null)
                 : new ObjectSelector(
                 Quantifier.Target,
                 Held(FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller ?? g.ControllerAfterWith,

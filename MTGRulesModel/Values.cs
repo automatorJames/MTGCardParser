@@ -275,8 +275,8 @@ public sealed record PlayerEvent(Selector Player, string Event, string Timing = 
 /// <summary>An event about to happen, as a replacement effect's condition: "you would draw a card".</summary>
 public sealed record WouldHappen(Selector Subject, Effect What, Condition While = null) : Event;
 
-/// <summary>An effect's happening as an event: "whenever you sacrifice a creature".</summary>
-public sealed record EffectEvent(Effect Effect) : Event;
+/// <summary>An effect's happening as an event: "whenever you sacrifice a creature"; <see cref="Timing"/> as a <see cref="PlayerEvent"/>'s ("whenever you discard one or more nonland cards for the first time each turn").</summary>
+public sealed record EffectEvent(Effect Effect, string Timing = null) : Event;
 
 /// <summary>Any of several events: "when you cycle this card and when this creature dies".</summary>
 public sealed record EitherEvent(IReadOnlyList<Event> Events) : Event;

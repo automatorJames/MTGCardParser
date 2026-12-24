@@ -1770,7 +1770,8 @@ public sealed partial class Game
         var spellsWithAbilities = state.Stack.Where(x => x.Spell is not null).Select(x => state.Object(x.Spell.Value))
             .Where(x => x is { Zone: Zone.Stack } && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OnlyWhileOnStack)));
         foreach (var obj in state.Battlefield.Concat(state.Objects.Values.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Concat(spellsWithAbilities).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
-            || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly)))))
+            || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly))
+            || x.Owner == player && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OwnerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
             if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
@@ -1804,8 +1805,11 @@ public sealed partial class Game
                     // "Only the controller of the enchanted creature may activate this ability."
                     case ActivatedAbility when limits.Any(t => t.Kind == EnchantedControllerOnly) && !ControlsEnchanted(obj, player):
                         break;
+                    // "Only this creature's owner may activate this ability."
+                    case ActivatedAbility when limits.Any(t => t.Kind == OwnerOnly) && obj.Owner != player:
+                        break;
                     case ActivatedAbility activated when obj.Controller == player
-                        || limits.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly or EnchantedControllerOnly) && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
+                        || limits.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly or EnchantedControllerOnly or OwnerOnly) && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
                         // Mana abilities that only tap are used as payment needs them; others ("{1}: add {r}", "sacrifice this: add {c}",
                         // "add {g} for each elf", which payment doesn't count) are activated for the pool.
                         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
@@ -2744,6 +2748,9 @@ public sealed partial class Game
     /// <summary>"Only the controller of the enchanted creature may activate this ability."</summary>
     public const string EnchantedControllerOnly = "EnchantedControllerOnly";
 
+    /// <summary>"Only this creature's owner may activate this ability."</summary>
+    public const string OwnerOnly = "OwnerOnly";
+
     bool ControlsEnchanted(GameObject aura, PlayerId player) => aura.AttachedTo is { } host && State.Object(host) is { Zone: Zone.Battlefield } on && on.Controller == player;
 
     /// <summary>The generic mana the cost of <paramref name="keyword"/> changes by for <paramref name="payer"/> under the standing rules about that keyword's costs (more is positive).</summary>
@@ -3503,8 +3510,9 @@ public sealed partial class Game
                         if (total >= crew.Power)
                             break;
                         total += CrewPower(creature, crew);
+                        var assassin = Characteristics.Of(State, State.Object(creature.Id) ?? creature).IsOfNamedType("Assassin");
                         Emit(new Tapped(creature.Id));
-                        Emit(new Crewed(creature.Id, obj.Id, crew.Saddle));
+                        Emit(new Crewed(creature.Id, obj.Id, crew.Saddle, assassin));
                     }
                     Emit(new BecameCrewed(obj.Id, crew.Saddle));
                     break;
@@ -4314,6 +4322,9 @@ public sealed partial class Game
             }
             // An aura enters attached to its target: a permanent, or for a curse a player.
             var host = spell.Card.IsAura || bestowed ? item.Targets.FirstOrDefault(x => (x.IsObject || x.IsPlayer) && TargetStillLegal(x)) : default;
+            // "Noncreature artifacts you control can't be enchanted" (Guardian Beast): attached to nothing, it goes to the graveyard.
+            if (host.Object is { } barred && State.Object(barred) is { } unenchantable && Characteristics.Of(State, unenchantable).Cant("BeEnchanted"))
+                host = default;
             MoveToZone(spellId, Zone.Battlefield, item.Controller, attachTo: host.Object, attachToPlayer: host.Player);
             // A permanent's promised gift is given as it enters ("if you do, when it enters, they draw a card": Scrapshooter).
             if (State.Object(spellId) is { Zone: Zone.Battlefield } entered && entered.WasCastWith("GiftPromised"))
@@ -6484,6 +6495,8 @@ public sealed partial class Game
 
     /// <summary>Whether an equipment that "can be attached only to a creature with toughness 4 or greater" may be on <paramref name="host"/>; true for any other attachment.</summary>
     public bool MayBeAttachedTo(GameObject attachment, GameObject host) =>
+        // "Can't be enchanted … this effect doesn't remove auras already attached" (Guardian Beast).
+        !(attachment.Card.IsAura && attachment.AttachedTo != host.Id && Characteristics.Of(State, host).Cant("BeEnchanted")) &&
         attachment.Card.Abilities.All(ability => (ability is StaticAbility { Effect: AttachableOnlyTo only } ? only : ability is EffectLine { Effect: AttachableOnlyTo stated } ? stated : null) is not { Host: ObjectSelector wanted }
             || Filters.Matches(State, wanted.Filter, host, attachment.Controller, attachment.Id))
         // "Can't be equipped", "can't be enchanted by other auras": a standing rule about the host.

@@ -128,6 +128,9 @@ public static class Quantities
                         .Count(x => x is not null && Filters.Matches(ctx.State, eatenOf.Filter with { With = null, Zone = null }, x, ctx.Controller, devourer));
                 return int.TryParse(eater.Chosen("Devoured"), out var devoured) ? devoured : 0;
             }
+            // "For each spell and ability countered this way" (Glen Elendra's Answer): the abilities among them.
+            case CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter: { Kinds: { } counteredKinds, Qualifiers: [{ Quality: "CounteredThisWay" }] } } } when counteredKinds.Any(k => k.Value == nameof(ObjectKind.Ability)):
+                return (ctx.Last ?? []).Count(x => x.IsAbility || x.IsObject && counteredKinds.Any(k => k.Value == nameof(ObjectKind.Spell)));
             // "For each poison counter your opponents have": counters players have; "they have" is the player the ability is about.
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Controller: { Relation: "Has", Player: { } havers } } } had }:
             {
@@ -617,17 +620,19 @@ public static class Quantities
                 return ctx.Source is { } emerged && (ctx.State.Object(emerged) ?? ctx.State.LastKnownOf(emerged))?.CastWith?.FirstOrDefault(x => x.StartsWith("EmergedToughness:", StringComparison.Ordinal)) is { } noted
                     && int.TryParse(noted["EmergedToughness:".Length..], out var eatenToughness) ? eatenToughness : 0;
             // "1 plus the number of instant and sorcery spells cast before that spell this turn" (Sentinel Tower): by any player.
-            case Special { Kind: "OneMoreThanInstantsAndSorceriesCastBeforeIt" }:
+            case Special { Kind: "OneMoreThanInstantsAndSorceriesCastBeforeIt" or "YourInstantsAndSorceriesCastBeforeIt" } countedBefore:
             {
+                // "Each other instant and sorcery spell you've cast before it this turn" (Thousand-Year Storm): yours alone.
+                var yours = countedBefore.Kind == "YourInstantsAndSorceriesCastBeforeIt";
                 var castBefore = 0;
                 foreach (var each in ctx.State.ThisTurnEventList.OfType<SpellCast>())
                 {
                     if (each.Item.Spell is not { } thatSpell || ctx.TriggerSubject is { IsObject: true } castNow && castNow.Object == thatSpell && !castAgainLater(each))
                         break;
-                    if ((ctx.State.Object(thatSpell) ?? ctx.State.LastKnownOf(thatSpell)) is { } earlier && earlier.Card.Types.Any(x => x is "Instant" or "Sorcery"))
+                    if ((ctx.State.Object(thatSpell) ?? ctx.State.LastKnownOf(thatSpell)) is { } earlier && (!yours || each.Item.Controller == ctx.Controller) && earlier.Card.Types.Any(x => x is "Instant" or "Sorcery"))
                         castBefore++;
                 }
-                return castBefore + 1;
+                return yours ? castBefore : castBefore + 1;
                 // The same card cast twice this turn (flashback): the later cast is the one the trigger is about.
                 bool castAgainLater(SpellCast cast) =>
                     ctx.State.ThisTurnEventList.OfType<SpellCast>().Reverse().First(x => x.Item.Spell == cast.Item.Spell) is { } last && !ReferenceEquals(last, cast);
@@ -759,6 +764,11 @@ public static class Quantities
                 return ctx.Game?.LastDice.Count(x => x >= 4) ?? 0;
             case Special { Kind: "RollsOfSixOrMore" }:
                 return ctx.Game?.LastDice.Count(x => x >= 6) ?? 0;
+            case Special { Kind: "RollsOfTenOrMore" }:
+                return ctx.Game?.LastDice.Count(x => x >= 10) ?? 0;
+            // "Each creature that crewed it this turn", "if an assassin crewed it this turn": wherever they are now, as they were when they were tapped for it.
+            case Special { Kind: "CreaturesThatCrewedIt" or "AssassinsThatCrewedIt" } crews:
+                return ctx.State.ThisTurnEventList.OfType<Crewed>().Where(x => !x.Saddle && x.Vehicle == ctx.Source && (crews.Kind == "CreaturesThatCrewedIt" || x.Assassin)).Select(x => x.Creature).Distinct().Count();
             // "If life was paid to activate it, you may pay that much life again", "if one or more permanents were sacrificed to
             // activate it": of the ability whose activation is the event - the last one activated, as the trigger is judged.
             case Special { Kind: "LifePaidToActivate" or "SacrificedToActivate" } toActivate:
@@ -1116,7 +1126,9 @@ public static class Conditions
                 var objects = Resolver.Objects(wasCast.Spell ?? new Self(), ctx).Select(state.Object).Where(x => x is not null).ToList();
                 if (objects.Count == 0)
                     return wasCast.Negated;
-                return objects.Any(x => CastSo(x, wasCast)) != wasCast.Negated;
+                return objects.Any(x => CastSo(x, wasCast)
+                    // "Whenever a creature enters, if you cast it" (Wild Pair): not one another player cast and controls.
+                    && (wasCast.By is not PlayerSelector { Kind: PlayerKind.You } || wasCast.Spell is null or Self || x.Zone != Zone.Battlefield || x.Controller == ctx.Controller)) != wasCast.Negated;
             }
             case ManaSpent spent:
             {

@@ -193,6 +193,17 @@ static class EvaluationCommands
         }
         var samples = collected.Values.SelectMany(x => x.Positions).OrderBy(x => x.Game).ThenBy(x => x.Turn).ThenBy(x => x.Player).ToList();
         Console.WriteLine($"{games:N0} games of {agent} agents on {format ?? (coherent ? "coherent" : "any-color")} decks, {decided:N0} won by someone, {samples.Count:N0} positions (each from both sides); {clock.Elapsed.TotalSeconds:N0} s");
+        if (options.GetValueOrDefault("dump") is { } dumpPath)
+        {
+            using var writer = new StreamWriter(dumpPath);
+            writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
+            foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
+                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value, cards = x.Cards?.Select(Row) }, Json));
+            Console.WriteLine($"Positions saved to {dumpPath}.");
+        }
+        // fit=0 (with dump): only the positions, no analysis of the standard terms.
+        if (dump && Number("fit", 1) == 0)
+            return;
         Console.WriteLine("Predicting whether each player wins, at the first decision of each turn. Log loss of a coin is 0.693.");
         Console.WriteLine($"{"evaluator",-26}{"accuracy",10}{"log loss",10}{"scale",7}   accuracy by turn: 1-4 / 5-8 / 9+");
 
@@ -254,14 +265,6 @@ static class EvaluationCommands
             Console.WriteLine($"  {term.Name,-16}{mine,8:F3}{theirs,8:F3}   {mine / unit,8:F2}{theirs / unit,8:F2}   {standard.Weights[term.Name].Mine:F2}");
         }
         Console.WriteLine($"  The standard weights at their best scale correspond to a scale of {1 / unit:F2} for the rescaled ones.");
-        if (options.GetValueOrDefault("dump") is { } dumpPath)
-        {
-            using var writer = new StreamWriter(dumpPath);
-            writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
-            foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
-                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value, cards = x.Cards?.Select(Row) }, Json));
-            Console.WriteLine($"Positions saved to {dumpPath}.");
-        }
         if (options.GetValueOrDefault("out") is { } path)
         {
             File.WriteAllText(path, final.ToJson());

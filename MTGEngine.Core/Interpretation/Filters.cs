@@ -897,7 +897,7 @@ public static class Filters
                             .Select(state.Object).Any(aura => aura is { Card.IsAura: true } && enchanter.CouldEnchant(aura, obj, you)));
             // "Tokens created with this enchantment": what an effect of the source made (noted on the token as it's created).
             case Related { Relation: Relation.CreatedWith }:
-                return source is { } maker && obj.Chosen("CreatedWith") == maker.Value.ToString();
+                return source is { } maker && obj.Chosen("CreatedWith") is { } made && (made == maker.Value.ToString() || made == Interpreter.MakerNote(state, maker, ctx?.BlinkedSource == maker));
             // "Two target permanents that share a card type": judged as the targets are chosen (Game.ChooseTargetsFor).
             case ShareAspect:
                 return true;
@@ -1104,7 +1104,7 @@ public static class Filters
                 var others = shares.With switch
                 {
                     Self => source is { } own && state.Object(own) is { } self ? [self] : [],
-                    _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(state.Object).Where(x => x is not null).ToList(),
+                    _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(id => state.Object(id) ?? (shares.Characteristic == "LastCardType" ? state.LastKnownOf(id) : null)).Where(x => x is not null).ToList(),
                     _ when source is { } exiler && Game.ExiledWithThis(shares.With) =>
                         ExileLinks.Of(state, exiler).Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile }).ToList(),
                     _ when shares.With is ObjectSelector =>
@@ -1133,6 +1133,8 @@ public static class Filters
                         // "A basic land card that doesn't share a land type with a land you control".
                         "LandType" => traits.Subtypes.Where(Characteristics.IsLandType).Any(theirs.Subtypes.Contains),
                         "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),
+                        // "For each permanent exiled this way, … a card that shares a card type with it" (Chaotic Transformation): the types it had there.
+                        "LastCardType" => traits.Types.Overlaps((state.LastKnownTraitsOf(other.Id) ?? theirs).Types),
                         // "Target permanent an opponent controls that shares one of those types with it" after "target artifact,
                         // creature, or land you control": a card type both have among those named ("CardType:Artifact,Creature,Land").
                         var named when named.StartsWith(SharedTypePrefix, StringComparison.Ordinal) =>

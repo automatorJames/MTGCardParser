@@ -230,7 +230,8 @@ public enum PlayerKind
     Monarch,
 }
 
-public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null, Condition Where = null) : Selector;
+/// <param name="UpTo">"Up to one target player": none may be chosen.</param>
+public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null, Condition Where = null, bool? UpTo = null) : Selector;
 
 /// <summary>
 /// Something named earlier in the line - "it", "that creature", "that player" - as the lowering resolved it: the
