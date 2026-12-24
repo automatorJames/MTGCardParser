@@ -229,6 +229,8 @@ public static class LogFormatter
             // The cards a search offered, seen as its player chooses among them, aren't a line of their own: "You looked at:
             // Plains" read as what Fabled Passage found, though the Forest chosen (already known, so not in the list) entered.
             Revealed r when previous is LibrarySearched searched && r.To == searched.Player => ("reveal", null, null),
+            // What a standing "you may look at … any time" shows its player is on their screen, and no line of its own at each new top card.
+            Revealed { To: not null, By: not null } => ("reveal", null, null),
             // Shown to one player is a look (manifest dread, scry, a search): the others learn only how many.
             Revealed r => ("reveal", r.To is { } to && to != viewer && !revealAll ? $"{P(to)} looked at {r.Objects.Count} card{(r.Objects.Count == 1 ? "" : "s")}"
                 : r.To is { } looker ? $"{P(looker)} looked at: {string.Join(", ", r.Objects.Select(x => Obj(x)))}"

@@ -867,6 +867,13 @@ public sealed partial class Game
     {
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
         {
+            // "You may look at the top card of your library any time", "… at face-down creatures your opponents control any time": what
+            // it names is known to its controller. "Equipped creature has 'you may look …'": to the controller of what has it.
+            if (effect is LookAt { AnyTime: true } looking)
+                ShowTo(source.Controller, looking.What, source);
+            else if (effect is GrantAbility { Objects: { } having, Ability: EffectLine { Effect: Optional { Effect: LookAt { AnyTime: true } given } } })
+                foreach (var holder in Resolver.Objects(having, EffectContext.Snapshot(State, source.Controller, source.Id)).Select(State.Object).Where(x => x is not null).ToList())
+                    ShowTo(holder.Controller, given.What, holder);
             if (effect is not (PlayWithTopCardRevealed or PlayWithHandRevealed))
                 continue;
             var selector = (effect is PlayWithTopCardRevealed top ? top.Player : ((PlayWithHandRevealed)effect).Player) as PlayerSelector ?? new PlayerSelector(PlayerKind.You);
@@ -880,5 +887,13 @@ public sealed partial class Game
                     Emit(new Revealed(unseen));
             }
         }
+    }
+
+    /// <summary>What a standing "you may look at … any time" of <paramref name="source"/>'s names, shown to its player alone where they haven't seen it.</summary>
+    void ShowTo(PlayerId viewer, Selector what, GameObject source)
+    {
+        foreach (var part in what is Union { Members: { } parts } ? parts : [what])
+            if (Resolver.Objects(part, EffectContext.Snapshot(State, viewer, source.Id)).Where(id => State.Object(id) is { } card && (card.FaceDown || card.Zone is Zone.Hand or Zone.Library) && !card.IsKnownTo(viewer)).ToImmutableList() is { Count: > 0 } unseen)
+                Emit(new Revealed(unseen, viewer, source.Id));
     }
 }

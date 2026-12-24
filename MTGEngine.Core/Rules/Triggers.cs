@@ -1072,7 +1072,7 @@ public static class Triggers
                 && PlayerIs(discardedThisWay.Player, thisWay.Player, source) && (discardedThisWay.What is not ObjectSelector { Filter: { } wanted } || after.Object(thisWay.Card) is { } discardedCard && Filters.Matches(after, wanted with { Zone = null }, discardedCard, source.Controller, source.Id)):
                 return new Matched(true, TargetRef.Of(thisWay.Card));
             // "Whenever you reveal a creature card this way": a card this permanent's "reveal the first card you draw" showed.
-            case PlayerAction { Action: "Reveal", FromHand: false } revealedThisWay when evt is Revealed { By: { } revealer } shown && revealer == source.Id
+            case PlayerAction { Action: "Reveal", FromHand: false } revealedThisWay when evt is Revealed { By: { } revealer, To: null } shown && revealer == source.Id
                 && shown.Objects.Where(x => revealedThisWay.What is not ObjectSelector { Filter: { } wantedReveal } || after.Object(x) is { } revealedCard && Filters.Matches(after, wantedReveal with { Zone = null }, revealedCard, source.Controller, source.Id)).Select(x => (ObjectId?)x).FirstOrDefault() is { } revealedId:
                 return new Matched(true, TargetRef.Of(revealedId));
             case PlayerAction { Action: "Exile", FromHand: false } exiledThisWay when evt is ZoneMoved { To: Zone.Exile } moved && after.Stack.LastOrDefault() is { } exiling && exiling.Source == source.Id

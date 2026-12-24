@@ -892,8 +892,19 @@ public static class Interpreter
                 game.HoldCostChange(change, changeUntil == -1 ? null : changeUntil, ctx);
                 return ctx;
 
+            // "Until end of turn, you may look at face-down creatures you don't control any time" (Lumbering Laundry): the rule, held for the
+            // turn by the card that gave it (Game.RevealStandingCards), and not a yes or no.
+            case Lasting { Effect: Optional { Effect: LookAt { AnyTime: true } looking } } lookingFor:
+                if (ctx.Source is not { } shower || UntilTurn(lookingFor.Duration, state, ctx.Controller) is not { } shownUntil)
+                    return Skipped(game, looking, "look duration", ctx);
+                // ("The top card of their library", of the opponent chosen as it began (Xanathar): the only one there is.)
+                var heldLook = (LookAt)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(looking, node => node is PlayerSelector { Kind: PlayerKind.ThatPlayer or PlayerKind.TargetOpponent } ? new PlayerSelector(PlayerKind.YourOpponents) : node);
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(shower, 0, 0, [], shownUntil == -1 ? null : shownUntil, Abilities: [new StaticAbility(heldLook)], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             // "Until end of turn, you may activate loyalty abilities of Jace planeswalkers you control on any player's turn any time
             // you could cast an instant": the rule, held for the turn by the spell's card (Game.ActivatesAnyTime).
+
             case Lasting { Effect: Optional { Effect: ActivateAnyTime anyTime } } lasting when Game.AnyTimeRead(anyTime) && ctx.Source is { } rulesCard && UntilTurn(lasting.Duration, state, ctx.Controller) is { } anyTimeUntil:
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(rulesCard, 0, 0, [], anyTimeUntil == -1 ? null : anyTimeUntil, Abilities: [new StaticAbility(anyTime)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
@@ -6313,6 +6324,8 @@ public static class Interpreter
             case Optional { Effect: PlayCard or RiddenPlay } mayPlay when duration is not null:
                 return WithDuration(mayPlay.Effect, duration);
             case Optional optional:
+            case Optional { Effect: LookAt { AnyTime: true } } looking when duration is not null:
+                return new Lasting(looking, duration);
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
             case Conditional { Then: not null } conditional:

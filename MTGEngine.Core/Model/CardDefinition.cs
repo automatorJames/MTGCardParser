@@ -976,6 +976,8 @@ public sealed record CardDefinition(
             // you control a zombie": a permission that holds while its card is where it works (a static, read by Game).
             EffectLine { Effect: Optional { Effect: MayPlayFrom optional } } => PlayFromStatic(optional),
             EffectLine { Effect: MayPlayFrom permission } => PlayFromStatic(permission),
+            // "You may look at the top card of your library any time": a rule while its card is there, never asked (Game.RevealStandingCards).
+            EffectLine { Effect: Optional { Effect: LookAt { AnyTime: true } looking } } => new StaticAbility(looking),
             // "As long as you control a giant, you may cast this card from your graveyard by paying {u} …": the same, said as a static.
             StaticAbility { Effect: Optional { Effect: MayPlayFrom { Plays: [{ What: Self }] } stated }, While: var holds } => PlayFromStatic(stated, holds),
             // "You may cast this card from your graveyard if you gained life this turn": the permission, under its condition.
