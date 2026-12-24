@@ -5016,6 +5016,8 @@ public sealed partial class Game
         for (var i = 0; i < triggered.Count; i++)
         {
             if (triggered[i].Ability.Trigger is not (PlayerEvent { Event: "DiscardsOneOrMoreCards" }
+                // "Whenever you put one or more +1/+1 counters on one or more other heroes": once for all that got them together.
+                or EffectEvent { Effect: PutCounters { Objects: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } }
                 or EffectEvent { Effect: Discard { Count: Special { Kind: "OneOrMore" } } or Sacrifice { Objects: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } }
                 or PlayerAction { Action: "Discard", FromHand: false, What: ObjectSelector { Count: Special { Kind: "OneOrMore" } } }))
                 continue;

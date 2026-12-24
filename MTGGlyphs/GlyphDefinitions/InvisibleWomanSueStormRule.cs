@@ -10,7 +10,7 @@ public class InvisibleWomanSueStormRule : Glyph, ICardSpecific
     public Ir.IrNode Means => new Ir.TriggeredAbility(
         new Ir.EffectEvent(
             new Ir.PutCounters(
-                new Ir.ObjectSelector(Ir.Quantifier.Any, new([CreatureType.Hero], Controller: YouControl), Other: true),
+                new Ir.ObjectSelector(Ir.Quantifier.Count, new([CreatureType.Hero], Controller: YouControl), new Ir.Special("OneOrMore"), Other: true),
                 new("+1/+1", 1, Bound: "OrMore"))),
         new Ir.Optional(
             new Ir.CreateTokens(new Ir.TokenSpec(["Creature"], ["Wall"], ["Colorless"], 0, 4, Keywords: [new("Defender")]), 1),
