@@ -16,5 +16,12 @@ public class BrilliantUltimatumLine : Glyph, ICardSpecific
                     new([Ir.ObjectKind.Card], [Ir.Position.Top], Zone: new("Library", You)),
                     5)),
             new Ir.SeparateIntoPiles(new Ir.ObjectSelector(Ir.Quantifier.Those, new()), 2),
-            new Ir.PlayCard(You, new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Pile]), 1), Free: true)));
+            new Ir.MayPlayFrom(
+                You,
+                [
+                    new Ir.Playable("Play", new Ir.ObjectSelector(Ir.Quantifier.All, new([CardType.Land]))),
+                    new Ir.Playable("Cast", new Ir.ObjectSelector(Ir.Quantifier.All, new([Ir.ObjectKind.Spell])))],
+                null,
+                Free: true,
+                Among: new Ir.ObjectSelector(Ir.Quantifier.Any, new([Ir.ObjectKind.Pile]), 1))));
 }

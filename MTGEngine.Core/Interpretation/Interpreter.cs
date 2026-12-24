@@ -2625,6 +2625,7 @@ public static class Interpreter
                 var candidates = cards.Select(TargetRef.Of).ToImmutableList();
                 // "Into three piles": each pile but the last chosen from what's left, the last taking the rest (piles can be empty).
                 var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+                bindings.Remove(Game.PickedPile);
                 var left = candidates;
                 for (var pile = 1; pile < Math.Max(2, piles.Piles); pile++)
                 {

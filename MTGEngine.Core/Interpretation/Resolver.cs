@@ -726,6 +726,9 @@ public static class Resolver
             if (among.To is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left)
                 return left.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             var named = Objects(among.To, ctx);
+            // "The creatures in their chosen pile", an empty one: none, not everything that was separated.
+            if (among.To is ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] })
+                return named;
             // "Each of those cards that are still exiled": among them, only those still where the filter says.
             if (named.Count > 0 && filter.Zone is { Zone: { } where } && Enum.TryParse<Zone>(where, out var zone))
                 return named.Where(id => ctx.State.Object(id)?.Zone == zone).ToImmutableList();
