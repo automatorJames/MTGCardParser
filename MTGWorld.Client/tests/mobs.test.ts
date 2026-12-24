@@ -66,8 +66,10 @@ test('a courier outruns a walk, the more so the better its loot, but its nerves 
   assert.ok(pace[0] > 1 && pace[3] < 1.2 && pace.every((p, i) => i === 0 || p > pace[i - 1]), pace.join())
   let caught = 0, peeks = 0, trips = 0
   for (let i = 0; i < 30; i++) {
-    const sim = field(), a = sim.spawn('flee', sim.player.x + 5, sim.player.y + i / 9, 1), from = gap(sim, a)
-    for (let n = 0; n < i * 7; n++) sim['random']()
+    const sim = field()
+    // Chances of its own from before the courier is picked, or all of them would be the same one.
+    ;(sim as unknown as { random(): number }).random = rng(1000 + i * 7919)
+    const a = sim.spawn('flee', sim.player.x + 5, sim.player.y + i / 9, 1), from = gap(sim, a)
     let was = ''
     const chase = () => {
       if (a.mood !== was && a.mood === 'peek') peeks++
@@ -80,8 +82,8 @@ test('a courier outruns a walk, the more so the better its loot, but its nerves 
     assert.ok(gap(sim, a) > from + 0.7, 'it did not run')
     if (until(sim, () => !!sim.encounter, 25, chase) < 25) { caught++; assert.equal(sim.encounter?.how, 'loot') }
   }
-  assert.ok(caught >= 12, `caught ${caught} of 30`)
-  assert.ok(peeks >= 15 && trips >= 10, `${peeks} peeks and ${trips} trips`)
+  assert.ok(caught >= 22, `caught ${caught} of 30`)
+  assert.ok(peeks >= 35 && trips >= 25, `${peeks} peeks and ${trips} trips`)
 })
 
 test('a meeting is over by itself in half a second', () => {
@@ -157,13 +159,14 @@ test('a courier chased too long bolts out of reach and is gone, some sooner than
   assert.ok(took.length >= 6 && Math.max(...took) - Math.min(...took) > 3, took.map(t => t.toFixed(1)).join())
 })
 
-test('a pursuit is never even: it surges and flags, and a player who only runs is caught more often than not', () => {
+test('a pursuit is never even: it surges and flags, and a player who only runs is caught about as often as not', () => {
   let caught = 0, chases = 0, surges = 0, long = 0
-  for (let i = 0; i < 80; i++) {
+  // Enough of them, each with chances of its own, that luck hardly comes into it.
+  for (let i = 0; i < 240; i++) {
     const sim = field(), p = sim.player, color = i % 5
-    for (let k = 0; k < i; k++) (sim as unknown as { random(): number }).random()
+    ;(sim as unknown as { random(): number }).random = rng(1000 + i * 7919)
     sim.world.region.fill(color)
-    const a = sim.spawn('roam', 0, p.y, 1 + (i >> 4), color)
+    const a = sim.spawn('roam', 0, p.y, 1 + ((i % 80) >> 4), color)
     a.x = a.hx = p.x - a.traits!.sight + 0.05
     const paces: number[] = []
     until(sim, () => { if (a.mood === 'chase') paces.push(Math.hypot(a.vx, a.vy) / WALK / a.traits!.pace); return !!sim.encounter || a.mood === 'home' }, 20, () => ({ x: 1, y: 0 }))
@@ -174,8 +177,8 @@ test('a pursuit is never even: it surges and flags, and a player who only runs i
     long++
     if (Math.max(...paces) > 1.25 && Math.min(...paces.slice(40)) < 0.95) surges++
   }
-  assert.ok(caught / chases > 0.55 && caught / chases < 0.85, `caught ${caught} of ${chases}`)
-  assert.ok(long > 25 && surges / long > 0.65, `${surges} of ${long} varied`)
+  assert.ok(caught / chases > 0.4 && caught / chases < 0.6, `caught ${caught} of ${chases}`)
+  assert.ok(long > 75 && surges / long > 0.65, `${surges} of ${long} varied`)
 })
 
 test('no mob is drawn far from its own ground: it runs ever slower, and turns back however close it is', () => {

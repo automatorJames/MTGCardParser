@@ -27,7 +27,7 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean)
   const g = canvas.getContext('2d')!, a = sim.area, size = canvas.width
   g.imageSmoothingEnabled = false
   // The small one shows the neighbourhood; the large one, everything.
-  const span = large || a.kind === 'town' ? Math.max(a.w, a.h) : 72
+  const span = large || a.kind === 'town' ? Math.max(a.w, a.h) : 96
   const s = size / span
   const ox = large || a.kind === 'town' ? (a.w - span) / 2 : Math.max(0, Math.min(a.w - span, sim.player.x - span / 2))
   const oy = large || a.kind === 'town' ? (a.h - span) / 2 : Math.max(0, Math.min(a.h - span, sim.player.y - span / 2))

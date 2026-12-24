@@ -46,5 +46,5 @@ function checkLands(a: Area, seed: number) {
     }
     most[mine] = Math.max(most[mine], dry)
   }
-  most.forEach((n, c) => assert.ok(n > (c < COLORS ? 1500 : 250), `seed ${seed}: only ${n} tiles of ${REGIONS[c]} in one piece`))
+  most.forEach((n, c) => assert.ok(n > (c < COLORS ? 5000 : 400), `seed ${seed}: only ${n} tiles of ${REGIONS[c]} in one piece`))
 }

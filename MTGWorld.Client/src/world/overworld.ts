@@ -3,13 +3,15 @@ import { dungeonName, KEEPS, shrineName, townName } from './names.ts'
 import { findTiles } from './path.ts'
 import { fbm, hash2, rng } from './rng.ts'
 
-const N = 288
-const TOWNS = 36
-const DUNGEONS = 15
-const SHRINES = 13
-const BARRIERS = 84
+const N = 448
+const TOWNS = 46
+const DUNGEONS = 20
+const SHRINES = 18
+const BARRIERS = 120
 /** How far a home region reaches beyond the lesser patches, and about how wide the land between two colors is, in tiles. */
-const HOME = 34, GAP = 17
+const HOME = 62, GAP = 21
+/** How far apart the points of the lesser patches lie, and from those of the home regions, and how far the patches reach. */
+const PATCH = { apart: 58, home: 112, reach: 8 }
 
 /** How each land lies: how much noise it takes to make a lake there (less is wetter), and how steeply, from what and up to how many levels it rises. */
 const LIE = [
@@ -25,6 +27,9 @@ const nearest = (seeds: Seed[], x: number, y: number): number => {
   for (const s of seeds) { const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < best) { best = d; at = s.region } }
   return at
 }
+
+/** How much of what might stand on the land does, from next to nothing to all of it. It goes by wide patches: open country in one place, a thicket in another. */
+export const fullness = (x: number, y: number, seed: number): number => Math.max(0.12, Math.min(1, (fbm(x / 30, y / 30, seed + 12, 2) - 0.36) * 3.6))
 
 /**
  * One continent. Patches of all five colors of land lie on it, as warped cells around scattered points; five of the
@@ -48,22 +53,22 @@ export function makeOverworld(seed: number): Area {
   })
   // Smaller patches of every color lie further out and in the middle, and among them stretches that are nobody's.
   const seeds: Seed[] = [...homes]
-  for (let tries = 0; tries < 6000 && seeds.length < 46; tries++) {
+  for (let tries = 0; tries < 6000 && seeds.length < 40; tries++) {
     const x = r() * w, y = r() * h
-    if (seeds.every(s => Math.hypot(s.x - x, s.y - y) > (s.reach === HOME ? 62 : 27)))
-      seeds.push(r() < 0.45 ? { x, y, region: Heath, reach: 0 } : { x, y, region: Math.floor(r() * COLORS), reach: 5 })
+    if (seeds.every(s => Math.hypot(s.x - x, s.y - y) > (s.reach === HOME ? PATCH.home : PATCH.apart)))
+      seeds.push(r() < 0.45 ? { x, y, region: Heath, reach: 0 } : { x, y, region: Math.floor(r() * COLORS), reach: PATCH.reach })
   }
   // Which kind of no-man's land it is goes by a pattern of its own, in wide patches.
   const wilds: Seed[] = []
-  for (let tries = 0; tries < 4000 && wilds.length < 21; tries++) {
+  for (let tries = 0; tries < 4000 && wilds.length < 15; tries++) {
     const x = r() * w, y = r() * h
-    if (wilds.every(s => Math.hypot(s.x - x, s.y - y) > 46)) wilds.push({ x, y, region: Heath + (wilds.length % 3), reach: 0 })
+    if (wilds.every(s => Math.hypot(s.x - x, s.y - y) > 95)) wilds.push({ x, y, region: Heath + (wilds.length % 3), reach: 0 })
   }
 
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const wx = x + (fbm(x / 20, y / 20, seed + 1) - 0.5) * 34 + (hash2(x, y, seed) - 0.5) * 1.6
-      const wy = y + (fbm(x / 20, y / 20, seed + 2) - 0.5) * 34 + (hash2(y, x, seed) - 0.5) * 1.6
+      const wx = x + (fbm(x / 34, y / 34, seed + 1) - 0.5) * 50 + (hash2(x, y, seed) - 0.5) * 1.6
+      const wy = y + (fbm(x / 34, y / 34, seed + 2) - 0.5) * 50 + (hash2(y, x, seed) - 0.5) * 1.6
       let best = Infinity, next = Infinity, mine = 0
       for (const s of seeds) {
         const dx = s.x - wx, dy = s.y - wy, d = Math.sqrt(dx * dx + dy * dy) - s.reach
@@ -71,7 +76,7 @@ export function makeOverworld(seed: number): Area {
         else if (d < next && s.region !== mine) next = d
       }
       // Where one color comes near another, neither has the land between.
-      const strip = GAP * (0.75 + fbm(x / 24, y / 24, seed + 8) * 0.7)
+      const strip = GAP * (0.75 + fbm(x / 36, y / 36, seed + 8) * 0.7)
       region[y * w + x] = isNeutral(mine) || next - best < strip ? nearest(wilds, wx, wy) : mine
     }
   tidy()
@@ -81,11 +86,11 @@ export function makeOverworld(seed: number): Area {
     for (let x = 0; x < w; x++) {
       const k = y * w + x, reg = region[k], { lakes: line, hills, from, top } = LIE[reg]
       const d = Math.sqrt((x - c) ** 2 + (y - c) ** 2) / c
-      const land = 1.04 - d * d * 1.05 + (fbm(x / 40, y / 40, seed + 3, 5) - 0.5) * 1.25
-      const lakes = fbm(x / 10, y / 10, seed + 4, 3)
+      const land = 1.04 - d * d * 1.05 + (fbm(x / 62, y / 62, seed + 3, 5) - 0.5) * 1.25
+      const lakes = fbm(x / 14, y / 14, seed + 4, 3)
       const edge = Math.min(x, y, w - 1 - x, h - 1 - y)
       wet[k] = land < 0.3 || lakes > line || edge < 4 ? 1 : 0
-      level[k] = 1 + Math.max(0, Math.min(top, Math.floor((fbm(x / 11, y / 11, seed + 5, 3) - from) * hills)))
+      level[k] = 1 + Math.max(0, Math.min(top, Math.floor((fbm(x / 15, y / 15, seed + 5, 3) - from) * hills)))
     }
 
   // Places to visit, each on dry level ground.
@@ -122,7 +127,7 @@ export function makeOverworld(seed: number): Area {
   // Every home region has a town of its own, so that a new game can start in one.
   for (const s of homes) {
     for (let tries = 0; tries < 400; tries++) {
-      const a = r() * Math.PI * 2, d = 11 + r() * 9
+      const a = r() * Math.PI * 2, d = 18 + r() * 14
       const x = Math.round(s.x + Math.cos(a) * d), y = Math.round(s.y + Math.sin(a) * d)
       if (x < 8 || y < 8 || x > w - 9 || y > h - 9) continue
       const k = y * w + x
@@ -132,11 +137,11 @@ export function makeOverworld(seed: number): Area {
       break
     }
   }
-  spots(TOWNS - 5, 17, 0.3, (x, y, reg) => settle('town', x, y, reg, townName(r, reg, used)))
+  spots(TOWNS - 5, 32, 0.3, (x, y, reg) => settle('town', x, y, reg, townName(r, reg, used)))
   let dungeons = 0
-  spots(DUNGEONS, 14, 0.8, (x, y, reg) => settle('dungeon', x, y, reg, dungeonName(dungeons++)))
+  spots(DUNGEONS, 23, 0.8, (x, y, reg) => settle('dungeon', x, y, reg, dungeonName(dungeons++)))
   let shrines = 0
-  spots(SHRINES, 14, 1, (x, y, reg) => settle('shrine', x, y, reg, shrineName(shrines++)))
+  spots(SHRINES, 21, 1, (x, y, reg) => settle('shrine', x, y, reg, shrineName(shrines++)))
 
   for (let k = 0; k < w * h; k++) if (wet[k]) level[k] = 0
   smooth()
@@ -177,9 +182,9 @@ export function makeOverworld(seed: number): Area {
     lay(bj, s)
     joined.push(s)
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     const p = sites[Math.floor(r() * sites.length)]
-    const near = sites.filter(o => o !== p && gap(o, p) < 45).sort((x, y) => gap(x, p) - gap(y, p))
+    const near = sites.filter(o => o !== p && gap(o, p) < 75).sort((x, y) => gap(x, p) - gap(y, p))
     if (near.length > 2) lay(p, near[1 + Math.floor(r() * 2)])
   }
 
@@ -207,10 +212,13 @@ export function makeOverworld(seed: number): Area {
       const hidesRoad = [k - 1, k - w, k - w - 1].some(n => ground[n] === Ground.Road) && r() < 0.8
       // Nor in front of what has to be jumped, which must be seen to be jumped.
       const hides = hidesRoad || hurdle[k - w] > 0 || (hurdle[k - 2 * w] > 0 && hurdle[k - 2 * w] !== Hurdle.Low)
-      const t = r(), wild = fbm(x / 7, y / 7, seed + 6, 3), v = r()
+      const t = r(), wild = fbm(x / 11, y / 11, seed + 6, 3), v = r()
+      const full = fullness(x, y, seed)
       const barrier = [k - 1, k + 1, k - w, k + w].some(n => hurdle[n] > 0 && hurdle[n] !== Hurdle.Low)
       /** Stands something on the tile: in the way, underfoot, or low enough to be hopped over. */
       const put = (type: PropType, block: boolean | 'low') => {
+        // What is underfoot thins out less than what stands up, so that open country isn't bare, and what can be hopped over hardly at all.
+        if (r() > (block === 'low' ? 0.75 + full * 0.25 : block ? full : 0.35 + full * 0.65) && !capped.has(k)) return
         if (block === 'low') {
           if (barrier) return
           props.push({ type, x: x + 0.5 + (r() - 0.5) * 0.12, y: y + 0.5 + (r() - 0.5) * 0.12, v, region: region[k] })
@@ -367,7 +375,7 @@ export function makeOverworld(seed: number): Area {
           else if (!seen[n]) { seen[n] = 1; patch.push(n) }
         }
       }
-      if (patch.length >= (wild ? 60 : 260) || !about.size) continue
+      if (patch.length >= (wild ? 160 : 700) || !about.size) continue
       const colors = [...about].filter(o => !isNeutral(o)), wilds = [...about].filter(isNeutral)
       const to = wild ? (colors.length === 1 && !wilds.length ? colors[0] : wilds[0]) : wilds[0]
       if (to !== undefined) for (const n of patch) region[n] = to

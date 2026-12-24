@@ -310,7 +310,7 @@ export class Sim {
       for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (ground[(y + v) * w + x + u] === Ground.Road) return true
       return false
     }
-    const many = (w * h) / 31000
+    const many = (w * h) / 42000
     scatter('ambush', Math.round(16 * many), 9, 14, byRoad)
     scatter('flee', Math.round(5 * many), 12, 18)
     scatter('roam', Math.round(85 * many), 6, 9)
