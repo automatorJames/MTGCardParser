@@ -19,8 +19,8 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 
 | | |
 |---|---|
-| Walk | Hold the left button to set off towards the cursor, and steer from there as with the floating joystick of touch-screen games (`src/stick.ts`): the cursor is the knob, and drags a hub along on a short leash (`REACH`), so the same movement does as much wherever the cursor is, and at rest the player keeps going. Ctrl goes slowly (`SLOW` in `sim.ts`); there are only the two speeds. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
-| Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the mouse turns the slash and not the walk (it starts out ahead of a player being led, and otherwise towards the cursor): the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
+| Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
+| Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the cursor turns the slash and not the walk: the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
 | In town: talk, look, open | Right button, which holds out a hand there, as no blades are drawn in town. It does what there is to do with whoever or whatever is in front of the player; a click with the left button goes to them and does it |
 | Jump | Space. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
 
@@ -81,7 +81,7 @@ The ground is drawn in squares of 48 tiles, and the overworld and the last town 
 
 Every dungeon has the same plan for now, drawn as text in `src/world/dungeon.ts` and built in the stone of its own land (`src/art/dungeon.ts`, `src/render/cavern.ts`). Its guard has to be beaten first. It is dark: the player has a lantern, and torches catch as they come by. Three cold braziers, two behind holes in the floor, are lit by striking them, and the third opens the gate. Pots break.
 
-Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: Ctrl held is slow enough), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done until the page is loaded again.
+Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: the cursor held close to the player), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done until the page is loaded again.
 
 ## Day and night
 
@@ -122,9 +122,9 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 | Geography | One continent; each color has one large home region with its keep and a few small patches, and no-man's land of three neutral kinds lies between any two colors |
 | Mood | Each color's land has its own |
 | Size | A mob's size goes with its starting life total; guards, who all have a lot of it, are drawn smaller than that (`GUARD_SIZE`) |
-| Striking behind | By moving the mouse that way while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
+| Striking behind | By pointing there while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
 | Melee | Buys time to get away; it never destroys, but for a parry |
-| Controls | The mouse alone for now, holding the left button to steer or clicking where to go, with Ctrl to go slowly. Leading the player towards the cursor, faster the further off it was, felt squishy: how far a movement turned them depended on where the cursor happened to be. A compass, where moving the mouse turned the player by so much and the cursor meant nothing, didn't feel right either. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
+| Controls | The mouse alone for now, holding the left button to lead or clicking where to go. So that the player answers at once, they turn sharply, and already the way the cursor is moving, by as much whether it is near or far (`src/lead.ts`); an arrow before their feet shows where they are led, and the cursor is a spark that lights the ground under it (`SPARK` in `diorama.ts`), so that it is never lost from sight. Two others were tried and dropped: a compass, where moving the mouse turned the player by so much, and the floating joystick of touch-screen games. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
 | Bloom | Only from lights and special things, never from a character for being pale |
 | Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`), after which the mob is dead as though beaten. Nothing takes its place yet |
 | Ambushes | Nothing on the screen says which button to press |

@@ -142,8 +142,6 @@ const SPRING = LEAP * 1.05
 /** How long a courier takes over a fall, of which the last part is getting up. */
 export const TRIP = 1.15
 
-/** How much slower than a full walk the player goes when they mean to go slowly. */
-export const SLOW = 0.25
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
 
@@ -151,12 +149,10 @@ export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
   x: number
   y: number
-  /** Whether they have let go altogether. */
+  /** Whether they have let go altogether, rather than having the cursor close by. */
   released?: boolean
   /** Which way they point, which is where a blow goes for as long as it lasts. */
   aim?: number
-  /** Whether they mean to go slowly, however they are going. */
-  slow?: boolean
 }
 
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -821,12 +817,10 @@ export class Sim {
         break
       }
     }
-    // A clicked walk sees to its own jumps, and needs its full pace for them.
-    if (steer.slow && (this.grounded(p) || !this.path.length)) { x *= SLOW; y *= SLOW }
     // In the air it is the leap that carries, whatever lies below; but a leap out of water carries no faster than wading.
     if (this.grounded(p)) this.soaked = false
     const pace = WALK * (this.grounded(p) ? this.footing(p) : this.soaked ? WADE : Math.max(this.trick ? HOP : 1.05, this.footing(p)))
-    this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 14 : 6)
+    this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 24 : 7)
     if (this.bold && !this.grounded(p) && Math.hypot(x, y) > 0.3) this.bump(x, y)
     const under = this.area.hurdle[tileAt(this.area, p.x, p.y)]
     if (!this.grounded(p)) this.passed ||= under > 0

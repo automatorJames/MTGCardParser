@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Ground, groundAt } from '../src/world/area.ts'
-import { Sim, WALK, SLOW } from '../src/world/sim.ts'
+import { Sim, WALK } from '../src/world/sim.ts'
 import { DT, field, until, worldSeven } from './field.ts'
 
 const east = () => ({ x: 1, y: 0 })
@@ -20,17 +20,6 @@ test('a road is no faster than the ground beside it', () => {
   let top = 0
   until(sim, () => { top = Math.max(top, speed(sim)); return sim.player.x > 97 }, 6, east)
   assert.ok(top > WALK * 0.97 && top < WALK * 1.01, `${top}`)
-})
-
-test('there are two speeds, and the slow one serves for a clicked walk as well', () => {
-  const sim = field()
-  until(sim, () => false, 1, () => ({ x: 1, y: 0, slow: true }))
-  assert.ok(Math.abs(speed(sim) - WALK * SLOW) < 0.03, `${speed(sim)}`)
-  until(sim, () => false, 1, east)
-  assert.ok(Math.abs(speed(sim) - WALK) < 0.05)
-  sim.walkTo(sim.player.x + 2, sim.player.y)
-  const t = until(sim, () => !sim.path.length, 9, () => ({ x: 0, y: 0, released: true, slow: true }))
-  assert.ok(t > 1.4 && t < 4, `${t} s for two tiles`)
 })
 
 test('a rise stops a walker however it is met, is jumped by one who jumps, and one sent with a click jumps it', () => {

@@ -109,6 +109,8 @@ const stageFor = (area: Area, solid: boolean): Stage => ({ area, solid, ground: 
 
 /** The ground is made in squares this many tiles wide, so that only those in view need be drawn. */
 const CHUNK = 48
+/** The light of the cursor: how far it reaches and how high it hangs, in tiles, and how strong it is by day, when the sun drowns most of it, and by night. */
+const SPARK = { reach: 4.5, up: 1, day: 6, night: 4 }
 
 /** What an ambusher lies in, in each land. */
 const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush']
@@ -149,6 +151,8 @@ export class Diorama {
   /** The hero's legs, and how the hero stands, as last drawn. */
   private gait: Pose = { legs: 0, up: 0, tilt: 0, lean: 0, aside: 0, spin: 0 }
   /** Lamps along the streets, of which the nearest few cast light after dark. */
+  /** The light the cursor casts on what lies under it. It is always there, though dark while there is no cursor, as a change in how many lights there are would hold everything up. */
+  private readonly spark = new THREE.PointLight(0xffdc9a, 0, SPARK.reach, 1.1)
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffb866, 0, 9, 1.4))
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
@@ -185,6 +189,7 @@ export class Diorama {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     host.appendChild(this.renderer.domElement)
     this.scene.add(this.people)
+    this.scene.add(this.spark)
     this.scene.fog = this.fog
     this.air = new Air(this.scene, new THREE.Vector3(-13, 22, 15), 26, 0.09)
     this.skins = {
@@ -666,8 +671,6 @@ export class Diorama {
   get distance(): number { return this.interior ? ROOM : this.cavern ? DEEP : this.near }
 
   /** How steeply the camera looks down, as rise over run. */
-  /** How deep a stretch of ground looks on the screen, beside one as long that runs across it. */
-  get squat(): number { return Math.sin((this.pitch * Math.PI) / 180) }
   get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
 
   /** Puts a ring round a sprite of so many pixels, wherever its card stands. */
@@ -892,6 +895,18 @@ export class Diorama {
   pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => groundAt(this.area, x, y) * STEP) }
   project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, groundAt(this.area, x, y) * STEP + up, y) }
   zoom(by: number) { if (!this.interior && !this.cavern) this.near = Math.max(NEAREST, Math.min(FURTHEST, this.near * (by > 0 ? 0.88 : 1.13))) }
+  /** Holds the cursor's light over a spot on the ground, or puts it out. */
+  light(at: { x: number; y: number } | null, dt: number, hour: number) {
+    const shut = this.interior || this.cavern
+    let full = 0
+    if (at) {
+      const [r, g, b] = MOODS[this.area.region[tileAt(this.area, at.x, at.y)]].ground[0], pale = (r * 0.3 + g * 0.59 + b * 0.11) / 255
+      // Pale ground throws back so much that the same light would glare on it.
+      full = (SPARK.day + (SPARK.night - SPARK.day) * (shut ? 1 : gloom(hour))) * Math.max(0.3, Math.min(1, 1.45 - pale * 1.45))
+    }
+    this.spark.intensity += (full - this.spark.intensity) * (1 - Math.exp(-dt * 12))
+    if (at) this.spark.position.set(at.x, groundAt(this.area, at.x, at.y) * STEP + SPARK.up, at.y)
+  }
   /** Steps through the camera's settings, and names the one now in use. */
   variant() { this.look = (this.look + 1) % LOOKS.length; return LOOKS[this.look].name }
 

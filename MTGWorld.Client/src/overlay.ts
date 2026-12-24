@@ -1,4 +1,3 @@
-import { REACH } from './stick.ts'
 import { hex, type RGB } from './art/pixels.ts'
 import { MOODS } from './art/palette.ts'
 import type { Diorama } from './render/diorama.ts'
@@ -294,22 +293,18 @@ export class Overlay {
     g.globalAlpha = 1
   }
 
-  /** The hub of the stick the player is steered with, faintly, and the way it is pushed. */
-  hub(knob: { x: number; y: number }, push: { x: number; y: number }) {
-    const ctx = this.g, x = knob.x - push.x, y = knob.y - push.y
-    ctx.save()
-    ctx.lineCap = 'round'
-    // Dark beneath and light above, to be seen on any ground.
-    for (const [width, color] of [[4, 'rgba(30, 22, 40, 0.28)'], [2, 'rgba(255, 246, 220, 0.5)']] as const) {
-      ctx.lineWidth = width
-      ctx.strokeStyle = color
-      ctx.beginPath()
-      ctx.arc(x, y, REACH, 0, Math.PI * 2)
-      ctx.moveTo(x, y)
-      ctx.lineTo(knob.x, knob.y)
-      ctx.stroke()
-    }
-    ctx.restore()
+  /** Shows on the ground before the player's feet which way they are being led, as they are what one looks at, and not the cursor. */
+  arrow(p: Actor, way: number, hard: number, view: Diorama) {
+    const c = Math.cos(way), s = Math.sin(way), at = (on: number, side: number) => view.project(p.x + c * on - s * side, p.y + s * on + c * side, 0.04)
+    const tip = at(1.12, 0), left = at(0.82, -0.2), notch = at(0.9, 0), right = at(0.82, 0.2), { g } = this
+    if (!tip || !left || !notch || !right) return
+    g.save()
+    g.globalAlpha = 0.35 + 0.4 * hard
+    g.beginPath()
+    g.moveTo(tip.x, tip.y); g.lineTo(left.x, left.y); g.lineTo(notch.x, notch.y); g.lineTo(right.x, right.y); g.closePath()
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#2a1f33'; g.stroke()
+    g.fillStyle = '#fff6dc'; g.fill()
+    g.restore()
   }
 
   resize(w: number, h: number) { this.canvas.width = w; this.canvas.height = h }
