@@ -68,6 +68,18 @@ def main():
     head = np.concatenate([p[2] for p in parts])
     feats = np.concatenate([p[3] for p in parts])
     value = np.concatenate([p[4] for p in parts])
+    # Each game once: runs whose seeds overlap play the same games, and one on both sides of the split would be recognised, not judged.
+    order = np.lexsort((head[:, 2], head[:, 1], head[:, 0]))
+    begins = np.r_[0, np.flatnonzero(np.diff(head[order, 0])) + 1, len(order)]
+    seen, keep = set(), np.ones(len(order), bool)
+    for s, e in zip(begins, begins[1:]):
+        rows = order[s:e]
+        print_ = (len(rows), cards[rows[:4]].tobytes(), cards[rows[-2:]].tobytes())
+        if print_ in seen:
+            keep[rows] = False
+        seen.add(print_)
+    print(f"{len(begins) - 1:,} games, {len(seen):,} of them different")
+    cards, head, feats, value = cards[keep], head[keep], feats[keep], value[keep]
     # Which deck a side plays: the list that shares the most different cards with what that side is seen to own.
     decks = sorted(glob.glob(os.path.join(folder, "*", "*.txt")))
     lists = np.zeros((len(decks), len(names) + 1), np.float32)

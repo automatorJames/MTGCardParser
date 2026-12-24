@@ -122,4 +122,9 @@ fit("summary features and the decks", Numbers(True), 6, 2e-3, batch)
 model = CardSet(num("width", 128), num("layers", 3))
 fit("the cards", model, num("epochs", 6), num("rate", 1e-3), num("batch", 1024))
 if "out" in opts:
-    torch.save({"state": model.state_dict(), "names": names.tolist(), "mean": mean, "std": std, "width": num("width", 128), "layers": num("layers", 3)}, opts["out"])
+    # Some answers in full precision, for the engine's own reading of the model to be held against (consoleutility modelcheck).
+    some = torch.arange(min(400, len(won)))
+    model.eval()
+    with torch.no_grad():
+        examples = [[int(v) for v in head[i, :3]] + [float(x)] for i, x in zip(some.tolist(), model(some.to(dev)).cpu())]
+    torch.save({"examples": examples, "state": model.state_dict(), "names": names.tolist(), "mean": mean, "std": std, "width": num("width", 128), "layers": num("layers", 3)}, opts["out"])
