@@ -42,7 +42,7 @@ public sealed partial class Game
                 // "Artifact offering" (Blast-Furnace Hellkite) names a card type.
                 && (string.Equals(type, "artifact", StringComparison.OrdinalIgnoreCase) ? seen.Types.Contains("Artifact")
                     : seen.IsCreature && seen.Subtypes.Any(s => string.Equals(s, type, StringComparison.OrdinalIgnoreCase)))
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, ReducedByManaCost(obj.Card.ManaCost, x.Card.ManaCost).Plus(RequiredAdditionalMana(obj.Card)), null),
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, ReducedByManaCost(obj.Card.ManaCost, x.Card.ManaCost).Plus(RequiredAdditionalMana(obj, player)), null),
                     HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
             .ToImmutableList();
     }
