@@ -1,22 +1,18 @@
-import { Compass } from './compass.ts'
+import { Stick } from './stick.ts'
 
-/** How long the left button is down before it means "on you go" rather than "to there", in milliseconds. A flick of the mouse says as much at once. */
-const HOLD = 180
-/** Browsers now and then report a leap that no hand has made. */
-const LEAP = 300
-/** For how long after that button goes down a flick sets which way to go, and doesn't only turn it. */
-const SETS = 350
+/** How long the left button is down before it means "this way" rather than "to there", in milliseconds, unless the mouse has moved so far by then, in pixels. */
+const HOLD = 220, MOVED = 5
 
 /** The mouse, which the game gives its meaning to, and the keys. */
 export class Input {
   private readonly stop = new AbortController()
-  private readonly on: HTMLElement
   private held = false
   private since = 0
-  private moved = false
+  private moved = 0
+  private last = { x: 0, y: 0 }
   /** Which way the player is led while the left button is held, and which way a blow is pointed that is struck meanwhile. */
-  readonly way = new Compass()
-  readonly blade = new Compass()
+  readonly way = new Stick()
+  readonly blade = new Stick()
   /** Whether it is the blow that the mouse is turning just now, and not the player. */
   striking = false
   /** Where the cursor is over the world, or null while it is elsewhere. */
@@ -26,14 +22,11 @@ export class Input {
   /** Whether the game is listening at all. */
   enabled = true
   onKey: (code: string) => void = () => {}
-  /** The left button has gone down; and it has come up again without leading anywhere. */
-  onPress: () => void = () => {}
-  onClick: () => void = () => {}
+  onLeft: () => void = () => {}
   onRight: () => void = () => {}
   onWheel: (by: number) => void = () => {}
 
   constructor(on: HTMLElement) {
-    this.on = on
     const signal = this.stop.signal
     const ctrl = (e: KeyboardEvent | MouseEvent) => { this.slow = e.ctrlKey }
     addEventListener('keydown', e => {
@@ -44,29 +37,26 @@ export class Input {
       if (!e.repeat) this.onKey(e.code)
     }, { signal })
     addEventListener('keyup', ctrl, { signal })
-    const at = (e: MouseEvent) => { ctrl(e); if (!this.locked) this.pointer = { x: e.offsetX, y: e.offsetY } }
+    const at = (e: MouseEvent) => { ctrl(e); this.pointer = { x: e.offsetX, y: e.offsetY } }
     on.addEventListener('pointermove', at, { signal })
-    on.addEventListener('pointerleave', () => { if (!this.locked) this.pointer = null }, { signal })
-    // Heard wherever the cursor has got to, as it is only how it moves that counts.
+    on.addEventListener('pointerleave', () => { this.pointer = null }, { signal })
+    // Heard wherever the cursor has got to, as the button may be held beyond the edge of the window.
     addEventListener('mousemove', e => {
-      if (!this.held || Math.hypot(e.movementX, e.movementY) > LEAP) return
-      if (performance.now() - this.since > SETS) this.way.settle()
-      if ((this.striking ? this.blade : this.way).move(e.movementX, e.movementY)) this.lead()
+      const x = e.clientX - this.last.x, y = e.clientY - this.last.y
+      this.last = { x: e.clientX, y: e.clientY }
+      if (!this.held) return
+      this.moved += Math.hypot(x, y)
+      ;(this.striking ? this.blade : this.way).move(x, y)
     }, { signal })
     addEventListener('blur', () => { this.pointer = null; this.slow = false; this.release() }, { signal })
-    addEventListener('mouseup', e => {
-      if (e.button !== 0 || !this.held) return
-      const click = !this.leading
-      this.release()
-      if (click && this.enabled) this.onClick()
-    }, { signal })
+    addEventListener('mouseup', e => { if (e.button === 0) this.release() }, { signal })
     // Mouse events rather than pointer events, which leave out a button pressed while another is down.
     on.addEventListener('mousedown', e => {
       // Or the middle button would start the browser scrolling.
       e.preventDefault()
       at(e)
       if (!this.enabled) return
-      if (e.button === 0) { this.held = true; this.moved = false; this.since = performance.now(); this.onPress() }
+      if (e.button === 0) { this.held = true; this.moved = 0; this.last = { x: e.clientX, y: e.clientY }; this.since = performance.now(); this.onLeft() }
       else if (e.button === 2) this.onRight()
     }, { signal })
     on.addEventListener('contextmenu', e => e.preventDefault(), { signal })
@@ -74,23 +64,11 @@ export class Input {
     on.addEventListener('wheel', e => { e.preventDefault(); this.onWheel(-Math.sign(e.deltaY)) }, { signal, passive: false })
   }
 
-  private get locked(): boolean { return document.pointerLockElement === this.on }
-
-  /** The cursor is put away, so that it can't run into the edge of the screen; it is back where it was when the button is let go. A browser may refuse, and it does nearly as well without. */
-  private lead() {
-    if (this.moved) return
-    this.moved = true
-    try { void Promise.resolve(this.on.requestPointerLock?.() as unknown).catch(() => {}) } catch { /* As well without. */ }
-  }
-
   /** Lets go of the player. */
-  release() {
-    this.held = this.moved = false
-    if (this.locked) document.exitPointerLock()
-  }
+  release() { this.held = false }
 
   /** The left button is held to say "this way", rather than having been clicked to say "to there". */
-  get leading(): boolean { return this.held && (this.moved || performance.now() - this.since > HOLD) }
+  get leading(): boolean { return this.held && (this.moved > MOVED || performance.now() - this.since > HOLD) }
 
-  dispose() { this.release(); this.stop.abort() }
+  dispose() { this.stop.abort() }
 }

@@ -1,5 +1,6 @@
 import { Feet, fit, type Pulse } from './feet.ts'
 import { Input } from './input.ts'
+import { REST } from './stick.ts'
 import { drawMinimap } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
@@ -62,8 +63,7 @@ export class Game {
     this.input = new Input(this.overlay.canvas)
     this.input.onKey = c => this.key(c)
     this.input.onWheel = by => this.view.zoom(by)
-    this.input.onPress = () => { this.input.way.start(this.onScreen(this.sim.player.facing)) }
-    this.input.onClick = () => this.goToCursor()
+    this.input.onLeft = () => { this.goToCursor(); this.takeHold() }
     this.input.onRight = () => this.act()
     this.unheard = settings.subscribe(() => this.apply())
     this.apply()
@@ -108,8 +108,8 @@ export class Game {
 
   private act() {
     const { input } = this
-    // Struck while the player is being led, a blow goes ahead to begin with, and the mouse turns it from there.
-    if (input.leading && !this.led) input.blade.start(input.way.bearing)
+    // Struck while the player is being led, a blow goes ahead to begin with, and the least flick sends it elsewhere.
+    if (input.leading && !this.led) input.blade.start(input.way.bearing, REST)
     this.sim.act(this.aim())
     // From this very moment, or the start of the flick would turn the player.
     input.striking = this.led = input.leading && this.sim.sinceSwing < SLASH.time
@@ -121,7 +121,8 @@ export class Game {
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
   private aim(): number | undefined {
-    if (this.led || this.input.leading) return this.onGround((this.led ? this.input.blade : this.input.way).bearing)
+    const pushed = this.led ? this.input.blade.bearing : this.input.leading ? this.input.way.bearing : null
+    if (pushed !== null) return this.onGround(pushed)
     const c = this.input.pointer, at = c && this.view.pick(c.x, c.y), p = this.sim.player
     if (!at) return undefined
     const x = at.x - p.x, y = at.y + SLASH.up / this.view.slope - p.y
@@ -152,6 +153,13 @@ export class Game {
     const c = this.input.pointer, it = this.under(), at = c && this.view.pick(c.x, c.y)
     if (it) this.sim.visit(it)
     else if (at) this.sim.walkTo(at.x, at.y)
+  }
+
+  /** Takes hold of the stick, pushed towards the cursor as seen from the player, so that a press sets off that way; or at rest, if it is right over them. */
+  private takeHold() {
+    const c = this.input.pointer, at = c && this.view.pick(c.x, c.y), p = this.sim.player
+    const x = at ? at.x - p.x : 0, y = at ? at.y - p.y : 0
+    this.input.way.start(Math.hypot(x, y) > 0.5 ? this.onScreen(Math.atan2(y, x)) : null)
   }
 
   /** What to pick out under the cursor, which is only done while the player stands still. */
@@ -185,11 +193,13 @@ export class Game {
     return guard ? `Challenge the ${guard.name}` : n ? `Enter ${n.name}` : null
   }
 
-  /** While the left button is held the player goes on along their bearing, which the mouse turns. */
+  /** While the left button is held the player goes the way the stick is pushed, always at the same pace. */
   private steer(): Steer {
     if (!this.input.leading) return { x: 0, y: 0, released: true }
     this.sim.stop()
-    const to = this.onGround(this.input.way.bearing)
+    const { bearing } = this.input.way
+    if (bearing === null) return { x: 0, y: 0 }
+    const to = this.onGround(bearing)
     return { x: Math.cos(to), y: Math.sin(to) }
   }
 
@@ -242,6 +252,7 @@ export class Game {
     this.feet.step(dt, sim.encounter || this.held || sim.oof !== null ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), sim.wading, sim.area.kind === 'dungeon' && pulse ? { ...pulse, walk: null } : pulse)
     view.frame(sim, dt, this.feet.pose, hour)
     this.overlay.frame(sim, view, dt, hover, this.feet)
+    if (this.input.leading && this.input.pointer) this.overlay.hub(this.input.pointer, this.input.way)
     this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
     // A meeting is brief, so its coming and going is shown at once.
     const news = this.met !== sim.encounter

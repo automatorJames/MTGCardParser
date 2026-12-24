@@ -1,3 +1,4 @@
+import { REACH } from './stick.ts'
 import { hex, type RGB } from './art/pixels.ts'
 import { MOODS } from './art/palette.ts'
 import type { Diorama } from './render/diorama.ts'
@@ -291,6 +292,24 @@ export class Overlay {
     g.fillStyle = fill
     g.fillText(s, x, y)
     g.globalAlpha = 1
+  }
+
+  /** The hub of the stick the player is steered with, faintly, and the way it is pushed. */
+  hub(knob: { x: number; y: number }, push: { x: number; y: number }) {
+    const ctx = this.g, x = knob.x - push.x, y = knob.y - push.y
+    ctx.save()
+    ctx.lineCap = 'round'
+    // Dark beneath and light above, to be seen on any ground.
+    for (const [width, color] of [[4, 'rgba(30, 22, 40, 0.28)'], [2, 'rgba(255, 246, 220, 0.5)']] as const) {
+      ctx.lineWidth = width
+      ctx.strokeStyle = color
+      ctx.beginPath()
+      ctx.arc(x, y, REACH, 0, Math.PI * 2)
+      ctx.moveTo(x, y)
+      ctx.lineTo(knob.x, knob.y)
+      ctx.stroke()
+    }
+    ctx.restore()
   }
 
   resize(w: number, h: number) { this.canvas.width = w; this.canvas.height = h }

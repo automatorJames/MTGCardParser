@@ -19,7 +19,7 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 
 | | |
 |---|---|
-| Walk | Hold the left button and move the mouse the way to go. It works as a compass (`src/compass.ts`): where the cursor is means nothing, the same movement always turns the player by as much, and with the mouse at rest they keep their bearing. Pressing and flicking at once sets off that way outright. Ctrl goes slowly (`SLOW` in `sim.ts`); there are only the two speeds. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
+| Walk | Hold the left button to set off towards the cursor, and steer from there as with the floating joystick of touch-screen games (`src/stick.ts`): the cursor is the knob, and drags a hub along on a short leash (`REACH`), so the same movement does as much wherever the cursor is, and at rest the player keeps going. Ctrl goes slowly (`SLOW` in `sim.ts`); there are only the two speeds. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
 | Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the mouse turns the slash and not the walk (it starts out ahead of a player being led, and otherwise towards the cursor): the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
 | In town: talk, look, open | Right button, which holds out a hand there, as no blades are drawn in town. It does what there is to do with whoever or whatever is in front of the player; a click with the left button goes to them and does it |
 | Jump | Space. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
@@ -124,7 +124,7 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 | Size | A mob's size goes with its starting life total; guards, who all have a lot of it, are drawn smaller than that (`GUARD_SIZE`) |
 | Striking behind | By moving the mouse that way while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
 | Melee | Buys time to get away; it never destroys, but for a parry |
-| Controls | The mouse alone for now, holding the left button to steer or clicking where to go, with Ctrl to go slowly. Leading the player towards the cursor, faster the further off it was, felt squishy: how far a movement turned them depended on where the cursor happened to be. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
+| Controls | The mouse alone for now, holding the left button to steer or clicking where to go, with Ctrl to go slowly. Leading the player towards the cursor, faster the further off it was, felt squishy: how far a movement turned them depended on where the cursor happened to be. A compass, where moving the mouse turned the player by so much and the cursor meant nothing, didn't feel right either. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
 | Bloom | Only from lights and special things, never from a character for being pale |
 | Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`), after which the mob is dead as though beaten. Nothing takes its place yet |
 | Ambushes | Nothing on the screen says which button to press |

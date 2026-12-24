@@ -33,8 +33,8 @@ export function App() {
       </div>
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       <dl className="keys">
-        <dt>Move</dt><dd>Hold the left button and move the mouse the way you want to go: left goes left, down goes down, and you keep going that way until you move it again. Or click where to go. Hold Ctrl to go slowly</dd>
-        <dt>Attack, enter</dt><dd>Right button. The slash goes ahead of you, or towards the cursor if you aren't holding left, and moving the mouse turns it, even behind you, while you run on. Press it as an ambusher springs to parry. In town it holds out a hand, to talk to people and look at things</dd>
+        <dt>Move</dt><dd>Hold the left button to walk towards the cursor, then steer as with a joystick: push the mouse the way you want to go. The faint ring is the stick, and follows along. Or click where to go. Hold Ctrl to go slowly</dd>
+        <dt>Attack, enter</dt><dd>Right button. The slash goes ahead of you, or towards the cursor if you aren't holding left, and a push of the mouse turns it, even behind you, while you run on. Press it as an ambusher springs to parry. In town it holds out a hand, to talk to people and look at things</dd>
         <dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked</dd>
         <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
       </dl>
@@ -92,7 +92,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">
-          <b>Hold left</b> and move the mouse to steer, or <b>click</b> where to go · <b>Ctrl</b> slow · <b>Right</b> attack or enter, and turn the slash with the mouse · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+          <b>Hold left</b> and push the mouse to steer, like a joystick, or <b>click</b> where to go · <b>Ctrl</b> slow · <b>Right</b> attack or enter, and turn the slash with the mouse · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
       {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
