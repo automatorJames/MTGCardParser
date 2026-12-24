@@ -62,6 +62,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Ganged">The rollouts' players block an attacker with two creatures where they kill it for no more than one of theirs, or two worth little more, as people do, and don't attack into that; they never had, so each such attack came home (off until a match says it helps).</param>
 /// <param name="Twins">Of targets alike in everything (a second Tunnel Surveyor as the first stands) one is tried, not each: two plans that are the same had two chances to score well by luck, and took passing's place among the last.</param>
 /// <param name="Level">Removal that isn't well spent (<see cref="Spending.Cost"/>) loses a tie: passing is played on as long as the best, and is chosen when it scores within <paramref name="PriorMargin"/> of it.</param>
+/// <param name="Mirrors">As <paramref name="Twins"/> for attacks and blocks that differ only in which of two alike creatures goes or is blocked (one of two Glimmers beside Fear of Infinity), and for the same targets named in another order.</param>
+/// <param name="Staying">In its own main phases passing lasts to the final round whatever else is weighed: the margins it has there, for a permanent that can wait for the second main phase and one that arrives idle, count only what lasted that long (off until it is known what it changes).</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
@@ -129,7 +131,9 @@ public sealed record SearchOptions(
     bool Ganged = false,
     bool Clean = true,
     bool Twins = true,
-    bool Level = true);
+    bool Level = true,
+    bool Mirrors = true,
+    bool Staying = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -595,9 +599,20 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// can block, and nothing of theirs is there to swing back (two 2/2s stayed home against an empty board, passing scored a
     /// hair better).
     /// </summary>
+    List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> BlockPlans(GameState state, PlayerId me)
+    {
+        var plans = CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs, _options.Clean);
+        // By attacker, with what blocks it: two alike blocking one is not each blocking one of two alike. (A creature blocking two is like no other.)
+        string Of(ObjectId id, bool alone) => alone ? Alike(state, TargetRef.Of(id), fighting: true) : id.ToString();
+        return !_options.Mirrors ? plans : plans.DistinctBy(plan => string.Join(" | ", plan.GroupBy(x => x.Attacker)
+            .Select(g => $"{Of(g.Key, true)} < {string.Join(" + ", g.Select(x => Of(x.Blocker, plan.Count(y => y.Blocker == x.Blocker) == 1)).Order(StringComparer.Ordinal))}").Order(StringComparer.Ordinal))).ToList();
+    }
+
     List<ImmutableHashSet<ObjectId>> AttackPlans(GameState state, PlayerId me)
     {
         var attacks = CombatPlans.Attacks(state, me, _options.Subsets, _options.Partial);
+        if (_options.Mirrors)
+            attacks = attacks.DistinctBy(x => string.Join(" | ", x.Select(id => Alike(state, TargetRef.Of(id))).Order(StringComparer.Ordinal))).ToList();
         return _options.Declare && attacks.Count > 1 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature)
             && attacks.MaxBy(x => x.Count) is var all && !all.Any(x => state.Object(x) is { } o && Characteristics.AbilitiesOf(state, o).OfType<MTGRulesIR.Model.ActivatedAbility>().Any(a => a.Costs.Any(c => c is MTGRulesIR.Model.TapSelf)))
             ? [all] : attacks;
@@ -638,7 +653,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
         }
-        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs, _options.Clean) is { Count: > 1 } blocks)
+        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && BlockPlans(state, me) is { Count: > 1 } blocks)
         {
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));
@@ -779,7 +794,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
             return new Plan(action, Targets: [first.Target, .. rest.Take(Math.Max(0, prompt.Max - 1))]);
-        }).ToList();
+        }).DistinctBy(x => _options.Mirrors && x.Targets.Count > 1 ? string.Join(" | ", x.Targets.Select(t => t.ToString()).Order(StringComparer.Ordinal)) : string.Join(" ", x.Targets)).ToList();
     }
 
     /// <summary>
@@ -1095,7 +1110,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // k candidates take ⌈log2 k⌉ rounds, as the share per round assumed.
             // The fallback's choice, kept, makes a third.
             // (Level: and passing one more.)
-            bool Kept(int c) => Prior(c) == 0 || _options.Level && spending.Any(x => x > 0) && c == remaining.Where(x => actions[plans[x].Action] is PassPriority).Cast<int?>().FirstOrDefault();
+            bool Kept(int c) => Prior(c) == 0 || (_options.Level && spending.Any(x => x > 0) || _options.Staying && game.State is { StackIsEmpty: true, IsMainPhase: true } own && own.ActivePlayer == me) && c == remaining.Where(x => actions[plans[x].Action] is PassPriority).Cast<int?>().FirstOrDefault();
             if (remaining.Count <= 2 || remaining.Skip(2).All(Kept) || counts.Sum() >= _options.Rollouts * 2)
             {
                 // Second: the winner's mean fell as it was played on, below what a plan dropped early stood at (Withering Torment for a
@@ -1697,13 +1712,14 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             || ability.Costs.All(c => c is MTGRulesIR.Model.TapSelf) && Game.IsManaEffect(ability.Effect) && ManaPayment.Sources(state, source.Controller).Any(s => s.Id == source.Id));
 
     /// <summary>What a target is, the same for two permanents alike in everything that shows; one face down, with something attached to it or in a fight is like no other.</summary>
-    public static string Alike(GameState state, TargetRef target)
+    /// <param name="fighting">An attacker no one blocks yet can be like another that attacks the same.</param>
+    public static string Alike(GameState state, TargetRef target, bool fighting = false)
     {
-        if (target.Object is not { } id || state.Object(id) is not { Zone: Zone.Battlefield, FaceDown: false, Attacking: false, Blocking: null, AttachedTo: null, Counters: null or { Count: 0 }, Choices: null or { Count: 0 } } x
-            || x.PairedWith is not null || state.Battlefield.Any(a => a.AttachedTo == id) || state.ControlEffectList.Any(c => c.Object == id))
+        if (target.Object is not { } id || state.Object(id) is not { Zone: Zone.Battlefield, FaceDown: false, Blocking: null, AttachedTo: null, Counters: null or { Count: 0 }, Choices: null or { Count: 0 } } x
+            || x.Attacking && !fighting || x.PairedWith is not null || state.Battlefield.Any(a => a.AttachedTo == id) || state.ControlEffectList.Any(c => c.Object == id))
             return target.ToString();
         var traits = Characteristics.Of(state, x);
-        return $"{x.Card.Name} {x.Transformed} {x.Controller.Value} {x.Owner.Value} {x.Tapped} {x.Damage} {x.EnteredThisTurn && x.Controller == state.ActivePlayer} {traits.Power}/{traits.Toughness} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))} {traits.Cant("Attack")} {traits.Cant("Block")} {traits.LostAbilities}";
+        return $"{x.Card.Name} {x.Attacking} {x.AttackTarget} {x.Transformed} {x.Controller.Value} {x.Owner.Value} {x.Tapped} {x.Damage} {x.EnteredThisTurn && x.Controller == state.ActivePlayer} {traits.Power}/{traits.Toughness} {string.Join(",", traits.Keywords.OrderBy(k => k, StringComparer.Ordinal))} {traits.Cant("Attack")} {traits.Cant("Block")} {traits.LostAbilities}";
     }
 
     internal static string Key(GameState state, LegalAction action) =>
