@@ -173,6 +173,9 @@ public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, 
 /// <summary>"Target player can't cast instant or sorcery spells this turn", "you can't play lands": who, what, judged from whose side, and until when.</summary>
 public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool OrActivate = false, Quantity MoreThan = null, Selector Abilities = null, string PlayerBinding = null)
 {
+    /// <summary>"During that player's next turn" (Azor, the Lawbringer): the turn it was made in; it holds in their turns after that one only.</summary>
+    public int? InTheirTurnAfter { get; init; }
+
     /// <summary>The keywords the next spell it names has ("the next spell you cast this turn has convoke").</summary>
     public IReadOnlyList<KeywordInstance> Keywords { get; init; } = [];
 

@@ -463,8 +463,9 @@ public sealed class HandWrittenLinesTests11
         Assert.Equal(Zone.Exile, In(game, it));
     }
 
+    // (Aimed at Parnesse's controller, their copy sets off its first ability too, a copy's targets being targeted by it: they pay 4 life or it's countered.)
     [Theory]
-    [InlineData(true, 14, 17)]
+    [InlineData(true, 10, 17)]
     [InlineData(false, 14, 20)]
     public void Parnesses_opponent_aims_the_copy(bool takes, int theirs, int mine)
     {

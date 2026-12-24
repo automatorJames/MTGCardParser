@@ -3735,12 +3735,14 @@ public static class Interpreter
 
             case CantPlay cantPlay:
             {
+                // "During that player's next turn" (Azor, the Lawbringer; Sphinx's Decree): not before that turn begins.
+                var inNextTurn = cantPlay.Duration is DuringPhase { Phase: { Phase: "Turn", Next: true } };
                 var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(OfThatPlayer(cantPlay.Duration, ctx), state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, cantPlay, "duration", ctx);
                 var what = BoundsRead(NameRead(cantPlay.What, ctx), ctx);
                 foreach (var player in Resolver.Players(cantPlay.Player, ctx))
-                    game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, what, ctx.Source, ctx.Controller, until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate)));
+                    game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, what, ctx.Source, ctx.Controller, inNextTurn ? UntilEndOfNextTurnOf(player) : until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate) { InTheirTurnAfter = inNextTurn ? state.Turn : null }));
                 return ctx;
             }
 
@@ -6283,6 +6285,9 @@ public static class Interpreter
                 return ridingFrom with { Play = (MayPlayFrom)WithDuration(ridingFrom.Play, duration) };
             case Sequence sequence:
                 return new Sequence(sequence.Steps.Select(x => WithDuration(x, duration)).ToList());
+            // "Until end of turn, double target creature's power X times" (Exponential Growth): each time for that long.
+            case ForEachOf { Effect: not null } times:
+                return times with { Effect = WithDuration(times.Effect, duration) };
             // "Until end of turn, you may play that card": a permission held for that long is the "may" itself, used or not as its
             // player plays; not a yes or no asked as the effect resolves, whose no would lose it.
             case Optional { Effect: PlayCard or RiddenPlay } mayPlay when duration is not null:
@@ -7053,7 +7058,8 @@ public static class Interpreter
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
             // "Only the chosen creatures can attack during that combat phase": the next to begin, or this one.
-            UntilPhase { Phase.Phase: "EndOfNextCombat" } => temporary with { While = new DuringCombatNumber(Game.CombatsBegun(ctx.State) + (Game.IsCombatStep(ctx.State.Step) ? 0 : 1)), WhileSource = ctx.Source, WhileController = ctx.Controller },
+            // "It can't be blocked this combat": this one, or the next to begin, and no further combat of the turn.
+            UntilPhase { Phase.Phase: "EndOfNextCombat" } or ThisTurn { Period: "Combat" } => temporary with { While = new DuringCombatNumber(Game.CombatsBegun(ctx.State) + (Game.IsCombatStep(ctx.State.Step) ? 0 : 1)), WhileSource = ctx.Source, WhileController = ctx.Controller },
             // "Until end of combat": in force while the turn is in its combat steps, and gone with the turn.
             UntilPhase { Phase.Phase: "EndOfCombatStep" } => temporary with { While = new DuringCombat(), WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,

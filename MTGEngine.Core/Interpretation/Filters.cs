@@ -274,6 +274,9 @@ public static class Filters
             var among = extreme.Among is ObjectSelector { Filter: var amongFilter } ? amongFilter : rest;
             // "The creature card in your graveyard with the greatest power": measured among the cards where it is.
             var pool = obj.Zone == Zone.Battlefield ? state.Battlefield : state.Objects.Values.Where(x => x.Zone == obj.Zone);
+            // "With the greatest power among creatures that player controls" (Kraven the Hunter): the player who controls the one judged.
+            if (among.Controller is { Player: Reference { Binding: null }, Relation: "Control", Negated: false })
+                (among, pool) = (among with { Controller = null }, pool.Where(x => x.Controller == obj.Controller));
             var values = pool.Where(x => Matches(state, among, x, you, source, ctx: ctx)).Select(x => CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(state, x))).ToList();
             var mine = CharacteristicValue(extreme.Characteristic, obj, traits);
             if (values.Count == 0)

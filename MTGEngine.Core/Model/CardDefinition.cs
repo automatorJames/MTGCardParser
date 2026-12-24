@@ -755,6 +755,14 @@ public sealed record CardDefinition(
                 yield return new ReplacementAbility(escapes);
                 continue;
             }
+            // "Exile the top card of your library. For as long as it remains exiled, it has 'you may cast this card from exile as long
+            // as you've cast another spell this turn'" (Monk Class): the cards exiled with it, while that holds.
+            if (ability is StaticAbility { Effect: GrantAbility { Objects: Reference, Ability: EffectLine { Effect: Optional { Effect: MayPlayFrom { Plays: [{ What: Self }], From.Zone: nameof(Zone.Exile), Duration: While { Condition: var given } } lent } } }, While: Did { Effect: Remains { State: "Exiled" } } })
+            {
+                var with = new ObjectSelector(Quantifier.Any, new ObjectFilter { With = [new Related(Relation.ExiledWith, new Self())] });
+                yield return new StaticAbility(lent with { Plays = [lent.Plays[0] with { What = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))])) }], From = null, Duration = null, Among = with }, given);
+                continue;
+            }
             if (ability is EffectLine { Effect: Sequence { Steps: [Optional { Effect: LookAt { What: var exiled } }, Optional { Effect: MayPlayFrom { Among: ObjectSelector { Quantifier: Quantifier.Those } } play }] } }
                 && Game.ExiledWithThis(exiled))
             {
@@ -1107,11 +1115,28 @@ public sealed record CardDefinition(
     /// it, lasting while its condition holds. "This land doesn't untap during your untap step if it has a depletion
     /// counter on it" is a static under that condition.
     /// </summary>
+    static Effect Aimed(Effect effect, Selector at) =>
+        effect switch { GrantAbility grant => grant with { Objects = at }, BecomesAspect becomes => becomes with { Objects = at }, _ => effect };
+
     static IEnumerable<Ability> LastingUntaps(IEnumerable<Ability> abilities)
     {
         Ability previous = null;
         foreach (var ability in abilities)
         {
+            // "Put a bounty counter on target creature …. For as long as that creature has a bounty counter on it, it has '…'"
+            // (Mathas, Fiend Seeker; Minas Morgul, Dark Fortress): part of the ability that chose it, for as long as it says.
+            if (ability is StaticAbility { Effect: GrantAbility { Objects: Reference } or BecomesAspect { Objects: Reference }, While: HasCountersCondition { Holder: Reference { Binding: not null } } asLong } held
+                && previous is ActivatedAbility or TriggeredAbility)
+            {
+                var given = new Lasting(Aimed(held.Effect, asLong.Holder), new While(asLong));
+                previous = previous switch
+                {
+                    ActivatedAbility activated => activated with { Effect = new Sequence([activated.Effect, given]) },
+                    TriggeredAbility triggered => triggered with { Effect = new Sequence([triggered.Effect, given]) },
+                    _ => previous,
+                };
+                continue;
+            }
             if (ability is StaticAbility { Effect: DoesntUntap { If: { } condition } doesnt } statics)
             {
                 if (previous is ActivatedAbility or TriggeredAbility && condition is Did { Effect: Remains { Objects: Self } } or Controls { Objects: Self })
@@ -1246,6 +1271,12 @@ public sealed record CardDefinition(
                 => new StaticAbility((Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(granted with { Duration = null }, x => x is Variable { Name: var used } && used == grantName ? grantX : x), new ItsPhase(grantPhase)),
             // "Your opponents can't cast spells during your turn", "players can't cast spells during combat" (Basandra).
             EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
+            // "As long as the top card of your library is an artifact or creature card, this creature has all activated abilities of that
+            // card" (Skill Borrower, Conspicuous Snoop): "that card" is the one the condition is about.
+            StaticAbility { While: IsKind { Object: ObjectSelector topCard }, Effect: GainAbilitiesOf { From: ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null } } } gains } borrowed
+                => borrowed with { Effect = gains with { From = topCard } },
+            // "As long as this equipment is attached to a creature, your opponents can't cast spells during your turn" (Conqueror's Flail).
+            StaticAbility { While: { } stands, Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new And([stands, new ItsPhase(phase)])),
             // "During your turn, your opponents can't cast spells or activate abilities of …", "during combat, players can't cast instant spells or …": likewise.
             EffectLine { Effect: Lasting { Effect: CantPlay { Duration: null } cant, Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } } => new StaticAbility(cant, new ItsPhase(phase)),
             // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power": a standing cost change with its x (Game.CostToCast, Game.AbilityCost).

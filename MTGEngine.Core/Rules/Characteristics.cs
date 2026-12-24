@@ -1341,6 +1341,9 @@ public sealed record Characteristics(
         var ctx = EffectContext.Snapshot(state, source.Controller, source.Id);
         if (source.AttachedTo is not { } host || !(source.Card.IsAura || source.Card.IsEquipment))
             return ctx;
+        // "Enchanted creature doesn't untap during its controller's untap step unless that player is the monarch" (Fall from Favor).
+        if (condition is Not { Condition: HasDesignation { Player: PlayerSelector { Kind: PlayerKind.ThatPlayer } } } && state.Object(host) is { } enchanted)
+            return ctx with { TriggerSubject = TargetRef.Of(enchanted.Controller) };
         var names = _namedInCondition.GetValue(condition, x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).OfType<Reference>()
             .Where(r => r.Binding is not null && r.Text is not ("they" or "their" or "them" or "that player" or "that player's" or "that opponent" or "who"))
             .Select(r => r.Binding).Distinct().ToArray());
@@ -1584,7 +1587,7 @@ public sealed record Characteristics(
     /// "As long as this card is in your graveyard and you control a mountain, creatures you control have haste": the
     /// statics that work from a graveyard and hold now, each with its card (controlled by its owner).
     /// </summary>
-    static IEnumerable<(StaticAbility Ability, GameObject Source)> FromGraveyards(GameState state)
+    internal static IEnumerable<(StaticAbility Ability, GameObject Source)> FromGraveyards(GameState state)
     {
         foreach (var player in state.Players)
             foreach (var id in player.Graveyard)
@@ -1696,7 +1699,7 @@ public sealed record Characteristics(
             ? with.OfType<CharacteristicBound>().Where(b => b.Characteristics.Count > 0 && b.Characteristics.All(c => c is "Power" or "Toughness") && !b.Total && b.Value is not AnyOf).ToList()
             : [];
 
-    static bool Applies(GameState state, Selector objects, GameObject source, GameObject obj, Characteristics known = null)
+    internal static bool Applies(GameState state, Selector objects, GameObject source, GameObject obj, Characteristics known = null)
     {
         if (obj.Zone != Zone.Battlefield)
             return AppliesElsewhere(objects, source, obj);

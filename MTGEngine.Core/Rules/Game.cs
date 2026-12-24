@@ -1437,7 +1437,7 @@ public sealed partial class Game
 
     IEnumerable<PlayRestriction> RestrictionsOn(PlayerId player)
     {
-        foreach (var restriction in State.PlayRestrictionList.Where(x => x.Player == player))
+        foreach (var restriction in State.PlayRestrictionList.Where(x => x.Player == player && (x.InTheirTurnAfter is not { } made || State.Turn > made && State.ActivePlayer == player)))
             yield return restriction;
         foreach (var source in State.Battlefield.ToList())
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
@@ -5061,7 +5061,7 @@ public sealed partial class Game
         // A permanent tapped for mana with no mana ability resolving after (an effect that taps it "for mana"): its triggered mana abilities now.
         if (_tappedForMana.Count > 0)
             ResolveManaTriggers();
-        var pending = _pending.ToList();
+        var pending = CopiesAsAimed(_pending);
         _pending.Clear();
         var manaTriggered = _manaTriggered.ToHashSet(ReferenceEqualityComparer.Instance);
         _manaTriggered.Clear();
@@ -6037,6 +6037,9 @@ public sealed partial class Game
                 if (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, other.Controller, other.Id)) == true)
                     Consider(new ReplacementAbility(standing.Effect), other);
         }
+        // "As long as this card is in your graveyard, each human creature you control enters with an additional +1/+1 counter on it" (Dearly Departed).
+        foreach (var (standing, card) in Characteristics.FromGraveyards(State).Where(x => x.Ability.Effect is EntersBattlefield { Objects: ObjectSelector or Union }).ToList())
+            Consider(new ReplacementAbility(standing.Effect), card);
 
         return tapped && !untapped;
     }
