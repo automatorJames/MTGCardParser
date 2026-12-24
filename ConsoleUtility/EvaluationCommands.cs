@@ -48,8 +48,34 @@ static class EvaluationCommands
     /// with <c>every</c>, each decision a search made, with the search's estimate of the decider's chance to win
     /// (<see cref="SearchAgent.LastValue"/>). A searching agent is handed the game.
     /// </summary>
-    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every) : IGameDecisionMaker
+    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every, int replays = 0, int seed = 0) : IGameDecisionMaker
     {
+        /// <summary>
+        /// The share of the games the player choosing wins from here, the hidden cards dealt again and both sides played by the simple
+        /// bot to the end: what a judge of the position is after, where one game's winner is that and luck. Null if few were decided.
+        /// </summary>
+        double? Replayed(Game game, PlayerId me)
+        {
+            var (won, decided) = (0, 0);
+            for (var i = 0; i < replays; i++)
+            {
+                var own = unchecked(seed * 31 + game.State.Turn * 1000003 + i * 15485863);
+                var copy = game.Copy(game.State.Players.Select(p => (IDecisionMaker)new HeuristicAgent(own + 7919 * (p.Id.Value + 1))).ToList(), seed: own,
+                    state: HiddenInformation.Redeal(game.State, me, new Random(own)));
+                try
+                {
+                    copy.Continue(maxTurns: 40);
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+                if (copy.State.Winner is { } winner)
+                    (won, decided) = (won + (winner == me ? 1 : 0), decided + 1);
+            }
+            return decided * 2 > replays ? (double)won / decided : null;
+        }
+
         void Note(GameState state)
         {
             if (every)
@@ -67,6 +93,14 @@ static class EvaluationCommands
 
         public DecisionResponse Decide(Game game, Decision decision)
         {
+            if (replays > 0)
+            {
+                // The first choice of an action in every fourth turn, from a turn that differs by game.
+                if (decision is ChooseAction first && (game.State.Turn + seed) % 4 == 0 && (samples.Count == 0 || samples[^1].Turn != game.State.Turn)
+                    && Replayed(game, first.Player) is { } share)
+                    samples.Add(new Noted(game.State, game.State.Turn, first.Player, share));
+                return inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision);
+            }
             Note(game.State);
             if (inner is not IGameDecisionMaker searching)
                 return inner.Decide(game.State, decision);
@@ -114,12 +148,14 @@ static class EvaluationCommands
         var cards = dump && Number("cards", 0) != 0;
         // every=1 (with agent=search): every searched decision is a position, labelled with the search's value too.
         var every = Number("every", 0) != 0;
+        // replays=32 (with dump): only a few positions a game, each from the side of the player to act, its value the share won of that many games played on from it.
+        var replays = Number("replays", 0);
 
         FitGame PlayOne(int g)
         {
             var gameSeed = seed + g;
             var noted = new List<Noted>();
-            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every), new Sampler(Make(gameSeed + 7919), noted, every)], gameSeed, mulligans: Number("mulligans", 1) != 0);
+            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every, replays, gameSeed), new Sampler(Make(gameSeed + 7919), noted, every, replays, gameSeed)], gameSeed, mulligans: Number("mulligans", 1) != 0);
             try
             {
                 game.Run(maxTurns: 40);
@@ -132,7 +168,7 @@ static class EvaluationCommands
                 return new FitGame(g, false, false, []);
             var positions = new List<Position>();
             foreach (var (state, turn, decider, value) in noted)
-                foreach (var player in state.Players)
+                foreach (var player in state.Players.Where(x => replays == 0 || x.Id == decider))
                     positions.Add(new Position(g, turn, player.Id.Value, player.Id == winner, standard.Features(state, player.Id),
                         Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id), dump ? PositionFeatures.Of(state, player.Id) : null,
                         value is { } v ? (player.Id == decider ? v : 1 - v) : null, cards ? PositionCards.Of(state, player.Id) : null));
