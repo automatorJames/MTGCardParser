@@ -6171,7 +6171,10 @@ public static class Interpreter
                 || play.Duration is ThisTurn && single.Filter is { Zone.Zone: nameof(Zone.Exile), With: [WithCounters] }
                 // "You may cast an artifact spell from among them this turn" (Chiss-Goria, Forge Tyrant), "you may cast a creature spell from your
                 // graveyard this turn" (Chainer, Nightmare Adept): which one is said as it's cast.
-                || play.Duration is ThisTurn);
+                || play.Duration is ThisTurn or UntilPhase { Phase: { Phase: "EndOfTurn", Next: false } });
+        // "You may play a card exiled with {this}" (Raphael, Most Attitude), "you may cast an instant or sorcery spell from among them" (Muse
+        // Vortex): one of those, whichever it is.
+        var oneOfThose = play.Card is ObjectSelector { Quantifier: Quantifier.Any, Count: null, Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.ExiledWith or Relation.Among });
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             // "A legendary spell from your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable): one, of all those.
             : play.Card is Union { Conjunction: Connective.Or, Members: { } places } && places.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } })
@@ -6199,7 +6202,7 @@ public static class Interpreter
                 game.GrantPlay(play, owned.ToImmutableList(), owned.Key.Value, ctx, rider: rider);
             return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
         }
-        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: oneOf && cards.Count > 1);
+        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: (oneOf || oneOfThose) && cards.Count > 1);
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 
