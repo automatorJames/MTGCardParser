@@ -1,3 +1,5 @@
+using MTGEngine.Agents.Evaluation;
+using MTGEngine.Agents.Search;
 using MTGEngine.Core;
 using MTGRulesIR.Lowering;
 using MTGRulesIR.Model;
@@ -24,6 +26,43 @@ static class GivingUp
                 DealDamage or GainLife => 0.3,
                 _ => 0,
             })));
+
+    /// <summary>
+    /// What a permanent of its own costs it when given up, sacrificed or returned to its owner's hand, <paramref name="worth"/> being
+    /// what it's worth by itself. What the spell or ability paid for aims at, last of all (Dissection Tools' equip sacrificed the
+    /// creature it was to go on); an aura on what the spell removes, nothing, for it falls off anyway; one that holds a creature of
+    /// the opponent's down, that creature (Unable to Scream sacrificed from Arabella, Abandoned Doll, which then won the game); a
+    /// creature borrowed for the turn, nothing but its attack (Vengeful Possession's went back, and Disturbing Mirth was sacrificed).
+    /// Returned, a tapped land it can play again this turn costs nothing and a permanent only the mana to cast it again, where a token
+    /// is gone (Fear of Isolation returned a Glimmer).
+    /// </summary>
+    public static double Cost(GameState state, PlayerId me, GameObject obj, double worth, CostPayment paying = null)
+    {
+        if (paying?.Targets.Contains(TargetRef.Of(obj.Id)) == true)
+            return 50;
+        var returned = paying?.Action is ChangeZone { To.Zone: "Hand" };
+        if (obj.Controller != obj.Owner && state.ControlEffectList.Any(x => x.Object == obj.Id && x.Player == me && x.ExpiresAfterTurn is { } last && last <= state.Turn))
+            return state.ActivePlayer == me && state.Step < Step.DeclareAttackers && !obj.Tapped ? 0.3 * Math.Max(0, Characteristics.Of(state, obj).Power) : -0.5;
+        if (obj.AttachedTo is { } on && state.Object(on) is { Zone: MTGEngine.Core.Zone.Battlefield } bearer && Characteristics.Of(state, bearer) is { IsCreature: true } traits)
+        {
+            if (paying?.Targets.Contains(TargetRef.Of(on)) == true && state.Object(paying.Source)?.Card is { } card
+                && card.Abilities.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or Exile { Objects: ObjectSelector { Quantifier: Quantifier.Target } } or ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target } }))
+                return 0.1;
+            if (bearer.Controller != me && !obj.Card.IsEquipment)
+                worth = Math.Max(worth, 0.4) + Math.Max(0, (bearer.FaceDown ? 1.4 : Spending.Printed(bearer.Card) + Worths.Extra(bearer.Card))
+                    - EvaluationTerms.CreatureValue(bearer, traits) * Standing.Share(state, bearer, traits));
+        }
+        if (!returned || obj.IsToken)
+            return worth;
+        var player = state.Player(me);
+        if (!obj.Card.IsLand)
+            return Math.Min(worth, 0.3 + 0.25 * obj.Card.ManaCost.ManaValue);
+        var again = state.ActivePlayer == me && state.Step <= Step.Main2 && player.LandsPlayedThisTurn == 0;
+        var waiting = player.Hand.Any(x => state.Object(x)?.Card.IsLand == true);
+        // (With lands enough one more or less is little: a Swamp of seven, another in hand, before a 1/1.)
+        var spare = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) > 6;
+        return (again && !waiting ? 0 : spare ? 0.3 : waiting ? 1 : 0.4) + (obj.Tapped ? 0 : 0.4);
+    }
 
     /// <summary>
     /// "As an additional cost to cast this spell, sacrifice a creature or enchantment or pay {2}" (Betrayer's Bargain, which chose by

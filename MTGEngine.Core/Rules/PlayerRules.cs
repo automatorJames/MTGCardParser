@@ -312,12 +312,14 @@ public sealed partial class Game
     /// </summary>
     public string ChoosingFor { get; set; }
 
-    /// <summary>Runs <paramref name="pay"/> as the paying of a cost.</summary>
-    T AsCost<T>(Func<T> pay)
+    CostPayment _payment;
+
+    /// <summary>Runs <paramref name="pay"/> as the paying of a cost; what is chosen meanwhile is chosen knowing <paramref name="payment"/>.</summary>
+    T AsCost<T>(Func<T> pay, CostPayment payment = null)
     {
-        var outer = PayingCosts;
-        PayingCosts = true;
+        var (outer, before) = (PayingCosts, _payment);
+        (PayingCosts, _payment) = (true, payment);
         try { return pay(); }
-        finally { PayingCosts = outer; }
+        finally { (PayingCosts, _payment) = (outer, before); }
     }
 }
