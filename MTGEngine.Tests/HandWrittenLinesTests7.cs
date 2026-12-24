@@ -397,7 +397,7 @@ public sealed class HandWrittenLinesTests7
         Assert.Equal((1, 1), (On(game, "One"), Tokens(game).Count));
     }
 
-    [Fact(Skip = "fault: its former self's token")]
+    [Fact]
     public void Faerie_Artisans_come_back_knows_nothing_of_its_old_token()
     {
         var game = Start();
@@ -495,7 +495,7 @@ public sealed class HandWrittenLinesTests7
         Cast(game, "Lightning Bolt"); Assert.Equal(life - 6, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: spells cast after")]
+    [Fact]
     public void Thousand_Year_Storm_leaves_out_spells_cast_after()
     {
         var game = Start(new Do("P1")); Put(game, "Thousand-Year Storm");
@@ -503,7 +503,7 @@ public sealed class HandWrittenLinesTests7
         Assert.Equal(11, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: up to one target player")]
+    [Fact]
     public void Volatile_Arsonist_may_spare_the_player()
     {
         var agent = new Do("Foe", few: true);
@@ -567,7 +567,7 @@ public sealed class HandWrittenLinesTests7
         Count(game, it, "-1/-1", -1); Assert.Equal(P1, It(game, foe).Controller);
     }
 
-    [Fact(Skip = "fault: your own sources")]
+    [Fact]
     public void Comeuppance_shields_walkers_and_answers_a_spells_caster()
     {
         var game = Start(null, new Do("P0")); var walker = Enter(game, "Ajani Goldmane"); var loyalty = Counters(game, walker, "loyalty");
@@ -669,7 +669,7 @@ public sealed class HandWrittenLinesTests7
         Begin(game, Step.End); Assert.Equal((1 + Math.Max(more, 0), more < 0 ? 40 : 39), (Hand(game), Library(game)));
     }
 
-    [Fact(Skip = "fault: abilities not countered")]
+    [Fact]
     public void Glen_Elendras_Answer_counters_abilities_and_spares_your_own()
     {
         var game = Start(new Do("P1"), new Do("P0")); var pinger = Put(game, "Prodigal Sorcerer", P1);
@@ -751,14 +751,11 @@ public sealed class HandWrittenLinesTests7
         Raid(TargetRef.Of(P0)); Assert.Equal(2, game.P1().CountersOf("rad"));
     }
 
-    [Fact(Skip = "fault: a player without a permanent")]
-    public void Guff_Rewrites_History_with_a_permanent_of_theirs_alone()
+    [Fact]
+    public void Guff_Rewrites_History_wants_a_permanent_of_each_player()
     {
-        var agent = new Do(); var game = Start(agent, new Do(yes: false)); var it = Put(game, Thing("Theirs", "{2}", "Artifact"), P1); Put(game, "Forest");
-        var (mine, a, b) = (Top(game, Bear), Top(game, Creature("Next"), P1), Top(game, "Island", P1));
-        Cast(game, "Guff Rewrites History");
-        Assert.True((Zone.Library, Zone.Library, 41) == (In(game, it), In(game, mine), Library(game, P0)), Said(game, agent));
-        Assert.Equal((1, 43), (game.State.Objects.Values.Count(x => x.Owner == P1 && x.Zone == Zone.Exile), Library(game, P1) + 1));
+        // As ruled for Vaevictis Asmadi, the Dire, whose words are the same: a player with none leaves it without its targets.
+        var game = Start(); Put(game, Thing("Theirs", "{2}", "Artifact"), P1); Put(game, "Forest"); var it = Put(game, "Guff Rewrites History", zone: Zone.Hand); Assert.False(CanCast(game, it)); Put(game, Bear, P0); Assert.True(CanCast(game, it));
     }
 
     [Theory]
@@ -811,7 +808,7 @@ public sealed class HandWrittenLinesTests7
         Assert.True(steps.LastIndexOf(Step.Untap) > steps.LastIndexOf(Step.Main2) && steps.LastIndexOf(Step.Draw) < steps.LastIndexOf(Step.End), string.Join(",", steps));
     }
 
-    [Fact(Skip = "fault: no mana cost")]
+    [Fact]
     public void Tarmogoyf_Nests_token_has_the_cards_mana_cost()
     {
         var game = Start(); var land = Put(game, "Forest"); game.Emit(new Attached(Put(game, "Tarmogoyf Nest"), land)); Use(game, land);
@@ -889,7 +886,7 @@ public sealed class HandWrittenLinesTests7
         Assert.StartsWith("Battlefield,Battlefield,", Zones(game, ids)); Assert.NotEqual("Battlefield,Battlefield,Battlefield,Battlefield", Zones(game, ids));
     }
 
-    [Fact(Skip = "fault: piles face up")]
+    [Fact]
     public void Hostile_Negotiations_shares_six_cards_out()
     {
         var (you, them) = (new Do(), new Do()); var game = Start(you, them); var six = Enumerable.Range(0, 6).Select(i => Top(game, Creature("Top " + i))).Reverse().ToArray();
@@ -919,7 +916,7 @@ public sealed class HandWrittenLinesTests7
         game.PlayTurn(P1); Assert.Equal(tapped, string.Join(",", ids.Select(x => It(game, x).Tapped)));
     }
 
-    [Fact(Skip = "fault: a token exiled")]
+    [Fact]
     public void Chaotic_Transformation_replaces_a_token_too()
     {
         var game = Start(new Do("Soldier")); Cast(game, "Raise the Alarm", P1); var bear = Top(game, Bear, P1); Put(game, Creature("Mine"), P0);
@@ -927,7 +924,7 @@ public sealed class HandWrittenLinesTests7
         Cast(game, "Chaotic Transformation"); Assert.True((1, "Battlefield,Library") == (Tokens(game, P1).Count, Zones(game, bear, land)), Said(game, agent));
     }
 
-    [Fact(Skip = "fault: types it had")]
+    [Fact]
     public void Chaotic_Transformation_goes_by_the_type_it_had()
     {
         var agent = new Do("Living Land", few: true); var game = Start(agent); var land = Put(game, Named("Forest") with { Name = "Living Land" }, P1);
@@ -958,7 +955,7 @@ public sealed class HandWrittenLinesTests7
         var plain = Cast(game, Creature("Plain")); Assert.Equal(0, Counters(game, plain));
     }
 
-    [Theory(Skip = "fault: copies itself")]
+    [Theory]
     [InlineData(true, 18, 2)]
     [InlineData(false, 19, 1)]
     public void Ulalek_copies_an_ability_on_the_stack(bool yes, int life, int made)
@@ -1037,7 +1034,7 @@ public sealed class HandWrittenLinesTests7
         Assert.Equal("False,True,True,False", string.Join(",", ids.Select(x => CanCast(game, x, P1)))); Put(game, "Sol Ring"); Assert.True(CanCast(game, ids[0], P1));
     }
 
-    [Fact(Skip = "fault: one player twice")]
+    [Fact]
     public void Parker_Luck_wants_two_players()
     {
         var agent = new Do("P1"); var game = Start(agent); Put(game, "Parker Luck"); var (mine, theirs) = (Top(game, Creature("Mine", cost: "{4}")), Top(game, Creature("Theirs", cost: "{1}"), P1));
@@ -1055,7 +1052,7 @@ public sealed class HandWrittenLinesTests7
         Assert.True((drawn, tokens, foe) == (Hand(game), Tokens(game).Count, In(game, it).ToString()), $"{Hand(game)} {Tokens(game).Count} {In(game, it)} " + Said(game, agent));
     }
 
-    [Fact(Skip = "fault: choices alike, and empty")]
+    [Fact]
     public void Lichs_Mastery_takes_itself_at_the_last()
     {
         var agent = new Do(says: "hand"); var game = Start(agent); var it = Put(game, "Lich's Mastery"); var held = Put(game, Bear, P0, Zone.Hand); Settle(game);
@@ -1072,7 +1069,7 @@ public sealed class HandWrittenLinesTests7
         Begin(game, Step.End); Assert.Equal((0, 1), (Counters(game, a, "-1/-1"), Counters(game, b, "-1/-1")));
     }
 
-    [Fact(Skip = "fault: who cast it")]
+    [Fact]
     public void Wild_Pair_only_for_your_own_cast_from_hand()
     {
         var game = Start(); Put(game, "Wild Pair"); var mate = Top(game, Creature("Mate", 1, 3)); Put(game, Bear, P0); Settle(game); Next(game, P1); Cast(game, Bear, P1); Assert.Equal(Zone.Library, In(game, mate)); Next(game, P0);
@@ -1151,7 +1148,7 @@ public sealed class HandWrittenLinesTests7
         var game = Start(new Do("P1")); Cast(game, "Lightning Bolt"); Put(game, "Alania, Divergent Storm"); Cast(game, "Lightning Bolt"); Assert.Equal((14, 0), (Life(game, P1), Hand(game, P1)));
     }
 
-    [Fact(Skip = "fault: sacrifices itself")]
+    [Fact]
     public void Determined_Iteration_without_a_token_sacrifices_nothing()
     {
         var game = Start(); var it = Put(game, "Determined Iteration"); var bear = Put(game, Bear, P0); Begin(game, Step.BeginCombat); Begin(game, Step.End);
@@ -1259,7 +1256,7 @@ public sealed class HandWrittenLinesTests7
         Use(game, it); Assert.True((there ? Zone.Battlefield : Zone.Library, Zone.Library, there ? 41 : 42) == (In(game, goat), In(game, bear), Library(game)), Said(game, agent));
     }
 
-    [Fact(Skip = "fault: outside the game")]
+    [Fact]
     public void Coax_finds_an_eldrazi_outside_the_game()
     {
         var agent = new Do(); var game = Beside(agent, "World Breaker", "Sol Ring"); Cast(game, "Coax from the Blind Eternities"); Assert.True("World Breaker" == Held(game), Said(game, agent));
@@ -1317,7 +1314,7 @@ public sealed class HandWrittenLinesTests7
         Begin(game, Step.End); Assert.Equal((back ? Zone.Battlefield : Zone.Graveyard, back ? 1 : 0), (In(game, dead), Counters(game, dead, "finality"))); if (back) { Dies(game, dead); Assert.Equal(Zone.Exile, In(game, dead)); }
     }
 
-    [Fact(Skip = "fault: choices alike, and impossible")]
+    [Fact]
     public void Eumidian_Wastewaker_has_who_cant_discard_sacrifice()
     {
         var (you, them) = (new Do(says: "Sacrifice", picks: "Mine"), new Do(says: "Discard")); var game = Start(you, them); var it = Put(game, "Eumidian Wastewaker"); var mine = Put(game, Creature("Mine"), P0); var land = Put(game, "Island", P1);
@@ -1367,7 +1364,7 @@ public sealed class HandWrittenLinesTests7
         Cast(game, "Bounty of Skemfar"); Assert.Equal((46, 0), (Library(game), Hand(game))); Assert.Equal(6, game.P0().Library.TakeLast(6).Count(six.Contains));
     }
 
-    [Fact(Skip = "fault: nobody asked")]
+    [Fact]
     public void Change_of_Plans_phases_out_only_whom_you_like()
     {
         var agent = new Do("One|Two", number: 2, picks: "Two"); var game = Start(agent); var (one, two) = (Put(game, Creature("One"), P0), Put(game, Creature("Two"), P0)); Top(game, Bear); Top(game, Bear);
@@ -1382,7 +1379,7 @@ public sealed class HandWrittenLinesTests7
         game.Emit(new TurnBegan(4, P1)); game.Emit(new PoolEmptied(P1)); Mana(game); var bare = Put(game, Creature("Bare"), P1); Begin(game, Step.Upkeep, P1); Assert.Equal("Exile,Exile,Battlefield,Battlefield", Zones(game, it, bare, theirs, mine)); Assert.Equal(0, Counters(game, theirs, "rope"));
     }
 
-    [Fact(Skip = "fault: choices not named")]
+    [Fact]
     public void Prisoners_Dilemma_names_its_choices()
     {
         var them = new Do(says: "snitch"); var game = Start(null, them); Cast(game, "Prisoner's Dilemma"); Assert.True(12 == Life(game, P1), Said(game, them)); them = new Do(says: "silence"); game = Start(null, them); Cast(game, "Prisoner's Dilemma"); Assert.Equal(16, Life(game, P1)); Assert.Contains(them.Asked, x => x.Contains("silence", StringComparison.OrdinalIgnoreCase));
@@ -1411,7 +1408,7 @@ public sealed class HandWrittenLinesTests7
         Assert.True((life, 40 - life) == (Life(game, P1), Life(game)), $"{Life(game)} {Life(game, P1)}" + Said(game, them)); Assert.Equal(1, On(game, "Forest", P1));
     }
 
-    [Fact(Skip = "fault: both lose")]
+    [Fact]
     public void Triskaidekaphobia_beats_the_thirteen_before_you_lose_your_last()
     {
         var agent = new Do(says: "loses 1"); var game = Start(agent); Put(game, "Triskaidekaphobia"); game.ChangeLife(P0, -19, "lose"); game.ChangeLife(P1, -7, "lose"); Begin(game, Step.Upkeep); Assert.True(game.P1().Lost && !game.P0().Lost, Said(game, agent));
@@ -1425,7 +1422,7 @@ public sealed class HandWrittenLinesTests7
         Mana(game); Play(game, prey); Assert.Equal((Zone.Battlefield, P0), (In(game, prey), It(game, prey).Controller)); game.MoveToZone(prey, Zone.Exile); Next(game, P1); Next(game, P0, Step.Upkeep); Assert.Equal(Zone.Exile, In(game, prey));
     }
 
-    [Fact(Skip = "fault: its own power")]
+    [Fact]
     public void Havoc_Eater_grows_by_the_power_goaded()
     {
         var game = Start(new Do("Foe")); var foe = Put(game, Creature("Foe", 4, 4), P1); Put(game, Creature("Mine", 7, 7), P0); var it = Enter(game, "Havoc Eater"); Assert.Equal((4, true), (Counters(game, it), Now(game, foe).Has("Goaded")));
@@ -1454,7 +1451,7 @@ public sealed class HandWrittenLinesTests7
         Next(game, P1); Assert.Equal((true, false, false), (CanCast(game, b, P1), CanCast(game, theirs, P1), CanCast(game, a, P1))); Next(game, P0); Assert.Equal((false, true), (CanCast(game, a), CanCast(game, mine)));
     }
 
-    [Fact(Skip = "fault: mana abilities")]
+    [Fact]
     public void Sen_Triplets_use_their_hand()
     {
         var game = Start(new Do("P1")); Put(game, "Sen Triplets"); var land = Put(game, "Mountain", P1, Zone.Hand); var bear = Put(game, Creature("Theirs"), P1, Zone.Hand); var pinger = Put(game, "Prodigal Sorcerer", P1); var forest = Put(game, "Forest", P1); var shock = Put(game, "Shock", P1, Zone.Hand); Begin(game, Step.Upkeep); Begin(game, Step.Main1);
@@ -1502,5 +1499,284 @@ public sealed class HandWrittenLinesTests7
         var you = new Do(); var game = Start(you, new Do()); game.Emit(new TurnBegan(2, P1)); var (a, b) = (Put(game, Creature("A"), P1), Put(game, Creature("B"), P1)); game.Emit(new Tapped(b));
         game.Emit(new StepBegan(Step.DeclareAttackers, P1)); game.Emit(new Tapped(a)); game.Emit(new AttackersDeclared(P1, [a], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(a, TargetRef.Of(P0)))); game.Emit(new StepBegan(Step.DeclareBlockers, P1));
         Cast(game, "Illusionist's Gambit"); game.Emit(new Untapped(b)); Assert.Equal((false, false), (It(game, a).Attacking, It(game, a).Tapped)); Assert.Equal("B>P0", Declared(game));
+    }
+
+    [Fact]
+    public void Torgaar_and_Endurance_may_leave_everyone_alone()
+    {
+        var game = Start(new Do(few: true)); var dead = Put(game, Bear, P1, Zone.Graveyard); Enter(game, "Torgaar, Famine Incarnate"); Enter(game, "Endurance"); Assert.Equal((20, 20, Zone.Graveyard), (Life(game), Life(game, P1), In(game, dead)));
+    }
+
+    [Fact]
+    public void Ty_Lee_without_a_target_doesnt_hold_herself()
+    {
+        var game = Start(new Do(few: true, home: true)); var it = Enter(game, "Ty Lee, Chi Blocker"); game.Emit(new Tapped(it)); game.PlayTurn(P1); game.PlayTurn(P0); Assert.False(It(game, it).Tapped);
+    }
+
+    [Fact]
+    public void Kadenas_Silencer_counters_their_ability()
+    {
+        var game = Start(null, new Do("P0")); var pinger = Put(game, "Prodigal Sorcerer", P1); var it = Put(game, "Kadena's Silencer"); game.Emit(new TurnedFace(it, true)); game.Take(Abilities(game, pinger, P1).First(), P1); game.TurnUp(it, pay: false); Settle(game); Assert.Equal(20, Life(game));
+    }
+
+
+    [Fact]
+    public void Archnemesis_goes_over_to_who_attacks_you()
+    {
+        var game = Start(new Do("P1"), new Do(home: true)); var it = Cast(game, "Archnemesis"); Assert.Equal(P1, It(game, it).AttachedToPlayer); var foe = Put(game, Bear, P1); Next(game, P1); Attack(game, foe); Assert.Equal((P1, Zone.Battlefield), (It(game, it).AttachedToPlayer, In(game, it)));
+    }
+
+    [Theory]
+    [InlineData(1, "Battlefield", 0)]
+    [InlineData(2, "Hand", 1)]
+    public void Cartographers_Hawk_wants_more_lands_than_yours(int theirs, string where, int plains)
+    {
+        var game = Start(); var it = Put(game, "Cartographer's Hawk"); Put(game, "Forest"); for (var i = 0; i < theirs; i++) Put(game, "Plains", P1); Top(game, "Plains"); Hit(game, it, P1, 2);
+        Assert.Equal((where, plains), (In(game, it).ToString(), On(game, "Plains")));
+    }
+
+    [Fact]
+    public void Cartographers_Hawk_stolen_goes_home()
+    {
+        var game = Start(); var it = Put(game, "Cartographer's Hawk", P1); game.Emit(new ControlChanged(it, P0)); Settle(game); Put(game, "Plains", P1); Top(game, "Plains"); Hit(game, it, P1, 2); Assert.Equal((1, 0, 1), (Hand(game, P1), Hand(game), On(game, "Plains")));
+    }
+
+    [Fact]
+    public void Interdict_stops_the_ability_and_the_rest_of_the_turn()
+    {
+        var game = Start(new Do("ability"), new Do("P0")); var pinger = Put(game, "Prodigal Sorcerer", P1); game.Take(Abilities(game, pinger, P1).First(), P1); Cast(game, "Interdict"); Assert.Equal(20, Life(game));
+        game.Emit(new Untapped(pinger)); Assert.Empty(Abilities(game, pinger, P1)); Next(game, P1); Assert.NotEmpty(Abilities(game, pinger, P1));
+    }
+
+    [Fact]
+    public void Interdict_cant_target_a_planeswalkers_ability()
+    {
+        var game = Start(null, new Do("P0")); var walker = Put(game, "Ajani Goldmane", P1); var it = Put(game, "Interdict", zone: Zone.Hand); game.Emit(new TurnBegan(2, P1)); game.Emit(new StepBegan(Step.Main1, P1)); Loyal(game, walker, 5);
+        game.Take(Abilities(game, walker, P1).First(x => x.Text.Contains("gain 2", StringComparison.OrdinalIgnoreCase)), P1); Assert.False(CanCast(game, it));
+    }
+
+    [Fact]
+    public void Winnowing_spares_the_kin_of_the_one_you_choose()
+    {
+        var game = Start(new Do(picks: "A|D")); Put(game, Creature("A", type: "Goat"), P0); Put(game, Creature("B", type: "Goat"), P0); Put(game, Creature("C", type: "Cat"), P0); Put(game, Creature("D", type: "Elf"), P1); Put(game, Creature("E", type: "Cat"), P1);
+        Cast(game, "Winnowing"); Assert.Equal("A,B,D", string.Join(",", game.State.Battlefield.Select(x => x.Card.Name).Order()));
+    }
+
+    [Fact]
+    public void Wedding_Ring_shares_draws_on_their_own_turn()
+    {
+        var game = Start(); Put(game, "Wedding Ring"); game.Draw(P1, 1); Settle(game); Assert.Equal(0, Hand(game)); Next(game, P1); var held = Hand(game); game.Draw(P1, 1); Settle(game); Assert.Equal(held, Hand(game));
+        Put(game, "Wedding Ring", P1); game.Draw(P1, 2); Settle(game); Assert.Equal(held + 2, Hand(game)); game.Draw(P0, 1); Settle(game); Assert.Equal((held + 3, 4), (Hand(game), Hand(game, P1) + (1 - Math.Sign(Hand(game, P1) - 2))));
+    }
+
+    [Fact]
+    public void Blade_Beam_takes_one_of_each_player()
+    {
+        var agent = new Do("A|B|C", says: "destroy any number"); var game = Start(agent); var ids = new[] { Put(game, Creature("A"), P1), Put(game, Creature("B"), P1), Put(game, Creature("C"), P0) }; foreach (var x in ids) game.Emit(new Tapped(x));
+        Cast(game, "Cloud's Limit Break"); Assert.True(1 == ids.Take(2).Count(x => In(game, x) == Zone.Graveyard) && In(game, ids[2]) == Zone.Graveyard, Said(game, agent));
+    }
+
+    [Fact]
+    public void Vronos_sends_the_others_away_until_your_turn()
+    {
+        var game = Start(new Do("Ajani Goldmane")); var it = Put(game, "Vronos, Masked Inquisitor"); var ajani = Put(game, "Ajani Goldmane"); Loyal(game, ajani, 4); Walk(game, it, "phase out", 3); Assert.False(It(game, ajani).PhasedOut); Begin(game, Step.End); Assert.True(It(game, ajani).PhasedOut); Assert.False(It(game, it).PhasedOut);
+        game.PlayTurn(P1); Assert.True(It(game, ajani).PhasedOut); game.PlayTurn(P0); Assert.Equal((false, 4), (It(game, ajani).PhasedOut, Counters(game, ajani, "loyalty")));
+    }
+
+    [Fact]
+    public void Veronica_heeds_the_first_nonland_discard()
+    {
+        var game = Start(); Put(game, "Veronica, Dissident Scribe"); ObjectId Card(string name) => Put(game, name, zone: Zone.Hand); void Toss(string name) { game.Discard(P0, Card(name)); Settle(game); }
+        Toss("Forest"); Assert.Empty(Tokens(game)); Toss("Shock"); Assert.Single(Tokens(game)); Toss("Shock"); Assert.Single(Tokens(game)); Next(game, P1); Toss("Shock"); Assert.Equal(2, Tokens(game).Count);
+        game = Start(); Toss("Shock"); Put(game, "Veronica, Dissident Scribe"); Toss("Shock"); Assert.Empty(Tokens(game));
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(9, 0)]
+    public void Overclocked_Electromancer_gets_the_excess_in_energy(int toughness, int less)
+    {
+        var game = Start(); var it = Put(game, "Overclocked Electromancer"); Count(game, it, "+1/+1", 2); var power = Now(game, it).Power; var foe = Put(game, Creature("Foe", 0, toughness), P1); Attack(game, it); power = Now(game, it).Power; Block(game, (foe, it)); Clash(game);
+        Assert.Equal(Math.Max(power - toughness, less), game.P0().Energy);
+    }
+
+    [Fact]
+    public void Mocking_Doppelganger_goads_its_likes()
+    {
+        var game = Start(); var (foe, other, mine) = (Put(game, Bear, P1), Put(game, Creature("Other"), P1), Put(game, Bear, P0)); var it = Enter(game, "Mocking Doppelganger"); Assert.Equal(("Test Bear", true, false, false), (It(game, it).Card.Name, Now(game, foe).Restrictions.Contains("MustAttack"), Now(game, other).Restrictions.Contains("MustAttack"), Now(game, it).Restrictions.Contains("MustAttack")));
+    }
+
+    [Fact]
+    public void Laquatuss_Champion_gives_it_back_to_the_same_player()
+    {
+        var game = Start(new Do("P1|P0")); var it = Enter(game, "Laquatus's Champion"); Assert.Equal((20, 14), (Life(game), Life(game, P1))); game.MoveToZone(it, Zone.Hand); Settle(game); Assert.Equal((20, 20), (Life(game), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Omenpath_Journey_takes_lands_of_different_names()
+    {
+        var game = Start(); foreach (var x in new[] { "Island", "Swamp", "Island", "Plains" }) Top(game, x); var it = Enter(game, "Omenpath Journey"); Assert.Equal("Forest,Island,Plains,Swamp", string.Join(",", game.State.Objects.Values.Where(x => x.Zone == Zone.Exile).Select(x => x.Card.Name).Order()));
+        Begin(game, Step.End); Assert.Equal(3, game.State.Objects.Values.Count(x => x.Zone == Zone.Exile)); Assert.True(game.State.Battlefield.Single(x => x.Id != it).Tapped);
+    }
+
+    [Fact]
+    public void Swallow_Whole_feeds_who_was_tapped()
+    {
+        var game = Start(new Do("Foe", picks: "Eater")); var (eater, foe) = (Put(game, Creature("Eater"), P0), Put(game, Creature("Foe"), P1)); var card = Put(game, "Swallow Whole", zone: Zone.Hand); Assert.False(CanCast(game, card)); game.Emit(new Tapped(foe)); Assert.True(CanCast(game, card));
+        CastIt(game, card); Assert.Equal((1, true, Zone.Exile), (Counters(game, eater), It(game, eater).Tapped, In(game, foe)));
+    }
+
+    [Fact]
+    public void Sower_of_Discord_hurts_the_other()
+    {
+        var game = Start(new Do(few: false)); Enter(game, "Sower of Discord"); var foe = Put(game, Bear, P1); Hit(game, foe, P0, 3, combat: false); Assert.Equal((17, 17), (Life(game), Life(game, P1))); Hit(game, foe, P1, 2); Assert.Equal((15, 15), (Life(game), Life(game, P1))); game.ChangeLife(P1, -1, "lose"); Settle(game); Assert.Equal((15, 14), (Life(game), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Selective_Obliteration_leaves_what_is_only_that_color()
+    {
+        var game = Start(new Do(says: "Red"), new Do(says: "Green")); CardDefinition Of(string name, string cost) => Creature(name, cost: cost); foreach (var (n, c, p) in new[] { ("a", "{R}", P0), ("b", "{R}{G}", P0), ("c", "{G}", P0), ("d", "{3}", P0), ("e", "{G}", P1), ("f", "{R}", P1) }) Put(game, Of(n, c), p); Put(game, "Forest", P1);
+        game.Emit(new ManaAdded(P0, null, 5)); Cast(game, "Selective Obliteration"); Assert.Equal("Forest,a,d,e", string.Join(",", game.State.Battlefield.Select(x => x.Card.Name).Order(StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void Rendmaw_gives_each_a_goaded_bird_for_good()
+    {
+        var game = Start(); Enter(game, "Rendmaw, Creaking Nest"); Assert.Equal((1, 1), (Tokens(game).Count, Tokens(game, P1).Count)); Cast(game, "Ornithopter"); Assert.Equal((2, 2), (Tokens(game).Count, Tokens(game, P1).Count)); Cast(game, "Lightning Bolt"); Next(game, P1); Cast(game, "Ornithopter", P1); Assert.Equal(2, Tokens(game).Count);
+        Next(game, P0); Next(game, P1); Assert.All(Tokens(game, P1), x => Assert.True(Now(game, x.Id).Has("Goaded") && Has(game, x.Id, "Flying")));
+    }
+
+    [Fact]
+    public void Fight_for_the_Throne_grows_then_fights()
+    {
+        var game = Start(new Do("Mine|Foe")); var (mine, foe) = (Put(game, Creature("Mine", 2, 2), P0), Put(game, Creature("Foe", 2, 3), P1)); Cast(game, "Fight for the Throne"); Assert.Equal((1, 2, Zone.Graveyard), (Counters(game, mine), Hurt(game, mine), In(game, foe)));
+    }
+
+    [Fact]
+    public void Inspire_Awe_lets_the_enchanted_fight()
+    {
+        var game = Start(new Do("Host", few: true)); var (host, bear) = (Put(game, Creature("Host"), P0), Put(game, Bear, P0)); var aura = Put(game, "Holy Strength"); game.Emit(new Attached(aura, host)); Settle(game); Cast(game, "Inspire Awe"); Attack(game, host, bear); Block(game); Clash(game); Assert.Equal(17, Life(game, P1)); Hit(game, bear, P1, 1, combat: false); Assert.Equal(16, Life(game, P1));
+    }
+
+    [Fact]
+    public void Fated_Firepower_adds_its_fire()
+    {
+        var game = Start(); var it = Put(game, "Fated Firepower"); Count(game, it, "fire", 2); var (mine, foe) = (Put(game, Creature("Mine", 1, 9), P0), Put(game, Creature("Foe", 1, 9), P1)); Hit(game, mine, P1, 1); Hit(game, mine, foe, 1); Hit(game, mine, P0, 1); Hit(game, foe, P0, 1); Hit(game, mine, mine, 1);
+        Assert.Equal((17, 3, 18, 1), (Life(game, P1), Hurt(game, foe), Life(game), Hurt(game, mine)));
+    }
+
+    [Fact]
+    public void Kid_Loki_hides_whom_you_fed_this_turn()
+    {
+        var game = Start(); Put(game, "Kid Loki"); var (a, b, c) = (Put(game, Bear, P0), Put(game, Bear, P0), Put(game, Bear, P0)); game.Emit(new CountersChanged(a, "+1/+1", 1, P0)); game.Emit(new CountersChanged(b, "+1/+1", 1, P1)); game.Emit(new CountersChanged(c, "charge", 1, P0)); Settle(game);
+        Assert.Equal((true, false, false), (Has(game, a, "Hexproof"), Has(game, b, "Hexproof"), Has(game, c, "Hexproof"))); Next(game, P1); Assert.False(Has(game, a, "Hexproof"));
+    }
+
+    [Fact]
+    public void Meteor_from_the_hand_only_burns()
+    {
+        var game = Start(); var (big, small, rock) = (Put(game, Creature("Big", 1, 9), P1), Put(game, Bear, P0), Put(game, "Sol Ring", P1)); Cast(game, "Ultimate Magic: Meteor"); Assert.Equal((7, "Battlefield,Graveyard,Battlefield"), (Hurt(game, big), Zones(game, big, small, rock)));
+    }
+
+    [Fact]
+    public void Abstract_Performance_shows_the_opponent_one_pile()
+    {
+        var them = new Do(); var game = Start(new Do(few: true, yes: false), them); foreach (var i in Enumerable.Range(0, 4)) Top(game, Creature("Shown")); foreach (var i in Enumerable.Range(0, 4)) Top(game, Creature("Hidden")); Cast(game, "Abstract Performance");
+        var asked = string.Join(";", them.Asked); Assert.True(asked.Contains("Shown") && !asked.Contains("Hidden"), asked); Assert.Equal(4, Hand(game));
+    }
+
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(0, 0)]
+    public void Black_Panther_mines_a_lands_counters(int there, int gained)
+    {
+        var game = Start(new Do("Forest|Foe")); var it = Put(game, "Black Panther, Wakandan King"); var land = Put(game, "Forest"); var foe = Put(game, Creature("Foe"), P1); if (there > 0) Count(game, land, "+1/+1", there); Settle(game); gained = there = Counters(game, land); if (gained == 1) { Count(game, land, "+1/+1", -1); gained = 0; } var (life, hand) = (Life(game), Hand(game)); Use(game, it, "move all"); Assert.Equal((gained, Math.Sign(gained), gained, 0), (Life(game) - life, Hand(game) - hand, Counters(game, foe), Counters(game, land)));
+    }
+
+    [Fact]
+    public void Strong_likes_radiation()
+    {
+        var game = Start(); Put(game, "Strong, the Brutish Thespian"); foreach (var x in new[] { "Shock", "Forest", "Shock", "Shock" }) Top(game, x); game.Emit(new PlayerCountersChanged(P0, "rad", 3)); game.PlayTurn(P0); Assert.Equal((22, 1), (Life(game), game.P0().CountersOf("rad")));
+    }
+
+    [Fact]
+    public void Araumi_exiles_a_card_for_the_one_opponent()
+    {
+        var game = Start(new Do("Test Bear", picks: "Shock", home: true)); var it = Put(game, "Araumi of the Dead Tide"); var bear = Put(game, Bear, P0, Zone.Graveyard); var shock = Put(game, "Shock", zone: Zone.Graveyard); var other = Put(game, "Shock", zone: Zone.Graveyard); Use(game, it); Assert.Equal(1, new[] { shock, other }.Count(x => In(game, x) == Zone.Exile));
+        Use(game, bear); Assert.Equal((Zone.Exile, 1, "Test Bear>P1"), (In(game, bear), Tokens(game).Count, Declared(game).Split('|').FirstOrDefault(x => x.StartsWith("Test")))); Next(game, P1); Assert.NotEmpty(Abilities(game, it).DefaultIfEmpty());
+    }
+
+    [Fact]
+    public void Subjugate_the_Hobbits_takes_the_cheap()
+    {
+        var game = Start(); Cast(game, "Raise the Alarm", P1); var (three, four) = (Put(game, Creature("Three", cost: "{3}"), P1), Put(game, Creature("Four", cost: "{4}"), P1)); Cast(game, "Subjugate the Hobbits"); Next(game, P1); Assert.Equal((2, P0, P1), (Tokens(game).Count, It(game, three).Controller, It(game, four).Controller));
+    }
+
+    [Theory]
+    [InlineData("{3}", true)]
+    [InlineData("{4}", false)]
+    public void Triple_Triad_lends_only_a_lesser_card(string cost, bool lent)
+    {
+        var game = Start(); Put(game, "Triple Triad"); var mine = Top(game, Creature("Mine", cost: "{4}")); var theirs = Top(game, Creature("Theirs", cost: cost), P1); Begin(game, Step.Upkeep); Begin(game, Step.Main1); Assert.Equal((true, lent), (May(game, mine), May(game, theirs))); Play(game, mine); Assert.Equal(Zone.Battlefield, In(game, mine)); Next(game, P1); Next(game, P0, Step.Main1); Assert.False(May(game, theirs));
+    }
+
+    [Fact]
+    public void Triple_Triad_with_a_land_plays_only_it()
+    {
+        var game = Start(); Put(game, "Triple Triad"); var mine = Top(game, "Island"); var theirs = Top(game, "Plains", P1); Begin(game, Step.Upkeep); Begin(game, Step.Main1); Assert.Equal((true, false), (May(game, mine), May(game, theirs)));
+    }
+
+    [Fact]
+    public void Dream_Harvest_stops_at_five()
+    {
+        var game = Start(); var (three, land, two, one) = (Top(game, Creature("Third", cost: "{4}"), P1), Top(game, "Plains", P1), Top(game, Creature("Second", cost: "{4}"), P1), Top(game, Creature("First", cost: "{1}"), P1)); Cast(game, "Dream Harvest"); Assert.Equal("Exile,Exile,Library,Library", Zones(game, one, two, land, three)); Assert.True(May(game, one) && May(game, two)); Play(game, two); Assert.Equal(P0, It(game, two).Controller); Next(game, P1); Next(game, P0); Assert.False(May(game, one));
+    }
+
+    [Fact]
+    public void Zilortha_measures_by_power()
+    {
+        var game = Start(); Put(game, "Zilortha, Strength Incarnate"); var (tall, wide, none, foe) = (Put(game, Creature("Tall", 1, 5), P0), Put(game, Creature("Wide", 5, 1), P0), Put(game, Creature("None", 0, 3), P0), Put(game, Creature("Foe", 5, 1), P1)); foreach (var x in new[] { tall, wide, foe }) Hit(game, foe, x, 1);
+        Assert.Equal("Graveyard,Battlefield,Battlefield,Graveyard", Zones(game, tall, wide, none, foe));
+    }
+
+    [Theory]
+    [InlineData(16, 32, 20)]
+    [InlineData(17, 1, 36)]
+    public void Lily_Bowen_doubles_or_lets_go(int power, int counters, int life)
+    {
+        var game = Start(); var it = Put(game, "Lily Bowen, Raging Grandma"); Count(game, it, "+1/+1", power - Now(game, it).Power); var had = Counters(game, it); Begin(game, Step.Upkeep); Assert.Equal((counters == 1 ? 1 : had * 2, counters == 1 ? 20 + had - 1 : life), (Counters(game, it), Life(game)));
+    }
+
+    [Fact]
+    public void Vexing_Radgull_gives_two_then_adds()
+    {
+        var game = Start(); var it = Put(game, "Vexing Radgull"); var foe = Put(game, Bear, P1); Count(game, foe, "-1/-1", 1); Hit(game, it, P1, 2); Assert.Equal((2, 1), (game.P1().CountersOf("rad"), Counters(game, foe, "-1/-1"))); Hit(game, it, P1, 2); Assert.Equal((3, Zone.Graveyard), (game.P1().CountersOf("rad"), In(game, foe)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Vislor_may_go_over_goaded(bool yes)
+    {
+        var game = Start(new Do(yes: yes)); var it = Enter(game, "Vislor Turlough"); Assert.Equal((yes ? P1 : P0, yes), (It(game, it).Controller, Now(game, it).Has("Goaded"))); if (yes) { game.Emit(new ControlChanged(it, P0)); Settle(game); Assert.False(Now(game, it).Has("Goaded")); }
+    }
+
+    [Fact]
+    public void Corrupted_Grafstone_needs_a_colored_card()
+    {
+        var game = Start(); var it = Put(game, "Corrupted Grafstone"); game.Emit(new Untapped(it)); Put(game, "Sol Ring", zone: Zone.Graveyard); game.Emit(new PriorityGiven(P0)); Assert.DoesNotContain(game.LegalActions(P0).OfType<TapForMana>(), x => x.Source == it); Put(game, Bear, P0, Zone.Graveyard); Tap(game, it, Color.Green); Assert.Equal(1, Pool(game));
+    }
+
+    [Fact]
+    public void Crawling_Sensation_counts_the_land_that_fell_before_it_came()
+    {
+        var game = Start(); var early = Put(game, "Forest"); Dies(game, early); Put(game, "Crawling Sensation"); Dies(game, Put(game, "Forest")); Assert.Empty(Tokens(game)); Next(game, P1); Dies(game, Put(game, "Forest")); Dies(game, Put(game, "Forest")); Assert.Single(Tokens(game));
+    }
+
+
+    [Fact]
+    public void Paranormal_Analyst_saves_the_card_you_didnt_manifest()
+    {
+        var game = Start(new Do(picks: "One")); Put(game, "Paranormal Analyst"); var (two, one) = (Top(game, Creature("Two")), Top(game, Creature("One"))); game.Emit(new KeywordActionTaken("Nothing", P0)); Cast(game, "Under the Skin", settle: false); Settle(game); Assert.Equal((Zone.Battlefield, true, "Two"), (In(game, one), It(game, one).FaceDown, Held(game)));
     }
 }
