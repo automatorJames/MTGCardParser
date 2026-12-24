@@ -455,7 +455,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData("{1}{G}", true, Skip = "fault: X in a discard cost's filter")]
+    [InlineData("{1}{G}", true)]
     [InlineData("{4}{G}", false)]
     public void Kozilek_discards_a_card_of_the_spells_mana_value(string held, bool counters)
     {
@@ -719,7 +719,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal(("4/4", "3/2", "2/2", "2/2"), (PT(game, it), PT(game, link), PT(game, plain), PT(game, foe)));
     }
 
-    [Fact(Skip = "fault: the new name (three cards)")]
+    [Fact]
     public void Witness_Protection_Honest_Work_and_Vitu_Ghazi_name_their_permanents()
     {
         // Two of one legendary name under one player: once each is named otherwise, or as the other is, the legend rule tells.
@@ -1063,7 +1063,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((2, 20, 17, Zone.Exile), (Counters(game, it), Life(game, P1), Life(game), In(game, bolt)));
     }
 
-    [Fact(Skip = "fault: can't cast this unless")]
+    [Fact]
     public void Rakdos_waits_for_an_opponents_blood()
     {
         var game = Start();
@@ -1096,7 +1096,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((Zone.Graveyard, true), (In(game, cycled), CanCast(game, cycled)));
     }
 
-    [Theory(Skip = "fault: can't cast this unless")]
+    [Theory]
     [InlineData("Rock Jockey")]
     [InlineData("Proft, Sinister Mastermind")]
     public void Cant_cast_this_spell_is_heeded(string name)
@@ -1177,7 +1177,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal("3/3", PT(game, Put(game, "Rampant Frogantua")));
     }
 
-    [Fact(Skip = "fault: base power alone")]
+    [Fact]
     public void Arni_Brokenbrow_boasts_one_over_the_greatest_other()
     {
         var game = Start();
@@ -1210,7 +1210,7 @@ public sealed class HandWrittenLinesTests2
     }
 
     [Theory]
-    [InlineData("Spirit", Zone.Hand, Skip = "fault: an Aura card with enchant creature")]
+    [InlineData("Spirit", Zone.Hand)]
     [InlineData("Bear", Zone.Library)]
     public void Tallowisp_fetches_an_Aura_for_a_creature(string type, Zone zone)
     {
@@ -1582,7 +1582,7 @@ public sealed class HandWrittenLinesTests2
         Dies(game, it); Assert.Equal(Zone.Graveyard, In(game, it));
     }
 
-    [Fact(Skip = "fault: no creature type without the creature")]
+    [Fact]
     public void Tom_Bert_and_William_are_no_Troll_as_stone()
     {
         var game = Start();
@@ -1697,7 +1697,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData("Eldrazi", 1, 1)]
-    [InlineData("Eldrazi", 2, 1, Skip = "fault: one of them must block, not each")]
+    [InlineData("Eldrazi", 2, 1)]
     [InlineData("Bear", 1, 0)]
     public void Slayers_Cleaver_must_be_blocked_by_an_Eldrazi(string type, int foes, int blocks)
     {
@@ -1907,7 +1907,7 @@ public sealed class HandWrittenLinesTests2
         game.Emit(new Tapped(Put(game, land, P1))); Settle(game); Assert.Equal((life, 20), (Life(game), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: the end step of that player's next turn")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Suppress_holds_the_hand_until_the_end_of_their_next_turn(bool them)
@@ -1916,9 +1916,9 @@ public sealed class HandWrittenLinesTests2
         var who = them ? P1 : P0; var a = Put(game, Bear, who, Zone.Hand); var b = Put(game, Bear, who, Zone.Hand);
         Cast(game, "Suppress"); Assert.Equal(("Exile,Exile", true), (Zones(game, a, b), game.State.Object(a).FaceDown));
         Begin(game, Step.End, P0); Assert.Equal("Exile,Exile", Zones(game, a, b));
-        Next(game, P1); Assert.Equal("Exile,Exile", Zones(game, a, b)); Begin(game, Step.End, P1);
+        Next(game, P1, Step.Upkeep); Assert.Equal("Exile,Exile", Zones(game, a, b)); Begin(game, Step.End, P1);
         Assert.Equal(them ? "Hand,Hand" : "Exile,Exile", Zones(game, a, b));
-        Next(game, P0); Begin(game, Step.End, P0); Assert.Equal("Hand,Hand", Zones(game, a, b));
+        Next(game, P0, Step.Upkeep); Begin(game, Step.End, P0); Assert.Equal("Hand,Hand", Zones(game, a, b));
     }
 
     [Fact]
@@ -2288,7 +2288,7 @@ public sealed class HandWrittenLinesTests2
 
     [Theory]
     [InlineData("Pacifism", true)]
-    [InlineData("Wild Growth", false, Skip = "fault: with enchant creature")]
+    [InlineData("Wild Growth", false)]
     public void Rootwater_Shaman_flashes_Auras_for_creatures(string aura, bool may)
     {
         var game = Start();
@@ -2516,7 +2516,7 @@ public sealed class HandWrittenLinesTests2
         Assert.Equal((true, false, "Battlefield,Battlefield", 18), (game.State.Object(foe).Tapped, game.State.Object(idle).Tapped, Zones(game, mine, foe), Life(game, P1)));
     }
 
-    [Theory(Skip = "fault: never ends, and a counter counts twice")]
+    [Theory]
     [InlineData(0, "6/1")]
     [InlineData(1, "7/2")]
     public void Halfdane_borrows_a_size_until_the_next_upkeep_ends(int counters, string size)
@@ -2904,7 +2904,7 @@ public sealed class HandWrittenLinesTests2
         Begin(game, Step.End, P0); Assert.Empty(Tokens(game));
     }
 
-    [Theory(Skip = "fault: that player's next step, not the next one")]
+    [Theory]
     [InlineData("Nafs Asp", Step.Draw, 1)]
     [InlineData("Glass Asp", Step.Draw, 2)]
     public void That_players_next_draw_step(string name, Step step, int loss)
@@ -2915,7 +2915,7 @@ public sealed class HandWrittenLinesTests2
         Next(game, P1, step); Assert.Equal(life - loss, Life(game, P1)); Next(game, P0); Next(game, P1, step); Assert.Equal(life - loss, Life(game, P1));
     }
 
-    [Theory(Skip = "fault: that player's next step, not the next one")]
+    [Theory]
     [InlineData("Plague Reaver")]
     [InlineData("Phytotitan")]
     public void That_players_next_upkeep(string name)
@@ -2925,7 +2925,7 @@ public sealed class HandWrittenLinesTests2
         else { Use(game, it); Next(game, P0, Step.Upkeep); Assert.Equal(Zone.Graveyard, In(game, it)); Next(game, P1, Step.Upkeep); Assert.Equal((Zone.Battlefield, P1), (In(game, it), game.State.Object(it).Controller)); }
     }
 
-    [Fact(Skip = "fault: that player's next step, not the next one")]
+    [Fact]
     public void The_Eternal_Wanderer_returns_it_at_its_owners_end_step()
     {
         var game = Start(new Do("Foe")); var it = Put(game, "The Eternal Wanderer"); game.Emit(new CountersChanged(it, "loyalty", 5)); var foe = Put(game, Creature("Foe"), P1);
@@ -2941,5 +2941,66 @@ public sealed class HandWrittenLinesTests2
         var game = Start(); Put(game, Bear, P1, Zone.Hand); Put(game, Bear, P1, Zone.Hand); Put(game, Bear, P0, Zone.Hand);
         var it = Put(game, name); game.DealDamage(it, TargetRef.Of(P1), 0, true); Hit(game, it, P1, 1); 
         Assert.Equal((1, 20), (Hand(game), Life(game))); Assert.True(Life(game, P1) <= life); Assert.Equal(name[0] == 'R' ? 2 : name[0] == 'S' ? 1 : 0, game.P1().Graveyard.Count); Assert.Equal(2, name[0] == 'S' ? Hand(game, P1) : held);
+    }
+
+    [Fact]
+    public void Sabertooth_Cobra_poisons_again_in_that_players_upkeep()
+    {
+        var game = Start(null, new Do(yes: false));
+        Hit(game, Put(game, "Sabertooth Cobra"), P1, 1); Settle(game); Assert.Equal(1, game.P1().Poison);
+        Next(game, P0, Step.Upkeep); Assert.Equal(1, game.P1().Poison); Next(game, P1, Step.Upkeep); Assert.Equal((2, 0), (game.P1().Poison, game.P0().Poison));
+    }
+
+    [Fact]
+    public void Creature_types_go_with_the_creature()
+    {
+        // 205.1a: of a god without its devotion, and of an enchantment that was a creature for a while.
+        var game = Start();
+        var stag = Put(game, "Hidden Stag"); var acrolith = Put(game, "Opal Acrolith"); var god = Put(game, "Erebos, God of the Dead");
+        string Types(ObjectId id) => string.Join(",", Characteristics.Of(game.State, game.State.Object(id)).Subtypes.Order());
+        Assert.Equal("", Types(god)); Put(game, Creature("Five", cost: "{B}{B}{B}{B}"), P0); Assert.Equal("God", Types(god));
+        Next(game, P1); Cast(game, Creature("Foe"), P1); Assert.Equal(("2/4", "Soldier"), (PT(game, acrolith), Types(acrolith)));
+        Next(game, P0); Use(game, acrolith); Assert.Equal((false, ""), (Characteristics.Of(game.State, game.State.Object(acrolith)).IsCreature, Types(acrolith)));
+        Assert.Equal("", Types(stag));
+    }
+
+    [Theory]
+    [InlineData("{3}{G}", true)]
+    [InlineData("{8}{G}", false)]
+    public void Knollspine_Invocation_pays_the_mana_value_it_discards(string held, bool offered)
+    {
+        var game = Start(new Do("P1|Held"));
+        var it = Put(game, "Knollspine Invocation"); for (var i = 0; i < 6; i++) Put(game, "Mountain");
+        var card = Put(game, Creature("Held", cost: held), P0, Zone.Hand);
+        Assert.Equal(offered, Abilities(game, it).Count > 0);
+        if (offered) { game.Take(Abilities(game, it)[0], P0); Settle(game); }
+        Assert.Equal(offered ? (16, Zone.Graveyard) : (20, Zone.Hand), (Life(game, P1), In(game, card)));
+    }
+
+    [Theory]
+    [InlineData("Rancor", true)]
+    [InlineData("Wild Growth", false)]
+    public void Rootwater_Shaman_hastens_only_Auras_with_enchant_creature(string aura, bool now)
+    {
+        var game = Start(); Put(game, "Rootwater Shaman"); Put(game, "Forest"); var id = Put(game, aura, P0, Zone.Hand); Next(game, P1);
+        Assert.Equal(now, game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == id));
+    }
+
+    [Theory]
+    [InlineData("Honest Work", "Humble Merchant")]
+    [InlineData("Witness Protection", "Legitimate Businessperson")]
+    public void An_Aura_names_its_creature_while_it_lasts(string aura, string name)
+    {
+        var game = Start(new Do("Foe")); var foe = Put(game, Creature("Foe"), P1); var id = Cast(game, aura);
+        Assert.Equal([name], Filters.NamesOf(game.State.Object(foe)), StringComparer.OrdinalIgnoreCase);
+        game.MoveToZone(id, Zone.Graveyard); Settle(game); Assert.Equal(["Foe"], Filters.NamesOf(game.State.Object(foe)));
+    }
+
+    [Fact]
+    public void Vitu_Ghazi_is_the_lands_name()
+    {
+        var game = Start(new Do("Forest")); var land = Put(game, "Forest"); Cast(game, "Awakening of Vitu-Ghazi");
+        Assert.Equal(["Vitu-Ghazi"], Filters.NamesOf(game.State.Object(land))); Assert.Equal("9/9", PT(game, land));
+        Assert.Contains("Land", Characteristics.Of(game.State, game.State.Object(land)).Types);
     }
 }
