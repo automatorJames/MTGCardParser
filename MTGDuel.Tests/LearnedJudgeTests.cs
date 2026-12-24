@@ -22,7 +22,7 @@ public sealed class LearnedJudgeTests
     public void It_judges_only_decks_whose_cards_it_knows()
     {
         var model = Small();
-        var known = new[] { "Baseball Bat", "Chainsaw", "Creeping Peeper" };
+        var known = new[] { "Arabella, Abandoned Doll", "Bashful Beastie", "Broodspinner" };
         Assert.All(known, x => Assert.True(model.Knows(x)));
         Assert.Same(model, BotFactory.JudgeFor(model, [Of(known)]));
         Assert.Null(BotFactory.JudgeFor(model, [Of("No Such Card", "Nor This One")]));

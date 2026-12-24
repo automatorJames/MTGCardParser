@@ -151,16 +151,23 @@ static class EvaluationCommands
     /// next turn), half the second judge a turn later, half the policy's value after the next turn with the evaluation a turn later, and what the simple bot's
     /// playouts come to. They pick by the deals from the <c>strongmore</c>th on (<c>picks</c> in the line), which the strong playouts don't use.
     /// Of the decisions where all four pick the same, only a share is played on so (<c>strongagree=0.5</c>; all by default), and stands for the rest (<c>weight</c> in the line).
+    /// <c>strongcap=300</c>: a decision whose strong playouts would take more than so many seconds of one thread, by what its simple ones took (<see cref="Dearer"/>), gets
+    /// fewer of each plan in proportion, two at least. None is left out and what they come to has no say in it: such a decision is only told less exactly.
     /// </summary>
-    sealed record Strong(Func<int, IDecisionMaker> Player, int Times, int More, double Agree)
+    sealed record Strong(Func<int, IDecisionMaker> Player, int Times, int More, double Agree, double Cap = 0)
     {
+        /// <summary>How many simple playouts one by the search bot takes the time of: 33 in the middle of the first twenty decisions, 8 to 140.</summary>
+        const double Dearer = 33;
+
         public IReadOnlyList<int> Playouts(SearchAgent.StudiedDecision x)
         {
             var picks = Picks(x, More).Distinct().ToList();
             // (By a draw of the decision's own, the same whenever it's studied.)
             if (picks.Count == 1 && new Random(x.State.NextObjectId * 7919 + x.State.Turn * 104729 + x.Playouts.Sum(p => p.Count(y => y.Won == true))).NextDouble() >= Agree)
                 return null;
-            return Enumerable.Range(0, x.Plans.Count).Select(p => picks.Count > 1 && picks.Contains(p) ? Math.Max(Times, More) : Times).ToList();
+            var times = Enumerable.Range(0, x.Plans.Count).Select(p => picks.Count > 1 && picks.Contains(p) ? Math.Max(Times, More) : Times).ToList();
+            var cost = times.Select((n, p) => n * Dearer * x.Playouts[p].Average(y => y.Seconds)).Sum();
+            return Cap > 0 && cost > Cap ? times.Select(n => Math.Min(n, Math.Max(2, (int)(n * Cap / cost)))).ToList() : times;
         }
 
         /// <summary>The plan each of the four picks.</summary>
@@ -269,8 +276,8 @@ static class EvaluationCommands
             var agree = options.TryGetValue("strongagree", out var some) ? double.Parse(some, System.Globalization.CultureInfo.InvariantCulture) : 1;
             if (Number("study", 0) <= more)
                 throw new ArgumentException($"study={Number("study", 0)}: the plans are picked by the deals past the first strongmore={more}.");
-            teacher += $",strong={times},more={more},rolls={rolls}{(agree < 1 ? $",agree={agree.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "")}";
-            StudyStrong = new(s => SelfPlayCommands.Service(s, serviceDecks.Value, 1, rollouts: rolls), times, more, agree);
+            teacher += $",strong={times},more={more},rolls={rolls}{(Number("strongcap", 0) is > 0 and var cap ? $",cap={cap}" : "")}{(agree < 1 ? $",agree={agree.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "")}";
+            StudyStrong = new(s => SelfPlayCommands.Service(s, serviceDecks.Value, 1, rollouts: rolls), times, more, agree, Number("strongcap", 0));
         }
         PolicyModel Values(string path) => PolicyModel.Load(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path)));
         if (options.GetValueOrDefault("value") is { } valued)
