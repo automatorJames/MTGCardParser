@@ -2010,6 +2010,9 @@ public sealed partial class Game
         // "An opponent chooses one —": the opponent chooses the mode (two players: the one opponent).
         var modeChooser = modal.Chooser is PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.TargetOpponent } && State.OpponentsOf(player).Select(x => (PlayerId?)x).FirstOrDefault() is { } other ? other : player;
         var options = modal.Texts is { } printed && printed.Count == modal.Modes.Count ? printed : modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
+        // Several orders of the same things, or a word for each, in one sentence (Rite of Ruin, Phyrexian Splicer): each said by what it does.
+        if (options.Distinct().Count() < options.Count)
+            options = ChoiceWords.Clear(options, [.. modal.Modes.Select(m => m.Effect)], options[0], true);
         // "You may choose the same mode more than once": resolve in printed order with independent targets per choice.
         List<Effect> RepeatedSteps(List<int> picks) => picks.Order().GroupBy(m => m)
             .SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1, m + 1).Effect)).ToList();
