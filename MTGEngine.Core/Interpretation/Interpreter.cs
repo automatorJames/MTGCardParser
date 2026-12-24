@@ -3983,7 +3983,9 @@ public static class Interpreter
             case TurnFace turn:
             {
                 foreach (var id in Resolver.Objects(turn.Objects, ctx))
-                    if (turn.Direction is "Up" or "FaceUp")
+                    if (turn.Direction is "Up" or "FaceUp" && game.State.Object(id) is { Zone: Zone.Exile })
+                        game.Emit(new TurnedFace(id, FaceDown: false));
+                    else if (turn.Direction is "Up" or "FaceUp")
                         game.TurnUp(id, pay: false);
                     else
                         game.Emit(new TurnedFace(id, FaceDown: true));
@@ -4613,8 +4615,10 @@ public static class Interpreter
                     && Resolver.Players(state, again.Player, x.Source.Controller, x.Source.Id).Contains(p)) : 0))).ToList())
                 {
                     var own = ctx with { Last = [TargetRef.Of(player)], Acting = player };
-                    var pick = game.Decide(new ChooseOne(player, "Choose one", ChoiceLabels(faced, faced.Options, own)));
-                    ctx = Execute(faced.Options[Math.Clamp(pick.Index, 0, faced.Options.Count - 1)], own);
+                    // (A villainous choice may be one that can't be done, rule 701.55c; any other may not, 608.2d.)
+                    var open = villainous ? faced.Options : PossibleOptions(faced.Options, own);
+                    var pick = open.Count == 1 && !villainous && faced.Options.Count > 1 ? 0 : game.Decide(new ChooseOne(player, "Choose one", ChoiceLabels(faced, open, own))).Index;
+                    ctx = Execute(open[Math.Clamp(pick, 0, open.Count - 1)], own);
                 }
                 return ctx;
             }
@@ -4632,6 +4636,8 @@ public static class Interpreter
                 if (options.Count > 1 && options.Where(x => x is not TurnFace { Direction: "Up" or "FaceUp" } up || Resolver.Objects(up.Objects, ctx).Any(id => state.Object(id) is { FaceDown: true })).ToList() is { Count: > 0 } turnable
                     && turnable.Count < options.Count)
                     options = turnable;
+                // "Exile a permanent you control or a card from your hand or graveyard": only what there is (Lich's Mastery).
+                options = PossibleOptions(options, ctx);
                 if (options.Count == 1)
                     return Execute(options[0], ctx);
                 var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", ChoiceLabels(choice, options, ctx)));
@@ -6376,6 +6382,7 @@ public static class Interpreter
         : node is Draw { Count: Fixed { Value: var drawn } } ? (drawn == 1 ? "Draw a card" : $"Draw {drawn} cards")
         : node is DealDamage { Portions: [{ Amount: Fixed { Value: var dmg } }] } ? $"Deal {dmg} damage"
         : node is PutCounters { Counters: { Kind: { } counterKind, Count: Fixed { Value: var put } } } ? $"Put {(put == 1 ? "a" : put.ToString())} {counterKind} counter{(put == 1 ? "" : "s")}"
+        : node is Discard { Count: Fixed { Value: 1 } } ? "Discard a card"
         : node is Untap ? "Untap"
         : node is Tap ? "Tap"
         : node is Destroy ? "Destroy"
@@ -6491,6 +6498,39 @@ public static class Interpreter
     /// (CardDefinition.NoteModeTexts), cost and all: "{R}, {T}, Exile two cards from your graveyard: This creature deals 2
     /// damage to any target." Null when it isn't known.
     /// </summary>
+    /// <summary>The options of a choice that can be done; all of them when none can.</summary>
+    static IReadOnlyList<Effect> PossibleOptions(IReadOnlyList<Effect> options, EffectContext ctx) =>
+        options.Count > 1 && options.Where(x => Possible(x, ctx)).ToList() is { Count: > 0 } open && open.Count < options.Count ? open : options;
+
+    /// <summary>
+    /// Whether an option may be chosen (608.2d: not one that's impossible): a card to discard, a permanent to sacrifice, a card or
+    /// permanent to exile there is none of. What can't be told is possible.
+    /// </summary>
+    static bool Possible(Effect option, EffectContext ctx)
+    {
+        bool Any(Selector objects) => objects is not ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { } filter } one || filter.Qualifiers?.Any(q => q.Vocabulary is "Position" or "Provenance") == true
+            || Resolver.Objects(one with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx).Count > 0;
+        switch (option)
+        {
+            case Sequence { Steps: [var first, ..] }:
+                return Possible(first, ctx);
+            case Discard { Count: Fixed { Value: > 0 }, UpTo: false, Filter: null } discard:
+                return Resolver.Players(discard.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => ctx.State.Player(p).Hand.Count > 0);
+            case Exile exile:
+                return Any(exile.Objects);
+            // "Reveal an artifact card you own from outside the game or choose one you own in exile" (Karn, the Great Creator).
+            case ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" } outside }:
+                return Any(outside);
+            case ChooseCards { From: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone.Zone: nameof(Zone.Exile) } exiled }:
+                return Resolver.Objects(exiled, ctx).Count > 0;
+            case Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { Controller: null } filter } } sacrifice:
+                var payers = Resolver.Players(sacrifice.Player ?? new PlayerSelector(PlayerKind.You), ctx);
+                return ctx.State.Battlefield.Any(x => payers.Contains(x.Controller) && Filters.Matches(ctx.State, filter, x, x.Controller, ctx.Source, ctx: ctx));
+            default:
+                return true;
+        }
+    }
+
     /// <summary>
     /// The options of "… or …" as they read: Karn, the Great Creator's [−2] offered "Sequence" and "ChangeZone". Where an
     /// option has no printed text of its own, the printed sentence of the ability holding the choice, split at its "or"s,
@@ -6499,6 +6539,17 @@ public static class Interpreter
     static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
     {
         var labels = options.Select(Describe).ToImmutableList();
+        // "Each opponent secretly chooses silence or snitch, then the choices are revealed" (Prisoner's Dilemma): the names.
+        if (options.Count == 2 && LineText.TryGetValue(choice, out var secret)
+            && System.Text.RegularExpressions.Regex.Match(secret, @"\bsecretly chooses? (\w+) or (\w+)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } secrets)
+            return [.. secrets.Groups.Values.Skip(1).Select(x => char.ToUpperInvariant(x.Value[0]) + x.Value[1..])];
+        // "An opponent chooses one of those piles. Put that pile into your graveyard" (Abstract Performance): the cards of each, those
+        // of a pile they can't see only counted.
+        if (labels.Distinct().Count() == 1 && ctx.Game is { } piler && options.All(x => x is Sequence { Steps: [ChangeZone { Objects: Reference { Binding: { } pile } }, ..] } && ctx.Binds.ContainsKey(pile)))
+            return options.Select(x => piler.ShownPile(ctx.Binds[((Reference)((ChangeZone)((Sequence)x).Steps[0]).Objects).Binding], ctx.Acting ?? ctx.Controller)).ToImmutableList();
+        // (The first and second pile of Hostile Negotiations.)
+        if (options.Count == 2 && options.All(x => x is TurnFace { Objects: Reference { Binding: "#pile1" or "#pile2" }, Direction: "FaceUp" }))
+            return ["Turn the first pile face up", "Turn the second pile face up"];
         // "Both on top of your library or both on the bottom of your library": where the places are what tells the options apart.
         if (labels.Distinct().Count() == 1 && options.All(x => x is ChangeZone { To: not null }) && options.Select(x => PlaceWords(((ChangeZone)x).To)).ToImmutableList() is var places && places.Distinct().Count() == places.Count)
             labels = places;
@@ -6513,6 +6564,11 @@ public static class Interpreter
         if (options.Count == 2 && labels[0] == labels[1] && LineText.TryGetValue(choice, out var saying)
             && System.Text.RegularExpressions.Regex.Match(saying, @"\bchooses? (\w+) or (\w+)\.", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } named)
             return [.. named.Groups.Values.Skip(1).Select(x => char.ToUpperInvariant(x.Value[0]) + x.Value[1..])];
+        // "Discard a card, then draw …", "sacrifice a permanent, then draw …": told apart by what they begin with.
+        if (labels.Distinct().Count() == 1 && options.All(x => x is Sequence { Steps.Count: > 0 }))
+            labels = options.Select(x => Describe(((Sequence)x).Steps[0])).ToImmutableList();
+        if (labels.Distinct().Count() == 1 && options.All(x => x is Exile { Objects: ObjectSelector }))
+            labels = options.Select(x => ((ObjectSelector)((Exile)x).Objects).Filter?.Zone?.Zone is { } from && from != nameof(Zone.Battlefield) ? $"Exile a card from your {from.ToLowerInvariant()}" : "Exile a permanent").ToImmutableList();
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;

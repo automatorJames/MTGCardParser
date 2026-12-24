@@ -245,15 +245,20 @@ public sealed partial class Game
 
     public const string FaceDownPile = "#pileFaceDown";
 
+    /// <summary>A pile as <paramref name="viewer"/> sees it: its cards, or of one exiled face down and not turned up (Hostile Negotiations) no more than how many.</summary>
+    internal string ShownPile(ImmutableList<TargetRef> pile, PlayerId viewer) =>
+        pile.Count == 0 ? "(no cards)"
+        : pile.All(x => x.IsObject && State.Object(x.Object.Value) is { Zone: Zone.Exile, FaceDown: true } hidden && !hidden.IsKnownTo(viewer)) ? $"(a face-down pile, {pile.Count} card{(pile.Count == 1 ? "" : "s")})"
+        : string.Join(", ", pile.Select(x => x.IsObject ? State.Object(x.Object.Value)?.Card.Name ?? "?" : x.ToString()));
+
     /// <summary>The pile the chooser (the controller unless "of an opponent's choice") picks of the two separated before (bindings "#pile1" and "#pile2"); the other becomes "the rest".</summary>
     public ImmutableList<ObjectId> ChoosePile(EffectContext ctx, PlayerId? chooser = null)
     {
         if (ctx.Bindings is null || !ctx.Bindings.TryGetValue("#pile1", out var first) || !ctx.Bindings.TryGetValue("#pile2", out var second))
             return [];
-        string Describe(ImmutableList<TargetRef> pile) => pile.Count == 0 ? "(no cards)" : string.Join(", ", pile.Select(x => x.IsObject ? State.Object(x.Object.Value)?.Card.Name ?? "?" : x.ToString()));
         var picking = chooser ?? ctx.Controller;
         var unseen = ctx.Bindings.TryGetValue(FaceDownPile, out var by) && by.Count > 0 && by[0] != TargetRef.Of(picking);
-        var pick = Decide(new ChooseOne(picking, "Choose a pile", [unseen ? $"(the face-down pile, {first.Count} card{(first.Count == 1 ? "" : "s")})" : Describe(first), Describe(second)])).Index;
+        var pick = Decide(new ChooseOne(picking, "Choose a pile", [unseen ? $"(the face-down pile, {first.Count} card{(first.Count == 1 ? "" : "s")})" : ShownPile(first, picking), ShownPile(second, picking)])).Index;
         var chosen = pick == 1 ? second : first;
         ctx.Bindings["#rest"] = pick == 1 ? first : second;
         return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
