@@ -40,7 +40,6 @@ export class Overlay {
         case 'jump': this.burst(h.x, h.y, 4, DUST, 1.2, 0.6); break
         case 'die': this.burst(h.x, h.y, 16, DUST, 2.6, 2.6, 6); break
         case 'parry': this.burst(h.x, h.y, 26, SPARK, 6, 4, 6); this.cries.push({ text: 'Parried!', x: h.x, y: h.y, age: 0 }); break
-        case 'spin': this.burst(h.x, h.y, 8, DUST, 2.6, 0.8); break
         case 'bolt': this.burst(h.x, h.y, 18, DUST, 3, 2, 7); this.cries.push({ text: 'Bye!', x: h.x, y: h.y, age: 0 }); break
         case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 7, DUST, 2.2, 0.8); break

@@ -4,7 +4,6 @@ import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
-import { WHIP, Whip } from './whip.ts'
 import { type Encounter, Sim, SLASH, type Steer } from './world/sim.ts'
 
 export interface Hud {
@@ -28,8 +27,6 @@ export class Game {
   private readonly overlay: Overlay
   private readonly input: Input
   private readonly watch: ResizeObserver
-  /** The hand's try at striking behind after a blow, and where the player was headed as it began. */
-  private whip: { hand: Whip; steer: Steer } | null = null
   private readonly pacer = new Pacer()
   private readonly unheard: () => void
   /** Holds the world still, while it goes on being drawn. */
@@ -74,7 +71,7 @@ export class Game {
   hold(on: boolean) {
     this.held = on
     this.input.enabled = !on
-    if (on) { this.sim.stop(); this.whip = null }
+    if (on) this.sim.stop()
   }
 
   private key(code: string) {
@@ -89,37 +86,16 @@ export class Game {
   }
 
   private act() {
-    const steer = this.steer()
     this.sim.act(this.aim())
-    this.input.trail = []
-    this.whip = this.sim.flickable === null ? null : { hand: new Whip(performance.now() / 1000), steer }
-  }
-
-  /** Follows the cursor through a try at striking behind. While it is away from the front the player runs on as they were, until the try fails; then they go after it, wherever it has got to. */
-  private whipping(): Steer | null {
-    const run = this.sim.flickable, w = this.whip, p = this.sim.player
-    if (run === null || !w) return null
-    const a = this.view.project(p.x, p.y, p.z), b = this.view.project(p.x + Math.cos(run), p.y + Math.sin(run), p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
-    if (!a || !b || !head) return null
-    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, tall = Math.max(1, a.y - head.y)
-    const mid = (a.y + head.y) / 2
-    let ahead = Infinity
-    const take = (c: { x: number; y: number }, at: number) => {
-      const dx = (c.x - a.x) / tall, dy = (c.y - mid) / tall
-      ahead = dx * ux + dy * uy
-      return w.hand.sample(ahead, dx * uy - dy * ux, at)
-    }
-    for (const c of this.input.trail.splice(0)) if (take(c, c.at) === 'done') break
-    if (w.hand.state !== 'done' && this.input.pointer) take(this.input.pointer, performance.now() / 1000)
-    if (w.hand.state === 'done') this.sim.flick()
-    if (w.hand.state === 'done' || w.hand.state === 'failed') { this.whip = null; return null }
-    return ahead < WHIP.home ? w.steer : null
   }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
   private aim(): number | undefined {
     const c = this.input.pointer, at = c && this.view.pick(c.x, c.y), p = this.sim.player
-    return at ? Math.atan2(at.y + SLASH.up / this.view.slope - p.y, at.x - p.x) : undefined
+    if (!at) return undefined
+    const x = at.x - p.x, y = at.y + SLASH.up / this.view.slope - p.y
+    // Right over the player it points nowhere.
+    return Math.hypot(x, y) > 0.2 ? Math.atan2(y, x) : undefined
   }
 
   /** Sends the player to what is under the cursor. Guards stand tall, so they are looked for on the screen, not on the ground. */
@@ -145,7 +121,7 @@ export class Game {
   /** While the left button is held the player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
   private steer(): Steer {
     const still = { x: 0, y: 0 }, c = this.input.pointer, p = this.sim.player
-    if (!this.input.leading) return still
+    if (!this.input.leading) return { ...still, released: true }
     this.sim.stop()
     const feet = this.view.project(p.x, p.y, p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
     if (!c || !feet || !head) return still
@@ -185,7 +161,7 @@ export class Game {
     this.show()
     sim.slope = view.slope
     sim.horizon = 15 * Math.max(1, view.distance)
-    if (!this.held) sim.step(dt, this.whipping() ?? this.steer())
+    if (!this.held) sim.step(dt, { ...this.steer(), aim: this.aim() })
     this.show()
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
     if (sim.happenings.length) {

@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
-import { type Actor, type Happening, type Sim, SLASH, STEP, sweptTo, TRIP } from '../world/sim.ts'
+import { type Actor, type Happening, type Sim, SLASH, slashFrame, STEP, sweptTo, TRIP } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
@@ -93,7 +93,7 @@ export class Diorama {
   private readonly blob = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.5 })
   private readonly flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   private readonly slash: THREE.Mesh
-  private readonly arcs = Array.from({ length: SLASH.frames }, (_, i) => slashTexture(i))
+  private readonly arcs = Array.from({ length: SLASH.frames }, (_, i) => slashTexture(i + 1))
   private readonly pops = new Map<number, number>()
   /** Those who have just died, on their way out. */
   private readonly dying: { f: Stand; since: number; x: number; y: number; z: number; way: number; size: number }[] = []
@@ -459,15 +459,15 @@ export class Diorama {
     this.passing()
 
     // The hero leans into a blow.
-    const swung = sim.sinceSwing / SLASH.time, swept = sweptTo(sim.sinceSwing), lean = swung < 1 ? Math.sin(swung * Math.PI) * 0.22 : 0, hero = this.folk.get(me.id)!
+    const swung = sim.sinceSwing / SLASH.time, opened = slashFrame(sim.sinceSwing), lean = swung < 1 ? Math.sin(swung * Math.PI) * 0.22 : 0, hero = this.folk.get(me.id)!
     hero.body.position.x += Math.cos(sim.swungAt) * lean
     hero.body.position.z += Math.sin(sim.swungAt) * lean
     hero.ghost!.position.copy(hero.body.position)
-    this.slash.visible = swept !== null
-    if (swept !== null) {
+    this.slash.visible = opened > 0
+    if (opened) {
       const m = this.slash.material as THREE.MeshBasicMaterial
-      m.map = this.arcs[Math.floor(swung * this.arcs.length)]
-      m.opacity = swung < 0.75 ? 1 : 0.6
+      m.map = this.arcs[opened - 1]
+      m.opacity = swung < 0.8 ? 1 : 0.6
       this.slash.position.set(me.x, groundAt(a, me.x, me.y) * STEP + me.z + SLASH.up, me.y)
       this.slash.rotation.y = -sim.swungAt
     }
@@ -547,9 +547,9 @@ function blobTexture(): THREE.Texture {
   return texture(p.canvas())
 }
 
-/** One moment of a sword's sweep, seen from above: a crescent to the right of the middle, bright at its leading edge. */
+/** One moment of a sword's sweep, opened by so many jumps, seen from above: a crescent to the right of the middle, bright at its leading edge. */
 function slashTexture(n: number): THREE.Texture {
-  const size = 50, p = new Pixels(size, size), from = -SLASH.half, to = sweptTo(((n + 0.5) / SLASH.frames) * SLASH.time)!
+  const size = 50, p = new Pixels(size, size), from = -SLASH.half, to = sweptTo(n)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x + 0.5 - size / 2, v = y + 0.5 - size / 2, d = Math.hypot(u, v), a = Math.atan2(v, u)

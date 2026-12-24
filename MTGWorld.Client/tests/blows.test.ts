@@ -75,12 +75,12 @@ const ring = field()
 function strikes(dx: number, dy: number, toward: number, size = 1, z = 0): boolean {
   const sim = ring
   sim.actors.length = 0
-  until(sim, () => false, 0.5)
+  until(sim, () => false, 0.6)
   const a = sim.spawn('roam', sim.player.x + dx, sim.player.y + dy, 1)
   a.size = size; a.traits!.poise = 0
   sim.swing(toward)
   // Held where it is for the length of the sweep.
-  for (let t = 0; t < 0.3 && a.stun <= 0; t += DT) { a.x = sim.player.x + dx; a.y = sim.player.y + dy; a.z = z; a.vz = 0; a.mood = 'idle'; sim.step(DT, { x: 0, y: 0 }) }
+  for (let t = 0; t < 0.45 && a.stun <= 0; t += DT) { a.x = sim.player.x + dx; a.y = sim.player.y + dy; a.z = z; a.vz = 0; a.mood = 'idle'; sim.step(DT, { x: 0, y: 0 }) }
   return a.stun > 0
 }
 
@@ -95,6 +95,8 @@ test('a blow strikes what the slash is seen to touch, all along it, and nothing 
   assert.ok(strikes(1.7, 0, E) && !strikes(1.95, 0, E), 'the edge of the body is where the slash should first touch')
   // The ends of the sweep, up and down the screen.
   assert.ok(strikes(0.5, -1.2, E) && strikes(0.5, 1.2, E))
+  // An end that reaches one standing a little behind strikes it, on either side and whichever way the blow goes.
+  for (const s of [1, -1]) assert.ok(strikes(1.18 * s, 0.29, N) && strikes(1.18 * s, -0.29, S) && strikes(0.05, 1.1 * s, E) && strikes(-0.05, 1.1 * s, W) && !strikes(-0.25, 1.1 * s, E))
   // A big body is touched from further off than a small one.
   assert.ok(strikes(2, 0, E, 1.9) && !strikes(2, 0, E, 0.75))
   // However tall, one whose feet are far from the slash isn't struck for its head being seen over it.
@@ -118,48 +120,49 @@ test('those who stand firm are not moved', () => {
   assert.deepEqual([firm.kx, firm.stun, sim.happenings.filter(h => h.kind === 'block').length], [0, 0, 1])
 })
 
-test('a blow flicked back strikes one close behind, and the player runs on, slowed far less than by turning round', () => {
-  const run = (after: (sim: Sim, t: number) => { x: number; y: number }, flick: number | null) => {
-    const sim = field(), p = sim.player, west = () => ({ x: -1, y: 0 })
-    until(sim, () => false, 0.6, west)
-    const a = sim.spawn('roam', p.x + 1.2, p.y, 1), from = p.x
+test('while a blow lasts the cursor turns the slash and not the walk, and then the walk follows the cursor', () => {
+  const west = { x: -1, y: 0 }
+  const run = (point: ((t: number) => number) | null) => {
+    const sim = field(), p = sim.player
+    until(sim, () => false, 0.6, () => west)
+    const a = sim.spawn('roam', p.x + 1.2, p.y, 1), from = [p.x, p.y]
     a.size = 1; a.traits!.poise = 0; a.traits!.pace = 1; a.mood = 'chase'; a.vx = -4.4; a.timer = 9
-    sim.swing(Math.PI)
-    const faced: number[] = []
-    for (let t = 0; t < 1.1; t += DT) {
-      if (flick !== null && t >= flick) { sim.flick(); flick = null }
-      sim.step(DT, after(sim, t))
-      faced.push(Math.cos(p.facing))
+    if (point) sim.swing(Math.PI)
+    let rear = false
+    for (let t = 0; t < 0.39; t += DT) {
+      const aim = point ? point(t) : Math.PI
+      // The steering goes where the cursor does, as it does in the game.
+      sim.step(DT, { x: Math.cos(aim), y: Math.sin(aim), aim })
+      rear ||= Math.cos(p.facing) > 0.99
     }
-    return { sim, a, went: from - p.x, faced, hit: sim.happenings.some(h => h.kind === 'hit' && h.actor === a) }
+    return { sim, went: from[0] - p.x, aside: Math.abs(p.y - from[1]), rear, hit: a.stun > 0 }
   }
-  const on = () => ({ x: -1, y: 0 })
-  const plain = run(on, null), flicked = run(on, 0.35), turned = run((_, t) => ({ x: t > 0.1 && t < 0.5 ? 1 : -1, y: 0 }), null)
-  assert.ok(!plain.hit && flicked.hit)
-  assert.ok(flicked.went < plain.went - 0.2 && flicked.went > turned.went + 1, `on ${plain.went}, flicked ${flicked.went}, turned ${turned.went}`)
-  // Round to the rear, and facing the way it runs again well before the end.
-  assert.ok(Math.max(...flicked.faced) > 0.99 && flicked.faced.at(-1)! < -0.99 && flicked.faced[42] < -0.9)
+  const plain = run(null), ahead = run(() => Math.PI), behind = run(t => (t > 0.08 ? 0 : Math.PI))
+  assert.ok(!ahead.hit && behind.hit && behind.rear)
+  // A blow that lands holds the world still for a moment, which is all that sets them apart.
+  assert.ok(Math.abs(behind.went - plain.went) < 0.3 && behind.aside < 0.01, `${behind.went} of ${plain.went}, ${behind.aside} aside`)
+  const p = behind.sim.player
+  until(behind.sim, () => false, 0.5, () => ({ x: 1, y: 0 }))
+  assert.ok(p.vx > 4 && Math.cos(p.facing) > 0.99, 'afterwards they go where the cursor is')
 })
 
-test('a blow can be flicked only at once, and only by one who is running', () => {
-  const late = field()
-  until(late, () => false, 0.6, () => ({ x: -1, y: 0 }))
-  late.swing(Math.PI)
-  assert.ok(late.flickable !== null)
-  until(late, () => false, 0.5, () => ({ x: -1, y: 0 }))
-  assert.equal(late.flickable, null)
-  late.flick()
-  assert.ok(Math.cos(late.swungAt) < -0.99)
-  const still = field()
-  still.swing(0)
-  assert.equal(still.flickable, null)
-})
-
-test('after a flick, a cursor left behind the player turns them round in the end', () => {
+test('letting go during a blow stops the player, and one standing still stays so while they aim', () => {
   const sim = field()
   until(sim, () => false, 0.6, () => ({ x: -1, y: 0 }))
   sim.swing(Math.PI)
-  sim.flick()
-  until(sim, () => false, 1.2, () => ({ x: 1, y: 0 }))
-  assert.ok(sim.player.vx > 4)
+  for (let t = 0; t < 0.35; t += DT) sim.step(DT, { x: 0, y: 0, released: true, aim: 0 })
+  assert.ok(Math.abs(sim.player.vx) < 0.3)
+  const still = field(), at = still.player.x
+  still.swing(0)
+  for (let t = 0; t < 0.35; t += DT) still.step(DT, { x: 0, y: 0, released: true, aim: 2 })
+  assert.ok(still.player.x === at && Math.abs(still.swungAt - 2) < 0.01)
+})
+
+test('a slash carried right round strikes everyone it passes, once each', () => {
+  const sim = field(), p = sim.player
+  const ring4 = [0, 1, 2, 3].map(i => { const a = sim.spawn('roam', p.x + Math.cos(i * 1.57) * 1.3, p.y + Math.sin(i * 1.57) * 1.3, 1); a.size = 1; a.traits!.poise = 0; a.timer = 9; a.tx = a.x; a.ty = a.y; return a })
+  sim.swing(0)
+  for (let t = 0; t < 0.6; t += DT) sim.step(DT, { x: 0, y: 0, aim: Math.min(6.28, t * 18) })
+  assert.ok(ring4.every(a => a.stun > 0))
+  assert.equal(sim.happenings.filter(h => h.kind === 'hit').length, 4)
 })

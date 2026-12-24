@@ -60,7 +60,7 @@ export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' 
 const MEETING = 0.5
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. */
-export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'spin' | 'bolt' | 'escape'; x: number; y: number; region: number; actor: Actor }
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape'; x: number; y: number; region: number; actor: Actor }
 
 export const WALK = 4.4
 const GRAVITY = 21.7
@@ -70,16 +70,15 @@ const CLEARS = 0.2
 export const LEDGE = 0.4
 /** How near in height a mob must be to take hold of the player. */
 const HOLD = 0.55
-const SWING_EVERY = 0.42
+const SWING_EVERY = 0.5
 /** How high one level of ground is, in tiles. */
 export const STEP = 0.5
-/** The sweep of a blow, which is drawn just as it strikes: how far it reaches, how wide to each side, how high, how long it takes, and in how many jumps. */
-export const SLASH = { reach: 1.43, inner: 0.4, half: 1.3, up: 0.6, time: 0.2, frames: 4 }
-/** How far round the sweep has come at a time since its start, from -half to half, or null when it is over. */
-export function sweptTo(since: number): number | null {
-  if (since >= SLASH.time) return null
-  return -SLASH.half + ((Math.floor((since / SLASH.time) * SLASH.frames) + 1) / SLASH.frames) * SLASH.half * 2
-}
+/** A blow, which is drawn just as it strikes: how far it reaches, how wide to each side, how high; how long the slash takes to open, in how many jumps, and how long it lasts in all; and how fast it can be swung about meanwhile, in radians a second. */
+export const SLASH = { reach: 1.43, inner: 0.4, half: 1.3, up: 0.6, open: 0.16, frames: 4, time: 0.4, turn: 30 }
+/** How many of its jumps the slash has opened by, from 1 to all of them, or 0 when the blow is over. */
+export const slashFrame = (since: number): number => (since >= SLASH.time ? 0 : Math.min(SLASH.frames, Math.floor((since / SLASH.open) * SLASH.frames) + 1))
+/** How far round a slash reaches that has opened so much, from -half to half. */
+export const sweptTo = (frame: number): number => -SLASH.half + (frame / SLASH.frames) * SLASH.half * 2
 /** What of a mob counts as struck when the slash is seen to touch it, for one of the player's size: its body, without what it holds or wears on its head. */
 const BODY = { half: 0.36, tall: 1.6, deep: 0.6 }
 /** How hard an ambusher springs. Until it comes down on the player, about half a second, it can be parried. */
@@ -89,8 +88,6 @@ export const TRIP = 1.15
 
 /** A road is quicker, but only for those who follow it: they must have gone so far along it first, and it takes hold over so much more. */
 const ROAD = { pace: 1.22, after: 1.5, over: 0.7 }
-/** How long after a blow it can still be flicked round to the rear, how long the turn to the rear and the whole spin take, and what is left of the player's pace meanwhile. */
-const FLICK = { window: 0.45, turn: 0.07, spin: 0.3, pace: 0.45 }
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
 
@@ -98,6 +95,10 @@ export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
   x: number
   y: number
+  /** Whether they have let go altogether, rather than having the cursor close by. */
+  released?: boolean
+  /** Which way they point, which is where a blow goes for as long as it lasts. */
+  aim?: number
 }
 
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -128,12 +129,9 @@ export class Sim {
   /** Which way the blow went, and whom it has already struck. */
   swungAt = 0
   private readonly struck = new Set<number>()
-  /** The way the player was running as the last blow began, and how long it can still be flicked round. */
-  private ranTo = 0
-  private flickLeft = 0
-  private spun = false
-  /** Seconds since the player began to spin, which they run on through by themselves; Infinity when they don't. */
-  private carried = Infinity
+  /** The last way the player was led before the blow, which they keep to while it lasts; and whether the blow keeps to its mark, as a parry does. */
+  private course: Steer = { x: 0, y: 0 }
+  private steady = false
   /** How far off a thing is sure to be out of sight. */
   horizon = 15
   /** How steeply the world is seen, as rise over run, so that what looks struck is struck. */
@@ -270,7 +268,7 @@ export class Sim {
     return this.actors.find(a => a.traits?.behavior === 'ambush' && a.mood === 'chase' && Math.hypot(a.x - p.x, a.y - p.y) < 4.5) ?? null
   }
 
-  /** Strikes at what is in front of the player. It wounds nothing: it throws back and stuns, and only for a while. But an ambusher is met in its leap, wherever it comes from, and that is the end of it. */
+  /** Strikes at what is in front of the player, who may go on turning the blow about while it lasts. It wounds nothing: it throws back and stuns, and only for a while. But an ambusher is met in its leap, wherever it comes from, and that is the end of it. */
   swing(toward?: number) {
     const p = this.player
     if (this.encounter || p.mood === 'fallen' || this.sinceSwing < SWING_EVERY) return
@@ -280,10 +278,8 @@ export class Sim {
     if (foe) toward = Math.atan2(foe.y - p.y, foe.x - p.x)
     if (toward !== undefined) p.facing = toward
     this.swungAt = p.facing
-    this.spun = false
     this.happen('swing', p)
-    this.ranTo = Math.atan2(p.vy, p.vx)
-    this.flickLeft = !foe && Math.hypot(p.vx, p.vy) > 1.5 ? FLICK.window : 0
+    this.steady = !!foe
     if (foe) {
       this.happen('parry', foe)
       this.kill(foe)
@@ -292,25 +288,10 @@ export class Sim {
     }
   }
 
-  /** Which way the player is running, while the blow just begun can still be flicked round; or null. */
-  get flickable(): number | null { return this.flickLeft > 0 ? this.ranTo : null }
-
-  /** Carries the blow on round to the rear: the player spins right about, strikes, and runs on the way they were going, a little slowed. */
-  flick() {
-    if (this.flickLeft <= 0 || this.encounter) return
-    this.flickLeft = 0
-    this.sinceSwing = 0
-    this.swungAt = this.ranTo + Math.PI
-    this.spun = true
-    this.carried = 0
-    this.happen('spin', this.player)
-  }
-
   /** Strikes whoever the slash is touching at this moment of its sweep, once each. */
   private sweep() {
-    const to = sweptTo(this.sinceSwing)
-    if (to === null) return
-    const p = this.player
+    const frame = slashFrame(this.sinceSwing), to = sweptTo(frame), p = this.player
+    if (!frame) return
     for (const a of this.actors) {
       if (!a.traits || a.mood === 'hidden' || a.mood === 'fallen' || this.struck.has(a.id) || !this.slashed(a, to)) continue
       this.struck.add(a.id)
@@ -335,11 +316,13 @@ export class Sim {
     const p = this.player, dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy)
     if (d > 4) return false
     const half = BODY.half * a.size, tall = BODY.tall * a.size, deep = 0.2 + BODY.deep * a.size
-    // A tall mob standing behind the player covers the slash on the screen, but isn't struck by it.
-    if (d > 0.3 && Math.abs(turnTo(this.swungAt, Math.atan2(dy, dx))) > SLASH.half + Math.asin(Math.min(1, half / d))) return false
+    // A tall mob standing well behind the player covers the slash on the screen, but isn't struck by it. One a little behind is, if an end of the slash reaches it.
+    if (d > 0.3 && Math.abs(turnTo(this.swungAt, Math.atan2(dy, dx))) > SLASH.half + 0.35 + Math.asin(Math.min(1, half / d))) return false
     const up = this.lift(p) - this.lift(a) + SLASH.up
     for (let r = SLASH.inner; r <= SLASH.reach + 0.001; r += (SLASH.reach - SLASH.inner) / 6)
       for (let w = -SLASH.half; w <= to + 0.001; w += SLASH.half / 10) {
+        // Towards its ends the slash is drawn only far out; there is nothing of it close to the player there.
+        if (Math.abs(w) > 1 && r < 1) continue
         const x = Math.cos(this.swungAt + w) * r, y = Math.sin(this.swungAt + w) * r, at = up + (dy - y) * this.slope
         // Heads far in front of the slash cross it on the screen too, but no one takes that for a touch.
         if (Math.abs(x - dx) < half && Math.abs(dy - y) < deep && at > 0 && at < tall) return true
@@ -383,8 +366,6 @@ export class Sim {
   private meet(foe: Actor, how: Encounter['how']) {
     this.stop()
     this.player.vx = this.player.vy = 0
-    this.flickLeft = 0
-    this.carried = Infinity
     this.encounter = { foe, how, left: MEETING }
   }
 
@@ -417,8 +398,8 @@ export class Sim {
     p.facing = area.kind === 'town' ? -Math.PI / 2 : Math.PI / 2
     this.near = this.guard = null
     this.stop()
-    this.flickLeft = p.road = 0
-    this.carried = Infinity
+    p.road = 0
+    this.course = { x: 0, y: 0 }
     // A moment to see where one has come out, as the cursor is still wherever it was.
     this.freeze = 0.3
     this.version++
@@ -447,11 +428,17 @@ export class Sim {
     this.time += dt
     this.grace -= dt
     this.sinceSwing += dt
-    this.flickLeft -= dt
-    this.stepPlayer(dt, steer)
-    // The body stays with the blow while it lasts, whichever way the feet go.
-    if (this.spun && this.sinceSwing < FLICK.spin) this.player.facing = this.ranTo + this.spin(this.sinceSwing)
-    else if (this.sinceSwing < SLASH.time) this.player.facing = this.swungAt
+    // While a blow lasts, pointing elsewhere turns the blow and not the walk, which goes on as it was.
+    const striking = this.sinceSwing < SLASH.time
+    if (!striking || steer.released) this.course = steer
+    this.stepPlayer(dt, striking && Math.hypot(this.course.x, this.course.y) > 0.05 ? this.course : steer)
+    if (striking) {
+      if (steer.aim !== undefined && !this.steady) {
+        const turn = turnTo(this.swungAt, steer.aim), most = SLASH.turn * dt
+        this.swungAt += Math.max(-most, Math.min(most, turn))
+      }
+      this.player.facing = this.swungAt
+    }
     this.sweep()
     for (const a of [...this.actors]) {
       this.stepActor(a, dt)
@@ -470,12 +457,6 @@ export class Sim {
     return g === Ground.Road || g === Ground.Bridge
   }
 
-  /** How far round a spin has turned: quickly to the rear, there while the blow lasts, and on round to the front. */
-  private spin(since: number): number {
-    if (since < FLICK.turn) return (since / FLICK.turn) * Math.PI
-    return since < SLASH.time ? Math.PI : Math.PI * (1 + (since - SLASH.time) / (FLICK.spin - SLASH.time))
-  }
-
   /** How high an actor's feet are, wherever it is. */
   private lift(a: Actor): number { return groundAt(this.area, a.x, a.y) * STEP + a.z }
 
@@ -490,16 +471,7 @@ export class Sim {
   private stepPlayer(dt: number, steer: Steer) {
     const p = this.player
     if (p.mood === 'fallen') { this.climbOut(p, dt); return }
-    let { x, y } = steer, slowed = 1
-    if (this.carried < Infinity) {
-      this.carried += dt
-      if (this.carried > FLICK.spin) this.carried = Infinity
-      else {
-        slowed = FLICK.pace
-        if (this.path.length) x = y = 0
-        else { x = Math.cos(this.ranTo); y = Math.sin(this.ranTo) }
-      }
-    }
+    let { x, y } = steer
     const push = Math.hypot(x, y)
     if (push > 1) { x /= push; y /= push }
     if (push > 0.05) this.stop()
@@ -515,7 +487,7 @@ export class Sim {
       }
     }
     // In the air it is the leap that carries, whatever lies below.
-    const pace = WALK * slowed * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
+    const pace = WALK * (this.grounded(p) ? this.footing(p) : Math.max(1.05, this.footing(p)))
     this.drive(p, x * pace, y * pace, dt, this.grounded(p) ? 14 : 6)
     for (const a of this.actors) {
       if (a.traits?.behavior !== 'guard') continue

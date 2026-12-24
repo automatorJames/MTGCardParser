@@ -34,8 +34,7 @@ export function App() {
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       <dl className="keys">
         <dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd>
-        <dt>Attack, enter</dt><dd>Right button, towards the cursor. Press it as an ambusher springs to parry</dd>
-        <dt>Strike behind</dt><dd>While running, attack and whip the cursor across to your other side and back, fast</dd>
+        <dt>Attack, enter</dt><dd>Right button. The slash follows the cursor, even behind you, while you run on. Press it as an ambusher springs to parry</dd>
         <dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps</dd>
         <dt>Look</dt><dd>Wheel zooms, V changes the camera, M opens the map</dd>
       </dl>
@@ -93,7 +92,7 @@ function Play({ color, onLeave }: { color: number; onLeave: () => void }) {
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">
-          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, <b>whip</b> the cursor behind you and back to strike there · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
         </div>
       )}
       {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}

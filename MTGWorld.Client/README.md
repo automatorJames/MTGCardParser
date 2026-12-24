@@ -20,8 +20,7 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 | | |
 |---|---|
 | Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
-| Attack; enter or challenge what one stands before | Right button, towards the cursor (or Shift). A mob within reach is struck first. |
-| Strike behind | While running, attack and whip the cursor right across the player to the far side and back to the front, within 0.42 seconds (`WHIP` in `src/whip.ts`): the player spins about, strikes, and runs on, a little slowed. It is meant to be hard; a try that falls short is a plain blow, and the player goes after the cursor wherever it has got to |
+| Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the cursor turns the slash and not the walk: the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
 | Jump | Space |
 
 F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
@@ -60,6 +59,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 | Geography | Patches of the five colors' land spread naturally over one continent; each color also has one large home region with its keep |
 | Mood | Each color's land has its own |
 | Size | A mob's size goes with its starting life total |
+| Striking behind | By pointing there while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
 | Melee | Buys time to get away; it never destroys, but for a parry |
 | Controls | The mouse alone for now, holding the left button to lead or clicking where to go. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
 | Bloom | Only from lights and special things, never from a character for being pale |
