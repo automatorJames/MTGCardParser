@@ -572,6 +572,16 @@ public sealed partial class Lowerer
     Event PhaseEventOf(object value, LoweringContext ctx) =>
         PhaseRefOf(value, ctx) is { } phase ? new PhaseEvent(phase) : (Event)Opaque(typeof(Event), ctx.TextOf(value), value?.GetType().Name);
 
+    /// <summary>
+    /// A step said to be a player's own, "their next upkeep", "that player's next end step", waits for that player's; "the next end step"
+    /// is anyone's. "Return it to the battlefield under its owner's control at the beginning of their next upkeep": the player just named
+    /// is the owner.
+    /// </summary>
+    static Event PlayersOwn(Event when, Effect later, string said) =>
+        when is PhaseEvent { At: { Next: true, Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } } phase && System.Text.RegularExpressions.Regex.IsMatch(said ?? "", @"\b(their|(that|the) player's)\b")
+            ? phase with { At = phase.At with { Whose = later is ChangeZone { UnderControlOf: PlayerSelector { Kind: PlayerKind.OwnerOf } owner } ? owner : new Reference(null, "that player") } }
+            : when;
+
     ZoneRef ZoneOf(object value, LoweringContext ctx) =>
         Lower(value, ctx) switch
         {

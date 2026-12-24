@@ -16,7 +16,10 @@ public class SuppressLine : Glyph, ICardSpecific
                     new Ir.Special("All"),
                     Binding: "#2"),
                 Manner: "FaceDown"),
+            // The end step of their next turn, not of this one when it is theirs: set up as that turn comes.
             new Ir.Delayed(
-                new Ir.PhaseEvent(new("EndStep", "Beginning", Player(Ir.PlayerKind.ThatPlayer), true)),
-                new Ir.ChangeZone(new Ir.Reference("#2", "those cards", "card"), new("Hand", Player(Ir.PlayerKind.ThatPlayer))))));
+                new Ir.PhaseEvent(new("Upkeep", "Beginning", new Ir.Reference("#1", "that player"), true)),
+                new Ir.Delayed(
+                    new Ir.PhaseEvent(new("EndStep", "Beginning", Next: true)),
+                    new Ir.ChangeZone(new Ir.Reference("#2", "those cards", "card"), new("Hand", new Ir.Reference("#1", "that player")))))));
 }

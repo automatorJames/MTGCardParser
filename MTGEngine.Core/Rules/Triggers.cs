@@ -693,6 +693,8 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.You } => step.Player == source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents or PlayerKind.EachOtherPlayer } => step.Player != source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+                    // "At the beginning of their next upkeep": the player it was set up for (Interpreter, Delayed).
+                    PinnedTargets own => own.Refs.Any(x => x.IsPlayer && x.Player == step.Player),
                     // "At the beginning of the monarch's end step."
                     PlayerSelector { Kind: PlayerKind.Monarch } => after.Monarch == step.Player,
                     // "At the beginning of enchanted player's upkeep": a curse's player.

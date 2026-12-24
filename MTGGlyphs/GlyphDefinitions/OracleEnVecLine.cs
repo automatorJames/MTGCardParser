@@ -22,7 +22,7 @@ public class OracleEnVecLine : Glyph, ICardSpecific
                                 new Ir.Special("AnyNumber"),
                                 Binding: "#2")]),
                     new Ir.Delayed(
-                        new Ir.PhaseEvent(new("Upkeep", "Beginning", Player(Ir.PlayerKind.ThatPlayer), true)),
+                        new Ir.PhaseEvent(new("Upkeep", "Beginning", new Ir.Reference("#1", "that player"), true)),
                         Steps(
                             new Ir.Lasting(
                                 new Ir.MustCombat(

@@ -143,7 +143,7 @@ public sealed partial class Lowerer
             }], ZoneOwner: g.Whose == G.Whose.Any ? null : PlayerOf(g.Whose)));
 
         Rule<G.PhaseTrigger>((g, ctx) =>
-            new TriggeredAbility(PhaseEventOf(g.When, ctx), LowerAs<Effect>(g.Effect, ctx)));
+            LowerAs<Effect>(g.Effect, ctx) is var effect ? new TriggeredAbility(PlayersOwn(PhaseEventOf(g.When, ctx), effect, ctx.TextOf(g.When)), effect) : null);
 
         Rule<G.SpellCastTrigger>((g, ctx) =>
             new TriggeredAbility(
@@ -274,8 +274,8 @@ public sealed partial class Lowerer
                 ? Around(g.Effect, ctx, effect => HeldFor(effect, new UntilPhase(until)))
                 : Around(g.Effect, ctx, effect => effect is Sequence { Steps: [Exile gone, ChangeZone { To.Zone: nameof(Zone.Battlefield) } back] }
                     // "Exile this permanent and return it to the battlefield … at the beginning of the next end step": it is exiled now.
-                    ? Seq([gone, new Delayed(PhaseEventOf(g.When, ctx), back)])
-                    : new Delayed(PhaseEventOf(g.When, ctx), effect)));
+                    ? Seq([gone, new Delayed(PlayersOwn(PhaseEventOf(g.When, ctx), back, ctx.TextOf(g.When)), back)])
+                    : new Delayed(PlayersOwn(PhaseEventOf(g.When, ctx), effect, ctx.TextOf(g.When)), effect)));
 
         Rule<G.ThenEffect>((g, ctx) => Lower(g.Effect, ctx));
 

@@ -5133,6 +5133,20 @@ public static class Interpreter
                     Qualifiers = [.. typedSpell.Qualifiers ?? [], new Qualifier(typeNow, Vocabulary: "CreatureType")],
                 } } } }, ctx);
 
+            // "At the beginning of their next upkeep", "… that player's next end step": the step of the player meant now, who is also
+            // "that player" in what is done then.
+            case Delayed { When: PhaseEvent { At: { Whose: Reference or PlayerSelector { Kind: PlayerKind.OwnerOf, Of: Reference } } theirs } inTheirs } own:
+            {
+                if (Resolver.Players(theirs.Whose, ctx) is not [var whose, ..])
+                    return ctx;
+                var their = new PinnedTargets([TargetRef.Of(whose)]);
+                return Execute(own with
+                {
+                    When = inTheirs with { At = theirs with { Whose = their } },
+                    Effect = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(own.Effect, node => node is Reference { Binding: null, Text: "that player" or "the player" } or PlayerSelector { Kind: PlayerKind.ThatPlayer, Binding: null } ? their : node),
+                }, ctx);
+            }
+
             case Delayed delayed:
             {
                 // "When that token leaves the battlefield": watch the tokens this ability just made. If a
