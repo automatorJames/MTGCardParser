@@ -8,7 +8,8 @@ export type Gait = 'plain' | 'stroll' | 'march' | 'sway' | 'shamble' | 'skip' | 
 /**
  * A bar to a line, a sixteenth to a letter: X a firm step, x a step, . a light one that is left out by night, + a hop on
  * the foot that came down last, - nothing. A * is no step but the height of the gait's own flourish, which lasts from the
- * step before it to the step after: it belongs where the tune takes a breath. There are one, two, four or eight bars, so
+ * step before it to the step after: it belongs where the tune takes a breath. It is done every other time it comes round,
+ * and only by someone who has kept walking for a bar; otherwise it is an ordinary step. There are one, two, four or eight bars, so
  * that they come round with the tune.
  */
 export interface Walk { gait: Gait; bars: string[] }

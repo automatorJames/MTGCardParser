@@ -63,8 +63,6 @@ export interface Actor {
   /** The way round what lies between it and the player, if anything does, and seconds until it looks again. */
   route: Point[]
   replan: number
-  /** How far it has lately gone along a road. */
-  road: number
   /** Seconds of being chased that a courier has left in it before it bolts. */
   nerve: number
   /** Which way it last went round something: it keeps to that side rather than dithering. */
@@ -144,8 +142,8 @@ const SPRING = LEAP * 1.05
 /** How long a courier takes over a fall, of which the last part is getting up. */
 export const TRIP = 1.15
 
-/** A road is quicker, but only for those who follow it: they must have gone so far along it first, and it takes hold over so much more. */
-const ROAD = { pace: 1.22, after: 1.5, over: 0.7 }
+/** How much slower than a full walk the player goes when they mean to go slowly. */
+export const SLOW = 0.25
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
 
@@ -153,10 +151,12 @@ export interface Steer {
   /** The direction the player is pushing, in the world, with length up to 1. */
   x: number
   y: number
-  /** Whether they have let go altogether, rather than having the cursor close by. */
+  /** Whether they have let go altogether. */
   released?: boolean
   /** Which way they point, which is where a blow goes for as long as it lasts. */
   aim?: number
+  /** Whether they mean to go slowly, however they are going. */
+  slow?: boolean
 }
 
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -257,7 +257,7 @@ export class Sim {
   private actor(look: Look, region: number, name: string, traits: Traits | null, x: number, y: number): Actor {
     return {
       id: this.nextId++, look, region, name, traits, size: traits?.size ?? 1, x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0,
-      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, grit: 0, fedUp: false, running: 0, gait: 'press', gaitPace: 1, gaitGoal: 1, gaitLeft: 0, route: [], replan: 0, road: 0, nerve: 16 + this.random() * 12, side: 1,
+      facing: this.random() * 6.28, stride: 0, mood: 'idle', timer: this.random() * 3, stun: 0, numb: 0, grit: 0, fedUp: false, running: 0, gait: 'press', gaitPace: 1, gaitGoal: 1, gaitLeft: 0, route: [], replan: 0, nerve: 16 + this.random() * 12, side: 1,
       hx: x, hy: y, tx: x, ty: y, bx: x, by: y, safeX: x, safeY: y, best: Infinity, vain: 0, antic: 'glare', anticWas: 'glare', variant: 0, lines: [], said: 0, waits: 0,
     }
   }
@@ -716,7 +716,6 @@ export class Sim {
     p.facing = facing
     this.near = this.guard = this.target = this.speech = this.coast = null
     this.stop()
-    p.road = 0
     this.course = { x: 0, y: 0 }
     // A moment to see where one has come out, as the cursor is still wherever it was.
     this.freeze = 0.3
@@ -785,13 +784,7 @@ export class Sim {
 
   private footing(a: Actor): number {
     if (this.over(a) && this.grounded(a)) return WADE
-    const plain = this.area.kind !== 'dungeon' && this.area.region[tileAt(this.area, a.x, a.y)] === Black ? 0.85 : 1
-    return this.onRoad(a) ? plain + (ROAD.pace - plain) * Math.max(0, Math.min(1, (a.road - ROAD.after) / ROAD.over)) : plain
-  }
-
-  private onRoad(a: Actor): boolean {
-    const g = this.area.ground[tileAt(this.area, a.x, a.y)]
-    return g === Ground.Road || g === Ground.Bridge
+    return this.area.kind !== 'dungeon' && this.area.region[tileAt(this.area, a.x, a.y)] === Black ? 0.85 : 1
   }
 
   /** How high an actor's feet are, wherever it is. */
@@ -828,6 +821,8 @@ export class Sim {
         break
       }
     }
+    // A clicked walk sees to its own jumps, and needs its full pace for them.
+    if (steer.slow && (this.grounded(p) || !this.path.length)) { x *= SLOW; y *= SLOW }
     // In the air it is the leap that carries, whatever lies below; but a leap out of water carries no faster than wading.
     if (this.grounded(p)) this.soaked = false
     const pace = WALK * (this.grounded(p) ? this.footing(p) : this.soaked ? WADE : Math.max(this.trick ? HOP : 1.05, this.footing(p)))
@@ -1280,7 +1275,6 @@ export class Sim {
     else if (vy) this.slip(a, Math.abs(a.vy) * dt, 0, ny - a.y)
     a.z += was - this.lift(a)
     const moved = Math.hypot(a.x - ox, a.y - oy)
-    a.road = this.onRoad(a) ? Math.min(ROAD.after + ROAD.over, a.road + moved) : Math.max(0, a.road - moved * 3)
     if (this.grounded(a)) a.stride += moved
     if (Math.hypot(vx, vy) > 0.3) a.facing += turnTo(a.facing, Math.atan2(vy, vx)) * (1 - Math.exp(-16 * dt))
     if (moved < 0.0005) { a.vx *= 0.8; a.vy *= 0.8 }

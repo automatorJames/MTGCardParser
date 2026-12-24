@@ -19,8 +19,8 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 
 | | |
 |---|---|
-| Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
-| Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the cursor turns the slash and not the walk: the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
+| Walk | Hold the left button and move the mouse the way to go. It works as a compass (`src/compass.ts`): where the cursor is means nothing, the same movement always turns the player by as much, and with the mouse at rest they keep their bearing. Pressing and flicking at once sets off that way outright. Ctrl goes slowly (`SLOW` in `sim.ts`); there are only the two speeds. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
+| Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the mouse turns the slash and not the walk (it starts out ahead of a player being led, and otherwise towards the cursor): the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
 | In town: talk, look, open | Right button, which holds out a hand there, as no blades are drawn in town. It does what there is to do with whoever or whatever is in front of the player; a click with the left button goes to them and does it |
 | Jump | Space. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
 
@@ -41,7 +41,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 **A pursuit** is never even: a roamer presses on, surges, flags and surges again (`GAITS` and `nextGait` in `mobs.ts`), which shows in how it leans, in dust and in sweat; `!!` over it means it is gaining just now. It goes round what lies in the way (`pursue` in `sim.ts`) and doesn't turn for home while it is close behind. The speeds are set so that a player who only runs is caught more often than not, about two times in three on real maps; a blow, water or a slow kind of mob is what saves them. A test holds it between 55 and 85 percent on open ground.
 
-**Roads** are quicker, but only for one who has followed one for a tile and a half; crossing it changes nothing (`ROAD` in `sim.ts`). It is the same for mobs.
+**Roads** are no quicker than the ground beside them. They were for a while, but are hard to keep to.
 
 **A rise in the ground** has to be jumped by the player; going down needs nothing. Mobs hop up by themselves.
 
@@ -81,7 +81,7 @@ The ground is drawn in squares of 48 tiles, and the overworld and the last town 
 
 Every dungeon has the same plan for now, drawn as text in `src/world/dungeon.ts` and built in the stone of its own land (`src/art/dungeon.ts`, `src/render/cavern.ts`). Its guard has to be beaten first. It is dark: the player has a lantern, and torches catch as they come by. Three cold braziers, two behind holes in the floor, are lit by striking them, and the third opens the gate. Pots break.
 
-Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: the cursor held close to the player), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done until the page is loaded again.
+Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: Ctrl held is slow enough), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done until the page is loaded again.
 
 ## Day and night
 
@@ -101,7 +101,7 @@ All music keeps to one beat (`src/sound/clock.ts`), whose tempo glides when the 
 
 **Gaits** (`src/gaits.ts`): each color's tune, and the towns', has a pattern of steps, written as text, a sixteenth to a letter, and a manner of walking. The plains march to what a snare drum would play, the islands roll, the swamp shuffles with one leg dragging, the mountains skip, the forest prances. No-man's land and dungeons have none of their own, nor has anyone going slowly: that is a plain step to the beat. By night the light strokes are left out. A pattern has one, two, four or eight bars so as to come round with the sections of its tune, which a test sees to. How a gait looks is in `carry` in `feet.ts` and the pictures of the legs in `characters.ts`; what it adds to the sound of the ground is in `TREADS` in `effects.ts`, and is meant to be a hint and no more.
 
-Each has a flourish of its own as well, once or twice in eight bars, where its tune takes a breath: a `*` in the pattern marks the height of it, and it lasts from the step before to the step after. The forest's is a click of the heels on the beat after the last note; the plains have a high kick and a salute, the islands a twirl, the swamp a scurry on tiptoe with a look behind, the mountains a leap with everything flung out, and the towns a hop with the heels up. What is heard of one is in `FLOURISHES`. The movement is in the arms and legs, which are pictures (`legs.ts`); the body is tipped very little, as tipping the whole sprite looks cheap, and a test holds it to that.
+Each has a flourish of its own as well, once or twice in eight bars, where its tune takes a breath: a `*` in the pattern marks the height of it, and it lasts from the step before to the step after. It is done every other time it comes round, and only by one who has kept walking for a bar, so that it counts for something. The forest's is a click of the heels on the beat after the last note; the plains have a high kick and a salute, the islands a twirl, the swamp a scurry on tiptoe with a look behind, the mountains a leap with everything flung out, and the towns a hop with the heels up. What is heard of one is in `FLOURISHES`. The movement is in the arms and legs, which are pictures (`legs.ts`); the body is tipped very little, as tipping the whole sprite looks cheap, and a test holds it to that.
 
 In water it is the same everywhere: left and right, low and high, one to a beat and quite even, however the tune swings.
 
@@ -122,9 +122,9 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 | Geography | One continent; each color has one large home region with its keep and a few small patches, and no-man's land of three neutral kinds lies between any two colors |
 | Mood | Each color's land has its own |
 | Size | A mob's size goes with its starting life total; guards, who all have a lot of it, are drawn smaller than that (`GUARD_SIZE`) |
-| Striking behind | By pointing there while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
+| Striking behind | By moving the mouse that way while the blow lasts. A flick of the cursor, and a harder whip there and back, were tried and dropped |
 | Melee | Buys time to get away; it never destroys, but for a parry |
-| Controls | The mouse alone for now, holding the left button to lead or clicking where to go. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
+| Controls | The mouse alone for now, holding the left button to steer or clicking where to go, with Ctrl to go slowly. Leading the player towards the cursor, faster the further off it was, felt squishy: how far a movement turned them depended on where the cursor happened to be. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
 | Bloom | Only from lights and special things, never from a character for being pale |
 | Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`), after which the mob is dead as though beaten. Nothing takes its place yet |
 | Ambushes | Nothing on the screen says which button to press |

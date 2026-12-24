@@ -36,6 +36,8 @@ export class Game {
   private readonly sound = new Sound()
   private readonly input: Input
   private readonly feet = new Feet()
+  /** Whether the blow being struck was begun while the player was being led, and so is turned by how the mouse moves. */
+  private led = false
   private readonly watch: ResizeObserver
   private readonly pacer = new Pacer()
   private readonly unheard: () => void
@@ -60,7 +62,8 @@ export class Game {
     this.input = new Input(this.overlay.canvas)
     this.input.onKey = c => this.key(c)
     this.input.onWheel = by => this.view.zoom(by)
-    this.input.onLeft = () => this.goToCursor()
+    this.input.onPress = () => { this.input.way.start(this.onScreen(this.sim.player.facing)) }
+    this.input.onClick = () => this.goToCursor()
     this.input.onRight = () => this.act()
     this.unheard = settings.subscribe(() => this.apply())
     this.apply()
@@ -89,7 +92,7 @@ export class Game {
   hold(on: boolean) {
     this.held = on
     this.input.enabled = !on
-    if (on) this.sim.stop()
+    if (on) { this.input.release(); this.sim.stop() }
   }
 
   private key(code: string) {
@@ -104,11 +107,21 @@ export class Game {
   }
 
   private act() {
+    const { input } = this
+    // Struck while the player is being led, a blow goes ahead to begin with, and the mouse turns it from there.
+    if (input.leading && !this.led) input.blade.start(input.way.bearing)
     this.sim.act(this.aim())
+    // From this very moment, or the start of the flick would turn the player.
+    input.striking = this.led = input.leading && this.sim.sinceSwing < SLASH.time
   }
+
+  /** An angle on the ground as it looks on the screen, where the ground is seen aslant; and the other way about. */
+  private onScreen(a: number): number { return Math.atan2(Math.sin(a) * this.view.squat, Math.cos(a)) }
+  private onGround(a: number): number { return Math.atan2(Math.sin(a) / this.view.squat, Math.cos(a)) }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
   private aim(): number | undefined {
+    if (this.led || this.input.leading) return this.onGround((this.led ? this.input.blade : this.input.way).bearing)
     const c = this.input.pointer, at = c && this.view.pick(c.x, c.y), p = this.sim.player
     if (!at) return undefined
     const x = at.x - p.x, y = at.y + SLASH.up / this.view.slope - p.y
@@ -172,25 +185,12 @@ export class Game {
     return guard ? `Challenge the ${guard.name}` : n ? `Enter ${n.name}` : null
   }
 
-  /** The direction in the world from the player to the cursor. */
-  private toCursor(): number | undefined {
-    const c = this.input.pointer, at = c && this.view.pick(c.x, c.y), p = this.sim.player
-    return at ? Math.atan2(at.y - p.y, at.x - p.x) : undefined
-  }
-
-  /** While the left button is held the player goes after the cursor: at a full walk when it is some way off, slower near it, and not at all under it. */
+  /** While the left button is held the player goes on along their bearing, which the mouse turns. */
   private steer(): Steer {
-    const still = { x: 0, y: 0 }, c = this.input.pointer, p = this.sim.player
-    if (!this.input.leading) return { ...still, released: true }
+    if (!this.input.leading) return { x: 0, y: 0, released: true }
     this.sim.stop()
-    const feet = this.view.project(p.x, p.y, p.z), head = this.view.project(p.x, p.y, p.z + 1.4)
-    if (!c || !feet || !head) return still
-    // Measured on the screen from the whole of the player, whose head stands well above the ground it covers.
-    const tall = Math.max(1, feet.y - head.y)
-    const off = Math.hypot(c.x - feet.x, c.y - Math.max(head.y, Math.min(feet.y, c.y)))
-    const pace = Math.min(1, (off - tall * 0.42) / (tall * 0.7)), to = this.toCursor()
-    if (pace <= 0 || to === undefined) return still
-    return { x: Math.cos(to) * Math.max(0.25, pace), y: Math.sin(to) * Math.max(0.25, pace) }
+    const to = this.onGround(this.input.way.bearing)
+    return { x: Math.cos(to), y: Math.sin(to) }
   }
 
   private resize() {
@@ -220,11 +220,13 @@ export class Game {
     const { sim, view } = this
     this.show()
     const pulse = this.pulse
+    if (sim.sinceSwing >= SLASH.time) this.led = false
+    this.input.striking = this.led
     // A jump lasts a little longer or shorter so as to land with the music; not shorter if there is something to clear.
     sim.airs = pulse && ((natural, clearing) => fit(natural, clearing ? 1 : 0.88, 1.27, pulse))
     sim.slope = view.slope
     sim.horizon = 15 * Math.max(1, view.distance)
-    if (!this.held) sim.step(dt, { ...this.steer(), aim: this.aim() })
+    if (!this.held) sim.step(dt, { ...this.steer(), aim: this.aim(), slow: this.input.slow })
     this.show()
     if (sim.notice) { this.onSay(sim.notice); sim.notice = null }
     if (sim.happenings.length) {

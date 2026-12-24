@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Ground, groundAt } from '../src/world/area.ts'
-import { Sim, WALK } from '../src/world/sim.ts'
+import { Sim, WALK, SLOW } from '../src/world/sim.ts'
 import { DT, field, until, worldSeven } from './field.ts'
 
 const east = () => ({ x: 1, y: 0 })
@@ -14,22 +14,23 @@ function ledge(): Sim {
   return sim
 }
 
-test('crossing a road, straight or aslant, is no faster; following one soon is, and leaving it ends that', () => {
-  for (const aslant of [0, 0.4, 0.75]) {
-    const sim = field(), a = sim.world
-    for (let y = 60; y < 100; y++) a.ground[y * a.w + 83] = Ground.Road
-    let top = 0
-    until(sim, () => { top = Math.max(top, speed(sim)); return sim.player.x > 86 }, 4, () => ({ x: Math.cos(aslant), y: Math.sin(aslant) }))
-    assert.ok(top < WALK * 1.01, `${top} at ${aslant}`)
-  }
+test('a road is no faster than the ground beside it', () => {
   const sim = field(), a = sim.world
   for (let x = 82; x < 95; x++) a.ground[80 * a.w + x] = Ground.Road
-  until(sim, () => sim.player.x > 83.2, 3, east)
-  assert.ok(speed(sim) < WALK * 1.01, 'quick too soon')
-  until(sim, () => sim.player.x > 90, 4, east)
-  assert.ok(speed(sim) > WALK * 1.19, `${speed(sim)} along the road`)
-  until(sim, () => sim.player.x > 97, 4, east)
-  assert.ok(speed(sim) < WALK * 1.02, 'still quick off the road')
+  let top = 0
+  until(sim, () => { top = Math.max(top, speed(sim)); return sim.player.x > 97 }, 6, east)
+  assert.ok(top > WALK * 0.97 && top < WALK * 1.01, `${top}`)
+})
+
+test('there are two speeds, and the slow one serves for a clicked walk as well', () => {
+  const sim = field()
+  until(sim, () => false, 1, () => ({ x: 1, y: 0, slow: true }))
+  assert.ok(Math.abs(speed(sim) - WALK * SLOW) < 0.03, `${speed(sim)}`)
+  until(sim, () => false, 1, east)
+  assert.ok(Math.abs(speed(sim) - WALK) < 0.05)
+  sim.walkTo(sim.player.x + 2, sim.player.y)
+  const t = until(sim, () => !sim.path.length, 9, () => ({ x: 0, y: 0, released: true, slow: true }))
+  assert.ok(t > 1.4 && t < 4, `${t} s for two tiles`)
 })
 
 test('a rise stops a walker however it is met, is jumped by one who jumps, and one sent with a click jumps it', () => {

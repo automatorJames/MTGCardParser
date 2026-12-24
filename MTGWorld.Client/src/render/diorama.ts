@@ -666,6 +666,8 @@ export class Diorama {
   get distance(): number { return this.interior ? ROOM : this.cavern ? DEEP : this.near }
 
   /** How steeply the camera looks down, as rise over run. */
+  /** How deep a stretch of ground looks on the screen, beside one as long that runs across it. */
+  get squat(): number { return Math.sin((this.pitch * Math.PI) / 180) }
   get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
 
   /** Puts a ring round a sprite of so many pixels, wherever its card stands. */

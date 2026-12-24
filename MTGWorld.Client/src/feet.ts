@@ -52,6 +52,11 @@ export class Feet {
   private due: { at: number; left: boolean; firm: boolean; same: boolean } | null = null
   /** The flourish under way or about to be: when it is at its height. */
   private star: { at: number; heard: boolean } | null = null
+  /** Which one was last thought about, by when it comes, and whether it is to be done; and whether the next is to be let pass. */
+  private chance = { at: -9, on: false }
+  private rest = false
+  /** Since when the player has been walking in this manner without a stop. */
+  private since = 0
   /** Of the step last taken. */
   private was = 0
   private left = false
@@ -76,11 +81,12 @@ export class Feet {
     const gait: Gait = wet ? 'wade' : pulse?.walk && this.brisk ? pulse.walk.gait : 'plain'
     // In water it is always the left foot that begins.
     if ((gait === 'wade') !== (this.gait === 'wade')) { this.toldLeft = false; this.due = null }
-    if (gait !== this.gait) this.star = null
+    if (gait !== this.gait) { this.star = null; this.since = this.clock }
     this.gait = gait
     if (!this.walking) {
       // The first foot goes down at once, whatever the beat is doing. One come down from a jump has been heard already.
       this.walking = true
+      this.since = this.clock
       const left = gait === 'wade' || gait === 'shamble' || !this.toldLeft
       this.toldLeft = left
       this.told = this.clock + 0.06
@@ -136,12 +142,22 @@ export class Feet {
         const at = ((i % (bar * bars.length)) + bar * bars.length) % (bar * bars.length), c = bars[Math.floor(at / bar)][at % bar]
         if (c === '-' || (c === '.' && p.dark)) continue
         const wait = p.until(i / 2)
-        if (c === '*') { if (wait > 0 && this.clock + wait > this.was + 0.1) this.star ??= { at: this.clock + wait, heard: false }; continue }
+        if (c === '*' && this.star) continue
+        if (c === '*' && this.takes(this.clock + wait, (p.meter * 2) / p.rate)) { if (wait > 0 && this.clock + wait > this.was + 0.1) this.star = { at: this.clock + wait, heard: false }; continue }
         if (wait > soonest) return { wait, force: c === 'X' ? 2 : c === 'x' ? 1 : 0, same: c === '+' }
       }
     }
     this.pace(p.rate)
     for (let k = Math.floor(p.at * this.per) - 1; ; k++) { const wait = p.until(k / this.per); if (wait > soonest) return { wait, force: (k / this.per) % 2 === 0 ? 2 : 1, same: false } }
+  }
+
+  /** Whether to do the flourish that comes at some moment, which is thought about once. */
+  private takes(at: number, bar: number): boolean {
+    if (Math.abs(at - this.chance.at) < 0.2) return this.chance.on
+    const ready = this.clock - this.since >= bar
+    this.chance = { at, on: ready && !this.rest }
+    if (ready) this.rest = !this.rest
+    return this.chance.on
   }
 
   /** Takes a plain step to every beat, every half or every quarter, whichever suits the speed, and is slow to change its mind. */

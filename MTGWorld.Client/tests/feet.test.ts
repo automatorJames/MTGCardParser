@@ -39,7 +39,7 @@ test('the first step falls at once and every other one where the pattern has it,
       assert.ok(h.at - heard[i - 1].at > 0.08, `${what}: two steps on top of each other`)
       const six = Math.round(h.half * 2), bar = t.meter * 4, off = Math.abs(pulse(name, h.at, dark).until(six / 2))
       assert.ok(off < 0.001, `${what}: ${off * 1000} ms off`)
-      if (w) assert.match(w.bars[Math.floor(six / bar) % w.bars.length][six % bar], dark ? /[Xx+]/ : /[Xx.+]/, `${what}: a step where there is none`)
+      if (w) assert.match(w.bars[Math.floor(six / bar) % w.bars.length][six % bar], dark ? /[Xx+*]/ : /[Xx.+*]/, `${what}: a step where there is none`)
     })
     // And none of them is missed out, but for one or two on top of the first.
     if (w) {
@@ -83,7 +83,7 @@ test('in water it is always the left and then the right, slow and quite even, wh
 test('each gait has a flourish, at its height just where it is written, between two steps', () => {
   for (const [name, w] of Object.entries(WALKS)) for (const dark of [false, true]) for (const fps of [30, 144]) {
     const feet = new Feet(), dt = 1 / fps, bar = w.bars[0].length, seen: number[] = [], legs = new Set<number>(), plain = new Set<number>()
-    for (let t = 0.2; t < 50; t += dt) {
+    for (let t = 0.2; t < 100; t += dt) {
       const p = pulse(name, t, dark)
       feet.step(dt, WALK, true, false, p)
       const six = Math.floor(p.at * 2), here = w.bars[Math.floor(six / bar) % w.bars.length][six % bar]
@@ -93,11 +93,25 @@ test('each gait has a flourish, at its height just where it is written, between 
     }
     assert.ok(seen.length >= 1, `${name}: ${seen.length}`)
     for (const s of seen) { assert.ok(Math.abs(s - Math.round(s)) < 1e-6); assert.equal(w.bars[Math.floor(Math.round(s) / bar) % w.bars.length][Math.round(s) % bar], '*') }
-    assert.ok(w.bars.filter(b => b.includes('*')).length <= 2, 'or it is no longer special')
+    // Every other time it comes round, and never the first bar.
+    const stars = w.bars.filter(b => b.includes('*')).length, came = (pulse(name, 100, dark).at * 2 * stars) / (bar * w.bars.length)
+    assert.ok(seen.length >= Math.floor(came / 2) && seen.length <= Math.ceil(came / 2), `${name}: ${seen.length} of ${came}`)
+    for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i] - seen[i - 1] - (bar * w.bars.length * 2) / stars) < 1, `${name}: ${seen}`)
     assert.ok(legs.size > 0)
   }
   const flats = new Feet()
   for (let t = 0.2; t < 40; t += 1 / 60) { flats.step(1 / 60, WALK, true, false, pulse('flats', t)); assert.equal(flats.flourish, null) }
+})
+
+test('a flourish is only for one who has walked for a bar without a stop', () => {
+  // The forest's comes three beats and more into the eighth bar.
+  const at = 7 * 16 + 12, bar = (4 * 60) / TRACKS.glade.tempo, star = pulse('glade', 0).until(at / 2)
+  for (const [before, want] of [[bar * 0.7, 0], [bar * 1.6, 1]]) {
+    const feet = new Feet()
+    let seen = 0
+    for (let t = star - bar * 4; t < star + 0.5; t += 1 / 60) { feet.step(1 / 60, t < star - before && t > star - before - 0.2 ? 0 : WALK, true, false, pulse('glade', t)); if (feet.flourish !== null) seen++ }
+    assert.equal(seen, want, `${before} s before`)
+  }
 })
 
 test('going slowly it is a plain walk; with no beat the ground covered settles it', () => {
