@@ -127,9 +127,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (order.TriggerEffects is { } own)
         {
             static bool MovesSelf(Effect effect) => MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(n => n is Exile { Objects: Self } or Sacrifice { Objects: Self } or ChangeZone { Objects: Self });
-            var staying = Enumerable.Range(0, own.Count).Where(i => !MovesSelf(own[i])).ToList();
-            if (staying.Count > 0 && staying.Count < own.Count)
-                return staying[^1];
+            // (And one that does nothing but that after one that does more: Regenerations Restored's "scry 1 … exile it. When you do,
+            // take an extra turn" before vanishing's sacrifice, which leaves nothing to exile.)
+            var leaves = own.Select(x => x is Exile or Sacrifice or ChangeZone && MovesSelf(x) ? 2 : MovesSelf(x) ? 1 : 0).ToList();
+            if (leaves.Distinct().Count() > 1)
+                return leaves.LastIndexOf(leaves.Min());
         }
         return order.Options.Count - 1;
     }

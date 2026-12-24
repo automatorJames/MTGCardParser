@@ -2095,7 +2095,9 @@ public sealed class EngineWordsTests2
     [Fact]
     public void Regenerations_Restored_ticks_down_to_an_extra_turn()
     {
-        var game = Start();
+        // (Vanishing's sacrifice triggers with it, and which resolves first is its controller's choice: a bot has the exile first, for the turn.)
+        var asked = new List<string>();
+        var game = Start(new Hearing(new MTGEngine.Agents.Heuristics.HeuristicAgent(1), asked));
         var it = Enter(game, "Regenerations Restored");
         Assert.Equal(12, Counters(game, it, "time"));
         Count(game, it, "time", -3);
@@ -2103,6 +2105,18 @@ public sealed class EngineWordsTests2
         Count(game, it, "time", -9);
         Assert.Equal((22, Zone.Exile), (Life(game), In(game, it)));
         Assert.Contains(game.Log, x => x is Note note && note.ToString().Contains("extra turn"));
+        Assert.Contains("Regenerations Restored (Vanishing)", asked);
+    }
+
+    /// <summary>Writes down the choices among options it's given.</summary>
+    sealed class Hearing(IDecisionMaker inner, List<string> asked) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is ChooseOne one)
+                asked.AddRange(one.Options);
+            return inner.Decide(state, decision);
+        }
     }
 
     [Theory]
