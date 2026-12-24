@@ -7,14 +7,14 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>playouts rules.jsonl record=FILE.jsonl.gz [leaves=FILE.jsonl.gz] [decks=dsk] [games=1000] [seed=1] [study=2] [share=0.12] [leafshare=0.5] [random=0.05] [parallel=N] [workers=1]</c>:
+/// <c>playouts rules.jsonl record=FILE.jsonl.gz [leaves=FILE.jsonl.gz] [decks=dsk] [games=1000] [seed=1] [study=2] [share=0.08] [combat=1] [leafshare=0.5] [random=0.05] [parallel=N] [workers=1]</c>:
 /// what plans are really worth, for training: quick games by the simple bot, no search in them, and at a few decisions of each (every plan the
 /// search would weigh there, <see cref="SearchAgent.Plans"/>) each plan is played to the end <c>study</c> times, all on the same deals of what the player can't see.
 /// A decision is a line as the arena's <c>record=</c> writes them, with <c>"source_kind":"study"</c>: an option's mean is the share of its playouts won, n their
 /// number, and <c>leaf</c> what the hand-made evaluation made of them after the next turn, where a search's rollout ends. With <c>leaves</c>, a share of the deals
 /// (<c>leafshare</c>) leave each plan's position there, and who won from it, in a second file (<see cref="DecisionRecord.Leaf"/>).
 /// <para>
-/// <c>share</c> is how many of the decisions are studied: half of that of the many in main phases, four times it of attacks and eight of blocks, which are few. Half the time the game goes on with
+/// <c>share</c> is how many of the decisions in main phases and in answer to spells are studied, <c>combat</c> how many of the attacks and blocks, which are few: with every one of them they are about a third of all. Half the time the game goes on with
 /// the plan that did best, else with any; and now and then (<c>random</c>) any plan is played at another decision too. The files go on where they end, as the arena's do.
 /// </para>
 /// </summary>
@@ -25,7 +25,7 @@ static class PlayoutCommands
     static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     /// <summary>The simple bot, which studies some of its decisions before it makes them.</summary>
-    sealed class Student(HeuristicAgent simple, SearchAgent search, Random drawn, int study, double share, double random, List<StudiedChoice> studied) : IGameDecisionMaker
+    sealed class Student(HeuristicAgent simple, SearchAgent search, Random drawn, int study, double share, double combat, double random, List<StudiedChoice> studied) : IGameDecisionMaker
     {
         /// <summary>Carries out the plan the game goes on with.</summary>
         IDecisionMaker _carrying;
@@ -46,8 +46,8 @@ static class PlayoutCommands
             if (!game.CanCopy || choose.Options.Count < 2 || !SearchAgent.KeyStop(state, choose.Player))
                 return Decide(state, decision);
             var own = state.ActivePlayer == choose.Player;
-            var weight = !state.StackIsEmpty ? 0.5 : own && state.Step == Step.BeginCombat ? 4 : !own && state.Step == Step.DeclareAttackers ? 8 : 0.5;
-            var (take, any) = (drawn.NextDouble() < share * weight, drawn.NextDouble() < random);
+            var fighting = state.StackIsEmpty && (own ? state.Step == Step.BeginCombat : state.Step == Step.DeclareAttackers);
+            var (take, any) = (drawn.NextDouble() < (fighting ? combat : share), drawn.NextDouble() < random);
             if (!take && !any)
                 return Decide(state, decision);
             var plans = search.Plans(game, choose);
@@ -86,9 +86,9 @@ static class PlayoutCommands
         int Number(string key, int fallback) => options.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
         double Real(string key, double fallback) => options.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
         var (format, games, seed, study) = (options.GetValueOrDefault("decks", "dsk"), Number("games", 1000), Number("seed", 1), Number("study", 2));
-        var (share, leafShare, random) = (Real("share", 0.12), Real("leafshare", 0.5), Real("random", 0.05));
+        var (share, combat, leafShare, random) = (Real("share", 0.08), Real("combat", 1), Real("leafshare", 0.5), Real("random", 0.05));
         var wantsLeaves = options.GetValueOrDefault("leaves", "") is not ("" or "0");
-        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        var teacher = $"heuristic,study={study},share={share.ToString(System.Globalization.CultureInfo.InvariantCulture)},combat={combat.ToString(System.Globalization.CultureInfo.InvariantCulture)},random={random.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         var lists = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList();
         var model = new DeckModel(lists);
         var decks = ArenaCommands.DeckPairs(rulesPath, format, true, seed, games);
@@ -98,7 +98,7 @@ static class PlayoutCommands
             var own = seed + g;
             var studied = new List<StudiedChoice>();
             Student Make(int s) => new(new HeuristicAgent(s), new SearchAgent(new HeuristicAgent(s), new SearchOptions(Seed: s, Parallelism: 1, RolloutPolicy: r => new HeuristicAgent(r), HoldTricks: true, HoldInstants: true, Decks: model)),
-                new Random(s ^ 0x3c6ef372), study, share, random, studied);
+                new Random(s ^ 0x3c6ef372), study, share, combat, random, studied);
             Student[] players = [Make(own), Make(own + 500_000_000)];
             var clock = Stopwatch.StartNew();
             var game = Game.Start(decks[g], players, own, mulligans: true);
@@ -149,7 +149,7 @@ static class PlayoutCommands
         if (records.Before.Count > 0)
             Console.Error.WriteLine($"Going on with {options["record"]}: {records.Before.Count} games there.");
         var here = Number("parallel", Math.Max(1, Environment.ProcessorCount / 2));
-        RunLog.Start("playouts", new { why = options.GetValueOrDefault("why"), games, seed, study, share, leafShare, random, decks = format, parallel = here, workers = options.GetValueOrDefault("workers", "0"), settings = options });
+        RunLog.Start("playouts", new { why = options.GetValueOrDefault("why"), games, seed, study, share, combat, leafShare, random, decks = format, parallel = here, workers = options.GetValueOrDefault("workers", "0"), settings = options });
         var clock = Stopwatch.StartNew();
         var (done, decisions, playouts, seconds, studying) = (0, 0L, 0L, 0.0, 0.0);
         var errors = new Dictionary<string, int>();
