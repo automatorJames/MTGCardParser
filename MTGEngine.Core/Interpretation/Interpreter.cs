@@ -6492,6 +6492,10 @@ public static class Interpreter
         if (options.All(x => x is CombatRestriction { By: ObjectSelector { Filter.Controller.Player: not null } })
             && options.Select(x => Resolver.Players(((ObjectSelector)((CombatRestriction)x).By).Filter.Controller.Player, ctx)).ToList() is var each && each.All(x => x.Count == 1) && each.Select(x => x[0]).Distinct().Count() == options.Count)
             return each.Select(x => ctx.State.Player(x[0]).Name).ToImmutableList();
+        // "Each opponent chooses fame or fortune. For each player who chose fame, …" (Seize the Spotlight offered "Sequence" and "Sequence"): the names.
+        if (options.Count == 2 && labels[0] == labels[1] && LineText.TryGetValue(choice, out var saying)
+            && System.Text.RegularExpressions.Regex.Match(saying, @"\bchooses? (\w+) or (\w+)\.", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } named)
+            return [.. named.Groups.Values.Skip(1).Select(x => char.ToUpperInvariant(x.Value[0]) + x.Value[1..])];
         if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
             || ctx.State.Object(source) is not { } obj)
             return labels;
