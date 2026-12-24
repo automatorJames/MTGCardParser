@@ -5357,6 +5357,9 @@ public sealed partial class Game
             return false;
         if (obj.Zone == Zone.Battlefield && CantTransform(obj))
             return false;
+        // A single-faced card that is a copy of one with two faces has no other face to turn to (Clone of an Enduring Angel).
+        if (!obj.IsToken && obj.OriginalCard is { Back: null })
+            return false;
         // Only a transforming card turns over: a modal or split card, an adventure or a room has two faces but never transforms.
         if ((obj.FrontFace ?? obj.Card).Layout is not (CardLayout.Transform or CardLayout.Single))
             return false;
@@ -6035,7 +6038,7 @@ public sealed partial class Game
     /// <summary>
     /// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3": the change
     /// to <paramref name="player"/>'s life once a permanent of theirs under <see cref="TransformsInsteadOfDying"/> transforms (the
-    /// "then if it didn't transform, you lose" can't arise: only a front face still able to transform is chosen).
+    /// one that still can is chosen; with none that can, "then if this creature didn't transform this way, you lose the game").
     /// </summary>
     /// <summary>
     /// "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though
@@ -6071,11 +6074,20 @@ public sealed partial class Game
         var life = State.Player(player).Life;
         if (life + delta > 0)
             return delta;
+        TransformsInsteadOfDying failed = null;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(State).ToList())
-            if (effect is TransformsInsteadOfDying saving && holder.Controller == player && holder is { Zone: Zone.Battlefield, Transformed: false }
-                && holder.Card.Back is not null && Transform(holder.Id, toBack: true))
-                return saving.LifeBecomes - life;
-        return delta;
+            if (effect is TransformsInsteadOfDying saving && holder.Controller == player && holder is { Zone: Zone.Battlefield, Transformed: false })
+            {
+                if (holder.Card.Back is not null && Transform(holder.Id, toBack: true))
+                    return saving.LifeBecomes - life;
+                failed ??= saving;
+            }
+        if (failed is null)
+            return delta;
+        // "Then if this creature didn't transform this way, you lose the game."
+        if (!OutcomeBarred(player, "Lose") && !ReplaceLoss(player))
+            Emit(new PlayerLost(player, "effect"));
+        return failed.LifeBecomes - State.Player(player).Life;
     }
 
     public void DealDamage(ObjectId? source, TargetRef target, int amount, bool combat)
