@@ -5350,6 +5350,14 @@ public static class Interpreter
                 if (delayed is { When: PhaseEvent { At: { Phase: "UntapStep", Next: true } }, Effect: ChangeZone { Objects: Self } } && ctx.Source is { } untapSource)
                     subject = TargetRef.Of(untapSource);
                 var later = delayed.Effect;
+                // "Return that card … if Shirei is still on the battlefield": this one, not one that left and came back (400.7).
+                if (ctx.Source is { } still && state.Object(still) is { } stillHere && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) }))
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) } place ? place with { Object = new PinnedObjects([still], [stillHere.ZoneChangeCount]) } : node);
+                // "That player puts this card from its owner's graveyard onto the battlefield … at the beginning of the next end step"
+                // (Endless Whispers): about this card, as it is now.
+                if (delayed.When is PhaseEvent && subject is null or { IsObject: false } && ctx.Source is { } returning && state.Object(returning) is { Zone: Zone.Graveyard }
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(later) is var laterNodes && laterNodes.Any(x => x is ChangeZone { Objects: Self }) && !laterNodes.Any(x => x is Reference or PlayerSelector { Kind: PlayerKind.ThatPlayer }))
+                    subject = TargetRef.Of(returning);
                 // "If you do, draw two cards at the beginning of the next turn's upkeep": not done, nothing is set up; done, the
                 // trigger just draws.
                 if (later is Conditional { If: OutcomeCondition { Result: "Did" }, Then: { } then, Else: null })
