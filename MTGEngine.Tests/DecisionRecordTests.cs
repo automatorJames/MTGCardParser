@@ -256,6 +256,121 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         Assert.True(dealt > 5 && apart > dealt * 0.8, $"{apart} of {dealt} dealt apart");
     }
 
+    /// <summary>Who knows which card in a hand or a library, worked out from the events of the game's log alone: what was shown, looked at, or put there from where everyone sees it.</summary>
+    sealed class Shown(IReadOnlyList<PlayerId> everyone)
+    {
+        readonly Dictionary<ObjectId, HashSet<PlayerId>> _known = [];
+        readonly HashSet<ObjectId> _down = [];
+        int _read;
+
+        HashSet<PlayerId> Of(ObjectId id) => _known.TryGetValue(id, out var to) ? to : _known[id] = [];
+
+        public Shown Read(IReadOnlyList<GameEvent> log, int end)
+        {
+            for (; _read < end; _read++)
+                switch (log[_read])
+                {
+                    case ZoneMoved moved:
+                        // Between hidden places a card stays known to whoever knew it; so does one exiled face down.
+                        if (moved.From is not (Zone.Hand or Zone.Library or Zone.Outside) && !(moved.From == Zone.Exile && _down.Contains(moved.Object)))
+                            _known[moved.Object] = [.. everyone];
+                        else if (moved.To is not (Zone.Hand or Zone.Library))
+                            _known.Remove(moved.Object);
+                        _down.Remove(moved.Object);
+                        break;
+                    case TurnedFace turned:
+                        if (turned.Unseen || turned.KnownBy is not null)
+                            _known[turned.Object] = turned is { Unseen: false, KnownBy: { } by } ? [by] : [];
+                        if (turned.FaceDown)
+                            _down.Add(turned.Object);
+                        else
+                            _down.Remove(turned.Object);
+                        break;
+                    case Revealed revealed:
+                        foreach (var id in revealed.Objects)
+                            Of(id).UnionWith(revealed.To is { } to ? [to] : everyone);
+                        break;
+                    case Scryed scryed:
+                        foreach (var id in scryed.Top.Concat(scryed.Bottom))
+                            Of(id).Add(scryed.Player);
+                        break;
+                    case LibraryShuffled shuffled:
+                        foreach (var id in shuffled.Order)
+                            _known.Remove(id);
+                        break;
+                }
+            return this;
+        }
+
+        /// <summary>The cards in the other player's hand that this one knows.</summary>
+        public List<ObjectId> InHand(GameState state, PlayerId viewer) =>
+            state.Players.Where(x => x.Id != viewer).SelectMany(x => x.Hand).Where(x => _known.TryGetValue(x, out var to) && to.Contains(viewer)).OrderBy(x => x.Value).ToList();
+    }
+
+    static List<ObjectId> Marked(GameState state, PlayerId viewer) =>
+        state.Players.Where(x => x.Id != viewer).SelectMany(x => x.Hand).Where(x => state.Object(x).IsKnownTo(viewer)).OrderBy(x => x.Value).ToList();
+
+    /// <summary>Holds what the game takes each player to know against its log at every decision.</summary>
+    sealed class Held(IDecisionMaker inner, Shown shown, Action<List<ObjectId>> seen) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            shown.Read(game.Log, game.Log.Count);
+            foreach (var viewer in game.State.PlayerIds)
+            {
+                var known = shown.InHand(game.State, viewer);
+                Assert.Equal(known, Marked(game.State, viewer));
+                seen(known);
+            }
+            return inner is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : inner.Decide(game.State, decision);
+        }
+    }
+
+    // A card named in the opponent's hand was shown openly before that decision, and one that was shown is named: a hidden card in the record would be learned as knowledge, a forgotten one never.
+    [Theory]
+    [InlineData("g-u-manifest-dread", "w-b-reanimator", 1), InlineData("g-u-manifest-dread", "w-b-reanimator", 4)]
+    public void A_card_named_in_the_opponents_hand_was_shown(string first, string second, int seed)
+    {
+        var (game, noted) = Play(first, second, seed, explore: 0.2, turns: 24);
+        var shown = new Shown([.. game.State.PlayerIds]);
+        var named = 0;
+        foreach (var (made, at) in noted)
+        {
+            var (state, me) = (made.State, made.Player);
+            var known = shown.Read(game.Log, at).InHand(state, me);
+            Assert.Equal(known, Marked(state, me));
+            var line = JsonDocument.Parse(Line(made)).RootElement.GetProperty("cards").EnumerateArray().Where(x => x[1].GetString() == "H" && x[2].GetInt32() == 0).Select(x => x[0].GetString()).Order().ToList();
+            Assert.Equal(known.Select(x => (state.Object(x).FrontFace ?? state.Object(x).Card).Name).Order().ToList(), line);
+            named += line.Count;
+        }
+        output.WriteLine($"{noted.Count} decisions, {named} cards named in the opponent's hand");
+        Assert.True(named > 0);
+    }
+
+    // The same at every decision of quick games between all the draft decks.
+    [Fact]
+    public void What_a_player_knows_of_a_hand_is_what_was_shown()
+    {
+        var decks = Directory.GetDirectories(Path.Combine(Root(), "decks", "dsk")).Where(x => File.Exists(Path.Combine(x, "curated.txt"))).Select(Path.GetFileName).Order().Select(Draft).ToList();
+        var (asked, known) = (0, 0);
+        Parallel.ForEach(Enumerable.Range(0, decks.Count * 4), new ParallelOptions { MaxDegreeOfParallelism = 4 }, g =>
+        {
+            Deck[] pair = [decks[g % decks.Count], decks[(g + 1 + g / decks.Count) % decks.Count]];
+            var shown = new Shown([new(0), new(1)]);
+            void Seen(List<ObjectId> x)
+            {
+                Interlocked.Increment(ref asked);
+                Interlocked.Add(ref known, x.Count > 0 ? 1 : 0);
+            }
+            var game = Game.Start(pair, [new Held(new HeuristicAgent(g), shown, Seen), new Held(new HeuristicAgent(g + 7919), shown, Seen)], g, mulligans: true);
+            game.Run(maxTurns: 40);
+        });
+        output.WriteLine($"{decks.Count} decks; {known} of {asked} looks at a hand knew a card of it ({(double)known / asked:P1})");
+        Assert.True(known > 0);
+    }
+
     // Decisions drawn by turns: at most one of a turn, any of it as likely as any other, and counted by one over the chance each was taken with, those taken stand for all.
     [Theory]
     [InlineData(0, 0.4), InlineData(0, 1), InlineData(0.3, 0)]
