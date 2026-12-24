@@ -802,9 +802,9 @@ public static class Resolver
             return state.Outside?.Values.OrderBy(x => x.Id.Value) ?? Enumerable.Empty<GameObject>();
         if (filter?.Zone is { } zone && Filters.ZonesOf(zone) is { Count: > 0 } wanted)
             return wanted.SelectMany(state.InZone);
-        // "Target spell or permanent": the stack and the battlefield both, when the kinds name something besides spells.
+        // "Target spell or permanent", "target spell or creature": the stack and the battlefield both, when the kinds name something besides spells.
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)
-            return filter.Kinds.Any(x => x.Value == nameof(ObjectKind.Permanent)) ? state.InZone(Zone.Stack).Concat(state.Battlefield) : state.InZone(Zone.Stack);
+            return filter.Kinds.Any(x => x.Value == nameof(ObjectKind.Permanent) || x is { Vocabulary: "CardType", Value: "Artifact" or "Creature" or "Enchantment" or "Land" or "Planeswalker" }) ? state.InZone(Zone.Stack).Concat(state.Battlefield) : state.InZone(Zone.Stack);
         // "Any number of other spells and/or abilities": the spells among them (the abilities are Resolver.Abilities).
         if (filter?.Kinds is { Count: > 0 } onStack && onStack.All(x => x.Vocabulary == "StackAbilityKind"))
             return state.InZone(Zone.Stack);
@@ -1244,6 +1244,12 @@ public static class TargetSlots
                     case Union { Conjunction: Connective.Or, Members: [ObjectSelector { Quantifier: Quantifier.Target, Binding: { } shared } first, _, ..] } either
                         when either.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Target } part && part.Binding == shared) && Fresh(node, shared):
                         yield return new TargetSlot(either, shared, first.UpTo, 1);
+                        break;
+                    // "Target opponent, creature an opponent controls, or planeswalker an opponent controls" under one name: a player or
+                    // an object, one target too (All Will Be One had only the opponent to choose).
+                    case Union { Conjunction: Connective.Or, Members: [PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent, Binding: { } named }, _, ..] } playerOr
+                        when playerOr.Members.Skip(1).All(x => x is ObjectSelector { Quantifier: Quantifier.Target } part && part.Binding == named) && Fresh(node, named):
+                        yield return new TargetSlot(playerOr, named, false, 1);
                         break;
                     // "Counter target activated ability, triggered ability, or noncreature spell", "deals 7 damage to target opponent,
                     // creature an opponent controls, or planeswalker an opponent controls": one target of any of the kinds, though the
