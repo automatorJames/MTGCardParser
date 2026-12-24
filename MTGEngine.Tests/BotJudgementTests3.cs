@@ -425,4 +425,33 @@ public sealed class BotJudgementTests3
         Assert.True(Clock(true, ["Grizzly Bears"], three) > 0);
         Assert.True(Clock(true, three, ["Air Elemental"]) > 0);
     }
+
+    // The user's turn 9 asked again: with the mana free, Unable to Scream went to a spent 2/2 and Cathartic Parting to a 1/1 token, 39% against 35% for passing.
+    [Fact]
+    public void Removal_for_any_creature_isnt_spent_on_next_to_nothing()
+    {
+        var overlords = new DeckModel([Cards.DeckOf("B", [(Named("Overlord of the Floodpits"), 6), (Named("Craw Wurm"), 6), (Named("Tunnel Surveyor"), 11), (Cards.Basic("Forest"), 17)])]);
+        double Cost(string spell, string target, bool dear)
+        {
+            var game = Board(null, null, "Island", 3, [(spell, P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), (target, P1, Zone.Battlefield), .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 5)]);
+            var card = game.State.Player(P0).Hand.First(x => game.State.Object(x).Card.Name == spell);
+            return Spending.Cost(game.State, P0, new CastSpell(card), [TargetRef.Of(The(game, target))], overlords, dear: dear);
+        }
+        Assert.True(Cost("Unable to Scream", "Tunnel Surveyor", true) > 2 * Cost("Unable to Scream", "Tunnel Surveyor", false));
+        Assert.Equal(0, Cost("Unable to Scream", "Overlord of the Floodpits", true));
+        // Shuffling away an artifact or enchantment waits for one worth it: the deck's enchantment creature.
+        Assert.Equal(0, Cost("Cathartic Parting", "Inquisitive Glimmer", false));
+        Assert.True(Cost("Cathartic Parting", "Inquisitive Glimmer", true) > 1);
+
+        int Spent(bool dear) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Dear = dear, Decks = overlords }), null, "Island", 3, [("Unable to Scream", P0, Zone.Hand), ("Stay Hidden, Stay Silent", P0, Zone.Hand), ("Wall of Stone", P0, Zone.Battlefield),
+                ("Tunnel Surveyor", P1, Zone.Battlefield), .. Enumerable.Repeat(("Forest", P1, Zone.Battlefield), 5)]);
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Tunnel Surveyor");
+        });
+        var (with, without) = (Spent(true), Spent(false));
+        Assert.True(with <= 2 && without > with + 3, $"{with} against {without}");
+    }
 }

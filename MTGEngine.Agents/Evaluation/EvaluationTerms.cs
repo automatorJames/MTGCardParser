@@ -28,7 +28,7 @@ public static class EvaluationTerms
             "Each creature by its current power and toughness, its keywords (evasion counting with its power) and its other abilities."),
         new("Planeswalkers", 0.57, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
             "Each planeswalker, more with more loyalty."),
-        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => 0.5 + 0.25 * x.Object.Card.ManaCost.ManaValue),
+        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => OtherPermanent(x.Object.Card)),
             "Artifacts, enchantments and battles that aren't creatures or lands, by mana value as a stand-in for what they do."),
         new("Clock", 3.68, (board, p) => ClockValue(board, p),
             "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
@@ -51,6 +51,9 @@ public static class EvaluationTerms
 
     public static bool IsManaSource(GameObject obj, Characteristics traits) =>
         traits.Types.Contains("Land") || traits.Abilities.Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana));
+
+    /// <summary>What an artifact or enchantment that is no creature counts, before the term's weight.</summary>
+    public static double OtherPermanent(CardDefinition card) => 0.5 + 0.25 * card.ManaCost.ManaValue;
 
     static bool IsOtherPermanent(Characteristics traits) =>
         !traits.IsCreature && !traits.Types.Contains("Land") && !traits.Types.Contains("Planeswalker");
