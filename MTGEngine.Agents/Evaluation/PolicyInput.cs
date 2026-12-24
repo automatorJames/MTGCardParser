@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using MTGEngine.Core;
 
 namespace MTGEngine.Agents.Evaluation;
@@ -32,6 +33,27 @@ public sealed record PolicyInput(int Turn, Step Step, bool Own, IReadOnlyList<Po
     /// <param name="Attack">The attackers of a plan that says how to attack (empty: no attack); null for one that doesn't.</param>
     /// <param name="Block">A blocker and the attacker it blocks; null for a plan that doesn't say.</param>
     public sealed record Option(string Kind, string Card, int Source, int Ability, IReadOnlyList<int> Targets, IReadOnlyList<int> Attack, IReadOnlyList<int[]> Block, int? Mode);
+
+    /// <summary>A line of the recording read back (its position and options; what came of them is the trainer's to read).</summary>
+    public static PolicyInput FromJson(string line)
+    {
+        var x = JsonNode.Parse(line)!;
+        static JsonArray List(JsonNode node) => node as JsonArray ?? [];
+        static int[] Ints(JsonNode node) => [.. List(node).Select(v => v!.GetValue<int>())];
+        static PositionCards.Entry Card(JsonArray c)
+        {
+            int At(int i) => i < c.Count ? c[i]!.GetValue<int>() : 0;
+            var (card, zone) = (c[0]!.GetValue<string>(), c[1]!.GetValue<string>()[0]);
+            return c.Count <= 3 ? new(card, zone, At(2) == 1)
+                : new(card, zone, At(2) == 1, At(3) == 1, At(4) == 1, At(5), At(6), At(7), At(8), At(9), At(10) == 1, At(11) == 1, At(12), c.Count > 13 ? At(13) : -1);
+        }
+        return new(x["turn"]!.GetValue<int>(), Enum.Parse<Step>(x["step"]!.GetValue<string>()), x["own"]!.GetValue<bool>(),
+            [.. List(x["onstack"]).Select(s => new Stacked(s![0]!.GetValue<string>(), s[1]!.GetValue<int>() == 1, s[2]!.GetValue<string>() == "spell", Ints(s[3])))],
+            [.. List(x["combat"]).Select(c => (c![0]!.GetValue<int>(), Ints(c[1])))],
+            [.. List(x["features"]).Select(v => v!.GetValue<double>())], [.. List(x["rich"]).Select(v => v!.GetValue<double>())], [.. List(x["cards"]).Select(c => Card(c!.AsArray()))],
+            [.. List(x["options"]).Select(o => new Option(o!["kind"]!.GetValue<string>(), o["card"]?.GetValue<string>(), o["source"]?.GetValue<int>() ?? -1, o["ability"]?.GetValue<int>() ?? -1, Ints(o["targets"]),
+                o["attack"] is { } attack ? Ints(attack) : null, o["block"] is { } block ? [.. List(block).Select(Ints)] : null, o["mode"]?.GetValue<int>()))]);
+    }
 
     static readonly int _landsInTheirHand = 2 * BoardEvaluator.Default.Terms.Select(x => x.Name).ToList().IndexOf("LandsInHand") + 1;
 

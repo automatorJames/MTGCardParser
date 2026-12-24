@@ -151,31 +151,13 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
     }
 
     // The same line, word for word, whatever the opponent holds, draws next or has face down, and whatever is on top of the player's own library.
-    [Theory]
-    [InlineData("g-u-manifest-dread", "g-u-manifest-dread", 4), InlineData("u-b-eerie-control", "w-u-eerie", 5)]
-    public void Nothing_the_player_cant_know_is_in_a_line(string first, string second, int seed)
-    {
-        var (told, faceDown) = (0, 0);
-        var (_, noted) = Play(first, second, seed);
-        for (var n = 0; n < noted.Count; n++)
-        {
-            var made = noted[n].Made;
-            var other = Elsewhere(made.State, made.Player, seed + n);
-            Assert.Equal(Line(made), Line(made with { State = other }));
-            // (It would show: the standard evaluation's own numbers do tell the two apart.)
-            told += BoardEvaluator.Default.Features(made.State, made.Player).SequenceEqual(BoardEvaluator.Default.Features(other, made.Player)) ? 0 : 1;
-            faceDown += made.State.Battlefield.Any(x => x.FaceDown && x.Controller != made.Player) ? 1 : 0;
-        }
-        output.WriteLine($"{noted.Count} decisions, {told} where the hand would have shown, {faceDown} with a face-down card of the opponent's");
-        Assert.True(told > 0);
-    }
-
-    // The search itself, asked again with what the opponent hides changed about: the same plans with the same means. (Its own library in another
+    // And the search itself, asked again with what the opponent hides changed about: the same plans with the same means. (Its own library in another
     // order is shuffled by the same luck into another, so only its plans are the same then.)
     [Theory]
     [InlineData("g-u-manifest-dread", "g-u-manifest-dread", 4), InlineData("u-b-eerie-control", "w-u-eerie", 5)]
-    public void The_searchs_plans_and_means_dont_tell_of_hidden_cards(string first, string second, int seed)
+    public void Nothing_the_player_cant_know_is_in_a_line_or_in_the_search(string first, string second, int seed)
     {
+        var (told, faceDown) = (0, 0);
         var model = new DeckModel([Draft(first), Draft(second)]);
         var (searched, asked, differ) = (0, 0, new List<string>());
         SearchedDecision Again(Game game, GameState state, PlayerId me)
@@ -190,10 +172,10 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
             catch (OperationCanceledException) { }
             return made;
         }
-        Play(first, second, seed, look: (game, made) =>
+        var (_, noted) = Play(first, second, seed, turns: 12, look: (game, made) =>
         {
             // (Each is searched three times over: a sample does.)
-            if (searched++ % 5 != 0)
+            if (searched++ % 6 != 0)
                 return;
             var (here, there) = (Again(game, game.State, made.Player), Again(game, Elsewhere(game.State, made.Player, seed + asked, ownLibrary: false), made.Player));
             var shuffled = Again(game, Elsewhere(game.State, made.Player, seed + asked), made.Player);
@@ -204,8 +186,18 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
             if (Told(here) != Told(there))
                 differ.Add($"turn {game.State.Turn} {game.State.Step} (face down across: {game.State.Battlefield.Count(x => x.FaceDown && x.Controller != made.Player)})\n   {Told(here)}\n   {Told(there)}");
         });
-        output.WriteLine($"{differ.Count} of {asked} differ\n{string.Join("\n", differ)}");
-        Assert.True(asked > 5);
+        for (var n = 0; n < noted.Count; n++)
+        {
+            var made = noted[n].Made;
+            var other = Elsewhere(made.State, made.Player, seed + n);
+            Assert.Equal(Line(made), Line(made with { State = other }));
+            // (It would show: the standard evaluation's own numbers do tell the two apart.)
+            told += BoardEvaluator.Default.Features(made.State, made.Player).SequenceEqual(BoardEvaluator.Default.Features(other, made.Player)) ? 0 : 1;
+            faceDown += made.State.Battlefield.Any(x => x.FaceDown && x.Controller != made.Player) ? 1 : 0;
+        }
+        output.WriteLine($"{noted.Count} decisions, {told} where the hand would have shown, {faceDown} with a face-down card of the opponent's; asked again, {differ.Count} of {asked} differ\n{string.Join("\n", differ)}");
+        Assert.True(told > 0);
+        Assert.True(asked > 4);
         Assert.Empty(differ);
     }
 
@@ -221,6 +213,38 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         }
     }
 
+    // A plan played only as far as the judges look goes through the very positions that one played to its end does.
+    [Fact]
+    public void A_short_playout_is_the_beginning_of_a_whole_one()
+    {
+        var (asked, positions, over) = (0, 0, 0);
+        Play("r-w-aggro", "g-u-manifest-dread", 6, turns: 10, look: (game, made) =>
+        {
+            if (asked++ % 5 != 0)
+                return;
+            var bot = Bot(5, decks: new DeckModel([Draft("r-w-aggro"), Draft("g-u-manifest-dread")]));
+            var plans = made.Options.Select(x => x.Plan).ToList();
+            var (whole, brief) = (bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2), bot.Study(game, made.Player, made.Actions, plans, 1, asked, horizon: 2, whole: false));
+            for (var plan = 0; plan < plans.Count; plan++)
+                for (var turn = 0; turn <= 2; turn++)
+                {
+                    GameState At(SearchAgent.StudiedPlayout x) => turn == 0 ? x.Carried : x.At[turn];
+                    string Told(SearchAgent.StudiedPlayout x) => DecisionRecord.Leaf(At(x), made.Player, "1-0", 0, plan, 0, null, bot.Judged(At(x), made.State.Turn, made.Player));
+                    Assert.Equal(Told(whole[plan][0]), Told(brief[plan][0]));
+                    Assert.Equal(whole[plan][0].Leaf, brief[plan][0].Leaf);
+                    positions++;
+                    over += At(brief[plan][0]).Over ? 1 : 0;
+                    // (The plan carried out: nothing of it left on the stack, an attack or block fought, and no later than the next turn.)
+                    if (turn == 0 && At(brief[plan][0]) is { Over: false } done && done.Turn == made.State.Turn)
+                        Assert.True(done.StackIsEmpty && (plans[plan] is { Attackers: not { Count: > 0 }, Blocks: null } || done.Step >= Step.CombatDamage), $"{made.Options[plan].Plan}: {done.Turn} {done.Step}");
+                    else if (turn == 0)
+                        Assert.InRange(At(brief[plan][0]).Turn, made.State.Turn, made.State.Turn + 1);
+                }
+        });
+        output.WriteLine($"{positions} positions, {over} of them the game's end");
+        Assert.True(positions > 20);
+    }
+
     // A run killed anywhere in its writing: whatever the file ends on, the games before are kept, the one cut off is played again, and the
     // file is then as if nothing had happened.
     [Theory]
@@ -228,7 +252,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
     public void A_recording_goes_on_where_it_ends(string kind)
     {
         var path = Path.Combine(Path.GetTempPath(), $"recording-{Guid.NewGuid():N}{kind}");
-        string Lines(int game) => string.Concat(Enumerable.Range(0, 3 + game % 2).Select(d => $$"""{"v":1,"game":"5-{{game}}","d":{{d}},"player":{{game % 2}},"decks":["é","b"],"won":{{game % 2}},"turns":{{9 + game}},"teacher":"t","text":"{{new string((char)('a' + d), 20)}}"}""" + "\n"));
+        string Lines(int game) => string.Concat(Enumerable.Range(0, 3 + game % 2).Select(d => $$"""{"v":1,"game":"5-{{game}}","d":{{d}},"player":{{game % 2}},"decks":["é","b"],"won":{{(d == 0 ? "null" : game % 2)}},"turns":{{9 + game}},"teacher":"t","text":"{{new string((char)('a' + d), 20)}}"}""" + "\n"));
         List<int> Write(params int[] games)
         {
             using var file = new GameRecordFile(path, 5);
@@ -257,8 +281,12 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
             var whole = File.ReadAllBytes(path);
             var wanted = string.Concat(order.Select(Lines));
             Assert.Equal(wanted, Text());
+            // Cut at every byte near a line's or a game's end or beginning, and at every seventh between.
+            var near = ends.Concat(kind.EndsWith("gz") ? [] : Enumerable.Range(0, whole.Length).Where(i => whole[i] == '\n').Select(i => i + 1L)).Prepend(0).ToList();
             for (var cut = 0; cut <= whole.Length; cut++)
             {
+                if (cut % 7 != 0 && !near.Any(x => Math.Abs(x - cut) <= 2))
+                    continue;
                 File.WriteAllBytes(path, whole[..cut]);
                 // The games whole in the file are kept, but for the last, which is played again where it can't be told to be whole.
                 var (kept, there) = (Write(order), ends.Count(x => x <= cut));

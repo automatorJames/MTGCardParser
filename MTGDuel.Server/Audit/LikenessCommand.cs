@@ -6,7 +6,7 @@ using MTGEngine.Core;
 namespace MTGDuel.Server.Audit;
 
 /// <summary>
-/// <c>MTGDuel.Server likeness FOLDER [pairs=1] [trades=1] [list=40] [--Duel:Setting=value ...]</c>: how far the rollouts' player attacks and
+/// <c>MTGDuel.Server likeness FOLDER [pairs=1] [trades=1] [ganged=1] [list=40] [--Duel:Setting=value ...]</c>: how far the rollouts' player attacks and
 /// blocks as a person did, over the saved games in a folder that a person played against a bot. The search looks ahead at a game against that
 /// player: where it never does what people do (two blockers on one attacker), the search takes an attack for free that isn't.
 /// </summary>
@@ -25,7 +25,8 @@ public static class LikenessCommand
             return 2;
         }
         var catalog = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
-        HeuristicAgent Guess(int seed) => new(seed, extraAttackerChance: Number("extra", 10) / 100.0, pairs: Number("pairs", 0) != 0, trades: Number("trades", 0) != 0);
+        IDecisionMaker Policy(int seed) => new HeuristicAgent(seed, extraAttackerChance: Number("extra", 10) / 100.0, pairs: Number("pairs", 0) != 0, trades: Number("trades", 0) != 0);
+        IDecisionMaker Guess(int seed) => Number("ganged", 0) != 0 ? MTGEngine.Agents.Search.SearchAgent.Gang(Policy(seed)) : Policy(seed);
 
         var (attacks, sameAttacks, sent, alsoSent, onlyGuessed) = (0, 0, 0, 0, 0);
         var (blocks, sameBlocks) = (0, 0);

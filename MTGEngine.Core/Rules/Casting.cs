@@ -709,7 +709,7 @@ public sealed partial class Game
             foreach (var action in actions)
             {
                 var before = ctx;
-                ctx = AsCost(() => Interpreter.Execute(action, before));
+                ctx = AsCost(() => Interpreter.Execute(action, before), new CostPayment(action, id, targets));
                 if (ctx.Affected is { Count: > 0 } affected)
                 {
                     paid.AddRange(affected);

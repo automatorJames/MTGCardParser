@@ -58,6 +58,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Partial">With four attackers or more, attacks by some of them are plans too (off until measured).</param>
 /// <param name="Valued">A creature's worth as a target for removal, and against the ones to expect, is the learned one of its card where that is known (<see cref="Worths"/>), not only its body's.</param>
 /// <param name="Dear">That cost (<paramref name="Thrift"/>) is as measured on decisions played to the end, about double, with other removal in hand too, and is asked for shuffling a permanent away as well (<see cref="Spending"/>).</param>
+/// <param name="Clean">Block plans also with what kills an attacker and survives, whatever bigger attacker the same creature could block instead.</param>
+/// <param name="Ganged">The rollouts' players block an attacker with two creatures where they kill it for no more than one of theirs, or two worth little more, as people do, and don't attack into that; they never had, so each such attack came home. (Off until a match has measured it: it made a human's position worse, Unable to Scream spent on Tunnel Surveyor.)</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
@@ -121,7 +123,9 @@ public sealed record SearchOptions(
     bool Through = false,
     bool Dear = true,
     double Explore = 0,
-    bool Dwindling = false);
+    bool Dwindling = false,
+    bool Ganged = false,
+    bool Clean = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -625,7 +629,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
         }
-        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs) is { Count: > 1 } blocks)
+        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me, _options.MoreBlocks, _options.Gangs, _options.Clean) is { Count: > 1 } blocks)
         {
             plans.RemoveAll(x => x.Action == pass);
             plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));
@@ -1156,9 +1160,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             ? HiddenInformation.Redeal(game.State, me, new Random(seed), decks is null ? null : (opponent, count, rng) => decks.Deal(game.State, me, opponent, count, rng))
             : null;
         var agents = game.State.Players
-            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, _policy(seed ^ 0x5bd1e995)) : _policy(seed + 7919 * (p.Id.Value + 1)))
+            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, Ganging(_policy(seed ^ 0x5bd1e995))) : Ganging(_policy(seed + 7919 * (p.Id.Value + 1))))
             .Select(x => watched is null ? x : watched(x)).ToList();
         return game.Copy(agents, seed: seed, state: state);
+        IDecisionMaker Ganging(IDecisionMaker policy) => _options.Ganged ? new Ganging(policy) : policy;
     }
 
     /// <summary>With more than 0, the next searched decision's plans are each played to the end of the game this many times as well (see <see cref="Studied"/>), unless there are more than eight; it changes no choice.</summary>
@@ -1183,29 +1188,40 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <param name="At">The position at the first decision after this turn, after the next and after the one after that; null once the game was over by then.</param>
     /// <param name="Won">Whether the player won; null when no one had by turn 40, or the copy failed.</param>
     /// <param name="Leaf">What the evaluation makes of the playout after the next turn, where a rollout ends; null when the copy failed.</param>
-    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null);
+    /// <param name="Carried">The position once the plan is carried out: the first one after it where a player may act and the stack is empty, an attack's or block's from combat damage on; the next turn's first at the latest.</param>
+    public sealed record StudiedPlayout(IReadOnlyList<GameState> At, bool? Won, int Turns, double? Leaf = null, GameState Carried = null);
 
     /// <summary>Each plan played to the end <paramref name="playouts"/> times, every plan on the same deals and luck, which <paramref name="decision"/> tells from another decision's.</summary>
-    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision)
+    /// <param name="horizon">The positions to keep: at the first decision after each of so many turns past this one, the game's end standing for those it never came to (0: three, and none for those).</param>
+    /// <param name="whole">False: played no further than the last of those, the very positions a whole playout goes through in a quarter of the time or so.</param>
+    public IReadOnlyList<IReadOnlyList<StudiedPlayout>> Study(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int playouts, int decision, int horizon = 0, bool whole = true)
     {
         var played = plans.Select(_ => new StudiedPlayout[playouts]).ToList();
         Parallel.For(0, plans.Count * playouts, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, job =>
         {
             var (plan, deal) = (job / playouts, job % playouts);
             // Apart from the search's own deals: it isn't to be judged on what it has seen.
-            var seen = new GameState[3];
-            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen));
+            var seen = new GameState[Math.Max(3, horizon + 1)];
+            var carried = new CarriedOut(plans[plan].Attackers is { Count: > 0 } || plans[plan].Blocks is not null);
+            var copy = CopyFor(game, me, plans[plan], Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried));
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
+            }
+            catch (HorizonReached)
+            {
             }
             catch (Exception)
             {
                 played[plan][deal] = new(seen, null, 0);
                 return;
             }
+            // (A turn that went by with nothing to decide is told by the next.)
+            for (var i = horizon; i > 0; i--)
+                seen[i] ??= i == horizon ? copy.State : seen[i + 1];
             var over = seen[1] ?? copy.State;
-            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Outcome(over, game.State.Turn, me, _evaluator.WinProbability(over, me)));
+            played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me),
+                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State);
         });
         return played;
     }
@@ -1243,13 +1259,41 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         }
     }
 
-    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends.</summary>
-    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen) : IDecisionMaker
+    /// <summary>What a playout that got to <paramref name="end"/> is worth by the evaluation, or by <paramref name="judge"/> (<see cref="Outcome"/>).</summary>
+    public double Judged(GameState end, int fromTurn, PlayerId me, Func<GameState, PlayerId, double> judge = null) => Outcome(end, fromTurn, me, end.Over && end.Winner is not null ? 0 : (judge ?? _evaluator.WinProbability)(end, me));
+
+    /// <summary>A playout that was to go no further.</summary>
+    sealed class HorizonReached : Exception;
+
+    /// <summary>Where a playout's plan had been carried out (<see cref="StudiedPlayout.Carried"/>), as both players' agents see it.</summary>
+    sealed class CarriedOut(bool fights)
+    {
+        bool _acted;
+
+        public GameState State { get; private set; }
+
+        public void See(GameState state, Decision decision, int from)
+        {
+            if (State is not null || decision is not ChooseAction choose)
+                return;
+            // (The first one asked for is the plan's own action.)
+            if (_acted && choose.Paying is null && (state.Turn > from || state.StackIsEmpty && (!fights || state.Step >= Step.CombatDamage)))
+                State = state;
+            _acted = true;
+        }
+    }
+
+    /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>, and where the plan had been <paramref name="carried"/> out.</summary>
+    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision)
         {
-            if (state.Turn - from - 1 is var past and >= 0 && past < seen.Length)
+            carried.See(state, decision, from);
+            var past = state.Turn - from - 1;
+            if (past >= 0 && past < seen.Length)
                 seen[past] ??= state;
+            if (past >= last)
+                throw new HorizonReached();
             return inner.Decide(state, decision);
         }
     }
@@ -1282,6 +1326,26 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     /// <summary>Plays as <paramref name="then"/>, but carries out the plan at the decision asked first, and its attack or block when that is declared this turn.</summary>
     public static IDecisionMaker Carrying(Plan plan, int turn, IDecisionMaker then) => new Forced(plan, turn, then);
+
+    /// <summary>The rollouts' player of <see cref="SearchOptions.Ganged"/>, for holding it against how a person played.</summary>
+    public static IDecisionMaker Gang(IDecisionMaker inner) => new Ganging(inner);
+
+    /// <summary>
+    /// Plays as the rollout agent, but blocks one attacker with two creatures as well (<see cref="CombatPlans.Sensible"/>), and keeps home
+    /// what would be so blocked. (Both sides: with only the opponent blocking so, its own quick player ran into it next turn, and
+    /// any removal that took a blocker looked the better for it.)
+    /// </summary>
+    sealed class Ganging(IDecisionMaker inner) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                ChooseBlockers blockers => new DecisionResponse(Blocks: Legal(CombatPlans.Sensible(state, blockers.Player, pairs: true, both: true), blockers)),
+                ChooseAttackers attackers when inner.Decide(state, decision) is { Objects: { Count: > 0 } sent } attack =>
+                    sent.Where(x => !CombatPlans.OfferedToTwo(state, attackers.Player, x)).ToList() is var kept && kept.Count < sent.Count ? HeuristicAgent.AtPlaneswalkers(state, attackers, kept) : attack,
+                _ => inner.Decide(state, decision),
+            };
+    }
 
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker

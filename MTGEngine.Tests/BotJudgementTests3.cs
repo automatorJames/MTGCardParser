@@ -261,7 +261,7 @@ public sealed class BotJudgementTests3
     {
         int Attacked(bool doubled) => Count(12, seed =>
         {
-            var game = Board(Bot(seed, x => x with { Doubled = doubled }), new HeuristicAgent(seed), "Forest", 3, ("Savior of the Small", P0, Zone.Battlefield), ("Wall of Stone", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            var game = Board(Bot(seed, x => x with { Doubled = doubled, Ganged = false }), new HeuristicAgent(seed), "Forest", 3, ("Savior of the Small", P0, Zone.Battlefield), ("Wall of Stone", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
             var start = game.Log.Count;
             game.PlayTurn(P0);
             return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0);
@@ -312,7 +312,8 @@ public sealed class BotJudgementTests3
     {
         List<string> Turned(bool unhurried) => Enumerable.Range(1, 16).SelectMany(seed =>
         {
-            var game = Board(Bot(seed, x => x with { Unhurried = unhurried }), null, "Forest", 4, ("Oblivious Bookworm", P0, Zone.Battlefield), ("Craw Wurm", P1, Zone.Battlefield));
+            // (Ganged off: where both sides block with two, the Centipede is worth no more turned up here, .697 against .698, and stays as it is.)
+            var game = Board(Bot(seed, x => x with { Unhurried = unhurried, Ganged = false }), null, "Forest", 4, ("Oblivious Bookworm", P0, Zone.Battlefield), ("Craw Wurm", P1, Zone.Battlefield));
             Manifested(game, "Spineseeker Centipede", P0);
             game.PlayTurn(P0);
             return When(game, e => e is TurnedFace { FaceDown: false });
@@ -340,7 +341,7 @@ public sealed class BotJudgementTests3
         Assert.True(with.Count >= 10, string.Join(", ", with));
     }
 
-    // What an opponent's face-down creature is, the bot can't know: whatever it hides, every plan scores the same.
+    // What an opponent's face-down creature is, the bot can't know: whatever it hides, every plan scores the same (until it dies, and is seen).
     [Fact]
     public void An_opponents_face_down_card_changes_nothing_of_the_choice()
     {
@@ -373,7 +374,7 @@ public sealed class BotJudgementTests3
         public DecisionResponse Decide(Game game, Decision decision)
         {
             var response = bot.Decide(game, decision);
-            if (decision is ChooseAction { Paying: null })
+            if (decision is ChooseAction { Paying: null } && game.State.Battlefield.Any(x => x.FaceDown))
                 said.Add($"{game.State.Step} {response.Index}: {string.Join(" | ", bot.LastSearch.Select(x => $"{x.Plan} {x.WinChance:R}/{x.Rollouts}"))}");
             return response;
         }
@@ -455,5 +456,150 @@ public sealed class BotJudgementTests3
         });
         var (with, without) = (Spent(true), Spent(false));
         Assert.True(with <= 2 && without > with + 3, $"{with} against {without}");
+    }
+
+    /// <summary>Casts the card, or activates its first ability, once, in its second main phase or its first, and at what is named; every other choice is the heuristic agent's.</summary>
+    sealed class Plays(string card, string at, bool spared, int seed, Step step) : IDecisionMaker
+    {
+        readonly HeuristicAgent _rest = new(seed, spared: spared);
+        bool _done;
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            bool Is(ObjectId id, string name) => state.Object(id)?.Card.Name == name;
+            if (decision is ChooseAction { Paying: null } choose)
+            {
+                var index = _done || state.Step != step ? -1 : choose.Options.FindIndex(x => x is CastSpell cast && Is(cast.Card, card) || x is ActivateAbility ability && Is(ability.Source, card));
+                _done |= index >= 0;
+                return DecisionResponse.Choose(index >= 0 ? index : choose.Options.FindIndex(x => x is PassPriority));
+            }
+            return decision is ChooseTargets { Prompt: "Choose a target" } targets && targets.Candidates.Any(x => x.Object is { } id && Is(id, at))
+                ? DecisionResponse.Of([targets.Candidates.First(x => x.Object is { } id && Is(id, at))]) : _rest.Decide(state, decision);
+        }
+    }
+
+    /// <summary>What the first player gave up for the cost of a card played at something, in every one of twelve games.</summary>
+    static List<string> GivenUp(string card, string at, bool spared, string land, int lands, Action<Game> set, Step step, params (string, PlayerId, Zone)[] cards) =>
+        Enumerable.Range(1, 12).Select(seed =>
+        {
+            var game = Board(new Plays(card, at, spared, seed, step), null, land, lands, cards);
+            set(game);
+            var start = game.Log.Count;
+            var names = game.State.Objects.Values.ToDictionary(x => x.Id, x => x.Card.Name);
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).SkipWhile(x => x is not StepBegan { Step: Step.Main1 }).Select(x => x switch
+            {
+                Sacrificed gone => names[gone.Object],
+                ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } back => names[back.Object],
+                _ => null,
+            }).FirstOrDefault(x => x is not null) ?? "nothing";
+        }).Distinct().OrderBy(x => x).ToList();
+
+    static void On(Game game, string aura, string creature) => game.Emit(new Attached(The(game, aura), The(game, creature)));
+
+    // Final Vengeance ("sacrifice a creature or enchantment") at Overlord of the Mistmoors, under Unable to Scream, took the Unable to Scream
+    // that held Arabella, Abandoned Doll, which then won the game; the one on the Overlord was falling off anyway.
+    [Fact]
+    public void An_aura_that_holds_a_creature_down_isnt_given_up()
+    {
+        List<string> Given(bool spared) => GivenUp("Final Vengeance", "Hill Giant", spared, "Swamp", 1, game =>
+        {
+            On(game, "Unable to Scream", "Arabella, Abandoned Doll");
+            On(game, "Stay Hidden, Stay Silent", "Hill Giant");
+        }, Step.Main1, ("Final Vengeance", P0, Zone.Hand), ("Arabella, Abandoned Doll", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Unable to Scream", P0, Zone.Battlefield), ("Stay Hidden, Stay Silent", P0, Zone.Battlefield));
+        Assert.Equal(["Stay Hidden, Stay Silent"], Given(true));
+        Assert.Contains("Unable to Scream", Given(false));
+    }
+
+    // Vengeful Possession's creature went back at the end of the turn, and Disturbing Mirth was what Final Vengeance took.
+    [Fact]
+    public void A_borrowed_creature_is_given_up_first()
+    {
+        List<string> Given(bool spared) => GivenUp("Final Vengeance", "Hill Giant", spared, "Swamp", 1, game =>
+        {
+            game.PlayTurn(P1);
+            var borrowed = game.State.Object(The(game, "Craw Wurm"));
+            game.Emit(new ControlEffectCreated(new ControlEffect(1, borrowed.Id, borrowed.ZoneChangeCount, P0, P1, ExpiresAfterTurn: game.State.Turn + 1)));
+            game.Emit(new ControlChanged(borrowed.Id, P0));
+        }, Step.Main2, ("Final Vengeance", P0, Zone.Hand), ("Craw Wurm", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Disturbing Mirth", P0, Zone.Battlefield));
+        Assert.Equal(["Craw Wurm"], Given(true));
+        Assert.Equal(["Disturbing Mirth"], Given(false));
+    }
+
+    // Dissection Tools ("Equip—Sacrifice a creature") was aimed at Hand That Feeds and paid for with it.
+    [Fact]
+    public void What_an_ability_aims_at_isnt_given_up_for_it()
+    {
+        List<string> Given(bool spared) => GivenUp("Dissection Tools", "Grizzly Bears", spared, "Swamp", 1, _ => { }, Step.Main1,
+            ("Dissection Tools", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield), ("Craw Wurm", P0, Zone.Battlefield));
+        Assert.Equal(["Craw Wurm"], Given(true));
+        Assert.Equal(["Grizzly Bears"], Given(false));
+    }
+
+    // Fear of Isolation ("return a permanent you control to its owner's hand") took a Glimmer token, twice, with a tapped land there to play again.
+    [Fact]
+    public void A_land_to_play_again_is_returned_before_a_token()
+    {
+        List<string> Given(bool spared) => GivenUp("Fear of Isolation", null, spared, "Island", 2, game =>
+        {
+            var token = new ObjectId(game.State.NextObjectId);
+            game.Emit(new ObjectCreated(new GameObject(token, Cards.Vanilla("Glimmer", "", 1, 1) with { IsToken = true }, P0, P0, Zone.Hand)));
+            game.MoveToZone(token, Zone.Battlefield, P0);
+            game.MoveToZone(Put(game, Named("Craw Wurm"), P0, Zone.Hand), Zone.Library, position: 0);
+        }, Step.Main1, ("Fear of Isolation", P0, Zone.Hand));
+        Assert.Equal(["Island"], Given(true));
+        Assert.DoesNotContain("Island", Given(false));
+    }
+
+    // At 9 life, attacked by Bashful Beastie (5/4) and Wary Watchdog (3/1), it blocked neither and fell to 1: only the trade of Cautious
+    // Survivor (4/4) for the Beastie had been weighed against no block, never the Watchdog it kills for nothing.
+    [Fact]
+    public void What_a_blocker_kills_for_nothing_is_weighed_beside_the_bigger_attacker()
+    {
+        Game Attacked(IDecisionMaker bot, params string[] blockers)
+        {
+            var game = Board(new HeuristicAgent(1), bot, "Forest", 3, [("Bashful Beastie", P0, Zone.Battlefield), ("Wary Watchdog", P0, Zone.Battlefield), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            game.Emit(new AttackersDeclared(P0, [.. game.State.Battlefield.Where(x => x.Controller == P0 && x.Card.IsCreature).Select(x => x.Id)]));
+            return game;
+        }
+        List<string> Plans(bool clean, params string[] blockers)
+        {
+            var game = Attacked(null, blockers);
+            return CombatPlans.Blocks(game.State, P1, clean: clean)
+                .Select(p => string.Join(", ", p.Select(b => $"{game.State.Object(b.Blocker).Card.Name} on {game.State.Object(b.Attacker).Card.Name}").Order())).ToList();
+        }
+        Assert.Contains("Cautious Survivor on Wary Watchdog", Plans(true, "Cautious Survivor"));
+        Assert.DoesNotContain("Cautious Survivor on Wary Watchdog", Plans(false, "Cautious Survivor"));
+        // The trade is still weighed, and so is no block.
+        Assert.Contains("Cautious Survivor on Bashful Beastie", Plans(true, "Cautious Survivor"));
+        Assert.Contains("", Plans(true, "Cautious Survivor"));
+        // Nothing dies for nothing: no such block.
+        Assert.Equal(Plans(false, "Grizzly Bears"), Plans(true, "Grizzly Bears"));
+    }
+
+    // Rootwise Survivor, a 3/4, attacked into a 2/2 and a 3/4 (.625 against .522), Overlord of the Hauntwoods, a 7/6, into a 4/2 and a 4/4
+    // (.723 against .518): in the rollouts nobody blocks with two, and there they came home.
+    [Fact]
+    public void The_rollouts_opponent_blocks_with_two()
+    {
+        int Attacked(bool ganged) => Count(12, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Ganged = ganged, Doubled = false }), null, "Forest", 3, ("Savior of the Small", P0, Zone.Battlefield), ("Wall of Stone", P0, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count > 0);
+        });
+        var (with, without) = (Attacked(true), Attacked(false));
+        Assert.True(with <= 3 && without > with + 3, $"{with} against {without}");
+
+        int Blockers(bool both, string attacker, params string[] blockers)
+        {
+            var game = Board(null, null, "Forest", 3, [(attacker, P0, Zone.Battlefield), .. blockers.Select(x => (x, P1, Zone.Battlefield))]);
+            game.Emit(new AttackersDeclared(P0, [game.State.Battlefield.First(x => x.Controller == P0 && x.Card.IsCreature).Id]));
+            return CombatPlans.Sensible(game.State, P1, pairs: true, both: both).Count;
+        }
+        // One that would only hold it off kills it with another beside it, and both are given for one worth nearly as much.
+        Assert.Equal((2, 1), (Blockers(true, "Savior of the Small", "Savior of the Small", "Grizzly Bears"), Blockers(false, "Savior of the Small", "Savior of the Small", "Grizzly Bears")));
+        Assert.Equal((2, 0), (Blockers(true, "Craw Wurm", "Hill Giant", "Grizzly Bears"), Blockers(false, "Craw Wurm", "Hill Giant", "Grizzly Bears")));
     }
 }

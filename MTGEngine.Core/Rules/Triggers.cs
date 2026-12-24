@@ -79,6 +79,29 @@ public static class Triggers
     /// </param>
     public static IEnumerable<PendingTrigger> For(GameEvent evt, GameState after, GameState before, IReadOnlyList<(GameObject Object, GameState Before)> lookBack = null)
     {
+        if (Unheard(evt))
+#if VERIFY_QUIET
+        {
+            if (Heard(evt, after, before, lookBack).Any())
+                throw new InvalidOperationException($"VERIFY_QUIET: {evt} triggers something");
+            return [];
+        }
+#else
+            return [];
+#endif
+        return Heard(evt, after, before, lookBack);
+    }
+
+    /// <summary>
+    /// The events no ability triggers on: the game's own bookkeeping, most of what happens (two in five are priority given and passed).
+    /// One that <see cref="Match"/> or anything else here comes to look for has to leave this list.
+    /// </summary>
+    internal static bool Unheard(GameEvent evt) =>
+        evt is PriorityGiven or Passed or ManaPaid or ResolutionBegan or TurnBegan or TurnBeganWith or TemporaryEffectsExpired or TemporaryEffectAdded
+            or SummoningSicknessCleared or DamageRemoved or CombatEnded or AttackersAvailable;
+
+    static IEnumerable<PendingTrigger> Heard(GameEvent evt, GameState after, GameState before, IReadOnlyList<(GameObject Object, GameState Before)> lookBack)
+    {
         // Permanents on the battlefield now, plus the object that just left it (its own leaves/dies triggers look back).
         var sources = after.Battlefield.Concat(after.Emblems).ToList();
         GameObject leaving = null;
