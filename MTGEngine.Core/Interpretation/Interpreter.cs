@@ -4884,7 +4884,8 @@ public static class Interpreter
                             {
                                 for (var time = 0; time < times; time++)
                                 {
-                                    var after = Execute(action, ctx with { Controller = who });
+                                    // ("Unless they put a card from their hand on top of their library": "that player" in what is paid is the payer.)
+                                    var after = Execute(action, ctx with { Controller = who, Acting = who });
                                     // "When you discard a card this way, … the mana value of the discarded card" (Argentum Masticore): the card paid.
                                     if (action is Discard)
                                         ctx = ctx with
