@@ -3493,12 +3493,13 @@ public sealed partial class Game
                             break;
                         total += CrewPower(creature, crew);
                         Emit(new Tapped(creature.Id));
-                        Emit(new Crewed(creature.Id, obj.Id, crew.Saddle));
+                        Emit(new Crewed(creature.Id, obj.Id, crew.Saddle, assassin));
                     }
                     Emit(new BecameCrewed(obj.Id, crew.Saddle));
                     break;
                 }
             }
+                        var assassin = Characteristics.Of(State, State.Object(creature.Id) ?? creature).IsOfNamedType("Assassin");
         }
         finally { _activatingCraft = prevCraft; }
         // "The exiled cards used to craft it": each material marked with the crafted card as it will be once returned

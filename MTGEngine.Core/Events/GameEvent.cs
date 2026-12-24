@@ -23,8 +23,8 @@ public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Or
 /// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
 public sealed record Drew(PlayerId Player, ObjectId? Card, bool DrawStep = false) : GameEvent;
 public sealed record Tapped(ObjectId Object, PlayerId? By = null) : GameEvent;
-/// <summary>A creature was tapped to crew a vehicle or saddle a mount.</summary>
-public sealed record Crewed(ObjectId Creature, ObjectId Vehicle, bool Saddle = false) : GameEvent;
+/// <summary>A creature was tapped to crew a vehicle or saddle a mount; <see cref="Assassin"/> when it was one then ("if an assassin crewed it this turn").</summary>
+public sealed record Crewed(ObjectId Creature, ObjectId Vehicle, bool Saddle = false, bool Assassin = false) : GameEvent;
 
 /// <summary>"Whenever this vehicle becomes crewed": once for each crew ability, however many creatures crewed it.</summary>
 public sealed record BecameCrewed(ObjectId Vehicle, bool Saddle = false) : GameEvent;

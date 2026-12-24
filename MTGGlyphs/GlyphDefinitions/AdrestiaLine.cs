@@ -19,12 +19,8 @@ public class AdrestiaLine : Glyph, ICardSpecific
                 Verb: "BecomesA"),
             new Ir.Conditional(
                 new Ir.CompareCount(
-                    new Ir.CountOf(
-                        new Ir.ObjectSelector(
-                            Ir.Quantifier.All,
-                            new(
-                                [CreatureType.Assassin],
-                                With: [new Ir.Satisfying(new Ir.Happened(new Ir.ObjectEvent(null, ["CrewsAVehicle"]), "ThisTurn"))]))),
+                    // (As they were when they crewed it.)
+                    new Ir.Special("AssassinsThatCrewedIt"),
                     Ir.Comparison.GreaterOrEqual,
                     1),
                 new Ir.Draw(You, 1))));
