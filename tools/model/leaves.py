@@ -1,5 +1,6 @@
-"""leaves.py cache OUT_FOLDER STUDY.jsonl [more ...]: the positions after the next turn of the studied decisions (studied.py) as a folder of decisions.py,
-with groups.npy beside it: for each position its decision, deal, plan, game, who won that playout and what the hand-made evaluation said.
+"""leaves.py cache OUT_FOLDER FILE.jsonl[.gz] [more ...]: the positions after the next turn of studied decisions as a folder of decisions.py, with groups.npy beside it:
+for each playout its decision, deal, plan, game, who won it, what the hand-made evaluation said, whether it was over by then, and whether its game is for the test (0),
+for stopping (1) or to learn from (2). FILE: a study (studied.py) or a recording's leaves (a line for each playout).
 leaves.py train MODEL.pt OUT.pt LEAVES_FOLDER rehearse=POSITIONS_FOLDER [epochs=4] [rate=2e-4] [near=1] [even=0.3] [keep=1]: the head that says who wins learns to tell
 apart the positions a search compares: the plans of one decision on one deal, their difference in the outcome (near), beside who won (even)
 and the quick games it knows (keep). mix=0.5: it learns what to add to the hand-made evaluation when half the word is its own.
@@ -15,27 +16,46 @@ import numpy as np
 
 
 def cache(folder, files):
+    import gzip
+    import zlib
     import decisions
     os.makedirs(folder, exist_ok=True)
     groups, path = [], os.path.join(folder, "leaves.jsonl")
+    number, last, games = -1, None, {}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        number = 0
+        def put(x, deal, plan, game, won, hand, over, fold):
+            groups.append((number, deal, plan, game, won, hand, over, fold))
+            if not over:
+                x["features"][21] = 0
+                f.write(json.dumps({"game": str(game), "d": number, "player": 0, "turn": x["turn"], "step": x.get("step", "Untap"), "own": x.get("own", True), "options": [], "won": won}
+                                   | {k: x[k] for k in ("features", "rich", "cards", "combat", "onstack") if k in x}) + "\n")
         for file in files:
-            for line in open(file, encoding="utf-8"):
-                b = json.loads(line)
-                game = b["study"] % 500_000
-                for p, plan in enumerate(b["playouts"]):
-                    for d, y in enumerate(plan):
-                        won = 0.5 if y["won"] is None else y["won"]
-                        over = y["cards"] is None
-                        groups.append((number, d, p, game, won, won if over else y["at"][1], over))
-                        if not over:
-                            y["features"][21] = 0
-                            f.write(json.dumps({"game": str(game), "d": number, "player": 0, "turn": b["turn"] + 2, "step": "Untap", "own": True, "options": [], "won": won} | {k: y[k] for k in ("features", "rich", "cards")}) + "\n")
-                number += 1
+            with (gzip.open if file.endswith(".gz") else open)(file, "rt", encoding="utf-8") as lines:
+                try:
+                    for line in lines:
+                        if not line.endswith("\n"):
+                            break
+                        b = json.loads(line)
+                        if "playouts" in b:
+                            number += 1
+                            game = b["study"] % 500_000  # (the seeds of a game's two players lie that far apart)
+                            fold = 0 if game % 3 == 0 else 1 if game // 3 % 6 == 0 else 2
+                            for p, plan in enumerate(b["playouts"]):
+                                for d, y in enumerate(plan):
+                                    won, over = 0.5 if y["won"] is None else y["won"], y["cards"] is None
+                                    put({"turn": b["turn"] + 2} | y, d, p, game, won, won if over else y["at"][1], over, fold)
+                        else:
+                            if (b["game"], b["d"]) != last:
+                                number, last = number + 1, (b["game"], b["d"])
+                            game = games.setdefault(decisions.deal(b["game"]), len(games))
+                            over = bool(b.get("over"))
+                            put(b, b["deal"], b["plan"], game, b["won"], b["won"] if over else b.get("hand", np.nan), over, min(game * 2654435761 % 2**32 % 20, 2))
+                except (EOFError, zlib.error):
+                    print(f"{file}: cut off at its end")
     decisions.record(folder, [path], 4)
     os.remove(path)
-    np.save(os.path.join(folder, "groups.npy"), np.array(groups, np.float64))
+    np.save(os.path.join(folder, "groups.npy"), np.array(groups, np.float32 if number < 1 << 24 else np.float64))
+    print(f"{number + 1:,} decisions, {len(groups):,} playouts, {len(set(g[3] for g in groups)):,} games")
 
 
 class Leaves:
@@ -44,9 +64,11 @@ class Leaves:
     def __init__(self, folder):
         g = np.load(os.path.join(folder, "groups.npy"))
         self.decision, self.deal, self.plan, self.game = (g[:, k].astype(int) for k in range(4))
-        self.won, self.hand, over = g[:, 4], g[:, 5], g[:, 6] > 0
+        self.won, self.hand, over = g[:, 4].astype(float), g[:, 5].astype(float), g[:, 6] > 0
         self.row = np.where(over, -1, np.cumsum(~over) - 1)
-        self.kept = self.game % 3 == 0  # the test: never learned from
+        self.kept, self.fold = g[:, 7] == 0, g[:, 7]
+        self.begin = np.r_[0, np.flatnonzero(np.diff(self.decision)) + 1]
+        self.count = np.diff(np.r_[self.begin, len(g)])
 
 
 def judge(net, data):
@@ -59,7 +81,7 @@ def tables(leaves, value):
     """For each decision kept for the test, plans by deals."""
     out = []
     for d in np.unique(leaves.decision[leaves.kept]):
-        r = np.flatnonzero(leaves.decision == d)
+        r = np.arange(leaves.begin[d], leaves.begin[d] + leaves.count[d])
         t = np.zeros((leaves.plan[r].max() + 1, leaves.deal[r].max() + 1))
         t[leaves.plan[r], leaves.deal[r]] = value[r]
         out.append(t)
@@ -92,7 +114,7 @@ def off(r):
 def test(leaves, judged, against=1):
     """judged: a name and the values of every playout. The differences to the first are drawn on the same games."""
     won = tables(leaves, leaves.won)
-    game = np.array([leaves.game[leaves.decision == d][0] for d in np.unique(leaves.decision[leaves.kept])])
+    game = np.array([leaves.game[leaves.begin[d]] for d in np.unique(leaves.decision[leaves.kept])])
     _, g = np.unique(game, return_inverse=True)
     members, rng = [np.flatnonzero(g == k) for k in range(g.max() + 1)], np.random.default_rng(2)
     picks = [np.concatenate([members[k] for k in rng.integers(0, len(members), len(members))]) for _ in range(500)]
@@ -126,22 +148,20 @@ def train(source, out, folder, opts):
     data.rows, data.at, data.on = {k: v.to(dev) for k, v in data.rows.items()}, {k: v.to(dev) for k, v in data.at.items()}, dev
     old = Data(opts["rehearse"], dev, net.names)
     known = (policy.folds(old) < 8).nonzero()[:, 0]
-    # A sixth of the games to learn from is kept back to stop by.
-    back = ~leaves.kept & (leaves.game // 3 % 6 == 0)
-    first = {d: np.flatnonzero(leaves.decision == d) for d in np.unique(leaves.decision)}
-    learn = [d for d in first if not leaves.kept[first[d][0]] and not back[first[d][0]]]
-    stop = [d for d in first if back[first[d][0]]]
+    fold = leaves.fold[leaves.begin]
+    learn, stop = np.flatnonzero((fold == 2) & (leaves.count > 1)), np.flatnonzero((fold == 1) & (leaves.count > 1))
+    stop = stop[:: max(1, len(stop) // num("stop", 4000))]
     won, hand, row = (torch.from_numpy(x).to(dev) for x in (leaves.won.astype(np.float32), leaves.hand.astype(np.float32), leaves.row))
     mix, near, even, keep = num("mix", 1.0), num("near", 1.0), num("even", 0.3), num("keep", 1.0)
 
     def loss(ds):
         """Both losses on a deal or more of some decisions: every plan of a deal drawn."""
-        rows, groups = [], []
-        for d in ds:
-            r = first[d]
-            chosen = np.isin(leaves.deal[r], np.random.choice(leaves.deal[r].max() + 1, num("deals", 12), replace=False))
-            rows.append(r[chosen])
-        r = np.concatenate(rows)
+        r = np.repeat(leaves.begin[ds] - np.r_[0, np.cumsum(leaves.count[ds])[:-1]], leaves.count[ds]) + np.arange(leaves.count[ds].sum())
+        which = np.repeat(np.arange(len(ds)), leaves.count[ds])
+        # (With many deals, some of them: a decision has little more to say in one step.)
+        most = int(leaves.deal[r].max()) + 1
+        chosen = np.random.rand(len(ds), most).argsort(1) < num("deals", 12)
+        r = r[chosen[which, leaves.deal[r]]]
         _, group = np.unique(leaves.decision[r] * 1000 + leaves.deal[r], return_inverse=True)
         r, group = torch.from_numpy(r).to(dev), torch.from_numpy(group).to(dev)
         there = row[r] >= 0
@@ -156,7 +176,7 @@ def train(source, out, folder, opts):
 
     opt = torch.optim.AdamW(net.parameters(), lr=num("rate", 2e-4), weight_decay=0.02)
     size, epochs = num("decisions", 24), num("epochs", 4)
-    steps = epochs * (len(learn) // size + 1) * num("times", 4)
+    steps = epochs * (len(learn) // size + 1) * num("times", 1)
     plan = torch.optim.lr_scheduler.OneCycleLR(opt, num("rate", 2e-4), total_steps=steps + 1, pct_start=0.1)
     best, kept_state, began = 9e9, None, time.time()
     for step in range(steps + 1):
@@ -164,7 +184,7 @@ def train(source, out, folder, opts):
             net.eval()
             np.random.seed(0)
             with torch.no_grad():
-                held = np.mean([[float(v) for v in loss(stop[i:i + 40])] for _ in range(4) for i in range(0, len(stop), 40)], 0)
+                held = np.mean([[float(v) for v in loss(stop[i:i + size])] for _ in range(num("again", 1)) for i in range(0, len(stop), size)], 0)
                 with torch.autocast(dev, torch.bfloat16, enabled=dev == "cuda"):
                     q = [old.batch(b) for b in (policy.folds(old) == 8).nonzero()[:20480, 0].split(4096)]
                     known_loss = np.mean([float(F.binary_cross_entropy_with_logits(net(b)[0].float(), b["won"])) for b in q])
