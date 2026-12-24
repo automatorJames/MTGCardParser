@@ -1071,7 +1071,10 @@ public static class Triggers
                 // ("With exactly two creatures": that many and no more.)
                 var wanted = attacked.What is ObjectSelector { Count: Bound bound } && bound.Value is Fixed least ? (bound.Comparison, least.Value)
                     : attacked.What is ObjectSelector { Count: Fixed { Value: var exactly } } ? (Comparison.Equal, exactly) : (Comparison.GreaterOrEqual, 1);
-                return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count, Group: those);
+                // "Whenever all non-Wall creatures you control attack" (Mob Mentality): none of them left at home.
+                var everyOne = attacked.What is not ObjectSelector { Quantifier: Quantifier.All, Count: null } all
+                    || after.Battlefield.Where(x => Filters.Matches(after, all.Filter, x, source.Controller, source.Id)).All(x => declared.Attackers.Contains(x.Id));
+                return new Matched(everyOne && Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count, Group: those);
             }
 
             // "When this creature's echo cost is paid": echo's upkeep trigger marks it paid (KeywordAbilities, "Echo").
