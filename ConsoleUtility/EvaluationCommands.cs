@@ -135,6 +135,8 @@ static class EvaluationCommands
     static int StudyWhole = int.MaxValue;
     /// <summary>A learned policy whose value of each is kept too (<c>value=model.json</c>).</summary>
     static PolicyModel StudyValue;
+    /// <summary>And another's (<c>also=model.json</c>), to hold two trainings against each other on the same playouts.</summary>
+    static PolicyModel StudyAlso;
 
     /// <summary>
     /// <c>strong=8</c>: every plan of a studied decision is played on so many times by the search bot on both sides too (<c>strongrolls=8</c> rollouts), on the study's first
@@ -204,6 +206,7 @@ static class EvaluationCommands
                 won = p.Won is { } won ? won ? 1 : 0 : (int?)null, turns = p.Turns, at = p.At.Select(s => s is null ? (double?)null : Short(BoardEvaluator.Default.WinProbability(s, me))),
                 later = StudyDepth <= 3 || deal >= StudyWhole ? null : p.At.Skip(2).Take(2).Select(s => s is null ? null : new { features = BoardEvaluator.Default.Features(s, me).Select(Short), rich = PositionFeatures.Of(s, me).Select(Short), cards = PositionCards.Of(s, me).Select(PositionCards.Row) }),
                 value = StudyValue is not { } valuing ? null : p.At.Select(s => s is null ? (double?)null : Short(valuing.Value(s, me))),
+                also = StudyAlso is not { } other ? null : p.At.Select(s => s is null ? (double?)null : Short(other.Value(s, me))),
                 leaf = StudyJudge is not { } judge ? null : p.At.Select(s => s is null ? (double?)null : Short(judge.WinProbability(s, me))),
                 features = deal < StudyWhole && p.At[1] is { } f ? BoardEvaluator.Default.Features(f, me).Select(Short) : null, rich = deal < StudyWhole && p.At[1] is { } r ? PositionFeatures.Of(r, me).Select(Short) : null,
                 cards = deal < StudyWhole && p.At[1] is { } c ? PositionCards.Of(c, me).Select(Row) : null,
@@ -262,8 +265,14 @@ static class EvaluationCommands
             teacher += $",strong={times},more={more},rolls={rolls}{(agree < 1 ? $",agree={agree.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "")}";
             StudyStrong = new(s => SelfPlayCommands.Service(s, serviceDecks.Value, 1, rollouts: rolls), times, more, agree);
         }
+        PolicyModel Values(string path) => PolicyModel.Load(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path)));
         if (options.GetValueOrDefault("value") is { } valued)
-            StudyValue = PolicyModel.Load(File.Exists(valued) || !Path.IsPathRooted(valued) ? valued : Path.Combine("evals", Path.GetFileName(valued)));
+            StudyValue = Values(valued);
+        if (options.GetValueOrDefault("also") is { } also)
+        {
+            StudyAlso = Values(also);
+            teacher += $",also={Path.GetFileName(also)}";
+        }
         if (options.GetValueOrDefault("leaf") is { } leaf)
             StudyJudge = BoardEvaluator.Default.WithJson(File.ReadAllText(File.Exists(leaf) || !Path.IsPathRooted(leaf) ? leaf : Path.Combine("evals", Path.GetFileName(leaf))));
         var (study, studyShare) = (Number("study", 0), Number("studyshare", 10) / 100.0);
@@ -346,7 +355,7 @@ static class EvaluationCommands
             foreach (var g in studied?.Before.Keys ?? [])
                 queue.Skip(g);
             var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose" or "why")).ToList();
-            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy"), ("also", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
             {
                 if (!line.StartsWith("FIT ") || System.Text.Json.JsonSerializer.Deserialize<FitGame>(line[4..], Json) is not { } result)
                     return null;
