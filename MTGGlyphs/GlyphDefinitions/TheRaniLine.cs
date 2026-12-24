@@ -32,7 +32,8 @@ public class TheRaniLine : Glyph, ICardSpecific
                                 Ir.Quantifier.Attached,
                                 new([CardType.Creature], [AttachedBy.Enchanted]),
                                 Binding: "#1"),
-                            ["Attack"]))],
+                            ["Attack"],
+                            Goaded: true))],
                 AttachedTo: new Ir.ObjectSelector(Ir.Quantifier.Target, new([CardType.Creature]), Other: true, Binding: "#2")),
             1));
 }

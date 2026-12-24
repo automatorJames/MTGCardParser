@@ -460,13 +460,14 @@ public sealed class CoverageUnitFortyThreeTests
         var denry = Put(game, Named("Denry Klin, Editor in Chief"), P0, Zone.Hand);
         game.MoveToZone(denry, Zone.Battlefield, P0);
         Settle(game);
-        Assert.Equal(1, Counters(game, denry, "first strike"));
+        // ("A nontoken creature you control", not "another": he sees himself enter and gets as many again.)
+        Assert.Equal(2, Counters(game, denry, "first strike"));
         game.Emit(new CountersChanged(denry, "+1/+1", 2));
         var bear = Put(game, Bear, P0, Zone.Hand);
         game.MoveToZone(bear, Zone.Battlefield, P0);
         Settle(game);
-        Assert.Equal((2, 1), (Counters(game, bear), Counters(game, bear, "first strike")));
-        Assert.Equal((2, 1), (Counters(game, denry), Counters(game, denry, "first strike")));
+        Assert.Equal((2, 2), (Counters(game, bear), Counters(game, bear, "first strike")));
+        Assert.Equal((2, 2), (Counters(game, denry), Counters(game, denry, "first strike")));
     }
 
     [Theory]

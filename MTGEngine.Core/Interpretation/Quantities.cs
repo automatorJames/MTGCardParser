@@ -148,11 +148,16 @@ public static class Quantities
             {
                 var putKind = putThisTurn.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
                 var onto = putFilter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.On)?.To as ObjectSelector;
-                return ctx.State.ThisTurnEventList.OfType<CountersChanged>()
-                    .Where(x => x.Delta > 0 && (putKind is null || x.Kind == putKind) && (x.By is null || x.By == ctx.Controller)
-                        && (onto is null || (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } given
-                            && Filters.Matches(ctx.State, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, given with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)))
-                    .Sum(x => x.Delta);
+                var events = ctx.State.ThisTurnEventList.ToList();
+                // (Whoever controls it now: under your control as the counter was put on it. One that changed hands since was its owner's,
+                // unless the turn says otherwise.)
+                GameObject AsItWas(GameObject given, int at) => events.Skip(at).Any(x => x is ControlChanged later && later.Object == given.Id)
+                    ? given with { Controller = events.Take(at).Reverse().Select(x => x is ControlChanged sooner && sooner.Object == given.Id ? sooner.Controller : (PlayerId?)null).FirstOrDefault(x => x is not null) ?? given.Owner } : given;
+                return events.Select((x, i) => (Put: x as CountersChanged, At: i))
+                    .Where(x => x.Put is { Delta: > 0 } put && (putKind is null || put.Kind == putKind) && (put.By is null || put.By == ctx.Controller)
+                        && (onto is null || (ctx.State.Object(put.Object) ?? ctx.State.LastKnownOf(put.Object)) is { } given
+                            && Filters.Matches(ctx.State, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, AsItWas(given, x.At) with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)))
+                    .Sum(x => x.Put.Delta);
             }
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Qualifiers: { } removedThisWay } } }
                 when removedThisWay.Any(q => q is { Vocabulary: "AffectedThisWay", Quality: "RemovedThisWay" }):
@@ -754,6 +759,9 @@ public static class Quantities
             // "For each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn."
             case Special { Kind: "GuessesAndPilesThisTurn" }:
                 return ctx.State.ThisTurnEventList.OfType<ChoiceMade>().Where(x => x.Prompt == Game.GuessedOrPiled).Select(x => x.Choice).Distinct().Count();
+            // "If three or more cards have been exiled with this artifact" (Colfenor's Urn): over the whole game, wherever they are now.
+            case Special { Kind: "CardsEverExiledWithThis" }:
+                return ExileLinks.Of(ctx.State, ctx.Source, ctx).Count();
             case Special { Kind: "LastDieRoll" }:
                 return ctx.Game?.LastDieRoll ?? 0;
             case Special { Kind: "EvenDieRolls" }:
@@ -1413,6 +1421,9 @@ public static class Conditions
             // "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree): this one's (Interpreter's ChangeZone).
             case ObjectIs { Aspects: [{ Value: GameObject.PutWithThis }] } putWith:
                 return Resolver.Targets(putWith.Object, ctx).Any(x => x.IsObject && ctx.Source is { } putter && state.Object(x.Object.Value)?.Chosen(GameObject.PutWithThis) == putter.Value.ToString()) != putWith.Negated;
+            // "If that player is you" (The Ghoul, Gunslinger).
+            case ObjectIs { Aspects: [{ Value: "You", Vocabulary: "PlayerIdentity" }] } isYou:
+                return Resolver.Players(isYou.Object, ctx).Contains(ctx.Controller) != isYou.Negated;
             case ObjectIs aspect:
             {
                 // (A token that was attacking, Zurgo Stormrender, is gone: as it last was.)
@@ -1563,7 +1574,7 @@ public static class Conditions
                 var objects = Resolver.Objects(inZone.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
                 // "If you haven't played it": a reference to nothing (the card was not found, or is gone) is not in the zone.
                 // "If this card is suspended": in exile, with suspend and a time counter on it.
-                return objects.Count == 0 ? (inZone.Object is Reference ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone)
+                return objects.Count == 0 ? (inZone.Object is Reference or PinnedObjects ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone)
                     && objects.All(x => x.Zone == zone && (inZone.Place.State != "Suspended" || Game.IsSuspended(state, x)));
             }
             case DuringCombatNumber { Number: var numbered }:

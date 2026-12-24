@@ -517,8 +517,9 @@ public sealed partial class Game
             && amongZone.Zone == from.From.Zone && from.Plays.All(x => x.What is ObjectSelector) ||
         from is { Player: null or PlayerSelector { Kind: PlayerKind.You }, Plays.Count: > 0 } && (from.Using is null || LifeForMana(from.Using))
         // "Without paying their mana costs" with no end stated is an offer to play/cast now (Gix, Yawgmoth Praetor).
-        && (!(from.Free && from.Duration is null) || from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those } && from.Plays.All(x => x.What is ObjectSelector))
-        && (from.Among is Self or Reference or ObjectSelector { Quantifier: Quantifier.Those }
+        // (Or "from one of those piles", Brilliant Ultimatum.)
+        && (!(from.Free && from.Duration is null) || from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those } or ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } && from.Plays.All(x => x.What is ObjectSelector))
+        && (from.Among is Self or Reference or ObjectSelector { Quantifier: Quantifier.Those } or ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] }
             ? from.Plays.All(x => x.What is Self or Reference or ObjectSelector)
             : from.Among is null && (from.Plays.All(x => x.What is Reference) || from.From?.Zone == "OutsideTheGame" && from.Plays.All(x => x.What is ObjectSelector)))
         && from.From?.Zone is null or nameof(Zone.Exile) or nameof(Zone.Graveyard) or "OutsideTheGame"

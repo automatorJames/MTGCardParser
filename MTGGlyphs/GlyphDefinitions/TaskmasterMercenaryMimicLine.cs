@@ -25,5 +25,5 @@ public class TaskmasterMercenaryMimicLine : Glyph, ICardSpecific
                     new Ir.BecomesAspect(
                         new Ir.Reference(null, "he"),
                         [Supertype.Legendary, CreatureType.Human, CreatureType.Mercenary, CreatureType.Villain, CardType.Creature],
-                        true)])));
+                        false)])));
 }

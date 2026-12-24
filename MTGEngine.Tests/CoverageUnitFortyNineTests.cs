@@ -25,6 +25,15 @@ public sealed class CoverageUnitFortyNineTests
         };
     }
 
+    /// <summary>Targets the player given.</summary>
+    sealed class AtPlayer(PlayerId who) : IDecisionMaker
+    {
+        readonly Eager _else = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseTargets targets && targets.Candidates.Contains(TargetRef.Of(who)) ? DecisionResponse.Of([TargetRef.Of(who)]) : _else.Decide(state, decision);
+    }
+
     /// <summary>Picks what has the name given whenever it can, and pays or not as told.</summary>
     sealed class Fed(string name, bool yes = true) : IDecisionMaker
     {
@@ -332,11 +341,12 @@ public sealed class CoverageUnitFortyNineTests
     }
 
     [Theory]
-    [InlineData(0, 2, 0)]
-    [InlineData(1, 0, 2)]
-    public void Ghoul_gives_rads_and_a_treasure_for_your_own(int option, int mine, int theirs)
+    [InlineData(true, 2, 0)]
+    [InlineData(false, 0, 2)]
+    public void Ghoul_gives_rads_and_a_treasure_for_your_own(bool me, int mine, int theirs)
     {
-        var game = Start(new Eager(option: option));
+        // (A target player, not a choice as it resolves.)
+        var game = Start(new AtPlayer(me ? P0 : P1));
         Mark(game, "The Ghoul, Gunslinger", P0);
         var mutant = Put(game, Cards.Vanilla("Mutant", "{B}", 1, 1, "Mutant"), P0);
         game.Destroy(mutant);

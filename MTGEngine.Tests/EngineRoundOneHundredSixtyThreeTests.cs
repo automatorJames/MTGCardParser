@@ -111,8 +111,12 @@ public sealed class EngineRoundOneHundredSixtyThreeTests
         Put(game, Cards.Named("Rumbling Ruin"), 0);
         Settle(game);
 
-        Assert.Contains(game.State.Temporary, x => x.Target == small && x.Restrictions?.Contains("Block") == true);
-        Assert.DoesNotContain(game.State.Temporary, x => x.Target == big && x.Restrictions?.Contains("Block") == true);
+        // (Which creatures those are is judged again as their power changes, against the same number: its ruling.)
+        bool CantBlock(ObjectId id) => Characteristics.Of(game.State, game.State.Object(id)).Cant("Block");
+        Assert.Equal((true, false), (CantBlock(small), CantBlock(big)));
+        game.Emit(new CountersChanged(small, "+1/+1", 1));
+        game.Emit(new CountersChanged(big, "-1/-1", 1));
+        Assert.Equal((false, true), (CantBlock(small), CantBlock(big)));
     }
 
     [Theory]

@@ -245,6 +245,9 @@ public sealed partial class Game
 
     public const string FaceDownPile = "#pileFaceDown";
 
+    /// <summary>The pile picked of those separated last.</summary>
+    internal const string PickedPile = "#pilePicked";
+
     /// <summary>A pile as <paramref name="viewer"/> sees it: its cards, or of one exiled face down and not turned up (Hostile Negotiations) no more than how many.</summary>
     internal string ShownPile(ImmutableList<TargetRef> pile, PlayerId viewer) =>
         pile.Count == 0 ? "(no cards)"
@@ -256,11 +259,15 @@ public sealed partial class Game
     {
         if (ctx.Bindings is null || !ctx.Bindings.TryGetValue("#pile1", out var first) || !ctx.Bindings.TryGetValue("#pile2", out var second))
             return [];
+        // (Asked once, however often what is done with the pile reads it: Make an Example.)
+        if (ctx.Bindings.TryGetValue(PickedPile, out var before))
+            return before.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         var picking = chooser ?? ctx.Controller;
         var unseen = ctx.Bindings.TryGetValue(FaceDownPile, out var by) && by.Count > 0 && by[0] != TargetRef.Of(picking);
         var pick = Decide(new ChooseOne(picking, "Choose a pile", [unseen ? $"(the face-down pile, {first.Count} card{(first.Count == 1 ? "" : "s")})" : ShownPile(first, picking), ShownPile(second, picking)])).Index;
         var chosen = pick == 1 ? second : first;
         ctx.Bindings["#rest"] = pick == 1 ? first : second;
+        ctx.Bindings[PickedPile] = chosen;
         return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
     }
 
