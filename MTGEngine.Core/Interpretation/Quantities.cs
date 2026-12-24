@@ -1224,6 +1224,9 @@ public static class Conditions
                     : ctx.Affected ?? ctx.Last ?? [];
                 // What was sacrificed is asked about as it last was on the battlefield ("if a modified creature was sacrificed this way").
                 var pool = targets.Where(x => x.IsObject).Select(x => (affected.Action == "Sacrificed" ? state.LastKnownOf(x.Object.Value) : null) ?? state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+                // "If a creature card is put into a graveyard this way" (Come Back Wrong): not one exiled instead, nor one that never left.
+                if (affected.Action == "PutIntoAGraveyard")
+                    pool = pool.Where(x => x.Zone == Zone.Graveyard).ToList();
                 return affected.Object switch
                 {
                     // "If a player is dealt damage this way, scry 1" (Play with Fire): match players in the affected targets.
