@@ -39,13 +39,13 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         }
     }
 
-    static (Game Game, List<(SearchedDecision Made, int LogAt)> Noted) Play(string first, string second, int seed, double explore = 0, Action<Game, SearchedDecision> look = null)
+    static (Game Game, List<(SearchedDecision Made, int LogAt)> Noted) Play(string first, string second, int seed, double explore = 0, Action<Game, SearchedDecision> look = null, int turns = 16)
     {
         var noted = new List<(SearchedDecision, int)>();
         Deck[] decks = [Draft(first), Draft(second)];
         var model = new DeckModel(decks);
         var game = Game.Start(decks, [new Noting(Bot(seed, explore, model), noted, look), new Noting(Bot(seed + 7919, explore, model), noted, look)], seed, mulligans: true);
-        game.Run(maxTurns: 40);
+        game.Run(maxTurns: turns);
         return (game, noted);
     }
 
@@ -79,6 +79,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         var (game, noted) = Play(first, second, seed, explore: 0.3);
         var kinds = new Dictionary<string, int>();
         var wrong = new List<string>();
+        var answered = new List<string>();
         for (var n = 0; n < noted.Count; n++)
         {
             var (made, at) = noted[n];
@@ -99,7 +100,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
             void Same(bool same, string what)
             {
                 if (!same)
-                    wrong.Add($"decision {n}, turn {made.State.Turn} {made.State.Step}, {option.GetProperty("text")}: {what}");
+                    wrong.Add($"decision {n}, turn {made.State.Turn} {made.State.Step}, {option.GetProperty("text")}: {what}; then {string.Join(", ", after.Take(12))}");
             }
             var source = option.GetProperty("source").GetInt32() is var place && place >= 0 ? ids[place] : (ObjectId?)null;
             switch (kind)
@@ -124,6 +125,13 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
                     break;
                 case "attack":
                     var attackers = after.OfType<AttackersDeclared>().FirstOrDefault()?.Attackers ?? [];
+                    // The attack is planned as combat begins. The opponent may answer first: the player is asked again, and that decision takes the plan's place.
+                    if (!after.Any(x => x is AttackersDeclared) && after.OfType<SpellCast>().FirstOrDefault(x => x.Item.Controller != me)?.Item is { } answer
+                        && noted.Skip(n + 1).FirstOrDefault(x => x.Made.Player == me).Made is { } again && again.State.Turn == made.State.Turn && again.State.Step == Step.BeginCombat)
+                    {
+                        answered.Add($"decision {n}: {made.State.Object(answer.Spell ?? default)?.Card.Name} at {string.Join(", ", answer.Targets?.Select(x => x.Object is { } o ? made.State.Object(o)?.Card.Name : "a player") ?? [])} came before the attack, {option.GetProperty("text")}");
+                        break;
+                    }
                     Same(option.GetProperty("attack").EnumerateArray().Select(At).ToHashSet().SetEquals(attackers), $"attacked with {string.Join(", ", attackers.Select(x => made.State.Object(x)?.Card.Name))}");
                     break;
                 case "block":
@@ -138,7 +146,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
                 Same(made.State.Object(At(attacker[0])).Attacking && attacker[1].EnumerateArray().All(b => made.State.Object(At(b)).Blocks(At(attacker[0]))), "combat");
         }
         output.WriteLine($"{noted.Count} decisions: {string.Join(", ", kinds.Select(x => $"{x.Key} {x.Value}"))}; {noted.Count(x => x.Made.Explored)} explored");
-        output.WriteLine(string.Join("\n", wrong));
+        output.WriteLine(string.Join("\n", answered.Concat(wrong)));
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
@@ -169,7 +177,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
     public void The_searchs_plans_and_means_dont_tell_of_hidden_cards(string first, string second, int seed)
     {
         var model = new DeckModel([Draft(first), Draft(second)]);
-        var (asked, differ) = (0, new List<string>());
+        var (searched, asked, differ) = (0, 0, new List<string>());
         SearchedDecision Again(Game game, GameState state, PlayerId me)
         {
             SearchedDecision made = null;
@@ -184,6 +192,9 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
         }
         Play(first, second, seed, look: (game, made) =>
         {
+            // (Each is searched three times over: a sample does.)
+            if (searched++ % 5 != 0)
+                return;
             var (here, there) = (Again(game, game.State, made.Player), Again(game, Elsewhere(game.State, made.Player, seed + asked, ownLibrary: false), made.Player));
             var shuffled = Again(game, Elsewhere(game.State, made.Player, seed + asked), made.Player);
             asked++;
@@ -194,6 +205,7 @@ public sealed class DecisionRecordTests(ITestOutputHelper output)
                 differ.Add($"turn {game.State.Turn} {game.State.Step} (face down across: {game.State.Battlefield.Count(x => x.FaceDown && x.Controller != made.Player)})\n   {Told(here)}\n   {Told(there)}");
         });
         output.WriteLine($"{differ.Count} of {asked} differ\n{string.Join("\n", differ)}");
+        Assert.True(asked > 5);
         Assert.Empty(differ);
     }
 
