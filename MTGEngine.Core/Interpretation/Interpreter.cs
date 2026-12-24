@@ -6970,6 +6970,14 @@ public static class Interpreter
         var state = ctx.State;
         var chooser = Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller);
 
+        // "That player chooses one [pile]. Only creatures in the chosen piles can block" (Stand or Fall): the other pile is "the rest" (Game.ChoosePile).
+        if (choose is { Kinds: null, From: [ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } onePile] })
+        {
+            ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) };
+            var taken = Resolver.Objects(onePile, ctx).Select(TargetRef.Of).ToImmutableList();
+            return ctx with { Last = taken, Affected = taken, Chosen = taken };
+        }
+
         // Every one there is, kept under its name for what follows, when each side's are settled before either changes hands (Aminatou, the Fateshifter).
         if (choose is { Kinds: null, From: [ObjectSelector { Quantifier: Quantifier.All, Binding: { } allOf } everyOne] })
         {
