@@ -1102,7 +1102,7 @@ public sealed class HandWrittenLinesTests10
         Assert.Equal(Zone.Battlefield, In(game, jace));
         Assert.True(Abilities(game, jace).Any(x => x.Text.Contains("1 damage")), string.Join("\n", Abilities(game, jace).Select(x => x.Text)));
         game.Take(Abilities(game, jace).First(x => x.Text.Contains("1 damage")), P0); Settle(game);
-        Assert.Equal((1 + 2, 19, 21), (Counters(game, jace, "loyalty"), Life(game, P1), Life(game)));
+        Assert.Equal((2, 19, 21), (Counters(game, jace, "loyalty"), Life(game, P1), Life(game))); // (The Lurker empowers a Jace token, never this card.)
         Loyal(game, jace, 0); Dies(game, it);
         Assert.Equal(Zone.Graveyard, In(game, jace));
     }

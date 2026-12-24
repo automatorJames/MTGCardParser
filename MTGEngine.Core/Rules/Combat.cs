@@ -360,7 +360,7 @@ public sealed partial class Game
 
         // "Can't be blocked except by three or more creatures", "can't be blocked by more than one creature".
         foreach (var attacker in attackers)
-            foreach (var rule in Characteristics.Of(State, attacker).Rules.Where(r => r.Cant == "BeBlocked" && !r.LimitsWhich && RuleHolds(r)))
+            foreach (var rule in Characteristics.Of(State, attacker).Rules.Where(r => r.Cant == "BeBlocked" && !r.LimitsWhich && RuleHolds(r, attacker.Id)))
             {
                 var (least, most) = rule.BlockerCount;
                 // "Can't be blocked unless all creatures defending player controls block it": except by as many as they control.
@@ -652,11 +652,11 @@ public sealed partial class Game
     /// </summary>
     /// <summary>"This creature can't attack alone", "… can't block alone".</summary>
     bool CantAlone(string verb, ObjectId id) =>
-        Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == verb && r.Modifiers?.Contains("Alone") == true && RuleHolds(r));
+        Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == verb && r.Modifiers?.Contains("Alone") == true && RuleHolds(r, id));
 
     /// <summary>"This creature can only attack alone."</summary>
     bool AttacksOnlyAlone(ObjectId id) =>
-        Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("OnlyAlone") == true && RuleHolds(r));
+        Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("OnlyAlone") == true && RuleHolds(r, id));
 
     /// <summary>
     /// "Each opponent must attack you or a planeswalker you control with at least one creature each combat if able": a
@@ -684,7 +684,7 @@ public sealed partial class Game
             var eligible = candidates.Where(id => (!attackers.Contains(id) || targets.TryGetValue(id, out var elsewhere) && !AtYou(elsewhere)) && Named(id)
                 && legal.Contains((id, TargetRef.Of(source.Controller))) && !taxes.Any(t => Taxed(t.Restriction, t.Source, State.Object(id), attacking: true, at: TargetRef.Of(source.Controller)))).ToList();
             if (attackers.Count == 0 && shortBy == 1)
-                eligible.RemoveAll(id => Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)));
+                eligible.RemoveAll(id => Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r, id)));
             var take = Math.Min(shortBy, eligible.Count);
             if (take == 0)
                 continue;
@@ -747,11 +747,11 @@ public sealed partial class Game
             if ((rule.By is null || RuleNames(rule, attacker, blocker.Id)) && RuleHolds(rule, blocker.Id))
                 return false;
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers is not { Count: > 0 }))
-            if ((rule.By is null || rule.LimitsWhich && RuleNames(rule, blocker, attacker.Id)) && RuleHolds(rule))
+            if ((rule.By is null || rule.LimitsWhich && RuleNames(rule, blocker, attacker.Id)) && RuleHolds(rule, attacker.Id))
                 return false;
         // "Can't be blocked except by walls."
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers?.Contains("Except") == true && r.LimitsWhich))
-            if (!RuleNames(rule, blocker, attacker.Id) && RuleHolds(rule))
+            if (!RuleNames(rule, blocker, attacker.Id) && RuleHolds(rule, attacker.Id))
                 return false;
         return true;
     }
