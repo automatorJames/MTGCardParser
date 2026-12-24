@@ -1467,8 +1467,9 @@ public static class Conditions
                 if (counters.Counters.Kind == Interpreter.OfTheChosenKind)
                     counters = counters with { Counters = counters.Counters with { Kind = Interpreter.CounterKindOf(counters.Counters.Kind, ctx) } };
                 var holders = Resolver.Targets(counters.Holder, ctx);
-                // "When this creature dies, if it had …" of a token, which has ceased to exist: as it last was.
-                if (holders.Count == 0 && counters is { Tense: "Had", Holder: Self } && ctx.Source is { } ceased && state.LastKnownOf(ceased) is not null)
+                // "When this creature dies, if it had …" of a token, which has ceased to exist: as it last was. So is one that left
+                // with its ability on the stack (Parallax Wave's fading: it had counters or it hadn't, and there is nothing to do it to).
+                if (holders.Count == 0 && counters is { Holder: Self } && ctx.Source is { } ceased && state.LastKnownOf(ceased) is not null)
                     holders = [TargetRef.Of(ceased)];
                 if (holders.Count == 0)
                     return null;
