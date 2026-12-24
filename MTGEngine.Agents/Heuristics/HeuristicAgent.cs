@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -447,7 +447,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                     ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null);
 
         if (myTurn && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
-            return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick || Restraint.Shields(x.Card)) : null;
+            return _rng.NextDouble() < 0.5
+                ? Best(x => (CardRoles.Of(x.Card) == Role.Trick || Restraint.Shields(x.Card)) && !(saveTricks && Restraint.SpendsTrick(state, me, options[x.Index]))) : null;
 
         return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is Role.Other or Role.Permanent) : null;
     }
@@ -650,7 +651,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Delve: the payment's own picks, offered first (cards that work from the graveyard kept).
         if (targets.Prompt == Game.DelvePrompt)
             return targets.Candidates.Take(targets.Max).ToList();
-        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks);
+        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks || saveTricks && state.Step == Step.DeclareBlockers);
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();

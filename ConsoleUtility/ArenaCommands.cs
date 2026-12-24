@@ -65,7 +65,7 @@ static class ArenaCommands
             var (fetch, animate, ramp, reanimate, tricks) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0, Whole("tricks", 0) != 0);
             var (names, discard, scaling, mullColors) = (Whole("names", 1) != 0, Whole("discard", 1) != 0, Whole("scaling", 1) != 0, Whole("mullcolors", 0) != 0);
             var curve = Whole("curve", 0) != 0;
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling, mulliganColors: mullColors, curve: curve, saveTricks: Whole("savetricks", 1) != 0);
             var searching = kind is "search" or "search-random" or "tree";
             var options = !searching ? null : search with
             {
@@ -80,6 +80,7 @@ static class ArenaCommands
                 PastSkips = Whole("skips", search.PastSkips ? 1 : 0) != 0,
                 HoldTricks = Whole("holdtricks", search.HoldTricks ? 1 : 0) != 0,
                 KeepPrior = Whole("keepprior", search.KeepPrior ? 1 : 0) != 0,
+                SaveTricks = Whole("savetricks", 1) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,

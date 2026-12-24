@@ -177,6 +177,7 @@ public sealed class EngineRoundEightHundredNinetyThreeTests
         scare = Put(game, "Jump Scare", P0, Zone.Hand);
         var slayer = Put(game, Creature("Slayer", 2, 2), P0);
         var piggy = Put(game, Creature("Piggy", 3, 2, Color.Red), P1);
+        game.Emit(new LifeChanged(P1, -16, "test"));  // (at 4, the pump could be the game: Restraint.SpendsTrick keeps it for a fight otherwise)
         game.Run(maxTurns: 1);
         Assert.True(me.Asked > 0);
         Assert.NotEmpty(me.Plans);
