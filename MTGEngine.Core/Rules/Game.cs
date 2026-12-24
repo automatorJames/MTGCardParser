@@ -5343,6 +5343,10 @@ public sealed partial class Game
                 if (trigger.Delayed is { Subjects: { } several })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.DelayedSubjects, several);
                 // "Choose target opponent. … When it regenerates this way, that player may draw a card": what the ability that set it up bound.
+                // "Whenever one or more land cards are put into your graveyard from your library, put them onto the battlefield" (Hedge
+                // Shredder), where nothing names them: all that were, not only the last.
+                else if (trigger.Group is { Count: > 1 } together && together.All(x => x.IsObject) && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: null, Count: Special { Kind: "OneOrMore" } } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, together);
                 if (trigger.Delayed is { Bindings: { Count: > 0 } carried })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(carried);
                 // "At the beginning of your end step, if you gained life this turn, …": an intervening "if" (the ability's whole effect
