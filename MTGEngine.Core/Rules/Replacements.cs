@@ -675,6 +675,8 @@ public sealed partial class Game
                         {
                             PlayerKind.You => obj.Owner == source.Controller,
                             PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents => obj.Owner != source.Controller,
+                            // "Would be put into enchanted player's graveyard" (Wheel of Sun and Moon).
+                            PlayerKind.EnchantedPlayer => obj.Owner == source.AttachedToPlayer,
                             _ => true,
                         }))
                         continue;
