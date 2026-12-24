@@ -6434,7 +6434,7 @@ public sealed partial class Game
     /// </summary>
     bool SparedFromTriggers(GameObject obj) =>
         obj.Zone == Zone.Battlefield && _resolvingItem >= 0 && State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { Kind: StackKind.Triggered } trigger && trigger.Controller == obj.Controller
-        && Characteristics.StaticEffects(State).Any(x => x.Effect is TriggersCantRemove spared && x.Source.Controller == obj.Controller && Filters.Matches(State, spared.Filter, obj, obj.Controller, x.Source.Id));
+        && Characteristics.ActiveStatics(State).Any(x => x.Effect is TriggersCantRemove spared && x.Source.Controller == obj.Controller && Filters.Matches(State, spared.Filter, obj, obj.Controller, x.Source.Id));
 
     public bool Sacrifice(PlayerId player, ObjectId id, string cause = null)
     {
