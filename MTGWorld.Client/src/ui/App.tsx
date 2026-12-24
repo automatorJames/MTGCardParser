@@ -15,7 +15,10 @@ export function App() {
   return (
     <main className="menu">
       <h1>Overworld</h1>
-      <img className="title" src="/title.jpg" alt="" />
+      {/* All five are there from the start, so that changing color fades from one to the next with nothing to wait for. */}
+      <div className="title">
+        {COLORS.map((name, i) => <img key={name} src={`/title/${name.toLowerCase()}.jpg`} alt="" className={i === color ? 'shown' : undefined} />)}
+      </div>
       <div className="colors" role="radiogroup" aria-label="Your color">
         <span>Your color</span>
         {COLORS.map((name, i) => (
