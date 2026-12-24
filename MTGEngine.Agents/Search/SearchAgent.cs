@@ -161,11 +161,19 @@ public interface IPolicy
     double Value(GameState state, PlayerId player);
 }
 
-/// <summary>A trained model as a policy.</summary>
-public sealed class LearnedPolicy(PolicyModel model) : IPolicy
+/// <summary>A trained model as a policy. One that hears judges (<see cref="PolicyModel.Hears"/>) is told what the hand-made one and <paramref name="judge"/> say of the position each plan leaves behind, on one deal of what is hidden.</summary>
+public sealed class LearnedPolicy(PolicyModel model, PolicyModel judge = null) : IPolicy
 {
-    public (double Value, double[] Options) Evaluate(SearchAgent search, Game game, PlayerId player, IReadOnlyList<Plan> plans, ImmutableList<LegalAction> actions) =>
-        model.Evaluate(game.State, player, plans, actions);
+    public (double Value, double[] Options) Evaluate(SearchAgent search, Game game, PlayerId player, IReadOnlyList<Plan> plans, ImmutableList<LegalAction> actions)
+    {
+        var input = PolicyInput.Of(game.State, player, plans, actions);
+        if (model.Hears && judge is not null)
+        {
+            var left = search.CarriedOutOnce(game, player, plans);
+            input = input with { Options = [.. input.Options.Select((x, i) => left[i] is { } there ? x with { Words = [search.Judged(there, game.State.Turn, player), search.Judged(there, game.State.Turn, player, judge.Value)] } : x)] };
+        }
+        return model.Evaluate(input);
+    }
 
     public double Value(GameState state, PlayerId player) => model.Value(state, player);
 }
@@ -1403,26 +1411,35 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 seen[i] ??= i == horizon ? copy.State : seen[i + 1];
             var over = seen[1] ?? copy.State;
             played[plan][deal] = new(seen, copy.State.Winner is { } winner ? winner == me : null, copy.State.Turn - game.State.Turn, Judged(over, game.State.Turn, me),
-                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State, elsewhere ? CarriedElsewhere(plans[plan], Seed(-1 - decision, times[plan] + deal)) : null, clock.Elapsed.TotalSeconds);
+                carried.State ?? seen.FirstOrDefault(x => x is not null) ?? copy.State, elsewhere ? CarriedElsewhere(game, me, plans[plan], Seed(-1 - decision, times[plan] + deal)) : null, clock.Elapsed.TotalSeconds);
         });
         return played;
+    }
 
-        GameState CarriedElsewhere(Plan plan, int seed)
+    /// <summary>The position each plan leaves behind (<see cref="StudiedPlayout.Carried"/>), all on the same deal of what is hidden, none of a rollout's; null for a plan whose copy failed.</summary>
+    public IReadOnlyList<GameState> CarriedOutOnce(Game game, PlayerId me, IReadOnlyList<Plan> plans)
+    {
+        var left = new GameState[plans.Count];
+        Parallel.For(0, plans.Count, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount }, i => left[i] = CarriedElsewhere(game, me, plans[i], Seed(-1 - Stats.Decisions, 99_999)));
+        return left;
+    }
+
+    GameState CarriedElsewhere(Game game, PlayerId me, Plan plan, int seed)
+    {
+        var carried = new CarriedOut(plan.Attackers is { Count: > 0 } || plan.Blocks is not null);
+        try
         {
-            var carried = new CarriedOut(plan.Attackers is { Count: > 0 } || plan.Blocks is not null);
             var copy = CopyFor(game, me, plan, seed, x => new Watching(x, game.State.Turn, [], 0, carried));
-            try
-            {
-                copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
-            }
-            catch (HorizonReached)
-            {
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
             return carried.State ?? copy.State;
+        }
+        catch (HorizonReached)
+        {
+            return carried.State;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

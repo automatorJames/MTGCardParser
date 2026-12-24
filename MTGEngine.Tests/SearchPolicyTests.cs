@@ -97,6 +97,35 @@ public sealed class SearchPolicyTests
         Assert.NotEqual(plain.LastSearch, turned.LastSearch);
     }
 
+    /// <summary>Keeps what the plans of the first decision leave behind.</summary>
+    sealed class Looks(List<(string Plan, GameState Left)> seen) : IPolicy
+    {
+        public (double Value, double[] Options) Evaluate(SearchAgent search, Game game, PlayerId player, IReadOnlyList<Plan> plans, ImmutableList<LegalAction> actions)
+        {
+            if (seen.Count == 0)
+                seen.AddRange(plans.Select(x => x.Describe(game.State, actions)).Zip(search.CarriedOutOnce(game, player, plans)));
+            return (0.5, [.. plans.Select(_ => 0.5)]);
+        }
+
+        public double Value(GameState state, PlayerId player) => 0.5;
+    }
+
+    // What a policy hears judged is the position with the plan carried out, this turn, and no plan's deal differs from another's; asking changes nothing in the search.
+    [Fact]
+    public void Each_plan_is_carried_out_once_for_the_judges_a_policy_hears()
+    {
+        List<(string Plan, GameState Left)> seen = [];
+        FirstCast(x => x with { Policy = new Looks(seen), PolicyWeight = 0, PolicyCut = 1 }, out var asked);
+        FirstCast(x => x, out var plain);
+        Assert.Equal(plain.LastSearch, asked.LastSearch);
+        bool There(GameState state, string card) => state.Battlefield.Any(x => x.Card.Name == card);
+        var (giant, goblin) = (seen.Single(x => x.Plan.StartsWith("cast Hill Giant")).Left, seen.Single(x => x.Plan.StartsWith("cast Raging Goblin")).Left);
+        Assert.True(There(giant, "Hill Giant") && !There(giant, "Raging Goblin"));
+        Assert.True(There(goblin, "Raging Goblin") && !There(goblin, "Hill Giant"));
+        Assert.Equal(giant.Turn, goblin.Turn);
+        Assert.Equal(giant.Player(P1).Library.Select(x => giant.Object(x).Card.Name), goblin.Player(P1).Library.Select(x => goblin.Object(x).Card.Name));
+    }
+
     /// <summary>Keeps the turn and step of each position it's asked to judge.</summary>
     sealed class Notes(List<(int Turn, Step Step)> seen) : IPolicy
     {

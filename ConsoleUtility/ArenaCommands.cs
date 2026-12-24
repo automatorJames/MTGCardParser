@@ -23,7 +23,7 @@ namespace ConsoleUtility;
 /// agent's chance of attacking with a creature its plan leaves out).
 /// What a search may be given beside that, off by default: <c>leaf</c> (a second judge where a rollout ends, a model's file) and its share <c>leafweight</c> (0.5);
 /// <c>policy</c> (a learned policy's file, or <c>long:64:2:0.04</c>, a stand-in: 64 rollouts a plan two turns on, with noise of 0.04), <c>policyweight</c> (the rollouts its word
-/// counts for, 8), <c>policycut</c> (plans it puts that far below its best get no rollouts), <c>valueweight</c> (its value's share where a rollout ends), <c>policyrolls=1</c> (it plays the rollouts),
+/// counts for, 8), <c>policyjudge</c> (the learned judge whose word on what each plan leaves behind the policy was taught to hear), <c>policycut</c> (plans it puts that far below its best get no rollouts), <c>valueweight</c> (its value's share where a rollout ends), <c>policyrolls=1</c> (it plays the rollouts),
 /// <c>leafat=1</c> (with horizon=2: those two judge the position after the next turn, the evaluation the one where the rollout ends), <c>rollouts=0</c> (it alone chooses); <c>lines=1</c> (before combat each play is judged with the best attack to follow it).
 /// The duel service's bot is <c>search,holdtricks=1,holdinstants=1,restrain=1</c>. What it was taught from its own misplays, each on unless set
 /// to 0: <c>savetricks</c>, <c>subsets</c>, <c>declare</c>, <c>moreblocks</c>, <c>patient</c>, <c>holdmana</c>, <c>doors</c>, <c>equiponce</c>, <c>careful</c>
@@ -128,7 +128,7 @@ static class ArenaCommands
                 Explore = Real("explore", arenaExplore),
                 Leaf = own.TryGetValue("leaf", out var leaf) ? Evaluator(leaf) : null,
                 LeafWeight = Real("leafweight", 0.5),
-                Policy = own.TryGetValue("policy", out var policy) ? Policy(policy) : null,
+                Policy = own.TryGetValue("policy", out var policy) ? Policy(policy, own.GetValueOrDefault("policyjudge")) : null,
                 PolicyWeight = Real("policyweight", 8),
                 PolicyCut = Real("policycut", 0),
                 ValueWeight = Real("valueweight", 0),
@@ -167,6 +167,7 @@ static class ArenaCommands
                     (shown["scaled"], shown["timely"], shown["unforced"], shown["thrift"], shown["gangs"], shown["clean"], shown["fuller"]) = (options.Scaled, options.Timely, options.Unforced, options.Thrift, options.Gangs, options.Clean, options.Fuller);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["valued"], shown["through"], shown["dwindling"], shown["dear"], shown["ganged"], shown["twins"], shown["level"], shown["mirrors"], shown["staying"], shown["spared"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Hidden, options.Doubled, options.Unhurried, options.Valued, options.Through, options.Dwindling, options.Dear, options.Ganged, options.Twins, options.Level, options.Mirrors, options.Staying, Whole("spared", 1) != 0, Whole("picks", 1) != 0);
                     shown["explore"] = options.Explore;
+                    shown["policyjudge"] = own.GetValueOrDefault("policyjudge") ?? "none";
                     (shown["leaf"], shown["leafweight"], shown["policy"], shown["policyweight"], shown["policycut"], shown["valueweight"], shown["policyrolls"], shown["lines"], shown["leafat"]) = (own.GetValueOrDefault("leaf") ?? "none", options.LeafWeight, own.GetValueOrDefault("policy") ?? "none", options.PolicyWeight, options.PolicyCut, options.ValueWeight, Whole("policyrolls", 0) != 0, options.Lines, options.LeafAt);
                     (shown["pairs"], shown["people"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("people", 0) != 0, Whole("wards", 1) != 0);
                     (shown["wiselands"], shown["wisecosts"], shown["second"], shown["safer"], shown["pinned"], shown["returns"], shown["gives"], shown["open"], shown["used"]) = (options.WiseLands, Whole("wisecosts", 1) != 0, options.Second, options.Safer, options.Pinned, options.Returns, options.Gives, options.Open, options.Used);
@@ -198,13 +199,20 @@ static class ArenaCommands
                 return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path))));
         }
 
-        // A model's file, or long:ROLLOUTS:HORIZON:NOISE, the stand-in that searches long.
-        IPolicy Policy(string spec)
+        // A model's file and that of the judge it hears, or long:ROLLOUTS:HORIZON:NOISE, the stand-in that searches long.
+        IPolicy Policy(string spec, string judge)
         {
             if (spec.Split(':') is ["long", var many, var far, var noise])
                 return new LongSearchPolicy(int.Parse(many), int.Parse(far), double.Parse(noise, System.Globalization.CultureInfo.InvariantCulture));
             lock (evaluators)
-                return policies.TryGetValue(spec, out var known) ? known : policies[spec] = new LearnedPolicy(PolicyModel.Load(File.Exists(spec) || !Path.IsPathRooted(spec) ? spec : Path.Combine("evals", Path.GetFileName(spec))));
+            {
+                if (policies.TryGetValue(spec + " " + judge, out var known))
+                    return known;
+                var model = Load(spec);
+                return policies[spec + " " + judge] = model.Hears && judge is null ? throw new ArgumentException($"{spec} hears a judge: policyjudge=MODEL") : new LearnedPolicy(model, judge is null ? null : Load(judge));
+            }
+
+            static PolicyModel Load(string path) => PolicyModel.Load(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path)));
         }
 
         var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs, options.GetValueOrDefault("deck"));

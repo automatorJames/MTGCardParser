@@ -110,7 +110,7 @@ static class EvaluationCommands
                 studying.StudyDepth = StudyDepth;
                 (studying.StudyPlayouts, studying.Studied) = (_drawn.NextDouble() < share ? study : 0, null);
                 if (StudyAsked is { } asked)
-                    studying.StudyPolicy ??= new LearnedPolicy(asked);
+                    studying.StudyPolicy ??= new LearnedPolicy(asked, StudyHeard);
                 if (StudyStrong is { } strong)
                     (studying.StrongPlayer, studying.StrongPlayouts) = (strong.Player, strong.Playouts);
                 var chosen = studying.Decide(game, decision);
@@ -139,6 +139,9 @@ static class EvaluationCommands
     static PolicyModel StudyValue;
     /// <summary>And another's (<c>also=model.json</c>), to hold two trainings against each other on the same playouts.</summary>
     static PolicyModel StudyAlso;
+    /// <summary>The learned judge that policy hears (<c>heard=model.json</c>).</summary>
+    static PolicyModel StudyHeard;
+
     /// <summary>A policy asked what it makes of each plan (<c>asked=model.json</c>).</summary>
     static PolicyModel StudyAsked;
 
@@ -238,8 +241,8 @@ static class EvaluationCommands
             {
                 "random" => new RandomAgent(agentSeed),
                 "heuristic" => new HeuristicAgent(agentSeed),
-                // The search bot with the duel service's settings.
-                "service" => SelfPlayCommands.Service(agentSeed, serviceDecks.Value, Number("threads", Environment.ProcessorCount)),
+                // The search bot with the duel service's settings, but for the switches named by without=twins,level: the same games again as an older bot played them.
+                "service" => SelfPlayCommands.Service(agentSeed, serviceDecks.Value, Number("threads", Environment.ProcessorCount), options.GetValueOrDefault("without")?.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase)),
                 "search" => new SearchAgent(new HeuristicAgent(agentSeed), new SearchOptions(Seed: agentSeed, RolloutPolicy: s => new HeuristicAgent(s))),
                 _ => throw new ArgumentException($"unknown agent {agent}: random, heuristic, search or service"),
             };
@@ -280,6 +283,7 @@ static class EvaluationCommands
         if (options.GetValueOrDefault("asked") is { } asked)
         {
             StudyAsked = Values(asked);
+            StudyHeard = options.TryGetValue("heard", out var heard) ? Values(heard) : StudyAsked.Hears ? throw new ArgumentException($"{asked} hears a judge: heard=MODEL") : null;
             teacher += $",asked={Path.GetFileName(asked)}";
         }
         if (options.GetValueOrDefault("leaf") is { } leaf)
@@ -365,7 +369,7 @@ static class EvaluationCommands
             foreach (var g in studied?.Before.Keys ?? [])
                 queue.Skip(g);
             var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose" or "why")).ToList();
-            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy"), ("also", "policy"), ("asked", "policy") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent + string.Concat(new[] { ("leaf", "leaf"), ("value", "policy"), ("also", "policy"), ("asked", "policy"), ("heard", "policyjudge") }.Where(x => options.ContainsKey(x.Item1)).Select(x => $",{x.Item2}={options[x.Item1]}"))], (line, machine) =>
             {
                 if (!line.StartsWith("FIT ") || System.Text.Json.JsonSerializer.Deserialize<FitGame>(line[4..], Json) is not { } result)
                     return null;
