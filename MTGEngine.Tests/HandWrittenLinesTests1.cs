@@ -41,11 +41,16 @@ public sealed class HandWrittenLinesTests1
                     return new DecisionResponse(Number: Math.Clamp(number ?? n.Max, n.Min, n.Max));
                 case ChooseOne one:
                     Asked.Add($"{one.Prompt}: {string.Join("|", one.Options)}");
+                    if (one.AnyName is not null && says is not null) return new DecisionResponse(Text: says);
                     var said = _says.Find(x => one.Options.Any(o => o.Contains(x, StringComparison.OrdinalIgnoreCase)));
                     if (_says.Count > 1) _says.Remove(said);
-                    return DecisionResponse.Choose(said is null ? 0 : one.Options.FindIndex(x => x.Contains(said, StringComparison.OrdinalIgnoreCase)));
+                    return DecisionResponse.Choose(says?[0] == '#' ? says[1] - '0' : said is null ? 0 : one.Options.FindIndex(x => x.Contains(said, StringComparison.OrdinalIgnoreCase)));
                 case ChooseAttackers attackers:
+                    Asked.Add("attack: " + string.Join("|", (attackers.LegalAttacks ?? []).Select(x => NameOf(state, TargetRef.Of(x.Attacker)) + ">" + NameOf(state, x.Defender))));
                     return DecisionResponse.Of(attackers.Candidates);
+                case ChooseBlockers blockers:
+                    Asked.Add("block: " + string.Join("|", blockers.LegalBlocks.Select(x => NameOf(state, TargetRef.Of(x.Blocker)) + ">" + NameOf(state, TargetRef.Of(x.Attacker)))));
+                    return _rest.Decide(state, decision);
                 default:
                     return _rest.Decide(state, decision);
             }
@@ -277,6 +282,15 @@ public sealed class HandWrittenLinesTests1
         game.Emit(new TurnBegan(1, P0));
         game.Emit(new StepBegan(Step.Main1, P0));
         return game;
+    }
+
+    /// <summary>The attacks or blocks a player's agent is offered ("A>P0|B>P0"), as the game asks for them.</summary>
+    static string Offered(Game game, Do agent, bool blocks = false)
+    {
+        agent.Asked.RemoveAll(x => x.StartsWith("attack: ") || x.StartsWith("block: "));
+        game.Emit(new StepBegan(blocks ? Step.DeclareBlockers : Step.DeclareAttackers, game.State.ActivePlayer));
+        typeof(Game).GetMethod(blocks ? "DeclareBlockers" : "DeclareAttackers", Hidden).Invoke(game, null);
+        return agent.Asked.Find(x => x.StartsWith(blocks ? "block: " : "attack: "))?.Split(": ")[1] ?? "";
     }
 
     [Fact]
@@ -877,6 +891,570 @@ public sealed class HandWrittenLinesTests1
         Assert.Equal(power == 7 ? Zone.Graveyard : Zone.Battlefield, In(game, it));
         Begin(game, Step.EndCombat, P1);
         Assert.Equal(zones, Zones(game, it, a, b));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true, Skip = "fault: Hall of Echoes, the legend rule")]
+    public void Hall_of_Echoes_is_a_creature_for_the_turn(bool legend)
+    {
+        var game = Start(new Do("Mine"));
+        var hall = Put(game, "Hall of Echoes"); var mine = Put(game, Creature("Mine", 5, 4) with { Supertypes = legend ? ["Legendary"] : [] }, P0);
+        Use(game, hall, "copy");
+        Assert.Equal(("Battlefield,Battlefield", "5/4"), (Zones(game, hall, mine), PT(game, hall)));
+        Next(game, P1);
+        Assert.DoesNotContain("Creature", Now(game, hall).Types);
+    }
+
+    [Theory]
+    [InlineData("Green", 0, 2)]
+    [InlineData("White", 0, 2, Skip = "fault: Grand Warlord Radha, red and green only")]
+    public void Radha_makes_red_and_green_for_each_attacker(string says, int white, int total)
+    {
+        var game = Start(new Do(says: says));
+        var it = Put(game, "Grand Warlord Radha"); var bear = Put(game, Bear, P0); Put(game, Bear, P0);
+        Attack(game, it, bear);
+        Assert.Equal((white, total), (game.P0().Pool.Of(Color.White), Pool(game)));
+        Assert.Contains(game.Log, x => x is ManaKept);
+    }
+
+    [Theory(Skip = "fault: Unleash the Inferno, target chosen when it is cast")]
+    [InlineData(4, "Graveyard,Graveyard,Battlefield")]
+    [InlineData(7, "Graveyard,Battlefield,Battlefield")]
+    [InlineData(9, "Battlefield,Battlefield,Battlefield")]
+    public void Unleash_the_Inferno_destroys_up_to_the_excess(int toughness, string zones)
+    {
+        var agent = new Do("Foe|Three|Four"); var game = Start(agent);
+        var foe = Put(game, Creature("Foe", 1, toughness), P1); var four = Put(game, Thing("Four", "{4}", "Artifact"), P1); var three = Put(game, Thing("Three", "{3}", "Enchantment"), P1);
+        Put(game, Thing("Mine", "{1}", "Artifact"), P0);
+        Cast(game, "Unleash the Inferno");
+        Assert.True(zones == Zones(game, foe, three, four), string.Join("\n", agent.Asked));
+    }
+
+    [Fact]
+    public void Soul_Snare_exiles_an_attacker()
+    {
+        var game = Start();
+        var it = Put(game, "Soul Snare"); var foe = Put(game, Creature("Foe"), P1); Put(game, Creature("Home"), P1);
+        Next(game, P1);
+        Mana(game); Assert.Empty(Abilities(game, it));
+        Attack(game, foe);
+        Use(game, it);
+        Assert.Equal(("Exile,Graveyard", 1), (Zones(game, foe, it), On(game, "Home", P1)));
+    }
+
+    [Theory(Skip = "fault: Tunnel Vision, mills the library")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Tunnel_Vision_mills_only_when_the_card_is_there(bool there)
+    {
+        var game = Start(new Do("P1", says: "Lightning Bolt"));
+        var it = Put(game, "Lightning Bolt", P1, there ? Zone.Library : Zone.Graveyard); Top(game, Bear, P1); Top(game, Bear, P1);
+        if (there) game.Emit(new LibraryShuffled(P1, game.State.Player(P1).Library.Remove(it).Insert(5, it)));
+        Cast(game, "Tunnel Vision");
+        Assert.Equal(there ? (5, 38) : (1, 42), (game.State.Player(P1).Graveyard.Count, Library(game, P1)));
+        if (there) Assert.Equal(it, game.State.Player(P1).Library[0]);
+    }
+
+    [Theory]
+    [InlineData("{1}{B}", 1)]
+    [InlineData("{G}", 0)]
+    public void Grist_marks_the_Insect_for_a_black_card(string cost, int counters)
+    {
+        var game = Start();
+        var it = Turned(game, "Grist, Voracious Larva // Grist, the Plague Swarm", loyalty: 3);
+        Top(game, Creature("Milled", cost: cost));
+        Use(game, it, "mill two");
+        var token = Tokens(game).Single();
+        Assert.Equal((4, 2, "1/1", counters, counters == 1), (Counters(game, it, "loyalty"), game.P0().Graveyard.Count, PT(game, token.Id), Counters(game, token.Id, "deathtouch"), Has(game, token.Id, "Deathtouch")));
+    }
+
+    [Fact]
+    public void Lifecraft_Engine_helps_the_type_but_not_itself()
+    {
+        var game = Start(new Do(says: "Bear"));
+        var mine = Put(game, Bear, P0); var elf = Put(game, Creature("Elf", type: "Elf"), P0); var theirs = Put(game, Bear, P1); var strong = Put(game, Creature("Strong", 3, 3, "Elf"), P0);
+        var it = Cast(game, "Lifecraft Engine");
+        Assert.Equal(("3/3", "2/2", "2/2"), (PT(game, mine), PT(game, elf), PT(game, theirs)));
+        Use(game, it, "crew");
+        Assert.Equal(("4/4", true), (PT(game, it), Now(game, it).Subtypes.Contains("Bear")));
+        var sled = Put(game, Creature("Sled", type: "Vehicle") with { Types = ["Artifact", "Creature"] }, P0);
+        Assert.Equal("3/3", PT(game, sled));
+    }
+
+    [Fact(Skip = "fault: decayed counters")]
+    public void Rot_Curse_Rakshasa_renews_onto_X_creatures()
+    {
+        var game = Start(new Do("A|B", number: 2));
+        var it = Put(game, "Rot-Curse Rakshasa", P0, Zone.Graveyard);
+        var a = Put(game, Creature("A"), P1); var b = Put(game, Creature("B"), P1); var c = Put(game, Creature("C"), P1);
+        Use(game, it, "decayed");
+        Assert.Equal((Zone.Exile, 1, 1, 0, true), (In(game, it), Counters(game, a, "decayed"), Counters(game, b, "decayed"), Counters(game, c, "decayed"), Has(game, a, "Decayed")));
+        Next(game, P1);
+        Attack(game, a, c);
+        Begin(game, Step.EndCombat, P1);
+        Assert.Equal("Graveyard,Battlefield", Zones(game, a, c));
+    }
+
+    [Fact(Skip = "fault: Quartzwood Crasher, one or more")]
+    public void Quartzwood_Crasher_makes_one_token_for_all_the_damage()
+    {
+        var game = Start();
+        var it = Put(game, "Quartzwood Crasher"); var other = Put(game, Creature("Tramp", 3, 3) with { Keywords = ["Trample"] }, P0); var plain = Put(game, Creature("Plain", 4, 4), P0);
+        var wall = Put(game, Creature("Wall", 0, 2), P1);
+        Assert.True(Has(game, other, "Trample"));
+        Attack(game, it, other, plain); Block(game, (wall, it)); Clash(game);
+        Assert.Equal("7/7", string.Join(",", Tokens(game).Select(x => PT(game, x.Id))));
+        Assert.True(Has(game, Tokens(game)[0].Id, "Trample"));
+    }
+
+    [Fact]
+    public void The_Argent_Etchings_brings_five_Phyrexians()
+    {
+        var game = Start();
+        var it = Turned(game, "Elesh Norn // The Argent Etchings");
+        Count(game, it, "lore", 1 - Counters(game, it, "lore"));
+        Assert.Equal((5, 5), (Tokens(game).Count, Tokens(game).Count(x => PT(game, x.Id) == "2/2" && Now(game, x.Id).IsCreature && Now(game, x.Id).Subtypes.Contains("Phyrexian"))));
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7, Skip = "fault: Cleansing Meditation, instead")]
+    public void Cleansing_Meditation_with_threshold_brings_yours_back(int graves)
+    {
+        var game = Start();
+        for (var i = 0; i < graves; i++) Put(game, Bear, P0, Zone.Graveyard);
+        var old = Put(game, Thing("Old", "{1}", "Enchantment"), P0, Zone.Graveyard);
+        if (graves == 6) Dies(game, Put(game, Bear, P1)); game.MoveToZone(game.P0().Graveyard[0], Zone.Exile);
+        var mine = Put(game, Thing("Mine", "{1}", "Enchantment"), P0); var theirs = Put(game, Thing("Theirs", "{1}", "Enchantment"), P1);
+        Cast(game, "Cleansing Meditation");
+        Assert.Equal(graves == 7 ? "Graveyard,Battlefield,Graveyard" : "Graveyard,Graveyard,Graveyard", Zones(game, old, mine, theirs));
+    }
+
+    [Theory]
+    [InlineData("permanent", false)]
+    [InlineData("permanent", true)]
+    [InlineData("spell", true)]
+    [InlineData("card", true, Skip = "fault: Endless Detour, a card in a graveyard")]
+    public void Endless_Detour_lets_the_owner_choose(string what, bool bottom)
+    {
+        var game = Start(new Do("It"), new Do("P0", says: bottom ? "bottom" : "top", yes: !bottom));
+        var card = Creature("It");
+        var it = what == "spell" ? Cast(game, Spell("It", "{1}"), P1, settle: false) : Put(game, card, P1, what == "card" ? Zone.Graveyard : Zone.Battlefield);
+        Cast(game, "Endless Detour");
+        var library = game.State.Player(P1).Library;
+        Assert.Equal((Zone.Library, bottom ? 40 : 0), (In(game, it), library.IndexOf(it)));
+    }
+
+    [Theory]
+    [InlineData(true, "Foe>Elspeth, Sun's Champion")]
+    [InlineData(false, "Foe>P0")]
+    public void Sandswirl_Wanderglyph_stops_them_after_a_spell_of_their_turn(bool theirTurn, string offered)
+    {
+        var them = new Do("P0"); var game = Start(second: them);
+        Turned(game, "Unstable Glyphbridge // Sandswirl Wanderglyph"); Put(game, Creature("Foe"), P1);
+        if (theirTurn) Next(game, P1);
+        Cast(game, "Lightning Bolt", P1);
+        if (!theirTurn) Next(game, P1);
+        Assert.Equal(theirTurn ? "" : offered, Offered(game, them));
+        if (theirTurn) { Next(game, P0); Next(game, P1); Assert.Equal("Foe>P0", Offered(game, them)); }
+    }
+
+    [Fact]
+    public void Dire_Strain_Anarchist_hits_one_of_each()
+    {
+        var game = Start(new Do("Foe|P1|Elspeth Resplendent"));
+        game.Emit(new DayNightChanged("Night"));
+        var it = Put(game, "Volatile Arsonist // Dire-Strain Anarchist"); Assert.True(game.State.Object(it).Transformed);
+        var foe = Put(game, Creature("Foe", 1, 9), P1); var walker = Put(game, "Elspeth Resplendent", P1);
+        Attack(game, it);
+        Assert.Equal((2, 18, 3), (Hurt(game, foe), Life(game, P1), Counters(game, walker, "loyalty")));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1)]
+    public void Grub_copies_the_blighted_creature(int toughness)
+    {
+        var game = Start(new Do(picks: "Mine", wants: "Mine"));
+        var it = Turned(game, "Grub, Storied Matriarch // Grub, Notorious Auntie"); var mine = Put(game, Creature("Mine", 3, toughness), P0);
+        Attack(game, it);
+        var token = Tokens(game).Single();
+        Assert.Equal(("Mine", $"3/{toughness}", true, toughness == 1 ? Zone.Graveyard : Zone.Battlefield), (token.Card.Name, PT(game, token.Id), token.Tapped, In(game, mine)));
+        Clash(game);
+        Assert.Equal(20 - Now(game, it).Power - 3, Life(game, P1));
+        Begin(game, Step.End);
+        Assert.Empty(Tokens(game));
+    }
+
+    [Theory]
+    [InlineData(6, 0, 7)]
+    [InlineData(7, 8, 0)]
+    public void Replicating_Ring_makes_eight(int counters, int tokens, int left)
+    {
+        var game = Start();
+        var it = Put(game, "Replicating Ring"); Count(game, it, "night", counters);
+        Begin(game, Step.Upkeep);
+        Assert.Equal((tokens, left), (Tokens(game).Count(x => x.Card.Name == "Replicated Ring"), Counters(game, it, "night")));
+        if (tokens > 0) { Tap(game, Tokens(game)[0].Id, Color.Green); Assert.Equal(1, game.P0().Pool.Of(Color.Green)); }
+    }
+
+    [Theory(Skip = "fault: tokens that are snow")]
+    [InlineData("Replicating Ring")]
+    [InlineData("Svella, Ice Shaper")]
+    public void The_token_is_snow(string name)
+    {
+        var game = Start();
+        var it = Put(game, name); Count(game, it, "night", name[0] == 'R' ? 7 : 0);
+        if (name[0] == 'R') Begin(game, Step.Upkeep); else Use(game, it, "create");
+        Assert.Contains("Snow", Tokens(game)[0].Card.Supertypes);
+    }
+
+    [Theory]
+    [InlineData("wither", 1)]
+    [InlineData("destroyed", 0)]
+    [InlineData("mine", 0)]
+    public void Massacre_Girl_draws_for_toughness_under_one(string how, int drawn)
+    {
+        var game = Start();
+        var it = Put(game, "Massacre Girl, Known Killer"); var foe = Put(game, Creature("Foe", 2, 3), how == "mine" ? P0 : P1);
+        if (how == "destroyed") { game.Destroy(foe); Settle(game); } else Hit(game, it, foe, 4);
+        Assert.Equal((Zone.Graveyard, drawn), (In(game, foe), Hand(game)));
+    }
+
+    [Theory]
+    [InlineData("P0", 16, 20)]
+    [InlineData("P1", 20, 24, Skip = "fault: Rain of Gore, its controller")]
+    public void Rain_of_Gore_turns_your_own_spells_gain(string target, int mine, int theirs)
+    {
+        var game = Start(new Do(target));
+        Put(game, "Rain of Gore", P1);
+        Cast(game, "Healing Hands");
+        Assert.Equal((mine, theirs), (Life(game), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Rain_of_Gore_turns_an_abilitys_gain()
+    {
+        var game = Start(new Do("P0"));
+        Put(game, "Rain of Gore", P1);
+        Use(game, Put(game, "Campfire"), "gain 2 life");
+        Assert.Equal(18, Life(game));
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1)]
+    [InlineData(2, 0, 0, Skip = "fault: Dyadrine, each of two creatures")]
+    public void Dyadrine_wants_two_creatures_with_counters(int first, int second, int drawn)
+    {
+        var game = Start(new Do(picks: "A|B"));
+        Put(game, "Dyadrine, Synthesis Amalgam"); var a = Put(game, Creature("A"), P0); var b = Put(game, Creature("B"), P0);
+        Count(game, game.State.Battlefield.First().Id, "+1/+1", 0);
+        Count(game, a, "+1/+1", first); Count(game, b, "+1/+1", second);
+        foreach (var x in game.State.Battlefield.Where(x => x.Card.Name[0] == 'D').ToList()) game.Emit(new TemporaryEffectAdded(new TemporaryEffect(x.Id, 0, 5, [], null)));
+        Attack(game, a);
+        Assert.Equal((drawn, drawn, drawn == 1 ? 0 : first), (Hand(game), Tokens(game).Count, Counters(game, a)));
+    }
+
+    [Theory]
+    [InlineData(3, Skip = "fault: Say Its Name, never offered")]
+    [InlineData(2)]
+    public void Say_Its_Name_three_times(int copies)
+    {
+        var game = Start();
+        var ids = Enumerable.Range(0, copies).Select(_ => Put(game, "Say Its Name", P0, Zone.Graveyard)).ToArray(); var it = Top(game, "Altanak, the Thrice-Called");
+        Mana(game);
+        if (copies == 2) { Assert.Empty(Abilities(game, ids[0])); return; }
+        Use(game, ids[0]);
+        Assert.Equal("Battlefield,Exile,Exile,Exile", Zones(game, [it, .. ids]));
+    }
+
+    [Theory]
+    [InlineData(3, Zone.Graveyard)]
+    [InlineData(5, Zone.Battlefield)]
+    public void Getaway_Glamer_destroys_the_strongest(int mine, Zone ends)
+    {
+        var game = Start(new Do("Foe", says: "destroy", few: true, no: "another mode"));
+        var foe = Put(game, Creature("Foe", 3, 3), P1); Put(game, Creature("Mine", mine, 3), P0);
+        var it = Put(game, "Getaway Glamer", P0, Zone.Hand); Mana(game); game.Emit(new PriorityGiven(P0));
+        if (game.LegalActions(P0).OfType<CastSpell>().FirstOrDefault(x => x.Card == it) is { } cast) { game.Take(cast, P0); Settle(game); }
+        Assert.Equal(ends, In(game, foe));
+    }
+
+    [Theory]
+    [InlineData("stays", 18)]
+    [InlineData("attacks", 20)]
+    [InlineData("enters", 20)]
+    [InlineData("stolen", 20, Skip = "fault: came under your control this turn")]
+    public void Erg_Raiders_wants_to_fight(string how, int life)
+    {
+        var game = Start(new Do("Erg Raiders"));
+        if (how != "enters") { var it = Put(game, "Erg Raiders", how == "stolen" ? P1 : P0); Next(game, P1); Next(game, P0); if (how == "stolen") Cast(game, "Act of Treason"); if (how == "attacks") Attack(game, it); }
+        else Cast(game, "Erg Raiders");
+        Assert.Equal(1, On(game, "Erg Raiders"));
+        Begin(game, Step.End);
+        Assert.Equal(life, Life(game));
+    }
+
+    [Fact(Skip = "fault: Sorcerer Class, spend this mana only")]
+    public void Sorcerer_Classs_mana_is_for_spells_and_levels()
+    {
+        var game = Start();
+        var it = Put(game, "Sorcerer Class"); var bear = Put(game, Bear, P0);
+        Use(game, it, "level 2"); game.Emit(new PoolEmptied(P0));
+        Tap(game, bear, Color.Red);
+        var spell = Put(game, Spell("Zap", "{R}"), P0, Zone.Hand); var creature = Put(game, Creature("Red", cost: "{R}"), P0, Zone.Hand);
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal([spell], game.LegalActions(P0).OfType<CastSpell>().Select(x => x.Card));
+    }
+
+    [Theory]
+    [InlineData("Test Bear", 0)]
+    [InlineData("Ghost", 1, Skip = "fault: Shipwreck Sifters, never triggers")]
+    [InlineData("Baithook Angler // Hook-Haunt Drifter", 1, Skip = "fault: Shipwreck Sifters, never triggers")]
+    public void Shipwreck_Sifters_likes_Spirits_and_disturb(string card, int counters)
+    {
+        var game = Start();
+        var it = Put(game, "Shipwreck Sifters");
+        Put(game, card == "Ghost" ? Creature("Ghost", type: "Spirit") : card == "Test Bear" ? Bear : Named(card), P0, Zone.Hand);
+        Settle(game);
+        while (Hand(game) > 1) game.MoveToZone(game.P0().Hand.Last(), Zone.Library);
+        Assert.Equal(1, Hand(game));
+        Count(game, it, "+1/+1", -Counters(game, it)); Next(game, P1);
+        Cast(game, "Mind Rot", P1);
+        Assert.Equal((0, counters), (Hand(game), Counters(game, it)));
+    }
+
+    [Theory]
+    [InlineData("mana")]
+    [InlineData("types", Skip = "fault: Lithoform Blight, land types")]
+    public void Lithoform_Blight_leaves_a_plain_land(string what)
+    {
+        var game = Start(new Do("Forest"));
+        var land = Put(game, "Forest", P1);
+        Cast(game, "Lithoform Blight");
+        if (what == "types") { Assert.DoesNotContain("Forest", Now(game, land).Subtypes); Assert.Contains("Land", Now(game, land).Types); return; }
+        Assert.Equal(1, Hand(game));
+        Assert.Single(Abilities(game, land, P1));
+        game.Take(Abilities(game, land, P1)[0], P1);
+        Assert.Equal((1, 19), (Pool(game, P1), Life(game, P1)));
+        game.Emit(new Untapped(land)); Tap(game, land, null, P1);
+        Assert.Equal((1, 2, 19), (game.State.Player(P1).Pool.Colorless, Pool(game, P1), Life(game, P1)));
+    }
+
+    [Fact]
+    public void Rat_King_returns_all_of_that_name_tapped()
+    {
+        var game = Start(new Do("Dead", picks: "Rat"));
+        var it = Put(game, "Rat King, Verminister"); foreach (var i in new int[3]) Put(game, Creature("Rat", 1, 1, "Rat"), P0);
+        var mine = new[] { Put(game, Creature("Dead"), P0, Zone.Graveyard), Put(game, Creature("Dead"), P0, Zone.Graveyard), Put(game, Creature("Alive"), P0, Zone.Graveyard), Put(game, Creature("Dead"), P1, Zone.Graveyard) };
+        Use(game, it);
+        Assert.Equal(("Battlefield,Battlefield,Graveyard,Graveyard", true, true, 0), (Zones(game, mine), game.State.Object(mine[0]).Tapped, game.State.Object(mine[1]).Tapped, On(game, "Rat")));
+        Assert.Equal(Zone.Battlefield, In(game, it));
+    }
+
+    [Theory]
+    [InlineData(1, 3, 1)]
+    [InlineData(3, 1, 1)]
+    [InlineData(2, 2, 0)]
+    public void Sharp_Eyed_Rookie_sees_a_bigger_one(int power, int toughness, int counters)
+    {
+        var game = Start();
+        var it = Enter(game, "Sharp-Eyed Rookie");
+        Put(game, Creature("Foe", 9, 9), P1); Settle(game);
+        Put(game, Creature("Mine", power, toughness), P0); Settle(game);
+        Assert.Equal((counters, counters), (Counters(game, it), Tokens(game).Count));
+    }
+
+    [Theory]
+    [InlineData("top")]
+    [InlineData("bottom")]
+    public void Dream_Cache_puts_two_back_together(string says)
+    {
+        var agent = new Do(says: says == "top" ? "#0" : "#1", picks: "A|B"); var game = Start(agent);
+        var a = Put(game, Creature("A"), P0, Zone.Hand); var b = Put(game, Creature("B"), P0, Zone.Hand);
+        Cast(game, "Dream Cache");
+        var library = game.P0().Library;
+        Assert.True(Hand(game) == 3 && In(game, a) == Zone.Library, string.Join("\n", agent.Asked));
+        Assert.Equal([a, b], (says == "top" ? library.Take(2) : library.TakeLast(2)).OrderBy(x => x.Value));
+    }
+
+    [Fact(Skip = "fault: choices that read alike")]
+    public void Dream_Caches_choices_can_be_told_apart()
+    {
+        var agent = new Do(); var game = Start(agent);
+        Cast(game, "Dream Cache");
+        Assert.Equal(2, agent.Asked.First(x => x.StartsWith("Choose one: "))["Choose one: ".Length..].Split('|').Distinct().Count());
+    }
+
+    [Fact]
+    public void Urabrask_exiles_their_next_draw()
+    {
+        var game = Start();
+        Put(game, "Urabrask, Heretic Praetor");
+        var land = Top(game, "Plains", P1);
+        Next(game, P1, Step.Upkeep);
+        game.Draw(P1, 1);
+        Assert.Equal((Zone.Exile, 0), (In(game, land), Hand(game, P1)));
+        game.Draw(P1, 1);
+        Assert.Equal(1, Hand(game, P1));
+        Begin(game, Step.Main1, P1);
+        Assert.True(CanCast(game, land, P1)); Assert.False(CanCast(game, land, P0));
+        Next(game, P0); game.Draw(P0, 1);
+        Next(game, P1, Step.Untap);
+        Assert.False(CanCast(game, land, P1));
+    }
+
+    [Fact]
+    public void Nezumi_Graverobber_flips_when_the_grave_is_empty()
+    {
+        var game = Start();
+        var it = Put(game, "Nezumi Graverobber // Nighteyes the Desecrator"); Put(game, Bear, P0, Zone.Graveyard);
+        foreach (var i in new int[2]) Put(game, Bear, P1, Zone.Graveyard);
+        Use(game, it); Assert.False(game.State.Object(it).Transformed);
+        Use(game, it); Assert.True(game.State.Object(it).Transformed);
+        Assert.Equal("4/2", PT(game, it));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Labyrinth_Raptor_takes_a_blocker_of_their_choice(bool menace, int gone)
+    {
+        var game = Start(second: new Do(picks: "Home|B"));
+        var it = Put(game, "Labyrinth Raptor"); var plain = Put(game, Creature("Plain", 2, 9), P0);
+        var ids = new[] { "A", "B", "Home" }.Select(x => Put(game, Creature(x, 1, 9), P1)).ToArray();
+        Attack(game, it, plain);
+        Block(game, menace ? [(ids[0], it), (ids[1], it)] : [(ids[0], plain), (ids[1], plain)]);
+        Assert.Equal(gone == 1 ? "Battlefield,Graveyard,Battlefield" : "Battlefield,Battlefield,Battlefield", Zones(game, ids));
+    }
+
+    [Theory]
+    [InlineData(2, 3, "Bear", Zone.Graveyard)]
+    [InlineData(2, 2, "Bear", Zone.Battlefield)]
+    [InlineData(2, 3, "Elf", Zone.Battlefield)]
+    public void Gilt_Leaf_Winnower_wants_uneven_non_Elves(int power, int toughness, string type, Zone ends)
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", power, toughness, type), P1);
+        var it = Enter(game, "Gilt-Leaf Winnower");
+        Assert.Equal((ends, Zone.Battlefield), (In(game, foe), In(game, it)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_Myriad_Pools_mana_makes_a_copy_of_the_spell(bool pools)
+    {
+        var game = Start(new Do("Mine"));
+        var it = Turned(game, "The Everflowing Well // The Myriad Pools"); var mine = Put(game, Creature("Mine"), P0);
+        Tap(game, pools ? it : Put(game, "Island"), Color.Blue);
+        var big = Cast(game, Creature("Big", 5, 6, cost: "{U}"), each: 0);
+        Assert.Equal((pools ? "5/6" : "2/2", Zone.Battlefield), (PT(game, mine), In(game, big)));
+        Next(game, P1);
+        Assert.Equal("2/2", PT(game, mine));
+    }
+
+    [Fact(Skip = "fault: Umbra Mystic, the keyword")]
+    public void Umbra_Mystic_saves_the_enchanted()
+    {
+        var game = Start(new Do("Mine"), new Do("Mine"));
+        Put(game, "Umbra Mystic"); var mine = Put(game, Creature("Mine"), P0);
+        Next(game, P1);
+        var aura = Cast(game, "Pacifism", P1);
+        Assert.Equal(mine, game.State.Object(aura).AttachedTo);
+        Cast(game, "Lightning Bolt");
+        Assert.Equal(("Battlefield,Graveyard", 0), (Zones(game, mine, aura), Hurt(game, mine)));
+        Cast(game, "Lightning Bolt");
+        Assert.Equal(Zone.Graveyard, In(game, mine));
+    }
+
+    [Fact]
+    public void Blow_Your_House_Down_destroys_the_Walls_among_them()
+    {
+        var them = new Do(); var me = new Do("Foe|Brick"); var game = Start(me, them);
+        var foe = Put(game, Creature("Foe"), P1); var brick = Put(game, Creature("Brick", type: "Wall"), P1); var other = Put(game, Creature("Other", type: "Wall"), P1); var mine = Put(game, Creature("Mine"), P0);
+        Cast(game, "Blow Your House Down");
+        Assert.Equal("Battlefield,Graveyard,Battlefield", Zones(game, foe, brick, other));
+        Assert.Equal("Mine>P1", Offered(game, me));
+        Assert.Equal("Other>Mine", Offered(game, them, blocks: true));
+    }
+
+    [Theory]
+    [InlineData("Knight", 1)]
+    [InlineData("Bear", 0)]
+    public void Sidar_Jabari_loots_for_Knights(string type, int looted)
+    {
+        var game = Start();
+        Put(game, "Sidar Jabari of Zhalfir"); var a = Put(game, Creature("A", type: type), P0); var b = Put(game, Creature("B", type: type), P0);
+        Attack(game, a, b);
+        Assert.Equal((40 - looted, looted, 0), (Library(game), game.P0().Graveyard.Count, Hand(game)));
+    }
+
+    [Fact(Skip = "fault: Profaner of the Dead, the exploited creature")]
+    public void Profaner_of_the_Dead_returns_the_frailer()
+    {
+        var game = Start(new Do("Fodder", picks: "Fodder"));
+        var fodder = Put(game, Creature("Fodder", 1, 3), P0); Count(game, fodder, "+1/+1", 1); // The Profaner's own toughness is 3.
+        var ids = new[] { Put(game, Creature("A", 1, 3), P1), Put(game, Creature("B", 1, 4), P1), Put(game, Creature("C", 1, 1), P0) };
+        Enter(game, "Profaner of the Dead");
+        Assert.Equal((Zone.Graveyard, "Hand,Battlefield,Battlefield"), (In(game, fodder), Zones(game, ids)));
+    }
+
+    [Fact]
+    public void Henry_Wu_looks_at_the_exploited_creature()
+    {
+        var game = Start(new Do(picks: "Fodder"));
+        Put(game, "Henry Wu, InGen Geneticist"); Put(game, Creature("Fodder", 3, 1), P0);
+        Put(game, Creature("Man", 1, 1, "Human"), P0); Settle(game);
+        Assert.Equal((0, 1, 1), (On(game, "Fodder"), Hand(game), Tokens(game).Count));
+    }
+
+    [Fact(Skip = "fault: a spell of the chosen name")]
+    public void Conjurers_Ban_bans_the_chosen_name()
+    {
+        var game = Start(new Do(says: "Lightning Bolt"));
+        Cast(game, "Conjurer's Ban");
+        Assert.False(CanCast(game, Put(game, "Lightning Bolt", P1, Zone.Hand), P1));
+    }
+
+    [Fact(Skip = "fault: a spell of the chosen name")]
+    public void Academic_Probation_names_a_card()
+    {
+        var game = Start(new Do(says: "Lightning Bolt"), new Do("P0"));
+        Put(game, "Lightning Bolt", P1, Zone.Graveyard);
+        Cast(game, "Academic Probation");
+        var bolt = Put(game, "Lightning Bolt", P1, Zone.Hand); var salve = Put(game, "Healing Salve", P1, Zone.Hand); var mine = Put(game, "Lightning Bolt", P0, Zone.Hand);
+        Assert.Equal((false, true, true), (CanCast(game, bolt, P1), CanCast(game, salve, P1), CanCast(game, mine)));
+        Next(game, P1); Assert.False(CanCast(game, bolt, P1));
+        Next(game, P0); Assert.True(CanCast(game, bolt, P1));
+    }
+
+    [Theory]
+    [InlineData(false, 18)]
+    [InlineData(true, 19, Skip = "fault: Within Range, attacking them")]
+    public void Within_Range_counts_who_attacks_the_player(bool walker, int life)
+    {
+        var game = Start();
+        Put(game, "Within Range"); var a = Put(game, Bear, P0); var b = Put(game, Bear, P0); var elspeth = Put(game, "Elspeth Resplendent", P1); Settle(game);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        game.Emit(new AttackersDeclared(P0, [a, b], new Dictionary<ObjectId, TargetRef> { [a] = TargetRef.Of(P1), [b] = walker ? TargetRef.Of(elspeth) : TargetRef.Of(P1) }.ToImmutableDictionary()));
+        Settle(game);
+        Assert.Equal(life, Life(game, P1));
+    }
+
+    [Theory]
+    [InlineData("none", 1, 19)]
+    [InlineData("combat", 0, 18)]
+    [InlineData("burn", 1, 17)]
+    public void Marchesa_rewards_an_untouched_monarch(string damage, int hand, int life)
+    {
+        var game = Start();
+        var it = Put(game, "Invasion of Fiora // Marchesa, Resolute Monarch"); game.Emit(new CountersChanged(it, "defense", 4)); Settle(game); game.Emit(new Transformed(it)); var foe = Put(game, Bear, P1);
+        Next(game, P1);
+        if (damage != "none") Hit(game, foe, P0, 2, damage == "combat");
+        Next(game, P0, Step.Upkeep);
+        Assert.Equal((hand, life), (Hand(game), Life(game)));
     }
 
 }
