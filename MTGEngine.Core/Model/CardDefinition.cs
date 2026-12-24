@@ -755,6 +755,14 @@ public sealed record CardDefinition(
                 yield return new ReplacementAbility(escapes);
                 continue;
             }
+            // "Exile the top card of your library. For as long as it remains exiled, it has 'you may cast this card from exile as long
+            // as you've cast another spell this turn'" (Monk Class): the cards exiled with it, while that holds.
+            if (ability is StaticAbility { Effect: GrantAbility { Objects: Reference, Ability: EffectLine { Effect: Optional { Effect: MayPlayFrom { Plays: [{ What: Self }], From.Zone: nameof(Zone.Exile), Duration: While { Condition: var given } } lent } } }, While: Did { Effect: Remains { State: "Exiled" } } })
+            {
+                var with = new ObjectSelector(Quantifier.Any, new ObjectFilter { With = [new Related(Relation.ExiledWith, new Self())] });
+                yield return new StaticAbility(lent with { Plays = [lent.Plays[0] with { What = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))])) }], From = null, Duration = null, Among = with }, given);
+                continue;
+            }
             if (ability is EffectLine { Effect: Sequence { Steps: [Optional { Effect: LookAt { What: var exiled } }, Optional { Effect: MayPlayFrom { Among: ObjectSelector { Quantifier: Quantifier.Those } } play }] } }
                 && Game.ExiledWithThis(exiled))
             {

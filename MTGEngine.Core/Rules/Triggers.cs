@@ -1278,6 +1278,9 @@ public static class Triggers
                 {
                     null => true,
                     Self => damage.Target.IsObject && damage.Target.Object == source.Id,
+                    // "Whenever this creature deals combat damage to defending player" (Electryte), "whenever a creature deals combat damage to its owner" (The Beast).
+                    PlayerSelector { Kind: PlayerKind.DefendingPlayer } => damage.Target.IsPlayer && damage.Target.Player.Value != (before?.Object(dealerId) ?? dealer)?.Controller,
+                    PlayerSelector { Kind: PlayerKind.OwnerOf } => damage.Target.IsPlayer && damage.Target.Player.Value == dealer?.Owner,
                     PlayerSelector player => damage.Target.IsPlayer && PlayerIs(player, damage.Target.Player.Value, source),
                     ObjectSelector selector => victim is not null && Filters.Matches(after, selector.Filter, victim, source.Controller, source.Id, selector.Other ? source.Id : null),
                     Union union => union.Members.Any(Hit),
