@@ -4310,10 +4310,11 @@ public sealed partial class Game
         var slots = ResolutionSlots(item);
         var resolving = WithoutIllegalTargets(item, legal, slots?.Count ?? 0);
         var start = EffectContext.For(this, resolving, item.Subject);
-        if (!ReferenceEquals(resolving, item))
-            foreach (var slot in slots)
-                if (slot.Binding is { } named && !start.TargetsBySelector.ContainsKey(slot.Selector))
-                    start.Binds[named] = [];
+        // (So does what named a target nobody chose: "any number of target permanents …. Draw a card for each" with none drew one,
+        // for the permanent whose ability it was: Coveted Falcon.)
+        foreach (var slot in slots ?? [])
+            if (slot.Binding is { } named && !start.TargetsBySelector.ContainsKey(slot.Selector) && (!ReferenceEquals(resolving, item) || !start.Binds.ContainsKey(named)))
+                start.Binds[named] = [];
         var ctx = Interpreter.ExecuteSteps(item.Effects, start);
         if (item.Spell is { } epicId && State.Object(epicId) is { } epic && epic.Card.Keywords.Contains("Epic"))
             BecomeEpic(item, epic.Card.Name);
