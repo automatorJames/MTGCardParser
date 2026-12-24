@@ -419,7 +419,8 @@ public sealed class CoverageUnitSeventeenTests
     public void Polluted_cistern_counts_the_types_milled()
     {
         var game = Start();
-        Put(game, Cards.Named("Polluted Cistern // Dim Oubliette"), P0);
+        // (Its first door open: a room put onto the battlefield without being cast has both locked, and no abilities, 709.5.)
+        game.Emit(new ChoiceRecorded(Put(game, Cards.Named("Polluted Cistern // Dim Oubliette"), P0), Game.DoorsChoice, "Front"));
         OnLibrary(game, "Forest", P0);
         OnLibrary(game, "Grizzly Bears", P0);
         OnLibrary(game, "Hill Giant", P0);

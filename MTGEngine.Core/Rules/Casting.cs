@@ -1094,7 +1094,7 @@ public sealed partial class Game
             foreach (var cost in Characteristics.AbilitiesOf(State, holder).OfType<AdditionalCost>().Where(PaysAnyAmountForCounters))
             {
                 if (cost.Spells is not ObjectSelector { Filter: { } filter } || !Resolver.PoolMatches(filter with { Kinds = [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Zone = null }, obj, EffectContext.Snapshot(State, player, holder.Id))
-                    || !holder.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PutCounters { Counters.Count: Special { Kind: "ThatMany" } } or CounterSpec { Count: Special { Kind: "ThatMany" } }))
+                    || !PrintedAbilities(holder).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PutCounters { Counters.Count: Special { Kind: "ThatMany" } } or CounterSpec { Count: Special { Kind: "ThatMany" } }))
                     continue;
                 var most = ManaPayment.MaxX(State, player, CostToCast(obj, player, mana with { X = 1 }, null));
                 if (most <= 0)

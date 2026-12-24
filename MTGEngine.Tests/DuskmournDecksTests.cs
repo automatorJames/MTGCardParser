@@ -399,7 +399,7 @@ public sealed class DuskmournDecksTests
         Assert.DoesNotContain(room, FaceUps(game));
     }
 
-    [Fact(Skip = "fault: a face-down room's door can be unlocked")]
+    [Fact]
     public void A_face_down_room_has_no_doors_to_unlock()
     {
         var game = Start();
@@ -1392,7 +1392,7 @@ public sealed class DuskmournDecksTests
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false, Skip = "fault: the static ability of a room's second door isn't read")]
+    [InlineData(false)]
     public void Steaming_Sauna_lifts_the_hand_size(bool castAsSauna)
     {
         var game = Start();
@@ -2200,7 +2200,7 @@ public sealed class DuskmournDecksTests
         Assert.Equal(mode == "unlock" ? 2 : 1, Tokens(game).Count);
     }
 
-    [Fact(Skip = "fault: the first room is unlocked, not one its controller chooses")]
+    [Fact]
     public void Ghostly_Dancers_lets_you_choose_the_room()
     {
         var game = Start(new Do("Moldering Gym // Weight Room", says: "unlock", picks: "Moldering Gym // Weight Room"));
@@ -2436,7 +2436,7 @@ public sealed class DuskmournDecksTests
         Assert.Equal(20, Life(game, P1));
     }
 
-    [Fact(Skip = "fault: a room with both doors locked opens fully at once")]
+    [Fact]
     public void A_room_with_both_doors_locked_opens_them_one_at_a_time()
     {
         var game = Start(new Do("Foe"));
@@ -2448,7 +2448,7 @@ public sealed class DuskmournDecksTests
         Assert.Single(Doors(game));
     }
 
-    [Fact(Skip = "fault: a room with both doors locked has its front half's abilities")]
+    [Fact]
     public void A_room_with_both_doors_locked_has_no_abilities()
     {
         var game = Start();
@@ -3308,5 +3308,134 @@ public sealed class DuskmournDecksTests
         game.MoveToZone(it, Zone.Hand); game.MoveToZone(it, Zone.Battlefield, P0);
         game.Emit(new SummoningSicknessCleared(P0));
         Assert.True(Offers());
+    }
+
+    // What each half with a standing rule does: nothing while its door is locked, and the same whichever half was cast first.
+    [Theory]
+    [InlineData("Dazzling Theater // Prop Room", false)]
+    [InlineData("Dazzling Theater // Prop Room", true)]
+    [InlineData("Greenhouse // Rickety Gazebo", false)]
+    [InlineData("Walk-In Closet // Forgotten Cellar", false)]
+    [InlineData("Smoky Lounge // Misty Salon", false)]
+    [InlineData("Secret Arcade // Dusty Parlor", false)]
+    [InlineData("Spiked Corridor // Torture Pit", false)]
+    [InlineData("Dollmaker's Shop // Porcelain Gallery", true)]
+    [InlineData("Restricted Office // Lecture Hall", true)]
+    [InlineData("Roaring Furnace // Steaming Sauna", true)]
+    public void A_rooms_standing_rule_holds_once_its_door_is_open(string name, bool back)
+    {
+        foreach (var castFirst in new[] { true, false })
+        {
+            var game = Start(new Do("none"));
+            var land = Put(game, "Swamp", zone: Zone.Graveyard);
+            // The half with the rule is cast first, or opened second.
+            var room = castFirst == back ? CastAs(game, name) : Cast(game, name);
+            foreach (var token in Tokens(game)) game.MoveToZone(token.Id, Zone.Exile);
+            var bear = Put(game, Bear, P0); Put(game, Bear, P0); Put(game, Bear, P0);
+            var plains = Put(game, "Plains");
+            var green = Put(game, Creature("Green", cost: "{G}"), P0, Zone.Hand);
+            bool Castable() { game.Emit(new ManaPaid(P0, ManaPool.Empty)); game.Emit(new PriorityGiven(P0)); return game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == green); }
+            bool Holds()
+            {
+                switch (back ? name.Split(" // ")[1] : name.Split(" // ")[0])
+                {
+                    case "Dazzling Theater": game.Emit(new Tapped(plains)); return Castable();
+                    case "Greenhouse": return Castable();
+                    case "Walk-In Closet": game.Emit(new PriorityGiven(P0)); return game.LegalActions(P0).OfType<PlayLand>().Any(x => x.Card == land);
+                    case "Smoky Lounge": 
+                        // {R}{R} for Room spells and doors only: a Room is cast with it, a creature isn't.
+                        Next(game, P1); game.Emit(new ManaPaid(P0, ManaPool.Empty)); Next(game, P0); game.Emit(new Tapped(plains));
+                        var next = Put(game, "Roaring Furnace // Steaming Sauna", zone: Zone.Hand); var red = Put(game, Creature("Red", cost: "{R}"), P0, Zone.Hand);
+                        game.Emit(new PriorityGiven(P0));
+                        var casts = game.LegalActions(P0).OfType<CastSpell>().Select(x => x.Card).ToList();
+                        Assert.DoesNotContain(red, casts);
+                        return casts.Contains(next);
+                    case "Secret Arcade": return Types(game, bear).Contains("Enchantment");
+                    case "Spiked Corridor": var life = Life(game, P1); Hit(game, bear, P1, 1, false); return life - Life(game, P1) == 3;
+                    case "Porcelain Gallery": return PT(game, bear) == "3/3";
+                    case "Lecture Hall": Assert.False(Has(game, room, "Hexproof")); return Has(game, bear, "Hexproof");
+                    case "Steaming Sauna": return Kept(game, P0) > 7;
+                    default:
+                        Next(game, P1);
+                        game.Emit(new Tapped(bear));
+                        typeof(Game).GetMethod("BeginStep", Hidden).Invoke(game, [Step.Untap]);
+                        return !game.State.Object(bear).Tapped;
+                }
+            }
+            Assert.Equal(castFirst, Holds());
+            if (!castFirst)
+            {
+                if (game.State.ActivePlayer != P0) Next(game, P0);
+                Unlock(game, room, back);
+                foreach (var token in Tokens(game)) game.MoveToZone(token.Id, Zone.Exile);
+                Assert.True(Holds());
+            }
+        }
+    }
+
+    // 709.5: a room has the name, mana cost and color of its open doors; both halves' in every zone but the stack and the battlefield.
+    [Fact]
+    public void A_room_is_what_its_open_doors_say()
+    {
+        var game = Start(new Do("none"));
+        string Now(ObjectId x) => $"{string.Join("+", Filters.NamesOf(game.State.Object(x)))} {game.State.Object(x).ManaValue} {string.Concat(Characteristics.Of(game.State, game.State.Object(x)).Colors.Order())}";
+        var hand = Put(game, "Roaring Furnace // Steaming Sauna", zone: Zone.Hand);
+        Assert.Equal("Roaring Furnace+Steaming Sauna 7 BlueRed", Now(hand));
+        var room = Cast(game, "Roaring Furnace // Steaming Sauna");
+        Assert.Equal("Roaring Furnace 2 Red", Now(room));
+        Unlock(game, room, true);
+        Assert.Equal("Roaring Furnace+Steaming Sauna 7 BlueRed", Now(room));
+        game.MoveToZone(room, Zone.Graveyard);
+        Assert.Equal("Roaring Furnace+Steaming Sauna 7 BlueRed", Now(room));
+        var other = CastAs(game, "Roaring Furnace // Steaming Sauna");
+        Assert.Equal("Steaming Sauna 5 Blue", Now(other));
+        game.MoveToZone(other, Zone.Exile);
+        var shut = ScreenedRoom(game, "Roaring Furnace // Steaming Sauna");
+        Assert.Equal(" 0 ", Now(shut));
+    }
+
+    [Fact]
+    public void A_shut_rooms_second_door_opens_first_and_then_its_first()
+    {
+        var game = Start(new Do("Foe"));
+        var foe = Put(game, Creature("Foe", 9, 9), P1);
+        var room = ScreenedRoom(game, "Glassworks // Shattered Yard");
+        var hurt = Hurt(game, foe);
+        Assert.Equal(2, Doors(game).Count);
+        game.Take(game.LegalActions(P0).OfType<UnlockDoor>().Single(x => x.Room == room && x.Back), P0); Settle(game);
+        Assert.Equal((1, hurt), (Game.UnlockedDoorsOf(game.State.Object(room)), Hurt(game, foe)));
+        Begin(game, Step.End);
+        Assert.Equal(19, Life(game, P1));
+        Next(game, P1); Next(game, P0);
+        Unlock(game, room, false);
+        Assert.Equal((2, 4), (Game.UnlockedDoorsOf(game.State.Object(room)), Hurt(game, foe)));
+        Begin(game, Step.End);
+        Assert.Equal(18, Life(game, P1));
+    }
+
+    // "{T}: Lock or unlock a door of target Room you control": which door, and either, is its controller's choice.
+    [Fact]
+    public void Marina_Vendrell_locks_the_door_her_controller_names()
+    {
+        var game = Start(new Do("Glassworks // Shattered Yard", says: "Lock Glassworks|Lock Shattered Yard|Unlock Shattered Yard"));
+        var room = Cast(game, "Glassworks // Shattered Yard");
+        Unlock(game, room, true);
+        var marina = Put(game, "Marina Vendrell");
+        void Turns(string now) { Use(game, marina); game.Emit(new Untapped(marina)); Assert.Equal(now, string.Join("+", Game.UnlockedDoorNames(game.State.Object(room)))); }
+        Turns("Shattered Yard");
+        Begin(game, Step.End); Assert.Equal(19, Life(game, P1)); Begin(game, Step.Main1);
+        Turns("");
+        Begin(game, Step.End); Assert.Equal(19, Life(game, P1)); Begin(game, Step.Main1);
+        Turns("Shattered Yard");
+    }
+
+    [Fact]
+    public void Ghostly_Dancers_opens_the_door_you_name_of_a_shut_room()
+    {
+        var me = new Do("none", says: "UnlockDoors|Unlock Shattered Yard");
+        var game = Start(me);
+        var room = ScreenedRoom(game, "Glassworks // Shattered Yard");
+        Enter(game, "Ghostly Dancers");
+        Assert.True("Shattered Yard" == string.Join("+", Game.UnlockedDoorNames(game.State.Object(room))), string.Join("; ", me.Asked));
     }
 }

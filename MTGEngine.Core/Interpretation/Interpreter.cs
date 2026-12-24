@@ -4488,14 +4488,10 @@ public static class Interpreter
             }
 
             // "Unlock a locked door of up to one target Room you control", "lock or unlock a door of target Room you control":
-            // one Room, a locked door of it opening; with both open and "lock or" said, one is locked again.
+            // one Room, a locked door of it opening; where "lock or" is said an open one may be locked again.
             case UnlockDoors doors:
             {
-                var rooms = Resolver.Objects(doors.Rooms, ctx).Select(game.State.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
-                if (rooms.FirstOrDefault(x => Game.LockedDoor(x) is not null) is { } locked)
-                    game.UnlockFree(locked.Id, ctx.Controller);
-                else if (doors.OrLock && rooms.FirstOrDefault(Game.FullyUnlocked) is { } open)
-                    game.LockDoor(open.Id);
+                game.UnlockFree(Resolver.Objects(doors.Rooms, ctx).Select(game.State.Object).ToList(), doors.OrLock, ctx.Controller, ctx.Source);
                 return ctx;
             }
 
@@ -6772,7 +6768,8 @@ public static class Interpreter
         var state = ctx.State;
         var owners = from.From.Owner is null ? [player] : Resolver.Players(from.From.Owner, ctx);
         return owners.SelectMany(owner => state.InZone(zone, owner))
-            .Where(card => from.Plays.Any(play => play.What is ObjectSelector { Filter: var wanted }
+            // ("You may cast spells from your graveyard this turn", Forgotten Cellar: a land there is no spell to cast.)
+            .Where(card => from.Plays.Any(play => play.What is ObjectSelector { Filter: var wanted } && !(play.Verb == "Cast" && card.Card.IsLand)
                 && Filters.Matches(state, (wanted ?? new ObjectFilter()) with { Zone = null }, card with { Zone = play.Verb == "Play" ? Zone.Battlefield : Zone.Stack, Controller = player }, ctx.Controller, ctx.Source, ctx: ctx)))
             .Select(x => x.Id).ToImmutableList();
     }

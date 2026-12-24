@@ -17,6 +17,9 @@ public static class Filters
     {
         if (obj is null || obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
             return [];
+        // A room's names are those of its open doors (709.5).
+        if (obj.Zone == Zone.Battlefield && Game.IsRoom(obj) && obj.Chosen(Game.GivenNames) is null)
+            return Game.UnlockedDoorNames(obj).ToList();
         var name = obj.Card.Name;
         // "Its name is the last chosen name"; "has all names of nonlegendary creature cards in addition to its name" (Game.GiveNames).
         if (obj.Zone == Zone.Battlefield && obj.Chosen(Game.GivenNames) is { Length: > 0 } given)

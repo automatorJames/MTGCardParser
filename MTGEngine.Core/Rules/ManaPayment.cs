@@ -404,7 +404,7 @@ public static class ManaPayment
 
     /// <summary>Whether any change to what permanents tapped for mana produce is in force: a permanent's static ability, or one an effect gave or holds for a time.</summary>
     static bool AnyProductionChange(GameState state) =>
-        state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }))
+        state.Battlefield.Any(x => Game.PrintedAbilities(x).Any(a => a is StaticAbility { Effect: ManaProductionChange }))
         || state.Temporary.Any(x => x.Abilities is { Count: > 0 } && x.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }));
 
     /// <summary>
@@ -495,7 +495,7 @@ public static class ManaPayment
         List<Source> sources = [];
         var changing = AnyProductionChange(state);
         // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
-        var manaTriggers = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is TriggeredAbility t && IsManaTrigger(t)))
+        var manaTriggers = state.Battlefield.Any(x => Game.PrintedAbilities(x).Any(a => a is TriggeredAbility t && IsManaTrigger(t)))
             || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect)));
         var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
         var colorlessAsAny = purpose?.Spell is { } colored && state.PermissionList.Any(x => x.ColorlessAsAny && x.Card == colored.Id && x.Player == player);
@@ -1046,7 +1046,7 @@ public static class ManaPayment
     public static ManaCost AsPayable(GameState state, PlayerId player, ManaCost cost)
     {
         if (cost is null || cost.Colored.GetValueOrDefault(Color.Black) == 0 && !cost.Hybrid.Any(x => x.Contains(Color.Black))
-            || !state.Battlefield.Any(x => x.Controller == player && x.Card.Abilities.Any(a => a is StaticAbility { Effect: PayLifeForMana }) && !x.PhasedOut && !Characteristics.Of(state, x).LostAbilities))
+            || !state.Battlefield.Any(x => x.Controller == player && Game.PrintedAbilities(x).Any(a => a is StaticAbility { Effect: PayLifeForMana }) && !x.PhasedOut && !Characteristics.Of(state, x).LostAbilities))
             return cost;
         return cost with
         {

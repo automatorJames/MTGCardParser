@@ -255,6 +255,8 @@ public sealed record DungeonCompleted(PlayerId Player, string Dungeon = null) : 
 
 /// <summary>A door of a room was unlocked: the front or the back half's, as the room entered or by paying for it later; <see cref="Fully"/> when it was the second.</summary>
 public sealed record DoorUnlocked(ObjectId Room, bool Back, bool Fully, PlayerId Player) : GameEvent;
+/// <summary>An open door of a room was locked again: the front or the back half's.</summary>
+public sealed record DoorLocked(ObjectId Room, bool Back) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
 public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
 public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom, bool Surveil = false) : GameEvent;
@@ -963,6 +965,12 @@ public static class Reducer
                     return state.WithObject(facing with { Transformed = false, Card = facing.FrontFace ?? facing.Card, FrontFace = null });
                 return facing.Card.Back is { } back ? state.WithObject(facing with { Transformed = true, FrontFace = facing.Card, Card = back }) : state;
             }
+
+            // A room shows the half of its one open door.
+            case DoorUnlocked { Fully: false } opened when state.Object(opened.Room) is { } room && room.Transformed != opened.Back:
+                return Apply(state, new Transformed(room.Id));
+            case DoorLocked shut when state.Object(shut.Room) is { } room && Game.UnlockedDoorsOf(room) == 1 && room.Transformed == shut.Back:
+                return Apply(state, new Transformed(room.Id));
 
             case DayNightChanged dayNight:
                 return state with { DayNight = dayNight.State };

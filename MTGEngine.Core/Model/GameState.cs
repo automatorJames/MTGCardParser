@@ -81,14 +81,19 @@ public sealed record GameObject(
 
     public bool IsToken => Card.IsToken;
 
-    /// <summary>Whether this is a split card with both halves' characteristics: anywhere but the stack, or cast fused (709.4).</summary>
-    public bool BothHalves => Card.Layout == CardLayout.Split && Card.Back is not null && !Transformed && (Zone != Zone.Stack || WasCastWith("Fused"));
+    /// <summary>
+    /// Whether this is a split card with both halves' characteristics: anywhere but the stack, or cast fused (709.4). A room is a
+    /// split card too, but a permanent has those of its open doors only (709.5).
+    /// </summary>
+    public bool BothHalves => Card.Back is not null && !Transformed && (Card.Layout == CardLayout.Split && (Zone != Zone.Stack || WasCastWith("Fused"))
+        || Card.Layout == CardLayout.Room && (Zone == Zone.Battlefield ? Game.FullyUnlocked(this) : Zone != Zone.Stack));
 
     /// <summary>
     /// Its mana value: a split card's is both halves' together, but on the stack (709.4); on the stack, X is what was chosen for
     /// it, and 0 anywhere else (202.3e).
     /// </summary>
-    public int ManaValue => (BothHalves ? Card.ManaCost.ManaValue + Card.Back.ManaCost.ManaValue : Card.ManaCost.ManaValue) + (Zone == Zone.Stack ? Card.ManaCost.X * XPaid : 0);
+    public int ManaValue => Zone == Zone.Battlefield && Game.IsRoom(this) && Game.UnlockedDoorsOf(this) is not 1 and var doors ? doors == 0 ? 0 : Card.ManaCost.ManaValue + ((Transformed ? FrontFace : Card.Back)?.ManaCost.ManaValue ?? 0)
+        : (BothHalves ? Card.ManaCost.ManaValue + Card.Back.ManaCost.ManaValue : Card.ManaCost.ManaValue) + (Zone == Zone.Stack ? Card.ManaCost.X * XPaid : 0);
 
     public bool OnBattlefield => Zone == Zone.Battlefield;
 
