@@ -10,7 +10,7 @@ namespace ConsoleUtility;
 /// bot against itself with the duel service's own settings (MTGDuel.Server's BotFactory), each game written to a text
 /// file for reading: the hands and boards, every choice either side had with more than one answer, what the search made
 /// of the candidates, what was chosen, and what then happened. The deck pairs go round the format so that every deck is
-/// played about equally. With <c>without</c>, the switches named (those of <see cref="SearchOptions"/>, and <c>pairs</c> and <c>wards</c>) are off.
+/// played about equally. With <c>without</c>, the switches named (those of <see cref="SearchOptions"/>, and <c>wards</c>) are off.
 /// </summary>
 static class SelfPlayCommands
 {
@@ -60,7 +60,7 @@ static class SelfPlayCommands
     public static SearchAgent Service(int seed, DeckModel decks, int threads, IReadOnlySet<string> without = null)
     {
         bool On(string name) => without?.Contains(name) != true;
-        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, pairs: On("pairs"), cardWards: On("wards"));
+        HeuristicAgent Heuristic(int s, bool restrain = false) => new(s, restrain: restrain, cardWards: On("wards"));
         var options = new SearchOptions(Seed: seed, RolloutPolicy: s => Heuristic(s), Decks: decks, Parallelism: threads, HoldTricks: true, HoldInstants: true, CardWards: On("wards"));
         // (A new record, so its switches can still be set by name.)
         foreach (var property in typeof(SearchOptions).GetProperties().Where(x => x.PropertyType == typeof(bool) && !On(x.Name)))
