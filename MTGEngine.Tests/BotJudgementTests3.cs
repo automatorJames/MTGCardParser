@@ -112,6 +112,11 @@ public sealed class BotJudgementTests3
         Assert.Equal(1, Share(held, "Hill Giant"));
         held.Emit(new CountersChanged(The(held, "Hill Giant"), "stun", 2));
         Assert.Equal(0.55, Share(held, "Hill Giant"), 6);
+        // Unable to Scream leaves a 0/2 without abilities.
+        var screamer = Put(held, Named("Unable to Scream"), P0);
+        held.Emit(new CountersChanged(The(held, "Hill Giant"), "stun", -2));
+        held.Emit(new Attached(screamer, The(held, "Hill Giant")));
+        Assert.Equal(0.35, Share(held, "Hill Giant"));
         // With delirium Patchwork Beastie is all it says it is.
         var beastie = Board(null, null, "Forest", 1, ("Patchwork Beastie", P1, Zone.Battlefield));
         Assert.Equal(0.35, Share(beastie, "Patchwork"));
@@ -233,5 +238,20 @@ public sealed class BotJudgementTests3
         ObjectId[] top = [Put(game, Named("Swamp"), P0, Zone.Library), Put(game, Named("Hill Giant"), P0, Zone.Library)];
         var chosen = new HeuristicAgent(1, restrain: true, picks: picks).Decide(game.State, new ChooseTargets(P0, "Choose 1 to put into your hand", [.. top.Select(x => TargetRef.Of(x))], 1, 1));
         Assert.Equal(taken, game.State.Object(chosen.Targets.Single().Object.Value).Card.Name);
+    }
+
+    // Monstrous Emergence, damage equal to the power of a creature shown, was cast for 2 at a 3/3: how much it deals wasn't known. With
+    // a creature big enough in hand it is a plan as before.
+    [Theory]
+    [InlineData("Grizzly Bears", 0), InlineData("Craw Wurm", 10)]
+    public void Damage_by_a_creature_shown_is_known(string shown, int cast)
+    {
+        Assert.Equal(cast, Count(10, seed =>
+        {
+            var game = Board(Bot(seed), null, "Forest", 3, ("Monstrous Emergence", P0, Zone.Hand), (shown, P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return Aimed(game, start).Contains("Hill Giant");
+        }));
     }
 }

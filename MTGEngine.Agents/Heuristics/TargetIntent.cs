@@ -27,6 +27,23 @@ public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves
 public static class TargetIntent
 {
     public static TargetPurpose Of(GameState state, ChooseTargets decision) =>
+        Read(state, decision) is var purpose && purpose is { Intent: Intent.Harm, Damage: null } && BeheldPower(state, decision) is { } power ? purpose with { Damage = power } : purpose;
+
+    /// <summary>
+    /// "Deals damage equal to the power of the creature you chose or the card you revealed" (Monstrous Emergence, a creature chosen or
+    /// revealed as a cost): the most power there is to show. Unknown, it was cast for 2 at a 3/3.
+    /// </summary>
+    static int? BeheldPower(GameState state, ChooseTargets decision)
+    {
+        if (EffectOf(state, decision) is not DealDamage damage
+            || damage.Portions.FirstOrDefault(p => Holds(p, decision.Slot))?.Amount is not CharacteristicOf { Characteristic: "Power", Of: Reference { Binding: "#beheld" } })
+            return null;
+        var shown = state.Battlefield.Where(x => x.Controller == decision.Player && x.Id != decision.Source).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature).Select(x => x.Power)
+            .Concat(state.Player(decision.Player).Hand.Where(x => x != decision.Source).Select(state.Object).Where(x => x is { Card.IsCreature: true }).Select(x => x.Card.Power ?? 0));
+        return Math.Max(0, shown.DefaultIfEmpty(0).Max());
+    }
+
+    static TargetPurpose Read(GameState state, ChooseTargets decision) =>
         EffectOf(state, decision) is { } effect
             ? Classify(effect, decision.Slot, decision.TriggerAmount) is { Intent: Intent.Unknown } unknown && LaterHarms(state, decision) ? new(Intent.Harm)
                 : Classify(effect, decision.Slot, decision.TriggerAmount) is { Taps: true } taps && Locked(state, decision) ? taps with { Locks = true }

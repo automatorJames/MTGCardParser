@@ -17,13 +17,15 @@ public static class Standing
     /// What is left of a creature's worth. Tapped and never untapping (Stay Hidden, Stay Silent), next to nothing: Vanish from Sight
     /// and Unable to Scream were spent on creatures so held, which had counted in full, the damage they would never deal too.
     /// Unable to attack or block for now (Patchwork Beastie, a 3/3 until there is delirium) or for good, about a third. Stunned, the
-    /// less the longer it lasts.
+    /// less the longer it lasts. With no power and its abilities taken (Unable to Scream), a third: it had been given Final Vengeance too.
     /// </summary>
     public static double Share(GameState state, GameObject creature, Characteristics traits)
     {
         if (creature.Tapped && Game.StaysTapped(state, creature))
             return 0.15;
         if ((traits.Rules.Count > 0 || traits.Cant("Attack")) && !CombatPlans.May(state, creature, traits, "Attack") && !CombatPlans.May(state, creature, traits, "Block"))
+            return 0.35;
+        if (traits is { LostAbilities: true, Power: <= 0 })
             return 0.35;
         return creature.Tapped && creature.CountersOf("stun") is > 0 and var stunned ? Math.Max(0.3, 0.85 - 0.15 * stunned) : 1;
     }
