@@ -681,7 +681,13 @@ public sealed partial class Game
         MoveToZone(id, Zone.Stack, player);
         // "If a creature card with flying was exiled with this creature's delve ability": the cards it delved, carried to the battlefield.
         if (delved is not null)
+        {
             Emit(new ChoiceRecorded(id, GameObject.Delved, delved));
+            // "Cards exiled with this creature" (Ethereal Forager, Murktide Regent): its delve's too, linked to the permanent the spell becomes.
+            if (obj.Card.IsPermanentCard && State.Object(id) is { } delver)
+                foreach (var gone in _lastDelved.Select(State.Object).Where(x => x is { Zone: Zone.Exile }).ToList())
+                    Emit(new ExiledWith(new ExileLink(id, delver.ZoneChangeCount + 1, gone.Id, gone.ZoneChangeCount, player, player)));
+        }
         if ((options.Contains("Flashback") || options.Contains("JumpStart") || options.Contains("Aftermath") || options.Contains("Harmonized")) && State.Object(id) is { } onStack)
             Emit(new ZoneReplacementCreated(new ZoneReplacement("LeaveTheStack", [(id, onStack.ZoneChangeCount)], Zone.Exile, null)));
         if (actions.Count > 0)
