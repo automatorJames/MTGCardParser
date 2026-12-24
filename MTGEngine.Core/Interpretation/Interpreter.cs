@@ -2608,6 +2608,13 @@ public static class Interpreter
                     var picked = optioned.Options[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose one", optioned.Options.Select(x => x.Value).ToImmutableList())).Index, 0, optioned.Options.Count - 1)];
                     var vocabulary = picked.Vocabulary ?? "Option";
                     game.Emit(new ChoiceMade(chooser, vocabulary, picked.Value));
+                    // "Choose white citizen, blue camarid, …" (Sarpadian Empires): a color and a creature type in one.
+                    if (vocabulary == "ColorAndCreatureType" && picked.Value.Split(' ') is [var named, var kind] && ctx.Source is { } empires)
+                    {
+                        game.Emit(new ChoiceRecorded(empires, "Color", named));
+                        game.Emit(new ChoiceRecorded(empires, "CreatureType", kind));
+                        return ctx;
+                    }
                     if (ctx.Source is { } source)
                         game.Emit(new ChoiceRecorded(source, Choices.Category(vocabulary), picked.Value));
                     return ctx;
