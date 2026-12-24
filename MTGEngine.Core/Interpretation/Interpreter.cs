@@ -511,7 +511,9 @@ public static class Interpreter
             // (Nor "you may play it without paying its mana cost for as long as it remains exiled", Spelljack.)
             case Optional { Effect: PlayCard { Duration: While { Condition: Did { Effect: Remains } }, Free: true } remaining }:
                 return Execute(remaining, ctx);
-            case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough } lasting:
+            case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough
+                // "You may cast spells from your graveyard this turn" (Forgotten Cellar): not asked either ("You may: MayPlayFrom").
+                or MayPlayFrom { Duration: not null, Free: false } or RiddenPlayFrom { Play: { Duration: not null, Free: false } } } lasting:
                 return Execute(lasting.Effect, ctx);
 
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
@@ -647,7 +649,7 @@ public static class Interpreter
                     if (NothingToChoose(optional.Effect, ctx, chooser))
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
-                    var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
+                    var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null, chooser != ctx.Controller);
                     // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa,
                     // Grand Unifier): one question per type, each naming its type rather than repeating the whole sentence.
                     if (PerTypeAmong(optional) is { } perType)
@@ -6289,7 +6291,7 @@ public static class Interpreter
                     && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
                     game.Take(new PlayLand(landId), player);
         // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
-        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
+        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration) { CastOnly = from.Plays.All(x => x.Verb == "Cast") }, cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
         return ctx;
             }
 
@@ -6308,7 +6310,7 @@ public static class Interpreter
                 return times with { Effect = WithDuration(times.Effect, duration) };
             // "Until end of turn, you may play that card": a permission held for that long is the "may" itself, used or not as its
             // player plays; not a yes or no asked as the effect resolves, whose no would lose it.
-            case Optional { Effect: PlayCard or RiddenPlay } mayPlay when duration is not null:
+            case Optional { Effect: PlayCard or RiddenPlay or MayPlayFrom { Free: false } or RiddenPlayFrom { Play.Free: false } } mayPlay when duration is not null:
                 return WithDuration(mayPlay.Effect, duration);
             case Optional optional:
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
@@ -6913,8 +6915,11 @@ public static class Interpreter
     /// beginning of the next turn's upkeep" asks about the drawing alone, not the countering done as the spell resolved.
     /// </summary>
     /// <summary>The question a "you may" asks: the sentence itself where it says "you may", else "You may: …".</summary>
-    public static string MayPrompt(string sentence, string name = null)
+    /// <param name="theirs">Whether it's asked of another player than the one whose ability it is ("they may pay 3 life").</param>
+    public static string MayPrompt(string sentence, string name = null, bool theirs = false)
     {
+        if (theirs)
+            sentence = ChoiceWords.ToTheOther(sentence);
         // "Exile {this}": the card by name.
         sentence = sentence?.Replace("{this}", name ?? "this", StringComparison.OrdinalIgnoreCase);
         // "Then if you have seven or more cards in your graveyard, you may transform search for azcanta": the condition was met

@@ -1773,10 +1773,12 @@ public sealed partial class Game
                 continue;
             // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile": a permanent's alternative
             // cost, for a card cast by permission from where it is.
-            if (!permission.Free && TargetsAvailable(SpellSlots(card), player, obj.Id))
+            // (And the card's own: "you may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost"
+            // applies wherever it's cast from. Never beside a cost the permission names itself, one alternative cost being all.)
+            if (permission is { Free: false, Cost: null, ForLife: false } && TargetsAvailable(SpellSlots(card), player, obj.Id))
             {
-                foreach (var (index, alternative) in GrantedAlternatives(obj, player))
-                    if (CanAffordAlternative(obj, player, alternative))
+                foreach (var (index, alternative) in Alternatives(card).Concat(GrantedAlternatives(obj, player)))
+                    if (CanAffordAlternative(obj, player, alternative, permission))
                         actions.Add(new CastSpell(obj.Id, 0, Alternative: index));
                 // Its own keyword costs too, which apply wherever it's cast from (Skewer the Critics exiled by Light Up the
                 // Stage, cast for its spectacle cost); not warp, which says "from your hand".
@@ -1791,6 +1793,7 @@ public sealed partial class Game
             if (permittedX >= 0)
                 actions.Add(new CastSpell(obj.Id, permittedX, permission.Free));
         }
+        actions.AddRange(PermittedBackActions(player, sorcerySpeed).Where(x => !actions.Contains(x)).ToList());
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
         // "Any player may activate this ability" lets others activate it too, "only the controller of the enchanted creature may" that player.
@@ -3201,15 +3204,15 @@ public sealed partial class Game
             case CastSpell cast:
             {
                 // A permission good once each turn is used by the spell cast under it.
-                var once = OncePermissionOf(cast, player);
+                var once = OncePermissionsOf(cast, player).Distinct().ToList();
                 // "If that spell would be put into your graveyard, exile it instead": what the permission carries to the spell.
                 var spellRider = RiderOf(cast, player);
                 // "You may play one of the exiled cards": the others go once one is cast.
-                var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionFor(cast.Card, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
+                var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionOf(cast, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
                 // "For each nonland card type, you may cast a spell of that type from among the exiled cards": the type it's cast as.
-                var perType = cast.Free && cast.Alternative == -1 && State.Object(cast.Card) is { } typed && PermissionFor(cast.Card, player) is { PerCardType: true, Source: { } typeGranter }
+                var perType = cast.Free && cast.Alternative is -1 or BackFaceCast && FaceOf(cast) is { } typed && PermissionOf(cast, player) is { PerCardType: true, Source: { } typeGranter }
                     ? (Prompt: CastPerType(typeGranter), Types: TypesLeft(State, typeGranter, player, typed))
-                    : cast.Alternative == -1 && State.Object(cast.Card) is { Zone: Zone.Graveyard } buried && PermissionFor(cast.Card, player) is { PerPermanentTypeOf: { } eachType }
+                    : ByPermission(cast) && FaceOf(cast) is { Zone: Zone.Graveyard } buried && PermissionOf(cast, player) is { PerPermanentTypeOf: { } eachType }
                     ? (Prompt: CastPerType(eachType), Types: TypesLeft(State, eachType, player, buried, permanents: true)) : default;
                 _offered = true;
                 try { Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative); }
@@ -3218,11 +3221,12 @@ public sealed partial class Game
                     Emit(new ChoiceMade(player, perType.Prompt, castAs.Count == 1 ? castAs[0] : castAs[Math.Clamp(Decide(new ChooseOne(player, "Cast it as a spell of which type?", castAs)).Index, 0, castAs.Count - 1)]));
                 if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new PermissionRevoked(revoking));
-                if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
-                {
-                    Emit(new ChoiceRecorded(used, PermissionUsed, State.Turn.ToString()));
-                    GainAsPlayed(used, cast.Card, player);
-                }
+                if (State.Object(cast.Card) is { Zone: Zone.Stack })
+                    foreach (var used in once)
+                    {
+                        Emit(new ChoiceRecorded(used, PermissionUsed, State.Turn.ToString()));
+                        GainAsPlayed(used, cast.Card, player);
+                    }
                 RideSpell(cast.Card, player, spellRider, null);
                 return;
             }
@@ -5339,6 +5343,10 @@ public sealed partial class Game
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
+                // "Whenever one or more land cards are put into your graveyard from your library, put them onto the battlefield" (Hedge
+                // Shredder), where nothing names them: all that were, not only the last.
+                else if (trigger.Group is { Count: > 1 } together && together.All(x => x.IsObject) && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: null, Count: Special { Kind: "OneOrMore" } } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, together);
                 // A delayed trigger set up for chosen or several objects ("return those cards at the beginning of the next end step", Oracle en-Vec) carries all of them (even 0 or 1).
                 if (trigger.Delayed is { Subjects: { } several })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.DelayedSubjects, several);

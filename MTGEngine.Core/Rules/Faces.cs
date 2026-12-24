@@ -17,6 +17,52 @@ public sealed partial class Game
     /// <summary>The choice recorded on a card exiled as its adventure resolved, while its permanent half may be cast from exile.</summary>
     public const string OnAnAdventure = "OnAnAdventure";
 
+    /// <summary>
+    /// Cast as the back face for an alternative cost (Leyline of Mutation's {w}{u}{b}{r}{g} for the second door of a Room):
+    /// this and the alternative's index, as <see cref="CastSpell.Alternative"/>.
+    /// </summary>
+    public const int BackAlternative = 1_000_000;
+
+    /// <summary>Whether a cast with this <see cref="CastSpell.Alternative"/> is of the card's back face (its second half or door).</summary>
+    public static bool CastsBack(int alternative) => alternative is BackFaceCast or >= BackAlternative;
+
+    /// <summary>The card a cast is of, as the face it's cast as; null when it's gone.</summary>
+    GameObject FaceOf(CastSpell cast) => State.Object(cast.Card) is { } obj ? CastsBack(cast.Alternative) && !obj.Transformed && obj.Card.Back is not null ? AsBackFace(obj) : obj : null;
+
+    /// <summary>
+    /// The other faces of cards <paramref name="player"/> may play from elsewhere than the hand: "exile the top card of your
+    /// library. You may play it this turn" of a Room lets its second door be cast, of a modal double-faced card its back, of an
+    /// adventurer its adventure (709.3, 712.11b, 715.3). Only the front face had been offered.
+    /// </summary>
+    IEnumerable<LegalAction> PermittedBackActions(PlayerId player, bool sorcerySpeed)
+    {
+        foreach (var (permission, obj) in PermittedBacks(player).DistinctBy(x => (x.Card.Id, x.Permission.Free)).ToList())
+        {
+            var back = obj.Card.Back;
+            var asBack = AsBackFace(obj);
+            if (Forbidden(player, asBack))
+                continue;
+            if (back.IsLand)
+            {
+                if (!permission.CastOnly && sorcerySpeed && State.Player(player).LandsPlayedThisTurn < LandPlays(player))
+                    yield return new PlayLand(obj.Id, Back: true);
+                continue;
+            }
+            // (A cost the permission names is the front's: "it costs {2} less" isn't worked out for the other face.)
+            if (permission is { Free: false, Cost: not null }
+                || !(sorcerySpeed || back.IsInstant || back.Keywords.Contains("Flash") || AsThoughFlash(player, asBack))
+                || !TargetsAvailable(SpellSlots(back), player, obj.Id) || !ModesAvailable(back, player, obj.Id))
+                continue;
+            if (permission is { Free: false, ForLife: false })
+                foreach (var (index, alternative) in Alternatives(back).Concat(GrantedAlternatives(asBack, player)))
+                    if (CanAffordAlternative(asBack, player, alternative, permission))
+                        yield return new CastSpell(obj.Id, 0, Alternative: BackAlternative + index);
+            if (CanAffordToCast(asBack, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
+                yield return new CastSpell(obj.Id, permission is { Free: false, ForLife: false } && back.ManaCost.X > 0
+                    ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, permission.Free, BackFaceCast);
+        }
+    }
+
     /// <summary>The object as it is once cast as its back face.</summary>
     static GameObject AsBackFace(GameObject obj) => obj with { Card = obj.Card.Back, Transformed = true, FrontFace = obj.Card };
 
@@ -41,6 +87,11 @@ public sealed partial class Game
             yield break;
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id) && CanAffordToCast(asBack, player))
             yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null), new ManaPayment.Purpose(Spell: asBack))) : 0, Alternative: BackFaceCast);
+        // "You may pay {w}{u}{b}{r}{g} rather than pay the mana cost for spells you cast": for the other face too.
+        if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id))
+            foreach (var (index, alternative) in Alternatives(back).Concat(GrantedAlternatives(asBack, player)))
+                if (CanAffordAlternative(asBack, player, alternative))
+                    yield return new CastSpell(obj.Id, 0, Alternative: BackAlternative + index);
         // "You may cast spells with mana value less than or equal to the number of lands you control without paying their mana
         // costs" (Fires of Invention): the other face too, by its own mana value; only the front had been offered free, so
         // Stomp wasn't, beside Bonecrusher Giant.

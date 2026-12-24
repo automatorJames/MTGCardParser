@@ -917,7 +917,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     static CardDefinition CastFace(GameState state, CastSpell cast) =>
         state.Object(cast.Card) is not { } obj ? null
-        : cast.Alternative == Game.BackFaceCast && obj.Card.Back is not null ? obj.Card.Back : obj.Card;
+        : Game.CastsBack(cast.Alternative) && obj.Card.Back is not null ? obj.Card.Back : obj.Card;
 
     /// <summary>Whether the action is a combat trick: a spell or an activated ability whose role is <see cref="Role.Trick"/>.</summary>
     static bool IsTrick(GameState state, LegalAction action) =>

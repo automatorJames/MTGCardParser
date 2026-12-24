@@ -503,6 +503,11 @@ public static class Resolver
                     ? those.Filter with { Kinds = kinds.Where(k => k is not { Vocabulary: nameof(ObjectKind), Value: nameof(ObjectKind.Card) }).ToList() is { Count: > 0 } left ? left : null }
                     : those.Filter;
                 var matched = pool.Where(id => state.Object(id) is { } obj && (spellOrAbility ? obj.Zone == Zone.Stack : Filters.Matches(state, ((obj.Zone == Zone.Battlefield ? thoseFilter : those.Filter) ?? new ObjectFilter()) with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)) || those.Filter?.Kinds is null).ToImmutableList();
+                // "Whenever a creature an opponent controls dies, they may pay 3 life. If they don't, return that card" (Meathook Massacre II):
+                // all that was acted on is the player who declined, so "that card" is what set the trigger off.
+                if (pool.Count == 0 && theChosen is null && ctx.Affected is null && ctx.Last is { Count: > 0 } declined && declined.All(x => x.IsPlayer)
+                    && those.Filter is null or { Kinds: null, Qualifiers: null, With: null, Zone: null } && ctx.TriggerSubject is { IsObject: true } setOff && state.Object(setOff.Object.Value) is not null)
+                    return [setOff.Object.Value];
                 // "You may reveal the top card of your library. If you do, counter that spell if …": with something else acted on since, the spell that set the trigger off.
                 if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true && ctx.TriggerSubject is { IsObject: true } cast && state.Object(cast.Object.Value) is { Zone: Zone.Stack })
                     matched = [cast.Object.Value];
