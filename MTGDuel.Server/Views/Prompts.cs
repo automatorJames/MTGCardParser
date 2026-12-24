@@ -103,7 +103,7 @@ public static class Prompts
                 var option = options[i];
                 if (option.Object != obj.Id.Value || option.Kind is not ("cast" or "land") || option.Alternative == Game.FusedCast)
                     continue;
-                var back = option.Kind == "land" ? option.Back : option.Alternative == Game.BackFaceCast;
+                var back = option.Kind == "land" ? option.Back : Game.CastsBack(option.Alternative);
                 var half = halves[back ? 1 : 0];
                 options[i] = option with { Face = half.Name, Cost = half.Land ? null : half.Cost?.ToString() };
             }
@@ -120,7 +120,8 @@ public static class Prompts
         var name = FaceName(state, cast);
         var from = state.Object(cast.Card)?.Zone is { } zone and not Zone.Hand ? $" from {zone.ToString().ToLowerInvariant()}" : "";
         return cast.Free ? $"Cast {name}{from} without paying its mana cost"
-            : cast.Alternative >= 0 ? $"Cast {name}{from} (alternative cost {cast.Alternative + 1})"
+            : Game.AlternativeCostText(state, cast) is { } paying ? $"Cast {name}{from} {paying}"
+            : cast.Alternative >= 0 ? $"Cast {name}{from} (alternative cost {cast.Alternative % Game.BackAlternative + 1})"
             // "Cast Exalted Angel face down", "Cast Deep Analysis from graveyard with flashback": not two identical "Cast Exalted Angel".
             : Game.AlternativeName(cast.Alternative) is { } how ? $"Cast {name}{from} {how}"
             : $"Cast {name}{from}{XOnlyZero(state, cast)}";
@@ -149,7 +150,7 @@ public static class Prompts
         var front = card.Name.Split(" // ")[0];
         return cast.Alternative switch
         {
-            Game.BackFaceCast => back.Name,
+            _ when Game.CastsBack(cast.Alternative) => back.Name,
             Game.FusedCast => $"{front} // {back.Name} (fused)",
             _ => obj.Transformed ? obj.Card.Name : front,
         };

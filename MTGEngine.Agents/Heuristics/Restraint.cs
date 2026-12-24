@@ -330,7 +330,7 @@ public static class Restraint
         var answers = state.Player(me).Hand.Where(id => id != cast.Card).Select(state.Object)
             .Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")) && Answers(x.Card) && ManaPayment.CanPay(state, me, x.Card.ManaCost.WithX(0)))
             .ToList();
-        var cost = (cast.Alternative == Game.BackFaceCast && card.Back is not null ? card.Back : card).ManaCost.WithX(0);
+        var cost = (Game.CastsBack(cast.Alternative) && card.Back is not null ? card.Back : card).ManaCost.WithX(0);
         return answers.Count > 0 && !answers.Any(x => ManaPayment.CanPay(state, me, cost.Plus(x.Card.ManaCost.WithX(0))));
     }
 
@@ -435,7 +435,7 @@ public static class Restraint
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { } spellObj)
             return false;
-        var face = cast.Alternative == Game.BackFaceCast && spellObj.Card.Back is not null ? spellObj.Card.Back : spellObj.Card;
+        var face = Game.CastsBack(cast.Alternative) && spellObj.Card.Back is not null ? spellObj.Card.Back : spellObj.Card;
         if (Game.PlainlyUncounterable(state, spellObj))
             return false;
         // An X spell is countered only if every X it could pay lands on a counted mana value (Astral Cornucopia with X = 1 is
@@ -1301,7 +1301,7 @@ public static class Restraint
             var flashback = castObj.Zone == Core.Zone.Graveyard
                 ? card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords).FirstOrDefault(k => k.Keyword == "Flashback")?.Cost as PayMana : null;
             var toPay = flashback is { Symbols: var symbols } ? ManaCost.Parse(string.Concat(symbols))
-                : (cast.Alternative == Game.BackFaceCast && card.Back is not null ? card.Back : card).ManaCost.WithX(0);
+                : (Game.CastsBack(cast.Alternative) && card.Back is not null ? card.Back : card).ManaCost.WithX(0);
             if (ManaPayment.LeastPain(state, me, toPay) is > 0 and var pain && pain >= state.Player(me).Life)
                 return true;
         }
@@ -1353,7 +1353,7 @@ public static class Restraint
         // A noncreature permanent that is only an enters trigger destroying or exiling a target permanent (Seal Away's "exile
         // target tapped creature an opponent controls"), with nothing of an opponent's to hit: cast, it sits there having done
         // nothing (the bot cast Seal Away after the only tapped attackers were exiled).
-        if (card is { IsCreature: false, IsLand: false, IsInstant: false, IsSorcery: false } && cast.Alternative != Game.BackFaceCast
+        if (card is { IsCreature: false, IsLand: false, IsInstant: false, IsSorcery: false } && !Game.CastsBack(cast.Alternative)
             && card.Abilities.All(a => a is KeywordLine || a is TriggeredAbility { Trigger: ObjectEvent { Subject: Self, Events: var entering } } && entering.Contains("EntersTheBattlefield"))
             && card.Abilities.OfType<TriggeredAbility>().ToList() is [var enters]
             && (enters.Effect switch { Destroy { Objects: var d } => d, Exile { Objects: var e } => e, _ => null }) is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Filter: { } doomed }

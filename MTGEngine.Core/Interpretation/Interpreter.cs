@@ -6291,7 +6291,7 @@ public static class Interpreter
                     && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
                     game.Take(new PlayLand(landId), player);
         // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
-        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
+        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration) { CastOnly = from.Plays.All(x => x.Verb == "Cast") }, cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
         return ctx;
             }
 

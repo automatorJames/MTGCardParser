@@ -52,12 +52,12 @@ public sealed partial class Game
     {
         // Disturb casts the card transformed, and a modal, split, adventure or omen card may be cast as its back face:
         // it's the back face from here on, and front face up again if the cast falls through.
-        var turned = alternative is DisturbCast or ConvertedCast or BackFaceCast && State.Object(id) is { Transformed: false, Card.Back: not null };
+        var turned = (alternative is DisturbCast or ConvertedCast || CastsBack(alternative)) && State.Object(id) is { Transformed: false, Card.Back: not null };
         if (turned)
             Emit(new Transformed(id));
         try
         {
-            CastFace(id, player, maxX, free, alternative, also);
+            CastFace(id, player, maxX, free, alternative >= BackAlternative ? alternative - BackAlternative : alternative, also);
         }
         finally
         {
@@ -208,9 +208,13 @@ public sealed partial class Game
         PayMana waivable = null;
         // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
         // (A copy of a card made in a hand is cast under the play that made it: "copy that card … that copy costs {2} less".)
-        if (!free && alternative == -1 && (obj.Zone is not Zone.Hand || IsCardCopy(obj) || CastingNowUnder?.Card == id) && (CastingNowUnder is { } now && now.Card == id ? now : PermissionFor(id, player)) is { } permission)
+        var anyManaPays = false;
+        if (!free && (alternative is -1 or >= 0 || alternative == BackFaceCast && !card.Keywords.Contains("Aftermath")) && (obj.Zone is not Zone.Hand || IsCardCopy(obj) || CastingNowUnder?.Card == id) && (CastingNowUnder is { } now && now.Card == id ? now : PermissionFor(id, player)) is { } permission)
         {
-            if (permission.Cost is { } instead)
+            // (An alternative cost taken instead is paid in place of the mana cost; what the permission adds, and mana of any type, stay.)
+            var ordinary = alternative < 0;
+            anyManaPays = permission.AnyMana && !ordinary;
+            if (permission.Cost is { } instead && ordinary)
             {
                 mana = instead;
                 options.Add("Alternative");
@@ -227,7 +231,7 @@ public sealed partial class Game
                 alsoPaid = null;
             }
             // "Pay life equal to its mana value rather than pay its mana cost."
-            if (permission.ForLife)
+            if (permission.ForLife && ordinary)
             {
                 mana = ManaCost.Free;
                 options.Add("Alternative");
@@ -375,6 +379,8 @@ public sealed partial class Game
             foreach (var part in new[] { chosen.Cost, chosen.Additional }.Where(c => c is not null))
                 if (!PlanAdditional(part, player, id, 0, ref mana, actions, options))
                     return;
+            if (anyManaPays)
+                mana = AsGeneric(mana);
         }
 
         // Kicker: an optional additional mana cost, decided as the spell is cast ("kicker {x}": with the x chosen).
@@ -646,15 +652,15 @@ public sealed partial class Game
                 return;
             actions.Add(sacrifice.Action);
         }
+        // "Tap two untapped creatures and/or lands you control": chosen before the mana is paid, so none of it comes from them.
+        if (!ChooseTapped(actions, obj, player, x, () => ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay))))
+            return;
         // "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Terror of the Peaks).
         var standingLife = StandingAdditionalLife(obj, player, bySelector);
         if (standingLife > 0)
         {
             if (CantPayLifeAsCost(player) || State.Player(player).Life < standingLife)
                 return;
-        // "Tap two untapped creatures and/or lands you control": chosen before the mana is paid, so none of it comes from them.
-        if (!ChooseTapped(actions, obj, player, x, () => ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), SpellPurpose(obj, thisWay))))
-            return;
             actions.Add(new PayCost(new PayLife(new Fixed(standingLife))));
         }
         _lastSpent = ManaPool.Empty;
@@ -933,15 +939,7 @@ public sealed partial class Game
             var abilities = Characteristics.AbilitiesOf(State, holder);
             for (var i = 0; i < abilities.Count; i++)
             {
-                AlternativeCost granted = abilities[i] switch
-                {
-                    AlternativeCost direct => direct,
-                    // "You may pay {x} rather than pay the mana cost for samurai spells you cast, where x is that spell's mana value" (Kentaro).
-                    StaticAbility { Effect: LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } alt } } } =>
-                        alt with { Cost = new PayMana([$"{{{obj.ManaValue}}}"]) },
-                    _ => null,
-                };
-                if (granted is null)
+                if (GrantsAlternative(abilities[i], obj) is not { } granted)
                     continue;
                 var index = 1000 + n++;
                 var once = i + 1 < abilities.Count && abilities[i + 1] is ActivationLimits { ForCasting: true } limits && limits.Timings.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn));
@@ -961,13 +959,47 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now for an alternative cost: its condition holds and its costs can be paid.</summary>
-    bool CanAffordAlternative(GameObject obj, PlayerId player, AlternativeCost alternative)
+    /// <summary>The cost a permanent's ability lets spells be cast for rather than their mana cost, for <paramref name="obj"/>; null for any other ability.</summary>
+    static AlternativeCost GrantsAlternative(Ability ability, GameObject obj) => ability switch
     {
+        AlternativeCost direct => direct,
+        // "You may pay {x} rather than pay the mana cost for samurai spells you cast, where x is that spell's mana value" (Kentaro).
+        StaticAbility { Effect: LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } alt } } } =>
+            alt with { Cost = new PayMana([$"{{{obj.ManaValue}}}"]) },
+        _ => null,
+    };
+
+    /// <summary>
+    /// What an alternative cost is, for the player it's offered to: "for {W}{U}{B}{R}{G} (Leyline of Mutation)", "for {0} (Charred Foyer
+    /// // Warped Space)"; null for a cost that isn't only mana, or none found. The numbers are those of <see cref="GrantedAlternativesWithHolders"/>.
+    /// </summary>
+    public static string AlternativeCostText(GameState state, CastSpell cast)
+    {
+        if (state.Object(cast.Card) is not { } obj || cast.Alternative < 0)
+            return null;
+        if (CastsBack(cast.Alternative) && !obj.Transformed && obj.Card.Back is not null)
+            obj = AsBackFace(obj);
+        var index = cast.Alternative % BackAlternative;
+        static string For(AlternativeCost cost) => cost is { Cost: PayMana { Symbols: var symbols }, Additional: null } ? $"for {string.Concat(symbols).ToUpperInvariant()}" : null;
+        if (index < 1000)
+            return For(Alternatives(obj.Card).FirstOrDefault(x => x.Index == index).Alternative);
+        var granted = state.Battlefield.SelectMany(holder => Characteristics.AbilitiesOf(state, holder).Select(x => (Holder: holder, Cost: GrantsAlternative(x, obj)))).Where(x => x.Cost is not null).ElementAtOrDefault(index - 1000);
+        return For(granted.Cost) is { } paying ? $"{paying} ({granted.Holder.Card.Name})" : null;
+    }
+
+    /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now for an alternative cost: its condition holds and its costs can be paid.</summary>
+    bool CanAffordAlternative(GameObject obj, PlayerId player, AlternativeCost alternative, PlayPermission permission = null)
+    {
+        // Cast by permission from elsewhere: with what that adds ("by paying 1 life in addition to their other costs"), and mana of any type.
+        var added = permission?.WaivedIfTargeting is null ? permission?.Extra : null;
+        if (added is not (null or MTGRulesIR.Model.PayMana) && !AdditionalPayable(added, player, obj.Id, 0))
+            return false;
         if (alternative.If is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
             return false;
-        var mana = new[] { alternative.Cost, alternative.Additional }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative))
+        var mana = new[] { alternative.Cost, alternative.Additional, added }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
+        if (permission?.AnyMana == true)
+            mana = AsGeneric(mana);
+        return HoldingTapped(obj, player, () => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj, player)), null), HasConvoke(obj, obj.Card, player), SpellPurpose(obj, alternative)))
             && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }

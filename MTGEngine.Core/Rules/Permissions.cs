@@ -18,6 +18,9 @@ public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChan
     /// <summary>"For each nonland card type, you may cast a spell of that type from among the exiled cards" (Aminatou's Augury): one for each type (Game.TypesLeft).</summary>
     public bool PerCardType { get; init; }
 
+    /// <summary>"You may cast that card", never play it as a land (a modal double-faced card's land face).</summary>
+    public bool CastOnly { get; init; }
+
     /// <summary>"A permanent spell of each permanent type from your graveyard": the permanent that allows one for each type.</summary>
     public ObjectId? PerPermanentTypeOf { get; init; }
 
@@ -209,7 +212,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: SuspendCostInstead(play.ByPaying, obj) ?? ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true }));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null, FromTurn: fromTurn) { ThroughCombatAfter = throughCombat, PerCardType = play.OnePerCardType == true, CastOnly = play.CastOnly ?? play.Card is Self }));
     }
 
     /// <summary>
@@ -243,9 +246,41 @@ public sealed partial class Game
 
     /// <summary>The rider of the permission <paramref name="cast"/> is made under, if any: one for that card, free when the cast is.</summary>
     SpellRider RiderOf(CastSpell cast, PlayerId player) =>
-        cast.Alternative != -1 || State.Object(cast.Card) is not { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) }
-            ? null
-            : Permitted(player).Concat(StaticPermitted(player)).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission.Rider).FirstOrDefault(x => x is not null);
+        ByPermission(cast) ? PermissionsOf(cast, player).Select(x => x.Rider).FirstOrDefault(x => x is not null) : null;
+
+    /// <summary>
+    /// Whether <paramref name="cast"/> is made by a permission to play the card from where it is, for its mana cost or an
+    /// alternative one, as either face; not by a keyword of the card's own that works there (flashback, escape, aftermath).
+    /// </summary>
+    bool ByPermission(CastSpell cast) =>
+        State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } obj
+        && (cast.Alternative is -1 or >= 0 || cast.Alternative == BackFaceCast && obj.Card.Back?.Keywords.Contains("Aftermath") != true);
+
+    /// <summary>The permissions <paramref name="cast"/> could be made under: for that card as the face it's cast as, free when the cast is.</summary>
+    IEnumerable<PlayPermission> PermissionsOf(CastSpell cast, PlayerId player) =>
+        (CastsBack(cast.Alternative) ? PermittedBacks(player) : Permitted(player).Concat(StaticPermitted(player))).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission);
+
+    /// <summary>The permission a cast is made under, as the face it's cast as; null for none.</summary>
+    PlayPermission PermissionOf(CastSpell cast, PlayerId player) => CastsBack(cast.Alternative) ? PermissionsOf(cast, player).FirstOrDefault() : PermissionFor(cast.Card, player);
+
+    /// <summary>Set while the static permissions are asked about the back faces of cards: "creature spells from your graveyard" judged by the face that would be cast.</summary>
+    bool _permittingBacks;
+
+    static bool HasBackToPlay(GameObject obj) => obj is { Transformed: false, Card: { BackCastableFromHand: true, Back: not null } };
+
+    /// <summary>The cards <paramref name="player"/> may play from elsewhere than their hand as their back face (a split card's second half, a Room's second door).</summary>
+    List<(PlayPermission Permission, GameObject Card)> PermittedBacks(PlayerId player)
+    {
+        _permittingBacks = true;
+        try
+        {
+            return Permitted(player).Concat(StaticPermitted(player)).Where(x => HasBackToPlay(x.Card)).ToList();
+        }
+        finally
+        {
+            _permittingBacks = false;
+        }
+    }
 
     /// <summary>The rider an emblem holds beside its permission ("if a spell cast this way would be put into your graveyard, exile it instead"), if any.</summary>
     SpellRider HeldRider(GameObject source) =>
@@ -458,20 +493,22 @@ public sealed partial class Game
         return null;
     }
 
-    /// <summary>The permanent to mark as used when <paramref name="cast"/> is taken: the one whose once-each-turn permission the cast is under, if any.</summary>
-    ObjectId? OncePermissionOf(CastSpell cast, PlayerId player)
+    /// <summary>The permanents to mark as used when <paramref name="cast"/> is taken: those whose once-each-turn permission or cost the cast is under.</summary>
+    IEnumerable<ObjectId> OncePermissionsOf(CastSpell cast, PlayerId player)
     {
-        if (State.Object(cast.Card) is not { } obj)
-            return null;
+        if (FaceOf(cast) is not { } obj)
+            yield break;
         // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast …": the permanent whose alternative it is.
-        if (cast.Alternative >= 1000)
-            return GrantedAlternativesWithHolders(obj, player).FirstOrDefault(x => x.Index == cast.Alternative) is { Once: true, Holder: { } holder } ? holder.Id : null;
-        if (cast.Alternative != -1)
-            return null;
+        if (cast.Alternative % BackAlternative >= 1000
+            && GrantedAlternativesWithHolders(obj, player).FirstOrDefault(x => x.Index == cast.Alternative % BackAlternative) is { Once: true, Holder: { } holder })
+            yield return holder.Id;
         if (obj.Zone == Zone.Hand)
-            return cast.Free && !FreeCastGranted(obj, player) && FreeFromHand(obj, player) is { } source && Characteristics.StaticEffects(State).Any(x => x.Source.Id == source.Id && x.Effect is MayPlayFrom offer && FreeOffer(offer) && OnceEachTurn(source, offer))
-                ? source.Id : null;
-        return Permitted(player).Concat(StaticPermitted(player)).FirstOrDefault(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Permission?.Once;
+        {
+            if (cast.Alternative is -1 or BackFaceCast && cast.Free && !FreeCastGranted(obj, player) && FreeFromHand(obj, player) is { } source && Characteristics.StaticEffects(State).Any(x => x.Source.Id == source.Id && x.Effect is MayPlayFrom offer && FreeOffer(offer) && OnceEachTurn(source, offer)))
+                yield return source.Id;
+        }
+        else if (ByPermission(cast) && PermissionsOf(cast, player).FirstOrDefault()?.Once is { } once)
+            yield return once;
     }
 
     /// <summary>"You may cast this card from your graveyard using its warp ability": the keyword whose cost the card may be cast for from there; null for any other permission.</summary>
@@ -586,6 +623,13 @@ public sealed partial class Game
     /// <summary>Whether a play permission's verb and selector allow <paramref name="player"/> playing <paramref name="card"/>: "play" lands or spells, "cast" spells only.</summary>
     public bool PlayableBy(Playable play, GameObject card, PlayerId player, ObjectId source)
     {
+        // As its back face, where that is asked: a room's second door, an adventure; not of a card that speaks of itself.
+        if (_permittingBacks)
+        {
+            if (play.What is Self || !HasBackToPlay(card))
+                return false;
+            card = AsBackFace(card);
+        }
         if (play.Verb == "Cast" && card.Card.IsLand)
             return false;
         if (play.What is Self)
