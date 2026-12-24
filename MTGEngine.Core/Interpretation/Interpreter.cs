@@ -4148,6 +4148,13 @@ public static class Interpreter
             case RollDice roll:
             {
                 var count = Quantities.Evaluate(roll.Count, ctx) ?? 1;
+                // "Roll a d20 for each player being attacked" with none attacked (Iron Mastiff): no die, and no result.
+                if (count == 0)
+                {
+                    game.LastDieRoll = 0;
+                    game.LastDice = [];
+                    return ctx with { LastAmount = 0 };
+                }
                 // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();

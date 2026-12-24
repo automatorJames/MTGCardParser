@@ -22,8 +22,8 @@ public sealed partial class Lowerer
             : new DistinctCount("Color", LowerAs<Selector>(g.Object, ctx)));
         Rule<G.AmassedArmyCharacteristic>((g, ctx) =>
             new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter([new Term("Army", "CreatureType")])), g.Characteristic.ToString()));
-        // Two players: where creatures are attacking, one is attacked.
-        Rule<G.PlayersBeingAttacked>((g, ctx) => new Fixed(1));
+        // Two players: one is attacked, or none where only planeswalkers and battles are.
+        Rule<G.PlayersBeingAttacked>((g, ctx) => new Special("PlayersBeingAttacked"));
         Rule<G.TimesThisAbilityResolved>((g, ctx) => new Special("TimesResolvedThisTurn"));
         Rule<G.AllAffectedThisWay>((g, ctx) => LowerAs<Selector>(g.Affected, ctx));
         // "The amount of {e} paid this way" is what the payment before it paid.

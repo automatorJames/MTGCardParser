@@ -7,9 +7,9 @@ public class CommanderLiaraPortyrLine : Glyph, ICardSpecific
 {
     public override Nib[] Nibs => ["whenever you attack, spells you cast from exile this turn cost {x} less to cast, where x is the number of players being attacked. exile the top x cards of your library. until end of turn, you may cast spells from among those exiled cards"];
 
-    // One opponent: x is 1.
+    // One opponent: x is 1, or 0 with only a planeswalker attacked, when nothing comes of it.
     public Ir.IrNode Means => new Ir.TriggeredAbility(
-        new Ir.PlayerEvent(You, "Attacks"),
+        new Ir.PlayerEvent(You, "AttacksOneOfYourOpponents"),
         Steps(
             new Ir.Lasting(
                 new Ir.CostModification(
