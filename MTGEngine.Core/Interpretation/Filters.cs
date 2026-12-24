@@ -155,11 +155,11 @@ public static class Filters
                 var among = qualifier.Quality switch
                 {
                     "AmongThem" => ctx?.Last?.Any(x => x.IsObject && x.Object == obj.Id) == true,
-                    "AmongExiledWithThis" => obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => x.Source == source && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount),
+                    "AmongExiledWithThis" => obj.Zone == Zone.Exile && ExileLinks.Of(state, source, ctx).Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount),
                     // "Spend this mana only to cast the last card exiled with this artifact": the card it last exiled, where it went since (a spell now).
-                    "LastExiledWithThis" => state.ExileLinkList.LastOrDefault(x => x.Source == source)?.Card == obj.Id,
+                    "LastExiledWithThis" => ExileLinks.Of(state, source, ctx).LastOrDefault()?.Card == obj.Id,
                     // "That player returns the cards they exiled this way": those of them the acting player exiled.
-                    "AmongExiledWithThisByThem" => obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => x.Source == source && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount && x.By == ctx?.Acting),
+                    "AmongExiledWithThisByThem" => obj.Zone == Zone.Exile && ExileLinks.Of(state, source, ctx).Any(x => x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount && x.By == ctx?.Acting),
                     _ => false,
                 };
                 if (among == qualifier.Negated)
@@ -924,7 +924,7 @@ public static class Filters
                 var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
                 // (A spell cast from among them, or a card asked as one: the card it was in exile.)
                 var cast = obj.Zone == Zone.Stack && obj.WasCastWith("FromExile");
-                return (obj.Zone == Zone.Exile || cast) && state.ExileLinkList.Any(x => holders.Contains(x.Source) && x.Card == obj.Id
+                return (obj.Zone == Zone.Exile || cast) && holders.SelectMany(x => ExileLinks.Of(state, x, ctx)).Any(x => x.Card == obj.Id
                     && (x.CardZoneChanges == obj.ZoneChangeCount || cast && x.CardZoneChanges == obj.ZoneChangeCount - 1));
             }
             // "All creatures banded with it": the other members of a band it attacks in (GameState.BandList).
@@ -1103,7 +1103,7 @@ public static class Filters
                     Self => source is { } own && state.Object(own) is { } self ? [self] : [],
                     _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(state.Object).Where(x => x is not null).ToList(),
                     _ when source is { } exiler && Game.ExiledWithThis(shares.With) =>
-                        state.ExileLinkList.Where(x => x.Source == exiler).Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile }).ToList(),
+                        ExileLinks.Of(state, exiler).Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile }).ToList(),
                     _ when shares.With is ObjectSelector =>
                         Resolver.Objects(shares.With, EffectContext.Snapshot(state, you, source)).Select(state.Object).Where(x => x is not null).ToList(),
                     _ => [],

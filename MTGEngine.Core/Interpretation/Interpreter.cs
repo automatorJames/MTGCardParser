@@ -4854,7 +4854,7 @@ public static class Interpreter
 
             case ReturnExiledWithNotedCounters when ctx.Source is { } coffin:
             {
-                var exiled = state.ExileLinkList.Where(x => x.Source == coffin).Select(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges ? card : null)
+                var exiled = ExileLinks.Of(state, coffin, ctx).Select(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges ? card : null)
                     .Where(x => x is not null).DistinctBy(x => x.Id).ToList();
                 // What it noted, as it last was on the battlefield where it has left ("when this artifact leaves the battlefield").
                 var holder = state.Object(coffin) is { Zone: Zone.Battlefield } here ? here : state.LastKnownOf(coffin) ?? state.Object(coffin);

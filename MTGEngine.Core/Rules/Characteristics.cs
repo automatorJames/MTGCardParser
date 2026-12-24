@@ -897,7 +897,7 @@ public sealed record Characteristics(
             if (having.Latest)
             {
                 // "The last creature card exiled with it": the links are kept in the order the cards were exiled.
-                var latest = state.ExileLinkList.LastOrDefault(x => x.Source == source.Id && from.Contains(x.Card) && state.Object(x.Card)?.ZoneChangeCount == x.CardZoneChanges);
+                var latest = ExileLinks.Of(state, source.Id).LastOrDefault(x => from.Contains(x.Card) && state.Object(x.Card)?.ZoneChangeCount == x.CardZoneChanges);
                 chosen = latest is null ? from[^1] : latest.Card;
             }
             return state.Object(chosen) is { } model ? Of(state, model) : null;

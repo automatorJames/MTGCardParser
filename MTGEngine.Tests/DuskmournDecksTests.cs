@@ -1337,7 +1337,7 @@ public sealed class DuskmournDecksTests
         Assert.Equal(("5/4", true, 1), (PT(game, it), Has(game, it, "Hexproof"), game.State.Player(P1).Graveyard.Count));
     }
 
-    [Fact(Skip = "fault: a returned permanent still counts what it exiled before")]
+    [Fact]
     public void Veteran_Survivor_forgets_what_it_exiled_in_another_life()
     {
         var game = Start(new Do("Dead Bear|Dead Rock|Swamp|Dead Trick"));
@@ -3501,5 +3501,27 @@ public sealed class DuskmournDecksTests
         Assert.Equal(1, Hand(game) - hand);
         game.DealDamage(one, TargetRef.Of(it), 1, false); game.DealDamage(one, TargetRef.Of(it), 1, false); Settle(game);
         Assert.Equal(3, Hand(game) - hand);
+    }
+
+    // What a permanent exiled in an earlier life isn't exiled with it now; what the spell it was exiled for its cost is, also as it leaves.
+    [Fact]
+    public void Fear_of_Abduction_returns_what_this_one_exiled()
+    {
+        var game = Start(new Do(picks: "Fodder"));
+        var fodder = Put(game, Creature("Fodder"), P0);
+        var foe = Put(game, Creature("Foe"), P1);
+        var it = Cast(game, "Fear of Abduction");
+        Assert.Equal("Battlefield,Exile,Exile", Zones(game, it, fodder, foe));
+        // Gone and back in answer to its own trigger: the trigger is about what the one that left had exiled.
+        game.MoveToZone(it, Zone.Graveyard);
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+        var other = Put(game, Creature("Other"), P1);
+        game.MoveToZone(it, Zone.Battlefield, P0);
+        Settle(game);
+        Assert.Equal("Battlefield,Hand,Hand,Exile", Zones(game, it, fodder, foe, other));
+        game.MoveToZone(fodder, Zone.Exile);
+        Dies(game, it);
+        Assert.Equal("Graveyard,Exile,Hand,Hand", Zones(game, it, fodder, foe, other));
     }
 }

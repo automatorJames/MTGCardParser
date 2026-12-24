@@ -733,7 +733,7 @@ public static class Resolver
         {
             var state = ctx.State;
             return fromAmong.Quality is "AmongExiledWithThis" or "AmongExiledWithThisByThem"
-                ? state.ExileLinkList.Where(x => x.Source == ctx.Source && state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges
+                ? ExileLinks.Of(state, ctx.Source, ctx).Where(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges
                     && (fromAmong.Quality == "AmongExiledWithThis" || x.By == ctx.Acting)).Select(x => x.Card).ToImmutableList()
                 : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         }

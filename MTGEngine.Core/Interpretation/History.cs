@@ -215,7 +215,7 @@ public static class History
                         && (ctx.Affected ?? ctx.Last ?? []) is { Count: > 0 } pactList
                         && pactList[^1] is { IsObject: true } pactLast
                         && state.Object(pactLast.Object.Value) is { } pactObj
-                        && state.ExileLinkList.Any(l => l.Source == pactSource && l.Card != pactObj.Id && state.Object(l.Card) is { } earlier && Filters.SameName(pactObj, earlier)),
+                        && ExileLinks.Of(state, pactSource, ctx).Any(l => l.Card != pactObj.Id && state.Object(l.Card) is { } earlier && Filters.SameName(pactObj, earlier)),
                     _ => null,
                 };
             }

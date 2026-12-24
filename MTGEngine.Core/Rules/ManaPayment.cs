@@ -205,7 +205,7 @@ public static class ManaPayment
             { Choice: AnyColorAmong, Producer: ObjectSelector among } => ColorsAmong(state, source, among),
             { Choice: CouldProduce or ColorCouldProduce, Producer: ObjectSelector producers } => CouldProduceColors(state, source, producers),
             { Choice: ItsColors } => Characteristics.Of(state, source).Colors.OrderBy(x => x),
-            { Choice: ExiledCardsColors } => state.ExileLinkList.Where(x => x.Source == source.Id && x.SourceZoneChanges == source.ZoneChangeCount)
+            { Choice: ExiledCardsColors } => ExileLinks.Of(state, source.Id)
                 .Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile })
                 .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x),
             _ => [],

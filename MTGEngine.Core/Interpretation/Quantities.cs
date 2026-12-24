@@ -773,8 +773,8 @@ public static class Quantities
             {
                 if (ctx.Source is not { } exiler || ctx.TriggerSubject is not { IsObject: true } spellRef || ctx.State.Object(spellRef.Object.Value) is not { } castSpell)
                     return 0;
-                var exiledTypes = ctx.State.ExileLinkList
-                    .Where(l => l.Source == exiler && ctx.State.Object(l.Card) is { Zone: Zone.Exile })
+                var exiledTypes = ExileLinks.Of(ctx.State, exiler, ctx)
+                    .Where(l => ctx.State.Object(l.Card) is { Zone: Zone.Exile })
                     .SelectMany(l => ctx.State.Object(l.Card)!.Card.Types)
                     .ToHashSet();
                 return castSpell.Card.Types.Count(exiledTypes.Contains);
