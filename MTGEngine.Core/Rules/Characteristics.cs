@@ -505,6 +505,7 @@ public sealed record Characteristics(
 
         // Every +X/+Y counter counts, not only +1/+1 and -1/-1: Wall of Roots' -0/-1, a +1/+0 or a +0/+2.
         List<(int Stamp, string Keyword)> counted = [];
+        if (!obj.CounterMap.IsEmpty)
         foreach (var (kind, count) in obj.CounterMap)
             if (StatCounter(kind) is var (dp, dt))
             {

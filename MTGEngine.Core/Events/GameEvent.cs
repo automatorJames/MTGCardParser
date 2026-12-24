@@ -425,10 +425,10 @@ public static class Reducer
                 };
 
             case PriorityGiven given:
-                return state with { Priority = given.Player };
+                return state.AnsweringAs(state with { Priority = given.Player });
 
             case Passed:
-                return state with { ConsecutivePasses = state.ConsecutivePasses + 1 };
+                return state.AnsweringAs(state with { ConsecutivePasses = state.ConsecutivePasses + 1 });
 
             case ObjectCreated created:
             {

@@ -328,10 +328,8 @@ public sealed record PlayerState(
 /// Answers about a state, kept for as long as the state is: states are immutable, so an answer holds. Several threads may ask at once
 /// (rollouts from the same position); two may then work the same thing out, and either's answer stands.
 /// </summary>
-internal sealed class StateAnswers(GameState of)
+internal sealed class StateAnswers
 {
-    public readonly GameState Of = of;
-
     /// <summary>Objects' characteristics (<see cref="Characteristics.Of"/>), by the very object: a record's hash goes through all it holds, its card too.</summary>
     public readonly System.Collections.Concurrent.ConcurrentDictionary<(GameObject Object, bool WithStatics), Characteristics> Traits = new(1, 31, SameObject.Instance);
 
@@ -540,7 +538,8 @@ public sealed record GameState(
         }
     }
 
-    Aside<StateAnswers> _answers;
+    sealed record Answered(GameState Of, StateAnswers Answers);
+    Aside<Answered> _answers;
 
     /// <summary>What has been worked out about this very state (<see cref="StateAnswers"/>).</summary>
     internal StateAnswers Answers
@@ -550,9 +549,19 @@ public sealed record GameState(
             // (A state made from this one takes the reference along, and makes its own at its first question.)
             var known = System.Threading.Volatile.Read(ref _answers.Value);
             if (known is null || !ReferenceEquals(known.Of, this))
-                System.Threading.Volatile.Write(ref _answers.Value, known = new(this));
-            return known;
+                System.Threading.Volatile.Write(ref _answers.Value, known = new(this, new()));
+            return known.Answers;
         }
+    }
+
+    /// <summary>
+    /// <paramref name="next"/>, made from this state, with the same answers: only for one that differs in who has priority and how many
+    /// have passed, which nothing kept there depends on.
+    /// </summary>
+    internal GameState AnsweringAs(GameState next)
+    {
+        next._answers.Value = new(next, Answers);
+        return next;
     }
 
     public IEnumerable<GameObject> InZone(Zone zone) => Objects.Values.Where(x => x.Zone == zone).OrderBy(x => x.Id.Value);
