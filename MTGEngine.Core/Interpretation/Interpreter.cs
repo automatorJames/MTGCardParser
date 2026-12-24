@@ -6066,8 +6066,12 @@ public static class Interpreter
         if (ctx.Source is not { } maker)
             return;
         foreach (var token in tokens)
-            game.Emit(new ChoiceRecorded(token, "CreatedWith", maker.Value.ToString()));
+            game.Emit(new ChoiceRecorded(token, "CreatedWith", MakerNote(game.State, maker, ctx.BlinkedSource == maker)));
     }
+
+    /// <summary>What a token notes of the permanent that made it: which it is, and which time on the battlefield (come back, it is a new object, rule 400.7).</summary>
+    public static string MakerNote(GameState state, ObjectId maker, bool blinked) =>
+        $"{maker.Value}@{(state.Object(maker) is { } obj ? obj.ZoneChangeCount - (blinked ? 2 : obj.Zone == Zone.Battlefield ? 0 : 1) : 0)}";
 
     /// <summary>
     /// "You may cast it", its costs to be paid, with no time named: cast then and there or not at all (Vaan, Toshiro Umezawa). Not

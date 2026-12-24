@@ -894,7 +894,7 @@ public static class Filters
                             .Select(state.Object).Any(aura => aura is { Card.IsAura: true } && enchanter.CouldEnchant(aura, obj, you)));
             // "Tokens created with this enchantment": what an effect of the source made (noted on the token as it's created).
             case Related { Relation: Relation.CreatedWith }:
-                return source is { } maker && obj.Chosen("CreatedWith") == maker.Value.ToString();
+                return source is { } maker && obj.Chosen("CreatedWith") is { } made && (made == maker.Value.ToString() || made == Interpreter.MakerNote(state, maker, ctx?.BlinkedSource == maker));
             // "Two target permanents that share a card type": judged as the targets are chosen (Game.ChooseTargetsFor).
             case ShareAspect:
                 return true;

@@ -423,7 +423,7 @@ public static class Resolver
             }
             // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
             case Creator:
-                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
+                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy.Split('@')[0], out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // Fixed as the effect that set it up resolved (Interpreter.Pinned).
