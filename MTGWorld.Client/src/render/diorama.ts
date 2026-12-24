@@ -4,9 +4,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType } from '../world/area.ts'
+import { type Area, floorAt, groundAt, Ground, Hurdle, inside, type PropType, type Site, wetAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
-import { type Actor, type Happening, type Sim, SLASH, slashFrame, STEP, sweptTo, TRIP } from '../world/sim.ts'
+import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP } from '../world/sim.ts'
 import { paintCharacter, SPRITE_H, SPRITE_W, type View } from '../art/characters.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
@@ -20,6 +20,8 @@ import { Air, BLOOM_FROM_LIGHTS, clear, color, pickGround, projectPoint, shining
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
 const PX = 16
+/** How far out the camera starts, and how near and far it goes. */
+const START = 1.4, NEAREST = 0.55, FURTHEST = 2.3
 const LOOKS = [
   { name: 'diorama', pitch: 40, blur: 1, far: 19 },
   { name: 'low camera', pitch: 27, blur: 1.2, far: 17 },
@@ -83,7 +85,7 @@ const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush']
 export class Diorama {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 90)
+  private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 130)
   private readonly composer: EffectComposer
   private readonly lens = new ShaderPass(Lens)
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0)
@@ -104,14 +106,26 @@ export class Diorama {
   private readonly mood = new MoodBlend()
   private readonly skins: Record<Skin, THREE.Material>
   private readonly models = new Map<string, { skin: Skin; geometry: THREE.BufferGeometry }[]>()
-  private readonly sprites = new Map<string, { body: THREE.Material; ghost: THREE.Material }>()
+  private readonly sprites = new Map<string, { body: THREE.Material; ghost: THREE.Material | null; ring: THREE.Material | null }>()
   private readonly plants = new Map<string, THREE.Material>()
   private readonly card: THREE.BufferGeometry
   private readonly fog = new THREE.Fog(0xffffff, 20, 60)
   private water: Water | null = null
   private area!: Area
   private look = 0
-  private near = 1
+  private near = START
+  /** What is picked out, the ring round it if it is a sprite, and the wash of light over it if it is a building. */
+  private marked: Interest | null = null
+  private readonly ring: THREE.Mesh
+  /** The foam about the player's waist, and what keeps their silhouette from showing under water. */
+  private readonly foam: THREE.Mesh
+  private readonly waterline = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100)
+  private readonly wash = new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+  private readonly washed = new THREE.Group()
+  private readonly rings = new Map<string, THREE.Material>()
+  /** The buildings, by what one does there. */
+  private readonly built: THREE.Mesh[] = []
+  private readonly ray = new THREE.Raycaster()
   private pitch = LOOKS[0].pitch
   private focus = true
   private w = 1
@@ -121,6 +135,7 @@ export class Diorama {
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
+    this.renderer.localClippingEnabled = true
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     host.appendChild(this.renderer.domElement)
@@ -139,6 +154,11 @@ export class Diorama {
     this.slash.scale.setScalar(SLASH.reach / (23 / 50))
     this.slash.visible = false
     this.scene.add(this.slash)
+    this.ring = new THREE.Mesh(this.card, this.blob)
+    this.ring.visible = false
+    this.foam = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: foamTexture(), transparent: true, depthWrite: false }))
+    this.foam.visible = false
+    this.scene.add(this.ring, this.washed, this.foam)
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.bloom.materialHighPassFilter.fragmentShader = BLOOM_FROM_LIGHTS
@@ -155,10 +175,12 @@ export class Diorama {
     for (const g of this.cliffs.splice(0)) g.dispose()
     this.people.clear()
     this.folk.clear()
+    this.built.length = 0
+    this.marked = null
     this.terrain()
     this.water = null
     if (area.kind === 'world') {
-      this.water = new Water(area, 0.6 * STEP, PX)
+      this.water = new Water(area, SURFACE, PX)
       this.ground.add(this.water.mesh)
     } else {
       const apron = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: color(MOODS[area.region[0]].ground[0]) }))
@@ -166,7 +188,7 @@ export class Diorama {
       apron.position.set(area.w / 2, STEP - 0.05, area.h / 2)
       this.ground.add(apron)
     }
-    const place = (key: string, make: () => Model, x: number, y: number) => {
+    const place = (key: string, make: () => Model, x: number, y: number, site: Site) => {
       let parts = this.models.get(key)
       if (!parts) this.models.set(key, (parts = make().build()))
       for (const p of parts) {
@@ -174,16 +196,18 @@ export class Diorama {
         m.position.set(x, STEP, y)
         m.castShadow = m.receiveShadow = p.skin !== 'glow'
         m.userData.shared = true
+        m.userData.site = site
         this.ground.add(m)
+        this.built.push(m)
       }
     }
     for (const s of area.sites) {
-      if (s.kind === 'town') place(`town/${s.region}/${s.v > 0.5}`, () => townModel(s.region, s.v), s.x, s.y)
-      if (s.kind === 'keep') place(`keep/${s.region}`, () => keepModel(s.region), s.x, s.y)
-      if (s.kind === 'dungeon') place(`dungeon/${s.region}`, () => dungeonModel(s.region), s.x, s.y)
-      if (s.kind === 'shrine') place(`shrine/${s.region}`, () => shrineModel(s.region), s.x, s.y)
+      if (s.kind === 'town') place(`town/${s.region}/${s.v > 0.5}`, () => townModel(s.region, s.v), s.x, s.y, s)
+      if (s.kind === 'keep') place(`keep/${s.region}`, () => keepModel(s.region), s.x, s.y, s)
+      if (s.kind === 'dungeon') place(`dungeon/${s.region}`, () => dungeonModel(s.region), s.x, s.y, s)
+      if (s.kind === 'shrine') place(`shrine/${s.region}`, () => shrineModel(s.region), s.x, s.y, s)
     }
-    for (const h of area.houses) place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y)
+    area.houses.forEach((h, i) => place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y, area.sites[i]))
     this.plant()
   }
 
@@ -322,7 +346,7 @@ export class Diorama {
     }
   }
 
-  private person(a: Actor, f: Stand) {
+  private person(a: Actor, f: Stand, reach: boolean) {
     const sx = Math.cos(a.facing), sy = Math.sin(a.facing), eight = a.look === 'hero'
     let view: View = Math.abs(sx) > Math.abs(sy) * 0.9 ? 'side' : sy > 0 ? 'front' : 'back'
     let left = view === 'side' && sx < 0
@@ -332,17 +356,18 @@ export class Diorama {
       if (off > 0.62) f.dir = ((Math.round(at) % 8) + 8) % 8
       ;({ view, left } = TURN[f.dir])
     }
-    const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
+    const step = a.z > 0.05 && a.mood !== 'fallen' ? 1 : a.mood === 'fume' && a.antic === 'stamp' && a.stun <= 0 ? (Math.floor(this.clock * 7) % 2) * 2 + 1 : Math.hypot(a.vx, a.vy) > 0.25 ? Math.floor(a.stride * 3.1) % 4 : 0
     // The best loot shines through whoever carries it.
     const shine = Math.max(0, (a.traits?.loot ?? 0) - 2) * 0.3
-    const key = `${a.look}/${a.region}/${view}/${left}/${step}/${shine}`
+    const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}`
     let m = this.sprites.get(key)
     if (!m) {
-      const p = paintCharacter(a.look, a.region, view, step, eight && left), map = texture((left ? p.mirror() : p).canvas())
+      const drawn = paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant), p = left ? drawn.mirror() : drawn, map = texture(p.canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide })
       m = {
         body: shining(body, shine, true),
-        ghost: new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0x9fb4ff, depthFunc: THREE.GreaterDepth, depthWrite: false }),
+        ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] }) : null,
+        ring: a.look === 'villager' || a.traits?.behavior === 'guard' ? ringed(p) : null,
       }
       this.sprites.set(key, m)
     }
@@ -373,7 +398,7 @@ export class Diorama {
     return f
   }
 
-  private pose(o: Actor, hero: boolean) {
+  private pose(o: Actor, hero: boolean, reach: boolean) {
     const f = this.stand(o, hero), ground = groundAt(this.area, o.x, o.y) * STEP
     if (o.mood === 'hidden') {
       const type = COVER[o.region], s = plant(type, o.region, 0), stir = this.clock - (this.stirs.get(o.id) ?? -9)
@@ -384,7 +409,7 @@ export class Diorama {
       f.blob.visible = false
       return
     }
-    const mat = this.person(o, f)
+    const mat = this.person(o, f, reach)
     f.body.material = mat.body
     // It stretches as it bursts out or leaves the ground, and flattens as it lands or takes a blow.
     const pop = this.clock - (this.pops.get(o.id) ?? -9), wobble = pop < 0.3 ? Math.sin((pop / 0.3) * Math.PI) * 0.22 : 0
@@ -392,6 +417,13 @@ export class Diorama {
     f.body.scale.set((SPRITE_W / PX) * o.size * (2 - tall), (SPRITE_H / PX) * 1.15 * o.size * tall, 1)
     f.body.position.set(o.x, ground + o.z - 0.04 * o.size, o.y)
     f.body.rotation.z = o.stun > 0 ? Math.sin(this.clock * 14) * 0.13 : 0
+    if (o.mood === 'fume' && o.stun <= 0) {
+      const beat = Math.sin(this.clock * 22), left = Math.cos(o.facing) < 0 ? 1 : -1
+      if (o.antic === 'stamp') { f.body.rotation.z = beat * 0.1; f.body.position.y += Math.abs(beat) * 0.07 }
+      if (o.antic === 'huff') { const heave = Math.sin(this.clock * 10) * 0.08; f.body.scale.y *= 1 + heave; f.body.scale.x *= 1 - heave }
+      // It leans at the player, shaking with rage.
+      if (o.antic === 'glare') { f.body.rotation.z = left * 0.14; f.body.position.x += Math.sin(this.clock * 80) * 0.03 }
+    }
     if (o.traits?.behavior === 'flee') {
       const run = Math.min(1, Math.hypot(o.vx, o.vy) / 3)
       if (o.mood === 'flee') { f.body.position.y += Math.abs(Math.sin(o.stride * 4)) * 0.16 * run; f.body.rotation.z += Math.sin(o.stride * 4) * 0.1 * run }
@@ -403,9 +435,11 @@ export class Diorama {
         f.body.position.y += 0.12 * down
       }
     }
-    if (f.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.visible = o.mood !== 'fallen' }
-    f.blob.visible = o.z > 0.03
-    f.blob.position.set(o.x, ground + 0.03, o.y)
+    if (o === this.marked && mat.ring) this.encircle(mat.ring, f.body, SPRITE_W, SPRITE_H)
+    if (f.ghost && mat.ghost) { f.ghost.material = mat.ghost; f.ghost.position.copy(f.body.position); f.ghost.scale.copy(f.body.scale); f.ghost.visible = o.mood !== 'fallen' }
+    f.blob.visible = o.z > (hero && wetAt(this.area, o.x, o.y) ? SURFACE : 0.03)
+    const wet = hero && wetAt(this.area, o.x, o.y)
+    f.blob.position.set(o.x, ground + 0.03 + (wet ? SURFACE : 0), o.y)
     f.blob.scale.setScalar((0.95 - Math.min(0.35, o.z * 0.35)) * o.size)
   }
 
@@ -422,11 +456,57 @@ export class Diorama {
     }
   }
 
-  /** How far out the camera is zoomed; 1 is as it starts. */
+  /** How far out the camera is zoomed. */
   get distance(): number { return this.near }
 
   /** How steeply the camera looks down, as rise over run. */
   get slope(): number { return Math.tan((this.pitch * Math.PI) / 180) }
+
+  /** Puts a ring round a sprite of so many pixels, wherever its card stands. */
+  private encircle(m: THREE.Material, card: { position: THREE.Vector3; scale: THREE.Vector3; rotation: THREE.Euler }, w: number, h: number) {
+    this.ring.visible = true
+    this.ring.material = m
+    this.ring.scale.set((card.scale.x * (w + 2)) / w, (card.scale.y * (h + 2)) / h, 1)
+    this.ring.position.copy(card.position)
+    this.ring.position.y -= card.scale.y / h
+    this.ring.rotation.copy(card.rotation)
+  }
+
+  /** Picks something out from everything round it, or nothing. */
+  mark(it: Interest | null) {
+    if (it === this.marked) return
+    this.marked = it
+    this.washed.clear()
+    if (!it || isActor(it)) return
+    for (const m of this.built) {
+      if (m.userData.site !== it) continue
+      const over = new THREE.Mesh(m.geometry, this.wash)
+      over.position.copy(m.position)
+      this.washed.add(over)
+    }
+  }
+
+  /** Rings a marked thing that stands among the plants. */
+  private markThing() {
+    const it = this.marked
+    this.wash.opacity = 0.17 + Math.sin(this.clock * 5) * 0.05
+    if (!it || isActor(it) || it.kind !== 'thing') return
+    const p = this.area.props.find(o => o.x === it.x && o.y === it.y)
+    if (!p) return
+    const variant = variantOf(p.v), key = `${p.type}/${p.region}/${variant}`, { pixels, ay } = plant(p.type, p.region, variant)
+    let m = this.rings.get(key)
+    if (!m) this.rings.set(key, (m = ringed(pixels)))
+    const size = 0.9 + ((p.v * 37) % 1) * 0.25
+    const position = new THREE.Vector3(p.x, groundAt(this.area, p.x, p.y) * STEP - (pixels.h - ay - 1) / PX, p.y)
+    this.encircle(m, { position, scale: new THREE.Vector3((pixels.w / PX) * size, (pixels.h / PX) * 1.15 * size, 1), rotation: new THREE.Euler() }, pixels.w, pixels.h)
+  }
+
+  /** The building under a point on the screen, and how far south the point on it lies. */
+  over(px: number, py: number): { site: Site; y: number } | null {
+    this.ray.setFromCamera(new THREE.Vector2((px / this.w) * 2 - 1, 1 - (py / this.h) * 2), this.camera)
+    const hit = this.ray.intersectObjects(this.built, false)[0]
+    return hit ? { site: hit.object.userData.site as Site, y: hit.point.z } : null
+  }
 
   /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
   react(happenings: readonly Happening[]) {
@@ -441,6 +521,7 @@ export class Diorama {
         this.folk.delete(a.id)
         this.dying.push({ f, since: this.clock, x: a.x, y: a.y, z: Math.max(0, a.z), way: Math.cos(a.facing) < 0 ? 1 : -1, size: a.size })
       }
+      if (h.kind === 'splash' && h.force > 4) { this.shake = 0.18; this.pops.set(h.actor.id, this.clock) }
       if (h.kind === 'hit') this.shake = Math.max(this.shake, 0.14)
     }
   }
@@ -449,14 +530,24 @@ export class Diorama {
     const me = sim.player, a = this.area
     this.clock += dt
     const seen = new Set<number>()
+    this.ring.visible = false
     for (const o of [me, ...sim.actors]) {
       if (Math.abs(o.x - me.x) + Math.abs(o.y - me.y) > 50) continue
-      this.pose(o, o === me)
+      this.pose(o, o === me, o === me && sim.sinceReach < REACH_TIME)
       seen.add(o.id)
     }
     for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
 
     this.passing()
+    this.markThing()
+    this.waterline.constant = wetAt(a, me.x, me.y) ? -SURFACE : 100
+    this.foam.visible = sim.wading
+    if (sim.wading) {
+      const v = Math.hypot(me.vx, me.vy)
+      this.foam.position.set(me.x, SURFACE + 0.02, me.y + 0.02)
+      this.foam.rotation.y = Math.floor(this.clock * 4) * (Math.PI / 2)
+      this.foam.scale.setScalar(1.12 + Math.sin(this.clock * (3 + v * 3)) * 0.07 + v * 0.06)
+    }
 
     // The hero leans into a blow.
     const swung = sim.sinceSwing / SLASH.time, opened = slashFrame(sim.sinceSwing), lean = swung < 1 ? Math.sin(swung * Math.PI) * 0.22 : 0, hero = this.folk.get(me.id)!
@@ -527,7 +618,7 @@ export class Diorama {
 
   pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => groundAt(this.area, x, y) * STEP) }
   project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, groundAt(this.area, x, y) * STEP + up, y) }
-  zoom(by: number) { this.near = Math.max(0.55, Math.min(1.7, this.near * (by > 0 ? 0.88 : 1.13))) }
+  zoom(by: number) { this.near = Math.max(NEAREST, Math.min(FURTHEST, this.near * (by > 0 ? 0.88 : 1.13))) }
   /** Steps through the camera's settings, and names the one now in use. */
   variant() { this.look = (this.look + 1) % LOOKS.length; return LOOKS[this.look].name }
 
@@ -541,9 +632,22 @@ export class Diorama {
   }
 }
 
+const ringed = (p: Pixels) => new THREE.MeshBasicMaterial({ map: texture(p.ring([255, 232, 160]).canvas()), alphaTest: 0.5, fog: false })
+
 function blobTexture(): THREE.Texture {
   const p = new Pixels(PX, PX)
   p.ellipse(8, 8, 7.5, 7.5, [16, 10, 28])
+  return texture(p.canvas())
+}
+
+/** A broken ring of foam. */
+function foamTexture(): THREE.Texture {
+  const p = new Pixels(20, 20)
+  for (let y = 0; y < 20; y++)
+    for (let x = 0; x < 20; x++) {
+      const u = x - 9.5, v = y - 9.5, d = Math.hypot(u, v), n = hash2(Math.floor((Math.atan2(v, u) + 4) * 2.2), 3, 5)
+      if (d > 6.4 && d < (n > 0.55 ? 8.6 : 7.6) && n > 0.12) p.set(x, y, n > 0.75 ? [255, 255, 255] : [206, 238, 250])
+    }
   return texture(p.canvas())
 }
 

@@ -4,12 +4,14 @@ import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
-import { type Encounter, Sim, SLASH, type Steer } from './world/sim.ts'
+import { type Encounter, type Interest, isActor, Sim, SLASH, type Steer } from './world/sim.ts'
 
 export interface Hud {
   place: string
   region: number
   prompt: string | null
+  /** The town the player is in, if they are in one. */
+  town: string | null
   encounter: Encounter | null
   fps: number
 }
@@ -98,18 +100,46 @@ export class Game {
     return Math.hypot(x, y) > 0.2 ? Math.atan2(y, x) : undefined
   }
 
-  /** Sends the player to what is under the cursor. Guards stand tall, so they are looked for on the screen, not on the ground. */
-  private goToCursor() {
+  /** What there is under the cursor to do something with. People and things stand tall, so they are looked for on the screen, not on the ground. */
+  private under(): Interest | null {
     const c = this.input.pointer, { sim, view } = this
-    if (!c) return
-    const guard = sim.actors.find(a => {
-      if (a.traits?.behavior !== 'guard') return false
-      const feet = view.project(a.x, a.y, 0), head = view.project(a.x, a.y, 1.8 * a.size)
-      return !!feet && !!head && c.y < feet.y && c.y > head.y && Math.abs(c.x - feet.x) < (feet.y - head.y) * 0.32
-    })
-    const at = view.pick(c.x, c.y)
-    if (guard) sim.visit(guard)
-    else if (at) sim.walkTo(at.x, at.y)
+    if (!c) return null
+    const covers = (x: number, y: number, tall: number, wide: number) => {
+      const feet = view.project(x, y, 0), head = view.project(x, y, tall)
+      return !!feet && !!head && c.y < feet.y && c.y > head.y && Math.abs(c.x - feet.x) < (feet.y - head.y) * wide
+    }
+    const wall = view.over(c.x, c.y)
+    const found: Interest[] = [
+      ...sim.actors.filter(a => (a.lines.length || a.traits?.behavior === 'guard') && covers(a.x, a.y, 1.8 * a.size, 0.32)),
+      ...sim.area.sites.filter(s => s.kind === 'thing' && covers(s.x, s.y, 2, 0.5)),
+    ].filter(o => !wall || o.y > wall.y - 0.1)
+    // What stands nearest the viewer is in front.
+    return found.sort((a, b) => b.y - a.y)[0] ?? wall?.site ?? null
+  }
+
+  /** Sends the player to what is under the cursor. */
+  private goToCursor() {
+    const c = this.input.pointer, it = this.under(), at = c && this.view.pick(c.x, c.y)
+    if (it) this.sim.visit(it)
+    else if (at) this.sim.walkTo(at.x, at.y)
+  }
+
+  /** What to pick out under the cursor, which is only done while the player stands still. */
+  private hovered(): Interest | null {
+    const { sim } = this, p = sim.player
+    if (this.held || this.input.leading || sim.encounter || sim.path.length || !sim.grounded(p) || Math.hypot(p.vx, p.vy) > 0.15) return null
+    return this.under()
+  }
+
+  /** Leaves the town the player is in. */
+  exitTown() { this.sim.exitTown() }
+
+  private prompt(): string | null {
+    const { near: n, guard, target: t, ambusher, speech, area } = this.sim
+    // An ambush is for the player to answer unprompted.
+    if (ambusher || speech) return null
+    if (area.kind === 'town') return !t ? null : isActor(t) ? `Talk to ${t.name}` : t.kind === 'thing' ? `Look at the ${t.name.toLowerCase()}` : t.kind === 'exit' ? 'Leave town' : t.name
+    return guard ? `Challenge the ${guard.name}` : n ? `Enter ${n.name}` : null
   }
 
   /** The direction in the world from the player to the cursor. */
@@ -169,17 +199,19 @@ export class Game {
       this.overlay.react(sim.happenings, sim)
       sim.happenings = []
     }
+    const hover = this.hovered()
+    view.mark(hover)
+    this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     view.frame(sim, dt)
-    this.overlay.frame(sim, view, dt)
+    this.overlay.frame(sim, view, dt, hover)
     // A meeting is brief, so its coming and going is shown at once.
     const news = this.met !== sim.encounter
     this.met = sim.encounter
     if (this.tick++ % 6 === 0 || news) {
       if (this.map) drawMinimap(this.map, sim, this.largeMap)
-      const n = sim.near
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: sim.guard ? `Challenge the ${sim.guard.name}` : n ? (n.kind === 'exit' ? 'Leave town' : n.kind === 'door' ? n.name : `Enter ${n.name}`) : null,
+        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : null,
       })
     }
   }

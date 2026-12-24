@@ -159,6 +159,14 @@ function paint(type: PropType, region: number, variant: number): Sprite {
       p.poly([[1, 13], [33, 13], [28, 4], [6, 4]], x => (Math.floor(x / 4) % 2 ? cloth : hex('#f3ead0')))
       return done(p)
     }
+    case 'board': {
+      const p = make(26, 28)
+      p.rect(4, 7, 2, 19, bark); p.rect(20, 7, 2, 19, lit(bark, 0.8))
+      p.rect(3, 9, 20, 11, (_, y) => lit(bark, y % 4 === 0 ? 0.9 : 1.35)); p.poly([[1, 9], [25, 9], [21, 4], [5, 4]], hex('#8a3f34'))
+      p.rect(5, 11, 5, 6, hex('#f3ead0')); p.rect(12, 11, 4, 5, hex('#e8d8a8')); p.rect(17, 12, 4, 6, hex('#fff6dc'))
+      for (const [x, y, w] of [[6, 13, 3], [6, 15, 2], [13, 13, 2], [18, 14, 2], [18, 16, 2]]) p.rect(x, y, w, 1, hex('#6a5a50'))
+      return done(p)
+    }
     case 'lamp': {
       const p = make(12, 30)
       p.rect(5, 9, 2, 19, hex('#3f3a45')); p.rect(3, 27, 6, 1, hex('#3f3a45')); p.rect(3, 3, 6, 6, hex('#ffe08a')); p.rect(4, 4, 3, 3, hex('#fffbe0')); p.rect(2, 2, 8, 1, hex('#3f3a45'))

@@ -1,4 +1,4 @@
-import { type Area, Black, Blue, Green, Ground, Hurdle, type Prop, type PropType, Red, type Site, White } from './area.ts'
+import { type Area, Black, Blue, Green, Ground, Hurdle, type Prop, type PropType, Red, type Site, White, SOLID, WATER } from './area.ts'
 import { dungeonName, KEEPS, shrineName, townName } from './names.ts'
 import { findTiles } from './path.ts'
 import { fbm, hash2, rng } from './rng.ts'
@@ -231,7 +231,8 @@ export function makeOverworld(seed: number): Area {
     }
 
   for (let k = 0; k < w * h; k++) {
-    if (footprint[k] || (level[k] === 0 && ground[k] !== Ground.Bridge)) blocked[k] = 1
+    if (footprint[k]) blocked[k] = SOLID
+    else if (level[k] === 0 && ground[k] !== Ground.Bridge) blocked[k] = WATER
   }
   return area
 

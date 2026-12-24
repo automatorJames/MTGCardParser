@@ -1,4 +1,4 @@
-import { type Area, groundAt } from './area.ts'
+import { type Area, groundAt, SOLID, WATER } from './area.ts'
 
 interface Costs {
   /** The cost of stepping onto a tile, or Infinity. */
@@ -83,7 +83,7 @@ export function findTiles(a: Area, start: number, goal: number, c: Costs): numbe
 
 export type Point = { x: number; y: number }
 
-const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: number) => {
+const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: number, wade: boolean) => {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 5) + 1
   const l = Math.hypot(x1 - x0, y1 - y0) || 1
   const px = (-(y1 - y0) / l) * pad, py = ((x1 - x0) / l) * pad
@@ -91,20 +91,20 @@ const clear = (a: Area, x0: number, y0: number, x1: number, y1: number, pad: num
     const x = x0 + ((x1 - x0) * s) / n, y = y0 + ((y1 - y0) * s) / n
     for (const m of [-1, 1]) {
       const i = Math.floor(x + px * m), j = Math.floor(y + py * m)
-      if (i < 0 || j < 0 || i >= a.w || j >= a.h || a.blocked[j * a.w + i]) return false
+      if (i < 0 || j < 0 || i >= a.w || j >= a.h || a.blocked[j * a.w + i] === SOLID || (!wade && a.blocked[j * a.w + i])) return false
     }
   }
   return true
 }
 
-/** A walkable way from one point to another as few straight legs, or to as near as one can get. */
+/** A way for the player, who can wade, from one point to another as few straight legs, or to as near as one can get. */
 export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number): Point[] {
   const at = (x: number, y: number) =>
     Math.max(0, Math.min(a.h - 1, Math.floor(y))) * a.w + Math.max(0, Math.min(a.w - 1, Math.floor(x)))
   const goal = at(tx, ty)
   const tiles = findTiles(a, at(sx, sy), goal, {
-    // A jump costs a little more than a few steps round.
-    enter: (k, from) => (a.blocked[k] || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : groundAt(a, k % a.w, (k / a.w) | 0) > groundAt(a, from % a.w, (from / a.w) | 0) ? 2.5 : 1),
+    // A jump costs a little more than a few steps round, and wading takes twice as long as walking.
+    enter: (k, from) => (a.blocked[k] === SOLID || (k === goal && a.hurdle[k]) ? Infinity : a.hurdle[k] ? 4 : groundAt(a, k % a.w, (k / a.w) | 0) > groundAt(a, from % a.w, (from / a.w) | 0) ? 2.5 : a.blocked[k] === WATER ? 2.2 : 1),
     diagonal: true,
     least: 1,
     limit: 30000,
@@ -116,7 +116,9 @@ export function findPath(a: Area, sx: number, sy: number, tx: number, ty: number
   let i = 0
   while (i < pts.length - 1) {
     let j = Math.min(pts.length - 1, i + 40)
-    while (j > i + 1 && !clear(a, pts[i].x, pts[i].y, pts[j].x, pts[j].y, 0.27)) j--
+    // A short cut goes through water only where the way does anyway.
+    const wade = () => { for (let n = i; n <= j; n++) if (a.blocked[tiles[n]] === WATER) return true; return false }
+    while (j > i + 1 && !clear(a, pts[i].x, pts[i].y, pts[j].x, pts[j].y, 0.27, wade())) j--
     path.push(pts[j])
     i = j
   }

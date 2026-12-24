@@ -1,4 +1,6 @@
 import type { Look } from '../world/sim.ts'
+import { type Hat, tradeOf } from '../world/people.ts'
+import { pick, rng } from '../world/rng.ts'
 import { hex, lit, Pixels, type RGB } from './pixels.ts'
 
 // Small pixel people, painted once for each look, view and step of the walk.
@@ -15,18 +17,28 @@ interface Build {
   trim: RGB
   legs: RGB
   cape?: RGB
-  head: 'hair' | 'helm' | 'hood' | 'hat' | 'bald' | 'skull' | 'ears' | 'fin'
-  hold?: 'sword' | 'staff' | 'bow' | 'club' | 'trident'
+  head: 'hair' | 'helm' | 'hood' | 'hat' | 'bald' | 'skull' | 'ears' | 'fin' | 'folk'
+  hold?: 'sword' | 'staff' | 'bow' | 'club' | 'trident' | 'cane' | 'basket'
   /** Pixels shorter than a person. */
   short?: number
   wide?: number
   robe?: boolean
+  /** What tells one of the townsfolk from another. */
+  locks?: Locks
+  beard?: boolean
+  hat?: Hat
+  hatColor?: RGB
+  apron?: RGB
+  pack?: boolean
+  cut?: 'plain' | 'vest' | 'stripes' | 'sash'
 }
+
+type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail'
 
 const b = (skin: string, hair: string, body: string, trim: string, legs: string, head: Build['head'], more: Partial<Build> = {}): Build =>
   ({ skin: hex(skin), hair: hex(hair), body: hex(body), trim: hex(trim), legs: hex(legs), head, ...more })
 
-const BUILDS: Record<Exclude<Look, 'wolf' | 'hero'>, Build> = {
+const BUILDS: Record<Exclude<Look, 'wolf' | 'hero' | 'villager'>, Build> = {
   knight: b('#e8b98f', '#c9ced8', '#c9ced8', '#e5c65a', '#8d94a3', 'helm', { hold: 'sword', cape: hex('#e8e2cf') }),
   cleric: b('#c98f63', '#f3ead0', '#f3ead0', '#e2b33c', '#cbbf9b', 'hood', { hold: 'staff', robe: true }),
   merfolk: b('#6fc3b2', '#2f8f9e', '#2a6f9c', '#8fe3d0', '#4aa89a', 'fin', { hold: 'trident' }),
@@ -37,7 +49,6 @@ const BUILDS: Record<Exclude<Look, 'wolf' | 'hero'>, Build> = {
   brute: b('#b0643f', '#3a2320', '#6b4030', '#d9a05a', '#4a2f28', 'bald', { hold: 'club', wide: 2 }),
   elf: b('#e9c49a', '#d8b45a', '#3f7d45', '#c9d98a', '#5a4a30', 'ears', { hold: 'bow', cape: hex('#2f5f38') }),
   courier: b('#e3b58c', '#d9a83a', '#e2b33c', '#fff3b0', '#8a5f2e', 'hood', { cape: hex('#f0c84a') }),
-  villager: b('#dca77f', '#6a4630', '#9a6f48', '#d8c79a', '#5b5148', 'hair'),
 }
 
 const HEROES: Build[] = [
@@ -48,11 +59,38 @@ const HEROES: Build[] = [
   b('#a9714a', '#4a2f1c', '#3f8a40', '#d9e08a', '#5d4527', 'hood', { cape: hex('#2a5c30'), hold: 'bow' }),
 ]
 
-/** Paints one frame. The walk has four steps: stand, left, stand, right. far puts what is held in the hand away from the viewer, for a picture that is to be mirrored. */
-export function paintCharacter(look: Look, region: number, view: View, step: number, far = false): Pixels {
+const SKINS = ['#f1cba6', '#e8b98f', '#dca77f', '#c98f63', '#a9714a', '#7d4f33']
+const HAIR = ['#2a211f', '#4a2f1c', '#6a4630', '#8f5a2c', '#b58442', '#d8b45a', '#a8401f', '#8b8790']
+const GREY = ['#c9c6cc', '#e6e2dc', '#9a97a0']
+const CLOTH = ['#9a6f48', '#7a8a4a', '#4f7a8a', '#8a4a4f', '#b08a3a', '#5f5a86', '#c8b48a', '#3f6a58', '#a8623a', '#6d6470', '#b9728a', '#46567a']
+/** What each land likes to wear. */
+const LOCAL = [['#efe6c8', '#d9a83a', '#c7d3e0'], ['#2f73c0', '#6fb6d0', '#2b3f66'], ['#4a3a5e', '#2f2a3a', '#7a5a86'], ['#b8391f', '#d9743a', '#5a3028'], ['#3f8a40', '#7aa04a', '#5d4527']]
+const LEGS = ['#5b5148', '#3f3a45', '#6b5238', '#46506a', '#77694f']
+
+const folk = new Map<string, Build>()
+/** One of the townsfolk, dressed for their trade and otherwise as chance would have it. */
+function villager(region: number, variant: number): Build {
+  const key = `${region}/${variant}`, known = folk.get(key)
+  if (known) return known
+  const r = rng(variant * 97 + region * 13 + 5), t = tradeOf(variant)
+  for (let i = 0; i < 4; i++) r()
+  const cloth = () => hex(pick(r, r() < 0.4 ? LOCAL[region] : CLOTH)), old = t.build === 'old'
+  const made: Build = {
+    skin: hex(pick(r, SKINS)), hair: hex(pick(r, old ? GREY : HAIR)), body: cloth(), trim: cloth(), legs: hex(pick(r, LEGS)), head: 'folk',
+    locks: pick(r, (old ? ['none', 'long', 'bun', 'short'] : ['short', 'short', 'long', 'bun', 'curly', 'tail', 'none']) as Locks[]),
+    beard: t.build !== 'child' && r() < (old ? 0.5 : 0.28), hat: pick(r, t.hats) ?? undefined, hatColor: cloth(),
+    apron: t.apron ? hex(t.apron) : undefined, pack: t.pack, robe: t.robe || (t.build !== 'child' && r() < 0.22),
+    cape: t.cape ? cloth() : undefined, hold: t.hold, wide: t.build === 'wide' ? 1 : 0, cut: pick(r, ['plain', 'vest', 'stripes', 'sash'] as const),
+  }
+  folk.set(key, made)
+  return made
+}
+
+/** Paints one frame. The walk has four steps: stand, left, stand, right. far puts what is held in the hand away from the viewer, for a picture that is to be mirrored. reach holds a hand out; variant tells the townsfolk apart. */
+export function paintCharacter(look: Look, region: number, view: View, step: number, far = false, reach = false, variant = 0): Pixels {
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
-  const c = look === 'hero' ? HEROES[region] : BUILDS[look]
+  const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look]
   const swing = step === 1 ? 1 : step === 3 ? -1 : 0
   const bob = swing ? 1 : 0
   const cx = 10, foot = 25, wide = c.wide ?? 0
@@ -91,14 +129,24 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
   if (!side && !back) p.rect(cx - 1 + turn, top, 2, 2, c.trim)
   if (look === 'skeleton' && !back) for (let i = 0; i < 3; i++) p.rect(cx - 2 + turn, top + 1 + i * 2, 5, 1, c.skin)
 
+  if (c.cut === 'stripes') for (let y = top + 1; y < hip - 2; y += 2) p.rect(cx - bw / 2, y, bw, 1, lit(c.trim, 0.9))
+  if (c.cut === 'sash' && !back && !side) p.line(cx - bw / 2, top, cx + bw / 2 - 1, hip - 2, c.trim, 2)
+  if (c.cut === 'vest' && !back) { p.rect(cx - bw / 2, top, side ? 4 : 2, torso - 1, lit(c.trim, 0.8)); if (!side) p.rect(cx + bw / 2 - 2, top, 2, torso - 1, lit(c.trim, 0.65)) }
+  if (c.apron) {
+    if (back) p.rect(cx - bw / 2, hip - 2 + bob, bw, 1, c.apron)
+    else p.rect(side ? cx : cx - 3 + turn, top + 2, side ? 3 : 6, torso + 1, x => (x > cx + 1 ? lit(c.apron!, 0.82) : c.apron!))
+  }
+  if (c.pack && !back) { if (side) p.rect(cx - 7, top - 1, 5, 7, hex('#7a5a3a')); else { p.rect(cx - 3, top, 1, torso - 2, hex('#5a4028')); p.rect(cx + 2, top, 1, torso - 2, hex('#5a4028')) } }
+
   // Arms swing against the legs.
   const arm = (x: number, s: number, f: number) => {
     p.rect(x, top + 1 + s, 2, torso - 2, lit(c.body, f))
     p.rect(x, top + torso - 1 + s, 2, 2, lit(c.skin, f))
   }
-  if (side) arm(cx - 1 - swing * 2, 0, 1.1)
+  if (side) { if (!reach) arm(cx - 1 - swing * 2, 0, 1.1) }
   else { arm(cx - bw / 2 - 1, swing, 1.05); arm(cx + bw / 2 - 1, -swing, 0.75) }
   if (c.cape && back) p.rect(cx - 4 - wide - turn, top, 8 + wide * 2 - turn, torso + 3 - bob, shade(c.cape))
+  if (c.pack && back) { p.rect(cx - 4, top - 1, 8, 7, shade(hex('#7a5a3a'))); p.rect(cx - 4, top - 3, 8, 2, hex('#b8a888')) }
 
   // The head, eight across.
   const hx = cx - 4 + (side || half ? 1 : 0), hy = headTop
@@ -121,6 +169,12 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     case 'hat': cover(1, c.hair); p.rect(hx - 1, hy, 10, 1, c.trim); p.poly([[hx + 1, hy], [hx + 7, hy], [hx + 3, hy - 6]], c.hair); break
     case 'fin': cover(1, c.hair); p.rect(cx - 1, hy - 3, side ? 4 : 2, 4, c.trim); break
     case 'ears': cover(c.short ? 0 : 2, c.hair); p.rect(hx - 2, hy + 2, 2, 2, c.skin); p.rect(hx - 3, hy + 1, 1, 2, c.skin); if (!side) { p.rect(hx + 8, hy + 2, 2, 2, lit(c.skin, 0.84)); p.rect(hx + 10, hy + 1, 1, 2, lit(c.skin, 0.84)) } break
+    case 'folk': {
+      if (c.locks !== 'none') cover(2, c.hair)
+      tresses()
+      if (c.hat) hat(c.hat, c.hatColor ?? c.trim)
+      break
+    }
     case 'skull': case 'bald': if (c.hair !== c.skin && c.head === 'bald') p.rect(hx + 2, hy - 1, 4, 1, c.hair); break
   }
   if (!back) {
@@ -131,8 +185,54 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
     else { p.rect(cx - 2 + turn * 2, ey, big, 2, eye); p.rect(cx + 1 + turn * 2, ey, big, 2, eye) }
   }
 
+  if (c.beard && !back) p.rect(side ? hx + 4 : hx + 1 + turn, hy + 6, side ? 4 : 6, 2, c.hair)
+  if (c.beard && !back) p.rect(side ? hx + 5 : hx + 2 + turn, hy + 8, side ? 3 : 4, 1, lit(c.hair, 0.85))
+
   if (!far) weapon()
+  if (reach) {
+    // Straight ahead, as it looks from here.
+    const y = top + 1, sleeve = lit(c.body, 1.15)
+    if (side) { p.rect(cx - 1, y + 1, 7, 2, sleeve); p.rect(cx + 6, y + 1, 2, 2, c.skin) }
+    else if (view === 'quarter') { p.rect(cx + 2, y + 1, 4, 2, sleeve); p.rect(cx + 5, y + 2, 3, 3, c.skin) }
+    else if (view === 'front') { p.rect(cx - 6, y + 1, 3, 4, sleeve); p.rect(cx - 7, y + 5, 4, 3, c.skin) }
+    else if (view === 'away') { p.rect(cx + 4, y - 1, 3, 3, sleeve); p.rect(cx + 6, y - 3, 2, 3, c.skin) }
+    else { p.rect(cx + 4, y - 3, 3, 5, sleeve); p.rect(cx + 5, y - 6, 2, 3, c.skin) }
+  }
   return p.outline()
+
+  function tresses() {
+    const h = c.hair, dim = lit(h, 0.8)
+    switch (c.locks) {
+      case 'short': if (!side && !back) { p.rect(hx, hy + 2, 1, 2, h); p.rect(hx + 7, hy + 2, 1, 2, dim) } break
+      case 'long':
+        if (back) p.rect(hx, hy + 5, 8, 5, shade(h))
+        else if (side) p.rect(hx - 1, hy + 1, 3, 9, h)
+        else { p.rect(hx - 1, hy + 1, 2, 9, h); p.rect(hx + 7, hy + 1, 2, 9, dim) }
+        break
+      case 'bun': if (side) p.rect(hx - 2, hy - 1, 3, 4, h); else p.rect(hx + 2, hy - 4, 4, 4, shade(h)); break
+      case 'curly':
+        p.rect(hx + 1, hy - 2, 6, 2, h)
+        p.rect(hx - 1, hy, 2, 5, h)
+        if (!side) p.rect(hx + 7, hy, 2, 5, dim)
+        break
+      case 'tail': if (back) p.rect(cx - 1, hy + 4, 2, 8, dim); else if (side) { p.rect(hx - 2, hy + 2, 2, 7, h) } break
+    }
+  }
+
+  function hat(kind: Hat, f: RGB) {
+    const dim = lit(f, 0.8)
+    switch (kind) {
+      case 'cap': p.rect(hx, hy - 2, 8, 3, shade(f)); if (!back) p.rect(side ? hx + 5 : hx + 1, hy + 1, side ? 5 : 6, 1, dim); break
+      case 'brim': p.rect(hx, hy - 3, 8, 3, shade(f)); p.rect(hx, hy - 1, 8, 1, c.trim); p.rect(hx - 3, hy, 14, 1, dim); break
+      case 'scarf':
+        cover(2, f)
+        if (!back) { p.rect(hx, hy + 1, side ? 3 : 1, 7, f); if (!side) p.rect(hx + 7, hy + 1, 1, 7, dim); p.rect(hx + 1, hy + 8, 6, 1, dim) }
+        break
+      case 'feather': p.rect(hx, hy - 2, 8, 3, shade(f)); p.rect(hx - 1, hy + 1, 10, 1, dim); p.line(hx + 1, hy - 2, hx - 2, hy - 5, hex('#f3ead0'), 2); break
+      case 'hood': cover(2, f); if (!back) { p.rect(hx, hy, side ? 3 : 1, 8, f); if (!side) p.rect(hx + 7, hy, 1, 8, dim) } break
+      case 'helm': cover(2, hex('#aab2c0')); p.rect(hx - 1, hy + 2, 10, 1, hex('#7d8594')); break
+    }
+  }
 
   // Held in the right hand, wherever that is seen from here.
   function weapon() {
@@ -143,6 +243,8 @@ export function paintCharacter(look: Look, region: number, view: View, step: num
       case 'sword': p.rect(gx, gy - 8, 1, 8, steel); p.rect(gx - 1, gy - 1, 3, 1, c.trim); p.rect(gx, gy, 1, 2, wood); break
       case 'staff': p.rect(gx, gy - 9, 1, 14, wood); p.rect(gx - 1, gy - 11, 3, 3, c.trim); break
       case 'trident': p.rect(gx, gy - 9, 1, 14, wood); p.rect(gx - 1, gy - 11, 1, 3, steel); p.rect(gx + 1, gy - 11, 1, 3, steel); p.rect(gx, gy - 12, 1, 4, steel); break
+      case 'cane': p.rect(gx, gy - 1, 1, foot - gy, wood); p.rect(gx - 1, gy - 1, 2, 1, wood); break
+      case 'basket': p.rect(gx - 1, gy + 1, 4, 3, wood); p.rect(gx - 1, gy + 1, 4, 1, lit(wood, 1.3)); p.set(gx, gy, hex('#e8b060')); p.set(gx + 1, gy, hex('#d8443a')); break
       case 'club': p.rect(gx, gy - 3, 1, 4, wood); p.rect(gx - 1, gy - 8, 3, 5, lit(wood, 0.8)); break
       case 'bow': p.line(gx, gy - 7, gx - 2, gy - 3, wood); p.line(gx - 2, gy - 3, gx, gy + 2, wood); p.line(gx, gy - 6, gx, gy + 1, hex('#e8e0cc')); break
     }

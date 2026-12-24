@@ -21,7 +21,8 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 |---|---|
 | Walk | Hold the left button to lead the player by the cursor: slower near it, and not at all under it. Or click a spot to walk there, jumping what lies in the way; a click on a place or a guard enters or challenges it |
 | Attack; enter or challenge what one stands before | Right button (or Shift). A mob within reach is struck first. For as long as the blow lasts, 0.4 seconds, the cursor turns the slash and not the walk: the player runs on as they were and can strike to any side, behind included (`SLASH` in `sim.ts`) |
-| Jump | Space |
+| In town: talk, look, open | Right button, which holds out a hand there, as no blades are drawn in town. It does what there is to do with whoever or whatever is in front of the player; a click with the left button goes to them and does it |
+| Jump | Space. It also calls off a walk to a clicked spot: the player comes down where the jump takes them and stays |
 
 F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
 
@@ -46,7 +47,17 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 
 **A blow** throws back and stuns by as much as the mob lacks poise, never harms, and can't be repeated until the mob has had a moment to recover.
 
-**Barriers** (`Hurdle` in `area.ts`) lie across roads: walls, logs and fences, which can be stood on, and pits and missing bridge planks, which can't. Falling in sets one back where one jumped from. Most mobs can't cross them; goblins, elves, wolves and ambushers can.
+**Water** can be waded by the player, and by no one else: waist-deep, at half speed (`WADE` in `sim.ts`), in with a splash and out without having to jump. Nothing on the bank can take hold of someone in the water. A walk sent by a click goes through water where that is quicker than going round.
+
+**A mob that can't get at the player**, who stands still where it can't go, soon gives up trying and fumes: it glares, hops, stamps, huffs and turns its back, in no set order (`ANTICS`). As soon as the player moves it gives chase again.
+
+**Barriers** (`Hurdle` in `area.ts`) lie across roads: walls, logs and fences, which can be stood on, and pits and missing bridge planks, which can't. Falling into a pit sets one back where one jumped from; through a bridge, the player is only in the water. Most mobs can't cross them; goblins, elves, wolves and ambushers can.
+
+## Towns
+
+Each town has twelve people, the same ones every visit (`townsfolk` in `src/world/people.ts`): a name, a trade, and a few lines to say, some of the trade's, some of the land's. The trade settles what they wear and carry, and chance the rest: skin, hair and its cut, beard, hat, cloth and its pattern (`villager` in `src/art/characters.ts`). A new trade or line is one more entry in the data.
+
+What can be looked at in a town is in `THINGS`, in the same file: the well, the stalls and the notice board. While the player stands still, whoever or whatever is under the cursor is lit up and named; out in the world too, for places and guards.
 
 ## Decisions
 
@@ -64,6 +75,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 | Controls | The mouse alone for now, holding the left button to lead or clicking where to go. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
 | Bloom | Only from lights and special things, never from a character for being pale |
 | Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`), after which the mob is dead as though beaten. Nothing takes its place yet |
+| Ambushes | Nothing on the screen says which button to press |
 | Directions | The player has eight; everyone else has four. The painter can do eight for all but wolves |
 | Audience, devices | The user and friends; desktop browsers |
 | Art so far | All made in code |

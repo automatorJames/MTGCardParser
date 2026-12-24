@@ -1,4 +1,5 @@
 import { type Area, Black, Blue, Ground, type House, Red, type Site, White } from './area.ts'
+import { THINGS } from './people.ts'
 import { hash2, rng } from './rng.ts'
 
 const DOORS = ['Card Shop', 'The Inn', 'Duelists\u2019 Hall', 'Elder\u2019s House', 'Smithy', 'Chapel', 'Cottage', 'Cottage']
@@ -48,6 +49,11 @@ export function makeTown(site: Site): Area {
   put('well', 17.5, 13.5, true)
   put('stall', 22.5, 13.5, true)
   put('stall', 22.5, 17.5, true)
+  put('board', 17.5, 17.5, true)
+  props.forEach((p, i) => {
+    const t = THINGS[p.type as keyof typeof THINGS]
+    area.sites.push({ id: 50 + i, kind: 'thing', name: t.name, region: site.region, x: p.x, y: p.y, ex: p.x, ey: p.y + 0.95, v: p.v, lines: t.lines })
+  })
   for (const [x, y] of [[15.5, 11.5], [24.5, 11.5], [15.5, 18.5], [24.5, 18.5], [18.5, 27.5], [21.5, 27.5]]) put('lamp', x, y, true)
 
   // The town is ringed by whatever grows there, with a gap where the street leaves it.

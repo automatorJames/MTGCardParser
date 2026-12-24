@@ -13,10 +13,12 @@ export const Ground = { Natural: 0, Road: 1, Bridge: 2, Sand: 3 } as const
  */
 export const Hurdle = { None: 0, AlongX: 1, AlongY: 2, Pit: 3 } as const
 
+export const SOLID = 1, WATER = 2
+
 export type PropType =
   | 'oak' | 'pine' | 'dead' | 'palm' | 'rock' | 'peak' | 'bush'
   | 'wheat' | 'flowers' | 'reeds' | 'mushroom' | 'grave' | 'tuft'
-  | 'well' | 'stall' | 'lamp'
+  | 'well' | 'stall' | 'lamp' | 'board'
 
 export interface Prop {
   type: PropType
@@ -38,7 +40,7 @@ export interface House {
   floors: number
 }
 
-export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'door' | 'exit'
+export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'door' | 'exit' | 'thing'
 
 export interface Site {
   id: number
@@ -52,6 +54,8 @@ export interface Site {
   ex: number
   ey: number
   v: number
+  /** What there is to read or see at a thing one can look at. */
+  lines?: readonly string[]
 }
 
 export interface Area {
@@ -64,6 +68,7 @@ export interface Area {
   /** 0 is water, 1 is low land, and up from there. Neighbouring land differs by at most one. */
   level: Uint8Array
   ground: Uint8Array
+  /** What can't be walked onto: 0 is open, SOLID stops everyone, and WATER everyone but the player. */
   blocked: Uint8Array
   /** A Hurdle value for each tile. */
   hurdle: Uint8Array
@@ -91,4 +96,10 @@ export const floorAt = (a: Area, i: number, j: number): number => {
 }
 
 /** How high the ground is at a point, in levels. Between tiles it goes up and down by whole blocks: a rise has to be jumped. */
-export const groundAt = (a: Area, x: number, y: number): number => floorAt(a, Math.floor(x), Math.floor(y))
+export const groundAt = (a: Area, x: number, y: number): number => (gapAt(a, x, y) ? 0 : floorAt(a, Math.floor(x), Math.floor(y)))
+
+/** Whether planks are missing from a bridge here, so that there is only the water under it. */
+export const gapAt = (a: Area, x: number, y: number): boolean => { const k = tileAt(a, x, y); return a.hurdle[k] === Hurdle.Pit && a.ground[k] === Ground.Bridge }
+
+/** Whether a point is over open water. */
+export const wetAt = (a: Area, x: number, y: number): boolean => { const k = tileAt(a, x, y); return (a.level[k] === 0 && a.ground[k] !== Ground.Bridge) || gapAt(a, x, y) }

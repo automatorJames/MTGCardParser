@@ -84,6 +84,25 @@ export class Pixels {
     return this
   }
 
+  /** The same shape as a shadow: dark, with hardly any color left in it. */
+  shadow(): Pixels {
+    const m = new Pixels(this.w, this.h)
+    for (let k = 0; k < this.data.length; k += 4) {
+      const v = (this.data[k] * 0.3 + this.data[k + 1] * 0.59 + this.data[k + 2] * 0.11) / 255
+      m.data.set([22 + v * 38, 20 + v * 38, 30 + v * 44, this.data[k + 3]], k)
+    }
+    return m
+  }
+
+  /** A ring of one color just outside everything painted, on a canvas a pixel larger on every side. */
+  ring(c: RGB): Pixels {
+    const m = new Pixels(this.w + 2, this.h + 2)
+    for (let y = 0; y < m.h; y++)
+      for (let x = 0; x < m.w; x++)
+        if (!this.solid(x - 1, y - 1) && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([u, v]) => this.solid(x - 1 + u, y - 1 + v))) m.set(x, y, c)
+    return m
+  }
+
   mirror(): Pixels {
     const m = new Pixels(this.w, this.h)
     for (let y = 0; y < this.h; y++)

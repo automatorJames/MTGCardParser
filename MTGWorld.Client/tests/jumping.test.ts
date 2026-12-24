@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Ground, Hurdle } from '../src/world/area.ts'
+import { gapAt, Ground, Hurdle } from '../src/world/area.ts'
 import { Sim } from '../src/world/sim.ts'
 
 const DT = 1 / 60
@@ -35,8 +35,11 @@ test('every barrier stops a walker, lets a jumper over, and is crossed unaided b
     const place = () => { Object.assign(p, { x: cx - ux * 1.45, y: cy - uy * 1.45, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0, mood: 'idle' }) }
     const name = `barrier at ${cx}, ${cy} going ${ux}, ${uy}`
     place()
-    for (let t = 0; t < 1; t += DT) sim.step(DT, { x: ux, y: uy })
-    assert.ok(past() < 0, `${name}: walked across`)
+    let waded = false
+    for (let t = 0; t < 1; t += DT) { sim.step(DT, { x: ux, y: uy }); waded ||= sim.wading }
+    // Missing planks only drop the player into the water, which they can wade.
+    if (gapAt(sim.world, cx, cy)) assert.ok(waded, `${name}: not in the water`)
+    else assert.ok(past() < 0, `${name}: walked across`)
     place()
     for (let t = 0; t < 1; t += DT) { if (past() > -0.95 && past() < -0.6) sim.jump(); sim.step(DT, { x: ux, y: uy }) }
     assert.ok(past() > 0.5 && p.z < 0.9, `${name}: jumped only to ${past()}`)
