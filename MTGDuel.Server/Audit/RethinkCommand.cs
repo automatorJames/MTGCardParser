@@ -16,7 +16,7 @@ namespace MTGDuel.Server.Audit;
 /// <c>holds</c>, mana it keeps for an instant and the permanent it would have cast played to the end that many times each.
 /// With <c>against=search,people=1</c>, two bots at every choice of the whole game: where they part, a line with both plays and how often each won, played to the end
 /// <c>played</c> times (200) first by the players <c>bot</c> looks ahead with, then by the other's; with <c>step=BeginCombat</c> only at its choices in that step of its own turns.
-/// With <c>strong=40</c> also by the search bot on both sides, the other bot's play first (as in <c>unweighed</c>, with <c>strongbot</c>); <c>at=113,240</c>: only at the choices of those numbers.
+/// With <c>strong=40</c> also by the search bot on both sides, the other bot's play first (as in <c>unweighed</c>, with <c>strongbot</c> and <c>strongturns</c>); <c>at=113,240</c>: only at the choices of those numbers.
 /// With <c>all=1</c>, the whole game told as text, with what today's bot would do at each of its searched choices.
 /// <c>Duel:DecksFolder</c> is the repository's <c>decks</c>, which the bot guesses the opponent's deck from, not the player's own decks.
 /// Exits with 1 and says why when there was no choice to show, with 2 when it couldn't start.
@@ -132,7 +132,7 @@ public static class RethinkCommand
                     var won = new[] { mine.Agent, theirs.Agent }.SelectMany(agent => agent.Study(game, choose.Player, choose.Options, [one, two], playouts, index)).Select(x => x.Count(y => y.Won == true)).ToArray();
                     Console.WriteLine($"parted\t{Path.GetFileName(file)}\t{index}\tT{game.State.Turn}\t{game.State.Step}\t{mine.Taken}\t{theirs.Taken}\t{won[0]}\t{won[1]}\t{won[2]}\t{won[3]}\t{playouts}");
                     if (strong > 0)
-                        Console.WriteLine($"strong\t{Path.GetFileName(file)}\t{index}\tT{game.State.Turn}\t{game.State.Step}\tparted\t{UnweighedCommand.Strongly(mine.Agent, game, choose, [two, one], strong, index, s => Bots.BotFactory.Create(strongBot, s, decks))}");
+                        Console.WriteLine($"strong\t{Path.GetFileName(file)}\t{index}\tT{game.State.Turn}\t{game.State.Step}\tparted\t{UnweighedCommand.Strongly(mine.Agent, game, choose, [two, one], strong, index, Number("strongturns", 15), s => Bots.BotFactory.Create(strongBot, s, decks))}");
                 });
             }
             catch (Exception ex) when (ex is GameReplay.Diverged or InvalidDataException)

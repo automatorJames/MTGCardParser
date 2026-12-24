@@ -50,9 +50,35 @@ namespace ConsoleUtility;
 /// </summary>
 static class ArenaCommands
 {
+    /// <summary>The arena's own settings, those of an agent aside (which Configure asks for one by one: <see cref="AskedSettings"/>).</summary>
+    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why"];
+
+    /// <summary>An agent's settings, with which of them were asked for: one that never was is a name nobody knows.</summary>
+    sealed class AskedSettings(IEnumerable<string> given)
+    {
+        readonly Dictionary<string, string> _all = given.Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
+        readonly HashSet<string> _asked = [];
+
+        public IEnumerable<string> Keys => _all.Keys;
+
+        public IEnumerable<string> Unasked => _all.Keys.Where(x => !_asked.Contains(x));
+
+        public bool TryGetValue(string key, out string value)
+        {
+            _asked.Add(key);
+            return _all.TryGetValue(key, out value);
+        }
+
+        public string GetValueOrDefault(string key) => TryGetValue(key, out var value) ? value : null;
+    }
+
     public static void Run(string rulesPath, IEnumerable<string> settings)
     {
-        var options = settings.Select(x => x.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0], x => x[1]);
+        settings = settings.ToList();
+        // (A name it doesn't know was passed over once: a misspelt setting, and the run measured something else.)
+        if (settings.Where(x => !x.Contains('=') || !Known.Contains(x.Split('=')[0])).ToList() is { Count: > 0 } strange)
+            throw new ArgumentException($"arena knows no {string.Join(", ", strange)}; it knows {string.Join(", ", Known)}");
+        var options = settings.Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
         string Text(string key, string fallback) => options.GetValueOrDefault(key, fallback);
         int Number(string key, int fallback) => int.TryParse(options.GetValueOrDefault(key), out var value) ? value : fallback;
         var (a, b) = (Text("a", "search"), Text("b", "random"));
@@ -73,11 +99,11 @@ static class ArenaCommands
         var arenaGiven = new[] { "rollouts", "horizon", "combat", "explore" }.Where(options.ContainsKey).ToList();
         // kind[,setting=value...]: settings override the arena-wide ones for this agent alone. Shown is what the agent
         // plays with, defaults included, for the run's record (RunLog).
-        (Func<int, IDecisionMaker> Create, Dictionary<string, object> Shown) Configure(string spec)
+        (Func<int, IDecisionMaker> Create, Dictionary<string, object> Shown, AskedSettings Own) Configure(string spec)
         {
             var parts = spec.Split(',');
             var kind = parts[0];
-            var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
+            var own = new AskedSettings(parts.Skip(1));
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
             var (instants, abilities, extra, yes, worth) = (Real("instants", 0.25), Real("abilities", 0.08), Real("extra", 0.1), Real("yes", 1), Real("removalworth", 0));
@@ -187,7 +213,7 @@ static class ArenaCommands
                 (shown["doors"], shown["discards"]) = (Whole("doors", 1) != 0, Whole("discards", 1) != 0);
             // Which were set rather than left at their defaults: this agent's own, or the arena's for every agent.
             shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();
-            return (create, shown);
+            return (create, shown, own);
         }
         // An agent's settings with the arena's that hold for it, as a recording names who played (threads change no choice).
         string Teacher(string spec) => string.Join(',', arenaGiven.Where(x => !spec.Split(',').Any(s => s.StartsWith(x + "="))).Select(x => $"{x}={options[x]}").Prepend(string.Join(',', spec.Split(',').Where(x => !x.StartsWith("threads=")))));
@@ -213,6 +239,15 @@ static class ArenaCommands
             }
 
             static PolicyModel Load(string path) => PolicyModel.Load(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path)));
+        }
+
+        foreach (var (side, spec) in new[] { ("a", a), ("b", b) })
+        {
+            // (Some are asked for only as an agent is made.)
+            var made = Configure(spec);
+            made.Create(0);
+            if (made.Own.Unasked.ToList() is { Count: > 0 } unknown)
+                throw new ArgumentException($"{side}={spec}: no agent of this kind has {string.Join(", ", unknown)}");
         }
 
         var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs, options.GetValueOrDefault("deck"));

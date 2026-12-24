@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <!-- The search bot's learned judge (BotFactory.Learned), when there is one. -->
+    <Compile Include="..\ConsoleUtility\FullSpeed.cs" Link="Audit\FullSpeed.cs" />
     <Content Include="..\bot-models\judge.json" Link="judge.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\bot-models\judge.json')" />
   </ItemGroup>
 
