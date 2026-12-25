@@ -73,7 +73,7 @@ the stack, a creature given up for an edict, one tapped as it arrives or a card 
 creature with flash, an ability or a creature turned up isn't a candidate before the opponent has blocked, when carrying it
 out leaves every creature able to block the same attackers as before, and no life or card changes but the card itself. What
 gives flying or menace, taps or removes a blocker, answers the stack or sets off something else is weighed as before. A helping
-aura with flash is also held before the attack, as `HoldTricks` holds an instant. A flash creature that does nothing for the
+aura with flash is held before the attack too, as `HoldTricks` holds an instant, only with `HeldAuras` (off). A flash creature that does nothing for the
 attack waits past it, for the opponent's turn (`Midway`).
 
 ### 3. Split targeting spells by target, and modal spells by mode
