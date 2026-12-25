@@ -15,14 +15,14 @@ export const thing = (piece: string, at: [number, number], on: Furniture['on'], 
 type Someone = { x: number; y: number; facing?: number; as?: string; lines?: string[] }
 
 /** A home of a kind: the first of those in it is whoever it belongs to, and is somebody of those the town is known to have (talk/who.ts, which throws the same dice: hence the seed). What they say is in talk/; who isn't among those has lines of their own. */
-export function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void, o: { seed?: number; title?: string } = {}): Furnished {
+export function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void, o: { seed?: number; skip?: number; title?: string } = {}): Furnished {
   return furnished({
     name, size, furniture, lamps, title: o.title ? () => o.title! : undefined,
     finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); stockChest(sim, room, door) },
     people(sim: Sim, room): Actor[] {
       const { id, region } = sim.town!, r = rng((o.seed ?? 3300 + name.length * 101) + id * 19), folk = townsfolk(r, (region + 3 + (id % 5)) % 9, 14).filter(o => o.size > 0.85)
       const all = who.map((w, i) => {
-        const one = folk[i], a = actor(sim, 'villager', region, w.as ? `${one.name.split(' ')[0]} the ${w.as}` : one.name, null, w.x, w.y)
+        const one = folk[i + (o.skip ?? 0)], a = actor(sim, 'villager', region, w.as ? `${one.name.split(' ')[0]} the ${w.as}` : one.name, null, w.x, w.y)
         if (w.facing !== undefined) a.facing = a.stays = w.facing
         return Object.assign(a, { variant: one.variant, size: one.size, lines: w.lines ?? [] })
       })
