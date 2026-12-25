@@ -561,7 +561,7 @@ public static class Restraint
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Zone: Zone.Hand, Card: { IsInstant: true } card } || !OnlyForAFight(card)
             // (With overOwn, spells and triggers waiting to resolve that threaten none of its creatures are no reason to cast one: Search
             // answered an opponent's Growing Dread, which manifests, with Jump Scare in their main phase.)
-            || !overOwn && !state.StackIsEmpty || UnderThreat(state, me))
+            || !overOwn && !state.StackIsEmpty || UnderThreat(state, me) && !(overOwn && NoAnswer(state, me, card)))
             return false;
         // (A card it would discard at the end of the turn is better cast.)
         if (state.Step == Step.End && state.ActivePlayer == me && state.Player(me).Hand.Count > 7)
@@ -585,6 +585,54 @@ public static class Restraint
             || state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))))
             return false;
         return !AnswersCasts(state, me) && !(held.Attacking && CouldWin(state, me, card));
+    }
+
+    /// <summary>
+    /// Whether the trick, with no fight on, does nothing about what is aimed at its creatures: power alone saves none (Turn Inside Out in
+    /// response to Stay Hidden, Stay Silent), though one that leaves something behind for a creature that dies is worth it for one about to.
+    /// </summary>
+    static bool NoAnswer(GameState state, PlayerId me, CardDefinition card)
+    {
+        if (state.Step is Step.DeclareBlockers || card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Pump>().Any(x => x.Toughness is not (null or Fixed { Value: 0 }) || x.Keywords is { Count: > 0 }))
+            return false;
+        var leaves = card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectEvent>().Any(x => x.Events.Contains("Dies"));
+        return !leaves || !state.Stack.Any(x => x.Controller != me && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or DealDamage or Sacrifice or Fight or Pump { Toughness: Negated or Fixed { Value: < 0 } }));
+    }
+
+    /// <summary>
+    /// Whether a trick for the turn goes to a creature with no fight left to be in (Turn Inside Out, +3/+0, on its own tapped 0/2 in the
+    /// opponent's main phase, for Stay Hidden, Stay Silent was aimed at another): one that neither attacks nor blocks and can't any more
+    /// this turn, with nothing of the opponent's aimed at it that it might save it from.
+    /// </summary>
+    public static bool NoFightLeft(GameState state, PlayerId me, ObjectId? spell, TargetRef target)
+    {
+        if (spell is not { } id || state.Object(id) is not { Zone: Zone.Hand or Zone.Stack, Card: { IsInstant: true } card } || !OnlyForAFight(card)
+            || target.Object is not { } aimed || state.Object(aimed) is not { Zone: Zone.Battlefield } held || held.Controller != me || Characteristics.Of(state, held) is not { IsCreature: true } traits)
+            return false;
+        var fights = held.Attacking || held.Blocking is not null || !held.Tapped
+            && (state.ActivePlayer == me ? state.Step < Step.DeclareAttackers && !traits.Cant("Attack") : state.Step < Step.DeclareBlockers && !traits.Cant("Block"));
+        return !fights && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))) && !AnswersCasts(state, me);
+    }
+
+    /// <summary>
+    /// Whether a card is spent on a creature of the opponent's that an aura of its own has left with nothing already (Insidious Fungus
+    /// sacrificed to destroy a Glimmer Seeker that Unable to Scream had made a 0/2, the aura gone with it): no power, no abilities, and the
+    /// attack it could still block no matter of life and death.
+    /// </summary>
+    public static bool RemovesNothing(GameState state, PlayerId me, ChooseTargets asked, TargetRef target)
+    {
+        if (asked.Source is not { } id || state.Object(id) is not { } source || target.Object is not { } aimed || state.Object(aimed) is not { Zone: Zone.Battlefield } held || held.Controller == me
+            || Characteristics.Of(state, held) is not { IsCreature: true, Power: <= 0, Abilities.Count: 0 }
+            || !state.Battlefield.Any(x => x.AttachedTo == aimed && x.Controller == me && x.Card.Abilities.OfType<StaticAbility>().Any(a => NodeWalker.Nodes(a.Effect).OfType<LoseAllAbilities>().Any())))
+            return false;
+        // (An ability costs a card when its source is given up for it.)
+        if (source.Zone == Zone.Battlefield && !Characteristics.AbilitiesOf(state, source).OfType<ActivatedAbility>().Any(x => x.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: Self } })))
+            return false;
+        if (TargetIntent.Of(state, asked).Intent != Intent.Harm)
+            return false;
+        var attack = state.ActivePlayer == me && state.Step < Step.DeclareBlockers
+            ? state.Battlefield.Where(x => x.Controller == me && x.Id != id && !x.PhasedOut && (x.Attacking || !x.Tapped)).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature && !x.Cant("Attack")).Sum(x => Math.Max(0, x.Power)) : 0;
+        return attack < state.Player(held.Controller).Life;
     }
 
     static bool AnswersCasts(GameState state, PlayerId me) =>

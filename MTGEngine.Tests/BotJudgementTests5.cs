@@ -64,6 +64,7 @@ public sealed class BotJudgementTests5
         Assert.True(Restraint.ArrivesIdle(game.State, P0, new UnlockDoor(room, false), returns: true));
         Put(game, "Grizzly Bears", P0, Zone.Graveyard);
         Put(game, "Grizzly Bears", P0);
+        Put(game, "Mountain", P0, Zone.Hand);
         Put(game, "Grizzly Bears", P1);
         Assert.False(Restraint.ArrivesIdle(game.State, P0, new UnlockDoor(room, false), returns: true));
     }
@@ -153,5 +154,102 @@ public sealed class BotJudgementTests5
         Assert.Equal("Grizzly Bears", Manifested(3, "Grizzly Bears", "Midnight Mayhem"));
         Assert.Equal("Hill Giant", Manifested(3, "Grizzly Bears", "Hill Giant"));
         Assert.Equal("Grizzly Bears", Manifested(1, "Grizzly Bears", "Craw Wurm"));
+    }
+
+    /// <summary>A search bot, and every plan it had to choose from.</summary>
+    sealed class Listing(SearchAgent bot) : IGameDecisionMaker
+    {
+        public List<string> Plans { get; } = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction { Paying: null } choose && game.CanCopy)
+                Plans.AddRange(bot.Plans(game, choose).Select(x => x.Describe(game.State, choose.Options)));
+            return bot.Decide(game, decision);
+        }
+    }
+
+    static Game At(Game game, Step step, PlayerId active)
+    {
+        game.Emit(new TurnBegan(active == P0 ? 5 : 6, active));
+        game.Emit(new StepBegan(step, active));
+        game.Emit(new PriorityGiven(P0));
+        return game;
+    }
+
+    // Two Tunnels of Hate, and both double strikes went to Tunnel Surveyor; the 2/2 beside it, unblocked, hit once.
+    [Fact]
+    public void The_second_double_strike_goes_to_another_attacker()
+    {
+        var game = Board(new HeuristicAgent(1), 0);
+        foreach (var _ in new[] { 1, 2 })
+            SecondDoorOpen(game, "Ticket Booth // Tunnel of Hate");
+        Put(game, "Hill Giant", P0);
+        Put(game, "Grizzly Bears", P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.PlayTurn(P0);
+        Assert.Equal(10, game.State.Player(P1).Life);
+    }
+
+    // Its survival counts the cards it exiles, and it left the only card in a graveyard, a spent Terramorphic Expanse, for being its own.
+    [Theory]
+    [InlineData("Terramorphic Expanse", true), InlineData("Grizzly Bears", false)]
+    public void Veteran_Survivor_exiles_a_card_its_player_wont_miss(string own, bool taken)
+    {
+        string[] Exiled(params string[] theirs)
+        {
+            var game = Board(null, 0, taken ? [] : ["Reanimate"]);
+            var survivor = Put(game, "Veteran Survivor", P0);
+            foreach (var (card, owner) in theirs.Select(x => (x, P1)).Prepend((own, P0)))
+                Put(game, card, owner, Zone.Graveyard);
+            var ability = game.State.Object(survivor).Card.Abilities.OfType<MTGRulesIR.Model.TriggeredAbility>().Single();
+            var slot = MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<MTGRulesIR.Model.ObjectSelector>().Single(x => x.Quantifier == MTGRulesIR.Model.Quantifier.Target);
+            var ids = game.State.Player(P0).Graveyard.Concat(game.State.Player(P1).Graveyard).Select(TargetRef.Of).ToImmutableList();
+            return (new HeuristicAgent(1).Decide(game.State, new ChooseTargets(P0, "Choose a target", ids, 0, 1, survivor, slot)).Targets ?? []).Select(x => game.State.Object(x.Object.Value).Card.Name).ToArray();
+        }
+        Assert.Equal(taken ? [own] : [], Exiled());
+        Assert.Equal(["Lightning Bolt"], Exiled("Lightning Bolt"));
+    }
+
+    // Turn Inside Out, +3/+0, on its own tapped Spineseeker Centipede in the opponent's main phase, the last card in its hand.
+    [Fact]
+    public void A_trick_isnt_for_a_creature_with_no_fight_left_this_turn()
+    {
+        var game = Board(null, 1, "Turn Inside Out");
+        var (trick, bear) = (game.State.Player(P0).Hand.Single(), Put(game, "Grizzly Bears", P0));
+        bool Nothing(Step step, PlayerId active, bool tapped)
+        {
+            At(game, step, active);
+            game.Emit(tapped ? new Tapped(bear) : new Untapped(bear));
+            return Restraint.NoFightLeft(game.State, P0, trick, TargetRef.Of(bear));
+        }
+        Assert.True(Nothing(Step.Main1, P1, true));
+        Assert.False(Nothing(Step.Main1, P1, false));
+        Assert.True(Nothing(Step.Main2, P1, false));
+        Assert.False(Nothing(Step.Main1, P0, false));
+        Assert.True(Nothing(Step.Main1, P0, true));
+    }
+
+    // Insidious Fungus given up to destroy a Glimmer Seeker its own Unable to Scream had made a 0/2.
+    [Fact]
+    public void A_card_isnt_spent_on_what_its_own_aura_has_dealt_with()
+    {
+        List<string> Tried(bool held)
+        {
+            var listing = new Listing(Bot(1));
+            var game = Board(listing, 2);
+            Put(game, "Insidious Fungus", P0);
+            var seeker = Put(game, "Glimmer Seeker", P1);
+            if (held)
+                game.Emit(new Attached(Put(game, "Unable to Scream", P0), seeker));
+            else
+                Put(game, "Patchwork Beastie", P1);
+            game.PlayTurn(P0);
+            return listing.Plans.Where(x => x.Contains("Destroy target artifact")).ToList();
+        }
+        Assert.Empty(Tried(true));
+        Assert.NotEmpty(Tried(false));
     }
 }

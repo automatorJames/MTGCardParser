@@ -756,6 +756,18 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 var aim = score;
                 score = x => x.Object is { } id && source.Card.Abilities.Any(a => Restraint.ConditionFails(state, me, from, a, slot, id)) ? -2 : aim(x);
             }
+            // What it has already, or is about to, is no help: another target first, if it's of its own.
+            if (purpose.Intent == Intent.Help)
+            {
+                var aim = score;
+                score = x => TargetIntent.GivesNothing(state, targets, x) ? -0.5 : aim(x);
+            }
+            // With no card of the opponent's to exile, one of its own that it won't miss.
+            else if (TargetIntent.CountsExiled(state, targets))
+            {
+                var aim = score;
+                score = x => x.Object is { } id && state.Object(id) is { } buried && buried.Owner == me ? 0.5 - 0.1 * LibraryTop.MissedInGraveyard(state, me, buried) : aim(x);
+            }
         }
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.

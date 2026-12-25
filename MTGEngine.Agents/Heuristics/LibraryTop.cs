@@ -73,6 +73,15 @@ static class LibraryTop
         return card.IsLand || there.Count + more >= 4 && Delirious(state, me, true) && state.Player(me).Hand.Any(x => state.Object(x) is { Card: { IsLand: false } held } && Least(held) <= lands);
     }
 
+    /// <summary>How much its player would miss a card exiled from their graveyard: 10 what a spell in hand would return, or one of four card types and fewer of its kind while it plays for delirium; less for a land than for a spell.</summary>
+    public static double MissedInGraveyard(GameState state, PlayerId me, GameObject buried)
+    {
+        var others = state.Player(me).Graveyard.Where(x => x != buried.Id).Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Types).ToHashSet();
+        return Delirious(state, me, false) && !buried.Card.Types.All(others.Contains)
+            || buried.Card.IsCreature && state.Player(me).Hand.Any(x => state.Object(x) is { } held && CardRoles.Reanimates(held.Card)) ? 10
+            : buried.Card.IsLand ? 0 : 1 + 0.1 * buried.Card.ManaCost.ManaValue;
+    }
+
     static bool Returned(GameState state, PlayerId me, CardDefinition card, int lands) =>
         card.IsCreature && card.ManaCost.ManaValue > lands + 1 && state.Player(me).Hand.Any(x => state.Object(x) is { } held && CardRoles.Reanimates(held.Card));
 
