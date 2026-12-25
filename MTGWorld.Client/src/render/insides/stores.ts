@@ -6,6 +6,8 @@ import { Model } from '../../art/models.ts'
 import { hex, lit, mix, Pixels } from '../../art/pixels.ts'
 import { boatModel, duckModel, fishModel, gondolaModel, pools, tideShell } from '../../art/stores/tide.ts'
 import { leaves, treeShell, winged } from '../../art/stores/tree.ts'
+import { card, FRAMES } from '../../art/stores/kit.ts'
+import { vendShell } from '../../art/stores/vend.ts'
 import type { Area } from '../../world/area.ts'
 import { hash2 } from '../../world/rng.ts'
 import { planName } from '../../world/shops/stores.ts'
@@ -120,4 +122,15 @@ const tree = both(4, 1.12, { light: [255, 244, 200], sky: [168, 206, 150], brigh
   },
 }))
 
-export const STORES: InsideKind[] = [...guild, ...tide, ...cellar, ...forge, ...tree]
+/** Cold light and small colored lamps; and where there is a belt, cards that ride along it. */
+const vend = both(8, 1.12, { light: [214, 236, 255], sky: [156, 172, 206], bright: 0.68, fog: [18, 22, 32], mote: [150, 230, 255], moteFall: 0, motes: 0.3 }, area => ({
+  shell: vendShell,
+  more(kit) {
+    const belt = area.sites.find(s => s.piece === 'vend belt'), n = belt ? 13 : 0, k = 4.1
+    const cards = Array.from({ length: n }, (_, i) => { const m = new Model(); card(m, 0, 0, 0, i % 5 === 3 ? null : FRAMES[i % 6], i % 4 === 1, 1.7); return loose(kit, m, 0, 0.725, belt!.y, belt) })
+    // One of them waves.
+    return (_, clock) => cards.forEach((c, i) => { c.position.x = belt!.x + k - ((clock * 0.35 + (i / n) * k * 2) % (k * 2)); c.rotation.z = i === 5 ? Math.max(0, Math.sin(clock * 5)) * 0.35 : 0; c.rotation.y = hash2(i, 2, 9) * 0.5 - 0.25 })
+  },
+}))
+
+export const STORES: InsideKind[] = [...guild, ...tide, ...cellar, ...forge, ...tree, ...vend]

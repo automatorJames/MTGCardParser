@@ -159,7 +159,7 @@ const twins: Layout = {
 
 // The land with no color: the store is a machine.
 const wall: Layout = {
-  size: [15, 10], shut: [], keeper: at(12.4, 3.1, S),
+  size: [15, 10], shut: [], keeper: at(10.9, 3.7, S),
   furniture: [
     { piece: 'vend wall', at: [7.1, 1.6], on: [2, 1, 11, 1], use: { ...counter('The Machine', [6.5, 2.8], 1.9), verb: 'Use' } },
     { piece: 'vend booth', at: [12.6, 5.6], on: [12, 5, 13, 6], use: stall('grade', 'Grading Booth', 'Step up to', [11.2, 5.9], 1.9, 2.4) },
@@ -168,7 +168,7 @@ const wall: Layout = {
     slot('packs', [1.6, 2.7], [2.6, 3.1], Math.PI / 2), slot('album', [1.7, 7.9], [2.7, 7.9], 0.5), slot('draft', [13.3, 8.2], [12.3, 8.2], -0.5), slot('swag', [10.2, 8.3], [10.2, 7.2], Math.PI),
   ],
   lamps: [{ x: 6.5, y: 3, up: 2.2, strong: 12, color: 0xbfeaff, far: 9 }, { x: 12.6, y: 6, up: 1.6, strong: 7, color: 0x8affc0, far: 4.5 }, { x: 2.3, y: 6, up: 1.6, strong: 7, color: 0xff8ae0, far: 4.5 }],
-  seats: [at(5.6, 6.3, E), at(8.8, 6.3, W)], about: [{ x: 4.6, y: 3.4 }, { x: 9.4, y: 4.4 }],
+  seats: [at(5.6, 6.3, E), at(8.8, 6.3, W)], about: [{ x: 4.6, y: 3.4 }, { x: 8.3, y: 4.4 }],
 }
 const globe: Layout = {
   size: [13, 12], shut: [], keeper: at(8.9, 5.9, S),
