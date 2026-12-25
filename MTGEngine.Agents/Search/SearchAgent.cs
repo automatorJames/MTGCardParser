@@ -78,7 +78,6 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
-/// <param name="Postponed">What <paramref name="Later"/> and <paramref name="Unhurried"/> put off is still weighed against whatever would spend mana now; where it comes out best, the bot passes (or plays its land) and has the mana left for it.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -155,8 +154,7 @@ public sealed record SearchOptions(
     StrongChoice Strong = null,
     bool Fed = true,
     bool Along = false,
-    bool Opening = true,
-    bool Postponed = false);
+    bool Opening = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -468,36 +466,22 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty && action.Options.FindIndex(x => x is PassPriority) is var keepIt and >= 0
             && plans.RemoveAll(p => Idle(p) && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action])) > 0 && plans.Count == 0)
             plans.Add(new Plan(keepIt));
-        var postponed = new List<Plan>();
-        int PutOff(Func<Plan, bool> which)
-        {
-            var off = plans.Where(which).ToList();
-            postponed.AddRange(off);
-            return plans.RemoveAll(off.Contains);
-        }
         // Later: what does nothing for this combat isn't cast before it (Vicious Clown shown to the opponent before Piggy Bank attacked, the
         // mana for a trick gone with it). The second main phase casts it. Passing scored within a margin had been the only test, and
         // two rollouts' luck passes that.
         if (_options.Later && state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty
             && action.Options.FindIndex(x => x is PassPriority) is var toPass and >= 0 && AttackPlans(state, action.Player).Any(x => x.Count > 0)
-            && PutOff(p => NothingForCombat(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
+            && plans.RemoveAll(p => NothingForCombat(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
             plans.Insert(0, new Plan(toPass));
         // Unhurried: nor is what could be done as well later, with the mana free and the opponent guessing till then (Spineseeker Centipede
         // turned up in its first main phase, and then Oblivious Bookworm attacked alone).
         if (_options.Unhurried && state.ActivePlayer == action.Player && state.StackIsEmpty && (state.IsMainPhase || state.Step == Step.BeginCombat)
             && action.Options.FindIndex(x => x is PassPriority) is var toWait and >= 0
-            && PutOff(p => p.Attackers is null && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
+            && plans.RemoveAll(p => p.Attackers is null && ChangesNothingYet(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand))
             && !(last && plans.Any(Deploys)))
             plans.Insert(0, new Plan(toWait));
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
-        // Postponed: but it's weighed all the same against what would spend the mana first. Shattered Yard, whose two damage at the end of the turn and an attack
-        // were the opponent's last 11, was put off till after combat, and six of the ten lands went on Stay Hidden, Stay Silent before it.
-        bool Waits(Plan p) => p.Attackers is null && p.Blocks is null && action.Options[p.Action] is PassPriority or PlayLand;
-        if (_options.Postponed && plans.Any(Waits) && plans.Any(p => p.Attackers is null && p.Blocks is null && !Waits(p)))
-            plans.AddRange(postponed);
-        else
-            postponed.Clear();
 
         double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held, _options.Valued, _options.Dear) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
@@ -587,8 +571,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             best = wait;
             Stats.Deferred++;
         }
-        if (postponed.Contains(best) && _means.Where(x => Waits(x.Plan)).OrderByDescending(x => x.Mean).FirstOrDefault() is var meantime)
-            best = meantime.Plan ?? plans.First(Waits);
         if (_options.Strong is { Deals: > 0 } && StrongPlayer is not null)
             best = PlayedOut(game, action.Player, best);
         // (For recorded games: now and then another of the better plans.)
