@@ -140,7 +140,7 @@ public static class WorldServices
         services.AddSingleton(x =>
         {
             var (store, pool) = (x.GetRequiredService<WorldStore>(), x.GetRequiredService<MTGDuel.Server.Cards.CardPool>());
-            return new Market(() => store.Values().Where(v => pool.Card(v.Name) is not null), x.GetRequiredService<ICalendar>());
+            return new Market(() => store.Values().Where(v => pool.Card(v.Name) is not null), x.GetRequiredService<ICalendar>(), pool.Card);
         });
         services.AddSingleton<Ledger>();
         services.AddSingleton<WorldGame>();

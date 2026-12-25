@@ -5,6 +5,7 @@ import { bounties } from './bounties.ts'
 import { cats } from './cats.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
+import { collectors } from './collectors.ts'
 import { company } from './company.ts'
 import { deep } from './deep.ts'
 import { den } from './den.ts'
@@ -54,6 +55,7 @@ export const makeSystems = (): System[] => [
   toys(),
   hats(),
   company(),
+  collectors(),
   paper(),
   deep(),
   // Last, when all the others have had their say at dawn.
