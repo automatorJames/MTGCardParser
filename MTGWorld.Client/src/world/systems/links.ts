@@ -1,5 +1,5 @@
 import type { Site } from '../area.ts'
-import { fill, GOSSIP, HELD, HELPED, HURRY, LEFT, LOST, midway, NUISANCES, SAVED, SIDES, THREAT } from '../factions/words.ts'
+import { fill, HELD, HELPED, HURRY, LEFT, LOST, NUISANCES, SAVED, THREAT } from '../factions/words.ts'
 import { hasLearned, ROSETTE } from '../learned.ts'
 import { rollMob, ROSTER, SET_NAMES } from '../mobs.ts'
 import { pick } from '../rng.ts'
@@ -59,8 +59,6 @@ export function links(): Links {
   let rested = -1
   /** Those just won, of which the server's word may be still on its way. */
   const won = new Set<number>()
-  /** Folk who have had something of the day put into their mouths. */
-  const primed = new WeakSet<object>()
 
   /** Puts whoever threatens a town before its gate, to one side, so that one can still get in. */
   const stand = (sim: Sim) => {
@@ -121,14 +119,6 @@ export function links(): Links {
         else tell(sim, fill(pick(sim.random, HURRY), { town: townOf(sim, t.town)!.name, foe: t.name, days: t.due - day === 1 ? 'one day' : `${inWords(t.due - day)} days` }), t.side)
       } else if (!t && (rested < 0 || (day - rested >= REST && sim.random() < ODDS))) begin(sim, day)
     },
-    /** In a town some have heard the news, and know who the player is. */
-    entered(sim, area) {
-      if (area.kind !== 'town' || !sim.town) return
-      const folk = sim.actors.filter(a => a.lines.length && !primed.has(a)), lines = gossip(sim, sim.town)
-      for (const a of folk) primed.add(a)
-      // Every other one of them has something to say of it, and says that first.
-      folk.filter((_, i) => i % 2 === 0).forEach((a, i) => { if (lines[i]) a.lines = [lines[i], ...a.lines] })
-    },
     agree(sim, { towns, threat }) {
       // Who is just being beaten makes the link as they go (end), so that it is told once.
       const theirs = new Set(towns.map(t => t.town)), going = me.threat && threat?.done && threat.key === me.threat.key ? me.threat : null
@@ -160,23 +150,4 @@ export function links(): Links {
 function likeness(deck: string, released: number) {
   const k = ROSTER.find(r => r.name === deck)!
   return { look: (hasLearned(SET_NAMES.indexOf(k.set), released) ? k.look + ROSETTE : k.look), girth: k.girth, set: k.set, still: false }
-}
-
-/** What there is to say in a town of late, the most pressing first. */
-export function gossip(sim: Sim, town: Site): string[] {
-  const { board } = realm(sim), { towns, threat } = linksOf(sim), list = sim.world.territories!, say: string[] = [], r = sim.random
-  const place = (id: number) => midway(list[id - 1].name), left = threat && threat.due - sim.day
-  if (threat) {
-    const b = { foe: threat.name, town: sim.world.sites.find(s => s.id === threat.town)!.name, days: left === 1 ? 'one day' : `${inWords(left!)} days` }
-    say.push(...(threat.town === town.id ? GOSSIP.besieged : [pick(r, GOSSIP.elsewhere)]).map(t => fill(t, b)))
-  }
-  if (towns.has(town.id)) say.push(...GOSSIP.friend.slice(0, threat ? 1 : 3))
-  const mine = town.territory && list[town.territory - 1]
-  if (mine && !mine.heart && mine.owner !== mine.native) say.push(fill(pick(r, GOSSIP.ours), { by: SIDES[mine.owner], from: SIDES[mine.native] }))
-  if (board.campaign) say.push(fill(pick(r, GOSSIP.muster), { by: SIDES[board.campaign.by], place: place(board.campaign.at) }))
-  const lately = list.filter(t => !t.heart && t !== mine && board.since[t.id] > 0 && sim.day - board.since[t.id] <= 4)
-  for (const t of lately.slice(0, 2)) say.push(fill(pick(r, GOSSIP.taken), { by: SIDES[t.owner], place: place(t.id) }))
-  for (const id of Object.keys(board.quiet)) say.push(fill(pick(r, GOSSIP.quiet), { place: place(Number(id)) }))
-  for (const id of Object.keys(board.guests)) say.push(fill(pick(r, GOSSIP.guests), { place: place(Number(id)), by: SIDES[board.guests[Number(id)].of] }))
-  return say
 }

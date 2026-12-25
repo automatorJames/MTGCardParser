@@ -5,11 +5,14 @@ import type { Sim } from '../sim.ts'
 import { meet } from './meeting.ts'
 import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
 import { stop } from './walk.ts'
+import { voicesOf } from '../systems/voices.ts'
 import { matterOf } from '../talk/matters.ts'
 import { soulOf, soulsIn, SPOTS } from '../talk/who.ts'
 
 // Going into places and coming out of them, and doing things with what is there.
 
+/** Whether somebody has anything to say. */
+export const talks = (a: Actor): boolean => a.lines.length > 0 || (!!a.soul && !a.serves)
 /** How near one must be to talk to someone. */
 const TALK = 1.3
 
@@ -24,6 +27,8 @@ export function reachOut(sim: Sim, toward?: number, to: Interest | null = sim.ta
     to.waits = 0
     const soul = soulOf(sim.world, to.soul), matter = soul && matterOf(sim, soul, to)
     if (matter) { say(sim, to, matter.says); matter.then?.(sim) }
+    // Those who live in a town say what they know; everybody else, what they always say.
+    else if (soul && to.said >= to.lines.length) say(sim, to, voicesOf(sim).speak(sim, soul, to))
     else say(sim, to, to.lines[to.said++ % to.lines.length])
   } else placeOf(to).enter(sim, to)
 }
@@ -143,7 +148,7 @@ export function look(sim: Sim, aim?: number) {
     const before = (at: number | undefined): Interest | null => {
       if (at === undefined) return null
       let found: Interest | null = null, least = Infinity
-      for (const o of [...sim.actors.filter(a => a.lines.length), ...about]) {
+      for (const o of [...sim.actors.filter(talks), ...about]) {
         const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
         if ((isActor(o) && d > TALK) || off > 1.2) continue
         if (d + off < least) { found = o; least = d + off }

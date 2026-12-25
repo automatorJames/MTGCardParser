@@ -167,7 +167,7 @@ export class Overlay {
     }
     // The townsfolk near by, by name.
     for (const a of sim.actors) {
-      if (!a.lines.length || a === hover || a === of) continue
+      if (!(a.lines.length || (a.soul && !a.serves)) || a === hover || a === of) continue
       const d = Math.hypot(a.x - me.x, a.y - me.y), at = d < 4 ? view.project(a.x, a.y, topOf(a)) : null
       if (at) this.name(a.name, at.x, at.y, 13, Math.min(0.9, 4 - d), d)
     }

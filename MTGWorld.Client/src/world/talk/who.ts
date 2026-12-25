@@ -1,6 +1,6 @@
 import { bearded } from '../../art/characters.ts'
 import type { Area, Site } from '../area.ts'
-import { type Person, townsfolk as folk, tradeOf } from '../people.ts'
+import { type Person, townsfolk, tradeOf } from '../people.ts'
 import { type Rng, rng } from '../rng.ts'
 import { LAYOUTS } from '../shops/layouts.ts'
 import { KEEPERS, NAMES as STORES } from '../shops/keepers.ts'
@@ -57,7 +57,6 @@ const soul = (town: Site, spot: Spot, nth: number, one: { name: string; variant?
     sex: look === 'hostess' ? 'f' : look === 'host' ? 'm' : /^Dame/.test(one.name) ? 'f' : /^Sir/.test(one.name) ? 'm' : !plain ? null : man ? 'm' : beard ? null : 'f',
   }
 }
-const townsfolk = (r: Rng, region: number, count: number): Person[] => folk(r, region, '', '', count)
 const grown = (r: Rng, region: number): Person[] => townsfolk(r, region % 9, 14).filter(o => o.size > 0.85)
 const called = (one: Person, as: string) => ({ ...one, name: `${one.name.split(' ')[0]} the ${as}` })
 
@@ -97,14 +96,14 @@ export function storeOf(world: Area, town: Site): { nth: number; way: 0 | 1; ton
 export const hasGallery = (world: Area, t: Site): boolean => world.sites.find(s => s.kind === 'town' && s.region === t.region) === t
 
 interface Everybody { souls: Map<string, Soul>; towns: Map<number, Soul[]>; ties: Tie[]; of: Map<string, Tie[]> }
-const known = new WeakMap<Site[], Everybody>()
+const known = new WeakMap<Area, Everybody>()
 function everybody(world: Area): Everybody {
-  let all = known.get(world.sites)
+  let all = known.get(world)
   if (!all) {
     const towns = new Map(world.sites.filter(s => s.kind === 'town').map(t => [t.id, [...street(t), ...inn(t), ...house(t, 'study', 5, 'Elder', 1), ...(hasGallery(world, t) ? [] : house(t, 'chapel', 6, 'Keeper of Candles', 2)), ...house(t, 'hall', 13, 'Marshal', 5), ...smithy(t), ...store(world, t)]]))
     const ties = tie(world, towns), of = new Map<string, Tie[]>()
     for (const t of ties) for (const s of [t.a, t.b]) of.set(s.id, [...(of.get(s.id) ?? []), t])
-    known.set(world.sites, (all = { souls: new Map([...towns.values()].flat().map(s => [s.id, s])), towns, ties, of }))
+    known.set(world, (all = { souls: new Map([...towns.values()].flat().map(s => [s.id, s])), towns, ties, of }))
   }
   return all
 }
@@ -120,7 +119,7 @@ export const other = (t: Tie, me: Soul): Soul => (t.a.id === me.id ? t.b : t.a)
 const ABOUT: Record<TieKind, readonly string[]> = {
   kin: ['the good kettle', 'who was the favorite', 'the family deck', 'a goat', 'the last slice of a pie', 'whose turn it is to visit'],
   grand: ['stories', 'duels', 'climbing on roofs', 'collecting beetles'],
-  game: ['draughts', 'dice', 'horseshoes', 'nine men’s morris', 'arm wrestling', 'a game of cards that has lasted since spring'],
+  game: ['draughts', 'dice', 'horseshoes', 'nine men’s morris', 'arm wrestling', 'dominoes'],
   recipe: ['turnip pie', 'onion soup', 'honey cake', 'pickled eggs', 'plum dumplings', 'mushroom stew'],
   partners: ['a ferry', 'a pancake stall', 'a two-headed cow, for shows', 'a traveling puppet theater', 'a bridge toll', 'an umbrella shop'],
   debt: ['eleven coins', 'a good ladder', 'three hens', 'a pair of boots', 'a Mountain, slightly bent', 'a wheelbarrow'],

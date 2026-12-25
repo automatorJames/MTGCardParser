@@ -23,10 +23,6 @@ const FURNITURE: Furniture[] = [
     'Nails, by size. Then nails by color. Somebody has had a slow winter.', 'You lower the lid, gently. It will keep.'] } },
   { piece: 'barrel', at: [9.4, 7.4], on: [9, 7, 9, 7] },
 ]
-const SAYS = [
-  'I straighten things. Swords, gates, cards. People have to do it themselves.', 'Half this town\u2019s cards have been under my iron. The other half should have been.',
-  'Bring me one that\u2019s creased and I\u2019ll press it flat. It won\u2019t forget, but it\u2019ll stop talking about it.', 'You didn\u2019t hear about the other end of the bench from me.',
-]
 
 export const smithy = furnished({
   name: 'smithy', furniture: FURNITURE,
@@ -37,9 +33,9 @@ export const smithy = furnished({
     room.blocked[2 * room.w + 9] = SOLID
   },
   people(sim, room) {
-    const { id, region } = sim.town ?? { id: 0, region: room.region[0] }, r = rng(9100 + id * 17), one = townsfolk(r, (region + 3) % 9, sim.town?.name ?? '', 'the next town', 14).find(o => Math.floor(o.variant / 1000) === 1)
+    const { id, region } = sim.town ?? { id: 0, region: room.region[0] }, r = rng(9100 + id * 17), one = townsfolk(r, (region + 3) % 9, 14).find(o => Math.floor(o.variant / 1000) === 1)
     if (!one) return []
-    const who = Object.assign(actor(sim, 'villager', region, `${one.name.split(' ')[0]} the Smith`, null, 5.05, 2.65), { variant: one.variant, lines: [0, 1].map(n => SAYS[(id + n * 2 + Math.floor(r() * 2)) % 4]), size: one.size })
+    const who = Object.assign(actor(sim, 'villager', region, `${one.name.split(' ')[0]} the Smith`, null, 5.05, 2.65), { variant: one.variant, size: one.size })
     who.facing = who.stays = Math.PI / 2
     return [who]
   },

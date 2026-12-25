@@ -39,20 +39,6 @@ export const HELD = ['{town} is safe again, thanks to you. The link holds.', 'Yo
 /** What makes one who threatens a town unlike others of its kind: it goes before the kind's name, as in "the Uninvited Juggernaut". */
 export const NUISANCES = ['Uninvited', 'Self-Appointed', 'Door-to-Door', 'Unreasonable', 'Loitering', 'Toll-Taking', 'Overdue', 'Slightly Famous', 'Unpaid', 'Tone-Deaf', 'Twice-Banned', 'Very Local']
 
-// In the towns, as people say it.
-
-export const GOSSIP = {
-  taken: ['Have you been to {place}? It’s {by}’s now. My aunt had only just learned the old anthem.', 'So {by} has {place}. I’ve turned my map the other way up and it’s still so.', '{place} is {by}’s, they tell me. The mud’s the same.'],
-  muster: ['They say {by} is after {place}. If somebody beat a few of theirs, they’d go home. I’m only saying it near you.', 'My cousin saw {by}’s lot camped by {place}. They were practicing looking surprised.'],
-  foiled: ['{by} turned back from {place}! Somebody gave them a hiding. Was it… no. Was it?'],
-  quiet: ['There’s nobody about in {place}. You can hear the grass. I don’t like it.', 'Something’s going to move into {place}, you mark me. Empty places don’t stay empty.'],
-  guests: ['Don’t go into {place}. {by} has let the big ones out there.'],
-  friend: ['It’s you! Sit down. No, not there, that one’s broken.', 'We’ve a verse about you now. It doesn’t rhyme, but it means well.', 'Nobody’s bothered us since you came by. Keep on being alive, would you?', 'My youngest is being you today. She’s beaten the cat twice.'],
-  besieged: ['Did you see it, by the gate? The {foe}. It’s been going through our post.', 'The {foe} says it’s moving in for good. {days} left, and then we’ll have to be nice to it.', 'Somebody ought to have a word with the {foe}. Somebody with a deck.'],
-  elsewhere: ['{town} is in trouble. The {foe}, right at the gate. I’d go myself, only my knee.', 'They’ve sent to us from {town} for help. All we had was advice.'],
-  ours: ['We’re {by}’s now, it seems. They’ve been round about the hedges.', 'New banners at the castle. {by}’s. I’d only just finished being {from}.'],
-} as const
-
 /** Puts words in the blanks, and a capital at the beginning of it and of each sentence. */
 export const fill = (text: string, blanks: Record<string, string | number>): string =>
   text.replace(/\{(\w+)\}/g, (_, k: string) => String(blanks[k] ?? `{${k}}`)).replace(/(^|[.!?] )(“?)([a-z])/g, (_, a: string, q: string, c: string) => a + q + c.toUpperCase())
