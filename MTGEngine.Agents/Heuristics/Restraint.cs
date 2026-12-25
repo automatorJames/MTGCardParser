@@ -632,6 +632,14 @@ public static class Restraint
             && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
     }
 
+    /// <summary>
+    /// Whether the action casts an aura that would remove something as it arrives, with nothing of the opponent's there to remove: Sheltered by
+    /// Ghosts went on Wary Watchdog for its +1/+0 and lifelink on the third turn, across from an empty board.
+    /// </summary>
+    public static bool RemovesNothingYet(GameState state, PlayerId me, LegalAction action) =>
+        Arriving(state, action) is { Face: { IsAura: true } aura, Id: var id } && Arrivals(aura).Where(t => NodeWalker.Nodes(t.Effect).Any(n => n is Exile or Destroy or DealDamage)).ToList() is { Count: > 0 } removing
+        && removing.All(t => Wasted(state, me, id, [t], upTo: true));
+
     /// <summary>Whether all an arrival does is return a card from its player's graveyard, with none there it could be.</summary>
     static bool ReturnsNothing(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
         arrival.Effect is ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone.Zone: "Graveyard" } filter } }

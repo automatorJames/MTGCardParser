@@ -34,6 +34,8 @@ public static class Spending
     /// </summary>
     public static double Cost(GameState state, PlayerId me, LegalAction action, IReadOnlyList<TargetRef> targets, DeckModel decks, bool standing = false, bool learned = false, bool dear = false)
     {
+        if (dear && Restraint.RemovesNothingYet(state, me, action) && state.Player(me).Hand.Count <= 7 && 2 * Restraint.Incoming(state, me) < state.Player(me).Life)
+            return Likely * Expected(state, me, int.MaxValue, decks, learned);
         if (Reach(state, me, action, dear) is not { } reach || state.Player(me).Hand.Count > 7 || 2 * Restraint.Incoming(state, me) >= state.Player(me).Life)
             return 0;
         // The target chosen, or (it's chosen as the permanent arrives) the best there is.

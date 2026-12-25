@@ -445,6 +445,23 @@ public sealed class BotJudgementTests2
         Assert.Equal(savior, Best(The(game, "Baseball Bat")));
     }
 
+    // The user's report: Sheltered by Ghosts went on Wary Watchdog on the third turn, with nothing across the table for it to exile.
+    [Fact]
+    public void An_aura_that_removes_as_it_arrives_waits_for_something_to_remove()
+    {
+        Game Third(IDecisionMaker first, params (string, PlayerId, Zone)[] more) =>
+            Board(first, new PassiveAgent(), "Plains", 3, [("Sheltered by Ghosts", P0, Zone.Hand), ("Grizzly Bears", P0, Zone.Battlefield), .. more]);
+        double Cost(Game game)
+        {
+            game.Emit(new StepBegan(Step.Main1, P0));
+            return Spending.Cost(game.State, P0, game.LegalActions(P0).OfType<CastSpell>().Single(), [], null, dear: true);
+        }
+        Assert.True(Cost(Third(null)) > 1);
+        Assert.Equal(0, Cost(Third(null, ("Hill Giant", P1, Zone.Battlefield))));
+        // (With an artifact there it has something to take too.)
+        Assert.Equal(0, Cost(Third(null, ("Baseball Bat", P1, Zone.Battlefield))));
+    }
+
     // The user's report: Toby's 4/4 Beast, which can't attack alone, stayed home, for a blocker would have eaten Toby.
     [Fact]
     public void One_that_cannot_attack_alone_takes_another_along()
