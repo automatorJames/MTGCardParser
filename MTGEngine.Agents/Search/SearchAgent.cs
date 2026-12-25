@@ -917,7 +917,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
         bool ForNothing(ChooseTargets asked, TargetRef x) => _options.Pinned && Heuristics.Restraint.NothingLeft(probe.State, asked.Source, x)
-            || _options.SaveTricks && Heuristics.Restraint.OutsideTheFight(probe.State, asked.Player, asked.Source, x)
+            || _options.Pinned && Heuristics.Restraint.RemovesNothing(probe.State, asked.Player, asked, x)
+            || _options.SaveTricks && (Heuristics.Restraint.OutsideTheFight(probe.State, asked.Player, asked.Source, x) || Heuristics.Restraint.NoFightLeft(probe.State, asked.Player, asked.Source, x))
             || _options.Gives && (Heuristics.TargetIntent.GivesNothing(probe.State, asked, x) || Heuristics.TargetIntent.AlreadyAttachedTo(probe.State, asked, x));
         if (probe.Found is { Candidates.Count: > 0, Min: > 0 } wanted && wanted.Candidates.All(x => ForNothing(wanted, x)))
             return [];

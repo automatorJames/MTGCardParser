@@ -107,6 +107,13 @@ public static class CardRoles
         (x.Back is { } back ? x.Abilities.Concat(back.Abilities) : x.Abilities).SelectMany(NodeWalker.Nodes).OfType<ChangeZone>()
             .Any(z => z.To?.Zone == "Battlefield" && z.Objects is ObjectSelector { Filter.Zone.Zone: "Graveyard" }))).Value;
 
+    static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _delirium = new();
+
+    /// <summary>Whether the card counts the card types in its player's graveyard, as delirium does.</summary>
+    public static bool CountsCardTypes(CardDefinition card) => _delirium.GetValue(card, x => new StrongBox<bool>(
+        (x.Back is { } back ? x.Abilities.Concat(back.Abilities) : x.Abilities).SelectMany(NodeWalker.Nodes)
+            .Any(n => n is DistinctCount { Aspect: "CardTypes", Among: ObjectSelector { Filter.Zone.Zone: "Graveyard" } }))).Value;
+
     static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _answers = new();
 
     /// <summary>

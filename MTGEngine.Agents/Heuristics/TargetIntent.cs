@@ -193,6 +193,14 @@ public static class TargetIntent
         decision.Source is { } source && state.Object(source) is { AttachedTo: { } host } && target.Object == host
         && EffectOf(state, decision) is Attach { Attachment: Self };
 
+    /// <summary>
+    /// Whether a card exiled from a graveyard is one more towards what the source counts ("three or more cards exiled with this creature",
+    /// Veteran Survivor, whose survival left its player's Terramorphic Expanse, the only card in any graveyard, where it was).
+    /// </summary>
+    public static bool CountsExiled(GameState state, ChooseTargets decision) =>
+        decision.Slot is ObjectSelector { Filter.Zone.Zone: "Graveyard" } && decision.Source is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Battlefield } source && EffectOf(state, decision) is Exile
+        && Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>().Any(x => x.While is not null && NodeWalker.Nodes(x.While).Any(n => n is Related { Relation: Relation.ExiledWith, To: Self }));
+
     // Having one twice does nothing (not ward, toxic, prowess or annihilator, which add up, nor protection, which is from something).
     static readonly HashSet<string> NoMoreOfIt = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -207,8 +215,12 @@ public static class TargetIntent
     {
         if (decision.Source is not { } id || state.Object(id) is not { } source || target.Object is not { } on || state.Object(on) is not { Zone: MTGEngine.Core.Zone.Battlefield } held)
             return false;
+        // (Or will have, from a spell or ability of its player's waiting to resolve: two Tunnels of Hate trigger together, and the second double
+        // strike went to the creature the first was given to.)
+        var coming = state.Stack.Where(x => x.Controller == decision.Player && x.Targets.Contains(target)).SelectMany(x => x.Effects).SelectMany(NodeWalker.Nodes).OfType<Pump>()
+            .Where(x => x is { Remove: false, ChoiceOf: null, Keywords: not null }).SelectMany(x => x.Keywords).Select(x => x.Keyword).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool Has(IReadOnlyList<KeywordInstance> keywords) => Characteristics.Of(state, held) is var traits
-            && keywords.All(k => k is { Amount: null, Cost: null, Parameter: null, Stats: null } && NoMoreOfIt.Contains(k.Keyword) && traits.HasKeyword(k.Keyword));
+            && keywords.All(k => k is { Amount: null, Cost: null, Parameter: null, Stats: null } && NoMoreOfIt.Contains(k.Keyword) && (traits.HasKeyword(k.Keyword) || coming.Contains(k.Keyword)));
         // What it gives what it's attached to; its other abilities do nothing for that, but one that watches ("whenever equipped creature attacks").
         bool OnlyGives(IEnumerable<Ability> abilities, bool arriving) => abilities.ToList() is var all && all.OfType<StaticAbility>().Any() && all.All(a => a switch
         {
@@ -225,7 +237,7 @@ public static class TargetIntent
             return source.Zone == MTGEngine.Core.Zone.Battlefield && OnlyGives(Characteristics.AbilitiesOf(state, source), false);
         // The whole of what the spell or ability does.
         if (effect is null || !(source.Zone == MTGEngine.Core.Zone.Battlefield ? Characteristics.AbilitiesOf(state, source) : source.Card.Abilities)
-                .Any(a => ReferenceEquals(effect, a switch { SpellAbility spell => spell.Effect, ActivatedAbility activated => activated.Effect, _ => null })))
+                .Any(a => ReferenceEquals(effect, a switch { SpellAbility spell => spell.Effect, ActivatedAbility activated => activated.Effect, TriggeredAbility triggered => triggered.Effect, _ => null })))
             return false;
         if (source.Zone != MTGEngine.Core.Zone.Battlefield && source.Card.Abilities.Any(a => a is not (SpellAbility or KeywordLine) || a is SpellAbility spell && !ReferenceEquals(spell.Effect, effect)))
             return false;
@@ -250,6 +262,10 @@ public static class TargetIntent
         IEnumerable<IrNode> roots = obj.Card.Abilities;
         if (obj.Card.Back is { } back)
             roots = roots.Concat(back.Abilities);
+        // (A room whose second door was opened first is its second half, and its first still to be opened is told by neither: Glassworks was
+        // unlocked with Shattered Yard open and no creature across the table, nothing knowing what its 4 damage was for.)
+        if (obj.FrontFace is { } front && !ReferenceEquals(front, obj.Card))
+            roots = roots.Concat(front.Abilities);
         // (And the text it's cast with cleaved, without its bracketed words: Parasitic Grasp's "target creature" had no intent,
         // so Search aimed its 3 damage at its own Fearsome Werewolf.)
         if (obj.Card.Cleaved is { } cleaved)
