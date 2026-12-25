@@ -20,14 +20,15 @@ export function Dare({ game, onClose, say }: ScreenProps) {
   const refuse = () => { setGone(true); onClose(); decline(dare.id).then(() => say('Wise. Dull, but wise.'), e => say((e as Error).message)) }
   return (
     <div className="sheet ante dare" role="dialog" aria-label={ASKS[n]}>
-      <h2>{ASKS[n]}</h2>
+      <h2>One more duel?</h2>
+      <blockquote><b>{dare.foe}</b>“{ASKS[n]}”</blockquote>
       <p>{WHY[n].replace('{Foe}', dare.foe === dare.creature && k ? `The ${dare.foe}` : dare.foe)}</p>
       <div className="stakes">
         <figure><figcaption>What you just won</figcaption><div>{mine ? <PixelCard card={mine} width={230} copy={copy} /> : null}</div></figure>
-        <figure><figcaption>What it puts up</figcaption><div>{theirs ? <PixelCard card={theirs} width={230} offered /> : null}</div></figure>
+        <figure><figcaption>What it stakes now</figcaption><div>{theirs ? <PixelCard card={theirs} width={230} offered /> : null}</div></figure>
       </div>
-      <p>Win, and you have both. Lose, and it goes off with {dare.card}, very pleased with itself.</p>
-      <div className="answers"><button className="go" onClick={accept}>Double</button><button onClick={refuse}>No, thank you</button></div>
+      <p>If you win this duel, you keep both cards. If you lose, it takes {dare.card} back. Say no, and you keep what you won.</p>
+      <div className="answers"><button className="go" onClick={accept}>Duel for both</button><button onClick={refuse}>No, thank you</button></div>
     </div>
   )
 }

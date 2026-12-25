@@ -7,12 +7,12 @@ function Asked({ with: w, onClose, game }: ScreenProps) {
   const { foe, look, strength, life } = w as Rematch
   const play = () => { onClose(); game.sim.wants.push({ kind: 'ante', foe, deck: foe, strength, life }) }
   return (
-    <div className="sheet ante rematch" role="dialog" aria-label={`The ${foe} wants a duel`}>
-      <h2>The {foe} wants a duel</h2>
+    <div className="sheet ante rematch" role="dialog" aria-label={`The ${foe} wants a game`}>
+      <h2>The {foe} is sore</h2>
       <Pose look={look} scale={4} />
       <p>{PLEAS[look]}</p>
-      <p>The card it dropped is yours whatever you say. If you duel, you each stake one more card, drawn at random from your decks, and the winner keeps both.</p>
-      <div className="answers"><button className="go" autoFocus onClick={play}>Duel</button><button onClick={onClose}>Not today</button></div>
+      <p>What it carried is yours either way. If you play, each of you stakes a card, as on any road.</p>
+      <div className="answers"><button className="go" autoFocus onClick={play}>Go on, then</button><button onClick={onClose}>Not today</button></div>
     </div>
   )
 }

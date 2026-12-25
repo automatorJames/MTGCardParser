@@ -14,9 +14,9 @@ function Asked({ with: w, onClose, game }: ScreenProps) {
   }
   return (
     <div className="sheet ante rematch" role="dialog" aria-label={`${it.name} will duel you`}>
-      <h2>{it.name}</h2>
+      <h2>A duel in the hall</h2>
       <Portrait look={it.look} region={it.region} variant={it.variant} k={4} whole />
-      <p>“{r.asks}”</p>
+      <blockquote><b>{it.name}</b>“{r.asks}”</blockquote>
       <p>You and {it.name} each stake a card, drawn at random from your decks. The winner keeps both.{fared ? ` You have met this deck before: won ${fared[0]}, lost ${fared[1]}.` : ''}</p>
       <div className="answers"><button className="go" autoFocus onClick={play}>Play</button><button onClick={onClose}>Not today</button></div>
     </div>
