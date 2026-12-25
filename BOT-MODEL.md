@@ -434,3 +434,36 @@ The folder holds the program, the rules file and the decks; the old side is in `
 **Checked before,** by each game's `moves`, on 12 games of seed 979,500,000, one thread a game: old loaded into the new program plays the same moves as by its own program and engine, 12 of 12; new loaded the same as not loaded, 12 of 12; with the sides swapped the same games mirrored, 12 of 12; old against new differs from new against new in 11. A tip built before the last merge played those twelve games as this one does. Two games of seed 979,000,003, not in the match, came out move for move on FROST as here, beside the match running there; the other three machines haven't been tried with this folder. No game threw. A switch the new side doesn't know stops the run before its first game.
 
 **Time, measured before the match:** 24 games of seed 978,500,000 (not in the match) on an i9-13900K shared with other work, three games at once, two threads each: 295 ms a searched decision for the new side (761 decisions), 302 for the old (729); the longest single answer 1.6 seconds against 1.3. Those games were played by the build before the last merge, which changes no play.
+
+## Close choices played out, in the form for the service, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. The two matches above say that strong play wins when the bot uses it directly, the stronger arm by 57.8% of 600 games. This one asks it again of the bot as it is now, with all of the night's mends, and in the form that would go live.
+
+**The new side** plays its close choices out: `closedeals=8,closewithin=0.04,closeplans=4,closeturns=2,closerolls=8,closeweight=0.4,closeplain=1`, half by the hand-made word and half by the trained one (`bot-models/close-judge.json`, the same file as in arm B). **The old side** is the same bot without it. Both sides are one build, 52af48019, with 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1,arriving=1,opens=1,within=1` and `horizon=2`.
+
+**The good players are kept plain** (`closeplain=1`): one turn ahead, without weighing choices on the way of a play or the order of two plays, as those of arms A and B were. On six close choices timed side by side (a bot with horizon 2, 16 threads of an i9-13900K on which somebody was playing) a choice took 2.9 seconds with them and 6.4 with good players that think as the bot itself does; the slowest took 4.7 and 9.8. The two chose differently in three of the six, and which of them plays better isn't known.
+
+**The match.** 300 pairs of games with the ten Duskmourn decks, seed 1,120,000,000 (no run used it before). No early stop and no look at the score on the way. 600 games are what the four workers play of this form in about four hours, going by arm B's pace; 2,000 would take them about 14.
+
+`bash C:/tmp/ag/m3/match-c/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file, the decks and the judge. A part of the games: a second word such as `only=0-199`. `python C:/tmp/ag/m1/pairs.py 300 1120000000` puts the runs together and tells only how many games are in until all 600 are.
+
+| File | sha256 |
+|---|---|
+| Bots, `match-c/MTGEngine.Agents.dll`, clean checkout of 52af48019 | `507404193e9cb7c8b3a8ee1090e42bdca4ea8daef4a18f670d424f1da02d1350` |
+| Engine, `match-c/MTGEngine.Core.dll` | `4e2e5aca24ec2e444f7196e766e5dac8da74ef2ffbd725299ea7dac1837e2d9a` |
+| Program, `match-c/ConsoleUtility.dll` | `1e0ecb95e6668ed4d2124c066c69d6d157cbe109e45db01cac22fe6f446f5e43` |
+| Rules, `match-c/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+| Judge, `match-c/close-judge.json` | `d2a8c9ee7be8424de5f230da762e16b099a088137e1c30f6d9396eeecca55382` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs. 600 games show it to about 2.7 points either way, so a gain of 5 or more will nearly always show as one, and a gain of 2 or 3 most likely won't.
+- **Better:** the interval lies wholly above 50%. The form goes live, with `closeseconds=5`.
+- **Worse:** wholly below 50%. It stays off.
+- **Otherwise open:** it stays off, being the slower. It is told as it is, not made up for with more pairs of the same match; a longer match would be a new one, from another seed.
+- **Less of a gain than arm B's is to be expected:** both sides look two turns ahead here, which mends the same short sight, and the old side has all of the night's mends. No gain here would not say that arms A and B were luck.
+- It weighs the bot only against itself with these decks.
+
+**What the match has not of the live form:** the limit. The workers play many games at once on two threads each, where 5 seconds would cut nearly every choice, so the full form plays there. On this machine, by the choices timed before the match, 5 seconds would have cut none of 52: 46 with the bot at horizon 1 and before the night's mends (32 threads, mean 1.6 seconds, slowest 4.7), and the six above. None of 52 still allows about one in 17. Where the limit does cut, deals not played through count by the hand-made word after one turn, and those that hadn't got that far don't count.
+
+**Checked before:** four games of seed 5,220,000 (not in the match), played by the start command on this machine alone, twice, with three games at once and with two: the same moves both times, 4 of 4, and none threw. The new side took 7.9 and 9.6 seconds a searched decision there, the old 0.43 and 0.49, on efficiency cores shared with other work; the longest single answer was 53 seconds against 1.6. No worker has been tried with this folder.
