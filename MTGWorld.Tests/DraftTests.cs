@@ -1,6 +1,6 @@
-using MTGDuel.Server;
 using MTGDuel.Server.Cards;
 using MTGDuel.Server.Decks;
+using Microsoft.Extensions.DependencyInjection;
 using MTGWorld.Server;
 using Xunit;
 using Xunit.Abstractions;
@@ -12,18 +12,8 @@ namespace MTGWorld.Tests;
 public sealed class DraftTests(Cards cards, ITestOutputHelper output)
 {
     static Ratings _ratings;
-    readonly Calendar _calendar = new(cards.Pool);
-    Ratings Ratings => _ratings ??= new Ratings(cards.Pool, Catalog(), cards.Decks, cards.Market);
-
-    static CardCatalog Catalog()
-    {
-        var settings = new DuelSettings();
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "MTGCardParser.sln")))
-            root = Path.GetDirectoryName(root);
-        settings.ResolveAgainst(Path.Combine(root, "MTGWorld.Server"));
-        return new CardCatalog(settings.AssetsRoot);
-    }
+    readonly Calendar _calendar = cards.Services.GetRequiredService<Calendar>();
+    Ratings Ratings => _ratings ??= new Ratings(cards.Pool, cards.Services.GetRequiredService<CardCatalog>(), cards.Decks, cards.Market);
 
     /// <summary>A draft in which the player's seat is filled as the others are.</summary>
     Draft Drafted(string set, int seed, int games = 1, Func<Draft, string> pick = null)
@@ -100,13 +90,16 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
                     var spells = deck.Except(lands).ToList();
                     Assert.True(spells.All(x => x.Count <= seat.Pool.Count(c => c.Name == x.Name)), what);
                     Assert.True(lands.Sum(x => x.Count) is 17 or 18, what);
-                    Assert.True(spells.Sum(x => cards.Pool.Card(x.Name).Types.Contains("Creature") ? x.Count : 0) >= 7, what);
+                    Assert.True(Creatures(deck) >= 5, what);
                     Assert.True(lands.Count <= 3, what);
                 }
+                Assert.True(decks.Average(Creatures) >= 9, $"{set.Name} {seed}: {string.Join(", ", decks.Select(Creatures))} creatures");
                 if (seed == 0)
-                    output.WriteLine($"{set.Name}: {string.Join(" | ", decks.Select((d, i) => $"{string.Concat(d.Where(x => Starters.IsFree(x.Name)).Select(x => "WUBRG"[Array.IndexOf(Starters.Basics, x.Name)]))} {Drafters.Judge(d, Ratings):F1}"))}");
+                    output.WriteLine($"{set.Name}: {string.Join(" | ", decks.Select((d, i) => $"{string.Concat(d.Where(x => Starters.IsFree(x.Name)).Select(x => "WUBRG"[Array.IndexOf(Starters.Basics, x.Name)]))} {Drafters.Judge(d, Ratings):F1} {Creatures(d)}"))}");
             }
     }
+
+    int Creatures(IReadOnlyList<DeckEntry> deck) => deck.Sum(x => cards.Pool.Card(x.Name).Types.Contains("Creature") ? x.Count : 0);
 
     [Fact]
     public void A_draft_put_away_after_any_pick_goes_on_as_it_would_have()
@@ -172,7 +165,7 @@ public sealed class DraftTests(Cards cards, ITestOutputHelper output)
             var fee = Mix.Of(set, _calendar).Fee(cards.Market);
             var got = Enumerable.Range(0, 12).Average(seed => Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(x => cards.Market.Of(x.Name).Price).Name).Table[0].Pool.Sum(x => Market.Gives(cards.Market.Of(x.Name))));
             output.WriteLine($"{set.Name}: fee {fee}, sold for {got:F0} on the average");
-            if (set.Index > 99) Assert.True(got < fee * 1.05, $"{set.Name}: {fee} for {got:F0}");
+            Assert.True(got < fee * 1.15, $"{set.Name}: {fee} for {got:F0}");
         }
     }
 

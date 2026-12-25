@@ -67,7 +67,7 @@ public static class Drafters
             var card = ratings.Of(x.Name);
             var score = card.Score + temper.Noise * Gauss(chance) + (x.Foil ? 0.3 : 0) + temper.Rares * x.Rarity
                 // Nobody here passes a Black Lotus, whatever deck they are making; it would be a living otherwise to pick for the money.
-                + (0.8 + temper.Rares) * Math.Max(0, Math.Log2(Math.Max(1, card.Price) / 75.0));
+                + (0.8 + 0.5 * temper.Rares) * Math.Max(0, Math.Log2(Math.Max(1, card.Price) / 75.0));
             if (card.Land)
                 return score;
             // A color they aren't in counts against a card the more, the further they have gone in others.
@@ -76,7 +76,7 @@ public static class Drafters
             if (card.Colors.Length > 2)
                 score -= 1.5;
             if (card.Creature)
-                score += temper.Creatures + (creatures < made * 0.55 ? 0.9 : 0) + (made > 15 && early < made / 9 && card.Cost <= 2 ? 0.5 : 0);
+                score += temper.Creatures + Math.Clamp(0.5 * (made * 0.5 - creatures), 0, 2) + (made > 15 && early < made / 9 && card.Cost <= 2 ? 0.5 : 0);
             if (card.Cost >= 5)
                 score += temper.Big * (card.Cost - 4) - (late > made / 5 + 1 ? 0.8 : 0);
             else if (card.Cost <= 2)

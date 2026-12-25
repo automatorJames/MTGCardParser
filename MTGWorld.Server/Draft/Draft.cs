@@ -65,6 +65,10 @@ public sealed class Draft
     public bool Paid { get; set; }
     /// <summary>The match the player is playing now, on the duel server's matches.</summary>
     public string Match { get; set; }
+    /// <summary>The round that match is of. One that is over stays until the player gets up from it, and the next round may have been called by then.</summary>
+    public int MatchRound { get; set; }
+    /// <summary>Whether that match is still to be decided.</summary>
+    [JsonIgnore] public bool Playing => Match is not null && MatchRound == Rounds.Count && Mine is { Winner: null };
 
     public static Draft Begin(Mix mix, string town, int games, int seed, Market market)
     {

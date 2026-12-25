@@ -4,11 +4,10 @@ using MTGDuel.Server.Cards;
 namespace MTGWorld.Server;
 
 /// <summary>
-/// A set as it came out. <see cref="Index"/> is its place in the calendar, <see cref="Key"/> its name among the client's files,
-/// and <see cref="Cards"/> its cards by the rarity they had in it: common, uncommon, rare. Each card is there once, basic
-/// lands not at all.
+/// A set as it came out: <see cref="Cards"/> are its cards by the rarity they had in it, common, uncommon,
+/// rare, each once and basic lands not at all.
 /// </summary>
-public sealed record CardSet(int Index, string Key, string Name, string Code, IReadOnlyList<string> Also, DateOnly Released, IReadOnlyList<IReadOnlyList<string>> Cards)
+public sealed record CardSet(int Index, string Key, string Name, string Code, IReadOnlyList<string> Also, DateOnly Released, IReadOnlyList<IReadOnlyList<string>> Cards) : WorldSet(Index, Key, Name, Code)
 {
     public int Count => Cards.Sum(x => x.Count);
 }
@@ -18,7 +17,7 @@ public sealed record CardSet(int Index, string Key, string Name, string Code, IR
 /// number, <c>released</c>: the index of the latest set that is out, 0 at the start. A card is out once any of its sets is.
 /// Only cards that are traded are in it, which are those the engine can run. Alpha stands for Beta and Unlimited too.
 /// </summary>
-public sealed class Calendar
+public sealed class Calendar : ICalendar
 {
     sealed record Row(string Key, string Name, string Code, string[] Also, DateOnly Released, string[] Common, string[] Uncommon, string[] Rare);
 
@@ -66,7 +65,12 @@ public sealed class Calendar
     /// <summary>How rare a card was in a set: 0 common, 1 uncommon, 2 rare; null if it wasn't in it.</summary>
     public int? RarityIn(string card, string set) => Cards.TryGetValue(card, out var sets) && IndexOf(set) is var index && sets.Any(x => x.Set == index) ? sets.First(x => x.Set == index).Rarity : null;
 
-    public bool IsOut(string card, int released) => Cards.TryGetValue(card, out var sets) && sets[0].Set <= released;
+    /// <summary>Basic lands always are.</summary>
+    public bool IsOut(string card, int released) => Starters.IsFree(card) || Cards.TryGetValue(card, out var sets) && sets[0].Set <= released;
+
+    IReadOnlyList<WorldSet> ICalendar.Sets => Sets;
+    WorldSet ICalendar.FirstSet(string card) => FirstSet(card);
+    IReadOnlyList<WorldSet> ICalendar.SetsOf(string card) => SetsOf(card);
 
     /// <summary>The sets that are out, the oldest first.</summary>
     public IReadOnlyList<CardSet> Out(int released) => [.. Sets.Take(released + 1)];

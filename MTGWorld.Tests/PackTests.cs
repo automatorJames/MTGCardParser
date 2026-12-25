@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MTGWorld.Server;
 using Xunit;
 using Xunit.Abstractions;
@@ -7,7 +8,7 @@ namespace MTGWorld.Tests;
 [Collection(WithCards.Name)]
 public sealed class PackTests(Cards cards, ITestOutputHelper output)
 {
-    readonly Calendar _calendar = new(cards.Pool);
+    readonly Calendar _calendar = cards.Services.GetRequiredService<Calendar>();
 
     [Fact]
     public void A_pack_is_fifteen_cards_by_rarity_or_eight_of_an_early_set_and_none_twice()

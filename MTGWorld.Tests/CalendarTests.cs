@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MTGWorld.Server;
 using Xunit;
 
@@ -6,7 +7,7 @@ namespace MTGWorld.Tests;
 [Collection(WithCards.Name)]
 public sealed class CalendarTests(Cards cards)
 {
-    readonly Calendar _calendar = new(cards.Pool);
+    readonly Calendar _calendar = cards.Services.GetRequiredService<Calendar>();
 
     [Fact]
     public void Thirty_sets_come_out_in_the_order_they_did()

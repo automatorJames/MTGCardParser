@@ -5,19 +5,19 @@ using MTGDuel.Server.Hubs;
 namespace MTGWorld.Server;
 
 /// <summary>Packs and drafts as a part of the game's server: their tables, their addresses (Shapes.cs lists them) and what the client is told.</summary>
-public sealed class DraftModule : IDisposable
+public sealed class DraftModule : IWorldModule, IDisposable
 {
     readonly Drafts _drafts;
     readonly DraftStore _store;
     readonly Tables _tables;
     readonly Timer _tidy;
 
-    public DraftModule(IHoldings holdings, Calendar calendar, Market market, CardPool pool, CardCatalog catalog, DeckCatalog decks, MatchRegistry matches)
+    public DraftModule(WorldStore world, Calendar calendar, Market market, CardPool pool, CardCatalog catalog, DeckCatalog decks, MatchRegistry matches)
     {
         var ratings = new Ratings(pool, catalog, decks, market);
-        _store = new DraftStore(holdings);
+        _store = new DraftStore(world);
         _tables = new Tables(matches);
-        _drafts = new Drafts(_store, holdings, calendar, market, ratings, new QuickGames(decks, ratings), _tables);
+        _drafts = new Drafts(_store, world, calendar, market, ratings, new QuickGames(decks, ratings), _tables);
         // The duels on the road are tidied every minute, and whatever is no duel is thrown out then: these are put by a little sooner.
         _tidy = new Timer(_ => Tidy(DateTime.UtcNow + TimeSpan.FromSeconds(90)), null, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(20));
     }
@@ -27,9 +27,9 @@ public sealed class DraftModule : IDisposable
     public object View(int player) => _drafts.Part(player);
     public Drafts Drafts => _drafts;
 
-    public void Map(RouteGroupBuilder world)
+    public void Map(RouteGroupBuilder api)
     {
-        var player = world.MapGroup("/players/{id:int}");
+        var player = api.MapGroup("/players/{id:int}");
         player.MapGet("/packs", (int id) => _drafts.Packs(id));
         player.MapPost("/packs/buy", (int id, BuyPack body) => _drafts.Buy(id, body));
         player.MapPost("/packs/{pack:int}/open", (int id, int pack) => _drafts.Open(id, pack));
