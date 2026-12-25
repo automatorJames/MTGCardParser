@@ -27,7 +27,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   ) : null
 }
 
-export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string }
+export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string; says?: string }
 
 /** What the duel is for, laid on the table before it begins. */
 export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: () => void }) {
@@ -37,6 +37,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
       <h2>{duel.foe}</h2>
       <Against duel={duel} foe={foe} />
       <Temper of={foe.deck} said />
+      {foe.says && <p className="says">“{foe.says}”</p>}
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)

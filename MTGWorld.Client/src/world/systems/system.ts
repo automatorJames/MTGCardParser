@@ -20,6 +20,8 @@ export interface System {
   happened?(sim: Sim, happening: Happening): void
   /** Someone has hold of the player, or is challenged. To answer true is to have seen to it: then there is no meeting, and no duel. */
   met?(sim: Sim, foe: Actor, how: Encounter['how']): boolean | void
+  /** The player has won against someone. To answer true is to have seen to it: then that one isn't gone from the world, as they would be. */
+  fell?(sim: Sim, foe: Actor): boolean | void
   /** A meeting is over, and how it went. One that was beaten is gone already. */
   parted?(sim: Sim, foe: Actor, how: Encounter['how'], won: boolean): void
   /** While a blow is being struck, for whatever isn't anyone: touched says whether it is at a spot just now. */

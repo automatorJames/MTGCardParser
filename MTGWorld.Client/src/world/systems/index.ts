@@ -4,6 +4,7 @@ import { comeback } from './comeback.ts'
 import { den } from './den.ts'
 import { links } from './links.ts'
 import { drafting } from './drafting.ts'
+import { guardians } from './guardians.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
 import { territories } from './territories.ts'
@@ -20,6 +21,7 @@ export const makeSystems = (): System[] => [
   territories(),
   links(),
   drafting(),
+  guardians(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]

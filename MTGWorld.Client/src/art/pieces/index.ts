@@ -2,6 +2,7 @@ import type { Model } from '../models.ts'
 import { bookstand } from './bookstand.ts'
 import { COTTAGE } from './cottage.ts'
 import { PACKRACK } from './packrack.ts'
+import { HALL } from './hall.ts'
 import { SHOP } from './shop.ts'
 import { SMITHY } from './smithy.ts'
 import { STORES } from './stores.ts'
@@ -24,6 +25,7 @@ const PIECES = (): PieceArt[] => [
   ...SMITHY,
   ...STORES,
   PACKRACK,
+  ...HALL,
 ]
 
 let known: Map<string, PieceArt> | null = null

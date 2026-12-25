@@ -73,14 +73,15 @@ public sealed class Duels
     static string InWords(string foe) => foe.StartsWith("The ") ? $"the {foe[4..]}" : foe;
 
     /// <summary>Sits the player down with whoever caught them. One who is in a duel already goes on with that.</summary>
-    public DuelView Begin(int player, Challenge with)
+    /// <param name="own">Whom it is with, if it is no creature of the land's: someone with a deck of their own, who is called just what the challenge calls them.</param>
+    public DuelView Begin(int player, Challenge with, Rival own = null)
     {
         lock (_beginning)
         {
-            var rival = Rivals.Of(with.Rival) ?? throw new RefusedException("No one of that name plays.");
+            var rival = own ?? Rivals.Of(with.Rival) ?? throw new RefusedException("No one of that name plays.");
             if (Current(player) is { } already)
                 return already;
-            var foe = Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
+            var foe = own is not null ? with.Foe : Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
             if (_game.Carried(player) is not { } deck)
                 throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
             var (yours, theirs) = _game.Stakes(deck.Main, rival);
@@ -93,7 +94,7 @@ public sealed class Duels
             {
                 match = _matches.Create(new MatchSetup([
                     new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead()),
-                    new SeatSetup(foe, false, Player(with.Strength), $"{Format}/{rival.Name}", Life: them.Life, Ahead: them.Ahead()),
+                    new SeatSetup(foe, false, Player(with.Strength), own is null ? $"{Format}/{rival.Name}" : null, own is null ? null : Text(own.Deck, []), them.Life, them.Ahead()),
                 ], House: house.Count > 0 ? house : null));
             }
             catch (HubException ex)
@@ -128,7 +129,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName, ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : null), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);

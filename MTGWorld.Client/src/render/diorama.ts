@@ -173,6 +173,8 @@ export class Diorama {
   private readonly ray = new THREE.Raycaster()
   private pitch = LOOKS[0].pitch
   private focus = true
+  /** How near the camera has come to what the player is made to watch, where 1 is as always. */
+  private nearer = 1
   private w = 1
   private h = 1
   private readonly eye = new THREE.Vector3()
@@ -763,14 +765,15 @@ export class Diorama {
     }
 
     const l = LOOKS[this.look]
-    const at = new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
+    const watched = sim.scene, at = watched ? new THREE.Vector3(watched.x, groundAt(a, watched.x, watched.y) * STEP + watched.up, watched.y) : new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
     // In a room the whole of it is in view, and the camera only leans the player's way; down a dungeon it looks ahead.
-    if (this.inside?.as.follows) at.z -= 1.6
-    else if (this.inside) at.lerp(new THREE.Vector3(a.w / 2, STEP + 0.75, a.h / 2 + 0.1), 0.8)
+    if (!watched && this.inside?.as.follows) at.z -= 1.6
+    else if (!watched && this.inside) at.lerp(new THREE.Vector3(a.w / 2, STEP + this.inside.as.high, a.h / 2 + 0.1), 0.8)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
-    else this.eye.lerp(at, 1 - Math.exp(-dt * 5))
+    else this.eye.lerp(at, 1 - Math.exp(-dt * (watched ? 2.2 : 5)))
+    this.nearer += ((watched?.near ?? 1) - this.nearer) * (1 - Math.exp(-dt * 2.2))
     this.pitch += (l.pitch - this.pitch) * (1 - Math.exp(-dt * 5))
-    const p = (this.pitch * Math.PI) / 180, d = l.far * this.distance
+    const p = (this.pitch * Math.PI) / 180, d = l.far * this.distance * this.nearer
     this.camera.position.set(this.eye.x, this.eye.y + Math.sin(p) * d, this.eye.z + Math.cos(p) * d)
     this.camera.lookAt(this.eye)
     if (this.shake > 0) {

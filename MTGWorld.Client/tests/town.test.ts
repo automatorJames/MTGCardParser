@@ -35,7 +35,7 @@ test('no blow is struck in town, however it is asked for; a hand is held out ins
 test('one click on anyone in any town goes to them, and they stop, turn and speak', () => {
   for (let n = 0; n < 5; n++) {
     const sim = inTown(n)
-    assert.equal(sim.actors.length, 12)
+    assert.equal(sim.actors.filter(a => a.look === 'villager').length, 12)
     for (const who of sim.actors) {
       sim.visit(who)
       assert.ok(until(sim, () => sim.speech?.of === who, 25) < 25, `${sim.area.name}: ${who.name}`)
@@ -73,7 +73,7 @@ test('someone the player has turned away from goes about their day again', () =>
 
 test('everything there is to look at in a town can be gone to and has something to show', () => {
   const sim = inTown(), things = sim.area.sites.filter(s => s.kind === 'thing' && !s.act)
-  assert.equal(things.length, 3)
+  assert.ok(things.length >= 3)
   for (const t of things) { sim.visit(t); assert.ok(until(sim, () => sim.speech?.of === t, 25) < 25, t.name) }
 })
 
@@ -104,11 +104,11 @@ test('the people of a town are the same each time, and no two share a name or a 
   const look = (a: Actor) => Buffer.from(paintCharacter('villager', a.region, 'front', 0, false, false, a.variant).data).toString('base64')
   const towns = new Sim(7, 4, worldSeven()).world.sites.filter(s => s.kind === 'town').length
   for (let n = 0; n < towns; n++) {
-    const all = inTown(n).actors
+    const people = () => inTown(n).actors.filter(a => a.look === 'villager'), all = people()
     assert.equal(new Set(all.map(a => a.name)).size, 12)
     assert.equal(new Set(all.map(look)).size, 12)
     assert.ok(all.every(a => isActor(a) && a.lines.length >= 3 && a.lines.every(l => !/[{}]/.test(l))))
-    assert.deepEqual(inTown(n).actors.map(a => a.name), all.map(a => a.name))
+    assert.deepEqual(people().map(a => a.name), all.map(a => a.name))
   }
 })
 

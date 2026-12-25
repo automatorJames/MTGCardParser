@@ -5,6 +5,8 @@ import { map } from './map.tsx'
 import type { Player } from '../../cards/world.ts'
 import { draft, draftTable } from './draft.tsx'
 import { packRack, packs } from './packs.tsx'
+import { prize } from '../guardian/Prize.tsx'
+import { guardian } from '../guardian/Talk.tsx'
 import type { Screen } from './screen.ts'
 import { bench, rack, swag } from './things.tsx'
 import { inn } from './inn.tsx'
@@ -28,6 +30,8 @@ const SCREENS: Screen[] = [
   pick,
   stall,
   inn,
+  guardian,
+  prize,
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)
