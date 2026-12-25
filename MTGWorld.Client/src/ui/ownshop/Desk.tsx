@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { SWAG } from '../../art/swag/index.ts'
 import { sought } from '../../cards/binder.ts'
 import { Chooser, Mark, setName } from '../../cards/Copies.tsx'
@@ -6,8 +6,8 @@ import { type Mine, useCards, useEscape, useMine, useWindow } from '../../cards/
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { type Copy, FREE, RARITY, usePlayer } from '../../cards/world.ts'
 import { EMBLEMS, PAINT_NAMES, PAINTS, PAPERS, trophyOf } from '../../world/ownshop/look.ts'
-import { type Guard, LABELS, type OwnPart, type OwnShop, rateAt } from '../../world/ownshop/types.ts'
-import { GUARDS, SHOP_NAMES, standingWord } from '../../world/ownshop/words.ts'
+import { type Guard, LABELS, type OwnPart, type OwnRate, type OwnShop, rateAt } from '../../world/ownshop/types.ts'
+import { GUARDS, LEANS, SHOP_NAMES, standingWord } from '../../world/ownshop/words.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { Creature } from '../small/Sprite.tsx'
 import { Pic } from '../swag/Pic.tsx'
@@ -52,19 +52,22 @@ const feel = (price: number, most: number) => { const k = price / Math.max(1, mo
 function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }) {
   const { pool, values, error } = useCards(), mine = useMine(pool, values), { w, h } = useWindow(), [words, setWords] = useState('')
   const [pick, setPick] = useState<{ name: string; copy: number } | null>(null), [asks, setAsks] = useState<{ copy: number; price: number; label: number } | null>(null), [busy, setBusy] = useState(false)
+  // Until the town's own prices have come, a card is taken for what it is worth elsewhere.
+  const [rates, setRates] = useState<Record<number, OwnRate>>({}), goes = (c: Copy) => rates[c.id]?.rate ?? c.worth
+  useEffect(() => { let live = true; own.rates().then(r => { if (live) setRates(r) }, () => {}); return () => { live = false } }, [])
   const laid = useMemo(() => new Map(shop.shelf.map(x => [x.copy, x])), [shop])
-  const atHand = (c: Mine) => c.copies.filter(x => !x.stored).sort((a, b) => b.worth - a.worth)
+  const atHand = (c: Mine) => c.copies.filter(x => !x.stored).sort((a, b) => goes(b) - goes(a))
   // What the deck uses stays out of it, and so do the lands anybody can have for nothing.
-  const spare = useMemo(() => mine.filter(c => !FREE.has(c.name) && atHand(c).length > c.carried && sought(words, c.name, c.card.typeLine, RARITY[c.rarity])).sort((a, b) => b.price - a.price || (a.name < b.name ? -1 : 1)), [mine, words])
+  const spare = useMemo(() => mine.filter(c => !FREE.has(c.name) && atHand(c).length > c.carried && sought(words, c.name, c.card.typeLine, RARITY[c.rarity])).sort((a, b) => b.price - a.price || (a.name < b.name ? -1 : 1)), [mine, words, rates])
   const held = pick && mine.find(c => c.name === pick.name), copy = held?.copies.find(c => c.id === pick!.copy), there = copy && laid.get(copy.id)
-  const grade = copy ? gradeOf(copy) : 0, own_ = copy && (asks?.copy === copy.id ? asks : { copy: copy.id, price: there?.price ?? Math.max(1, Math.round(copy.worth * (seen(copy) ? resale / 100 : 1))), label: there?.label ?? grade })
-  const rate = copy && own_ ? rateAt(copy.worth, grade, own_.label) : 0, most = copy && seen(copy) ? Math.max(1, Math.floor((rate * resale) / 100)) : rate, top = Math.max(6, Math.ceil(rate * 1.8))
+  const grade = copy ? gradeOf(copy) : 0, own_ = copy && (asks?.copy === copy.id ? asks : { copy: copy.id, price: there?.price ?? Math.max(1, Math.round(goes(copy) * (seen(copy) ? resale / 100 : 1))), label: there?.label ?? grade })
+  const rate = copy && own_ ? rateAt(goes(copy), grade, own_.label) : 0, most = copy && seen(copy) ? Math.max(1, Math.floor((rate * resale) / 100)) : rate, top = Math.max(6, Math.ceil(rate * 1.8))
   const middle = 340, side = Math.floor((w - middle - 90) / 2), columns = Math.max(2, Math.floor((side - 54) / 128)), width = Math.min(150, Math.floor((side - 54) / columns) - 14)
   const set = (more: Partial<{ price: number; label: number }>) => { if (own_) setAsks({ ...own_, ...more }) }
   const run = async (what: Promise<unknown>) => { setBusy(true); const fine = await go(what); setBusy(false); return fine }
   const lay = async () => { if (own_ && await run(own_.label === grade ? own.lay([{ copy: own_.copy, price: own_.price }]) : own.lay([own_])) && !there) { setPick(null); setAsks(null) } }
   /** As many as there is room for, the best first, each for the going rate. */
-  const fill = () => run(own.lay(spare.flatMap(c => atHand(c).slice(0, atHand(c).length - c.carried).filter(x => !seen(x) && x.worth > 0)).sort((a, b) => b.worth - a.worth).slice(0, shop.spots - shop.shelf.length).map(x => ({ copy: x.id, price: x.worth }))))
+  const fill = () => run(own.lay(spare.flatMap(c => atHand(c).slice(0, atHand(c).length - c.carried).filter(x => !seen(x) && goes(x) > 0)).sort((a, b) => goes(b) - goes(a)).slice(0, shop.spots - shop.shelf.length).map(x => ({ copy: x.id, price: goes(x) }))))
   if (error) return <p className="trouble">{error}</p>
   if (!pool) return <p className="trouble">Turning up the lamps{'\u2026'}</p>
   return (
@@ -96,10 +99,11 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
                 <input type="range" min={1} max={top} value={Math.min(top, own_.price)} aria-label="Price" onChange={e => set({ price: Number(e.target.value) })} />
               </div>
               <p>{feel(own_.price, most)}</p>
+              {rates[copy.id]?.why ? <p className={`lean ${rates[copy.id].percent > 100 ? 'up' : 'down'}`}>{LEANS[rates[copy.id].why!]}</p> : null}
             </div>
             {seen(copy) ? <p className="quiet">You had this one in a store, and everybody saw the price tag.</p> : null}
             {grade ? (
-              <label className="label">The label says <select value={own_.label} onChange={e => { const label = Number(e.target.value); set({ label, price: Math.max(1, Math.round((own_.price / Math.max(1, rate)) * rateAt(copy.worth, grade, label))) }) }}>{LABELS.slice(0, grade + 1).map((l, i) => <option key={l} value={i}>{l}</option>)}</select></label>
+              <label className="label">The label says <select value={own_.label} onChange={e => { const label = Number(e.target.value); set({ label, price: Math.max(1, Math.round((own_.price / Math.max(1, rate)) * rateAt(goes(copy), grade, label))) }) }}>{LABELS.slice(0, grade + 1).map((l, i) => <option key={l} value={i}>{l}</option>)}</select></label>
             ) : null}
             {own_.label < grade ? <p className="fib">It is {LABELS[grade]}. Somebody will notice, sooner or later.</p> : null}
             <button className="go" disabled={busy || (!there && shop.shelf.length >= shop.spots) || (!!there && there.price === own_.price && there.label === own_.label)} onClick={() => void lay()}>{there ? 'Write a new tag' : shop.shelf.length >= shop.spots ? 'The shelves are full' : 'Put it on the shelf'}</button>
@@ -123,7 +127,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
               <button key={c.name} className={`ware${held === c && !there ? ' out' : ''}`} onClick={() => { setPick({ name: c.name, copy: x.id }); setAsks(null) }}>
                 <PixelCard card={c.card} width={width} /><Mark of={x} />
                 {atHand(c).length - c.carried > 1 ? <span className="times">{'\u00d7'}{atHand(c).length - c.carried}</span> : null}
-                <span className="price"><Coins n={x.worth} /></span>
+                <span className="price"><Coins n={goes(x)} /></span>
               </button>
             )
           })}

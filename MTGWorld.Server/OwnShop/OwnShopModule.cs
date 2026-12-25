@@ -17,7 +17,10 @@ public sealed record OwnShopView(int Town, string TownName, int Land, string Nam
 /// <summary>The part of the player's view called ownshop: the shop, or null while they have none, what one costs, how much of a hundred anybody gives there for a card they have seen in a store, and the trophies the player has to put up.</summary>
 public sealed record OwnPart(OwnShopView Shop, int Price, int Resale, int? Shelving, IReadOnlyDictionary<string, int> Guarding, IReadOnlyList<string> Won);
 
-public sealed record OpenShop(int Town, string TownName, int Land, string Name);
+public sealed record OpenShop(int Town, string TownName, int Land, string Name, int Day = 0);
+public sealed record ComeIn(int Day = 0);
+/// <summary>What a copy goes for in the shop's town, how that is of a hundred of what it is worth elsewhere, and why (<see cref="Leaning"/>).</summary>
+public sealed record OwnRate(int Rate, int Percent, string Why);
 public sealed record LayOut(IReadOnlyList<LaidOut> Cards);
 /// <summary>A copy to be laid out, for how much, and the grade on its label, or null for the true one.</summary>
 public sealed record LaidOut(int Copy, int Price, int? Label = null);
@@ -55,8 +58,9 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
 
     sealed record Row(int Town, string TownName, int Land, string Name, string Json, DateTime Seen);
     sealed record WareRow(int CopyId, int Label, int Price, DateTime Since);
-    sealed class Shop(Row row, OwnBooks books, List<OwnWare> shelf)
+    sealed class Shop(Row row, Place place, OwnBooks books, List<OwnWare> shelf)
     {
+        public Place Place => place;
         public Row Row => row;
         public OwnBooks Books => books;
         public List<OwnWare> Shelf => shelf;
@@ -71,7 +75,8 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
     {
         var shop = world.MapGroup("/players/{id:int}/ownshop");
         shop.MapPost("/open", (int id, OpenShop body) => Open(id, body));
-        shop.MapPost("/enter", (int id) => new { Player = Enter(id) });
+        shop.MapPost("/enter", (int id, ComeIn body) => new { Player = Enter(id, day: body.Day) });
+        shop.MapGet("/rates", (int id) => Rates(id));
         shop.MapPost("/read", (int id) => new { Player = Read(id) });
         shop.MapPost("/lay", (int id, LayOut body) => new { Player = Lay(id, body.Cards) });
         shop.MapPost("/take", (int id, TakeIn body) => new { Player = Take(id, body.Copies) });
@@ -89,12 +94,14 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
             return null;
         var wares = w.Query<WareRow>("select CopyId, convert(int, Label) Label, Price, Since from WorldOwnWare with (updlock) where PlayerId = @player order by Since, CopyId", new { player });
         var copies = wares.Count == 0 ? [] : w.Copies(player).ToDictionary(x => x.Id);
-        return new(row, JsonSerializer.Deserialize<OwnBooks>(row.Json, WorldStore.Json), [.. wares.Where(x => copies.ContainsKey(x.CopyId)).Select(x => Ware(copies[x.CopyId], x))]);
+        var books = JsonSerializer.Deserialize<OwnBooks>(row.Json, WorldStore.Json);
+        var place = new Place(w.Scalar<int>("select Seed from WorldPlayer where PlayerId = @player", new { player }), row.Town, row.Land, books.Day, w.Released(player));
+        return new(row, place, books, [.. wares.Where(x => copies.ContainsKey(x.CopyId)).Select(x => Ware(place, copies[x.CopyId], x))]);
     }
 
     /// <summary>Everything about what a card is worth here goes through this and nothing else.</summary>
-    OwnWare Ware(Copy c, WareRow x) => new(c.Id, c.Name, c.Set, c.Foil, c.Wear, x.Label, x.Price, market.Worth(c.Name, c.Wear, c.Foil), Seems(c, x.Label), x.Since, OverACounter.Contains(c.How), c.Fake, Fakes.Craft(c.Flaw), pool.Card(c.Name));
-    int Seems(Copy c, int label) => market.Worth(c.Name, Math.Min(c.Wear, Condition.Grades[label].From), c.Foil);
+    int Rate(Place at, Copy c, int wear) => market.Here(at, c.Name, c.Set, wear, c.Foil);
+    OwnWare Ware(Place at, Copy c, WareRow x) => new(c.Id, c.Name, c.Set, c.Foil, c.Wear, x.Label, x.Price, Rate(at, c, c.Wear), Rate(at, c, Math.Min(c.Wear, Condition.Grades[x.Label].From)), x.Since, OverACounter.Contains(c.How), c.Fake, Fakes.Craft(c.Flaw), pool.Card(c.Name));
     static int GradeOf(int wear) => Array.IndexOf(Condition.Grades, Condition.Of(wear));
 
     Shop Have(Work w, int player) => Find(w, player) ?? throw new RefusedException("You haven\u2019t a shop.");
@@ -137,7 +144,7 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
             w.Coins(player, -Custom.Price);
             w.Note(player, "ownshop", null, null, 0, -Custom.Price);
             w.Execute("insert WorldOwnShop (PlayerId, Town, TownName, Land, Name, Json, Since, Seen) values (@player, @Town, @named, @land, @name, @json, sysutcdatetime(), sysutcdatetime())",
-                new { player, body.Town, named = town, land = Math.Clamp(body.Land, 0, 8), name, json = JsonSerializer.Serialize(new OwnBooks(), WorldStore.Json) });
+                new { player, body.Town, named = town, land = Math.Clamp(body.Land, 0, 8), name, json = JsonSerializer.Serialize(new OwnBooks { Day = Math.Max(0, body.Day) }, WorldStore.Json) });
             w.Deed(player, "ownshop", name, 1, new { town = body.Town, coins = Custom.Price });
         });
         return new(game.Now(player), "yours");
@@ -202,8 +209,15 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
         return game.Now(player);
     }
 
-    /// <summary>The player comes in, and hears what became of things.</summary>
-    public PlayerView Enter(int player, DateTime? now = null) => Do(player, (_, _) => { }, now);
+    /// <summary>The player comes in, and hears what became of things. Prices go by this day until they come in again.</summary>
+    public PlayerView Enter(int player, DateTime? now = null, int day = 0) => Do(player, (_, shop) => shop.Books.Day = Math.Max(shop.Books.Day, day), now);
+
+    /// <summary>What each of the player's copies goes for in the shop's town. A fake goes for what it pretends to be, and nobody is told here.</summary>
+    public IReadOnlyDictionary<int, OwnRate> Rates(int player) => store.Together(w =>
+    {
+        var at = Have(w, player).Place;
+        return w.Copies(player).Where(c => market.Of(c.Name) is not null && !Starters.IsFree(c.Name)).ToDictionary(c => c.Id, c => market.Lean(at, c.Name, c.Set) is var lean ? new OwnRate(Rate(at, c, c.Wear), lean.Percent, lean.Why) : null);
+    });
 
     /// <summary>They have read the news.</summary>
     public PlayerView Read(int player) => Do(player, (_, shop) => shop.Books.News.Clear());
@@ -237,7 +251,7 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
                 throw new RefusedException($"Your deck needs {copy.Name}. Take it out of the deck first.");
             w.Execute("insert WorldOwnWare (PlayerId, CopyId, Label, Price, Since) values (@player, @Copy, @label, @Price, sysutcdatetime())", new { player, x.Copy, label, x.Price });
             w.Execute("update WorldCopy set Stored = 1 where PlayerId = @player and CopyId = @Copy", new { player, x.Copy });
-            shop.Shelf.Add(Ware(copy, new(copy.Id, label, x.Price, DateTime.UtcNow)));
+            shop.Shelf.Add(Ware(shop.Place, copy, new(copy.Id, label, x.Price, DateTime.UtcNow)));
         }
     });
 
@@ -312,20 +326,22 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
             if (now - shop.Row.Seen > Custom.Waits)
                 Reckon(w, player, shop, now);
             var released = w.Released(player);
-            b.Caller = Custom.Call(b, shop.Shelf, now, _chance, Creatures(released), () => Offered(released));
+            b.Caller = Custom.Call(b, shop.Shelf, now, _chance, Creatures(released), () => Offered(shop.Place));
             b.Called = now;
             Keep(w, player, shop, now);
         });
         return game.Now(player);
     }
 
-    (string, string, int, int)? Offered(int released)
+    (string, string, int, int)? Offered(Place at)
     {
+        var released = at.Released;
         var luck = _chance.NextDouble();
         if (market.Draw(_chance, luck < 0.5 ? 0 : luck < 0.85 ? 1 : 2, released, x => x.Price is >= 3 and <= 400) is not { } card)
             return null;
         var wear = _chance.Next(2) == 0 ? 0 : Condition.Worn(_chance, "used");
-        return (card.Name, store.Printings.Any(_chance, card.Name, released), wear, market.Worth(card.Name, wear, false));
+        var set = store.Printings.Any(_chance, card.Name, released);
+        return (card.Name, set, wear, market.Here(at, card.Name, set, wear, false));
     }
 
     /// <summary>Answers whoever stands at the counter (<see cref="Custom.Haggle"/>).</summary>
@@ -373,7 +389,8 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
             if (c.Wants == "sell")
             {
                 w.Coins(player, -settled);
-                w.Gain(player, new NewCopy(c.Name, "counter", $"your own counter, in {shop.Row.TownName}", c.Set, c.Foil, c.Wear), null, -settled);
+                // The store down the street hears of it, and never gives more for it than this.
+                Receipts.Write(w, player, w.Gain(player, new NewCopy(c.Name, "counter", $"your own counter, in {shop.Row.TownName}", c.Set, c.Foil, c.Wear), null, -settled), shop.Row.Town, settled);
                 w.Deed(player, "bought", c.Name, 1, new { shop = shop.Row.Town, own = true, coins = settled });
                 return Done(answer, settled);
             }

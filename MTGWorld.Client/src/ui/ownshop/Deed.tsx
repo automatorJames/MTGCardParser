@@ -9,14 +9,14 @@ import { Sign } from './Sign.tsx'
 import './ownshop.css'
 
 /** The notice on the empty shop's door, and the deed to sign, for a friend of the town with the coins for it. */
-export default function Deed({ with: at, onClose, say }: ScreenProps) {
+export default function Deed({ with: at, onClose, say, game }: ScreenProps) {
   const { town, name: townName, land } = at as { town: number; name: string; land: number }
   const player = usePlayer(), part = ownPart(player), [name, setName] = useState(() => SHOP_NAMES[Math.floor(Math.random() * SHOP_NAMES.length)] as string), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null)
   useEscape(onClose)
   const friend = !!(player?.parts?.links as { towns: { town: number }[] } | undefined)?.towns.some(t => t.town === town), price = part?.price ?? 0, coins = player?.coins ?? 0
   const sign = async () => {
     setBusy(true)
-    try { await own.open(town, townName, land, name); say(`${name.trim()} is yours. It comes with one shelf, one counter and one hat stand, whose name is Norbert.`); onClose() }
+    try { await own.open(town, townName, land, name, game.sim.day); say(`${name.trim()} is yours. It comes with one shelf, one counter and one hat stand, whose name is Norbert.`); onClose() }
     catch (e) { setTrouble((e as Error).message); setBusy(false) }
   }
   return (

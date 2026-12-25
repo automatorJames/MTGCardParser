@@ -1,5 +1,5 @@
 import { current, type Player, usePlayer, world } from '../../cards/world.ts'
-import type { OwnPart, OwnShop } from '../../world/ownshop/types.ts'
+import type { OwnPart, OwnRate, OwnShop } from '../../world/ownshop/types.ts'
 
 // What the player's shop asks of the server (MTGWorld.Server/OwnShop).
 
@@ -11,8 +11,10 @@ interface Said { player: Player; said: string; coins: number | null; card: strin
 
 const post = (what: string, body?: unknown) => world.post<Said>(`/ownshop/${what}`, body)
 export const own = {
-  open: (town: number, townName: string, land: number, name: string) => post('open', { town, townName, land, name }),
-  enter: () => post('enter'),
+  open: (town: number, townName: string, land: number, name: string, day: number) => post('open', { town, townName, land, name, day }),
+  enter: (day: number) => post('enter', { day }),
+  /** What each copy goes for in the shop's town, by its id. */
+  rates: () => world.ask<Record<number, OwnRate>>('/ownshop/rates'),
   read: () => post('read'),
   lay: (cards: { copy: number; price: number; label?: number }[]) => post('lay', { cards }),
   take: (copies: number[]) => post('take', { copies }),

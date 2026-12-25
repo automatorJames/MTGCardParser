@@ -4,9 +4,9 @@ import type { Ask } from './index.ts'
 
 export const OWN_SHOP: Record<string, Ask> = {
   /** The player comes into their shop: what happened meanwhile? */
-  async 'ownshop-enter'(_, { open }) {
+  async 'ownshop-enter'(_, { game, open }) {
     if (!current()) return
-    await own.enter()
+    await own.enter(game.sim.day)
     if (ownShopNow()?.news.length) open('ownnews')
   },
   /** They stand behind the counter: does anybody come? */

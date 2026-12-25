@@ -21,7 +21,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
     }
 
     /// <summary>How somebody keeps shop: what they ask of what a card is worth, by how many grades they flatter it, how often they look in, and how many customers a day they wait for at the counter.</summary>
-    sealed record Keeper(double Asks = 1, int Flatters = 0, int LooksIn = 2, int Serves = 0, bool Buys = false, bool Forges = false, double PerDay = 4, string[] Guards = null);
+    sealed record Keeper(double Asks = 1, int Flatters = 0, int LooksIn = 2, int Serves = 0, bool Buys = false, bool Forges = false, bool Packs = false, double PerDay = 4, string[] Guards = null);
 
     /// <summary>
     /// A hundred days of the game's rules, without its database. The player comes by a few cards every day, which would bring half their worth at any store;
@@ -48,7 +48,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
         for (var day = 1; day <= 100; day++)
         {
             var now = Start + day * Custom.Day;
-            if (!k.Buys && !k.Forges)
+            if (!k.Buys && !k.Forges && !k.Packs)
                 for (var n = 0; n < k.PerDay; n++)
                 {
                     var x = Make(Any(), Condition.Worn(chance, "won"), false, false, now);
@@ -62,10 +62,10 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
             books.Till = 0;
             books.News.Clear();
             while (shelf.Count < books.Cases * Custom.Spots)
-                if (k.Buys || k.Forges)
+                if (k.Buys || k.Forges || k.Packs)
                 {
                     var name = Any();
-                    coins -= k.Forges ? Fakes.Costs(cards.Market.Of(name).Price) : Math.Max(2, (cards.Market.Of(name).Price * Terms.Least + 99) / 100);
+                    coins -= k.Forges ? Fakes.Costs(cards.Market.Of(name).Price) : k.Packs ? cards.Market.Of(name).Price * 1.12 : Math.Max(2, (cards.Market.Of(name).Price * Terms.Least + 99) / 100);
                     shelf.Add(Make(name, 0, k.Buys, k.Forges, now));
                 }
                 else if (drawer.Count > 0)
@@ -146,6 +146,14 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
             foreach (var taste in Terms.Tastes)
                 Assert.True(Custom.Limit(new(1, null, int.MaxValue, 1.1, taste), x, books, Start, Custom.InPerson) <= least.Asks(worth));
         }
+    }
+
+    [Fact]
+    public void Opening_packs_to_fill_the_shelves_is_no_living()
+    {
+        // A pack costs an eighth more than what is in it. Not even waiting behind the counter for whoever wants a card most gets that back.
+        foreach (var asks in new[] { 1, 1.15, 1.3 })
+            Assert.True(Mean(new(Asks: asks, Packs: true, Serves: 8, LooksIn: 1, Guards: ["lock"])).Made < 0, $"{asks}");
     }
 
     [Fact]
@@ -292,6 +300,33 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
         }
         Assert.True(sold > 0 && bought > 0);
         Assert.Throws<RefusedException>(() => Mine.Say(x.Id, "take", now));
+    }
+
+    [Fact]
+    public void Prices_are_the_towns_and_the_store_there_hears_what_was_paid_at_the_counter()
+    {
+        var x = Begin();
+        Mine.Open(x.Id, new(12, "Mossford", 4, "Shop", 3));
+        var at = new Place(7, 12, 4, 3, cards.Store.Released(x.Id));
+        var (rates, copies) = (Mine.Rates(x.Id), cards.Store.Copies(x.Id).Where(c => !Starters.IsFree(c.Name)).ToList());
+        Assert.All(copies, c => Assert.Equal(cards.Market.Here(at, c), rates[c.Id].Rate));
+        Assert.Contains(rates.Values, r => r.Percent != 100);
+        // On a later day they are that day's.
+        Mine.Enter(x.Id, day: 40);
+        Assert.All(copies, c => Assert.Equal(cards.Market.Here(at with { Day = 40 }, c), Mine.Rates(x.Id)[c.Id].Rate));
+        var now = DateTime.UtcNow;
+        for (var n = 0; n < 80; n++)
+        {
+            now += Custom.Between + TimeSpan.FromSeconds(1);
+            var c = Shop(Mine.Next(x.Id, now)).Caller;
+            Mine.Say(x.Id, c.Wants == "sell" ? "take" : "no", now);
+            if (c.Wants != "sell")
+                continue;
+            var copy = cards.Store.Copies(x.Id).First(o => o.How == "counter");
+            Assert.Equal(c.Theirs, cards.Store.Together(w => Receipts.Of(w, x.Id, 12))[copy.Id]);
+            return;
+        }
+        Assert.Fail("Nobody had anything to sell.");
     }
 
     [Fact]

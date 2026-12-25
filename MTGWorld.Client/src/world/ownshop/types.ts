@@ -17,6 +17,9 @@ export interface OwnShop {
 /** price is what a shop costs, shelving the next shelf, or null if there is no more room; resale how much of a hundred is given for what everybody has seen in a store; won the trophies there are to put up. */
 export interface OwnPart { shop: OwnShop | null; price: number; resale: number; shelving: number | null; guarding: Record<Guard, number>; won: string[] }
 
+/** What a copy goes for in the shop's town, how that is of a hundred of what it is worth elsewhere, and why. */
+export interface OwnRate { rate: number; percent: number; why: 'plenty' | 'scarce' | 'sought' | 'stale' | 'season' | null }
+
 export const SPOTS = 12, CASES = 3
 /** What of a card's worth is left in each condition, the best first (Condition.Grades on the server). */
 export const LABELS = ['Mint', 'Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'] as const

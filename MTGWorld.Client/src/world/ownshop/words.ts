@@ -78,6 +78,11 @@ const ANSWERS: Record<string, readonly string[]> = {
 const SELLS: Record<string, readonly string[]> = { closer: ['That little? {theirs}, and I\u2019m crying.'], more: ['{theirs}, then. It\u2019s robbery. Mine.', 'I could let it go at {theirs}.'], last: ['{theirs}. Under that, it goes back in the coat.'] }
 export const answerTo = (said: string, seed: number, theirs?: number, sells = false): string => pick((sells && SELLS[said]) || ANSWERS[said] || ANSWERS.gone, seed).replace('{theirs}', String(theirs ?? ''))
 
+/** Why a card goes for more or less in this town than elsewhere (Market.Lean). */
+export const LEANS = {
+  plenty: 'There\u2019s plenty of it in these parts.', scarce: 'Hard to come by around here.', sought: 'The town is mad about that set.', stale: 'Nobody here can look at that set anymore.', season: 'It\u2019s the season for it.',
+} as const
+
 /** What people say of the place, by its standing from 0 to 100. */
 export const standingWord = (n: number): string => (n < 12 ? 'People cross the street' : n < 30 ? 'Spoken of, in whispers' : n < 45 ? 'Count your change there' : n < 60 ? 'A shop' : n < 75 ? 'A nice little shop' : n < 90 ? 'Straight as a ruler' : 'You could buy blindfolded there')
 export const GUARDS = {

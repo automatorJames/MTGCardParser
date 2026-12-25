@@ -51,6 +51,8 @@ public sealed record OwnBooks
     public List<OwnNews> News { get; set; } = [];
     public Caller Caller { get; set; }
     public DateTime Called { get; set; }
+    /// <summary>Which of the game's days it was when the player last came in, as the client says: prices go by it.</summary>
+    public int Day { get; set; }
     public int Sales { get; set; }
     public long Earned { get; set; }
 
