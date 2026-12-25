@@ -2217,7 +2217,7 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, baseStats,
                         Abilities: granted,
                         KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList(),
-                        LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null), effect, ctx)));
+                        LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null) { From = ctx.Source }, effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -2520,7 +2520,7 @@ public static class Interpreter
                     var (power, toughness) = effect is DoubleStats { Which: var which, Factor: var times }
                         ? (which is "Power" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Power) : 0, which is "Toughness" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Toughness) : 0)
                         : (traits.Toughness - traits.Power, traits.Power - traits.Toughness);
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until) { From = ctx.Source }, effect, ctx)));
                 }
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
@@ -4974,7 +4974,7 @@ public static class Interpreter
                             paid = PayCompound(game, who, compound, ctx, Unless($"Pay the cost", unless, ctx));
                             break;
                         case CostChoice choice:
-                            paid = PayChoice(game, who, choice, ctx, Unless($"Pay one of the costs", unless, ctx));
+                            paid = PayChoice(game, who, choice, ctx, Unless($"Pay one of the costs", unless, ctx), Outcome(unless.Effect, ctx, who));
                             break;
                         default:
                             game.Skip(unless.Payment.Cost, "unless-cost kind");
@@ -6508,7 +6508,7 @@ public static class Interpreter
     }
 
     /// <summary>"Pay {r}{r} or 2 life": the payer picks one of the options they can pay (asked first when <paramref name="ask"/> is given), or pays nothing.</summary>
-    static bool PayChoice(Game game, PlayerId payer, CostChoice choice, EffectContext ctx, string ask)
+    static bool PayChoice(Game game, PlayerId payer, CostChoice choice, EffectContext ctx, string ask, string otherwise = null)
     {
         var state = game.State;
         bool Payable(Cost option) => KeywordAbilities.CostOf(option) switch
@@ -6522,10 +6522,33 @@ public static class Interpreter
         var options = choice.Options.Where(Payable).ToList();
         if (options.Count == 0)
             return false;
-        if (ask is not null && !game.Decide(new YesNo(payer, ask)).Yes)
+        if (ask is not null && !game.Decide(new YesNo(payer, ask) { Shown = Offered(options) is { } offer && otherwise is not null ? $"{offer}? If you don't, {otherwise}." : null }).Yes)
             return false;
         var picked = options.Count == 1 ? options[0] : options[Math.Clamp(game.Decide(new ChooseOne(payer, "Choose a cost to pay", options.Select(Game.CostText).ToImmutableList())).Index, 0, options.Count - 1)];
         return PayCompound(game, payer, picked is CompoundCost compound ? compound : new CompoundCost([picked]), ctx, null);
+    }
+
+    /// <summary>The costs a player may pay, in words: "Sacrifice a nonland permanent or discard a card"; null where one has no words of its own.</summary>
+    static string Offered(IReadOnlyList<Cost> options)
+    {
+        var said = options.Select(x => KeywordAbilities.CostOf(x) is PayMana ? $"pay {Game.CostText(x)}" : Game.CostText(x)).ToList();
+        if (said.Any(x => !x.Contains(' ')))
+            return null;
+        var all = string.Join(" or ", said.Select(x => char.ToLowerInvariant(x[0]) + x[1..]));
+        return char.ToUpperInvariant(all[0]) + all[1..];
+    }
+
+    /// <summary>What an effect will do to <paramref name="payer"/> if they don't pay, in its numbers now ("Osseous Sticktwister deals 2 damage to you"); null where that isn't plain.</summary>
+    static string Outcome(Effect effect, EffectContext ctx, PlayerId payer)
+    {
+        bool Hits(Selector who) => who is not null && Resolver.Players(who, ctx).Contains(payer);
+        return effect switch
+        {
+            DealDamage { Source: null or Self, Portions: [{ To: PlayerSelector to } portion] } when Hits(to) && Quantities.Evaluate(portion.Amount, ctx) is { } damage
+                && ctx.Source is { } source && (ctx.State.Object(source) ?? ctx.State.LastKnownOf(source)) is { FaceDown: false } from => $"{from.Card.Name.Split(" // ")[0]} deals {damage} damage to you",
+            LoseLife { Player: var loser } loss when Hits(loser) && Quantities.Evaluate(loss.Amount, ctx) is { } life => $"you lose {life} life",
+            _ => null,
+        };
     }
 
     public static string Describe(IrNode node) =>

@@ -367,6 +367,142 @@ public sealed class BotJudgementTests2
             Assert.Equal(Cast(false).Before, before);
     }
 
+    // The user's report: Arabella attacked, and Fear of Surveillance was cast after the combat it would have added to: her X counts creatures with power
+    // 2 or less. Casting it first is weighed at least; Glimmer Seeker, a 3/3, still waits.
+    [Theory]
+    [InlineData("Fear of Surveillance", true)]
+    [InlineData("Glimmer Seeker", false)]
+    public void What_an_attack_counts_may_come_before_it(string card, bool first)
+    {
+        var before = Count(12, seed =>
+        {
+            var game = Board(Bot(seed), new HeuristicAgent(seed), "Plains", 3, (card, P0, Zone.Hand), ("Arabella, Abandoned Doll", P0, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            var log = game.Log.Skip(start).ToList();
+            return log.FindIndex(x => x is SpellCast) is >= 0 and var cast && log.Take(cast).OfType<StepBegan>().Last().Step == Step.Main1;
+        });
+        Assert.Equal(first, before > 0);
+    }
+
+    // The user's report: Stalked Researcher, a defender let attack this turn by a room fully unlocked, stayed home from an empty board: no attack with a
+    // defender was ever weighed.
+    [Fact]
+    public void A_defender_let_attack_attacks()
+    {
+        var game = Board(null, null, "Island", 3, ("Stalked Researcher", P0, Zone.Battlefield));
+        var researcher = The(game, "Stalked Researcher");
+        bool Weighed() => CombatPlans.Attacks(game.State, P0).Any(x => x.Contains(researcher));
+        Assert.False(Weighed());
+        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(researcher, 0, 0, [], game.State.Turn, Restrictions: ["AttackDespiteDefender"])));
+        Assert.True(Weighed());
+        Assert.Equal(6, Count(6, seed =>
+        {
+            var play = Board(Bot(seed), new HeuristicAgent(seed), "Island", 3, ("Stalked Researcher", P0, Zone.Battlefield));
+            play.Emit(new TurnBegan(3, P0));
+            play.Emit(new SummoningSicknessCleared(P0));
+            play.Emit(new TemporaryEffectAdded(new TemporaryEffect(The(play, "Stalked Researcher"), 0, 0, [], null, Restrictions: ["AttackDespiteDefender"])));
+            play.PlayTurn(P0);
+            return play.State.Player(P1).Life < 20;
+        }));
+    }
+
+    // The user's report: Meat Locker (tap a creature and put two stun counters on it) went on a 0/2 without abilities, an 11/5 beside it being tapped.
+    [Fact]
+    public void A_tapped_creature_is_still_worth_stunning()
+    {
+        var game = Board(null, null, "Island", 3, ("Vicious Clown", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield), ("Meat Locker // Drowned Diner", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield));
+        var (clown, bears) = (The(game, "Vicious Clown"), The(game, "Grizzly Bears"));
+        game.Emit(new CountersChanged(clown, "+1/+1", 2));
+        game.Emit(new Tapped(clown));
+        game.Emit(new ChoiceRecorded(The(game, "Meat Locker"), Game.DoorsChoice, "Front"));
+        ObjectId? Best(string source)
+        {
+            var from = The(game, source);
+            var slot = game.State.Object(from).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.Tap>().Select(x => x.Objects).OfType<MTGRulesIR.Model.ObjectSelector>().First();
+            return HeuristicAgent.Rank(game.State, new ChooseTargets(P0, "Choose a target", [TargetRef.Of(bears), TargetRef.Of(clown)], 0, 1, from, slot))[0].Target.Object;
+        }
+        Assert.Equal(clown, Best("Meat Locker"));
+        // Tapping alone still passes over what is tapped.
+        Assert.Equal(bears, Best("Baseball Bat"));
+    }
+
+    // The user's report: Meat Locker locked down Savior of the Small, whose survival returns a creature card on each turn it's tapped.
+    [Fact]
+    public void A_creature_that_wants_to_be_tapped_is_not_locked_down()
+    {
+        var game = Board(null, null, "Island", 3, ("Savior of the Small", P1, Zone.Battlefield), ("Arabella, Abandoned Doll", P1, Zone.Battlefield),
+            ("Meat Locker // Drowned Diner", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield));
+        var (savior, arabella, locker) = (The(game, "Savior of the Small"), The(game, "Arabella"), The(game, "Meat Locker"));
+        game.Emit(new ChoiceRecorded(locker, Game.DoorsChoice, "Front"));
+        ObjectId? Best(ObjectId source)
+        {
+            var slot = game.State.Object(source).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.Tap>().Select(x => x.Objects).OfType<MTGRulesIR.Model.ObjectSelector>().First();
+            return HeuristicAgent.Rank(game.State, new ChooseTargets(P0, "Choose a target", [TargetRef.Of(savior), TargetRef.Of(arabella)], 0, 1, source, slot))[0].Target.Object;
+        }
+        Assert.Equal(arabella, Best(locker));
+        // For the turn, as it attacks, tapping is as good against it as against another: it untaps before their second main phase.
+        Assert.Equal(savior, Best(The(game, "Baseball Bat")));
+    }
+
+    // The user's report: Sheltered by Ghosts went on Wary Watchdog on the third turn, with nothing across the table for it to exile.
+    [Fact]
+    public void An_aura_that_removes_as_it_arrives_waits_for_something_to_remove()
+    {
+        Game Third(IDecisionMaker first, params (string, PlayerId, Zone)[] more) =>
+            Board(first, new PassiveAgent(), "Plains", 3, [("Sheltered by Ghosts", P0, Zone.Hand), ("Grizzly Bears", P0, Zone.Battlefield), .. more]);
+        double Cost(Game game)
+        {
+            game.Emit(new StepBegan(Step.Main1, P0));
+            return Spending.Cost(game.State, P0, game.LegalActions(P0).OfType<CastSpell>().Single(), [], null, dear: true);
+        }
+        Assert.True(Cost(Third(null)) > 1);
+        Assert.Equal(0, Cost(Third(null, ("Hill Giant", P1, Zone.Battlefield))));
+        // (With an artifact there it has something to take too.)
+        Assert.Equal(0, Cost(Third(null, ("Baseball Bat", P1, Zone.Battlefield))));
+    }
+
+    // The user's report: Toby's 4/4 Beast, which can't attack alone, stayed home, for a blocker would have eaten Toby.
+    [Fact]
+    public void One_that_cannot_attack_alone_takes_another_along()
+    {
+        var game = Board(null, null, "Plains", 5, ("Toby, Beastie Befriender", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
+        var (toby, beast) = (The(game, "Toby"), game.State.Battlefield.Single(x => x.IsToken).Id);
+        game.Emit(new SummoningSicknessCleared(P0));
+        var plans = CombatPlans.Attacks(game.State, P0);
+        Assert.Contains(plans, x => x.SetEquals([beast, toby]));
+        Assert.DoesNotContain(plans, x => x.SetEquals([beast]));
+        Assert.True(CombatPlans.TakenAlong(game.State, [toby, beast]));
+        Assert.False(CombatPlans.TakenAlong(game.State, [toby]));
+        // With nobody to take along there's no attack.
+        game.Emit(new Tapped(toby));
+        Assert.DoesNotContain(CombatPlans.Attacks(game.State, P0), x => x.Count > 0);
+    }
+
+    // The user's report: Search blocked with a Glimmer and a Gremlin and cast Jump Scare on the Glimmer Seeker that had stayed out of the fight.
+    [Fact]
+    public void A_trick_goes_to_a_creature_in_the_fight()
+    {
+        var game = Board(null, null, "Plains", 3, ("Jump Scare", P1, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield),
+            ("Runeclaw Bear", P0, Zone.Battlefield), ("Raging Goblin", P0, Zone.Battlefield));
+        var (trick, bears, giant, bear, goblin) = (The(game, "Jump Scare"), The(game, "Grizzly Bears"), The(game, "Hill Giant"), The(game, "Runeclaw Bear"), The(game, "Raging Goblin"));
+        bool Outside(PlayerId me, ObjectId target) => Restraint.OutsideTheFight(game.State, me, trick, TargetRef.Of(target));
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        game.Emit(new AttackersDeclared(P0, [bear, goblin]));
+        Assert.False(Outside(P1, giant));  // (No blocks yet: whether to keep the trick is SpendsTrick's to say.)
+        game.Emit(new StepBegan(Step.DeclareBlockers, P0));
+        game.Emit(new BlockersDeclared(P1, [(bears, bear)]));
+        Assert.False(Outside(P1, bears));
+        Assert.True(Outside(P1, giant));
+        // The attacker's side: the one blocked, not the one that got through, until the damage could win.
+        Assert.False(Outside(P0, bear));
+        Assert.True(Outside(P0, goblin));
+        game.Emit(new LifeChanged(P1, 4 - game.State.Player(P1).Life, "test"));
+        Assert.False(Outside(P0, goblin));
+    }
+
     // The user's report: Jump Scare cast on the bot's Fear of Surveillance in the user's main phase, in answer to Growing Dread's trigger: what
     // waits on the stack and threatens none of its creatures is no fight.
     [Theory]

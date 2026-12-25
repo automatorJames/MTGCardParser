@@ -320,14 +320,14 @@ function DeckColumn({ title, list, onPick }: { title: string; list: DeckEntry[];
   )
 }
 
-/** Lines from blockers to what they block, and from the top of the stack to its targets. */
+/** Lines from blockers to what they block, from attackers to the planeswalker or battle they attack, and from the top of the stack to its targets. */
 export function Arrows() {
   const view = useDuel(shown)
   const ui = useDuel((s) => s.ui)
   const logLine = useDuel((s) => s.logLine)
   const stackHover = useDuel((s) => s.stackHover)
   const [lines, setLines] = useState<{ x1: number; y1: number; x2: number; y2: number; kind: string }[]>([])
-  useLayoutEffect(() => {
+  const measure = () => {
     const center = (selector: string) => {
       const el = document.querySelector(selector)
       if (!el) return null
@@ -340,10 +340,17 @@ export function Arrows() {
     const link = (from: string, to: string, kind: string) => {
       const a = center(from)
       const b = center(to)
-      if (a && b) next.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, kind })
+      if (!a || !b) return
+      // (An attack's stops short of the middle, where what its target would lose is shown.)
+      const length = Math.hypot(b.x - a.x, b.y - a.y)
+      const keep = kind === 'attack' && length > 100 ? 1 - 36 / length : 1
+      next.push({ x1: a.x, y1: a.y, x2: a.x + (b.x - a.x) * keep, y2: a.y + (b.y - a.y) * keep, kind })
     }
     for (const o of view?.objects ?? []) for (const attacker of o.blocking ?? []) link(`[data-oid="${o.id}"]`, `[data-oid="${attacker}"]`, 'block')
     for (const b of ui.blocks) link(`[data-oid="${b.blocker}"]`, `[data-oid="${b.attacker}"]`, 'block')
+    // (An attack on a player needs no line: it's what an attack without one is.)
+    for (const o of view?.objects ?? []) if (o.attacking && o.attackTarget?.object != null) link(`[data-oid="${o.id}"]`, `[data-oid="${o.attackTarget.object}"]`, 'attack')
+    for (const id of ui.attackers) if (ui.attackAt[id]?.object != null) link(`[data-oid="${id}"]`, `[data-oid="${ui.attackAt[id].object}"]`, 'attack')
     const top = topOfStack(view?.stack, stackHover)
     const to = (t: { player?: number | null; object?: number | null }) => (t.player != null ? `[data-pid="${t.player}"]` : `[data-oid="${t.object}"]`)
     // A hovered log line's targets, from what targeted them: the spell on the stack, or the permanent whose ability it was.
@@ -353,8 +360,16 @@ export function Arrows() {
       const from = document.querySelector(`[data-oid="${source}"]`) ? `[data-oid="${source}"]` : item ? `[data-sid="${item.id}"]` : null
       if (from) for (const t of logLine.targets) link(from, to(t), 'log')
     } else if (top) for (const t of top.targets) link(`[data-sid="${top.id}"]`, to(t), 'target')
-    setLines(next)
-  }, [view, ui.blocks, logLine, stackHover])
+    setLines((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next))
+    return next.length > 0
+  }
+  // The cards still move and change size once it's drawn (a card taps, a row makes room), so while there are arrows they keep up.
+  useLayoutEffect(() => {
+    if (!measure()) return
+    const timer = setInterval(measure, 100)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, ui.blocks, ui.attackers, ui.attackAt, logLine, stackHover])
   if (lines.length === 0) return null
   return (
     <svg className="arrows">

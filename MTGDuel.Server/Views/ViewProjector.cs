@@ -127,10 +127,10 @@ public static class ViewProjector
             _ => !obj.FaceDown || obj.Controller == viewer && !(obj.Zone == Zone.Exile && obj.KnownTo is { Count: 0 }) || obj.IsKnownTo(viewer),
         };
 
-    /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else.</summary>
+    /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else, a Room lying face down among them (a 2/2 creature with no doors).</summary>
     public static IReadOnlyList<bool> Doors(GameObject obj)
     {
-        if ((obj.FrontFace ?? obj.Card).Layout != CardLayout.Room)
+        if (obj.FaceDown || (obj.FrontFace ?? obj.Card).Layout != CardLayout.Room)
             return null;
         var both = Game.FullyUnlocked(obj);
         var one = Game.UnlockedDoorsOf(obj) == 1;
@@ -158,7 +158,8 @@ public static class ViewProjector
             return new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true, FaceDown: true, Types: ["Creature"],
                 Power: hidden?.Power ?? 2, Toughness: hidden?.Toughness ?? 2, BasePower: 2, BaseToughness: 2,
                 Tapped: obj.Tapped, Damage: obj.Damage, Attacking: obj.Attacking, Blocking: obj.BlockingAll.Select(x => x.Value).ToList(),
-                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null,
+                AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } attacked ? Target(attacked) : null,
+                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null, Buffs: Buffs(state, obj, viewer),
                 // (What effects gave it, and a cloaked one's ward: a face-down creature has no abilities of its own to give away.)
                 Keywords: hidden is null ? null : Order(hidden.Keywords),
                 Sick: obj.EnteredThisTurn && hidden?.HasKeyword("Haste") != true, PhasedOut: obj.PhasedOut);
@@ -206,7 +207,7 @@ public static class ViewProjector
             Toughness: creature ? traits?.Toughness ?? card.Toughness : card.Toughness,
             BasePower: card.Power,
             BaseToughness: card.Toughness,
-            Loyalty: types.Contains("Planeswalker") && obj.Zone == Zone.Battlefield ? obj.CountersOf("Loyalty") : card.Loyalty,
+            Loyalty: types.Contains("Planeswalker") && obj.Zone == Zone.Battlefield ? obj.CountersOf("loyalty") : card.Loyalty,
             Counters: obj.Counters is { Count: > 0 } counters && Shown(counters) is { Count: > 0 } shown ? shown : null,
             // Damage stays marked only on a creature (120.3, 120.6): a planeswalker's or battle's took counters off instead, and
             // showing it as marked ("2 loyalty, 1 damage" after Niv-Mizzet's ping) misleads.
@@ -226,6 +227,7 @@ public static class ViewProjector
             Limits: obj.Zone == Zone.Battlefield && traits is not null ? Limits(state, obj, traits) : null,
             LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
             Active: obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
+            Buffs: obj.Zone == Zone.Battlefield && creature ? Buffs(state, obj, viewer) : null,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 
@@ -269,6 +271,27 @@ public static class ViewProjector
         }
         var labels = _limitLabels.Where(x => codes.Contains(x.Code)).Select(x => x.Label).Distinct().ToList();
         return labels.Count > 0 ? labels : null;
+    }
+
+    /// <summary>What adds to a creature's power and toughness besides its counters, what one source gives in the same way added together; null for nothing.</summary>
+    static List<BuffView> Buffs(GameState state, GameObject obj, PlayerId viewer)
+    {
+        try
+        {
+            string From(ObjectId? from) =>
+                from is not { } id || (state.Object(id) ?? state.LastKnownOf(id)) is not { } source ? null
+                : id == obj.Id ? "own ability"
+                : source.FaceDown && !Visible(state, source, viewer) ? "a face-down card" : source.Card.Name.Split(" // ")[0];
+            var buffs = Characteristics.Changes(state, obj)
+                .GroupBy(x => (Kind: x.Passing ? "turn" : x.From is { } id && state.Object(id)?.AttachedTo == obj.Id ? "attached" : "static", x.From))
+                .Select(g => new BuffView(g.Key.Kind, From(g.Key.From), g.Sum(x => x.Power), g.Sum(x => x.Toughness)))
+                .Where(x => (x.Power, x.Toughness) != (0, 0)).ToList();
+            return buffs.Count > 0 ? buffs : null;
+        }
+        catch (Exception)
+        {
+            return null;  // A view never stops the game.
+        }
     }
 
     /// <summary>The card's ability words that name a state (delirium, threshold, raid) and hold now for who has it; null for none.</summary>

@@ -57,9 +57,10 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   // A hovered log line that targets: only what targets and what's targeted stay lit.
   const aside = !!logLine?.targets?.length && !(logLine.objects ?? []).includes(object.id) && !logLine.targets.some((t) => t.object === object.id)
   const highlight = aside ? 'dim' : highlightOf(object, prompt, ui)
-  // Declaring blockers: the damage this creature would take as the blocks stand, lethal in red.
+  // Declaring blockers: the damage this creature (or the planeswalker attacked: the loyalty it would lose) would take as the blocks stand, lethal in red.
   const taking = useBlockPreview()?.damage.get(object.id)
-  const dies = taking != null && taking >= Math.max(0, (object.toughness ?? 0) - (object.damage ?? 0))
+  const walker = object.loyalty != null && !!object.types?.includes('Planeswalker')
+  const dies = taking != null && taking >= (walker ? object.loyalty ?? 0 : object.types?.includes('Creature') ? Math.max(0, (object.toughness ?? 0) - (object.damage ?? 0)) : Infinity)
   const onClick = (e: MouseEvent) => {
     e.stopPropagation()
     actions.clickObject(object, { x: e.clientX, y: e.clientY })
@@ -75,7 +76,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
       style={{ width: wide ? height : width, height: wide ? width : height }}
     >
       <Card object={object} width={width} highlight={highlight} onClick={onClick} onHover={onHover} />
-      {taking ? <div className={`damage-preview${dies ? ' lethal' : ''}`} title={dies ? 'Would be destroyed' : 'Damage it would take'}>{taking}</div> : null}
+      {taking ? <div className={`damage-preview${dies ? ' lethal' : ''}`} title={walker ? (dies ? 'It would lose all its loyalty' : `It would be left with ${(object.loyalty ?? 0) - taking} loyalty`) : dies ? 'Would be destroyed' : 'Damage it would take'}>{walker ? `−${taking}` : taking}</div> : null}
     </div>
   )
 }

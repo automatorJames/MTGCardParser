@@ -24,11 +24,12 @@ public static class CombatPlans
         var attackers = state.Battlefield
             .Where(x => x.Controller == me && !x.Tapped)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
-            .Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste")))
+            .Where(x => x.Traits.IsCreature && !StaysHome(x.Traits) && !x.Traits.Cant("Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste")))
             .Where(x => WorthAttacking(x.Traits, exalted))
             .ToList();
         if (attackers.Count == 0)
             return [];
+        var able = attackers;
         var blockers = state.Battlefield
             .Where(x => x.Controller != me && !x.Tapped)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
@@ -79,12 +80,23 @@ public static class CombatPlans
             }
         else if (partial && attackers.Count > 3)
             plans.AddRange(Partial(state, me, attackers.Select(x => x.Object).ToList()));
+        // One that can't attack alone takes along the creature least missed, where the others are kept home: Toby's 4/4 Beast never attacked, for a
+        // blocker would have eaten Toby, and the only attack weighed was the Beast's alone, which is none.
+        if (attackers is [var lone] && NotAlone(lone.Traits, "Attack") && able.Where(x => x.Object.Id != lone.Object.Id).ToList() is { Count: > 0 } company)
+            plans.Add([lone.Object.Id, company.MinBy(x => BodyValue(x.Object, x.Traits)).Object.Id]);
         // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
-        // and kill it, it attacks in every plan, the animation's mana not wasted.
-        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
+        // and kill it, it attacks in every plan, the animation's mana not wasted. (Not a land lying face down: it stays a creature, and may be wanted home.)
+        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature && !x.Object.FaceDown
             && (Evasive(x) || blockers.All(b => !CanBlock(state, b, x) || !Kills(state, b, x)))).Select(x => x.Object.Id).ToList();
-        return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()));
+        return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()).Where(x => x.Count != 1 || !NotAlone(able.First(a => x.Contains(a.Object.Id)).Traits, "Attack")));
     }
+
+    /// <summary>Whether two attack because one of them can't alone.</summary>
+    public static bool TakenAlong(GameState state, IReadOnlyCollection<ObjectId> attack) =>
+        attack.Count == 2 && attack.Any(x => state.Object(x) is { } obj && NotAlone(Characteristics.Of(state, obj), "Attack"));
+
+    /// <summary>Whether the creature can't attack, or block, alone.</summary>
+    static bool NotAlone(Characteristics traits, string action) => traits.Rules.Any(r => r.Cant == action && r.Modifiers?.Contains("Alone") == true);
 
     /// <summary>
     /// The most +1/+1 counters the attackers could still get from "sacrifice an artifact: put a +1/+1 counter on this
@@ -295,7 +307,7 @@ public static class CombatPlans
     internal static List<ImmutableHashSet<ObjectId>> EveryAttack(GameState state, PlayerId me, int most)
     {
         var able = state.Battlefield.Where(x => x.Controller == me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
-            .Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Defender") && May(state, x.Object, x.Traits, "Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste"))).Select(x => x.Object.Id).ToList();
+            .Where(x => x.Traits.IsCreature && !StaysHome(x.Traits) && May(state, x.Object, x.Traits, "Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste"))).Select(x => x.Object.Id).ToList();
         if (able.Count > 12)
             return null;
         var every = Enumerable.Range(0, 1 << able.Count).Select(mask => able.Where((_, i) => (mask & (1 << i)) != 0).ToImmutableHashSet()).DistinctBy(x => Shape(state, x)).ToList();
@@ -654,6 +666,9 @@ public static class CombatPlans
     /// attacking player being the active one). Rules that name which attackers, or read the attack itself, aren't judged.
     /// </summary>
     public static bool MayBlock(GameState state, GameObject creature, Characteristics traits) => May(state, creature, traits, "Block");
+
+    /// <summary>Whether defender keeps the creature from attacking: not where something lets it "attack this turn as though it didn't have defender" (Stalked Researcher).</summary>
+    public static bool StaysHome(Characteristics traits) => traits.HasKeyword("Defender") && !traits.Cant("AttackDespiteDefender");
 
     /// <summary>As <see cref="MayBlock"/>, for "Attack" too: "can't attack or block unless there are four or more card types among cards in your graveyard".</summary>
     public static bool May(GameState state, GameObject creature, Characteristics traits, string action) =>

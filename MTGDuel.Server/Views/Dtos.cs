@@ -99,8 +99,13 @@ public sealed record ObjectView(
     bool LostAbilities = false,
     // The ability words on it whose condition holds now ("Delirium" with four card types in its controller's graveyard).
     IReadOnlyList<string> Active = null,
+    // What adds to its power and toughness besides its counters, each source apart: marked on the card.
+    IReadOnlyList<BuffView> Buffs = null,
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
     string Text = null);
+
+/// <summary>Power and toughness something gives a permanent. <see cref="Kind"/>: "turn" (it ends), "attached" (by an aura or equipment on it), "static" (as long as another permanent, or its own ability, says so).</summary>
+public sealed record BuffView(string Kind, string From, int Power, int Toughness);
 
 // Gone: the name a target object had, when it has since left the game (a token's target read "#122").
 public sealed record TargetView(int? Object, int? Player, int? Ability = null, string Gone = null);

@@ -142,6 +142,10 @@
 .card-counters { position: absolute; left: 4cqw; bottom: 22%; display: flex; flex-direction: column; gap: 1cqw; }
 .counter { background: rgba(10, 10, 10, 0.85); color: #fff; font-size: 7cqw; font-weight: 700; border-radius: 2cqw; padding: 0.4cqw 2cqw; border: 1px solid #999; }
 .counter-P1P1 { border-color: var(--good); } .counter-M1M1 { border-color: var(--bad); }
+.card-counters { align-items: flex-start; }
+.buff { display: flex; align-items: baseline; gap: 1.6cqw; max-width: 88cqw; white-space: nowrap; }
+.buff em { font-style: normal; font-weight: 600; font-size: 5.4cqw; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; }
+.buff-turn { background: rgba(140, 66, 0, 0.92); border-color: #ffb066; } .buff-attached { background: rgba(0, 84, 92, 0.92); border-color: #6fe0e8; } .buff-static { background: rgba(84, 34, 130, 0.92); border-color: #cf9bff; }
 .card-damage { position: absolute; right: 2cqw; bottom: 16%; background: var(--bad); color: #fff; font-weight: 700; font-size: 8cqw; border-radius: 50%; width: 13cqw; height: 13cqw; display: flex; align-items: center; justify-content: center; }
 .card-gained { position: absolute; right: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-end; gap: 1cqw; pointer-events: none; }
 .card-limits { position: absolute; left: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-start; gap: 1cqw; pointer-events: none; }
@@ -286,6 +290,7 @@
 .arrows { position: fixed; inset: 0; pointer-events: none; z-index: 15; width: 100vw; height: 100vh; }
 .arrow { stroke-width: 3; opacity: 0.85; }
 .arrow-block { stroke: #a05cff; } .arrow-target { stroke: #ffd54a; stroke-dasharray: 6 4; }
+.arrow-attack { stroke: #ff5a4a; }
 .arrow-log { stroke: #5cc8ff; stroke-width: 3; }
 /* The step a hovered log line happened in. */
 .phase-step.log-step { outline: 2px solid #5cc8ff; outline-offset: -2px; }
@@ -297,7 +302,7 @@
 .lt-amount { color: #f2f2f2; font-weight: 700; }
 .log-search { display: flex; align-items: center; gap: 6px; padding: 2px 0 6px; }
 .log-search input { flex: 1; min-width: 0; padding: 3px 6px; background: #14171c; color: inherit; border: 1px solid var(--line); border-radius: 4px; }
-#arrowhead path { fill: #ffd54a; }
+#arrowhead path { fill: context-stroke; }
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
 .toast.error { background: #5a1414; border: 1px solid var(--bad); }

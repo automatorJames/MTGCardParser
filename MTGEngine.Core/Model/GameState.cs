@@ -155,6 +155,9 @@ public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, 
     /// <summary>Keywords it can't have while this lasts, whatever gives them ("can't have hexproof or shroud", Arcane Lighthouse).</summary>
     public ImmutableList<string> CantHaveKeywords { get; init; } = [];
 
+    /// <summary>What gave the power and toughness it adds, for whoever shows it: the spell or the permanent whose ability it was.</summary>
+    public ObjectId? From { get; init; }
+
     // LosesKeywords: "target creature loses flying until end of turn". KeepsManaAbilities: a loss of all abilities "except
     // mana abilities". Timestamp: when the effect began (GameState.Clock), its place among the other effects of its layer.
 

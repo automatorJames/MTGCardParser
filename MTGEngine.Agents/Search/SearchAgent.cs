@@ -484,7 +484,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
             && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
             && candidate.Mean >= _means.Max(x => x.Mean) - (_options.Timely && CouldWait(state, action.Options[preferred]) || Spent(prior) > 0 || _options.Reveals && RevealsFighter(state, action.Options[best.Action])
-                || _options.Unhurried && state.Step == Step.End && action.Options[best.Action] is TurnFaceUp ? 0 : _options.PriorMargin * scale))
+                || _options.Unhurried && state.Step == Step.End && action.Options[best.Action] is TurnFaceUp
+                // (Nor does passing win a tie with what the attack it's about to make counts: a point of damage and of life for Arabella is less than the margin.)
+                || state.ActivePlayer == action.Player && state.Step == Step.Main1 && action.Options[preferred] is PassPriority && AddsToAnAttack(game, action.Player, best) ? 0 : _options.PriorMargin * scale))
         {
             best = prior;
             Stats.PriorChoices++;
@@ -498,7 +500,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
         // Fed: nor into one that kills it and lives, and there a point is the least that is clearly better, however the game stands: all but
         // lost, 2.4% against 2.0% sent Bashful Beastie into a 7/6.
-        if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
+        // (Not one that goes along so that another can attack at all: without Toby the 4/4 Beast stays home too.)
+        if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player && !CombatPlans.TakenAlong(state, sent)
             && (_options.Fed ? CombatPlans.Fed(state, action.Player, sent) : []) is var fed
             && sent.Where(x => fed.Contains(x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
@@ -543,7 +546,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } wait } passing
             && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02) * scale
             // (Trapped in the Screen, scored ahead of passing with every seed, waited till the one blocker it exiled had blocked.)
-            && !(AttackPlans(state, action.Player).Any(x => x.Count > 0) && HelpsTheAttack(game, action.Player, best)))
+            && !(AttackPlans(state, action.Player).Any(x => x.Count > 0) && (HelpsTheAttack(game, action.Player, best) || AddsToAnAttack(game, action.Player, best))))
         {
             best = wait;
             Stats.Deferred++;
@@ -904,6 +907,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
         bool ForNothing(ChooseTargets asked, TargetRef x) => _options.Pinned && Heuristics.Restraint.NothingLeft(probe.State, asked.Source, x)
+            || _options.SaveTricks && Heuristics.Restraint.OutsideTheFight(probe.State, asked.Player, asked.Source, x)
             || _options.Gives && (Heuristics.TargetIntent.GivesNothing(probe.State, asked, x) || Heuristics.TargetIntent.AlreadyAttachedTo(probe.State, asked, x));
         if (probe.Found is { Candidates.Count: > 0, Min: > 0 } wanted && wanted.Candidates.All(x => ForNothing(wanted, x)))
             return [];
@@ -975,7 +979,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <summary>
     /// Whether the plan casts a permanent (or opens a door) that leaves this turn's combat as it was: carried out on a copy, every other
     /// creature is as strong, as able to attack and block, and on the same side as before, no life or card came of it, what came can't
-    /// attack, and nothing it says speaks of attacks or of other permanents.
+    /// attack, nothing it says speaks of attacks or of other permanents, and no attack of its creatures counts what came.
     /// </summary>
     static bool NothingForCombat(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
     {
@@ -993,7 +997,28 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         bool CanJoin(GameObject x) => Characteristics.Of(after, x) is { IsCreature: true } traits && x.Controller == me && traits.HasKeyword("Haste");
         return state.Players.All(p => after.Player(p.Id).Life == p.Life) && after.Player(me).Hand.Count == state.Player(me).Hand.Count - (actions[plan.Action] is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand ? 1 : 0)
             && state.Battlefield.All(x => x.Id == id || after.Object(x.Id) is { Zone: Zone.Battlefield } now && Seen(state, x) == Seen(after, now))
-            && !after.Battlefield.Any(x => (x.Id == id || state.Object(x.Id) is not { Zone: Zone.Battlefield }) && CanJoin(x));
+            && !after.Battlefield.Any(x => (x.Id == id || state.Object(x.Id) is not { Zone: Zone.Battlefield }) && (CanJoin(x) || CountsForAnAttack(after, me, x)));
+    }
+
+    /// <summary>
+    /// Whether an attack of the player's this turn sets off something that counts the permanent, asks for it or could give it up: Arabella,
+    /// Abandoned Doll, whose X is the creatures with power 2 or less (she attacked first, and Fear of Surveillance was cast after combat).
+    /// </summary>
+    static bool CountsForAnAttack(GameState state, PlayerId me, GameObject came)
+    {
+        static bool OnAttack(MTGRulesIR.Model.Event trigger) => trigger switch
+        {
+            MTGRulesIR.Model.ObjectEvent { Events: var events } => events.Any(e => e is "Attacks" or "AttacksOrBlocks" or "AttacksAlone" or "AttacksAPlayer" or "AttacksAnOpponent" or "AttacksAndIsntBlocked"),
+            MTGRulesIR.Model.PlayerEvent { Event: "Attacks" or "AttacksAPlayer" } or MTGRulesIR.Model.PlayerAction { Action: "AttackedWith" } => true,
+            MTGRulesIR.Model.EitherEvent { Events: var either } => either.Any(OnAttack),
+            _ => false,
+        };
+        return state.Battlefield.Any(x => x.Controller == me && x.Id != came.Id && (Characteristics.Of(state, x) is not { IsCreature: true } traits || !x.Tapped && (!x.EnteredThisTurn || traits.HasKeyword("Haste")))
+            && Characteristics.AbilitiesOf(state, x).Select(a => a is MTGRulesIR.Model.LabeledAbility labeled ? labeled.Ability : a)
+            .OfType<MTGRulesIR.Model.TriggeredAbility>().Where(t => OnAttack(t.Trigger))
+            .SelectMany(t => t.If is { } when ? MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect).Append(when) : MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect))
+            .Where(n => n is MTGRulesIR.Model.Quantity or MTGRulesIR.Model.Condition or MTGRulesIR.Model.Sacrifice).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.ObjectSelector>()
+            .Any(s => s is { Quantifier: MTGRulesIR.Model.Quantifier.All or MTGRulesIR.Model.Quantifier.Any or MTGRulesIR.Model.Quantifier.Count, Filter: { } filter } && Filters.Matches(state, filter, came, me, x.Id)));
     }
 
     /// <summary>
@@ -1050,6 +1075,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         }
         return settled.State;
     }
+
+    /// <summary>Whether the plan carried out brings a permanent that an attack of the player's this turn counts (<see cref="CountsForAnAttack"/>).</summary>
+    static bool AddsToAnAttack(Game game, PlayerId me, Plan plan) =>
+        After(game, me, plan) is { } after && after.Battlefield.Any(x => game.State.Object(x.Id) is not { Zone: Zone.Battlefield } && CountsForAnAttack(after, me, x));
 
     /// <summary>Whether the plan carried out leaves the opponent a creature fewer to block with, or a creature of the player's already there stronger or with a keyword more: before combat, not after.</summary>
     static bool HelpsTheAttack(Game game, PlayerId me, Plan plan)
@@ -1913,7 +1942,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var blockers = state.Battlefield.Where(x => x.Controller == opponent && !x.Tapped && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block"))
             .Select(x => Characteristics.Of(state, x)).ToList();
         bool Evasive(Characteristics traits) => traits.HasKeyword("Flying") ? !blockers.Any(b => b.HasKeyword("Flying") || b.HasKeyword("Reach")) : blockers.Count == 0;
-        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !traits.HasKeyword("Defender") && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
+        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !CombatPlans.StaysHome(traits) && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
         var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).ToList();
         var through = mine.Where(x => Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
         var copies = state.Battlefield.Count(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<MTGRulesIR.Model.TriggeredAbility>()

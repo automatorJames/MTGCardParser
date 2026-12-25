@@ -219,11 +219,26 @@ Written on 24 December 2026 at 21:00, after `policy-n1` at weight 24 lost its ma
 Read on 24 December 2026 from all 22,107 decisions of n1, with the first 4,014 of n2 as a fresh check: each plan's word in the rollouts (simple players, the hand-made judge after the next turn) against the word after one strong turn, by the hand-made judge and by the learned ones. Knowing the strong word of one other deal would change 5.7 choices a player-game and be worth 10.9 points (2.1 either way): 5.0 in the own first main phase, 3.2 in the own attacks, 1.0 in the second main phase, 0.6 in blocks. A big lead in the rollouts shrinks by about 40% in strong play whatever the plan is, so a kind of plan is misjudged only where it shrinks by more than that.
 
 - **Attacks that only two blockers together stop.** The one clear misplay: the simple player never puts two blockers on one attacker. Such an attack (858 plans, taken 0.47 times a game) is worth 3.6 points less against staying home than the rollouts say by the hand-made judge (1.1 either way) and 5.7 by the learned ones (1.5), other attacks about 0.3 and 1.0; on n2 4.0 and 5.2 against 0.8 and 1.7. At most 0.6 points a game are at stake, and a flat charge gains nothing, as most of these attacks are still right: the rollouts have to play the block (`ganged`, built and off).
-- **Dead by the next turn with another plan that lives.** 0.11 choices a game, but about ten points each: 1.1 points a game (0.7 either way), and as much on n2. The simple player attacks with everything only where that is lethal past one block each. A charge on attacks that leave the player open to it loses 0.2 to 0.8 points a game, as most of them are right. Not tried: a strong playout only where the opponent's whole power reaches the player's life.
+- **Dead by the next turn with another plan that lives.** 0.11 choices a game, but about ten points each: 1.1 points a game (0.7 either way), and as much on n2. The simple player attacks with everything only where that is lethal past one block each. A charge on attacks that leave the player open to it loses 0.2 to 0.8 points a game, as most of them are right. Not tried: a strong playout only where the opponent's whole power reaches the player's life. A better count of the swing back doesn't help either: with what attack triggers do added (Arabella, Defaced Gallery and the like) it saves 3 of n1's 161 such choices and is worth -0.1 points a game as a rule (0.2 either way); with an unseen attacker of 2 power more, 20 of them, and -0.3 (0.5). Only 45 of the 161 are attacks chosen where another attack, or none, lives; the rest are spells, passes and attacks not made.
 - **Equipment** is worth 1 to 2 points more to its owner in strong hands (hand-made judge only): equipping has no role for the simple player, which does it at random, one time in twelve. Not shown to change a choice.
 - **No misplay found** behind removal (the hand-made judge likes it better cast than the learned ones do), even trades, single blocks or attacks into open mana. Rooms in the first main phase are overrated by one to two points, but making them wait gains 0.1 (0.3 either way); the land before a spell within four points gains 0.1 (0.6) on n1 and 1.2 (1.0) on n2.
 
-Most of the 10.9 points fit no pattern found. How much of it is only the luck of few rollouts isn't known; asking the same decisions again with 256 and 1,024 rollouts is to tell.
+Most of the 10.9 points fit no pattern found, and little of it is the luck of few rollouts, as the next section shows.
+
+### More rollouts gain little
+
+Read on 25 December 2026, with one earlier look halfway. The live bot of `f4068192` was asked again on 1,186 decisions of n1 (149 games, 75 deals of decks and cards) with 64 and 256 rollouts, and on 311 of them with 1,024, two or one seeds each. Its choices are told by the recorded strong words, in points a player's game, with 95% intervals by deal; "all" is the mean of the three judges (hand-made, c80, p96) over the words after one and two strong turns.
+
+| | Hand-made, after one turn | All | Choices changed |
+|---|---|---|---|
+| 256 less 64 | +0.7 (-1.8 to 3.1) | +0.8 (-1.2 to 2.8) | 7.7% |
+| 1,024 less 64 | +1.5 (-1.2 to 4.5) | +2.0 (-1.2 to 5.1) | 7.4% |
+| 1,024 less 256 | +0.7 (-0.5 to 2.3) | +0.2 (-0.6 to 1.1) | 3.5% |
+| 64 less 64 with another seed | -0.7 (-4.3 to 2.9) | -1.3 (-5.2 to 2.5) | 11.8% |
+| One strong deal known, beside 64 | +10.1 (6.2 to 14.3) | +3.1 (-2.4 to 8.3) | 19.1% |
+| One strong deal known, beside 1,024 | +7.1 (2.7 to 12.8) | +4.1 (0.5 to 8.6) | 15.6% |
+
+Four times the rollouts gain at most about 3 points a game by this measure, more likely one, for four times the time: 1.9, 7.5 and 26.8 seconds a decision on one busy thread. With 1,024 a strong deal still knows most of what it knew beside 64. So the gap lies in how the rollouts are played and judged, not in their number. Beyond the hand-made judge the strong deal's own gain is unsure too.
 
 ### More decisions don't make a better policy
 
@@ -273,3 +288,32 @@ Written on 24 December 2026 at 21:15, before the first game of either.
 - Two arms are two chances: if just one says yes with its interval's lower end under 50.5%, that is a hint and wants a match of its own from another seed.
 
 **What a "no" would not show:** that strong play has nothing to teach, since both arms judge by words after one or two turns, and play on by a bot of 8 rollouts, no better a player than the live bot is.
+
+## One build against another: the overhauled bot against the one before it, fixed before its first game
+
+Written on 24 December 2026, before any game of the match. It asks whether the bot of `bca78f5a` (the "new" side: the bots' own idea of combat mended, removal by the simple player only where it kills, two plain wastes no longer candidates, attacks into a blocker only with a card in hand that helps) plays better than the one of `13fc0582` (the "old" side, live from 22:31 on the 24th). No setting turns these changes off, so the arena got `build=FOLDER`: that folder's MTGEngine.Agents.dll is loaded beside the running one with static caches of its own, and the engine is shared.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,010,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. Both bots come through the loader and play on the engine of `bca78f5a`, whose changes only add to the old one's. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m1/match1/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks, so nothing built or lowered later changes the match. On one free machine alone: `start.sh OMEN only=0-499`, then the rest on all, `only=500-1999`; any split will do as long as every game from 0 to 1,999 is in one run. `python C:/tmp/ag/m1/pairs.py 1000 1010000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| New side, `b/new/MTGEngine.Agents.dll`, clean checkout of bca78f5a | `49d2558185155a4bb3c8628ca548ec9a76633ce580dd1296dca4c34b9c7c4caf` |
+| Old side, `b/old/MTGEngine.Agents.dll`, clean checkout of 13fc0582 | `60a18223dbb7e26583a27636e1f3725f7fde37a4152eba9ed3ae143935edbba7` |
+| Engine, `match1/MTGEngine.Core.dll`, bca78f5a with the loader | `1d59283b543175c7f555360c5f5cf5ae01f28e273891b0f44c13743cc7e4f0e1` |
+| Program, `match1/ConsoleUtility.dll` | `bf1217fcfdd0de6aee2bcd451ca1a2775726402a760507fff82526c5db307dea` |
+| Rules, `match1/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%.
+- **Worse:** wholly below 50%. Then the parts want measuring one by one.
+- **No harm worth minding:** 50% is inside and the lower end is above 48%.
+- **Otherwise open,** and told as it is, not made up for with more pairs of the same match.
+- It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
+
+**Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 10 of 12, so the two really are two bots.
+
+On the four machines, eight games of new against old (seed 971,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 60 seconds on FROST, 78 on OMEN, 153 on SURFACE and 176 on BAMBU. OMEN played them with the match's own program, the other three with a copy that only asks a busy worker again after a second in place of a minute. The whole match should take an hour to an hour and a half on all four; the last ordinary one of 2,000 games took 158 minutes on FROST and BAMBU.
