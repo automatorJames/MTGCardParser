@@ -367,6 +367,46 @@ public sealed class BotJudgementTests2
             Assert.Equal(Cast(false).Before, before);
     }
 
+    // The user's report: Arabella attacked, and Fear of Surveillance was cast after the combat it would have added to: her X counts creatures with power
+    // 2 or less. Casting it first is weighed at least; Glimmer Seeker, a 3/3, still waits.
+    [Theory]
+    [InlineData("Fear of Surveillance", true)]
+    [InlineData("Glimmer Seeker", false)]
+    public void What_an_attack_counts_may_come_before_it(string card, bool first)
+    {
+        var before = Count(12, seed =>
+        {
+            var game = Board(Bot(seed), new HeuristicAgent(seed), "Plains", 3, (card, P0, Zone.Hand), ("Arabella, Abandoned Doll", P0, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            var log = game.Log.Skip(start).ToList();
+            return log.FindIndex(x => x is SpellCast) is >= 0 and var cast && log.Take(cast).OfType<StepBegan>().Last().Step == Step.Main1;
+        });
+        Assert.Equal(first, before > 0);
+    }
+
+    // The user's report: Search blocked with a Glimmer and a Gremlin and cast Jump Scare on the Glimmer Seeker that had stayed out of the fight.
+    [Fact]
+    public void A_trick_goes_to_a_creature_in_the_fight()
+    {
+        var game = Board(null, null, "Plains", 3, ("Jump Scare", P1, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield), ("Hill Giant", P1, Zone.Battlefield),
+            ("Runeclaw Bear", P0, Zone.Battlefield), ("Raging Goblin", P0, Zone.Battlefield));
+        var (trick, bears, giant, bear, goblin) = (The(game, "Jump Scare"), The(game, "Grizzly Bears"), The(game, "Hill Giant"), The(game, "Runeclaw Bear"), The(game, "Raging Goblin"));
+        bool Outside(PlayerId me, ObjectId target) => Restraint.OutsideTheFight(game.State, me, trick, TargetRef.Of(target));
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        game.Emit(new AttackersDeclared(P0, [bear, goblin]));
+        Assert.False(Outside(P1, giant));  // (No blocks yet: whether to keep the trick is SpendsTrick's to say.)
+        game.Emit(new StepBegan(Step.DeclareBlockers, P0));
+        game.Emit(new BlockersDeclared(P1, [(bears, bear)]));
+        Assert.False(Outside(P1, bears));
+        Assert.True(Outside(P1, giant));
+        // The attacker's side: the one blocked, not the one that got through, until the damage could win.
+        Assert.False(Outside(P0, bear));
+        Assert.True(Outside(P0, goblin));
+        game.Emit(new LifeChanged(P1, 4 - game.State.Player(P1).Life, "test"));
+        Assert.False(Outside(P0, goblin));
+    }
+
     // The user's report: Jump Scare cast on the bot's Fear of Surveillance in the user's main phase, in answer to Growing Dread's trigger: what
     // waits on the stack and threatens none of its creatures is no fight.
     [Theory]

@@ -127,10 +127,10 @@ public static class ViewProjector
             _ => !obj.FaceDown || obj.Controller == viewer && !(obj.Zone == Zone.Exile && obj.KnownTo is { Count: 0 }) || obj.IsKnownTo(viewer),
         };
 
-    /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else.</summary>
+    /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else, a Room lying face down among them (a 2/2 creature with no doors).</summary>
     public static IReadOnlyList<bool> Doors(GameObject obj)
     {
-        if ((obj.FrontFace ?? obj.Card).Layout != CardLayout.Room)
+        if (obj.FaceDown || (obj.FrontFace ?? obj.Card).Layout != CardLayout.Room)
             return null;
         var both = Game.FullyUnlocked(obj);
         var one = Game.UnlockedDoorsOf(obj) == 1;

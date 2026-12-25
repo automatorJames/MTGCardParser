@@ -578,22 +578,47 @@ public static class Restraint
         // (A card it would discard at the end of the turn is better cast.)
         if (state.Step == Step.End && state.ActivePlayer == me && state.Player(me).Hand.Count > 7)
             return false;
-        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut).ToList();
-        if (mine.Any(x => Characteristics.AbilitiesOf(state, x).OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Events: var events } && events.Any(e => e is "Cast" or "BecomesTarget"))))
+        if (AnswersCasts(state, me))
             return false;
+        return !CouldWin(state, me, card);
+    }
+
+    /// <summary>
+    /// Whether a combat trick aimed at one of its creatures goes to one with no part in the fight there is (Search blocked with a Glimmer and a
+    /// Gremlin and cast Jump Scare on the Glimmer Seeker that had stayed out of it): it neither blocks nor is blocked, and nothing of the
+    /// opponent's on the stack is aimed at it. Not while the damage could win the game, or its creatures answer to being targeted or to the cast.
+    /// </summary>
+    public static bool OutsideTheFight(GameState state, PlayerId me, ObjectId? spell, TargetRef target)
+    {
+        if (spell is not { } id || state.Object(id) is not { Zone: Zone.Hand or Zone.Stack, Card: { IsInstant: true } card } || state.Step != Step.DeclareBlockers || !OnlyForAFight(card)
+            || target.Object is not { } aimed || state.Object(aimed) is not { Zone: Zone.Battlefield } held || held.Controller != me)
+            return false;
+        if (held.Blocking is not null || held.Attacking && state.Battlefield.Any(x => x.Blocks(aimed))
+            || state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))))
+            return false;
+        return !AnswersCasts(state, me) && !(held.Attacking && CouldWin(state, me, card));
+    }
+
+    static bool AnswersCasts(GameState state, PlayerId me) =>
+        state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut).Any(x => Characteristics.AbilitiesOf(state, x).OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Events: var events } && events.Any(e => e is "Cast" or "BecomesTarget")));
+
+    /// <summary>Whether what the trick adds to its attack this turn could win the game, unblocked.</summary>
+    static bool CouldWin(GameState state, PlayerId me, CardDefinition card)
+    {
         if (state.ActivePlayer != me || state.Step > Step.DeclareBlockers)
-            return true;
+            return false;
+        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut).ToList();
         var hitting = mine.Where(x => Characteristics.Of(state, x) is { IsCreature: true } t && (state.Step >= Step.DeclareAttackers ? x.Attacking : !x.Tapped && !t.Cant("Attack")))
             .Select(x => Math.Max(0, Characteristics.Of(state, x).Power)).ToList();
         if (hitting.Count == 0)
-            return true;
+            return false;
         var pumps = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Pump>().ToList();
         if (pumps.Any(p => p.Power is not (null or Fixed)))
-            return false;
+            return true;
         var more = pumps.Sum(p => p.Power is Fixed { Value: var v } ? v : 0);
         if (pumps.SelectMany(p => p.Keywords ?? []).Any(k => k.Keyword is "DoubleStrike" or "Double strike"))
             more += hitting.Max() + more;
-        return !state.Players.Any(x => x.Id != me && x.Life <= hitting.Sum() + more);
+        return state.Players.Any(x => x.Id != me && x.Life <= hitting.Sum() + more);
     }
 
     /// <summary>
