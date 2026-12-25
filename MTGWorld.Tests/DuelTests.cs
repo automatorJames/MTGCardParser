@@ -112,7 +112,8 @@ public sealed class DuelTests : IDisposable
         Assert.Equal(had - 1, Has(x.Id, duel.Yours));
         Assert.Null(_duels.Current(x.Id));
         var next = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
-        Assert.Equal((1, "Forest"), (next.Lands, next.Land));
+        // Unless one of the cards thrown in at the beginning was another of it.
+        Assert.Equal(had > x.Decks[0].Main.Single(c => c.Name == duel.Yours).Count ? (0, null) : (1, "Forest"), (next.Lands, next.Land));
         Assert.Equal(40, _matches.Get(next.Match).Status().Seats[0].Main.Sum(c => c.Count));
     }
 

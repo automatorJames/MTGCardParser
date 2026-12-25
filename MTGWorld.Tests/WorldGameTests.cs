@@ -82,7 +82,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => Game.Buy(x.Id, 4, new Deal(card.Name, 1, card.Price)));
         Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Black Lotus", 1, cards.Market.Of("Black Lotus").Price / 2)));
         // What the deck needs stays.
-        Assert.Contains("deck", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", 1, cards.Market.Of("Craw Wurm").Price / 2))).Message);
+        Assert.Contains("deck", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", Has(x, "Craw Wurm") - 1, 5))).Message);
         // Selling below nothing, or a negative number, would make cards.
         Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", -1, cards.Market.Of("Craw Wurm").Price / 2)));
         var now = Game.Open(x.Id);
@@ -148,7 +148,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     public void Decks_are_saved_renamed_carried_and_say_what_the_player_lacks()
     {
         var x = Begin();
-        var saved = (DeckView)Game.Save(x.Id, null, new DeckBody("Bolts", [new DeckEntry("Lightning Bolt", 4), new DeckEntry("Mountain", 16), new DeckEntry("Craw Wurm", 2)], [new DeckEntry("Craw Wurm", 1)], "for later"));
+        var saved = (DeckView)Game.Save(x.Id, null, new DeckBody("Bolts", [new DeckEntry("Lightning Bolt", 4), new DeckEntry("Mountain", 16), new DeckEntry("Craw Wurm", 3)], [new DeckEntry("Craw Wurm", 1)], "for later"));
         Assert.Equal(2, saved.Problems.Count(p => p.Contains("and you have")));
         Assert.DoesNotContain(saved.Problems, p => p.Contains("Mountain"));
         Assert.Throws<RefusedException>(() => Game.Save(x.Id, null, new DeckBody("Bolts", [], [], "")));

@@ -4,15 +4,30 @@ import type { BuilderGame } from '@duel/decks/DeckBuilder'
 // The game's server (MTGWorld.Server): who is playing, what they have, and the shops. What it last said the player has
 // is kept here, for every part of the screen to read.
 
-export interface Pile { name: string; count: number }
+/**
+ * One copy of a card. Wear goes from 0 to 100, and grade says it in words; worth is what a shop would ask for it. Sleeve is
+ * 0 for none, then penny, good and fine, and sleeveLeft how many duels it lasts yet. A stored one was left at an inn. How it was got is
+ * starter, won, found, bought or drafted, and from says from whom or where.
+ */
+export interface Copy { id: number; set: string; foil: boolean; fake: boolean; wear: number; grade: string; worth: number; stored: boolean; sleeve: number; sleeveLeft: number; how: string; from: string | null; got: string; played: number; won: number }
+export interface Pile { name: string; count: number; copies: Copy[] }
 export interface Entry { name: string; count: number }
 export interface SavedDeck { id: number; name: string; notes: string; modified: string; main: Entry[]; sideboard: Entry[]; problems: string[] }
-export interface Player { id: number; color: number; seed: number; coins: number; worth: number; deckId: number | null; cards: Pile[]; decks: SavedDeck[]; extras?: string[] | null; duel?: Duel | null }
+export interface Player { id: number; color: number; seed: number; coins: number; worth: number; deckId: number | null; cards: Pile[]; decks: SavedDeck[]; extras?: string[] | null; duel?: Duel | null
+  /** The latest set that is out, by its place in the order: 0 is Alpha. */
+  released: number
+  /** What the parts of the game that stand on their own have to say, by their keys (the server's IWorldModule). */
+  parts: Record<string, unknown>
+  /** What was kept for this game with world.save, by key. */
+  state?: Record<string, unknown> | null
+}
 export interface Summary { id: number; color: number; seed: number; coins: number; cards: number; worth: number; played: string }
-export interface Ware { name: string; count: number; price: number }
-export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null }
-/** A duel for a card out of each deck: the match, as the duel hub knows it, against whom, and how many lands the player's deck had to be made up with. */
-export interface Duel { id: number; match: string; foe: string; deckName: string; yours: string; theirs: string; lands: number; land: string | null }
+export interface Ware { id: number; name: string; count: number; price: number; set: string; foil: boolean; wear: number; grade: string }
+/** Sleeves for a whole deck. */
+export interface Sleeves { kind: number; name: string; price: number; duels: number }
+export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null; sleeves: Sleeves[] }
+/** A duel for a card out of each deck: the match, as the duel hub knows it, against whom, how many lands the player's deck had to be made up with, and which cards were too worn to be in it. */
+export interface Duel { id: number; match: string; foe: string; deckName: string; yours: string; theirs: string; lands: number; land: string | null; worn?: string[] | null; copy?: number | null }
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
@@ -32,7 +47,7 @@ export const usePlayer = (): Player | null => useSyncExternalStore(f => { heard.
 
 async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let answer: Response
-  try { answer = await fetch(`/api/world/${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined }) } catch { throw new Error(ASLEEP) }
+  try { answer = await fetch(`/api/world/${path}`, { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined, body: body !== undefined ? JSON.stringify(body) : undefined }) } catch { throw new Error(ASLEEP) }
   if (answer.status === 409) throw new Error(((await answer.json()) as { error: string }).error)
   // The proxy answers for a server that isn't there.
   if (!answer.ok) throw new Error(answer.status >= 500 ? ASLEEP : `The game\u2019s server said no (${answer.status}).`)
@@ -41,7 +56,8 @@ async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 export const ASLEEP = 'The game\u2019s server isn\u2019t answering.'
 
 const mine = (rest: string) => { if (!player) throw new Error('No game is open.'); return `players/${player.id}${rest}` }
-const keep = (p: Player): Player => { have(p); return p }
+// The state comes only as a game is opened, and is the same until this page changes it.
+const keep = (p: Player): Player => { const state = p.state ?? (player?.id === p.id ? player.state : null); have({ ...p, state }); return p }
 
 export const world = {
   players: () => ask<Summary[]>('players'),
@@ -50,13 +66,13 @@ export const world = {
   forget: (id: number) => ask<void>(`players/${id}`, 'DELETE'),
   close: () => have(null),
   /** A card found: null where it had been taken before. */
-  async find(rarity: number, place: string | null): Promise<{ card: string; coins: number } | null> {
-    const f = await ask<{ card: string | null; coins: number; player: Player }>(mine('/found'), 'POST', { rarity, place })
+  async find(rarity: number, place: string | null): Promise<{ card: string; coins: number; copy: number | null } | null> {
+    const f = await ask<{ card: string | null; coins: number; copy: number | null; player: Player }>(mine('/found'), 'POST', { rarity, place })
     keep(f.player)
-    return f.card ? { card: f.card, coins: f.coins } : null
+    return f.card ? { card: f.card, coins: f.coins, copy: f.copy } : null
   },
   /** Sits down to a duel with whoever plays that deck. */
-  duel: (foe: { deck: string; foe: string; strength: number; life: number }) => ask<Duel>(mine('/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life }),
+  duel: (foe: { deck: string; foe: string; strength: number; life: number; place?: string }) => ask<Duel>(mine('/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life, place: foe.place }),
   /** Gets up from a duel, which loses it unless it is over. */
   async leave(duel: number): Promise<Outcome> {
     const { won, card, player } = await ask<Outcome & { player: Player }>(mine(`/duels/${duel}/leave`), 'POST')
@@ -65,11 +81,16 @@ export const world = {
   },
   grant: async () => keep(await ask<Player>(mine('/coins'), 'POST')),
   shop: (id: number, grade: number) => ask<Shop>(mine(`/shops/${id}?grade=${grade}`)),
-  async trade(id: number, way: 'buy' | 'sell', name: string, price: number, count = 1): Promise<Shop> {
-    const t = await ask<{ player: Player; shop: Shop }>(mine(`/shops/${id}/${way}`), 'POST', { name, count, price })
+  /** Buys or sells for the price of them all: that ware, or those copies. */
+  async trade(id: number, way: 'buy' | 'sell' | 'sleeves', deal: { name: string; price: number; count?: number; ware?: number; copies?: number[]; where?: string } | { kind: number }): Promise<Shop> {
+    const t = await ask<{ player: Player; shop: Shop }>(mine(`/shops/${id}/${way}`), 'POST', 'kind' in deal ? deal : { count: 1, ...deal })
     keep(t.player)
     return t.shop
   },
+  /** Brings the next set out. */
+  release: async () => keep(await ask<Player>(mine('/release'), 'POST')),
+  /** Keeps something for this game on the server, in place of what was under that key (a to z and dashes): it is in the player's state when the game is opened again. */
+  async save(key: string, value: unknown) { await ask<void>(mine(`/state/${key}`), 'PUT', value); if (player) have({ ...player, state: { ...player.state, [key]: value } }) },
   async carry(deck: number) { await ask<void>(mine(`/decks/${deck}/carry`), 'POST'); if (player) have({ ...player, deckId: deck }) },
 }
 

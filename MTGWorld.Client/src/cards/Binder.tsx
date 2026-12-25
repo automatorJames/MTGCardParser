@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openingOf, type Order, type Page, pages, SECTIONS, sought } from './binder.ts'
+import { best, Chooser, Mark, Story } from './Copies.tsx'
 import { type Mine, useCards, useEscape, useMine, useWindow } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
 import { RARITY, usePlayer } from './world.ts'
@@ -75,7 +76,7 @@ export function Binder({ onClose }: { onClose: () => void }) {
               <span>Pages {here * 2 + 1} and {here * 2 + 2} of {book.length}</span>
             </div>
           </div>
-          <aside className="look">{seen ? <Look mine={seen} /> : <p className="quiet">{shown.length ? 'Pick a card to take it out of its pocket.' : 'There is nothing like that in here.'}</p>}</aside>
+          <aside className="look">{seen ? <Look key={seen.name} mine={seen} /> : <p className="quiet">{shown.length ? 'Pick a card to take it out of its pocket.' : 'There is nothing like that in here.'}</p>}</aside>
         </div>
       )}
     </div>
@@ -91,6 +92,7 @@ function Pockets({ page, number, width, chosen, onLook }: { page: Page | undefin
           <button key={m.name} className={`pocket${m.name === chosen ? ' out' : ''}`} style={{ width: width + 8, height: Math.round(width * 1.3929) + 8 }} onClick={() => onLook(m.name)} title={m.name}>
             {m.count > 1 ? <><span className="under" style={{ width, height: Math.round(width * 1.3929) }} /><span className="times">×{m.count}</span></> : null}
             <PixelCard card={m.card} width={width} />
+            <Mark of={best(m.copies)} />
           </button>
         ) : <span key={i} className="pocket empty" style={{ width: width + 8, height: Math.round(width * 1.3929) + 8 }} />
       })}
@@ -99,13 +101,15 @@ function Pockets({ page, number, width, chosen, onLook }: { page: Page | undefin
   )
 }
 
-/** One card, held up to the light. */
+/** One card, held up to the light: the best copy of it, or another one picks. */
 export function Look({ mine }: { mine: Mine }) {
+  const [chosen, choose] = useState<number | null>(null), { pool } = useCards(), copy = mine.copies.find(c => c.id === chosen) ?? best(mine.copies)
   const player = usePlayer(), inDecks = (player?.decks ?? []).filter(d => [...d.main, ...d.sideboard].some(x => x.name === mine.name))
   return (
     <>
-      <PixelCard card={mine.card} width={284} />
-      <p>You have {mine.count}. Worth <Coins n={mine.price} />{mine.count > 1 ? ' each' : ''}.</p>
+      <div className="shown"><PixelCard card={mine.card} width={284} /><Mark of={copy} /></div>
+      <Chooser copies={mine.copies} chosen={copy?.id} onChoose={choose} />
+      {copy ? <Story of={copy} pool={pool} /> : null}
       {inDecks.length ? <p className="quiet">In {inDecks.map(d => d.name).join(', ')}</p> : null}
     </>
   )
