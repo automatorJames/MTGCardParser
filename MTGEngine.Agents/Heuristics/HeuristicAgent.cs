@@ -78,6 +78,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo rummage when wiseCosts && GivingUp.Rummage(state, rummage, x => Keeping(state, rummage.Player, x)) is { } discards => new DecisionResponse(Yes: discards),
             YesNo shuffle when shuffle.Prompt.Contains("you may shuffle", StringComparison.OrdinalIgnoreCase) && state.Player(decision.Player).Library is { Count: > 0 } library
                 => new DecisionResponse(Yes: DrawValue(state, decision.Player, state.Object(library[0]).Card) < 1),
+            YesNo toll when wiseCosts && toll.Prompt.StartsWith("Pay ", StringComparison.OrdinalIgnoreCase)
+                && GivingUp.Toll(state, toll.Player, x => Keeping(state, toll.Player, x), x => Lost(state, toll.Player, x)) is { } asked => new DecisionResponse(Yes: asked.Pay),
             // Torment of Scarabs: at comfortable life with no redundant land to discard, take 3 life rather than sacrifice a creature.
             YesNo pay when pay.Prompt.StartsWith("Pay ", StringComparison.OrdinalIgnoreCase) && PreferLifeOverTorment(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
@@ -91,6 +93,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne { Prompt: "Cast which face without paying its mana cost?" } faces when FreeFace(state, faces) is { } face => DecisionResponse.Choose(face),
             ChooseOne { Options: ["Odd", "Even"] } parity when ParitySweep(state, parity.Player) is { } best => DecisionResponse.Choose(best),
             ChooseOne { Subject: { } subject, Options: ["Tap", "Untap"] } when state.Object(subject) is { } it => DecisionResponse.Choose(it.Controller == decision.Player ? 1 : 0),
+            ChooseOne { Prompt: "Choose a cost to pay", Options: { Count: 2 } ways } way when wiseCosts && ways.FindIndex(x => x.StartsWith("Discard", StringComparison.OrdinalIgnoreCase)) is var discarding and >= 0
+                && GivingUp.Toll(state, way.Player, x => Keeping(state, way.Player, x), x => Lost(state, way.Player, x)) is { } toll => DecisionResponse.Choose(toll.Discard ? discarding : 1 - discarding),
             ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
             ChooseOne extra when wiseCosts && GivingUp.AdditionalCost(state, extra, x => Lost(state, extra.Player, x)) is { } chosen => DecisionResponse.Choose(chosen),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves

@@ -93,6 +93,42 @@ static class GivingUp
     }
 
     /// <summary>
+    /// "This creature deals damage equal to its power to each opponent who didn't sacrifice a permanent or discard a card" (Osseous Sticktwister,
+    /// which it paid each turn: at 18 life with an empty hand it gave up its only creature rather than take 2). Whether to pay, and whether by
+    /// the discard: when the least it can give up is worth less than that life, which counts for more the less of it there is, and by half
+    /// again where the source gains it. Null when what is asked isn't life against a permanent or a card.
+    /// </summary>
+    public static (bool Pay, bool Discard)? Toll(GameState state, PlayerId me, Func<CardDefinition, double> keeping, Func<GameObject, double> lost)
+    {
+        if (state.Stack.Count == 0 || state.Stack[^1] is not { } resolving
+            || resolving.Effects.SelectMany(NodeWalker.Nodes).OfType<UnlessPaid>().FirstOrDefault(x => x.Payment?.Cost is CostChoice or ActionCost) is not { } unless)
+            return null;
+        var source = resolving.Spell ?? resolving.Source;
+        int? By(Quantity amount) => Quantities.Evaluate(amount, EffectContext.Snapshot(state, resolving.Controller, source));
+        if (unless.Effect switch { LoseLife lose => By(lose.Amount), DealDamage { Divided: null, Portions: [var only] } deal => By(only.Amount), _ => null } is not (> 0 and var amount))
+            return null;
+        double Least(IEnumerable<double> worth, int count) => worth.Order().Take(count).ToList() is var least && least.Count == count ? least.Sum() : double.MaxValue;
+        var (discard, sacrifice) = (double.MaxValue, double.MaxValue);
+        foreach (var cost in unless.Payment.Cost is CostChoice choice ? choice.Options : [unless.Payment.Cost])
+            switch (cost)
+            {
+                case ActionCost { Action: Discard { Count: Fixed { Value: var cards } } }:
+                    discard = Least(state.Player(me).Hand.Select(state.Object).Where(x => x is not null).Select(x => keeping(x.Card)), cards);
+                    break;
+                case ActionCost { Action: Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any } what } }:
+                    // (Less the words of who chooses it: that's who is asked.)
+                    var filter = what.Filter with { With = what.Filter.With?.Where(x => x is not ChosenBy).ToList() };
+                    sacrifice = Least(state.Battlefield.Where(x => x.Controller == me && Filters.Matches(state, filter, x, me, source)).Select(lost), 1);
+                    break;
+                default:
+                    return null;
+            }
+        var life = state.Player(me).Life;
+        var toll = amount >= life ? double.MaxValue : 3.5 * amount / life * (source is { } from && state.Object(from) is { } dealer && unless.Effect is DealDamage && Characteristics.Of(state, dealer).HasKeyword("Lifelink") ? 1.5 : 1);
+        return (Math.Min(discard, sacrifice) <= toll, discard <= sacrifice);
+    }
+
+    /// <summary>
     /// "You may discard a card. If you do, draw a card" (Irreverent Gremlin, for which Derelict Attic went, its only card): only with a
     /// card it would miss less than it hopes for from the next one. Null when that isn't what's asked, or more than one card is drawn.
     /// </summary>

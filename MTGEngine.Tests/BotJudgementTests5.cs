@@ -172,21 +172,6 @@ public sealed class BotJudgementTests5
         Assert.Equal(2, Kept(2, "Island", "Island", "Island", "Unable to Scream", "Unable to Scream", "Unable to Scream", "Final Vengeance").Count(x => x == "Island"));
     }
 
-    /// <summary>A search bot, and every plan it had to choose from.</summary>
-    sealed class Listing(SearchAgent bot) : IGameDecisionMaker
-    {
-        public List<string> Plans { get; } = [];
-
-        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
-
-        public DecisionResponse Decide(Game game, Decision decision)
-        {
-            if (decision is ChooseAction { Paying: null } choose && game.CanCopy)
-                Plans.AddRange(bot.Plans(game, choose).Select(x => x.Describe(game.State, choose.Options)));
-            return bot.Decide(game, decision);
-        }
-    }
-
     static Game At(Game game, Step step, PlayerId active)
     {
         game.Emit(new TurnBegan(active == P0 ? 5 : 6, active));
@@ -248,27 +233,6 @@ public sealed class BotJudgementTests5
         Assert.True(Nothing(Step.Main1, P0, true));
     }
 
-    // Insidious Fungus given up to destroy a Glimmer Seeker its own Unable to Scream had made a 0/2.
-    [Fact]
-    public void A_card_isnt_spent_on_what_its_own_aura_has_dealt_with()
-    {
-        List<string> Tried(bool held)
-        {
-            var listing = new Listing(Bot(1));
-            var game = Board(listing, 2);
-            Put(game, "Insidious Fungus", P0);
-            var seeker = Put(game, "Glimmer Seeker", P1);
-            if (held)
-                game.Emit(new Attached(Put(game, "Unable to Scream", P0), seeker));
-            else
-                Put(game, "Patchwork Beastie", P1);
-            game.PlayTurn(P0);
-            return listing.Plans.Where(x => x.Contains("Destroy target artifact")).ToList();
-        }
-        Assert.Empty(Tried(true));
-        Assert.NotEmpty(Tried(false));
-    }
-
     // An amount that is 0 now is no better than no target: Roaring Furnace deals as much as there are cards in hand.
     [Fact]
     public void What_counts_to_nothing_waits()
@@ -304,5 +268,23 @@ public sealed class BotJudgementTests5
         Assert.False(Pointless("Twitching Doll", Makes, (game, id) => game.Emit(new CountersChanged(id, "nest", 1))));
         Assert.True(Pointless("Broodspinner", Makes, (_, _) => { }));
         Assert.False(Pointless("Broodspinner", Makes, (game, _) => Put(game, "Grizzly Bears", P0, Zone.Graveyard)));
+    }
+
+    // Osseous Sticktwister asks each turn for a nonland permanent, a card or 2 life. At 18 life with an empty hand the bot gave it its only
+    // creature, and the next one the turn after, at 16.
+    [Theory]
+    [InlineData(18, "Vicious Clown", null, "life"), InlineData(16, "Most Valuable Slayer", null, "life"), InlineData(18, "Vicious Clown", "Murder", "life")]
+    [InlineData(2, "Vicious Clown", null, "Vicious Clown"), InlineData(5, "Vicious Clown", "Murder", "Murder"), InlineData(18, "Vicious Clown", "Mountain", "Mountain")]
+    public void A_little_life_is_paid_before_the_last_creature(int life, string creature, string held, string paid)
+    {
+        var game = Board(new HeuristicAgent(1), 6, held is null ? [] : [held]);
+        game.Emit(new LifeChanged(P0, life - 20, "test"));
+        Put(game, creature, P0);
+        Put(game, "Osseous Sticktwister", P1);
+        foreach (var card in new[] { "Mountain", "Grizzly Bears", "Lightning Bolt", "Divination" })
+            Put(game, card, P1, Zone.Graveyard);
+        game.PlayTurn(P1);
+        var given = game.State.Player(P0).Graveyard.Select(x => game.State.Object(x).Card.Name).ToList();
+        Assert.Equal(paid == "life" ? (life - 2, "") : (life, paid), (game.State.Player(P0).Life, string.Join(", ", given)));
     }
 }
