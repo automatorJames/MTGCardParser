@@ -213,15 +213,15 @@ Guards and ambushers keep their own looks, and have decks of their own (see Who 
 
 **Its sound** (`ambush` in `sound/effects.ts`, a happening of its own; `pop` is only for robbers now) is the same for every ambusher and at any distance: a step up to two notes that rub, tongued twice. Measured, not heard: about 3 dB over what it was at the source.
 
-**A pursuit** can be got away from. A roamer often stumbles just as it has the player (`STUMBLE`, the happening `stumble`), and one that is out of breath with the player well ahead loses heart (`HEART`). It surges a little less than it did, and takes half a second to get over its surprise. `node --experimental-strip-types tools/chases.ts [how many to a world] [good|careless|runner]` measures it with the players of `tests/evader.ts` on six real worlds, by strength, pace, land and sort; `tests/chases.test.ts` holds it. Creatures of the day sleep at night, so there is no chase by night to measure.
+**A pursuit** can be got away from about four times in five by running well alone. A roamer may stumble just as it has the player, the surer the longer it has run (`STUMBLE`, the happening `stumble`); one with six tenths of its breath gone and the player ahead loses heart (`HEART`); and one faster than the player keeps that up for the first 1.8 s only (`BURST` in `mobs.ts`). It surges a little less than it did. `node --experimental-strip-types tools/chases.ts [how many to a world] [good|careless|runner]` measures it with the players of `tests/evader.ts` on six real worlds, by strength, pace, land and sort; `tests/chases.test.ts` holds it. Creatures of the day sleep at night, so there is no chase by night to measure.
 
 | Got away, in 100 | Before | After | from the fast ones (pace over 1.08), before and after |
 |---|---|---|---|
-| runs well, never strikes | 45 | 69 | 30, 57 |
-| runs well and strikes 4 chances in 5 | 89 | 98 | 80, 95 |
-| careless: 0.6 s late, runs into things, strikes half the time | 35 | 55 | 23, 42 |
+| runs well, never strikes | 45 | 80 | 30, 72 |
+| runs well and strikes 4 chances in 5 | 89 | 96 | 80, 91 |
+| careless: 0.6 s late, runs into things, strikes half the time | 35 | 61 | 23, 44 |
 
-(284 chases each before, 341 after.) The chases are still close: in six of ten the pursuer comes within a step and a half of the one who only runs.
+(284 chases each before, 342 after.) The chases are still close: in 43 of 100 the pursuer comes within 1.6 tiles of the one who only runs (69 before).
 
 **A courier** that has noticed the player (`fled`) is caught or gone, and never goes back to its business: left behind by 13 tiles it bolts and is gone once out of sight, and it is gone when the player goes in somewhere or comes out of a meeting with somebody else (`slipAway`). At the latest it is gone 14 s after its nerve is. Another turns up in the same land after five minutes for one that got away, not for one that was caught (`comeback.ts`).
 
