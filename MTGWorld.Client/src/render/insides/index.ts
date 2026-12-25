@@ -3,6 +3,7 @@ import { INDOORS, underground } from '../mood.ts'
 import { cardShop } from './cardshop.ts'
 import { Cavern } from './cavern.ts'
 import { cottage } from './cottage.ts'
+import { deep } from './dungeons/index.ts'
 import { FurnishedRoom } from './furnished.ts'
 import { HOMES } from './homes.ts'
 import { hall } from './hall.ts'
@@ -27,6 +28,7 @@ const INSIDES: InsideKind[] = [
   paintedMoat,
   paintedStasis,
   paintedOrb,
+  deep,
 ]
 
 /** How the area is to be drawn, if it is the inside of something. */

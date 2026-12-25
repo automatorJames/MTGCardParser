@@ -1,5 +1,6 @@
 import type { Site } from '../area.ts'
 import { hasStore, makeStores, planName, storeOf } from '../shops/stores.ts'
+import { wayInto } from '../dungeons/index.ts'
 import type { Sim } from '../sim.ts'
 import { PAINTINGS } from '../paintings/canvas.ts'
 import { moat } from '../paintings/moat.ts'
@@ -7,6 +8,7 @@ import { orb } from '../paintings/orb.ts'
 import { stasis } from '../paintings/stasis.ts'
 import { cardShop } from './cardshop.ts'
 import { cottage } from './cottage.ts'
+import { deep } from './deep.ts'
 import { den } from './den.ts'
 import { chapel, duelhall, study } from './homes.ts'
 import { inn } from './inn.ts'
@@ -33,6 +35,7 @@ const PLANS = (): Plan[] => [
   moat,
   stasis,
   orb,
+  deep,
 ]
 
 /** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
@@ -40,6 +43,7 @@ type Lead = (door: Site, sim: Sim) => string | false
 const LEADS: Lead[] = [
   door => door.kind === 'door' && door.name === 'The Gallery' && 'gallery',
   door => door.piece === 'painting' && PAINTINGS[door.which!].plan,
+  (door, sim) => !!wayInto(sim, door) && 'deep',
   door => door.kind === 'dungeon' && 'den',
   (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && hasStore(door.region) && planName(door.region, storeOf(sim.world, sim.town).way),
   door => door.kind === 'keep' && 'great hall',

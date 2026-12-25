@@ -81,6 +81,18 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             constraint PK_WorldState primary key (PlayerId, [Key]));
         """;
 
+    /// <summary>
+    /// For those tables that don't begin with their player: without it, forgetting one player reads through everybody's rows, and gets in the
+    /// way of whatever else is being written. Made after the modules' tables.
+    /// </summary>
+    const string Indexes = """
+        if indexproperty(object_id('WorldTrade'), 'IX_WorldTrade_Player', 'IndexID') is null create index IX_WorldTrade_Player on WorldTrade (PlayerId);
+        if indexproperty(object_id('WorldAnte'), 'IX_WorldAnte_Player', 'IndexID') is null create index IX_WorldAnte_Player on WorldAnte (PlayerId);
+        if indexproperty(object_id('WorldAnte'), 'IX_WorldAnte_Match', 'IndexID') is null create index IX_WorldAnte_Match on WorldAnte (MatchId);
+        if object_id('WorldSlip') is not null and indexproperty(object_id('WorldSlip'), 'IX_WorldSlip_Player', 'IndexID') is null create index IX_WorldSlip_Player on WorldSlip (PlayerId);
+        if object_id('WorldWatch') is not null and indexproperty(object_id('WorldWatch'), 'IX_WorldWatch_Player', 'IndexID') is null create index IX_WorldWatch_Player on WorldWatch (PlayerId);
+        """;
+
     /// <summary>How json is written, here and to the client.</summary>
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -103,6 +115,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
                 db.Execute(Tables, transaction: one);
                 foreach (var tables in modules.All.Select(x => x.Tables).Where(x => x is not null))
                     db.Execute(tables, transaction: one);
+                db.Execute(Indexes, transaction: one);
                 one.Commit();
             }
             _made = true;
@@ -113,6 +126,9 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     /// <summary>Does something all together or, if it throws, not at all.</summary>
     public T Together<T>(Func<Work, T> work) => Again(() => Once(work));
 
+    /// <summary>The database has undone the work without a word: a question of one value doesn't always say so.</summary>
+    sealed class UndoneException(Exception inner) : Exception("The work was undone.", inner);
+
     /// <summary>Two players' work may get in each other's way in the database, which then undoes one of the two: that one is simply done again.</summary>
     static T Again<T>(Func<T> work)
     {
@@ -122,7 +138,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             {
                 return work();
             }
-            catch (SqlException x) when (x.Number == 1205 && tries < 5)
+            catch (Exception x) when (tries < 8 && (x is SqlException { Number: 1205 } or UndoneException))
             {
                 Thread.Sleep(Random.Shared.Next(20, 60) * tries);
             }
@@ -144,7 +160,16 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         {
             using var one = db.BeginTransaction();
             w = new Work(this, db, one);
-            result = work(w);
+            try
+            {
+                result = work(w);
+            }
+            catch (Exception x) when (one.Connection is null && x is not SqlException)
+            {
+                throw new UndoneException(x);
+            }
+            if (one.Connection is null)
+                throw new UndoneException(null);
             one.Commit();
         }
         w.Committed();

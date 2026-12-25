@@ -189,7 +189,7 @@ function shape(seed: number): Area {
   }
   // And a dungeon and a ring of stones, so that there is plenty to do before the first gate.
   let dungeons = 0, shrines = 0
-  const dungeon = (x: number, y: number) => settle('dungeon', x, y, region[y * w + x], dungeonName(dungeons++))
+  const dungeon = (x: number, y: number) => settle('dungeon', x, y, region[y * w + x], dungeonName(dungeons++, region[y * w + x], sites.filter(s => s.kind === 'dungeon' && s.region === region[y * w + x]).length))
   const shrine = (x: number, y: number) => settle('shrine', x, y, region[y * w + x], shrineName(shrines++))
   for (const s of homes) for (const [build, from, to] of [[dungeon, 26, 62], [shrine, 20, 58]] as const)
     for (let tries = 0; tries < 3000; tries++) {

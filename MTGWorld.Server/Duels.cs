@@ -19,6 +19,10 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
     /// <summary>The card of theirs that is staked, where chance has no say in it; and the copy the player stakes. Only a module says so (<see cref="IWorldModule.Meet"/>), never the page.</summary>
     [JsonIgnore] public string Stake { get; init; }
     [JsonIgnore] public Copy Risk { get; init; }
+    /// <summary>The life the player sits down with, if they bring what they had left. It is a module that says so (<see cref="IWorldModule.Meet"/>), and not the page.</summary>
+    [JsonIgnore] public int? Carried { get; init; }
+    /// <summary>Whom it is with, if it is no creature of the land's: someone with a deck of their own, who is called just what the challenge calls them.</summary>
+    [JsonIgnore] public Rival Own { get; init; }
 }
 
 /// <summary>
@@ -84,6 +88,7 @@ public sealed class Duels
     {
         lock (_beginning)
         {
+            own ??= with.Own;
             var rival = own ?? Rivals.Of(with.Rival) ?? throw new RefusedException("No one of that name plays.");
             if (Current(player) is { } already)
                 return already;
@@ -138,7 +143,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : null), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);

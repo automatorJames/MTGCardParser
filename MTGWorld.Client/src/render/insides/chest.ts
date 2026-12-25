@@ -8,6 +8,8 @@ import { type Kit, pixelated, shaft } from './inside.ts'
 
 /** A treasure chest, wherever it stands: its lid, and the card that rises out of it, if there is one. */
 export class Chest {
+  /** All of it, for whoever has it hidden. */
+  readonly all = new THREE.Group()
   private readonly lid = new THREE.Group()
   private readonly prize: THREE.Mesh
   private readonly glow: THREE.Mesh
@@ -15,7 +17,7 @@ export class Chest {
   private opened: number | null = null
 
   constructor(kit: Kit, site: Site, region: number, holds: boolean) {
-    const all = new THREE.Group(), box = new THREE.Group(), { at, model } = pieceArt('chest')
+    const { all } = this, box = new THREE.Group(), { at, model } = pieceArt('chest')
     this.holds = holds
     box.position.set(-at![0], 0, -at![1])
     kit.add(model(region, 0), box, site)

@@ -17,7 +17,7 @@ import { room, Synth } from './synth.ts'
 /** What there is to hear of a happening, where that isn't an effect of the same name. */
 const HEARD: Partial<Record<Happening['kind'], Effect | null>> = { splash: null }
 /** Heard clearly from right across a dragon's chamber. */
-const CARRIES = new Set<Happening['kind']>(['snore', 'whistle', 'ah', 'sneeze', 'gate', 'tame'])
+const CARRIES = new Set<Happening['kind']>(['snore', 'whistle', 'ah', 'sneeze', 'gate', 'tame', 'peal', 'flood', 'drain'])
 
 /** How long a key takes to be felt as down and to reach the game, in seconds. */
 const ANSWER = 0.02

@@ -38,7 +38,17 @@ export function townName(r: Rng, region: number, used: Set<string>): string {
   }
 }
 
-export const dungeonName = (n: number) => 'The ' + DUNGEONS[n % DUNGEONS.length]
+/** What lies under a land is named for what is down there (dungeons/); under no-man's land it is anybody's guess. */
+const BELOW: Partial<Record<number, string[]>> = {
+  0: ['Belfry Below', 'Chapel of Second Chimes', 'Crypt of the Unrung Bell', 'Quiet Carillon', 'Vesper Vault'],
+  1: ['Sunken Stacks', 'Drowned Reading Room', 'Library of Overdue Tides', 'Waterlogged Wing', 'Damp Annex'],
+  2: ['One-Candle Catacomb', 'Guttering Dark', 'Ossuary of Good Company', 'Waxworks', 'Snuffed Chapel'],
+  3: ['Works That Never Stopped', 'Red-Hot Cellar', 'Hammer and Tongs', 'Overtime Foundry', 'Slag Heap Below'],
+  4: ['Snoring Cellar', 'Root Pantry', 'Turnip Vault', 'Hibernation Hall', 'Mossy Larder'],
+  8: ['Archive of Everything Else', 'Hall of Filed Rooms', 'Index', 'Department of Lost Rooms', 'Pending Tray'],
+}
+/** n counts them all, and nth those of the same land. */
+export const dungeonName = (n: number, region: number, nth: number) => { const own = BELOW[region] ?? DUNGEONS; return 'The ' + own[(BELOW[region] ? nth : n) % own.length] }
 
 /** The castles of the patches, by the color that built them. No color has more than three. */
 const CASTLES = [

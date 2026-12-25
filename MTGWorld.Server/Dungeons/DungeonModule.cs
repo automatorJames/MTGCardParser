@@ -1,0 +1,179 @@
+using System.Text.Json;
+using MTGDuel.Server.Hubs;
+using MTGDuel.Server.Play;
+
+namespace MTGWorld.Server;
+
+/// <summary>
+/// The dungeons: what is at the end of each, and the life a player has left in the one they are in, which goes along with them from duel to
+/// duel. A duel there is told by its place (<see cref="Challenge.Place"/>), dungeon/12/3 for the fourth in the way and dungeon/12/boss for the last.
+/// </summary>
+public sealed class DungeonModule : IWorldModule
+{
+    readonly WorldStore _store;
+    readonly WorldGame _game;
+    readonly Market _market;
+    readonly Calendar _calendar;
+    readonly MatchRegistry _matches;
+
+    public DungeonModule(WorldStore store, WorldGame game, Market market, Calendar calendar, MatchRegistry matches)
+    {
+        (_store, _game, _market, _calendar, _matches) = (store, game, market, calendar, matches);
+        _matches.Ended += x => Over(_matches, x);
+    }
+
+    public string Key => "dungeon";
+
+    public string Tables => """
+        if object_id('WorldDungeon') is null create table WorldDungeon (
+            PlayerId int not null constraint FK_WorldDungeon_Player references WorldPlayer on delete cascade, [Key] varchar(40) not null, Kind varchar(20) not null, Depth int not null, Land int not null,
+            Prize nvarchar(400) not null, Beaten datetime2 null, Taken datetime2 null, constraint PK_WorldDungeon primary key (PlayerId, [Key]));
+        if object_id('WorldDungeonRun') is null create table WorldDungeonRun (
+            PlayerId int not null constraint PK_WorldDungeonRun primary key constraint FK_WorldDungeonRun_Player references WorldPlayer on delete cascade, [Key] varchar(40) not null,
+            Life int not null, Most int not null, Drunk bit not null, Dueling bit not null);
+        """;
+
+    public void Map(RouteGroupBuilder world)
+    {
+        world.MapPost("/players/{id:int}/dungeon/look", (int id, DungeonDoor body) => Look(id, body));
+        world.MapPost("/players/{id:int}/dungeon/enter", (int id, DungeonDoor body) => Enter(id, body));
+        world.MapPost("/players/{id:int}/dungeon/drink", (int id) => Drink(id));
+        world.MapPost("/players/{id:int}/dungeon/open", (int id, DungeonBoxed body) => Open(id, body));
+        world.MapPost("/players/{id:int}/dungeon/leave", (int id) => Leave(id));
+    }
+
+    sealed record Row(string Key, string Kind, int Depth, int Land, string Prize, DateTime? Beaten, DateTime? Taken)
+    {
+        public DungeonDoor Door => new(Key, Kind, Depth, Land);
+        public DungeonPrize What => JsonSerializer.Deserialize<DungeonPrize>(Prize, WorldStore.Json);
+        public string Boss => Bosses.Of(Kind, Door.Castle, Land).Name;
+    }
+    sealed record RunRow(string Key, int Life, int Most, bool Drunk, bool Dueling);
+
+    static Row Known(Work w, int player, string key) => w.Single<Row>("select [Key], Kind, Depth, Land, Prize, Beaten, Taken from WorldDungeon with (updlock, holdlock) where PlayerId = @player and [Key] = @key", new { player, key });
+    static RunRow Running(Work w, int player) => w.Single<RunRow>("select [Key], Life, Most, Drunk, Dueling from WorldDungeonRun with (updlock) where PlayerId = @player", new { player });
+
+    /// <summary>What is there, which is settled the first time anyone looks.</summary>
+    Row Settled(Work w, int player, DungeonDoor at)
+    {
+        if (Known(w, player, at.Key) is { } known)
+            return known;
+        var prize = JsonSerializer.Serialize(Dungeons.Prize(Random.Shared, at, w.Released(player), _market, _calendar), WorldStore.Json);
+        w.Execute("insert WorldDungeon (PlayerId, [Key], Kind, Depth, Land, Prize) values (@player, @Key, @Kind, @Depth, @Land, @prize)", new { player, at.Key, at.Kind, at.Depth, at.Land, prize });
+        return Known(w, player, at.Key);
+    }
+
+    string Named(string pack) => pack is null ? null : _calendar.Set(pack)?.Name;
+
+    public DungeonView Look(int player, DungeonDoor at)
+    {
+        at = Dungeons.Checked(at);
+        var (row, released) = _store.Together(w => (Settled(w, player, at), w.Released(player)));
+        var with = Dungeons.Boss(row.Door, released);
+        return new(row.Key, with.Foe, with.Own.DeckName, Balance.Sides(with, 0).Theirs, Dungeons.Life, row.What, Named(row.What.Pack), row.Beaten is not null);
+    }
+
+    /// <summary>The player goes down: with all their life, whatever was before.</summary>
+    public PlayerView Enter(int player, DungeonDoor at)
+    {
+        at = Dungeons.Checked(at);
+        _store.Together(w =>
+        {
+            Settled(w, player, at);
+            return w.Execute("delete WorldDungeonRun where PlayerId = @player; insert WorldDungeonRun (PlayerId, [Key], Life, Most, Drunk, Dueling) values (@player, @Key, @life, @life, 0, 0)", new { player, at.Key, life = Dungeons.Life });
+        });
+        return _game.Now(player);
+    }
+
+    /// <summary>The fountain, once each time one goes down.</summary>
+    public PlayerView Drink(int player)
+    {
+        if (_store.Together(w => w.Execute("update WorldDungeonRun set Drunk = 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player and Drunk = 0", new { player, more = Dungeons.Draught })) == 0)
+            throw new RefusedException("The fountain is dry.");
+        return _game.Now(player);
+    }
+
+    public PlayerView Leave(int player)
+    {
+        _store.Together(w => w.Execute("delete WorldDungeonRun where PlayerId = @player", new { player }));
+        return _game.Now(player);
+    }
+
+    /// <summary>Opens a chest in the dungeon the player is in. The great one, which is 3, is only to be had once whoever stands before it is beaten.</summary>
+    public DungeonBox Open(int player, DungeonBoxed what)
+    {
+        if (what.Box is < 0 or > 3)
+            throw new RefusedException("There is no such chest.");
+        var (row, run) = _store.Together(w => (Known(w, player, what.Key ?? ""), Running(w, player)));
+        if (row is null || run?.Key != row.Key)
+            throw new RefusedException("You aren\u2019t in there.");
+        if (what.Box < 3)
+        {
+            var found = _game.Find(player, new Found(Dungeons.Rarity(what.Box, row.Depth), $"{row.Key}/box/{what.Box}", row.Door.Castle ? "a castle\u2019s chest" : "a dungeon\u2019s chest"));
+            return new(found.Card, null, 0, found.Coins, found.Player);
+        }
+        if (row.Beaten is null)
+            throw new RefusedException($"{row.Boss} is sitting on it.");
+        var prize = _store.Together(w =>
+        {
+            if (w.Execute("update WorldDungeon set Taken = sysutcdatetime() where PlayerId = @player and [Key] = @Key and Beaten is not null and Taken is null", new { player, row.Key }) == 0)
+                return null;
+            var x = row.What;
+            if (x.Card is not null)
+                w.Gain(player, new NewCopy(x.Card, "found", row.Boss, Foil: Condition.IsFoil(Random.Shared)));
+            if (x.Pack is not null)
+                DraftStore.AddPacks(w, player, x.Pack, x.Packs, "dungeon");
+            if (x.Coins > 0)
+                w.Coins(player, x.Coins);
+            w.Deed(player, "dungeon", row.Kind, 1, new { place = row.Key, depth = row.Depth, castle = row.Door.Castle, card = x.Card, pack = x.Pack, packs = x.Packs, coins = x.Coins });
+            return x;
+        });
+        return new(prize?.Card, prize?.Pack, prize?.Packs ?? 0, prize?.Coins ?? 0, _game.Now(player), Named(prize?.Pack));
+    }
+
+    /// <summary>Whoever is met in the dungeon the player is in meets them with the life they have left; and the one at the end is who the server says it is.</summary>
+    public Challenge Meet(int player, Challenge with)
+    {
+        if (with.Place is not { } place || !(place.StartsWith("dungeon/") || place.StartsWith("castle/")))
+            return null;
+        return _store.Together(w =>
+        {
+            if (Running(w, player) is not { } run || !place.StartsWith($"{run.Key}/"))
+                return null;
+            w.Execute("update WorldDungeonRun set Dueling = 1 where PlayerId = @player", new { player });
+            var who = place == $"{run.Key}/boss" ? Dungeons.Boss(Known(w, player, run.Key).Door, w.Released(player)) : with with { Kind = Balance.Road, More = 0, Ahead = null, House = null };
+            return who with { Carried = run.Life };
+        });
+    }
+
+    /// <summary>A match has ended: what life the player has left of it is what they go on with.</summary>
+    public void Over(MatchRegistry matches, MatchStatus status)
+    {
+        try
+        {
+            if (_store.Ante(status.Id) is { } ante && matches.Get(status.Id).Snapshot(0).View?.Players.FirstOrDefault(x => x.Seat == 0) is { } you)
+                _store.Together(w => w.Execute("update WorldDungeonRun set Life = @life, Dueling = 0 where PlayerId = @player and Dueling = 1", new { player = ante.PlayerId, life = Math.Max(1, you.Life) }));
+        }
+        catch (Exception ex)
+        {
+            // Then they go on with what they had before.
+            Console.WriteLine($"What life was left in match {status.Id} isn't known: {ex.Message}");
+        }
+    }
+
+    public void On(Deed deed)
+    {
+        if (deed.Kind != "duel" || deed.Get<string>("place") is not { } place)
+            return;
+        _store.Together(w =>
+        {
+            if (Running(w, deed.Player) is not { } run || !place.StartsWith($"{run.Key}/"))
+                return 0;
+            if (deed.Get<bool?>("won") != true)
+                return w.Execute("delete WorldDungeonRun where PlayerId = @Player", new { deed.Player });
+            return place == $"{run.Key}/boss" ? w.Execute("update WorldDungeon set Beaten = isnull(Beaten, sysutcdatetime()) where PlayerId = @Player and [Key] = @Key", new { deed.Player, run.Key }) : 0;
+        });
+    }
+
+    public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player)) is { } x ? new(x.Key, x.Life, x.Most, x.Drunk, x.Dueling) : null);
+}

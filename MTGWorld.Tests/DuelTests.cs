@@ -190,7 +190,7 @@ public sealed class DuelTests : IDisposable
         }
     }
 
-    static PromptAnswer Play(PromptView p) => p.Kind switch
+    internal static PromptAnswer Play(PromptView p) => p.Kind switch
     {
         "action" => new PromptAnswer(p.Seq, Index: (p.Actions.FirstOrDefault(a => a.Kind == "land") ?? p.Actions.LastOrDefault(a => a is { Kind: "cast", Disabled: false }) ?? p.Actions.First(a => a.Kind == "pass")).Index),
         "mulligan" or "yesno" => new PromptAnswer(p.Seq, Yes: true),

@@ -4,6 +4,7 @@ import { cats } from './cats.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { company } from './company.ts'
+import { deep } from './deep.ts'
 import { den } from './den.ts'
 import { links } from './links.ts'
 import { drafting } from './drafting.ts'
@@ -50,6 +51,7 @@ export const makeSystems = (): System[] => [
   hats(),
   company(),
   paper(),
+  deep(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]

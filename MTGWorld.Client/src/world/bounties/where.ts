@@ -1,4 +1,5 @@
 import { type Area, Ground, type Site, tileAt } from '../area.ts'
+import { restingPlaces } from '../dungeons/index.ts'
 import { pick, rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import type { Where } from './written.ts'
@@ -82,8 +83,10 @@ function shore(sim: Sim, r: () => number, town: { x: number; y: number }, here: 
   return some.length ? (({ x, y }) => ({ x, y }))(pick(r, some)) : null
 }
 
-/** A corner of the inside of something: far from the way in, on the floor, with nothing to be opened before one is there, though there may be a hole to jump. */
+/** A corner of the inside of something: in a dungeon one of the rooms furthest in; anywhere else far from the way in, on the floor, with nothing to be opened before one is there, though there may be a hole to jump. */
 export function cornerOf(a: Area, key: string): { x: number; y: number } {
+  const rooms = restingPlaces(a)
+  if (rooms.length) { const { x, y } = pick(rng(seedOf(key)), rooms.slice(0, 3)); return { x, y } }
   const steps = new Int32Array(a.w * a.h).fill(-1), start = tileAt(a, a.start.x, a.start.y), todo = [start]
   steps[start] = 0
   for (let i = 0; i < todo.length; i++) {

@@ -48,7 +48,7 @@ test('one is found again in the town and the house one was in, with the chest as
 })
 
 test('a dungeon is as far along as it was, and what was in its chest is gone', () => {
-  const sim = new Sim(7, 1, worldSeven()), hole = sim.world.sites.find(s => s.kind === 'dungeon')!
+  const sim = new Sim(7, 1, worldSeven()), hole = sim.world.sites.find(s => s.kind === 'dungeon' && s.region > 4 && s.region < 8)!
   sim.enterHouse(hole)
   assert.equal(sim.area.kind, 'dungeon')
   const den = sim.area.den!, chest = sim.area.sites.find(s => s.piece === 'chest')!

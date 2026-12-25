@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Hurdle, tileAt } from '../src/world/area.ts'
+import { Hurdle, isNeutral, tileAt } from '../src/world/area.ts'
 import { TIPTOE } from '../src/world/dungeon.ts'
 import { Sim, WALK } from '../src/world/sim.ts'
 import { DT, until, worldSeven } from './field.ts'
 import { walk } from './walker.ts'
 
 const still = { x: 0, y: 0 }
+/** The dragon lives under no-man's land; what lies under the others is in deep.test.ts. */
+const dens = (sim: Sim) => sim.world.sites.filter(s => s.kind === 'dungeon' && isNeutral(s.region))
 /** The player just inside a dungeon, whose guard has been seen to. */
 function below(n = 0, alone = true): Sim {
-  const sim = new Sim(7, 4, worldSeven()), site = sim.world.sites.filter(s => s.kind === 'dungeon')[n]
+  const sim = new Sim(7, 4, worldSeven()), site = dens(sim)[n]
   sim.actors.length = 0
   Object.assign(sim.player, { x: site.ex, y: site.ey })
   sim.step(DT, still); sim.enter()
@@ -107,7 +109,7 @@ test('a hole sets one back and nothing worse, and every hole has ground to land 
 })
 
 test('a dungeon is left as it was found: by its door or at a word, and what was done in it stays done', () => {
-  const sim = below(1, false), site = sim.world.sites.filter(s => s.kind === 'dungeon')[1], mobs = sim.actors
+  const sim = below(1, false), site = dens(sim)[1], mobs = sim.actors
   assert.equal(mobs.length, 2)
   denOf(sim).fires[0].lit = true
   assert.ok(until(sim, () => sim.area.kind === 'world', 4, () => ({ x: 0, y: 1 })) < 4, 'out by the way in')
