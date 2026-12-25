@@ -1,5 +1,6 @@
 import { binder } from './binder.tsx'
 import { decks } from './decks.tsx'
+import { inn } from './inn.tsx'
 import type { Screen } from './screen.ts'
 import { shop, stall } from './shop.tsx'
 
@@ -10,6 +11,7 @@ const SCREENS: Screen[] = [
   decks,
   shop,
   stall,
+  inn,
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

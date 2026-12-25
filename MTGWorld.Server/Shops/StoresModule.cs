@@ -44,6 +44,8 @@ public sealed class InnModule(WorldStore store, WorldGame game) : IWorldModule
             var coins = w.Single<int?>("select Coins from WorldPlayer with (updlock) where PlayerId = @id", new { id }) ?? throw new RefusedException("There is no such game.");
             if (coins >= Room)
                 w.Coins(id, -Room);
+            // The stores fill their shelves while one sleeps, as they do on any new day.
+            w.Execute("delete WorldShop where PlayerId = @id", new { id });
             w.Deed(id, "slept", where is { Length: > 100 } ? where[..100] : where, 1, new { hay = coins < Room });
             return coins < Room;
         });

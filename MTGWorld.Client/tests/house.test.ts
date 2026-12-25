@@ -22,13 +22,14 @@ function inHouse(n = 1): Sim {
   return sim
 }
 
-test('every door in a town leads into a house called after it, and out again to that door and those people', () => {
+test('every door in a town leads into a room of its own, called after it or by a name of its own, and out again to that door and those people', () => {
   for (let n = 0; n < 8; n++) {
     const sim = inTown(n % 4), d = door(sim, n), town = sim.area, folk = sim.actors
     sim.visit(d)
     assert.ok(until(sim, () => sim.area.kind === 'room', 25) < 25, `${town.name}: ${d.name}`)
-    // The first door is the card shop's, which has a name of its own and people in it.
-    if (n) { assert.equal(sim.placeName, d.name); assert.equal(sim.actors.length, 0) } else { assert.notEqual(sim.placeName, d.name); assert.equal(sim.actors.length, 6) }
+    // The store and the inn have names of their own. Everybody but those in the cottages is at home.
+    if (n > 1) assert.equal(sim.placeName, d.name); else assert.notEqual(sim.placeName, d.name)
+    assert.equal(sim.actors.length > 0, n < 6, d.name)
     until(sim, () => false, 0.5)
     // Out by walking over the threshold.
     assert.ok(until(sim, () => sim.area.kind === 'town', 3, () => ({ x: 0, y: 1 })) < 3)
@@ -41,7 +42,7 @@ test('every door in a town leads into a house called after it, and out again to 
 })
 
 test('everything in the house can be gone up to and used, and nothing stands where the player walks in', () => {
-  const sim = inHouse(), things = sim.area.sites.filter(s => s.kind === 'thing')
+  const sim = inHouse(6), things = sim.area.sites.filter(s => s.kind === 'thing')
   assert.equal(things.length, 8)
   for (const t of things) {
     sim.speech = null; sim.sinceReach = 9

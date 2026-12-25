@@ -4,6 +4,7 @@ import { cardShop } from './cardshop.ts'
 import { Cavern } from './cavern.ts'
 import { cottage } from './cottage.ts'
 import { FurnishedRoom } from './furnished.ts'
+import { HOMES } from './homes.ts'
 import type { InsideKind } from './inside.ts'
 import { STORES } from './stores.ts'
 
@@ -15,6 +16,7 @@ const INSIDES: InsideKind[] = [
   cardShop,
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },
   ...STORES,
+  ...HOMES,
 ]
 
 /** How the area is to be drawn, if it is the inside of something. */

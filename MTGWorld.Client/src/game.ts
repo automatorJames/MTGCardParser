@@ -23,7 +23,8 @@ export interface Hud {
   fps: number
 }
 
-const theName = (name: string) => `the ${name.replace(/^The /, '')}`
+/** After "Exit": the Inn, the Chapel, but No Questions, which is a name. */
+const theName = (name: string, room: boolean) => (!room || /^The |(House|Hall|Smithy|Chapel|Cottage|Shop)$/.test(name) ? `the ${name.replace(/^The /, '')}` : name)
 
 /** One walk through the world: the loop that joins the simulation, the picture and the player's hands. */
 export class Game {
@@ -309,7 +310,7 @@ export class Game {
       if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.largeMap, this.span)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
+        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name, sim.area.kind === 'room'), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
       })
     }
   }

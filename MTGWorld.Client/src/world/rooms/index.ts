@@ -4,6 +4,8 @@ import type { Sim } from '../sim.ts'
 import { cardShop } from './cardshop.ts'
 import { cottage } from './cottage.ts'
 import { den } from './den.ts'
+import { chapel, duelhall, smithy, study } from './homes.ts'
+import { inn } from './inn.ts'
 import type { Plan } from './plan.ts'
 
 // Every inside there is, one to a line, and which door leads to which. A new one is a file beside this one, its line in
@@ -14,6 +16,11 @@ const PLANS = (): Plan[] => [
   cardShop,
   den,
   ...makeStores(),
+  inn,
+  duelhall,
+  study,
+  smithy,
+  chapel,
 ]
 
 /** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
@@ -22,6 +29,7 @@ const LEADS: Lead[] = [
   door => door.kind === 'dungeon' && 'den',
   (door, sim) => door.kind === 'door' && door.id === 0 && !!sim.town && hasStore(door.region) && planName(door.region, storeOf(sim.world, sim.town).way),
   door => door.kind === 'door' && door.id === 0 && 'card shop',
+  (door, sim) => door.kind === 'door' && !!sim.town && (['', 'inn', 'duelists hall', 'study', 'smithy', 'chapel'][door.id] ?? false),
   () => 'cottage',
 ]
 
