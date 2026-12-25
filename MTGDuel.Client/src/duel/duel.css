@@ -341,6 +341,7 @@
 .arrows { position: fixed; inset: 0; pointer-events: none; z-index: 15; width: 100vw; height: 100vh; }
 .arrow { stroke-width: 3; opacity: 0.85; }
 .arrow-block { stroke: #a05cff; } .arrow-target { stroke: #ffd54a; stroke-dasharray: 6 4; }
+.arrow-attack { stroke: #ff5a4a; }
 .arrow-log { stroke: #5cc8ff; stroke-width: 3; }
 /* The step a hovered log line happened in. */
 .phase-step.log-step { outline: 2px solid #5cc8ff; outline-offset: -2px; }
@@ -352,7 +353,7 @@
 .lt-amount { color: #f2f2f2; font-weight: 700; }
 .log-search { display: flex; align-items: center; gap: 6px; padding: 2px 0 6px; }
 .log-search input { flex: 1; min-width: 0; padding: 3px 6px; background: #14171c; color: inherit; border: 1px solid var(--line); border-radius: 4px; }
-#arrowhead path { fill: #ffd54a; }
+#arrowhead path { fill: context-stroke; }
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
 .toast.error { background: #5a1414; border: 1px solid var(--bad); }

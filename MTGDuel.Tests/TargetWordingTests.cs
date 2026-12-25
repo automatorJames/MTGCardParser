@@ -247,6 +247,22 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Null(ViewProjector.Project(game.State, P1, context).Objects.Single(x => x.Id == bears.Value).Buffs);
     }
 
+    // The user's report: a face-down creature attacked Kaito, and the screen drew nothing, for it wasn't told; and it had every planeswalker's loyalty as 0.
+    [Fact]
+    public void A_face_down_attackers_view_says_which_planeswalker_it_attacks()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var context = new ViewProjector.Context("m", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+        var kaito = Put(game, corpus.Catalog.Definition("Kaito, Bane of Nightmares"), P1, Zone.Battlefield);
+        game.Emit(new CountersChanged(kaito, "loyalty", 4 - game.State.Object(kaito)!.CountersOf("loyalty")));
+        var hidden = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Battlefield);
+        var state = game.State.WithObject(game.State.Object(hidden)! with { FaceDown = true, Attacking = true, AttackTarget = TargetRef.Of(kaito) });
+        var seen = ViewProjector.Project(state, P1, context).Objects;
+        Assert.True(seen.Single(x => x.Id == hidden.Value).Hidden);
+        Assert.Equal(kaito.Value, seen.Single(x => x.Id == hidden.Value).AttackTarget?.Object);
+        Assert.Equal(4, seen.Single(x => x.Id == kaito.Value).Loyalty);
+    }
+
     [Fact]
     public void A_rooms_view_says_which_doors_are_unlocked()
     {
