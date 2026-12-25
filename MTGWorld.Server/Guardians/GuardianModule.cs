@@ -16,15 +16,18 @@ public sealed record BeatenView(string Key, DateTime At, int? Set, int Coins, IR
 /// <summary>The latest set that is out, with three of its cards to show for it.</summary>
 public sealed record NewsView(int Set, string Key, string Name, IReadOnlyList<string> Cards);
 
-/// <summary>How far it is to the next set, once no guardian brings one: so many different kinds of creature beaten out of so many.</summary>
-public sealed record GoalView(int Kinds, int Next);
+/// <summary>How far it is to the next set, once no guardian brings one: the stir made since the last, of so much; how many kinds of creature have been beaten; and what makes how much of a stir.</summary>
+public sealed record GoalView(int Have, int Of, int Kinds, IReadOnlyList<StirView> Ways);
+
+/// <summary>Something that makes a stir: kind, bounty, page, dungeon, rarity, set or tournament; how much; and how often it was done since Exodus came out (of kinds, ever).</summary>
+public sealed record StirView(string What, int Worth, int Times);
 
 public sealed record GuardiansPart(IReadOnlyList<BeatenView> Beaten, NewsView News, GoalView Goal);
 
 /// <summary>Those who hold the passes and the keeps, and the sets, which come out for beating them, and after Exodus for what else one does.</summary>
 public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels, Market market, Calendar calendar, Ledger ledger, CardPool pool, CardCatalog catalog, DeckCatalog decks) : IWorldModule
 {
-    /// <summary>After Exodus a set comes out for so many different kinds of creature beaten.</summary>
+    /// <summary>After Exodus a set comes out for so much of a stir (<see cref="Stir"/>): for so many different kinds of creature beaten, if one does nothing else.</summary>
     public const int Kinds = 25;
     /// <summary>How many packs of the set that comes out there are for beating one of them.</summary>
     public const int Packs = 1;
@@ -86,7 +89,7 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
             else
                 Further(deed.Player);
         }
-        else if (deed.Kind == "draft" && deed.Get<int?>("place") == 1)
+        else if (deed.Kind is "prize" or "bounty" or "dungeon" || deed.Kind == "draft" && deed.Get<int?>("place") == 1)
             Further(deed.Player);
     }
 
@@ -140,27 +143,53 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
     /// <summary>How many different kinds of creature the player has beaten. Only what roams the land is a kind.</summary>
     int Beasts(int player) => ledger.Duels(player).Count(x => x.Won > 0 && Rivals.Of(x.Creature) is not null);
 
-    /// <summary>From Exodus on there is a set for every 25 kinds beaten in all, and one for each tournament won since. One comes out at a time, so that each has its day.</summary>
+    /// <summary>
+    /// What makes a stir, and so brings the next set nearer, whichever way one likes best to play: a kind of creature beaten for the first time,
+    /// and since Exodus came out a bounty brought in, a page of the album filled (a second time round too), a dungeon or a castle cleared,
+    /// all of a set's commons, uncommons or rares, a whole set, and a tournament won, which is as good as a set by itself.
+    /// </summary>
+    IReadOnlyList<StirView> Stir(Work w, int player, int kinds)
+    {
+        var since = w.Query<(string What, int Times)>($"""
+            select What, count(*) from (
+                select case Kind when 'bounty' then 'bounty' when 'dungeon' then 'dungeon' when 'draft' then 'tournament' else case
+                    when Subject like 'set/%' or Subject like '%/all' then 'set' when Subject like 'commons/%' or Subject like 'uncommons/%' or Subject like 'rares/%' then 'rarity'
+                    when Subject like 'clean/%' then null else 'page' end end What
+                from WorldDeed where PlayerId = @player and (Kind in ('bounty', 'dungeon', 'prize') or Kind = 'draft' and json_value(Detail, '$.place') = '1')
+                    and DeedId > (select isnull(min(DeedId), 0) from WorldDeed where PlayerId = @player and Kind = 'release' and json_value(Detail, '$.set') = '{Guardians.Exodus}')) x
+            where What is not null group by What
+            """, new { player }).ToDictionary(x => x.What, x => x.Times);
+        StirView Of(string what, int worth) => new(what, worth, since.GetValueOrDefault(what));
+        return [new("kind", 1, kinds), Of("bounty", 1), Of("page", 2), Of("dungeon", 5), Of("rarity", 8), Of("set", Kinds), Of("tournament", Kinds)];
+    }
+
+    /// <summary>All the stir there was, less what the sets that came out for it have used up.</summary>
+    static int Left(Work w, int player, IEnumerable<StirView> stir) => stir.Sum(x => x.Worth * x.Times) - Kinds * w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'goal'", new { player });
+
+    /// <summary>From Exodus on there is a set for every so much of a stir. One comes out at a time, so that each has its day.</summary>
     void Further(int player)
     {
         if (store.Released(player) < Guardians.Exodus)
             return;
-        var kinds = Beasts(player) / Kinds;
+        var kinds = Beasts(player);
         store.Together(w =>
         {
-            const string Of = "from WorldDeed d where PlayerId = @player and Kind = ";
-            var won = w.Scalar<int>($"select count(*) {Of}'draft' and json_value(Detail, '$.place') = '1' and DeedId > (select isnull(min(DeedId), 0) from WorldDeed where PlayerId = @player and Kind = 'release' and json_value(Detail, '$.set') = '{Guardians.Exodus}')", new { player });
-            var given = w.Scalar<int>($"select count(*) {Of}'goal'", new { player });
-            if (kinds + won > given && w.Release(player) is { } set)
-                w.Deed(player, "goal", set.Key, 1, new { kinds = kinds * Kinds, tournaments = won });
+            if (Left(w, player, Stir(w, player, kinds)) >= Kinds && w.Release(player) is { } set)
+                w.Deed(player, "goal", set.Key, 1, new { kinds });
             return true;
         });
+    }
+
+    GoalView Goal(int player)
+    {
+        var kinds = Beasts(player);
+        return store.Together(w => Stir(w, player, kinds) is var stir ? new GoalView(Math.Clamp(Left(w, player, stir), 0, Kinds), Kinds, kinds, stir) : null);
     }
 
     public object View(int player)
     {
         var (beaten, released) = store.Together(w => (Beaten(w, player), w.Released(player)));
-        return new GuardiansPart([.. beaten.Select(x => x.View)], News(player, released), released >= Guardians.Exodus && released + 1 < calendar.Sets.Count && Beasts(player) is var kinds ? new(kinds, (kinds / Kinds + 1) * Kinds) : null);
+        return new GuardiansPart([.. beaten.Select(x => x.View)], News(player, released), released >= Guardians.Exodus && released + 1 < calendar.Sets.Count ? Goal(player) : null);
     }
 
     /// <summary>A set, and three of the dozen most sought after of the cards that were new in it: the same ones for as long as the game lasts.</summary>

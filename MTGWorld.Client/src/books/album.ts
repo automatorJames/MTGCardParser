@@ -6,8 +6,10 @@ import { POCKETS, sectionOf } from '../cards/binder.ts'
 
 export interface Promised { key: string; coins: number; packs: number; shines: string | null }
 export interface AlbumSet { key: string; name: string; code: string; also: string[]; released: string; cards: { name: string; rarity: number }[]; prizes: Promised[] }
-/** The sets that are out, and how many are yet to come. */
-export interface Album { sets: AlbumSet[]; more: number }
+/** What a page may be filled with once it has been full: clean copies, ones won in duels, or shining ones. Percent is what a page pays of its first prize, and allPacks is for the whole set of them. */
+export interface Round { key: 'clean' | 'won' | 'foil'; percent: number; packs: number; allPacks: number }
+/** The sets that are out, and how many are yet to come; the rounds a page goes; and how many copies are pressed into one that shines. */
+export interface Album { sets: AlbumSet[]; more: number; rounds: Round[]; press: number }
 
 /** A card's place in the album: which set it is for, its number there, and the copies that lie in it, none if it is missing. A loose one belongs to no set. */
 export interface Slot { set: AlbumSet | null; no: number; name: string; rarity: number; copies: Copy[]; /** Copies one has that are from elsewhere. */ other: Copy[] }
@@ -61,20 +63,35 @@ export function leaves(sets: readonly Slot[][], loose: readonly Slot[]): Leaf[] 
   return out
 }
 
+
+/** Whether a copy will do for a prize: any does for a first one, and only its own sort for a round's. The server holds to the same (Album.Counts). */
+export const does = (what: string, c: Copy): boolean => (what === 'clean' ? c.wear < 15 : what === 'won' ? c.how === 'won' : what === 'foil' ? c.foil : true)
+
 /** The slots a prize is for: a page's, a rarity's, or all of them. */
 export function needed(prize: Promised, all: readonly Slot[]): readonly Slot[] {
   const [what, , n] = prize.key.split('/'), rarity = ['commons', 'uncommons', 'rares'].indexOf(what)
-  return what === 'page' ? all.slice((Number(n) - 1) * POCKETS, Number(n) * POCKETS) : rarity >= 0 ? all.filter(s => s.rarity === rarity) : all
+  return what === 'page' || Number(n) ? all.slice((Number(n) - 1) * POCKETS, Number(n) * POCKETS) : rarity >= 0 ? all.filter(s => s.rarity === rarity) : all
+}
+/** How much there is of what a prize is for, and how much it takes. */
+export const toward = (prize: Promised, all: readonly Slot[]): [number, number] => { const what = prize.key.split('/')[0], some = needed(prize, all); return [some.filter(s => s.copies.some(c => does(what, c))).length, some.length] }
+
+/** What there is for filling a page again, or with no page the whole set, once its first prize has been had. */
+export function again(album: Album, set: AlbumSet, had: ReadonlySet<string>, n?: number): Promised[] {
+  const first = set.prizes.find(p => p.key === (n ? `page/${set.key}/${n}` : `set/${set.key}`)), shines = set.prizes.find(p => p.key.startsWith('rares/'))?.shines ?? null
+  if (!first || !had.has(first.key)) return []
+  return album.rounds.map(r => (n ? { key: `${r.key}/${set.key}/${n}`, coins: Math.floor((first.coins * r.percent) / 100), packs: r.packs, shines: null } : { key: `${r.key}/${set.key}/all`, coins: 0, packs: r.allPacks, shines }))
 }
 
-/** The prizes that have been earned and not been fetched yet, in the order of the album. */
-export const waiting = (sets: readonly Slot[][], had: ReadonlySet<string>): Promised[] =>
-  sets.flatMap(all => all[0].set!.prizes.filter(p => !had.has(p.key) && needed(p, all).every(s => s.copies.length)))
+/** The prizes that have been earned and not been fetched yet, in the order of the album; the second time round after the first. */
+export function waiting(album: Album, sets: readonly Slot[][], had: ReadonlySet<string>): Promised[] {
+  const due = (all: readonly Slot[], some: Promised[]) => some.filter(p => { if (had.has(p.key)) return false; const [have, of] = toward(p, all); return have === of })
+  return [...sets.flatMap(all => due(all, all[0].set!.prizes)), ...sets.flatMap(all => { const set = all[0].set!; return due(all, [...set.prizes.filter(p => p.key.startsWith('page/')).flatMap((_, i) => again(album, set, had, i + 1)), ...again(album, set, had)]) })]
+}
 
 /** The page a prize is fetched on. */
 export const pageOf = (all: readonly Leaf[], prize: Promised): number => {
   const [what, set, n] = prize.key.split('/')
-  return all.findIndex(l => (what === 'page' ? l.kind === 'pockets' && l.set?.key === set && l.n === Number(n) : l.kind === 'title' && l.set.key === set))
+  return all.findIndex(l => (what === 'page' || Number(n) ? l.kind === 'pockets' && l.set?.key === set && l.n === Number(n) : l.kind === 'title' && l.set.key === set))
 }
 
 /** For each kind of card, the page it begins on within a set, or null: what the tabs at the side open. */

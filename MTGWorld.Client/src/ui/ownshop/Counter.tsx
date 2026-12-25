@@ -43,7 +43,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
         <div className="own-face">{beast ? <Creature look={beast.look} k={5} still={!!over} /> : <Portrait look="villager" region={c.seed % 5} variant={one.variant} k={6} whole />}<h2>{beast?.name ?? one.name}</h2></div>
         <div className="deal">
           <blockquote key={says}>{says}</blockquote>
-          {card ? <div className="own-wanted"><PixelCard card={card} width={186} copy={{ id: c.copy || c.seed, wear: c.wear }} /><Mark of={{ grade, foil: c.foil }} /></div> : null}
+          {card ? <div className="own-wanted"><PixelCard card={card} width={186} copy={{ id: c.copy || c.seed, wear: c.wear }} offered={sells && !over ? c.set ?? true : undefined} /><Mark of={{ grade, foil: c.foil }} /></div> : null}
           {card && !over ? (
             <>
               <p>{sells ? 'Theirs' : 'On your shelf'}: {grade}{c.foil ? ' foil' : ''}{c.set ? `, ${setName(pool, c.set)}` : ''}. It goes for about <Coins n={c.worth} />.</p>

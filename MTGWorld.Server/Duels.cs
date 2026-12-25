@@ -18,6 +18,8 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 {
     /// <summary>The card of theirs that is staked, where chance has no say in it; and the copy the player stakes. Only a module says so (<see cref="IWorldModule.Meet"/>), never the page.</summary>
     [JsonIgnore] public string Stake { get; init; }
+    /// <summary>The set that card is from, where it isn't as usual.</summary>
+    [JsonIgnore] public string StakeSet { get; init; }
     [JsonIgnore] public Copy Risk { get; init; }
     /// <summary>The life the player sits down with, if they bring what they had left. It is a module that says so (<see cref="IWorldModule.Meet"/>), and not the page.</summary>
     [JsonIgnore] public int? Carried { get; init; }
@@ -29,9 +31,10 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// A duel for a card out of each deck. The screen joins <see cref="Match"/> on the duel hub, as seat 0. <see cref="Lands"/>
 /// is how many of <see cref="Land"/> the player's deck had to be made up with, and <see cref="Worn"/> the cards that stayed out of it
 /// because they are too ragged to play without sleeves. <see cref="Copy"/> is the player's own copy that is staked. <see cref="You"/> and
-/// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards. <see cref="Key"/> is by what a module knows them.
+/// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards. <see cref="Key"/> is by what a module knows them,
+/// and <see cref="TheirSet"/> which set their card is from.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -105,6 +108,7 @@ public sealed class Duels
             theirs = with.Stake ?? theirs;
             if (with.Risk is { } risk)
                 (yours, staked) = (risk.Name, risk.Id);
+            var set = with.StakeSet ?? _store.Printings.Of(theirs, _store.Released(player), _store.Printings.SetOf(rival.Name));
             var (you, them) = Balance.Sides(with, Links(player));
             var house = with.House ?? [];
             Match match;
@@ -122,8 +126,8 @@ public sealed class Duels
             try
             {
                 var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
-                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key);
+                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key, Set: set));
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set);
             }
             catch
             {

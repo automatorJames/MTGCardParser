@@ -24,22 +24,22 @@ export function Face({ name, view, scale = 4, flip, step, bust }: { name: string
 }
 
 /** A card of a pack or of the pool, with what its pile goes by. */
-export interface Tile extends Laid { card: PoolCard; foil: boolean; rarity: number }
+export interface Tile extends Laid { card: PoolCard; foil: boolean; rarity: number; /** Where it is one to choose, and not the player's yet, the set it is from. */ set?: string }
 /** The cards as tiles, by their places. One the card pool doesn't know is left out, which there shouldn't be. */
-export const tiles = (cards: readonly PackCard[], pool: Pool | null): Tile[] => (pool ? cards.flatMap((c, at) => { const card = pool.byName.get(c.name); return card ? [{ at, name: c.name, card, foil: c.foil, rarity: c.rarity, colors: card.colors, types: card.types, manaValue: card.manaValue }] : [] }) : [])
-export const useTiles = (cards: readonly PackCard[], pool: Pool | null): Tile[] => useMemo(() => tiles(cards, pool), [cards, pool])
+export const tiles = (cards: readonly PackCard[], pool: Pool | null, offered = false): Tile[] => (pool ? cards.flatMap((c, at) => { const card = pool.byName.get(c.name); return card ? [{ at, name: c.name, card, foil: c.foil, rarity: c.rarity, set: offered ? c.set : undefined, colors: card.colors, types: card.types, manaValue: card.manaValue }] : [] }) : [])
+export const useTiles = (cards: readonly PackCard[], pool: Pool | null, offered = false): Tile[] => useMemo(() => tiles(cards, pool, offered), [cards, pool, offered])
 
 export type Look = (tile: Tile | null, x?: number) => void
 export interface Looked { tile: Tile; x: number }
 
 /** The card pointed at, large, on whichever side the pointer isn't. */
-export const Large = ({ at, width = Math.min(350, innerHeight * 0.42) }: { at: Looked | null; width?: number }) => at ? <div className={`large ${at.x > innerWidth / 2 ? 'west' : 'east'}`}><PixelCard card={at.tile.card} width={width} />{at.tile.foil ? <span className="foil" /> : null}</div> : null
+export const Large = ({ at, width = Math.min(350, innerHeight * 0.42) }: { at: Looked | null; width?: number }) => at ? <div className={`large ${at.x > innerWidth / 2 ? 'west' : 'east'}`}><PixelCard card={at.tile.card} width={width} offered={at.tile.set} />{at.tile.foil ? <span className="foil" /> : null}</div> : null
 
 /** One card, that says when it is pointed at. */
 export const OneCard = memo(function OneCard({ tile, width, onClick, onLook, className = '', style, children }: { tile: Tile; width: number; onClick?: (t: Tile) => void; onLook: Look; className?: string; style?: CSSProperties; children?: ReactNode }) {
   return (
     <button className={`one ware ${className}`} style={{ ...style, width }} onClick={onClick ? () => onClick(tile) : undefined} onPointerEnter={e => onLook(tile, e.clientX)} onPointerLeave={() => onLook(null)} aria-label={tile.name}>
-      <PixelCard card={tile.card} width={width} />{tile.foil ? <span className="foil" /> : null}{children}
+      <PixelCard card={tile.card} width={width} offered={tile.set} />{tile.foil ? <span className="foil" /> : null}{children}
     </button>
   )
 })

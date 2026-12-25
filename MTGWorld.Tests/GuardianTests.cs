@@ -141,7 +141,7 @@ public sealed class GuardianTests : IDisposable
             Won(x, Guardians.Prefix + g.Key);
         }
         Assert.Equal((14, "exodus"), (_cards.Store.Released(x), Part(x).News.Key));
-        Assert.Equal((0, 25), (Part(x).Goal.Kinds, Part(x).Goal.Next));
+        Assert.Equal((0, 0, 25), (Part(x).Goal.Kinds, Part(x).Goal.Have, Part(x).Goal.Of));
     }
 
     [Fact]
@@ -167,6 +167,29 @@ public sealed class GuardianTests : IDisposable
         Won(x, kinds[25]);
         Assert.Equal(15, _cards.Store.Released(x));
         Tournament(1);
-        Assert.Equal((16, 26, 50), (_cards.Store.Released(x), Part(x).Goal.Kinds, Part(x).Goal.Next));
+        Assert.Equal((16, 26, 1), (_cards.Store.Released(x), Part(x).Goal.Kinds, Part(x).Goal.Have));
+    }
+
+    [Fact]
+    public void After_Exodus_one_who_only_collects_gets_there_too()
+    {
+        var x = Begin();
+        void Did(string kind, string subject) => _cards.Store.Together(w => { w.Deed(x, kind, subject); return true; });
+        Did("prize", "set/alpha");
+        Release(x, 14);
+        Assert.Equal(0, Part(x).Goal.Have);
+        for (var n = 1; n <= 4; n++)
+            Did("prize", $"page/exodus/{n}");
+        Did("prize", "won/exodus/1");
+        // A clean page is no news, as every one out of packs is.
+        Did("prize", "clean/exodus/1");
+        Did("prize", "commons/exodus");
+        Did("bounty", "Somewhere");
+        Assert.Equal((14, 19), (_cards.Store.Released(x), Part(x).Goal.Have));
+        Did("dungeon", "crypt");
+        Did("bounty", "Somewhere");
+        Assert.Equal((15, 0), (_cards.Store.Released(x), Part(x).Goal.Have));
+        Did("prize", "set/exodus");
+        Assert.Equal(16, _cards.Store.Released(x));
     }
 }

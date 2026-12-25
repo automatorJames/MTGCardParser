@@ -5,7 +5,8 @@ import type { Missing, Sign, Talk } from '../../world/trade/words.ts'
 // The stores of the lands as the server tells of them (MTGWorld.Server/Shops), and what can be done there.
 
 export interface Lot { name: string; set: string; foil: boolean; worth: number; bid: number; next: number; /** Who of the four has bid most, -1 for the player. */ leader: number | null; won: boolean | null }
-export interface Doubt { id: number; name: string; set: string; price: number }
+/** Wear and flaw are of the very copy that is on the tray, for whoever looks closely. */
+export interface Doubt { id: number; name: string; set: string; price: number; wear: number; flaw: string | null }
 export interface Thrown { prize: string; stake: number; yours: number[] }
 export interface Store {
   id: number; grade: number; land: number; kind: string; percent: number; taste: string; cards: Ware[]

@@ -243,6 +243,8 @@ export class Game {
     if (ambusher || speech || sim.scene) return null
     for (const s of sim.systems) { const use = s.prompt?.(sim); if (use) return use }
     if (calm) return !t ? null : isActor(t) ? `Talk to ${t.name}` : promptOf(sim, t)
+    // With something at their heels the button is for that.
+    if (sim.pressed) return null
     return guard ? `Challenge the ${guard.name}` : n ? promptOf(sim, n) : null
   }
 

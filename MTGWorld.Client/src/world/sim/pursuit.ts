@@ -291,12 +291,26 @@ export function touch(sim: Sim, a: Actor, toPlayer: number): boolean {
   return true
 }
 
+/** What one stops for on the way. */
+const STOPS = new Set(['toy', 'landmark', 'shrine', 'sign', 'cat'])
+/** Whoever only strolls stays off whatever one may come for, the larger the further, and has their home moved if it is on top of it. */
+function giveRoom(sim: Sim, a: Actor) {
+  if (sim.area !== sim.world) return
+  const room = 1.6 + Math.max(a.traits!.girth[0], a.traits!.girth[1]) * a.size, s = sim.world.sites.find(s => STOPS.has(s.kind) && Math.hypot(s.x - a.tx, s.y - a.ty) < room)
+  if (!s) return
+  const from = Math.hypot(a.x - s.x, a.y - s.y) > 0.1 ? Math.atan2(a.y - s.y, a.x - s.x) : 0, out = room + 0.6
+  a.tx = s.x + Math.cos(from) * out
+  a.ty = s.y + Math.sin(from) * out
+  if (Math.hypot(a.hx - s.x, a.hy - s.y) < room) { a.hx = a.tx; a.hy = a.ty }
+}
+
 export function stroll(sim: Sim, a: Actor, dt: number, pace: number) {
   if (a.mood === 'idle' && a.timer < 0) {
     a.timer = 1.5 + sim.random() * 3.5
     const turn = sim.random() * 6.28, rest = sim.random() < 0.35, far = 1 + sim.random() * 3
     a.tx = rest ? a.x : a.hx + Math.cos(turn) * far
     a.ty = rest ? a.y : a.hy + Math.sin(turn) * far
+    giveRoom(sim, a)
   }
   const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy)
   if (d < 0.12) drive(sim, a, 0, 0, dt, 10)
