@@ -1,0 +1,8 @@
+/* The bug reporter away from the table: only its pane, with the world in sight beside it. */
+.reporting.duel-ui { position: fixed; background: none; z-index: 9; }
+.reporting.done { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 34px; background: #1d1628; border: 1px solid #ffd98a; border-radius: 6px; font-size: 20px; }
+.reporting.done p { margin: 0; } .reporting.done small { color: #b3a7ad; font-size: 13px; }
+/* For whoever is working on the game: dashed, so that nobody takes them for the game's own. */
+.dev-tools { display: flex; gap: 4px; }
+.dev-tools button { flex: 1; border-style: dashed; }
+.dev-skip { border: 1px dashed #b3a7ad; border-radius: 4px; background: #2a2137; padding: 4px 14px; }

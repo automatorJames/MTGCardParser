@@ -48,7 +48,7 @@ public sealed class Tables
         try
         {
             return _matches.Create(new MatchSetup(
-                [new SeatSetup(You, true, null, null, Text(deck, side)), new SeatSetup(foe.Name, false, Duels.Player(foe.Who.Skill), null, Text(foe.Deck, []))], BestOf: games)).Id;
+                [new SeatSetup(You, true, null, null, Text(deck, side)), new SeatSetup(foe.Name, false, Duels.Player(foe.Who.Skill), null, Text(foe.Deck, []))], BestOf: games, PartOf: Aids.Game)).Id;
         }
         catch (HubException ex)
         {

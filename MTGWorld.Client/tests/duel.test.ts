@@ -40,6 +40,25 @@ test('a mob that wins makes off with it, and does not come back for more', () =>
   }
 })
 
+test('a duel that is skipped never was: whoever roams is gone, a guard is not, and nobody hears how it went', () => {
+  const { sim, foe } = seated()
+  let heard = 0
+  sim.systems.push({ name: 'ear', parted: () => { heard++ } })
+  sim.skip()
+  assert.ok(!sim.encounter && !sim.actors.includes(foe) && sim.shield === SHIELD)
+  const other = field(), g = other.spawn('guard', other.player.x + 1, other.player.y, 4)
+  other.systems.push({ name: 'ear', parted: () => { heard++ } })
+  other.step(DT, still())
+  other.enter()
+  other.duel()
+  other.skip()
+  assert.ok(!other.encounter && other.actors.includes(g) && !other.beaten.size)
+  other.step(DT, still())
+  other.enter()
+  assert.equal(other.encounter?.foe, g)
+  assert.equal(heard, 0)
+})
+
 test('a guard who wins stays at the door, and can be challenged again', () => {
   const sim = field(), g = sim.spawn('guard', sim.player.x + 1, sim.player.y, 4)
   sim.step(DT, still())

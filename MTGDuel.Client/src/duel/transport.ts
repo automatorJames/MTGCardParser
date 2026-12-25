@@ -31,6 +31,10 @@ export interface DuelTransport {
   redo(): Promise<boolean>
   /** Back to where this seat's triggers were put on the stack in the default order, to order them; false when too late. */
   reorder(): Promise<boolean>
+  /** In a larger game's duel: has a bot sit in for the player, or get up again. */
+  autoplay?(on: boolean): Promise<boolean>
+  /** For whoever works on a larger game: ends the game being played as won or lost. */
+  endAs?(won: boolean): Promise<boolean>
   submitDeck(main: DeckEntry[], side: DeckEntry[]): Promise<string | null>
   leave(): Promise<void>
   /** Leaves with the match kept to go on with later; false when it's over. Missing where there's none to keep. */
@@ -80,6 +84,8 @@ export class SignalRTransport implements DuelTransport {
   undo() { return this.connection.invoke<boolean>('Undo', this.matchId, this.seat) }
   redo() { return this.connection.invoke<boolean>('Redo', this.matchId, this.seat) }
   reorder() { return this.connection.invoke<boolean>('Reorder', this.matchId, this.seat) }
+  autoplay(on: boolean) { return this.connection.invoke<boolean>('Autoplay', this.matchId, this.seat, on) }
+  endAs(won: boolean) { return this.connection.invoke<boolean>('EndAs', this.matchId, this.seat, won) }
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
   saveAndLeave() { return this.connection.invoke<boolean>('SaveAndLeave', this.matchId) }
@@ -106,6 +112,8 @@ export class WatchTransport extends SignalRTransport {
   override undo() { return Promise.resolve(false) }
   override redo() { return Promise.resolve(false) }
   override reorder() { return Promise.resolve(false) }
+  override autoplay() { return Promise.resolve(false) }
+  override endAs() { return Promise.resolve(false) }
   override submitDeck() { return Promise.resolve(null) }
   override leave() { return Promise.resolve() }
   override reportBug(): Promise<never> { return Promise.reject(new Error('Watching only.')) }

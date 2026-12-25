@@ -7,6 +7,7 @@ import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
 import { Edge } from '../ui/Edge.tsx'
 import { type Copy, type Duel, type Player, usePlayer } from './world.ts'
+import { Skip } from '../ui/aids/Dev.tsx'
 
 /** The player's own copy of a card: the one of that id, or the one that came last. */
 function useCopy(name: string, id?: number | null): Copy | undefined {
@@ -38,6 +39,7 @@ export function Ante({ duel, foe, onBegin, onPay }: { duel: Duel; foe: Foe; onBe
       {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}
       <button className="go" autoFocus onClick={onBegin}>Duel</button>
       {duel.payOff ? <PayOff {...duel.payOff} onPay={onPay} /> : null}
+      <Skip duel={duel} />
     </div>
   )
 }

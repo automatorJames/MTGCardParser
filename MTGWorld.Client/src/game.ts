@@ -179,6 +179,13 @@ export class Game {
     if (won !== null) this.sound.outcome(won)
   }
 
+  /** The duel never was: nothing is told of it, and whoever it was with is out of the way. */
+  skipped() {
+    this.sim.skip()
+    this.sound.part()
+    this.onKeep(true)
+  }
+
   private key(code: string) {
     if (code === 'KeyE') this.sim.enter()
     else if (code === 'KeyF') this.sim.swing(this.aim())
