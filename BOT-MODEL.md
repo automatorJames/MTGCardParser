@@ -349,3 +349,30 @@ The folder holds the program, the rules file and the decks, so nothing built or 
 **Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 8 of 12 and from new against new in 6, so the two really are two bots.
 
 On the four machines, eight games of new against old (seed 971,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 60 seconds on FROST, 78 on OMEN, 153 on SURFACE and 176 on BAMBU. OMEN played them with the match's own program, the other three with a copy that only asks a busy worker again after a second in place of a minute. The whole match should take an hour to an hour and a half on all four; the last ordinary one of 2,000 games took 158 minutes on FROST and BAMBU.
+
+## Two turns ahead against one, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. It asks whether the live bot plays better when its rollouts go on through the end of the turn after the next one (`horizon=2`) instead of the next (`horizon=1`).
+
+**Why ask again.** On the bot's own turn the look ahead of today ends before its next turn, so what it holds, or what pays off then, counts for little. In two reported misplays that strong play to the end bears out, horizon 2 chose the better play with nothing else changed: a counterspell kept instead of drawing (7 of 8 seeds, before 0 of 8; +15.6 points ±8.3) and Overlord of the Floodpits for its impending cost instead of Meat Locker (a pass to cast it after combat, 8 of 8, before 0 of 8; +15.5 ±9.7). In a third (Meat Locker instead of Slimy Aquarium, 073226 T22, +35 ±12) it changed nothing, 0 of 8 either way. Those positions were picked for having gone wrong. Against it: an older bot with other decks scored 42.2% of 200 games with horizon 2 (`BOT-ROADMAP.md`). For it: +0.28 ±0.20 points a decision by the strong words, above.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,100,000,000 (no match used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`, with `arriving=0`, and `flow` off as it is by default. Both sides are the same build, a10535657, so only the horizon differs. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m3/match-h2/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks. A part of the games: a second word such as `only=0-499`. `python C:/tmp/ag/m1/pairs.py 1000 1100000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| Bots, `match-h2/MTGEngine.Agents.dll`, clean checkout of a10535657 | `fcd079a33f630ba7710c1f97302266f73caa62093a10ab9da9fca273ad764c35` |
+| Engine, `match-h2/MTGEngine.Core.dll` | `d9ca0e229fdd4ddae9b361675b98a84faefcf139408a7cf94c559db2908210e3` |
+| Program, `match-h2/ConsoleUtility.dll` | `f0a5efae39c1d847ae38586e25551f88c5b8542fc2b2ca70d900238af9be9c03` |
+| Rules, `match-h2/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: horizon 2's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%. Horizon 2 is then proposed for the live bot, if its time allows (below).
+- **Worse:** wholly below 50%. Horizon 1 stays, and the two misplays are mended by `arriving` and `flow`, each by its own match.
+- **Otherwise open,** also when 50% is inside and the lower end is above 48%: horizon 1 stays, being the faster. It is told as it is, not made up for with more pairs of the same match.
+- **Time:** twice the time a decision is bearable; a single wait beyond ten seconds, at 64 rollouts on two threads, isn't. That is judged on games of their own on one machine, not on the workers, which play many games at once.
+- **Time, measured before the match:** 24 games of seed 978,000,000 (not in the match) on an i9-13900K half busy with other work: 650 ms a searched decision with horizon 2 (655 decisions), 405 ms with horizon 1 (692), so 1.6 times; the longest single one 2.05 seconds against 1.31. Both are within the bounds there; a slower machine has not been timed.
+- A look through the bot's own next turn only (two turns on its own turn, one on the opponent's) is another bot and wants a match of its own. This one says nothing sure about it.

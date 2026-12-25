@@ -65,6 +65,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Mirrors">As <paramref name="Twins"/> for attacks and blocks that differ only in which of two alike creatures goes or is blocked (one of two Glimmers beside Fear of Infinity), and for the same targets named in another order.</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
+/// <param name="Arriving">What will be a creature once its time counters are gone (an impending Overlord) counts as part of that creature (<see cref="BoardView.Arriving"/>). Off until a match.</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
@@ -136,6 +137,7 @@ public sealed record SearchOptions(
     bool Dear = true,
     double Explore = 0,
     bool Dwindling = false,
+    bool Arriving = false,
     bool Ganged = false,
     bool Clean = true,
     bool Twins = true,
@@ -211,6 +213,9 @@ public sealed class SearchStats
 {
     public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices, Deferred;
     public double Seconds;
+
+    /// <summary>The longest it took over one decision.</summary>
+    public double Slowest;
 }
 
 /// <summary>
@@ -280,7 +285,7 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
-    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling);
+    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling, (options ?? new SearchOptions()).Arriving);
     readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
 
     /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>
@@ -584,6 +589,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
+        Stats.Slowest = Math.Max(Stats.Slowest, clock.Elapsed.TotalSeconds);
         if (best.Attackers is not null)
         {
             _attackPlan = (state.Turn, best.Attackers);
@@ -854,24 +860,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     public static int? HardCounter(GameState state, ChooseOne modes)
     {
-        if (modes.Modes is not { Count: > 0 } effects
-            || state.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Controller != modes.Player) is not { Spell: { } spellId } item
-            || state.Object(spellId) is not { Card: var spell } || spell.ManaCost.ManaValue < 4)
-            return null;
-        var opponentMana = ManaPayment.Sources(state, item.Controller).Sum(x => x.Total) + state.Player(item.Controller).Pool.Total;
-        for (var mode = 0; mode < effects.Count; mode++)
-        {
-            var (counter, tax) = effects[mode] switch
-            {
-                MTGRulesIR.Model.CounterSpell plain => (plain, 0),
-                MTGRulesIR.Model.UnlessPaid { Effect: MTGRulesIR.Model.CounterSpell inner, Payment.Cost: MTGRulesIR.Model.PayMana { Symbols: var symbols } } => (inner, ManaCost.Parse(string.Concat(symbols)).ManaValue),
-                _ => (null, 0),
-            };
-            if (counter is null || tax > 0 && opponentMana >= tax || Heuristics.Restraint.DeadMode(state, modes.Player, effects[mode], modes.ModeSource))
-                continue;
-            return mode;
-        }
-        return null;
+        return Heuristics.Restraint.CounterMode(state, modes, leastWorth: 4);
     }
 
     /// <summary>A mode worth trying: one that would do something, or any while none would.</summary>

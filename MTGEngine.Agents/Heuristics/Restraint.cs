@@ -716,7 +716,7 @@ public static class Restraint
                 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } held
                     && !(held.Cant("Attack") && held.Cant("Block")) && !WardUnaffordable(state, me, TargetRef.Of(x.Id), id));
         var arrivals = Arrivals(face);
-        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true) || returns && ReturnsNothing(state, me, id, t))
+        return arrivals.Count > 0 && arrivals.All(t => Wasted(state, me, id, [t], upTo: true) || NothingToGiveUp(state, me, id, t) || returns && ReturnsNothing(state, me, id, t))
             && !state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).SelectMany(NodeWalker.Nodes).Any(n => n is PlayerEvent { Event: "FullyUnlocksARoom" }));
     }
 
@@ -732,6 +732,15 @@ public static class Restraint
     static bool ReturnsNothing(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
         arrival.Effect is ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone.Zone: "Graveyard" } filter } }
         && !state.Player(me).Graveyard.Any(x => state.Object(x) is { } card && Filters.Matches(state, filter, card, me, source));
+
+    /// <summary>
+    /// Whether all an arrival does is asked for with a sacrifice ("you may sacrifice another enchantment or creature. If you do, draw two
+    /// cards") and there is nothing to sacrifice: Disturbing Mirth was cast on the second turn with only lands out.
+    /// </summary>
+    static bool NothingToGiveUp(GameState state, PlayerId me, ObjectId source, TriggeredAbility arrival) =>
+        arrival.Effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is Optional { Effect: Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You }, Objects: ObjectSelector { Filter: { } given } } }
+        && steps.Skip(1).All(x => x is Conditional { If: OutcomeCondition { Result: "Did" }, Else: null })
+        && !state.Battlefield.Any(x => x.Controller == me && x.Id != source && Filters.Matches(state, given, x, me, source));
 
     /// <summary>
     /// Whether the permanent cast, or the door unlocked, is there to remove something and does no more: an aura that holds down a
@@ -1005,6 +1014,29 @@ public static class Restraint
             default:
                 return false;
         }
+    }
+
+    /// <summary>The mode that counters, for certain, an opponent's spell on the stack of at least that mana value (one that lets its controller pay only when they can't), or null.</summary>
+    public static int? CounterMode(GameState state, ChooseOne modes, int leastWorth = 0)
+    {
+        if (modes.Modes is not { Count: > 0 } effects
+            || state.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Controller != modes.Player) is not { Spell: { } spellId } item
+            || state.Object(spellId) is not { Card: var spell } || spell.ManaCost.ManaValue < leastWorth)
+            return null;
+        var opponentMana = ManaPayment.Sources(state, item.Controller).Sum(x => x.Total) + state.Player(item.Controller).Pool.Total;
+        for (var mode = 0; mode < effects.Count; mode++)
+        {
+            var (counter, tax) = effects[mode] switch
+            {
+                CounterSpell plain => (plain, 0),
+                UnlessPaid { Effect: CounterSpell inner, Payment.Cost: PayMana { Symbols: var symbols } } => (inner, ManaCost.Parse(string.Concat(symbols)).ManaValue),
+                _ => (null, 0),
+            };
+            if (counter is null || tax > 0 && opponentMana >= tax || DeadMode(state, modes.Player, effects[mode], modes.ModeSource))
+                continue;
+            return mode;
+        }
+        return null;
     }
 
     /// <summary>
