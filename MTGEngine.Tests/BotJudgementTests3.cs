@@ -925,7 +925,7 @@ public sealed class BotJudgementTests3
     }
 
     // Overlord of the Floodpits for its impending cost (draw two, discard one, a 5/3 flier in four turns) scored below Meat Locker on a face-down
-    // 3/3: until its last time counter went it was worth what any enchantment is. By strong play to the end it won 15 points more.
+    // 3/3: until its last time counter went it was worth what any enchantment is. By strong play for up to 15 more turns it came out 15 points ahead.
     [Fact]
     public void An_impending_creature_counts_as_part_of_the_creature_it_will_be()
     {
