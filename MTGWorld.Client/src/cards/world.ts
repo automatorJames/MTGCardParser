@@ -38,7 +38,11 @@ export interface SideView { life: number; lands: number; cards: number; inPlay: 
 /** By what a part of the game knows whom it is with (Actor.post), where one does. */
 export interface Duel { key?: string | null
   /** Whether a creature plays its second deck, with cards of later sets than its own (world/learned.ts). */
-  learned?: boolean }
+  learned?: boolean
+  /** It isn't the duel that was asked for, but one with somebody else that the player was still in the middle of. */
+  older?: boolean
+  /** Whether only commons were at stake, as against the little ones of the first minutes. */
+  small?: boolean }
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */

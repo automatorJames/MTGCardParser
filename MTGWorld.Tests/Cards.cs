@@ -44,6 +44,29 @@ public sealed class Cards : IDisposable
         Game = Services.GetRequiredService<WorldGame>();
         Ledger = Services.GetRequiredService<Ledger>();
         Calendar = Services.GetRequiredService<ICalendar>();
+        SweepUp();
+    }
+
+    /// <summary>A run that was killed never came to dropping its table: those whose program no longer runs, and in which there is nothing, go now.</summary>
+    public void SweepUp()
+    {
+        using var db = Store.Open();
+        foreach (var table in db.Query<string>("select name from sys.tables where name like 'WorldProbe[0-9]%'").ToList())
+            if (int.TryParse(table["WorldProbe".Length..], out var id) && !Runs(id))
+                db.Execute($"if object_id('{table}') is not null and not exists (select 1 from {table}) drop table {table}");
+
+        static bool Runs(int id)
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetProcessById(id);
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
     }
 
     public void Dispose()

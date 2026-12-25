@@ -33,9 +33,11 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// because they are too ragged to play without sleeves. <see cref="Copy"/> is the player's own copy that is staked. <see cref="You"/> and
 /// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards. <see cref="Key"/> is by what a module knows them,
 /// and <see cref="TheirSet"/> which set their card is from.
-/// <see cref="Learned"/> says that theirs is a creature's second deck, with cards of later sets than its own (<see cref="MTGWorld.Server.Learned"/>).
+/// <see cref="Learned"/> says that theirs is a creature's second deck, with cards of later sets than its own (<see cref="MTGWorld.Server.Learned"/>), and
+/// <see cref="Small"/> that only commons were at stake (<see cref="WorldGame.SmallStakes"/>), which the player is told.
+/// <see cref="Older"/> says that it isn't the duel that was asked for, but one with somebody else that the player was still in the middle of.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, string TheirSet = null, bool Learned = false, bool Small = false, bool Older = false);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -100,7 +102,7 @@ public sealed class Duels
                 (own, with) = (met.At(released), with with { Foe = met.Called });
             var rival = own ?? Rivals.At(with.Rival, released) ?? throw new RefusedException("No one of that name plays.");
             if (Current(player) is { } already)
-                return already;
+                return already with { Older = !_store.IsWith(already.Id, rival.Name, with.Place) };
             var foe = own is not null ? with.Foe : Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
             if (_game.Carried(player) is not { } deck)
                 throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
@@ -129,9 +131,8 @@ public sealed class Duels
             }
             try
             {
-                var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
-                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key, Set: set));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned);
+                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, WorldStore.Place(with.Place), Kind: with.Kind, Key: with.Key, Set: set));
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, set, learned, _game.Small(rival.Name, yours));
             }
             catch
             {
@@ -155,7 +156,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? [], Small: _game.Small(ante.Rival, ante.Yours));
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);
@@ -249,22 +250,45 @@ public sealed class Duels
     /// <summary>The server is stopping: what someone is at is resumed when it starts again; what nobody is at is put by.</summary>
     public void Stop()
     {
-        foreach (var match in _matches.All.Where(x => !_matches.Presence.Here(x.Id)).ToList())
-            PutBy(match);
-        _matches.FlushAll();
+        try
+        {
+            foreach (var match in _matches.All.Where(x => !_matches.Presence.Here(x.Id)).ToList())
+                PutBy(match);
+        }
+        finally
+        {
+            _matches.FlushAll();
+        }
     }
 
     void PutBy(Match match)
     {
         try
         {
+            var ante = _store.Ante(match.Id);
+            // One that is over is settled already, unless that failed as it ended.
+            if (ante is { Won: null } && match.Status() is { Phase: "over" or "error" } status)
+                Settle(ante, status);
             // One that is over needs no keeping, nor one whose player has been forgotten.
-            if ((_store.Ante(match.Id) is not { Won: null } && !_store.Claimed(match.Id)) || !_matches.SaveForLater(match.Id))
+            if ((ante is not { Won: null } && !_store.Claimed(match.Id)) || !_matches.SaveForLater(match.Id))
                 _matches.Discard(match.Id);
         }
         catch (HubException)
         {
             // Gone meanwhile.
+        }
+        catch (Exception ex)
+        {
+            // The clock's thread mustn't fall over this, nor a server that stops. Whosever it is it is kept, and one that is over is looked at again.
+            Console.WriteLine($"Whose match {match.Id} is can't be told: {ex.Message}");
+            try
+            {
+                _matches.SaveForLater(match.Id);
+            }
+            catch (Exception worse) when (worse is HubException or IOException)
+            {
+                Console.WriteLine($"Match {match.Id} isn't kept: {worse.Message}");
+            }
         }
     }
 }

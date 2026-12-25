@@ -55,4 +55,4 @@ export function stockChest(sim: Sim, room: Area, door: Site) {
 }
 
 export const cottageName = (n: number): string => `cottage ${n % HOBBIES.length}`
-export const cottages = HOBBIES.map(({ name, tall, lines }, n) => furnished({ name: cottageName(n), furniture: [...FURNITURE, { piece: `hobby ${n}`, at: [5.9, 5.6], on: [5, 5, 6, 5], use: { name, from: [5.9, 7], reach: 1.6, tall, lines } }], finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0) + door.id; stockChest(sim, room, door) } }))
+export const cottages = HOBBIES.map(({ name, tall, lines }, n) => furnished({ name: cottageName(n), furniture: [...FURNITURE, { piece: `hobby ${n}`, at: [6.55, 5.4], on: [6, 5, 6, 5], use: { name, from: [6.3, 6.8], reach: 1.6, tall, lines } }], finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0) + door.id; stockChest(sim, room, door) } }))
