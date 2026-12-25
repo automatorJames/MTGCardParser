@@ -261,12 +261,12 @@ public sealed class Drafts
     /// <summary>The player goes home, though not without choosing their cards if they were lent and there has been a tournament. Between their last match and the end of the others' there is nothing to lose by it.</summary>
     public void Leave(int player) => Change(player, (_, draft) =>
     {
+        if (draft.Choosing)
+            throw new RefusedException("Choose the cards you keep first.");
         if (draft.Match is { } match)
             _tables.Leave(match);
         draft.Match = null;
-        if (draft.Phase == "over")
-            draft.Kept = true;
-        else
+        if (draft.Phase != "over")
             draft.Leave();
     }, close: true);
 

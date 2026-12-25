@@ -239,6 +239,23 @@ public sealed class AuditTests : IDisposable
     }
 
     [Fact]
+    public void Going_home_twice_from_a_draft_with_lent_cards_doesnt_lose_the_choice_of_them()
+    {
+        var x = Begin(5000);
+        Drafted(x, lent: true);
+        Hall.Play(x);
+        Hall.GetUp(x);
+        Hall.Leave(x);
+        Assert.NotNull(Hall.Current(x).Keep);
+        Record.Exception(() => Hall.Leave(x));
+        Assert.NotNull(Hall.Current(x)?.Keep);
+        Hall.Keep(x, new KeepBody([0]));
+        Hall.Leave(x);
+        Assert.Null(Hall.Current(x));
+        Assert.Single(Store.Copies(x), c => c.How == "kept");
+    }
+
+    [Fact]
     public void The_smith_is_paid_once_for_one_mending_asked_for_twice()
     {
         var x = Begin(100_000);
