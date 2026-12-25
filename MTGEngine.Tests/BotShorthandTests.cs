@@ -329,6 +329,19 @@ public sealed class BotShorthandTests
         public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAttackers attackers ? DecisionResponse.Of(attackers.Candidates) : _otherwise.Decide(state, decision);
     }
 
+    // Facing a lethal attack the simple player blocked the biggest attackers with its weakest creatures: two Insects with deathtouch went on the small ones, and only those died.
+    [Theory]
+    [InlineData(5, "Flesh Burrower blocks Craw Wurm")]
+    [InlineData(2, "Flesh Burrower blocks Craw Wurm, Llanowar Elves blocks Grizzly Bears")]
+    public void It_chumps_only_beside_its_good_blocks_and_as_far_as_it_must(int life, string blocks)
+    {
+        var game = Board(["Flesh Burrower", "Llanowar Elves"], ["Craw Wurm", "Grizzly Bears"], new HeuristicAgent(1), new AllIn());
+        game.Emit(new LifeChanged(P0, life - 20, "test"));
+        game.PlayTurn(P1);
+        string Name(ObjectId id) => game.Log.OfType<ObjectCreated>().First(x => x.Object.Id == id).Object.Card.Name;
+        Assert.Equal(blocks, string.Join(", ", game.Log.OfType<BlockersDeclared>().Last().Blocks.Select(x => $"{Name(x.Blocker)} blocks {Name(x.Attacker)}").Order()));
+    }
+
     // Winter's Intervention (2 damage) was cast at an attacking Arabella, a 1/3, every time, and nothing died.
     [Fact]
     public void Removal_waits_for_a_creature_it_kills()

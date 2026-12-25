@@ -584,7 +584,7 @@ public static class CombatPlans
     {
         if (NamedBlocks(state, me) is not { } named)
             return [];
-        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null).Concat(clean ? CleanBlocks(state, me, named.Good) : []).Concat(more ? MoreBlocks(state, me, named.Good) : []).Concat(more && gangs ? GangBlocks(state, me, named.Good) : []));
+        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Saved, named.Chump }.Where(x => x is not null).Concat(clean ? CleanBlocks(state, me, named.Good) : []).Concat(more ? MoreBlocks(state, me, named.Good) : []).Concat(more && gangs ? GangBlocks(state, me, named.Good) : []));
         // Self-preservation: where some blocks keep the player alive, blocks that let lethal damage through aren't tried;
         // where none do, the most blocks come first, so that when every plan loses alike the tie goes to blocking all it
         // can (a trick, a misjudged attacker or a lifelink blocker may yet save it).
@@ -715,12 +715,15 @@ public static class CombatPlans
         return total;
     }
 
-    /// <summary>The block a sensible player makes without looking ahead: chump blocks when the attack would be lethal, else blocks that survive or trade up.</summary>
+    /// <summary>
+    /// The block a sensible player makes without looking ahead: blocks that survive or trade up, with chump blocks beside them while the attack would still be lethal; and when that isn't enough, chump
+    /// blocks on the biggest attackers.
+    /// </summary>
     /// <param name="pairs">Also two blockers together on an attacker left unblocked that they kill, for no more than one of them, worth no more than it.</param>
     /// <param name="both">Even for both of them, where they're worth little more than it together (Overlord of the Hauntwoods, a 7/6, for a 4/2 and a 4/4).</param>
     /// <param name="trades">A creature is worth its body: what it did as it came in (Spineseeker Centipede's land) no longer keeps it from a trade.</param>
     public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me, bool pairs = false, bool both = false, bool trades = false) =>
-        NamedBlocks(state, me, trades) is not { } named ? [] : named.Chump ?? (pairs ? Paired(state, me, named.Good, both) : named.Good);
+        NamedBlocks(state, me, trades) is not { } named ? [] : named.Saved ?? named.Chump ?? (pairs ? Paired(state, me, named.Good, both) : named.Good);
 
     static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Paired(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good, bool both)
     {
@@ -753,7 +756,7 @@ public static class CombatPlans
         return good.AddRange(alone.Where(x => good.All(g => g.Attacker != x.Attacker && g.Blocker != x.Blocker)));
     }
 
-    static (ImmutableList<(ObjectId, ObjectId)> Good, ImmutableList<(ObjectId, ObjectId)> Kill, ImmutableList<(ObjectId, ObjectId)> Chump)? NamedBlocks(GameState state, PlayerId me, bool trades = false)
+    static (ImmutableList<(ObjectId, ObjectId)> Good, ImmutableList<(ObjectId, ObjectId)> Kill, ImmutableList<(ObjectId, ObjectId)> Chump, ImmutableList<(ObjectId, ObjectId)> Saved)? NamedBlocks(GameState state, PlayerId me, bool trades = false)
     {
         var attackers = state.Battlefield.Where(x => x.Attacking && x.Controller != me)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature)
@@ -793,7 +796,8 @@ public static class CombatPlans
         var incoming = attackers.Sum(x => Dealt(x.Traits));
         // And what an attacker can grow by after blocks, sacrificing its controller's other artifacts for +1/+1 counters
         // (Arcbound Ravager: Search at 11 blocked the 1/1 Ravager, and the other grew to 7/7 beside Thought-Knot Seer's 4).
-        incoming += SacrificeGrowth(state, attackers);
+        var growth = SacrificeGrowth(state, attackers);
+        incoming += growth;
         var chump = incoming >= state.Player(me).Life ? Assign((_, _) => true).ToImmutableList() : null;
         // Still lethal through a trampler: the blockers left over go onto it, the one with the most past its blockers first, while
         // that keeps damage off (Search at 3 blocked a 4/4 trampling Arrogant Wurm with one 2/2, Kitchen Finks and Anafenza idle).
@@ -820,7 +824,24 @@ public static class CombatPlans
             var taken = good.SelectMany(x => new[] { x.Item1, x.Item2 }).ToHashSet();
             good = good.AddRange(guard.Where(x => !taken.Contains(x.Item1) && !taken.Contains(x.Item2)));
         }
-        return (good, kill, chump);
+        // The good blocks first, and a chump block, the cheapest left on the biggest left, only while the rest would still kill: with the weakest on the biggest from the start, two Insects with
+        // deathtouch went on a 3/3 and a 2/2, an Innocuous Rat and The Swarmweaver on a 6/5 and a 5/4, and all four of the attackers would have died the other way round.
+        var saved = chump is null ? null : good;
+        if (saved is not null)
+        {
+            foreach (var attacker in attackers.Where(a => good.All(x => x.Item2 != a.Object.Id)))
+            {
+                if (Through(state, me, saved) + growth < state.Player(me).Life)
+                    break;
+                var need = Game.FewestBlockers(state, attacker.Object);
+                var picks = blockers.Where(b => saved.All(x => x.Item1 != b.Object.Id) && CanBlock(state, (b.Object, b.Traits), attacker)).OrderBy(b => b.Value).Take(need).ToList();
+                if (picks.Count == need)
+                    saved = saved.AddRange(picks.Select(b => (b.Object.Id, attacker.Object.Id)));
+            }
+            if (Through(state, me, saved) + growth >= state.Player(me).Life)
+                saved = null;
+        }
+        return (good, kill, chump, saved);
     }
 
     /// <summary>
