@@ -290,6 +290,23 @@ Written on 24 December 2026 at 21:15, before the first game of either.
 
 **What a "no" would not show:** that strong play has nothing to teach, since both arms judge by words after one or two turns, and play on by a bot of 8 rollouts, no better a player than the live bot is.
 
+### The result: both arms say yes
+
+Read once each on 25 December 2026, with every game in and none thrown.
+
+| | Arm A | Arm B |
+|---|---|---|
+| Games | 2,000 | 600 |
+| Score of the side that plays out | **54.8%** | **57.8%** |
+| 95% interval by pairs | 53.1 to 56.4 | 55.1 to 60.6 |
+| Pairs won both ways, lost both ways, neither | 186, 91, 723 | 63, 16, 221 |
+| Time a searched decision, two threads, on the workers | 2.16 s | 6.83 s |
+
+- **By the rule,** both intervals lie wholly above 50%: strong play wins when the bot uses it directly. Neither lies below 53%.
+- **What follows:** playing the close choices out is worth a form that fits the service, and that form a match of its own. Nothing goes live from these two.
+- **What doesn't follow:** that B's form is the better one. The intervals overlap, and the arms differ in turns, deals and judge at once, and were played on different machines.
+- **What policies taught by strong play still have to show** is unchanged: here the bot plays the choice out each time it comes up, a policy has to know it beforehand.
+
 ## One build against another: the overhauled bot against the live one, fixed before its first game
 
 Written on 25 December 2026, before any game of the match, and in place of the plan below it. The new side is now `bfa6730f`: what `bca78f5a` had, and the simple player's blocks mended (facing a lethal attack it makes its good blocks first and chump blocks only as far as it must; what it kills for nothing it blocks before it trades). The old side is `fe3b22db`, live since the night of the 24th; the new side has it merged in, so only the overhaul differs.

@@ -1,5 +1,6 @@
 using MTGDuel.Server.Bots;
 using MTGEngine.Agents.Evaluation;
+using MTGEngine.Agents.Search;
 using MTGEngine.Core;
 using Xunit;
 
@@ -39,5 +40,35 @@ public sealed class LearnedJudgeTests
         Assert.Null(BotFactory.PolicyFor(null, [Of("Arabella, Abandoned Doll")]));
         // Without the files beside the server, asking for it changes nothing: the bot plays as it did.
         Assert.NotNull(BotFactory.Create(new("search", new Dictionary<string, string> { ["policy"] = "24" }), 1, null));
+    }
+
+    // The judge of close choices comes with the server; without it, or with one that can't be read, the evaluation judges them alone.
+    [Fact]
+    public void Close_choices_are_played_out_when_asked_for_and_without_their_judge_too()
+    {
+        var shipped = BotFactory.CloseJudgeAt(Path.Combine(AppContext.BaseDirectory, "close-judge.json"));
+        Assert.NotNull(shipped?.Cards);
+        Assert.Same(shipped, BotFactory.CloseJudgeFor(shipped, [Of("Arabella, Abandoned Doll", "Bashful Beastie")]));
+        Assert.Null(BotFactory.CloseJudgeFor(shipped, [Of("No Such Card", "Nor This One")]));
+        Assert.Null(BotFactory.CloseJudgeFor(shipped, null));
+        Assert.Null(BotFactory.CloseJudgeFor(null, [Of("Arabella, Abandoned Doll")]));
+        Assert.Null(BotFactory.CloseJudgeAt(Path.Combine(AppContext.BaseDirectory, "no-such-judge.json")));
+        var broken = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(broken, "not a judge");
+            Assert.Null(BotFactory.CloseJudgeAt(broken));
+        }
+        finally
+        {
+            File.Delete(broken);
+        }
+
+        SearchAgent Bot(params (string Key, string Value)[] settings) => (SearchAgent)BotFactory.Create(new("search", settings.ToDictionary(x => x.Key, x => x.Value)), 1, [Of("No Such Card", "Nor This One")]);
+        Assert.Null(Bot().StrongPlayer);
+        Assert.Null(Bot(("closedeals", "0"), ("closeplans", "4")).StrongPlayer);
+        var asked = Bot(("closedeals", "2"), ("closewithin", "0.04"));
+        Assert.IsType<SearchAgent>(asked.StrongPlayer(5));
+        Assert.Null(((SearchAgent)asked.StrongPlayer(5)).StrongPlayer);
     }
 }

@@ -86,13 +86,37 @@ public static class BotFactory
         trained is { } both && JudgeFor(both.Policy, decks) is not null && JudgeFor(both.Judge, decks) is not null ? new LearnedPolicy(both.Policy, both.Judge) : null;
 
     /// <summary>
+    /// The second judge of close choices played out (<see cref="StrongChoice.Also"/>), published beside the server (<c>bot-models/close-judge.json</c>, trained on the Duskmourn draft decks); null without
+    /// it, or with one this build can't read, and the evaluation then judges alone.
+    /// </summary>
+    static readonly Lazy<BoardEvaluator> CloseJudge = new(() => CloseJudgeAt(Path.Combine(AppContext.BaseDirectory, "close-judge.json")));
+
+    public static BoardEvaluator CloseJudgeAt(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? BoardEvaluator.Default.WithJson(File.ReadAllText(path)) : null;
+        }
+        catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or IOException)
+        {
+            Console.Error.WriteLine($"{path} can't be used, close choices are judged by the evaluation alone: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>That judge for a match among these decks, or null where it doesn't know the cards, as <see cref="JudgeFor"/> has it.</summary>
+    public static BoardEvaluator CloseJudgeFor(BoardEvaluator judge, IReadOnlyList<Deck> decks) => judge?.Cards is { } cards && Known(cards.Knows, decks) ? judge : null;
+
+    /// <summary>
     /// The learned judge for a match among these decks, or null: one trained on a format's cards has nothing to say of another's, so nine in ten
     /// of the nonland cards in them must be ones it has seen played.
     /// </summary>
-    public static PolicyModel JudgeFor(PolicyModel model, IReadOnlyList<Deck> decks)
+    public static PolicyModel JudgeFor(PolicyModel model, IReadOnlyList<Deck> decks) => model is not null && Known(model.Knows, decks) ? model : null;
+
+    static bool Known(Func<string, bool> knows, IReadOnlyList<Deck> decks)
     {
         var cards = decks?.SelectMany(x => x.Cards).Where(x => !x.IsLand).Select(x => x.Name).Distinct().ToList() ?? [];
-        return model is not null && cards.Count > 0 && cards.Count(model.Knows) >= 0.9 * cards.Count ? model : null;
+        return cards.Count > 0 && cards.Count(knows) >= 0.9 * cards.Count;
     }
 
     /// <summary>The agent for <paramref name="spec"/>; <paramref name="format"/>'s playable decks are what a search guesses the opponent's deck from.</summary>
@@ -120,10 +144,12 @@ public static class BotFactory
         {
             "random" => new RandomAgent(seed),
             "heuristic" => Restrained(seed),
-            "search" => new SearchAgent(Restrained(seed), new SearchOptions(
+            "search" => SearchAgent.Playing(Restrained, new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Arriving: Flag("arriving", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Within: Flag("within", false), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true), Along: Flag("along", false), Opening: Flag("opening", true),
-                Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share)),
+                Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share,
+                // (closedeals=8 and the rest, as in the arena: a close choice is played out by good players first. Off until a match of this form is won.)
+                Strong: StrongChoice.Read(own.GetValueOrDefault, () => CloseJudgeFor(CloseJudge.Value, formatDecks)))),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),
             _ => throw new ArgumentException($"Unknown bot {spec.Kind}: {string.Join(", ", Kinds.Select(x => x.Kind))}"),

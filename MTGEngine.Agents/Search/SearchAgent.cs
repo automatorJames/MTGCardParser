@@ -177,9 +177,25 @@ public sealed record SearchOptions(
 /// <param name="Plans">At most so many plans, the one chosen among them.</param>
 /// <param name="Turns">The word is on the first decision after this turn and so many more.</param>
 /// <param name="Weight">What a deal counts for beside the rollouts' word, which counts for 1.</param>
-/// <param name="Seconds">With more than 0, only the deals that every plan has been played on by then count (none: the choice stands). The choice then depends on the machine: 0 for a match.</param>
+/// <param name="Seconds">With more than 0, it takes no longer: only the deals that every plan has been played on by then count, by the evaluation's word after one turn where the playouts got that far but not to the last (none: the choice stands). The choice then depends on the machine: 0 for a match.</param>
 /// <param name="Also">A second judge, with the same say as the evaluation.</param>
-public sealed record StrongChoice(int Deals, double Within = 0.02, int Plans = 3, int Turns = 2, double Weight = 1, double Seconds = 0, BoardEvaluator Also = null);
+/// <param name="Rollouts">Rollouts a decision of the good players, who are the same search bot otherwise (<see cref="SearchAgent.Playing"/>).</param>
+/// <param name="Threads">Threads each of them searches on: one, as many of them play at once. (More for those that lag, as others end, made the wait longer, not shorter.)</param>
+public sealed record StrongChoice(int Deals, double Within = 0.02, int Plans = 3, int Turns = 2, double Weight = 1, double Seconds = 0, BoardEvaluator Also = null, int Rollouts = 8, int Threads = 1)
+{
+    /// <summary>As a bot's settings have it, in the arena and in the duel service: <c>closedeals</c> (0 or not given: none), <c>closewithin</c>, <c>closeplans</c>, <c>closeturns</c>, <c>closeweight</c>, <c>closeseconds</c>, <c>closerolls</c>, <c>closethreads</c>.</summary>
+    /// <param name="setting">A setting's text, or null where it isn't given.</param>
+    /// <param name="also">The second judge, asked for only when choices are played out.</param>
+    public static StrongChoice Read(Func<string, string> setting, Func<BoardEvaluator> also = null)
+    {
+        var numbers = System.Globalization.CultureInfo.InvariantCulture;
+        int Whole(string key, int fallback) => setting(key) is { } text ? int.Parse(text, numbers) : fallback;
+        double Real(string key, double fallback) => setting(key) is { } text ? double.Parse(text, numbers) : fallback;
+        return Whole("closedeals", 0) is > 0 and var deals
+            ? new(deals, Real("closewithin", 0.02), Whole("closeplans", 3), Whole("closeturns", 2), Real("closeweight", 1), Real("closeseconds", 0), also?.Invoke(), Whole("closerolls", 8), Whole("closethreads", 1))
+            : null;
+    }
+}
 
 /// <summary>What <see cref="PolicyModel"/> answers, for a search to ask: a trained model (<see cref="LearnedPolicy"/>), or the stand-in that searches long (<see cref="LongSearchPolicy"/>).</summary>
 public interface IPolicy
@@ -757,8 +773,20 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 + (traits.IsCreature ? $" {traits.Power}/{traits.Toughness} {x.Damage} {string.Join(",", traits.Keywords.Order(StringComparer.Ordinal))}" : "");
         }).Order(StringComparer.Ordinal));
 
-    /// <summary>What the last choice was played out for (<see cref="SearchOptions.Strong"/>): each plan, the rollouts' word, the good players' on the deals that counted, how long it took, and each playout (deal by deal; 0 for one never begun). Null when it wasn't close.</summary>
-    public (IReadOnlyList<(Plan Plan, double Mean, double? Strong)> Plans, int Deals, bool Changed, double Seconds, IReadOnlyList<double> Playouts)? LastPlayedOut { get; private set; }
+    /// <summary>
+    /// A search bot whose close choices are played out by bots like itself, with fewer rollouts (<see cref="StrongChoice.Rollouts"/>) and taking their own close choices as they come;
+    /// without <see cref="SearchOptions.Strong"/>, just the bot.
+    /// </summary>
+    /// <param name="fallback">The bot's own fallback, from a seed.</param>
+    /// <param name="quick">The rollouts' player of those who play on, when it isn't the bot's own (<see cref="SearchOptions.RolloutPolicy"/>).</param>
+    public static SearchAgent Playing(Func<int, IDecisionMaker> fallback, SearchOptions options, Func<int, IDecisionMaker> quick = null) => new(fallback(options.Seed), options)
+    {
+        StrongPlayer = options.Strong is not { } strong ? null
+            : seed => new SearchAgent(fallback(seed), options with { Seed = seed, RolloutPolicy = quick ?? options.RolloutPolicy, Rollouts = strong.Rollouts, Parallelism = strong.Threads, Explore = 0, Strong = null }),
+    };
+
+    /// <summary>What the last choice was played out for (<see cref="SearchOptions.Strong"/>): each plan, the rollouts' word, the good players' on the deals that counted, how many of those by the word after one turn as time was up, how long it took, and each playout and its word (deal by deal; 0 and null for one never begun). Null when it wasn't close.</summary>
+    public (IReadOnlyList<(Plan Plan, double Mean, double? Strong)> Plans, int Deals, int Early, bool Changed, double Seconds, IReadOnlyList<double> Playouts, IReadOnlyList<double?> Words)? LastPlayedOut { get; private set; }
 
     /// <summary>The choice between the plans near the best one, once good players have played each on (<see cref="StrongChoice"/>).</summary>
     Plan PlayedOut(Game game, PlayerId me, Plan best)
@@ -773,33 +801,61 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var clock = Stopwatch.StartNew();
         var (turn, decision, jobs) = (game.State.Turn, Stats.Decisions, near.Count * strong.Deals);
         var words = new double?[jobs];
+        // (With a time limit, the word after one turn as well: there long before the last, it stands in for a deal that isn't done when time is up.)
+        var limited = strong.Seconds > 0;
+        var early = new double?[jobs];
         var took = new double[jobs];
         var next = -1;
+        var over = false;
+        // (What is still being played when time is up is left to stop by itself, while the game goes on: it is played from a copy of the game as it stands now.)
+        var from = limited ? game.Copy([.. game.State.Players.Select(_ => (IDecisionMaker)new PassiveAgent())], seed: 0) : game;
         void Work()
         {
             // (Deal by deal, so that a time limit leaves whole deals.)
             while (Interlocked.Increment(ref next) is var job && job < jobs)
             {
-                var left = strong.Seconds > 0 ? TimeSpan.FromSeconds(strong.Seconds) - clock.Elapsed : (TimeSpan?)null;
+                var left = limited ? TimeSpan.FromSeconds(strong.Seconds) - clock.Elapsed : (TimeSpan?)null;
                 if (left <= TimeSpan.Zero)
                     return;
-                var playout = PlayOn(game, me, near[job % near.Count].Plan, decision, job / near.Count, strong.Turns, whole: false, StrongPlayer, left);
-                took[job] = playout.Seconds;
+                void Say(double?[] to, double word)
+                {
+                    lock (words)
+                        if (!over)
+                            to[job] = word;
+                }
+                var playout = PlayOn(from, me, near[job % near.Count].Plan, decision, job / near.Count, strong.Turns, whole: false, StrongPlayer, left,
+                    limited && strong.Turns > 1 ? (after, there) =>
+                    {
+                        if (after == 1)
+                            Say(early, Judged(there, turn, me));
+                    } : null);
+                lock (words)
+                    if (!over)
+                        took[job] = playout.Seconds;
                 if (playout.Leaf is null || playout.At[strong.Turns] is not { } there)
                     continue;
-                var word = there.Over ? Judged(there, turn, me) : strong.Also is null ? Judged(there, turn, me) : (Judged(there, turn, me) + Judged(there, turn, me, strong.Also.WinProbability)) / 2;
-                lock (words)
-                    words[job] = word;
+                // (A game over sooner never came to a turn of its own.)
+                if (limited && early[job] is null)
+                    Say(early, Judged(there, turn, me));
+                Say(words, there.Over || strong.Also is null ? Judged(there, turn, me) : (Judged(there, turn, me) + Judged(there, turn, me, strong.Also.WinProbability)) / 2);
             }
         }
         // (A search within a game within a search goes deep: threads of its own, not the pool's.)
         var threads = Enumerable.Range(0, Math.Min(jobs, _options.Parallelism ?? Environment.ProcessorCount)).Select(_ => new Thread(Work, 64 << 20) { IsBackground = true }).ToList();
         threads.ForEach(x => x.Start());
-        threads.ForEach(x => x.Join());
-        var whole = Enumerable.Range(0, strong.Deals).Where(deal => near.Select((_, i) => words[deal * near.Count + i]).All(x => x is not null)).ToList();
-        var said = near.Select((x, i) => (x.Plan, x.Mean, Strong: whole.Count == 0 ? (double?)null : whole.Average(deal => words[deal * near.Count + i].Value))).ToList();
+        foreach (var thread in threads)
+            if (!limited)
+                thread.Join();
+            else if (TimeSpan.FromSeconds(strong.Seconds) - clock.Elapsed is var rest && (rest <= TimeSpan.Zero || !thread.Join(rest)))
+                break;
+        lock (words)
+            over = true;
+        bool All(double?[] said, int deal) => near.Select((_, i) => said[deal * near.Count + i]).All(x => x is not null);
+        var whole = Enumerable.Range(0, strong.Deals).Where(deal => All(words, deal) || All(early, deal)).ToList();
+        double Word(int deal, int i) => (All(words, deal) ? words : early)[deal * near.Count + i].Value;
+        var said = near.Select((x, i) => (x.Plan, x.Mean, Strong: whole.Count == 0 ? (double?)null : whole.Average(deal => Word(deal, i)))).ToList();
         var choice = whole.Count == 0 ? best : said.MaxBy(x => x.Mean + strong.Weight * whole.Count * x.Strong.Value).Plan;
-        LastPlayedOut = (said, whole.Count, !ReferenceEquals(choice, best), clock.Elapsed.TotalSeconds, took);
+        LastPlayedOut = (said, whole.Count, whole.Count(deal => !All(words, deal)), !ReferenceEquals(choice, best), clock.Elapsed.TotalSeconds, took, words);
         return choice;
     }
 
@@ -1785,7 +1841,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// kept from when the decision was made (<see cref="Game.Copy"/>), as nothing here changes it or this agent: many may be played at once.
     /// </summary>
     /// <param name="most">A playout that has taken longer is given up, as one that failed is: its <see cref="StudiedPlayout.Leaf"/> is null.</param>
-    public StudiedPlayout PlayOn(Game game, PlayerId me, Plan plan, int decision, int deal, int horizon, bool whole, Func<int, IDecisionMaker> players = null, TimeSpan? most = null)
+    /// <param name="passing">Told each of <see cref="StudiedPlayout.At"/>'s positions as the playout comes to it, with the turns gone by.</param>
+    public StudiedPlayout PlayOn(Game game, PlayerId me, Plan plan, int decision, int deal, int horizon, bool whole, Func<int, IDecisionMaker> players = null, TimeSpan? most = null, Action<int, GameState> passing = null)
     {
         var clock = Stopwatch.StartNew();
         // Apart from the search's own deals: it isn't to be judged on what it has seen.
@@ -1794,7 +1851,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         Game copy;
         try
         {
-            copy = CopyFor(game, me, plan, Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried, most is { } limit ? () => clock.Elapsed > limit : null), players);
+            copy = CopyFor(game, me, plan, Seed(-1 - decision, deal), x => new Watching(x, game.State.Turn, seen, whole ? int.MaxValue : horizon, carried, most is { } limit ? () => clock.Elapsed > limit : null, passing), players);
             try
             {
                 copy.Continue(maxTurns: 40, pastSkips: _options.PastSkips);
@@ -1903,7 +1960,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>Plays as the inner agent and keeps the position at the first decision after each of the coming turns' ends, stopping at the <paramref name="last"/>, and where the plan had been <paramref name="carried"/> out. With no positions to keep, it stops there.</summary>
-    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried, Func<bool> late = null) : IGameDecisionMaker
+    sealed class Watching(IDecisionMaker inner, int from, GameState[] seen, int last, CarriedOut carried, Func<bool> late = null, Action<int, GameState> passing = null) : IGameDecisionMaker
     {
         public DecisionResponse Decide(Game game, Decision decision)
         {
@@ -1923,8 +1980,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             if (seen.Length == 0 && carried.State is not null)
                 throw new HorizonReached();
             var past = state.Turn - from - 1;
-            if (past >= 0 && past < seen.Length)
-                seen[past] ??= state;
+            if (past >= 0 && past < seen.Length && seen[past] is null)
+            {
+                seen[past] = state;
+                passing?.Invoke(past, state);
+            }
             if (past >= last)
                 throw new HorizonReached();
             if (late?.Invoke() == true)

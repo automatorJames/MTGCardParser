@@ -31,6 +31,9 @@ public sealed class CardModel
 
     sealed record Layer(Norm Before, Dense QueryKeyValue, Dense Join, Norm Between, Dense Up, Dense Down);
 
+    /// <summary>Whether it has seen the card in training.</summary>
+    public bool Knows(string card) => _cards.ContainsKey(card);
+
     public static bool IsModel(string json) => json.AsSpan(0, Math.Min(json.Length, 200)).Contains(Kind, StringComparison.Ordinal);
 
     public static CardModel FromJson(string json) =>
