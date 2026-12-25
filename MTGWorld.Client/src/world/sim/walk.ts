@@ -159,7 +159,7 @@ export function setFree(sim: Sim) {
 export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   const p = sim.player
   if (sim.blown) { fly(sim, dt); return }
-  if (p.mood !== 'fallen' && grounded(sim, p)) setFree(sim)
+  if (p.mood !== 'fallen' && !sim.area.carried && grounded(sim, p)) setFree(sim)
   if (p.mood === 'fallen') { sim.oof = null; climbOut(sim, p, dt); return }
   if (sim.oof !== null) { recover(sim, dt); return }
   let { x, y } = steer
