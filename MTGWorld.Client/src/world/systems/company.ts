@@ -111,7 +111,7 @@ export function company(): Company {
       }
       if (goal !== a && !open(sim, goal.x, goal.y)) { goal = a; spot = null }
       if (me.doing === 'hops') hop = Math.abs(Math.sin(sim.time * 5)) * 0.5
-      if (me.doing === 'digs' && Math.floor(sim.time * 3) !== Math.floor((sim.time - dt) * 3)) sim.happen('dig', a)
+      if (me.doing === 'digs' && Math.floor(sim.time * 3) !== Math.floor((sim.time - dt) * 3)) sim.happen('scrabble', a)
     }
     if (me.doing === 'joy') { hop = Math.max(hop, Math.abs(Math.sin(sim.time * 7)) * 0.55); if ((hops -= dt) <= 0) me.doing = null }
     const dx = goal.x - a.x, dy = goal.y - a.y, d = Math.hypot(dx, dy), go = Math.min(d, fast * dt)

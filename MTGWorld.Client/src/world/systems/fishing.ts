@@ -69,7 +69,7 @@ export function fishing(): Fishing {
       return true
     },
     prompt: () => (!me.line || me.line.phase === 'haul' ? null : 'Strike as it goes under'),
-    land(sim, caught) { me.caught = caught; sim.happen(caught.kind === 'junk' ? 'junk' : 'caught', sim.player, caught.inches) },
+    land(sim, caught) { me.caught = caught; sim.happen(caught.kind === 'junk' ? 'junk' : 'landed', sim.player, caught.inches) },
   }
   return me
 }

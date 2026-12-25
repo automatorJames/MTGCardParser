@@ -70,7 +70,7 @@ function ride(d: Deep, sim: Sim, site: Site, way: 1 | -1) {
   const c = carOf(d), next = c.at + way
   if (c.to !== null) return
   if (!c.stops[next]) { say(sim, site, way > 0 ? 'It is as far as the rails go. The rest is on foot.' : 'It rattles. That way is out, on foot.'); return }
-  if (next > c.filed) { say(sim, site, 'A small flag drops down: \u201cNOT FILED THIS FAR. Please see DRAWER.\u201d'); sim.happenAt('clunk', site); return }
+  if (next > c.filed) { say(sim, site, 'A small flag drops down: \u201cNOT FILED THIS FAR. Please see DRAWER.\u201d'); sim.happenAt('thunk', site); return }
   park(d, sim.area, false)
   c.to = next
   c.gone = 0

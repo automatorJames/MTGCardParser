@@ -13,16 +13,16 @@ const CAME = ['Well. It’s a card. I’d keep it away from anybody with eyes.',
 /** At the smith's: on one side of the bench cards are pressed flat; on the other, by candlelight, some are made. */
 export default function Bench({ onClose }: ScreenProps) {
   const player = usePlayer(), { pool } = useCards(), [bench, setBench] = useState<BenchView | null>(null), [side, setSide] = useState<'mend' | 'forge'>('mend'), [pick, setPick] = useState<string | number | null>(null)
-  const [says, setSays] = useState('Cards? I do horseshoes. But flat is flat. Put them there, and don’t breathe on the iron.'), [busy, setBusy] = useState(false), [made, setMade] = useState<Copy | null>(null)
+  const [says, setSays] = useState('Cards? I do horseshoes. But flat is flat. Put them there, and don’t breathe on the iron.'), [busy, setBusy] = useState(false), [made, setMade] = useState<Copy | null>(null), [flat, setFlat] = useState<{ card: string; copy?: Copy } | null>(null)
   const look = useCallback(() => world.ask<BenchView>('/things/bench').then(setBench, e => setSays((e as Error).message)), [])
   useEffect(() => { void look() }, [look])
   const copyOf = (id: number) => player?.cards.flatMap(c => c.copies).find(c => c.id === id)
-  const mend = bench?.mends.find(m => m.copy === pick), copying = bench?.copyings.find(c => c.card === pick), name = mend?.card ?? copying?.card, card = name ? pool?.byName.get(name) : undefined
+  const mend = bench?.mends.find(m => m.copy === pick), copying = bench?.copyings.find(c => c.card === pick), name = mend?.card ?? copying?.card, card = name ? pool?.byName.get(name) : undefined, pressed = !card && flat ? pool?.byName.get(flat.card) : undefined
   const go = async () => {
     if (busy) return
     setBusy(true); setMade(null)
     try {
-      if (mend) { world.has(await world.ask<Player>('/things/mend', { copy: mend.copy })); setSays('There. Not new. But it can look people in the eye again.'); setMade(null) }
+      if (mend) { const p = await world.ask<Player>('/things/mend', { copy: mend.copy }); world.has(p); setFlat({ card: mend.card, copy: p.cards.find(c => c.name === mend.card)?.copies.find(c => c.id === mend.copy) }); setPick(null); setSays('There. Not new. But it can look people in the eye again.') }
       else if (copying) {
         const f = await world.ask<{ copy: number | null; card: string; craft: number; player: Player }>('/things/forge', { card: copying.card })
         world.has(f.player); setMade(f.player.cards.find(c => c.name === f.card)?.copies.find(c => c.id === f.copy) ?? null); setSays(f.copy ? CAME[f.craft] : 'That’s glue, mostly. It happens. Paper’s gone, though.')
@@ -41,7 +41,8 @@ export default function Bench({ onClose }: ScreenProps) {
         </div>
         <section className="held">
           <blockquote><b>The smith</b>{says}</blockquote>
-          {card ? <PixelCard card={card} width={270} copy={made ?? (mend ? copyOf(mend.copy) : player?.cards.find(x => x.name === name)?.copies.find(x => !x.stored))} /> : <p className="quiet">{side === 'mend' ? 'Pick a card to have it pressed.' : 'Pick one of yours to copy from. What it makes isn’t worth anything, but it plays. Those who are sharp-eyed may notice, and then it’s a matter for the Judge.'}</p>}
+          {card ? <PixelCard card={card} width={270} copy={made ?? (mend ? copyOf(mend.copy) : player?.cards.find(x => x.name === name)?.copies.find(x => !x.stored))} /> : pressed && side === 'mend' ? <PixelCard card={pressed} width={270} copy={flat!.copy} /> : null}
+          {!card ? <p className="quiet">{side === 'mend' ? 'Pick a card to have it pressed.' : 'Pick one of yours to copy from. What it makes isn’t worth anything, but it plays. Those who are sharp-eyed may notice, and then it’s a matter for the Judge.'}</p> : null}
           {made ? <p>That one is yours. The one you made, that is.</p> : null}
           {mend ? <p className="quiet">It will come out {mend.grade.toLowerCase()}, without its marks.</p> : copying ? <p className="quiet">You have made {bench!.made}. {bench!.craft < 2 ? 'The hand gets surer with each.' : 'There is little left to learn.'}</p> : null}
           {card ? <button className="go" disabled={busy || price > (player?.coins ?? 0)} onClick={() => void go()}>{mend ? 'Press it' : 'Make one'} for <Coins n={price} /></button> : null}

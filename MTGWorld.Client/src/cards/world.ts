@@ -20,6 +20,8 @@ export interface Player { id: number; color: number; seed: number; coins: number
   parts: Record<string, unknown>
   /** What was kept for this game with world.save, by key. */
   state?: Record<string, unknown> | null
+  /** How the latest duel that is over went, as a game is opened: with whom (Actor.post, if they are one of a kind), and the card that changed hands. */
+  last?: { id: number; post: string | null; won: boolean | null; card: string | null; foe: string | null } | null
 }
 export interface Summary { id: number; color: number; seed: number; coins: number; cards: number; worth: number; played: string }
 export interface Ware { id: number; name: string; count: number; price: number; set: string; foil: boolean; wear: number; grade: string; flaw?: string | null }

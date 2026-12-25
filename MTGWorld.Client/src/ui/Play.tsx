@@ -75,6 +75,16 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else if (code === 'KeyH') setHelp(v => !v)
       else if (code === 'Escape') onLeave()
     }
+    // A duel that was over before its table was left, as when the page was closed on it, is told of now.
+    const p = current()
+    if (p && !p.duel) {
+      const last = p.last ?? null
+      g.sim.settle(last)
+      if (last && last.id !== load<number>('dueled')) {
+        save('dueled', last.id)
+        if (last.won !== null && last.card) setSettled({ n: Date.now(), won: last.won, card: last.card, foe: last.foe ?? 'somebody' })
+      }
+    }
     return () => { beforeHiding.delete(keep); keep(); g.dispose(); game.current = null }
     // The walk lasts as long as this screen does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,10 +113,12 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
       else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
     } catch (e) { game.current?.onSay((e as Error).message) }
+    save('dueled', id, true)
     game.current?.dueled(won)
     setDueling(null)
   }
-  const foe = hud?.encounter?.foe
+  const foe = hud?.encounter?.foe, inside = game.current?.sim.area
+  const way = inside?.deep ? `Back to the ${inside.name.replace(/^The /, '')}` : undefined
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
       <div ref={host} className="host" />
@@ -138,7 +150,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
-      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} /></Suspense>}
+      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
       {foe?.traits && !dueling && (
         <div className="meet" role="status">

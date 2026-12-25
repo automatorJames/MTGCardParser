@@ -25,7 +25,7 @@ export function company(): Show {
     name: 'company',
     happened(h, over) {
       if (h.kind === 'pet') for (let i = 0; i < 3; i++) hearts.push({ x: h.x, y: h.y, age: -i * 0.16, way: (i - 1) * 0.35 })
-      if (h.kind === 'dig') over.burst(h.x, h.y, 5, [122, 88, 60], 1.6, 2.4, 5)
+      if (h.kind === 'scrabble') over.burst(h.x, h.y, 5, [122, 88, 60], 1.6, 2.4, 5)
       if (h.kind === 'poof') over.burst(h.x, h.y, 14, [236, 230, 244], 1.8, 1.4, 6)
     },
     overlay(sim, over, view, dt) {

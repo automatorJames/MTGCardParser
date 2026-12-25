@@ -54,6 +54,10 @@ export const inn = furnished({
 
 `people` says who is in it, `lasting` keeps them as they were left, and `save` and `load` are for what a saved game should remember of it. An area with a `prize` and a piece named `chest` has a chest with a card in it, once.
 
+## Names
+
+What happens (`sim.happen`), what is asked (`ask`) and what is heard go by names that everybody shares: look whether yours is taken, in `src` and not only in your own file. Two noises or two asks of one name stop the page (`merged.ts`), and `tests/names.test.ts` says so before.
+
 ## A system and its show
 
 `world/systems/fireflies.ts`, then `fireflies(),` in `makeSystems`. What it knows stands in the function that makes it, so that each game has its own.

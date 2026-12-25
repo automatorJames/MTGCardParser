@@ -189,7 +189,7 @@ export function guardians(): Guardians {
     if (f.t < FALL.over) return
     self.fall = sim.scene = null
     sim.shield = SHIELD
-    sim.wants.push({ kind: 'ask', ask: 'spoils', with: { key: g.key } })
+    sim.wants.push({ kind: 'ask', ask: 'guardian-spoils', with: { key: g.key } })
   }
 
   return self

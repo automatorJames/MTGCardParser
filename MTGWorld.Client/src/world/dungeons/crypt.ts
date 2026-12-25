@@ -46,7 +46,7 @@ function answer(d: Deep, sim: Sim, b: Bell) {
     c.got = 0
     c.playing = -1
     c.left = 1.1
-    sim.happenAt('clunk', c.site)
+    sim.happenAt('thunk', c.site)
     say(sim, c.site, near ? 'No, no, no. From the top. Listen.' : c.heard < 2 ? 'Listen first. Then ring.' : 'That is a lovely song. It is not this one.')
     c.heard = Math.max(c.heard, 1)
     c.playing = -2

@@ -45,7 +45,7 @@ function knock(sim: Sim, o: Door) {
   if (sim.time - o.struck > 4) o.knocks = 0
   o.struck = sim.time
   o.calm = 0
-  sim.happenAt('knock', o.site)
+  sim.happenAt('rap', o.site)
   if (o.temper === 'log') {
     if (++o.knocks < KNOCKS) { say(sim, o.site, ['\u201cMf?\u201d', '\u201cNobody home\u2026\u201d'][o.knocks - 1] ?? '\u201cZzz\u2026\u201d'); return }
     wake(sim, o, '\u201cWHAT? What is it? Is it spring? It is NOT spring. Oh, go on, then.\u201d')
@@ -55,7 +55,7 @@ function knock(sim: Sim, o: Door) {
     say(sim, o.site, o.temper === 'yawner' ? '\u201cMmMMf. Rude.\u201d It has clamped its mouth shut.' : '\u201cAHA. I KNEW there was somebody.\u201d')
   }
 }
-function wake(sim: Sim, o: Door, says: string) { o.up = true; say(sim, o.site, says); freeLink(sim.area, o.link); sim.happenAt('creak', o.site) }
+function wake(sim: Sim, o: Door, says: string) { o.up = true; say(sim, o.site, says); freeLink(sim.area, o.link); sim.happenAt('unbar', o.site) }
 
 export const cellar: Kind = {
   name: 'cellar', land: Green, title: 'a root cellar, asleep', rumor: 'The doors are only sleeping. Some want knocking, and some want anything but.',
