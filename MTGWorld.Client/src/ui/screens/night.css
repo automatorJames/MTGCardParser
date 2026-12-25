@@ -1,11 +1,16 @@
 .night-screen { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; text-align: center; background: #0b0a16; animation: night-falls .5s ease-out; transition: opacity .7s; cursor: pointer; }
 .night-screen.over { opacity: 0; }
-.night-screen > div { max-width: 460px; padding: 24px; animation: night-says 1.6s; }
+/* The sky pales while one reads, from the hills up. */
+.night-screen .dawn { position: absolute; left: 0; bottom: 0; width: 100%; height: 62%; shape-rendering: crispEdges; -webkit-mask: linear-gradient(transparent, #000 55%); mask: linear-gradient(transparent, #000 55%); animation: dawns 5s ease-out; }
+.night-screen .sun { animation: sun-up 6s ease-out; }
+.night-screen > div { position: relative; margin-bottom: 26vh; max-width: 460px; padding: 24px; animation: night-says 1.6s; }
 .night-screen h2 { margin: 0 0 14px; font-weight: 400; font-size: 34px; color: #ffd98a; }
 .night-screen p { margin: 0 0 10px; font-size: 19px; line-height: 1.5; }
 .night-screen .cost { font-size: 16px; color: #cfc3b4; }
 .night-screen .go { margin-top: 14px; }
 @keyframes night-falls { from { opacity: 0 } }
+@keyframes dawns { 0%, 15% { opacity: 0 } }
+@keyframes sun-up { 0%, 20% { transform: translateY(26px) } }
 @keyframes night-says { 0%, 35% { opacity: 0 } 100% { opacity: 1 } }
 
 .hearts { position: absolute; top: 58px; left: 16px; display: flex; gap: 5px; pointer-events: none; filter: drop-shadow(0 2px 0 #1d1426); }

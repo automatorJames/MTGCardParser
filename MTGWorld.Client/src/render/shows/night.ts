@@ -59,32 +59,36 @@ export function night(): Show {
   let lanterns: Lantern[] = [], clock = 0, card: THREE.BufferGeometry, flat: THREE.BufferGeometry
   /** When each robber last gave its sign, by the show's clock. */
   const signs = new Map<number, number>()
+  /** Which pixels a shape covers. */
+  const within = new Uint8Array(SIDE * SIDE)
   const mine = (sim: Sim) => sim.system<Night>('night')
 
   const picture = (name: string) => {
     let m = pictures.get(name)
-    if (!m) pictures.set(name, (m = name === 'pool' ? new THREE.MeshBasicMaterial({ map: texture(PICTURES.pool().canvas()), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }) : shining(new THREE.MeshBasicMaterial({ map: texture(PICTURES[name]().canvas()), alphaTest: 0.5, side: THREE.DoubleSide }), name === 'star' ? 0.8 : name === 'flower' || name === 'heart' ? 0.4 : 0.12)))
+    if (!m) pictures.set(name, (m = name === 'pool' ? new THREE.MeshBasicMaterial({ map: texture(PICTURES.pool().canvas()), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }) : shining(new THREE.MeshBasicMaterial({ map: texture(PICTURES[name]().canvas()), alphaTest: 0.5, side: THREE.DoubleSide }), name === 'star' ? 0.8 : name === 'flower' || name === 'heart' ? 0.4 : 0.12)))
     return m
   }
 
   /** Paints what a robber is about to strike, or is striking, on the ground where it does. */
   const paint = (b: (typeof blows)[number], r: Robbing, area: Area) => {
-    const { move, kind } = r, body = r.doing === 'wind' || move.goes || move.leaps, at = body ? r.a : r.from, p = b.pixels, tint = hex(move.tint), at01 = r.doing === 'wind' ? Math.min(1, r.t / kind.move.windup) : r.t / move.lasts
+    const { move, kind } = r, coming = r.doing === 'strike' && (r.t < move.lasts * 0.5 || !!move.leaps) && !move.strikes(Math.min(1, r.t / move.lasts), r.go), body = !coming && (r.doing === 'wind' || move.goes || move.leaps), at = body ? r.a : r.from, p = b.pixels, tint = hex(move.tint), at01 = r.doing === 'wind' ? Math.min(1, r.t / kind.move.windup) : r.t / move.lasts
     // Whole pixels of the ground, so that nothing swims as it moves.
     const ox = Math.round(at.x * 16) / 16, oy = Math.round(at.y * 16) / 16
     p.data.fill(0)
     const each = (s: Shape, ink: (d: number, way: number, x: number, y: number, edge: boolean) => RGB | null, alpha: (x: number, y: number) => number) => {
       const reach = s.far + (s.kind === 'ring' ? s.at ?? 0 : 0) + 0.1, lo = Math.max(1, Math.floor(SIDE / 2 - reach * 16)), hi = Math.min(SIDE - 1, Math.ceil(SIDE / 2 + reach * 16))
-      const inside = (x: number, y: number) => covers(s, r.way, (x + 0.5 - SIDE / 2) / 16 + ox - at.x, (y + 0.5 - SIDE / 2) / 16 + oy - at.y)
+      const inside = (x: number, y: number) => within[y * SIDE + x] === 1
+      within.fill(0)
+      for (let y = lo; y < hi; y++) for (let x = lo; x < hi; x++) if (covers(s, r.way, (x + 0.5 - SIDE / 2) / 16 + ox - at.x, (y + 0.5 - SIDE / 2) / 16 + oy - at.y)) within[y * SIDE + x] = 1
       for (let y = lo; y < hi; y++) for (let x = lo; x < hi; x++) {
         if (!inside(x, y)) continue
         const u = (x + 0.5 - SIDE / 2) / 16, v = (y + 0.5 - SIDE / 2) / 16, c = ink(Math.hypot(u, v), Math.atan2(v, u), x, y, !inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1))
         if (c) p.set(x, y, c, alpha(x, y))
       }
     }
-    if (r.doing === 'wind') {
+    if (r.doing === 'wind' || coming) {
       // It gathers from the robber outward; and just before the blow all of it lights up.
-      const s = move.ground(r.go), sure = r.t > kind.move.windup - ANSWER, far = s.kind === 'ring' && s.at ? 99 : s.far * Math.min(1, at01 * 1.35)
+      const s = move.ground(r.go), sure = coming || r.t > kind.move.windup - ANSWER, far = coming || (s.kind === 'ring' && s.at) ? 99 : s.far * Math.min(1, at01 * 1.35)
       each(s, (d, _, x, y, edge) => (edge ? (sure ? [255, 250, 230] : tint) : d < far && (sure ? (x + y) % 2 === 0 : x % 2 === 0 && y % 2 === (x >> 1) % 2) ? tint : null), () => (sure ? 210 : 70 + 90 * at01))
     } else {
       const s = move.strikes(Math.min(1, at01), r.go)
@@ -113,7 +117,7 @@ export function night(): Show {
   }
   const sack = (over: Overlay, x: number, y: number) => shape(over, SACK, x, y, 3, (i, j) => (j === 2 ? '#8a4a2a' : i < 3 ? '#ecc88a' : '#c89a5a'))
   /** The top of whoever it is, as it is drawn, and not of the hat it has thrown up. */
-  const top = (r: Robbing) => r.move.girth[2] * r.a.size + r.a.z + 0.35
+  const top = (r: Robbing) => Math.max(r.move.girth[2], heightOf(r.a.look) * 0.82) * r.a.size + r.a.z + 0.3
 
   return {
     name: 'night',

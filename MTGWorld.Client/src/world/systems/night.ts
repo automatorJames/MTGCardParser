@@ -143,6 +143,8 @@ export function night(): Night {
       if (me.hearts <= 0) {
         me.rooted = null
         me.faint = 0
+        // They are down, and don't flicker as one who has got off with it does.
+        sim.shield = 0
         sim.happen('faint', p)
         if (sim.oof === null) knock(sim, { ...r, move: { ...r.move, heavy: true } })
         return

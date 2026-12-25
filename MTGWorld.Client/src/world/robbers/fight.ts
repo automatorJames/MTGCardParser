@@ -194,6 +194,7 @@ function think(sim: Sim, night: Night, r: Robbing, dt: number) {
       if (r.t > 1.1) { begin(r, 'stalk'); r.cool = 0.5 }
       return
     case 'stalk': {
+      if (night.faint !== null) { stand(); face(4); return }
       if (night.over || night.safe(sim, a.x, a.y)) { begin(r, 'leave'); return }
       r.lost = d > 11 ? r.lost + dt : 0
       // Nor does it stand for ever where it can't get at anybody.
