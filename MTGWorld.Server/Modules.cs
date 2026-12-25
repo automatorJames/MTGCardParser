@@ -1,0 +1,105 @@
+using System.Reflection;
+
+namespace MTGWorld.Server;
+
+/// <summary>
+/// A part of the game that stands on its own: bounties, drafts, a shop of one's own. A class that implements this is found
+/// by itself, wherever in this assembly it is, and made once; its constructor may ask for whatever AddWorld registers, but
+/// must not go to the database yet. Nothing else needs to know of it.
+/// </summary>
+public interface IWorldModule
+{
+    /// <summary>What its part of <see cref="PlayerView.Parts"/> is called, in the client too.</summary>
+    string Key { get; }
+
+    /// <summary>
+    /// SQL that makes its tables where they are missing, run with the others'. Every table is called World-something and refers to
+    /// WorldPlayer with "on delete cascade", so that a forgotten game leaves nothing behind.
+    /// </summary>
+    string Tables => null;
+
+    /// <summary>Its addresses, under /api/world. A <see cref="RefusedException"/> reaches the player in its own words.</summary>
+    void Map(RouteGroupBuilder world) { }
+
+    /// <summary>What the client is told of it with everything else the player has, or null for nothing.</summary>
+    object View(int player) => null;
+
+    /// <summary>Something was done, and is written down for good: the work it belonged to is committed.</summary>
+    void On(Deed deed) { }
+}
+
+/// <summary>All the modules there are, made when first asked for: they may need the very things that need them.</summary>
+public sealed class Modules(IServiceProvider services)
+{
+    readonly Lazy<IReadOnlyList<IWorldModule>> _all = new(() =>
+    {
+        IReadOnlyList<IWorldModule> all = [.. services.GetServices<IWorldModule>()];
+        return all.CountBy(x => x.Key).FirstOrDefault(x => x.Value > 1) is { Key: { } twice } ? throw new InvalidOperationException($"Two modules are called {twice}.") : all;
+    });
+
+    public IReadOnlyList<IWorldModule> All => _all.Value;
+
+    public static void Register(IServiceCollection services, IEnumerable<Assembly> assemblies)
+    {
+        foreach (var type in assemblies.SelectMany(x => x.GetTypes()).Where(x => x is { IsClass: true, IsAbstract: false } && x.IsAssignableTo(typeof(IWorldModule))))
+        {
+            services.AddSingleton(type);
+            services.AddSingleton(x => (IWorldModule)x.GetRequiredService(type));
+        }
+    }
+
+    /// <summary>What each module has to say of a player. One that falls over is left out, and doesn't keep the player from their game.</summary>
+    public Dictionary<string, object> Parts(int player)
+    {
+        var parts = new Dictionary<string, object>();
+        foreach (var x in All)
+            Try(x, () => { if (x.View(player) is { } part) parts[x.Key] = part; });
+        return parts;
+    }
+
+    /// <summary>Tells every module what was done. The deed is done whatever they make of it.</summary>
+    public void Tell(Deed deed)
+    {
+        foreach (var x in All)
+            Try(x, () => x.On(deed));
+    }
+
+    static void Try(IWorldModule module, Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"The module {module.Key} fell over: {ex}");
+        }
+    }
+}
+
+public static class WorldServices
+{
+    /// <summary>
+    /// The overworld's own services: the store, the market, the rules, the ledger, the calendar, the duels and the modules. What
+    /// they stand on (the deck catalog, the card catalog and the match registry) is for the caller to register.
+    /// </summary>
+    public static IServiceCollection AddWorld(this IServiceCollection services, string connectionString, params Assembly[] more)
+    {
+        services.AddSingleton<MTGDuel.Server.Cards.CardPool>();
+        services.AddSingleton<ICalendar, PlainCalendar>();
+        services.AddSingleton<Printings>();
+        services.AddSingleton<Modules>();
+        services.AddSingleton(x => new WorldStore(connectionString, x.GetRequiredService<Printings>(), x.GetRequiredService<Modules>()));
+        // Only cards the engine can run are traded, or found.
+        services.AddSingleton(x =>
+        {
+            var (store, pool) = (x.GetRequiredService<WorldStore>(), x.GetRequiredService<MTGDuel.Server.Cards.CardPool>());
+            return new Market(() => store.Values().Where(v => pool.Card(v.Name) is not null), x.GetRequiredService<ICalendar>());
+        });
+        services.AddSingleton<Ledger>();
+        services.AddSingleton<WorldGame>();
+        services.AddSingleton<Duels>();
+        Modules.Register(services, [typeof(IWorldModule).Assembly, .. more]);
+        return services;
+    }
+}

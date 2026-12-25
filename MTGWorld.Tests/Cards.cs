@@ -1,19 +1,28 @@
+using Dapper;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
 using MTGDuel.Server;
 using MTGDuel.Server.Cards;
 using MTGDuel.Server.Decks;
+using MTGDuel.Server.Hubs;
 using MTGWorld.Server;
 using Xunit;
 
 namespace MTGWorld.Tests;
 
 /// <summary>The real cards with their real prices, and the real database, read once for all the tests.</summary>
-public sealed class Cards
+public sealed class Cards : IDisposable
 {
+    /// <summary>The game's services as the program puts them together, but for the matches: those go in a folder that is thrown away, and nobody is told of them.</summary>
+    public ServiceProvider Services { get; }
+    readonly string _folder = Path.Combine(Path.GetTempPath(), "mtgworld-tests", Guid.NewGuid().ToString("N"));
     public WorldStore Store { get; }
     public DeckCatalog Decks { get; }
     public CardPool Pool { get; }
     public Market Market { get; }
     public WorldGame Game { get; }
+    public Ledger Ledger { get; }
+    public ICalendar Calendar { get; }
 
     public Cards()
     {
@@ -22,12 +31,33 @@ public sealed class Cards
         while (!File.Exists(Path.Combine(root, "MTGCardParser.sln")))
             root = Path.GetDirectoryName(root);
         settings.ResolveAgainst(Path.Combine(root, "MTGWorld.Server"));
-        Store = new WorldStore(settings.LibraryConnectionString);
+        settings.MatchesFolder = Path.Combine(_folder, "matches");
+        settings.LogsFolder = Path.Combine(_folder, "games");
         Decks = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
         Decks.Add(Duels.Format, Duels.Decks);
-        Pool = new CardPool(Decks, new CardCatalog(settings.AssetsRoot));
-        Market = new Market(Store.Values().Where(x => Pool.Card(x.Name) is not null));
-        Game = new WorldGame(Store, Market, Pool);
+        Services = new ServiceCollection().AddSingleton(settings).AddSingleton(Decks).AddSingleton(new CardCatalog(settings.AssetsRoot))
+            .AddSingleton(new MatchRegistry(Decks, settings, new NoHub(), new EngineInfo("test"), null))
+            .AddWorld(settings.LibraryConnectionString, typeof(Cards).Assembly).BuildServiceProvider();
+        Store = Services.GetRequiredService<WorldStore>();
+        Pool = Services.GetRequiredService<CardPool>();
+        Market = Services.GetRequiredService<Market>();
+        Game = Services.GetRequiredService<WorldGame>();
+        Ledger = Services.GetRequiredService<Ledger>();
+        Calendar = Services.GetRequiredService<ICalendar>();
+    }
+
+    public void Dispose()
+    {
+        using (var db = Store.Open())
+            db.Execute($"drop table {Probe.Table}");
+        Services.Dispose();
+        try
+        {
+            Directory.Delete(_folder, true);
+        }
+        catch (IOException)
+        {
+        }
     }
 }
 

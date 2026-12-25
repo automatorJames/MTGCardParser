@@ -6,14 +6,15 @@ using MTGDuel.Server.Play;
 
 namespace MTGWorld.Server;
 
-/// <summary>Someone met on the road who will play: what they are called, whose deck they have, how strong they are (1 to 5) and with how much life.</summary>
-public sealed record Challenge(string Rival, string Foe, int Strength, int Life);
+/// <summary>Someone met on the road who will play: what they are called, whose deck they have, how strong they are (1 to 5), with how much life, and where it was.</summary>
+public sealed record Challenge(string Rival, string Foe, int Strength, int Life, string Place = null);
 
 /// <summary>
 /// A duel for a card out of each deck. The screen joins <see cref="Match"/> on the duel hub, as seat 0. <see cref="Lands"/>
-/// is how many of <see cref="Land"/> the player's deck had to be made up with.
+/// is how many of <see cref="Land"/> the player's deck had to be made up with, and <see cref="Worn"/> the cards that stayed out of it
+/// because they are too ragged to play without sleeves. <see cref="Copy"/> is the player's own copy that is staked.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, int Lands = 0, string Land = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -56,6 +57,9 @@ public sealed class Duels
     /// <summary>What one calls a mob to its face: "the Sengir Vampire", so as to tell it from the cards of that name in its deck.</summary>
     static string Called(string foe) => Named.Contains(foe) ? foe : $"The {foe}";
 
+    /// <summary>The same in the middle of a sentence: "won from the Sengir Vampire".</summary>
+    static string InWords(string foe) => foe.StartsWith("The ") ? $"the {foe[4..]}" : foe;
+
     /// <summary>Sits the player down with whoever caught them. One who is in a duel already goes on with that.</summary>
     public DuelView Begin(int player, Challenge with)
     {
@@ -68,6 +72,8 @@ public sealed class Duels
             if (_game.Carried(player) is not { } deck)
                 throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
             var (yours, theirs) = _game.Stakes(deck.Main, rival);
+            // Of several copies in the deck it is any of them.
+            var staked = deck.Copies.Where(x => x.Name == yours).ToList() is { Count: > 0 } those ? those[Random.Shared.Next(those.Count)].Id : (int?)null;
             Match match;
             try
             {
@@ -82,7 +88,9 @@ public sealed class Duels
             }
             try
             {
-                return new DuelView(_store.Stake(player, rival.Name, yours, theirs, match.Id), match.Id, foe, rival.DeckName, yours, theirs, deck.Short, deck.Short > 0 ? deck.Land : null);
+                var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
+                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place));
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked);
             }
             catch
             {
@@ -140,7 +148,7 @@ public sealed class Duels
             else if (status.Phase is "over" or "error")
                 Settle(ante, status);
             else
-                _store.Settle(player, id, false);
+                _store.Settle(player, id, false, Turns(status));
         }
         if (ante.MatchId is not null)
             _matches.Discard(ante.MatchId);
@@ -148,6 +156,8 @@ public sealed class Duels
         var card = ante.Won switch { true => ante.Theirs, false => ante.Yours, _ => null };
         return new OutcomeView(ante.Won, card is null || Starters.IsFree(card) ? null : card, _game.Open(player));
     }
+
+    static int? Turns(MatchStatus status) => status.Games is [.., { } last] ? last.Turns : null;
 
     void Settle(MatchStatus status)
     {
@@ -166,7 +176,9 @@ public sealed class Duels
     void Settle(WorldAnte ante, MatchStatus status)
     {
         if (status.Phase == "over" && status.Score[0] != status.Score[1])
-            _store.Settle(ante.PlayerId, ante.AnteId, status.Score[0] > status.Score[1]);
+            _store.Settle(ante.PlayerId, ante.AnteId, status.Score[0] > status.Score[1], Turns(status));
+        else if (status.Phase == "over")
+            _store.Draw(ante.PlayerId, ante.AnteId, Turns(status));
         else
             _store.Void(ante.AnteId);
     }

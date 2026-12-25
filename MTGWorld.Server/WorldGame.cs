@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MTGDuel.Server.Cards;
 using MTGDuel.Server.Decks;
 
@@ -7,25 +8,38 @@ namespace MTGWorld.Server;
 public sealed record PlayerSummary(int Id, int Color, int Seed, int Coins, int Cards, int Worth, DateTime Played);
 
 /// <summary>
-/// A game as it is opened: everything the player has. <see cref="Extras"/> are the cards that came with the deck, for a new
-/// game only, and <see cref="Duel"/> the one they were in the middle of when they left.
+/// A game as it is opened: everything the player has. <see cref="Released"/> is the latest set that is out, by its place in the
+/// order. <see cref="Parts"/> is what the modules have to say, by their keys. <see cref="State"/> is what the client keeps here, by
+/// its keys, and <see cref="Duel"/> the duel they were in the middle of when they left: both only as a game is opened.
+/// <see cref="Extras"/> are the cards that came with the deck, for a new game only.
 /// </summary>
-public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, IReadOnlyList<StockCard> Cards, IReadOnlyList<DeckView> Decks, IReadOnlyList<string> Extras = null, DuelView Duel = null);
+public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, int Released, IReadOnlyList<Pile> Cards, IReadOnlyList<DeckView> Decks, Dictionary<string, object> Parts,
+    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null);
+
+/// <summary>All copies the player has of a card, the best first.</summary>
+public sealed record Pile(string Name, int Count, IReadOnlyList<CopyView> Copies);
+
+/// <summary>One copy, as the client is told of it. <see cref="Worth"/> is what a shop would ask for it; it gives half.</summary>
+public sealed record CopyView(int Id, string Set, bool Foil, bool Fake, int Wear, string Grade, int Worth, bool Stored, int Sleeve, int SleeveLeft, string How, string From, DateTime Got, int Played, int Won);
 
 public sealed record DeckView(int Id, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, IReadOnlyList<string> Problems);
 
 /// <summary>A shop as the player finds it. <see cref="Needs"/> is what their cards must come to before it shows them its case, when they don't.</summary>
-public sealed record ShopView(int Id, int Grade, string Kind, IReadOnlyList<ShopCard> Cards, int MinutesLeft, int? Needs);
+public sealed record ShopView(int Id, int Grade, string Kind, IReadOnlyList<ShopCard> Cards, int MinutesLeft, int? Needs, IReadOnlyList<SleeveView> Sleeves);
 
-public sealed record ShopCard(string Name, int Count, int Price);
+/// <summary>Copies on a shelf that are alike. <see cref="Id"/> is one of them, to be asked for by.</summary>
+public sealed record ShopCard(int Id, string Name, int Count, int Price, string Set, bool Foil, int Wear, string Grade);
+
+/// <summary>Sleeves for a whole deck, and how many duels they last.</summary>
+public sealed record SleeveView(int Kind, string Name, int Price, int Duels);
 
 /// <summary>What was found, or nothing where it was found before; and what the player has now.</summary>
-public sealed record FoundView(string Card, int Coins, PlayerView Player);
+public sealed record FoundView(string Card, int Coins, PlayerView Player, int? Copy = null);
 
 public sealed record TradeView(PlayerView Player, ShopView Shop);
 
-/// <summary>The rules of having cards: beginning, finding, buying, selling and building decks of them.</summary>
-public sealed class WorldGame(WorldStore store, Market market, CardPool pool)
+/// <summary>The rules of having cards: beginning, finding, and, in files of their own, trading them and building decks.</summary>
+public sealed partial class WorldGame(WorldStore store, Market market, CardPool pool, Modules modules)
 {
     readonly Random _chance = Random.Shared;
 
@@ -33,97 +47,54 @@ public sealed class WorldGame(WorldStore store, Market market, CardPool pool)
 
     public IReadOnlyList<PlayerSummary> Players() => store.Players().Select(x =>
     {
-        var cards = store.Cards(x.PlayerId);
-        return new PlayerSummary(x.PlayerId, x.Color, x.Seed, x.Coins, cards.Sum(c => c.Count), market.Worth(cards), DateTime.SpecifyKind(x.Played, DateTimeKind.Utc));
+        PlayerSummary Of(int cards, int worth) => new(x.PlayerId, x.Color, x.Seed, x.Coins, cards, worth, DateTime.SpecifyKind(x.Played, DateTimeKind.Utc));
+        if (x.Moved)
+            return store.Copies(x.PlayerId) is var copies ? Of(copies.Count, market.Worth(copies)) : null;
+        var cards = store.Counted(x.PlayerId);
+        return Of(cards.Sum(c => c.Count), market.Worth(cards));
     }).ToList();
 
     public PlayerView Begin(int color, int seed)
     {
         if (color is < 0 or > 4)
             throw new RefusedException("There is no such color.");
-        var extras = market.Draw(_chance, Starters.Extras);
-        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], Starters.Deck(color), extras)) with { Extras = extras };
+        var deck = Starters.Deck(color);
+        var extras = market.Draw(_chance, Starters.Extras, 0, Starters.Dearest);
+        NewCopy Some(string name) => new(name, "starter", Set: store.Printings.Any(_chance, name, 0), Wear: Condition.Worn(_chance, "starter"));
+        var cards = deck.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)).Concat(extras).Where(x => !Starters.IsFree(x)).Select(Some).ToList();
+        return View(store.Begin(color, seed, Starters.Coins, Starters.Names[color], deck, cards)) with { Extras = extras, State = [] };
     }
 
+    /// <summary>Everything a player has, as they sit down to play.</summary>
     public PlayerView Open(int id)
     {
         store.Touch(id);
-        return View(Need(id));
+        return View(Need(id)) with { State = store.State(id) };
     }
 
     PlayerView View(WorldPlayer x)
     {
-        var cards = store.Cards(x.PlayerId);
-        return new(x.PlayerId, x.Color, x.Seed, x.Coins, market.Worth(cards), x.DeckId, cards, Decks(x.PlayerId, cards));
+        var copies = store.Copies(x.PlayerId);
+        var piles = copies.GroupBy(c => c.Name).Select(c => new Pile(c.Key, c.Count(), [.. Best(c).Select(View)])).ToList();
+        return new(x.PlayerId, x.Color, x.Seed, x.Coins, market.Worth(copies), x.DeckId, store.Released(x.PlayerId), piles, Decks(x.PlayerId, copies), modules.Parts(x.PlayerId));
     }
 
-    public IReadOnlyList<DeckView> Decks(int id) => Decks(id, store.Cards(id));
+    CopyView View(Copy x) => new(x.Id, x.Set, x.Foil, x.Fake, x.Wear, Condition.Of(x.Wear).Name, market.Worth(x), x.Stored, x.Sleeve, x.SleeveLeft, x.How, x.From, DateTime.SpecifyKind(x.Got, DateTimeKind.Utc), x.Played, x.Won);
 
-    IReadOnlyList<DeckView> Decks(int id, IReadOnlyList<StockCard> cards)
-    {
-        var owned = cards.ToDictionary(x => x.Name, x => x.Count);
-        return store.Decks(id).Select(x => new DeckView(x.DeckId, x.Name, x.Notes, x.Modified, x.Main, x.Sideboard, Problems(x.Main, x.Sideboard, owned))).ToList();
-    }
-
-    /// <summary>What keeps a deck from being played: what would anywhere, and cards the player hasn't got.</summary>
-    IReadOnlyList<string> Problems(IReadOnlyList<DeckEntry> main, IReadOnlyList<DeckEntry> side, Dictionary<string, int> owned) =>
-    [
-        .. pool.Problems(main, side),
-        .. main.Concat(side).GroupBy(x => x.Name).Where(x => !Starters.IsFree(x.Key) && x.Sum(e => e.Count) > owned.GetValueOrDefault(x.Key))
-            .Select(x => $"{x.Key}: {x.Sum(e => e.Count)} in the deck, and you have {owned.GetValueOrDefault(x.Key)}"),
-    ];
-
-    public object Save(int id, int? deck, DeckBody body)
-    {
-        Need(id);
-        var name = body.Name?.Trim() is { Length: > 0 } given ? given[..Math.Min(given.Length, 200)] : "Untitled deck";
-        var saved = store.Save(id, deck, name, body.Notes ?? "", body.Main ?? [], body.Sideboard ?? []);
-        return Decks(id).First(x => x.Id == saved);
-    }
+    /// <summary>What the player has now, for a module to answer with after it has changed that.</summary>
+    public PlayerView Now(int id) => View(Need(id));
 
     public FoundView Find(int id, Found found)
     {
         Need(id);
-        var (card, coins) = market.Loot(_chance, Math.Clamp(found.Rarity, 0, 3));
-        var had = !store.Find(id, found.Place is { Length: > 0 } place ? place[..Math.Min(place.Length, 64)] : null, card, coins);
-        return new FoundView(had ? null : card, had ? 0 : coins, View(Need(id)));
+        var released = store.Released(id);
+        var (card, coins) = market.Loot(_chance, Math.Clamp(found.Rarity, 0, 3), released);
+        var place = found.Place is { Length: > 0 } there ? there[..Math.Min(there.Length, 64)] : null;
+        // What the player is told of where they had it from. A place found once is a chest, or what a sleeper lay on; the rest are carried about.
+        var from = found.Where?.Trim() is { Length: > 0 } where ? where : place is null ? "a courier" : place.StartsWith("den/") ? "a dragon\u2019s hoard" : "a chest";
+        var copy = store.Find(id, place, new NewCopy(card, "found", from, store.Printings.Any(_chance, card, released), Condition.IsFoil(_chance), Condition.Worn(_chance, "found")), coins);
+        return new FoundView(copy is null ? null : card, copy is null ? 0 : coins, View(Need(id)), copy);
     }
-
-    /// <summary>
-    /// The deck the player carries, as it can be played now: without the copies they no longer have, and made up to forty
-    /// with the basic land it has most of. <c>Short</c> is how many lands that took. Null when they carry none.
-    /// </summary>
-    public (IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, int Short, string Land)? Carried(int id)
-    {
-        var player = Need(id);
-        if (store.Decks(id).FirstOrDefault(x => x.DeckId == player.DeckId) is not { } deck)
-            return null;
-        var left = store.Cards(id).ToDictionary(x => x.Name, x => Math.Min(x.Count, pool.Card(x.Name)?.Limit ?? int.MaxValue));
-        List<DeckEntry> Have(IEnumerable<DeckEntry> entries)
-        {
-            var have = new List<DeckEntry>();
-            foreach (var x in entries)
-            {
-                if (Starters.IsFree(x.Name)) { have.Add(x); continue; }
-                var count = pool.Card(x.Name) is null ? 0 : Math.Min(x.Count, left.GetValueOrDefault(x.Name));
-                if (count == 0)
-                    continue;
-                left[x.Name] -= count;
-                have.Add(x with { Count = count });
-            }
-            return have;
-        }
-        var main = Have(deck.Main);
-        var side = Have(deck.Sideboard);
-        var lands = main.Where(x => Starters.IsFree(x.Name)).MaxBy(x => x.Count)?.Name ?? Starters.Basics[player.Color];
-        var needs = Math.Max(0, Least - main.Sum(x => x.Count));
-        if (needs > 0)
-            main = [.. main.Where(x => x.Name != lands), new DeckEntry(lands, main.Where(x => x.Name == lands).Sum(x => x.Count) + needs)];
-        return (main, side, needs, lands);
-    }
-
-    /// <summary>The fewest cards a duel is played with.</summary>
-    public const int Least = 40;
 
     /// <summary>
     /// What a duel with one of the mobs is for: a card at random from the deck the player carries, and one from the mob's.
@@ -138,46 +109,12 @@ public sealed class WorldGame(WorldStore store, Market market, CardPool pool)
         return View(Need(id));
     }
 
-    public ShopView Shop(int id, int shop, int grade)
+    /// <summary>Brings the next set out in a player's game.</summary>
+    public PlayerView Release(int id)
     {
         Need(id);
-        grade = Math.Clamp(grade, 0, Market.Grades.Length - 1);
-        var kind = Market.Grades[grade];
-        // The better case stays locked, but anyone may sell there.
-        var needs = kind.Worth > 0 && market.Worth(store.Cards(id)) < kind.Worth ? kind.Worth : (int?)null;
-        var (cards, stocked) = store.Shop(id, shop, grade, TimeSpan.FromMinutes(Market.RestockMinutes), () => market.Stock(_chance, grade));
-        var left = (int)Math.Ceiling((stocked.AddMinutes(Market.RestockMinutes) - DateTime.UtcNow).TotalMinutes);
-        return new ShopView(shop, grade, kind.Name, needs is null ? [.. cards.Where(x => market.Of(x.Name) is not null).Select(x => new ShopCard(x.Name, x.Count, Market.Asks(market.Of(x.Name))))] : [], Math.Max(1, left), needs);
-    }
-
-    public TradeView Buy(int id, int shop, Deal deal) => Trade(id, shop, deal, card =>
-    {
-        if (Shop(id, shop, store.Grade(id, shop) ?? 0).Needs is not null)
-            throw new RefusedException("That case is locked.");
-        Agree(deal, Market.Asks(card));
-        store.Buy(id, shop, card.Name, Market.Asks(card));
-    });
-
-    public TradeView Sell(int id, int shop, Deal deal) => Trade(id, shop, deal, card =>
-    {
-        if (deal.Count < 1)
-            throw new RefusedException("Sell how many?");
-        Agree(deal, Market.Gives(card));
-        store.Sell(id, shop, card.Name, deal.Count, Market.Gives(card));
-    });
-
-    TradeView Trade(int id, int shop, Deal deal, Action<CardValue> make)
-    {
-        Need(id);
-        var grade = store.Grade(id, shop) ?? throw new RefusedException("There is no one here to trade with.");
-        make(market.Of(deal.Name) ?? throw new RefusedException("No one here deals in that."));
-        return new TradeView(View(Need(id)), Shop(id, shop, grade));
-    }
-
-    /// <summary>The price is the one the player saw, or there is no deal.</summary>
-    static void Agree(Deal deal, int price)
-    {
-        if (deal.Price != price)
-            throw new RefusedException("The price has changed. Have another look.");
+        if (store.Together(w => w.Release(id)) is null)
+            throw new RefusedException("Every set there is is out.");
+        return View(Need(id));
     }
 }
