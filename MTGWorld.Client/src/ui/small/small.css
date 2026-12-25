@@ -27,6 +27,10 @@
 .mirror-body > div { min-height: 0; }
 .mirror-body h3 { margin: 0 0 8px; font-weight: 400; font-size: 20px; }
 .mirror-body h3 small { color: #cfc3b4; font-size: 15px; margin-left: 10px; }
+/* Whoever comes along stands a little to the side, half behind. */
+.beside { position: absolute; right: 26px; bottom: 26px; z-index: 0; }
+.pegs button canvas { max-width: 100%; object-fit: contain; }
+.pegs.beasts button canvas { margin: 0; max-height: 72px; }
 .rack { overflow-y: auto; padding-right: 8px; }
 .pegs { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-bottom: 24px; }
 .sheet .pegs button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5px; height: 104px; overflow: hidden; background: #1e1826; }

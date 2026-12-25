@@ -1,5 +1,6 @@
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
+import { company } from './company.ts'
 import { den } from './den.ts'
 import { hats } from './hats.ts'
 import type { System } from './system.ts'
@@ -13,4 +14,5 @@ export const makeSystems = (): System[] => [
   comeback(),
   toys(),
   hats(),
+  company(),
 ]

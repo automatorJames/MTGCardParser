@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { REMARKS, HAT_WORDS } from '../src/world/hats/words.ts'
 import { Sim } from '../src/world/sim.ts'
 import { hatsOn } from '../src/world/systems/hats.ts'
-import { DT, worldSeven } from './field.ts'
+import { companyOn } from '../src/world/systems/company.ts'
+import { DT, field, worldSeven } from './field.ts'
 
 const still = { x: 0, y: 0 }
 const begun = () => new Sim(7, 4, worldSeven())
@@ -61,4 +62,70 @@ test('a hat is still on when the game is gone on with', () => {
   hatsOn(sim).wear(sim, 'crown')
   const again = new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) })
   assert.equal(hatsOn(again).worn, 'crown')
+})
+
+const walk = (sim: Sim, x: number, y: number, seconds: number, each: () => void = () => {}) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, { x, y }); each() } }
+
+test('a small one comes along behind, keeps up, and jumps where the player did', () => {
+  const sim = field(), along = companyOn(sim)
+  along.choose(sim, 'serraAngel')
+  const pet = along.pet!
+  walk(sim, 1, 0, 1)
+  const from = sim.player.x
+  sim.jump()
+  let highest = 0, where = 0
+  walk(sim, 1, 0, 1.5, () => { if (pet.z > highest) { highest = pet.z; where = pet.x } })
+  const gap = Math.hypot(pet.x - sim.player.x, pet.y - sim.player.y)
+  assert.ok(gap > 0.6 && gap < 2.2, `it is ${gap} behind`)
+  assert.ok(highest > 0.5, 'it jumps')
+  assert.ok(where > from && where < from + 4, 'where the player did')
+})
+
+test('it goes into town and out again, and is only in one place', () => {
+  const sim = begun(), along = companyOn(sim)
+  along.choose(sim, 'crawWurm')
+  const count = (list: { look: string }[]) => list.filter(a => a === along.pet).length
+  assert.equal(count(sim.mobs), 1)
+  sim.enterTown(towns(sim)[0])
+  assert.deepEqual([count(sim.actors), count(sim.mobs)], [1, 0])
+  const town = sim.actors
+  sim.enterHouse(sim.area.sites.find(s => s.kind === 'door' && s.id === 6)!)
+  assert.deepEqual([count(sim.actors), count(town)], [1, 0])
+  sim.leave(); sim.leave()
+  assert.deepEqual([count(sim.actors), count(town), sim.actors === sim.mobs], [1, 0, true])
+  along.choose(sim, null)
+  assert.equal(sim.mobs.some(a => a.look === 'crawWurm' && !a.traits), false)
+})
+
+test('it can be petted while the player stands about, and not on the run', () => {
+  const sim = field(), along = companyOn(sim)
+  along.choose(sim, 'thallid')
+  walk(sim, 1, 0, 1)
+  assert.equal(along.prompt!(sim), null)
+  walk(sim, 0, 0, 1.2)
+  assert.equal(along.prompt!(sim), `Pet ${along.called}`)
+  sim.happenings.length = 0
+  sim.act()
+  assert.ok(sim.happenings.some(h => h.kind === 'pet'))
+  assert.ok(sim.speech)
+})
+
+test('it does something of its own when it is bored, and hides when somebody comes', () => {
+  const sim = field(), along = companyOn(sim), seen = new Set<string | null>()
+  along.choose(sim, 'serraAngel')
+  walk(sim, 0, 0, 60, () => seen.add(along.doing))
+  assert.ok(seen.has('sit') || seen.size > 1, [...seen].join())
+  sim.shield = 0
+  const foe = sim.spawn('roam', sim.player.x + 5, sim.player.y, 1)
+  foe.mood = 'chase'
+  walk(sim, 0, 0, 0.6)
+  assert.equal(along.doing, 'hide')
+  assert.ok(along.pet!.x < sim.player.x, 'on the far side')
+})
+
+test('it is remembered with its name', () => {
+  const sim = begun(), along = companyOn(sim)
+  along.choose(sim, 'thallid'); along.call('Terrence')
+  const again = companyOn(new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) }))
+  assert.deepEqual([again.look, again.called, again.pet!.name], ['thallid', 'Terrence', 'Terrence'])
 })

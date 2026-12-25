@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { nameOf } from '../../world/company/who.ts'
-import { hatsOf } from '../../cards/small.ts'
+import { beatenOf, hatsOf } from '../../cards/small.ts'
 import { usePlayer } from '../../cards/world.ts'
 import { type HatWords, HAT_WORDS } from '../../world/hats/words.ts'
+import { calledFirst, HABITS, habitOf } from '../../world/company/habits.ts'
+import { lookOf, nameOf } from '../../world/company/who.ts'
 import { hatsOn } from '../../world/systems/hats.ts'
-import { HatPicture, Hero, useClock } from '../small/Sprite.tsx'
+import { companyOn } from '../../world/systems/company.ts'
+import { Creature, HatPicture, Hero, useClock } from '../small/Sprite.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
 /** Where a hat that one hasn't got is to be looked for. */
@@ -18,15 +20,31 @@ function Mirror({ onClose, game }: ScreenProps) {
     setWorn(hats.worn)
     setSays(hats.worn ? `${w.name}. ${w.blurb}` : 'You feel a draft.')
   }
+  // One that comes along keeps its habits to itself until it does.
+  const along = companyOn(game.sim), [pet, setPet] = useState(along.look), [called, setCalled] = useState(along.called), { needs, kinds } = beatenOf(player)
+  const known = kinds.flatMap(k => { const look = lookOf(k.creature); return look ? [{ ...k, look }] : [] })
+  const take = (look: string, won: number, card: string) => {
+    if (won < needs) return setSays(`${card} would like to be beaten ${needs - won === 1 ? 'once more' : `${needs - won} times more`} before anything is decided.`)
+    along.choose(game.sim, pet === look ? null : look)
+    setPet(along.look); setCalled(along.called)
+    setSays(along.look ? `${along.called} ${HABITS[habitOf(look)].is}.` : `${calledFirst(look)} says it had somewhere to be anyway.`)
+  }
   return (
     <div className="sheet mirror" role="dialog" aria-label="The mirror">
       <header><h2>The mirror</h2><span className="quiet">{says ?? 'It has seen worse. It won\u2019t say when.'}</span><span className="grow" /><button className="close" onClick={onClose}>Stop looking</button></header>
       <div className="mirror-body">
-        <div><div className="glass"><Hero region={game.sim.color} hat={worn} k={9} /></div></div>
+        <div><div className="glass"><Hero region={game.sim.color} hat={worn} k={9} />{pet ? <div className="beside"><Creature look={pet} k={4} /></div> : null}</div>
+          {pet ? <label className="name-tag">It answers to <input maxLength={20} value={called} onChange={e => { setCalled(e.target.value); if (e.target.value.trim()) along.call(e.target.value.trim()) }} onKeyDown={e => e.stopPropagation()} /></label> : null}
+        </div>
         <div className="rack">
           <h3>Hats<small>{mine.size} of {HAT_WORDS.length}</small></h3>
           <div className="pegs">
             {HAT_WORDS.map(w => <button key={w.key} aria-pressed={worn === w.key} aria-label={mine.has(w.key) ? w.name : 'A hat you haven\u2019t got'} title={mine.has(w.key) ? w.name : hint(w)} onClick={() => put(w)}><HatPicture hat={w.key} k={3} dark={!mine.has(w.key)} clock={clock} /></button>)}
+          </div>
+          <h3>Company<small>Beat a creature {needs} times, and a small one may take to you.</small></h3>
+          <div className="pegs beasts">
+            {known.map(k => <button key={k.look} aria-pressed={pet === k.look} aria-label={k.creature} title={k.creature} onClick={() => take(k.look, k.won, k.creature)}><Creature look={k.look} k={2} still={pet !== k.look} dark={k.won < needs} />{k.won < needs ? <small>{k.won} of {needs}</small> : null}</button>)}
+            {!known.length ? <p className="quiet">Nobody yet. They are waiting to see how you do.</p> : null}
           </div>
         </div>
       </div>
