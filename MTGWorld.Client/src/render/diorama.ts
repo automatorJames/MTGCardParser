@@ -104,7 +104,7 @@ const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.
 const SPARK = { reach: 3.6, up: 0.9, day: 4, night: 2.6 }
 
 /** The light about the player by night: how far it reaches, how strong it is, and where it hangs, so high and so far before them. */
-const GLIM = { color: 0xffd9a0, reach: 5, strong: 2.4, up: 1.5, before: 0.9 }
+const GLIM = { color: 0xffdcaa, reach: 5, strong: 2.8, up: 1.7, before: 0.6 }
 
 /** What an ambusher lies in, in each land. */
 const COVER: PropType[] = ['wheat', 'reeds', 'grave', 'rock', 'bush', 'heather', 'rock', 'bush', 'husk']
@@ -843,7 +843,9 @@ export class Diorama {
       l.intensity = p ? 7 * dark * Math.max(0, Math.min(1, (13 - Math.hypot(p.x - me.x, p.y - me.y)) / 4)) : 0
       if (p) l.position.set(p.x, groundAt(a, p.x, p.y) * STEP + 1.7, p.y + 0.35)
     })
-    this.glim.intensity = shut || a.kind !== 'world' ? 0 : GLIM.strong * dark
+    // Drifting, or it would jump where one land meets another.
+    const glim = shut || a.kind !== 'world' ? 0 : GLIM.strong * dark * this.bears(me.x, me.y) ** 1.5
+    this.glim.intensity += (glim - this.glim.intensity) * (1 - Math.exp(-dt * 3))
     this.glim.position.set(hero.body.position.x, hero.body.position.y + GLIM.up, me.y + GLIM.before)
     const haze = color(m.fog)
     this.fog.color.copy(haze)
@@ -909,14 +911,17 @@ export class Diorama {
   pick(px: number, py: number) { return pickGround(this.camera, (px / this.w) * 2 - 1, 1 - (py / this.h) * 2, (x, y) => groundAt(this.area, x, y) * STEP) }
   project(x: number, y: number, up: number) { return projectPoint(this.camera, this.w, this.h, x, groundAt(this.area, x, y) * STEP + up, y) }
   zoom(by: number) { if (!this.inside) this.near = Math.max(NEAREST, Math.min(FURTHEST, this.near * (by > 0 ? 0.88 : 1.13))) }
+  /** How much of a light the ground bears there: pale ground throws back so much that the same light would glare on it. */
+  private bears(x: number, y: number): number {
+    const [r, g, b] = MOODS[this.area.region[tileAt(this.area, x, y)]].ground[0], pale = (r * 0.3 + g * 0.59 + b * 0.11) / 255
+    return Math.max(0.3, Math.min(1, 1.45 - pale * 1.45))
+  }
   /** Holds the cursor's light over a spot on the ground, or puts it out. */
   light(at: { x: number; y: number } | null, dt: number, hour: number) {
     const shut = this.inside
     let full = 0
     if (at) {
-      const [r, g, b] = MOODS[this.area.region[tileAt(this.area, at.x, at.y)]].ground[0], pale = (r * 0.3 + g * 0.59 + b * 0.11) / 255
-      // Pale ground throws back so much that the same light would glare on it.
-      full = (SPARK.day + (SPARK.night - SPARK.day) * (shut ? 1 : gloom(hour))) * Math.max(0.3, Math.min(1, 1.45 - pale * 1.45))
+      full = (SPARK.day + (SPARK.night - SPARK.day) * (shut ? 1 : gloom(hour))) * this.bears(at.x, at.y)
     }
     this.spark.intensity += (full - this.spark.intensity) * (1 - Math.exp(-dt * 12))
     if (at) this.spark.position.set(at.x, groundAt(this.area, at.x, at.y) * STEP + SPARK.up, at.y)

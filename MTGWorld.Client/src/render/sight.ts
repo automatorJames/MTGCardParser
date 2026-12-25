@@ -45,7 +45,9 @@ export function yielding<T extends THREE.Material>(m: T): T {
 
 /** Someone to be seen: who, where the middle of them is, and how wide and high they are. */
 export interface Seen { id: number; x: number; y: number; z: number; wide: number; tall: number; ground: number }
-interface Clearing extends Seen { on: number }
+interface Clearing extends Seen { on: number; since: number }
+/** For how long whoever is no longer to be seen through things still is, as one may lose heart and find it again; and how long it takes to open and to close, in seconds. */
+const LINGER = 0.8, OPEN = 0.35, CLOSE = 0.6
 
 /** Who can be seen through what is before them, and how far that has come: it opens and closes softly, and goes along with them. */
 export class Clearings {
@@ -54,13 +56,14 @@ export class Clearings {
   step(seen: readonly Seen[], dt: number) {
     for (const s of seen.slice(0, CLEARINGS)) {
       const c = this.all.find(o => o.id === s.id)
-      if (c) Object.assign(c, s)
-      else if (this.all.length < CLEARINGS) this.all.push({ ...s, on: 0 })
+      if (c) Object.assign(c, s, { since: 0 })
+      else if (this.all.length < CLEARINGS) this.all.push({ ...s, on: 0, since: 0 })
     }
     for (let i = this.all.length - 1; i >= 0; i--) {
-      const c = this.all[i], wanted = seen.some(s => s.id === c.id)
-      c.on = Math.max(0, Math.min(1, c.on + (wanted ? dt / 0.35 : -dt / 0.6)))
-      if (!c.on && !wanted) this.all.splice(i, 1)
+      const c = this.all[i]
+      c.on = Math.max(0, Math.min(1, c.on + (c.since < LINGER ? dt / OPEN : -dt / CLOSE)))
+      c.since += dt
+      if (!c.on) this.all.splice(i, 1)
     }
     this.all.forEach((c, i) => {
       clearings.uClear.value[i].set(c.x, c.y, c.z, c.on * c.on * (3 - 2 * c.on))
