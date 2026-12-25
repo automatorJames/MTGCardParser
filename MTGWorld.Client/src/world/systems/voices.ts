@@ -164,12 +164,13 @@ export function voices(): Voices {
     dawn(sim) { forget(sim) },
     save: () => ({ deeds, run, said: [...said].map(([id, m]) => [id, [...m].slice(-40)]), word: [...word], fallen: [...fallen], released, upto, market, at: [...came] } satisfies Saved),
     load(_, saved) {
-      const s = saved as Saved
-      ;({ deeds, run, released, upto, market } = s)
-      for (const [id, m] of s.said) said.set(id, new Map(m))
-      for (const [id, w] of s.word) word.set(id, w)
-      for (const post of s.fallen) fallen.add(post)
-      for (const [id, day] of s.at) came.set(id, day)
+      // A game kept before some of this was remembered begins that part anew.
+      const s = saved as Partial<Saved>
+      ;({ deeds = [], run = { won: true, n: 0 }, released = -1, upto = null, market = null } = s)
+      for (const [id, m] of s.said ?? []) said.set(id, new Map(m))
+      for (const [id, w] of s.word ?? []) word.set(id, w)
+      for (const post of s.fallen ?? []) fallen.add(post)
+      for (const [id, day] of s.at ?? []) came.set(id, day)
     },
   }
   return me
