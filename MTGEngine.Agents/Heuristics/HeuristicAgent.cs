@@ -1087,6 +1087,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { } untapping && Characteristics.Of(state, untapping) is { IsCreature: false } still && !still.Types.Contains("Land")
             && !still.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf)))
             return -0.5;
+        // Nor well spent on what its controller wants tapped as their second main phase begins (survival: Savior of the Small, locked down for two
+        // turns, returned a creature card in each), where it will be: kept tapped, or tapped on their own turn.
+        if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { } survivor && (purpose.Locks || state.ActivePlayer == survivor.Controller)
+            && Characteristics.AbilitiesOf(state, survivor).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<TriggeredAbility>()
+                .Any(t => t.Trigger is PhaseEvent && t.If is ObjectIs { Object: Self, Negated: false, Aspects: [{ Vocabulary: "TapState", Value: "Tapped" }] }))
+            return 0.3 * (1 + worth);
         // A creature its own damage already on the stack will kill (Archangel of Wrath's second kicker trigger at the 1/1 the
         // first is aimed at): nothing left to do there.
         if (purpose.Damage is not null && target.IsObject && state.Object(target.Object.Value) is { } doomed && Characteristics.Of(state, doomed) is { IsCreature: true } doomedTraits

@@ -32,6 +32,7 @@ public static class CombatPlans
         List<((GameObject Object, Characteristics Traits) Attacker, List<(GameObject Object, Characteristics Traits)> Eaters)> needy = [];
         if (attackers.Count == 0)
             return [];
+        var able = attackers;
         var blockers = Blockers(state, x => x != me);
         bool Evasive((GameObject Object, Characteristics Traits) a) => TooFew(state, blockers, a);
         // A creature worth more for what it taps to do than for its damage (Mother of Runes, Whipcorder) stays home when a
@@ -80,16 +81,27 @@ public static class CombatPlans
             }
         else if (partial && attackers.Count > 3)
             plans.AddRange(Partial(state, me, attackers.Select(x => x.Object).ToList()));
+        // One that can't attack alone takes along the creature least missed, where the others are kept home: Toby's 4/4 Beast never attacked, for a
+        // blocker would have eaten Toby, and the only attack weighed was the Beast's alone, which is none.
+        if (attackers is [var lone] && NotAlone(lone.Traits, "Attack") && able.Where(x => x.Object.Id != lone.Object.Id).ToList() is { Count: > 0 } company)
+            plans.Add([lone.Object.Id, company.MinBy(x => BodyValue(x.Object, x.Traits)).Object.Id]);
         // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
-        // and kill it, it attacks in every plan, the animation's mana not wasted.
-        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
+        // and kill it, it attacks in every plan, the animation's mana not wasted. (Not a land lying face down: it stays a creature, and may be wanted home.)
+        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature && !x.Object.FaceDown
             && (Evasive(x) || blockers.All(b => !CanBlock(state, b, x) || !Kills(state, b, x)))).Select(x => x.Object.Id).ToList();
         // ("This token can't attack or block alone": sent by itself Toby's Beast stays home.)
         // (And a card in hand goes with one of them: two that need it don't go together. Those with menace aren't counted, as in Fed: how many of them there are blockers for is another matter.)
         ImmutableHashSet<ObjectId> Helped(ImmutableHashSet<ObjectId> attack) => needy.Where(n => attack.Contains(n.Attacker.Object.Id) && Fewest(state, n.Attacker) == 1).ToList() is { Count: > 1 } many
             ? attack.Except(many.Select(n => n.Attacker.Object.Id).Except(Saved(state, me, many))) : attack;
-        return Distinct(plans.Select(x => Helped(x.Concat(free).ToImmutableHashSet())).Where(x => x.Count != 1 || !NotAlone(attackers.First(a => x.Contains(a.Object.Id)).Traits, "Attack")));
+        return Distinct(plans.Select(x => Helped(x.Concat(free).ToImmutableHashSet())).Where(x => x.Count != 1 || !NotAlone(able.First(a => x.Contains(a.Object.Id)).Traits, "Attack")));
     }
+
+    /// <summary>Whether two attack because one of them can't alone.</summary>
+    public static bool TakenAlong(GameState state, IReadOnlyCollection<ObjectId> attack) =>
+        attack.Count == 2 && attack.Any(x => state.Object(x) is { } obj && NotAlone(Characteristics.Of(state, obj), "Attack"));
+
+    /// <summary>Whether the creature can't attack, or block, alone.</summary>
+    static bool NotAlone(Characteristics traits, string action) => traits.Rules.Any(r => r.Cant == action && r.Modifiers?.Contains("Alone") == true);
 
     /// <summary>
     /// The most +1/+1 counters the attackers could still get from "sacrifice an artifact: put a +1/+1 counter on this
@@ -138,8 +150,6 @@ public static class CombatPlans
     public static bool CanAttack(GameState state, GameObject creature, Characteristics traits, bool later = false) =>
         traits.IsCreature && (later || !creature.Tapped && (!creature.EnteredThisTurn || traits.HasKeyword("Haste") || traits.Cant("AttackAsThoughHaste")))
         && (!traits.HasKeyword("Defender") || traits.Cant("AttackDespiteDefender")) && May(state, creature, traits, "Attack");
-
-    static bool NotAlone(Characteristics traits, string action) => traits.Rules.Any(r => r.Cant == action && r.Modifiers?.Contains("Alone") == true);
 
     /// <summary>The creatures that could block now: untapped and allowed to. One that can't block alone, with no other, is none (Toby's Beast).</summary>
     static List<(GameObject Object, Characteristics Traits)> Blockers(GameState state, Func<PlayerId, bool> whose)
