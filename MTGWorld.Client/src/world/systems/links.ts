@@ -56,6 +56,8 @@ export function landsOpen(sim: Sim): Set<number> {
 export function links(): Links {
   /** The day the last threat was over, or -1 before there was any. */
   let rested = -1
+  /** Those just won, of which the server's word may be still on its way. */
+  const won = new Set<number>()
   /** Folk who have had something of the day put into their mouths. */
   const primed = new WeakSet<object>()
 
@@ -88,11 +90,15 @@ export function links(): Links {
   }
 
   /** It is over, one way or the other. */
-  const end = (sim: Sim, won: boolean) => {
+  const end = (sim: Sim, beaten: boolean) => {
     const t = me.threat!, town = townOf(sim, t.town)!, mine = me.towns.has(t.town), b = { town: town.name, foe: t.name }
     me.threat = null
     rested = sim.day
-    if (won) { if (mine) tell(sim, fill(pick(sim.random, HELD), b), town.region); else linkTown(sim, t.town, 'defended'); return }
+    if (beaten) {
+      if (mine) tell(sim, fill(pick(sim.random, HELD), b), town.region)
+      else { won.add(t.town); linkTown(sim, t.town, 'defended') }
+      return
+    }
     const foe = sim.mobs.find(a => a.post === t.key)
     if (foe) remove(sim, foe)
     if (sim.banished) sim.banished = sim.banished.filter(a => a.post !== t.key)
@@ -122,8 +128,8 @@ export function links(): Links {
     agree(sim, { towns, threat }) {
       const theirs = new Set(towns.map(t => t.town))
       for (const id of [...me.lost]) if (!theirs.has(id)) me.lost.delete(id)
-      for (const { town, how } of towns) if (!me.lost.has(town)) linkTown(sim, town, how)
-      for (const id of [...me.towns.keys()]) if (!theirs.has(id)) me.towns.delete(id)
+      for (const { town, how } of towns) { won.delete(town); if (!me.lost.has(town)) linkTown(sim, town, how) }
+      for (const id of [...me.towns.keys()]) if (!theirs.has(id) && !won.has(id)) me.towns.delete(id)
       // Beaten in a duel that was over only after the page had been closed on it.
       if (me.threat && threat?.done && threat.key === me.threat.key && !sim.encounter && sim.against !== threat.key) {
         const foe = sim.mobs.find(a => a.post === threat.key)
@@ -131,6 +137,7 @@ export function links(): Links {
         sim.beaten.add(threat.key)
       }
     },
+    marks: sim => { const s = me.threat && townOf(sim, me.threat.town); return s ? [{ x: s.x, y: s.y, color: '#ff5a3c', ring: 5 }] : [] },
     save: () => ({ towns: [...me.towns], threat: me.threat, rested, lost: [...me.lost] }),
     load(sim, saved) {
       const s = saved as { towns: [number, { since: number; how: string }][]; threat: Threat | null; rested: number; lost: number[] }

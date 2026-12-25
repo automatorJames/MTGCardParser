@@ -2,6 +2,9 @@ import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import type { Actor, Encounter, Happening } from '../sim/types.ts'
 
+/** A mark on the maps of the overworld: a spot, or with ring a circle so many tiles from its middle. label is written by it on the large map. */
+export interface MapMark { x: number; y: number; color: string; ring?: number; label?: string }
+
 /**
  * Something that goes on in the world of its own accord: fishing, followers, a night of robbers. Each game has its own, so
  * whatever it needs to know stands in the function that makes it. It does no drawing: that is for a show of the same name
@@ -29,6 +32,8 @@ export interface System {
   prompt?(sim: Sim): string | null
   /** The sun has come up on another day. */
   dawn?(sim: Sim, day: number): void
+  /** What of it is to be seen on the maps. */
+  marks?(sim: Sim): MapMark[]
   /** What there is to remember of it in a saved game, as json, and how that is put back. */
   save?(sim: Sim): unknown
   load?(sim: Sim, saved: unknown): void

@@ -1,5 +1,6 @@
 import { binder } from './binder.tsx'
 import { decks } from './decks.tsx'
+import { map } from './map.tsx'
 import type { Screen } from './screen.ts'
 import { shop } from './shop.tsx'
 
@@ -8,6 +9,7 @@ import { shop } from './shop.tsx'
 const SCREENS: Screen[] = [
   binder,
   decks,
+  map,
   shop,
 ]
 

@@ -8,10 +8,14 @@ import { chartOf, SQUARE } from './world/systems/chart.ts'
 /** What bars the way is dark on the map, each kind in a color of its own. */
 const BARS: Record<number, RGB> = { [Barrier.Cliff]: hex('#5d5348'), [Barrier.Gorge]: hex('#1a1630'), [Barrier.Thorn]: hex('#3b2136'), [Barrier.Wreck]: hex('#4d3526'), [Barrier.Reef]: hex('#39425a'), [Barrier.Gate]: hex('#2a1f30') }
 
-const bases = new WeakMap<Area, HTMLCanvasElement>()
+/** Pictures of the land are kept for as long as it looks the same. */
+type Kept = WeakMap<Area, { canvas: HTMLCanvasElement; changes: number }>
+const changesOf = (a: Area) => a.changes?.length ?? 0
+const kept = (all: Kept, a: Area) => { const k = all.get(a); return k?.changes === changesOf(a) ? k.canvas : undefined }
 
+const bases: Kept = new WeakMap()
 function base(a: Area): HTMLCanvasElement {
-  let c = bases.get(a)
+  let c = kept(bases, a)
   if (c) return c
   c = document.createElement('canvas')
   c.width = a.w
@@ -28,15 +32,15 @@ function base(a: Area): HTMLCanvasElement {
     img.data.set([p[0], p[1], p[2], 255], k * 4)
   }
   g.putImageData(img, 0, 0)
-  bases.set(a, c)
+  bases.set(a, { canvas: c, changes: changesOf(a) })
   return c
 }
 
 /** The land as whoever hasn't been there guesses it to be: in squares, dim and blurred. */
-const guesses = new WeakMap<Area, HTMLCanvasElement>()
+const guesses: Kept = new WeakMap()
 const COARSE = 14
 function guess(a: Area): HTMLCanvasElement {
-  let c = guesses.get(a)
+  let c = kept(guesses, a)
   if (c) return c
   c = document.createElement('canvas')
   c.width = Math.ceil(a.w / COARSE)
@@ -47,7 +51,7 @@ function guess(a: Area): HTMLCanvasElement {
     g.fillStyle = `rgb(${p.map(Math.round)})`
     g.fillRect(x, y, 1, 1)
   }
-  guesses.set(a, c)
+  guesses.set(a, { canvas: c, changes: changesOf(a) })
   return c
 }
 
@@ -63,7 +67,7 @@ function known(a: Area, seen: Uint8Array): HTMLCanvasElement {
     mask.height = Math.ceil(a.h / SQUARE)
     views.set(a, (v = { canvas, mask, shown: -1 }))
   }
-  const shown = seen.reduce((n, k) => n + k, 0)
+  const shown = seen.reduce((n, k) => n + k, 0) + changesOf(a) * seen.length
   if (shown === v.shown) return v.canvas
   v.shown = shown
   const m = v.mask.getContext('2d')!, img = m.createImageData(v.mask.width, v.mask.height)
@@ -88,9 +92,9 @@ export function framed(a: Area, x: number, y: number, size: number, span: number
 }
 
 /** span is how many tiles across it shows, where that isn't the whole of the land. Of the overworld, what the player hasn't seen is only guessed at. */
-export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean, span: number) {
+export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, span: number) {
   const g = canvas.getContext('2d')!, a = sim.area, size = canvas.width
-  const { ox, oy, s } = framed(a, sim.player.x, sim.player.y, size, large ? Infinity : span)
+  const { ox, oy, s } = framed(a, sim.player.x, sim.player.y, size, span)
   // Shrunk, it has to be smoothed, or roads come and go.
   g.imageSmoothingEnabled = s < 1
   g.fillStyle = '#1b2430'
@@ -103,7 +107,7 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean,
   }
   g.drawImage(fog ? known(a, fog) : base(a), -ox * s, -oy * s, a.w * s, a.h * s)
   // What is marked on it is drawn smaller the more there is of it to see.
-  const shrink = large ? 1 : Math.max(0.5, Math.min(1, Math.sqrt((s * SPAN.usual) / size)))
+  const shrink = Math.max(0.5, Math.min(1, Math.sqrt((s * SPAN.usual) / size)))
   const dot = (x: number, y: number, full: number, fill: string, square = false) => {
     const r = full * shrink, u = (x - ox) * s, v = (y - oy) * s
     g.beginPath()
@@ -129,24 +133,21 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean,
     if (!closed) g.fillRect((x - ox) * s - w * 0.45, (y - oy) * s - w * 0.4, w * 0.9, w * 1.25)
     else for (const u of [-0.55, 0, 0.55]) g.fillRect((x - ox) * s + u * w - w * 0.1, (y - oy) * s - w * 0.55, w * 0.2, w * 1.3)
   }
-  const named: [number, number, number][] = []
   const marks = a.sites.flatMap(site => { const { mark } = placeOf(site); return mark ? [{ t: site, mark }] : [] })
   for (const { t, mark } of marks.sort((p, q) => Number(!!q.mark.under) - Number(!!p.mark.under))) {
     if (fog && !chartOf(sim).has(t.x, t.y)) continue
-    const r = large ? mark.large : mark.small
+    const r = mark.small
     if (mark.shape === 'gate') gate(t.x, t.y, r, t.pass!.closed)
     else if (mark.shape === 'tower') tower(t.x, t.y, r, COLOR_ACCENT[a.territories?.[t.territory! - 1]?.owner ?? t.region])
     else dot(t.x, t.y, r, mark.fill ?? COLOR_ACCENT[t.region], mark.square)
-    if (large && mark.name && a.kind === 'world') {
-      const u = (t.x - ox) * s, v = (t.y - oy) * s
-      g.font = `600 ${mark.name}px Georgia, serif`
-      const half = g.measureText(t.name).width / 2 + 3
-      if (named.some(([x, y, o]) => Math.abs(x - u) < half + o && Math.abs(y - v) < 20)) continue
-      named.push([u, v, half])
-      g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#1d1426'; g.strokeText(t.name, u, v - 12); g.fillStyle = '#fff6dc'; g.fillText(t.name, u, v - 12)
-    }
+  }
+  // What goes on there, where it is to be told: a ring about it, or a spot.
+  if (a === sim.world) for (const o of sim.systems) for (const m of o.marks?.(sim) ?? []) {
+    if (!m.ring) { dot(m.x, m.y, 5, m.color); continue }
+    g.beginPath(); g.arc((m.x - ox) * s, (m.y - oy) * s, m.ring * s, 0, 7)
+    g.lineWidth = 2; g.strokeStyle = m.color; g.stroke()
   }
   // Those lying in wait aren't given away here.
-  for (const f of sim.actors) if (f.traits && f.mood !== 'hidden' && !large && Math.hypot(f.x - sim.player.x, f.y - sim.player.y) < 20) dot(f.x, f.y, 2.5, f.mood === 'chase' ? '#ff5a3c' : f.traits.behavior === 'flee' ? '#ffe066' : '#e8a08a')
-  dot(sim.player.x, sim.player.y, large ? 6 : 4.5, '#ffffff')
+  for (const f of sim.actors) if (f.traits && f.mood !== 'hidden' && Math.hypot(f.x - sim.player.x, f.y - sim.player.y) < 20) dot(f.x, f.y, 2.5, f.mood === 'chase' ? '#ff5a3c' : f.traits.behavior === 'flee' ? '#ffe066' : '#e8a08a')
+  dot(sim.player.x, sim.player.y, 4.5, '#ffffff')
 }
