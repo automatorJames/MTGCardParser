@@ -1,0 +1,142 @@
+import type { BeastLook } from '../../art/bestiary.ts'
+import type { Site } from '../area.ts'
+import type { Gait, Traits } from '../mobs.ts'
+import type { Point } from '../path.ts'
+import type { Grade } from '../shop.ts'
+
+// What the simulation deals in: who and what there is, what happens, and the numbers that others go by too.
+
+export type Look = BeastLook | 'knight' | 'merfolk' | 'wizard' | 'skeleton' | 'goblin' | 'brute' | 'elf' | 'wolf' | 'golem' | 'construct' | 'scarecrow' | 'drifter' | 'courier' | 'villager' | 'hero'
+
+/** idle: about its own business.  fallen: down a hole, about to be set back. peek and trip: a courier's nerves, while it flees. bolt: it has had enough, and is off for good. */
+export type Mood = 'idle' | 'notice' | 'chase' | 'flee' | 'home' | 'hidden' | 'fallen' | 'peek' | 'trip' | 'bolt' | 'fume' | 'squeeze'
+/** What a mob does with itself while it fumes. */
+export type Antic = 'glare' | 'hop' | 'stamp' | 'huff' | 'turn'
+/** How long nothing can touch the player after a meeting. */
+export const SHIELD = 2.5
+
+export interface Actor {
+  id: number
+  look: Look
+  region: number
+  name: string
+  /** What sort of mob it is; the player and villagers have none. */
+  traits: Traits | null
+  size: number
+  x: number
+  y: number
+  /** Height above the ground, in tiles. */
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** A shove, which dies away by itself. */
+  kx: number
+  ky: number
+  /** Where it faces, in the world, as an angle. */
+  facing: number
+  /** Distance walked, which drives the legs. */
+  stride: number
+  mood: Mood
+  timer: number
+  /** Seconds left of being stunned, and in which it has no mind to go after the player. */
+  stun: number
+  numb: number
+  /** How many more blows it will put up with, once it has been struck; and whether that was the last, which it is yet to show. */
+  grit: number
+  fedUp: boolean
+  running: number
+  /** How it is running at this moment of a chase, what that makes of its pace, and how long it will go on so. */
+  gait: Gait
+  gaitPace: number
+  gaitGoal: number
+  gaitLeft: number
+  /** The way round what lies between it and the player, if anything does, and seconds until it looks again. */
+  route: Point[]
+  replan: number
+  /** Seconds of being chased that a courier has left in it before it bolts. */
+  nerve: number
+  /** Which way it last went round something: it keeps to that side rather than dithering. */
+  side: number
+  hx: number
+  hy: number
+  tx: number
+  ty: number
+  /** Where it last stood in its own land. */
+  bx: number
+  by: number
+  /** The last sound ground it stood on. */
+  safeX: number
+  safeY: number
+  /** While giving chase to a player who stands still: how near it has come, and how long it has come no nearer. */
+  best: number
+  /** Whether it was going round something when last looked at. */
+  round: boolean
+  vain: number
+  antic: Antic
+  /** The one before that. */
+  anticWas: Antic
+  /** Settles the looks of one of the townsfolk; what they have to say, and how much of it they have said. */
+  variant: number
+  lines: string[]
+  said: number
+  /** Seconds it will stand and wait for the player, who is on the way to it. */
+  waits: number
+  /** Which way it faces while it stays where it is, if it does; and the counter it serves at, which is what one goes to in order to deal with it. */
+  stays?: number
+  serves?: Site
+}
+
+/** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
+export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
+
+/** Something the player can go up to and do something with. */
+export type Interest = Site | Actor
+export const isActor = (o: Interest): o is Actor => 'mood' in o
+
+/** What someone is saying, or what the player sees in a thing, for as long as it takes to read. */
+export interface Speech { of: Interest; text: string; left: number }
+
+/** A meeting. It is over in a moment, by itself, unless whoever shows the world has the two sit down to a duel: then it lasts until that is settled. */
+export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot'; left: number; dueling?: boolean }
+export const MEETING = 0.5
+
+/** Something that happened in a moment, for whoever draws the world to make a show of. */
+export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof'; x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }
+
+export const WALK = 4.4
+export const GRAVITY = 21.7
+export const LEAP = 6.1
+/** How long the player is about it when they have tried: thrown back, sat there, and up again. */
+export const OOF = 1.05
+/** How high the top of a low obstacle is, to stand on. */
+export const LEDGE = 0.4
+/** For how long before the player comes down a jump may already be asked for, to follow at once; for how long after, one still counts as following; and for how long after taking off a press is only the finger bouncing. */
+export const AGAIN = { early: 0.16, late: 0.2, bounce: 0.12 }
+/** How long the player holds out a hand. */
+export const REACH_TIME = 0.4
+/** How high one level of ground is, in tiles. */
+export const STEP = 0.5
+/** How high water stands over its bed, how far below that bed's top the feet sink, which makes it waist-deep, and how fast one wades. */
+export const SURFACE = 0.6 * STEP
+export const SINK = 0.3, WADE = 0.5
+/** A blow, which is drawn just as it strikes: how far it reaches, how wide to each side, how high; how long the slash takes to open, in how many jumps, and how long it lasts in all; and how fast it can be swung about meanwhile, in radians a second. */
+export const SLASH = { reach: 1.43, inner: 0.4, half: 1.3, up: 0.6, open: 0.16, frames: 4, time: 0.4, turn: 30 }
+/** How many of its jumps the slash has opened by, from 1 to all of them, or 0 when the blow is over. */
+export const slashFrame = (since: number): number => (since >= SLASH.time ? 0 : Math.min(SLASH.frames, Math.floor((since / SLASH.open) * SLASH.frames) + 1))
+/** How far round a slash reaches that has opened so much, from -half to half. */
+export const sweptTo = (frame: number): number => -SLASH.half + (frame / SLASH.frames) * SLASH.half * 2
+/** How long a courier takes over a fall, of which the last part is getting up. */
+export const TRIP = 1.15
+
+export interface Steer {
+  /** The direction the player is pushing, in the world, with length up to 1. */
+  x: number
+  y: number
+  /** Whether they have let go altogether, rather than having the cursor close by. */
+  released?: boolean
+  /** Which way they point, which is where a blow goes for as long as it lasts. */
+  aim?: number
+}
+
+export const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
