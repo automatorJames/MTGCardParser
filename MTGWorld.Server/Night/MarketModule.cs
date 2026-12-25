@@ -153,10 +153,14 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
     {
         var coins = store.Together(w =>
         {
-            var x = w.Copies(player).FirstOrDefault(x => x.Id == copy && !x.Stored) ?? throw new RefusedException("You haven\u2019t got it on you.");
+            var owned = w.Copies(player).Where(x => !x.Stored).ToList();
+            var x = owned.Find(x => x.Id == copy) ?? throw new RefusedException("You haven\u2019t got it on you.");
             var fetches = Fetches(x);
             if (fetches == 0)
                 throw new RefusedException("Too clean. What would people say?");
+            var needed = w.Scalar<int>("select isnull(sum(c.Count), 0) from WorldDeckCard c join WorldPlayer p on p.DeckId = c.DeckId where p.PlayerId = @player and c.Name = @Name", new { player, x.Name });
+            if (owned.Count(c => c.Name == x.Name) - 1 < needed)
+                throw new RefusedException($"Your deck needs {x.Name}. Take it out of the deck first.");
             w.Take(player, x.Id, "fenced", null, fetches);
             w.Coins(player, fetches);
             w.Deed(player, "fenced", x.Name, 1, new { coins = fetches, fake = x.Fake });

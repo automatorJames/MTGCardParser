@@ -81,12 +81,12 @@ public sealed class Tables
         }
     }
 
-    /// <summary>The player gets up. Returns how the match ended, or null if it hadn't.</summary>
-    public (bool Won, int For, int Against, string How)? Leave(string match)
+    /// <summary>The player gets up. Returns how the match ended, or null if it hadn't; and whether there was one to get up from: one that is gone or broke down is nobody's loss.</summary>
+    public (bool There, (bool Won, int For, int Against, string How)? Result) Leave(string match)
     {
-        var result = Find(match) is { } found ? Result(found.Status()) : null;
+        var status = Find(match)?.Status();
         _matches.Discard(match);
-        return result;
+        return (status is { Phase: not "error" }, status is null ? null : Result(status));
     }
 
     /// <summary>

@@ -19,7 +19,7 @@ import type { System } from './systems/system.ts'
 import { dismiss, settle } from './sim/meeting.ts'
 import { noStall } from './sim/round.ts'
 import { actor, populate, release, spawn } from './sim/people.ts'
-import { recall, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
+import { recall, recalled, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
 
 export type { Snapshot }
 export { settled }
@@ -162,7 +162,7 @@ export class Sim {
     this.day = dawnsBy(this.time)
     populate(this)
     this.actors = this.mobs
-    for (const s of this.systems) if (from?.systems?.[s.name] !== undefined) s.load?.(this, from.systems[s.name])
+    for (const s of this.systems) if (from?.systems?.[s.name] !== undefined) recalled(s.name, () => s.load?.(this, from.systems[s.name]))
     if (from) resume(this, from)
     for (const s of this.systems) s.begin?.(this)
   }

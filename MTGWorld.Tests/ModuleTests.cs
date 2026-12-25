@@ -14,6 +14,8 @@ public sealed class Probe(WorldStore store, WorldGame game, Ledger ledger, Duels
 {
     public static readonly string Table = $"WorldProbe{Environment.ProcessId}";
     public readonly ConcurrentQueue<Deed> Told = [];
+    /// <summary>Something that gets in the way of the next deed's own work, once.</summary>
+    public Action<Work, Deed> Trouble;
     public string Key => "probe";
     public string Tables => $"if object_id('{Table}') is null create table {Table} (PlayerId int not null constraint PK_{Table} primary key references WorldPlayer on delete cascade, Times int not null)";
     public void Map(RouteGroupBuilder world) => world.MapGet("/probe", () => (game, ledger, duels) is (not null, not null, not null));
@@ -25,6 +27,8 @@ public sealed class Probe(WorldStore store, WorldGame game, Ledger ledger, Duels
     });
 
     public object View(int player) => store.Together(w => w.Scalar<int?>($"select Times from {Table} where PlayerId = @player", new { player })) is { } times ? new { times } : null;
+
+    public void With(Work w, Deed deed) => Interlocked.Exchange(ref Trouble, null)?.Invoke(w, deed);
 
     public void On(Deed deed)
     {
@@ -67,6 +71,25 @@ public sealed class ModuleTests(Cards cards) : IDisposable
         _begun.Remove(x.Id);
         using var db = cards.Store.Open();
         Assert.Equal(0, db.ExecuteScalar<int>($"select count(*) from {Probe.Table} where PlayerId = {x.Id}"));
+    }
+
+    [Fact]
+    public void The_table_of_a_run_that_was_killed_is_swept_up_and_no_other()
+    {
+        // No program has such a number: they are multiples of four.
+        const string Left = "WorldProbe2147483645", Full = "WorldProbe2147483643";
+        using var db = cards.Store.Open();
+        bool Is(string table) => db.ExecuteScalar<int?>($"select object_id('{table}')") is not null;
+        try
+        {
+            db.Execute($"create table {Left} (N int); create table {Full} (N int); insert {Full} values (1)");
+            cards.SweepUp();
+            Assert.Equal((false, true, true), (Is(Left), Is(Full), Is(Probe.Table)));
+        }
+        finally
+        {
+            db.Execute($"drop table if exists {Left}; drop table if exists {Full}");
+        }
     }
 
     [Fact]

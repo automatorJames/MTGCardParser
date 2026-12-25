@@ -36,7 +36,7 @@ export const PASSES: Guardian[] = [
     cheat: [
       'Gregory\u2019s cousin is already at the table. He came in under the door.',
       'We\u2019ve brought a shade. It was Gregory\u2019s turn to choose the pet.',
-      'One marauder out already, and one card extra. Gregory counted them. He has no fingers.'] },
+      'One marauder out already, one card extra, and five more life. Gregory counted them. He has no fingers.'] },
 
   { key: 'brimble', look: 'brimble', name: 'Chef Brimble', title: 'Three Stars, All of Them Falling', colors: [2, 3], home: 'pass',
     lines: {
@@ -54,7 +54,7 @@ export const PASSES: Guardian[] = [
     cheat: [
       'Mind the table, it\u2019s hot. It burns each of us for one on our own turn. I stopped noticing.',
       'I begin with a land and a card extra. A good kitchen does its chopping the night before.',
-      'House rule: all damage is doubled, on both plates. And I\u2019ve eaten, so I have five extra life.'] },
+      'House rule: all damage is doubled, on both plates. And I\u2019ve eaten twice, so I have ten extra life.'] },
 
   { key: 'nana', look: 'nana', name: 'Nana Thunderhoof', title: 'Grandmother of Forty Large Children', colors: [3, 4], home: 'pass',
     lines: {
@@ -108,7 +108,7 @@ export const PASSES: Guardian[] = [
     cheat: [
       'I begin with five extra life. I\u2019m oak, and under that iron, and under that more oak.',
       'My cousin the Walking Wall has stepped out already, and I\u2019ve five more life. We\u2019re a thick family.',
-      'The portcullis is down. Room for two creatures; the rest wait outside. And I\u2019ve a land out.'] },
+      'The portcullis is down. Room for two creatures; the rest wait outside. And I\u2019ve a land out and a card more.'] },
 
   { key: 'ottoline', look: 'ottoline', name: 'Ottoline Oddment', title: 'Curator of Nearly Everything', colors: [1], home: 'pass',
     lines: {
@@ -144,5 +144,5 @@ export const PASSES: Guardian[] = [
     cheat: [
       'MY AIR FORCE is already in the sky! BOTH of it!',
       'MY AIR FORCE is out already, and it has a NEW ONE! The old one is very proud!',
-      'A JUGGERNAUT is out, and I have an extra card! It\u2019s BIGGER THAN ME! The CARD is!'] },
+      'A JUGGERNAUT is out already! It\u2019s BIGGER THAN ME! EVERYTHING is! That\u2019s why I have it!'] },
 ]
