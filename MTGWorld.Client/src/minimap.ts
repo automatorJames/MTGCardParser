@@ -150,7 +150,14 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean,
   for (const o of sim.systems) for (const m of o.marks?.(sim) ?? []) {
     const u = (m.x - ox) * s, v = (m.y - oy) * s, r = Math.max(large ? 9 : 7, m.wide * s)
     for (const [wide, color] of [[5, '#1d1426'], [2.5, m.color]] as const) { g.beginPath(); g.arc(u, v, r, 0, 7); g.lineWidth = wide; g.strokeStyle = color; g.stroke() }
-    if (large && m.name) { g.font = '600 15px Georgia, serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#1d1426'; g.strokeText(m.name, u, v + r + 16); g.fillStyle = m.color; g.fillText(m.name, u, v + r + 16) }
+    if (!large || !m.name) continue
+    g.font = '600 15px Georgia, serif'
+    // Under its ring, and under any other name that is there.
+    const half = g.measureText(m.name).width / 2 + 3
+    let y = v + r + 16
+    while (named.some(([x, at, o]) => Math.abs(x - u) < half + o && Math.abs(at - 12 - y) < 17)) y += 4
+    named.push([u, y + 12, half])
+    g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#1d1426'; g.strokeText(m.name, u, y); g.fillStyle = m.color; g.fillText(m.name, u, y)
   }
   // Those lying in wait aren't given away here.
   for (const f of sim.actors) if (f.traits && f.mood !== 'hidden' && !large && Math.hypot(f.x - sim.player.x, f.y - sim.player.y) < 20) dot(f.x, f.y, 2.5, f.mood === 'chase' ? '#ff5a3c' : f.traits.behavior === 'flee' ? '#ffe066' : '#e8a08a')

@@ -22,7 +22,7 @@ export function PickOne({ onClose, say }: ScreenProps) {
     <div className="sheet pick-one" role="dialog" aria-label="Pick a card">
       <h2>You beat {pick.foe}</h2>
       <p>It is the first {pick.creature} you have beaten, so you may keep one of its cards.</p>
-      <div className="three">
+      <div className="pick-three">
         {pick.cards.map((c, i) => { const card = pool?.byName.get(c.name); return (
           <button key={c.name} className={`pocket${chosen ? chosen === c.name ? ' mine' : ' not' : ''}`} style={{ animationDelay: `${i * 110}ms` }} aria-label={c.name} disabled={!!chosen} onClick={() => void take(c.name)}>
             {card ? <><PixelCard card={card} width={250} /><Mark of={c} /></> : null}

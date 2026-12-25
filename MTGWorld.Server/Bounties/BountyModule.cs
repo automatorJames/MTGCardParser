@@ -192,7 +192,7 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
         var row = store.Together(w => Need(w, player, id));
         if (row.Offer.Bounty is not { Kind: BountyBoards.Hunt } bounty || row.State != "held" || BountyBook.Book.Of(bounty.Creature) is not { } creature)
             throw new RefusedException("There is no quarrel there anymore.");
-        return new Challenge(bounty.Creature, $"{bounty.Name}, {bounty.Title}", bounty.Strength, creature.Life, More: 1 + bounty.Strength / 2 + (bounty.Mark == "giant" ? 2 : 0), Place: with.Place, Key: Prefix + id);
+        return new Challenge(bounty.Creature, $"{bounty.Name}, {bounty.Title}", bounty.Strength, creature.Life, More: (bounty.Strength + 1) / 2 + (bounty.Mark == "giant" ? 1 : 0), Place: with.Place, Key: Prefix + id);
     }
 
     /// <summary>A hunted creature beaten is a bounty done, whatever becomes of the page it was played on.</summary>

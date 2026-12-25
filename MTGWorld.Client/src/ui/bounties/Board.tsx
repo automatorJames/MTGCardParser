@@ -51,7 +51,7 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
               {hanging && !hanging.offers.length ? <p className="bare">Nothing but pins and pale squares. There will be new notices in the morning.</p> : null}
             </div>
           ) : null}
-          <section className="holding" aria-label="What you hold">
+          <section className="bounty-held" aria-label="What you hold">
             <h3>{held.length ? `You hold ${many(held.length)} of ${many(most)}` : 'You hold no bounties'}</h3>
             {held.length ? <ul>
               {held.map(h => (
@@ -82,7 +82,7 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
 
 function Notice({ of: { bounty: b, prize }, n, children }: { of: Offer; n: number; children: React.ReactNode }) {
   return (
-    <article className={`notice ${b.kind} n${n}`}>
+    <article className={`bounty-notice ${b.kind} n${n}`}>
       <h3>{KIND[b.kind]}</h3>
       <div className="pic"><Pic of={b} size={128} /></div>
       <h4>{b.name}</h4>
@@ -111,7 +111,7 @@ function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGiv
     <div className="handing">
       <h3>{b.name}</h3>
       <p>{held.bounty.giver.split(',')[0]} keeps these. Choose {many(count)}{different ? ' different ones' : ''}.</p>
-      <div className="fits">
+      <div className="bounty-fits">
         {all.map(c => { const card = pool?.byName.get(c.name); return (
           <button key={c.id} className="pocket" aria-pressed={chosen.includes(c.id)} aria-label={`${c.name}, ${c.grade}`} onClick={() => toggle(c.id)}>
             <span>{card ? <PixelCard card={card} width={150} /> : null}<Mark of={c} /></span>
@@ -119,7 +119,7 @@ function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGiv
           </button>
         ) })}
       </div>
-      <p className="choice"><button onClick={onBack}>Keep them</button><button className="go" disabled={busy || chosen.length !== count} onClick={() => onGive(chosen)}>Give away {many(chosen.length)} of {many(count)}</button></p>
+      <p className="bounty-choice"><button onClick={onBack}>Keep them</button><button className="go" disabled={busy || chosen.length !== count} onClick={() => onGive(chosen)}>Give away {many(chosen.length)} of {many(count)}</button></p>
     </div>
   )
 }
@@ -128,7 +128,7 @@ function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGiv
 function Paid({ held, onDone }: { held: Held; onDone: () => void }) {
   const b = held.bounty
   return (
-    <div className="paid" role="status">
+    <div className="bounty-paid" role="status">
       <div className="pic"><Pic of={b} size={128} /></div>
       <h3>{b.name}{b.kind === 'hunt' ? `, ${b.title}` : ''}</h3>
       <blockquote>{b.thanks}<footer>{b.giver}</footer></blockquote>

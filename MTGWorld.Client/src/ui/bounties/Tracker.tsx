@@ -18,7 +18,7 @@ export function Tracker({ game, player, hud }: WidgetProps) {
   const picks = pay?.picks.length ?? 0
   return (
     <>
-      {paid ? <p className="wages" key={paid.id} role="status"><Coins n={paid.coins} /> for beating {paid.foe}{paid.first ? ', and it was your first' : ''}</p> : null}
+      {paid ? <p className="wages" key={paid.id} role="status"><Coins n={paid.coins} /> for beating {paid.foe}{paid.first ? ', the first you have beaten' : ''}</p> : null}
       {held.length || picks ? (
         <aside className={`tracker${folded ? ' folded' : ''}`} aria-label="Bounties">
           <button className="fold" aria-expanded={!folded} onClick={e => { e.currentTarget.blur(); localStorage.setItem(FOLDED, folded ? 'no' : 'yes'); setFolded(!folded) }}><i aria-hidden="true" />Bounties{folded ? <span>{held.length}{held.some(h => h.ready) ? ', one is done' : ''}</span> : null}</button>
@@ -40,7 +40,7 @@ function Way({ of: h, sought, game: { sim } }: { of: Held; sought: Bounties; gam
   const way = sought.leadTo(sim, h.id), inside = sought.spotOf(h.id)?.inside ?? '', deeper = inside.startsWith(sim.where) && inside !== sim.where
   if (!way) return null
   if (way.here || way.far < CLOSE) return <span>{way.here ? 'It\u2019s here somewhere' : !inside ? 'Somewhere about here' : inside.includes('/door/') ? (deeper && sim.where ? 'In one of the cottages here' : 'In a cottage in this town') : 'Down there'}</span>
-  return <span><i className="arrow" style={{ transform: `rotate(${way.way}rad)` }} aria-hidden="true" />{Math.round(way.far)} paces{b.kind === 'hunt' ? <em> · {b.creature}</em> : null}</span>
+  return <span><i className="way-arrow" style={{ transform: `rotate(${way.way}rad)` }} aria-hidden="true" />{Math.round(way.far)} paces{b.kind === 'hunt' ? <em> · {b.creature}</em> : null}</span>
 }
 
 /** The pay for the last duel, for as long as it is news. A pick that comes with it is laid out once by itself, and can be come back to. */
