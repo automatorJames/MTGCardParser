@@ -142,11 +142,12 @@
 
 /* What one keeps. */
 .keeping { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 14px 20px 18px; background: radial-gradient(ellipse at 50% 0, #6b432a, #3a2418); }
-.keeping p { margin: 4px 0 10px; font-size: 18px; }
+.keeping > p { margin: 4px 0 10px; font-size: 18px; }
 .keep-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
 .keep-cards .one { padding-bottom: 26px !important; transition: translate .12s, opacity .15s; }
 .keep-cards .one.chosen { translate: 0 -6px; }
 .keep-cards .one.chosen .card { box-shadow: 0 0 0 4px #ffd98a, 0 8px 14px #000a; }
 .keep-cards .one.faded { opacity: .6; }
-.owes { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 15px; color: #bfe6c0; } .owes.dear { opacity: .5; }
+.keep-cards .foil { bottom: 29px; }
+.owes { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 15px; color: #bfe6c0; } .owes.pay { color: #ffc49a; } .owes.dear { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .draft *, .draft *::before { animation: none !important; transition: none !important; } }

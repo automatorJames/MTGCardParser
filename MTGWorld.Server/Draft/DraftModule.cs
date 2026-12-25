@@ -44,7 +44,7 @@ public sealed class DraftModule : IWorldModule, IDisposable
         player.MapPost("/draft/match", (int id) => _drafts.Play(id));
         player.MapPost("/draft/match/leave", (int id) => _drafts.GetUp(id));
         player.MapPost("/draft/keep", (int id, KeepBody body) => _drafts.Keep(id, body));
-        player.MapPost("/draft/leave", (int id) => _drafts.Leave(id));
+        player.MapPost("/draft/leave", (int id) => { _drafts.Leave(id); return Results.NoContent(); });
     }
 
     public void Tidy(DateTime now)

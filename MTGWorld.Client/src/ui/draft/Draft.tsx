@@ -57,7 +57,7 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
         <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? 'Step outside' : 'Close'}</button>
       </header>
       {view === undefined || !pool ? <p className="trouble">{trouble ?? error ?? 'Pulling up a chair\u2026'}</p>
-        : fresh ? (read ? <Poster {...read} onIn={v => { setView(v); noise('cardsPass') }} /> : <p className="trouble">You aren’t in a draft. There’s a board about it by the door of every card shop.</p>)
+        : fresh ? (read ? <Poster {...read} onIn={v => { setView(v); noise('cardsPass') }} /> : <p className="trouble">{trouble ?? 'You aren’t in a draft. There’s a board about it by the door of every card shop.'}</p>)
         : view.phase === 'picking' ? <DraftTable view={view} pool={pool} busy={busy} onLook={onLook} noise={noise} onPick={name => void act(() => hall.pick(view, name))} />
         : building ? <Build key={`${view.id}/${view.rounds.length}`} view={view} pool={pool} busy={busy} onLook={onLook} noise={noise} onBack={view.phase === 'building' ? undefined : () => setRebuilding(false)} onDeck={m => void act(() => hall.deck(listOf(view, m)), () => setRebuilding(false))} />
         : view.keep && choosing ? <Keeping view={view} pool={pool} busy={busy} onLook={onLook} onKeep={cards => void act(() => hall.keep(cards), () => { noise('prize'); onLook(null); say(cards.length ? 'They go in the binder.' : 'The shop says thank you.') })} />

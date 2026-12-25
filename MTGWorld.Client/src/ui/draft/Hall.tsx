@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Pool } from '@duel/decks/pool'
 import { useWindow } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import type { DraftView, PairingView } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
-import { byColor } from '../../draft/piles.ts'
 import { PackPicture } from '../packs/PackPicture.tsx'
 import { Face, type Look, OneCard, type Tile, useTiles } from './parts.tsx'
 
@@ -89,16 +88,18 @@ function Prizes({ view, onChoose, onPacks, onHome }: { view: DraftView; onChoose
 export function Keeping({ view, pool, busy, onKeep, onLook }: { view: DraftView; pool: Pool | null; busy: boolean; onKeep: (cards: number[]) => void; onLook: Look }) {
   const { w, h } = useWindow(), keep = view.keep!, mine = useTiles(view.pool, pool), [chosen, setChosen] = useState<number[]>([]), [sure, setSure] = useState(false)
   const owes = (at: number) => Math.max(0, keep.worth[at] - keep.free), all = chosen.reduce((n, at) => n + owes(at), 0), short = all > view.coins
-  const sorted = byColor(mine).flatMap(p => p.cards), across = Math.ceil(sorted.length / 3), width = Math.floor(Math.min(150, (w - 80) / across - 8, ((h - 270) / 3 - 34) * 63 / 88))
+  // The dearest first, and as many rows as show them largest.
+  const sorted = useMemo(() => [...mine].sort((a, b) => keep.worth[b.at] - keep.worth[a.at] || a.name.localeCompare(b.name)), [mine, keep.worth])
+  const fit = (rows: number) => Math.min(170, (w - 60) / Math.ceil(sorted.length / rows) - 8, ((h - 236) / rows - 36) * 63 / 88), rows = [2, 3, 4, 5].reduce((a, b) => (fit(b) > fit(a) ? b : a)), across = Math.ceil(sorted.length / rows), width = Math.floor(fit(rows))
   const flip = (t: Tile) => { setSure(false); setChosen(c => (c.includes(t.at) ? c.filter(x => x !== t.at) : c.length < keep.count ? [...c, t.at] : [...c.slice(1), t.at])) }
   return (
     <div className="keeping">
       <h3>Choose {keep.count} to take home</h3>
-      <p>For {th(view.place!)} place, cards worth up to <Coins n={keep.free} /> are free. For a dearer one you pay the rest.</p>
+      <p>For {th(view.place!)} place, cards worth up to <Coins n={keep.free} /> are free. For a dearer one you pay what it is worth past that.</p>
       <div className="keep-cards" style={{ width: across * (width + 8) }}>
         {sorted.map(t => (
           <OneCard key={t.at} tile={t} width={width} onClick={flip} onLook={onLook} className={chosen.includes(t.at) ? 'chosen' : chosen.length === keep.count ? 'faded' : ''}>
-            <span className={`owes${owes(t.at) > view.coins ? ' dear' : ''}`}>{owes(t.at) ? <>+<Coins n={owes(t.at)} /></> : 'free'}</span>
+            <span className={`owes${owes(t.at) ? ' pay' : ''}${owes(t.at) > view.coins ? ' dear' : ''}`}>{owes(t.at) ? <>pay <Coins n={owes(t.at)} /></> : <>worth <Coins n={keep.worth[t.at]} /></>}</span>
           </OneCard>
         ))}
       </div>
