@@ -85,7 +85,9 @@ export class Builder extends Model {
 
   /** A flat round thing facing south, as a window, a clock or a sign. */
   disc(x: number, y: number, z: number, r: number, deep: number, c: RGB, skin: Skin = 'plain', sides = 10) { this.tube([x, y, z], [x, y, z + deep], r, r, sides, c, skin) }
-  ball(x: number, y: number, z: number, r: number, c: RGB, squash = 1) { this.blob(x, y, z, r, r * squash, r, c, () => 0.5, 0) }
+  /** A small one is of few faces: a petal is no more than a pixel or two. */
+  ball(x: number, y: number, z: number, r: number, c: RGB, squash = 1) { if (r < 0.1) { const h = r * squash; this.tube([x, y - h, z], [x, y + h * 0.1, z], r * 0.3, r, 5, lit(c, 0.92)); this.tube([x, y + h * 0.1, z], [x, y + h, z], r, r * 0.25, 5, c); return }
+    this.blob(x, y, z, r, r * squash, r, c, () => 0.5, 0) }
   beam(a: V3, b: V3, thick: number, c: RGB) { this.tube(a, b, thick, thick, 4, c, 'plain', Math.PI / 4) }
 
   window(kind: WindowKind, x: number, y: number, z: number, more: { shutters?: RGB; box?: RGB; w?: number } = {}) {
