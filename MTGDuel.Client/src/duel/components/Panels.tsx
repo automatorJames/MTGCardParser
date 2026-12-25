@@ -296,7 +296,7 @@ function Sideboard({ seat }: { seat: number }) {
     <div className="modal-backdrop"><div className="modal sideboard">
       {/* (By now the number is the coming game's.) */}
       <div className="modal-title">Sideboarding for game {status?.gameNumber ?? 2}: click a card to move it</div>
-      {last ? <div>{last.winnerSeat === seat ? 'You won' : last.winnerSeat == null ? 'Nobody won' : 'You lost'} the last game: {last.reason}. The score is {status!.score[seat]}–{status!.score[1 - seat]}.</div> : null}
+      {last ? <div>{last.winnerSeat == null ? 'Nobody' : status!.seats[last.winnerSeat]?.name} won the last game: {last.reason}. The score is {status!.score[seat]}–{status!.score[1 - seat]}.</div> : null}
       {me.submitted ? <div className="hint">Submitted. Waiting for the next game…</div> : null}
       <div className="sideboard-columns">
         <DeckColumn title={`Main deck (${count(main)})`} list={main} onPick={(n) => move(n, main, side, setMain, setSide)} />
