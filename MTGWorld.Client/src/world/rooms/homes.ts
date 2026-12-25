@@ -12,16 +12,16 @@ import { nextGoal } from '../guardians/next.ts'
 
 // The houses of a town that have a trade or a purpose: the elder's study, the chapel and the duelists' hall. Each has somebody in.
 
-const thing = (piece: string, at: [number, number], on: Furniture['on'], name: string, from: [number, number], reach: number, tall: number, lines: string[]): Furniture => ({ piece, at, on, use: { name, from, reach, tall, lines } })
+export const thing = (piece: string, at: [number, number], on: Furniture['on'], name: string, from: [number, number], reach: number, tall: number, lines: string[]): Furniture => ({ piece, at, on, use: { name, from, reach, tall, lines } })
 type Someone = { x: number; y: number; facing?: number; as?: string; lines: string[][] }
 
 /** A home of a kind: the first of those in it is whoever it belongs to, whose lines are one of several sets, by the town. */
-function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void): Furnished {
+export function home(name: string, size: [number, number], furniture: Furniture[], lamps: Lamp[], who: Someone[], then?: (sim: Sim, room: Area, people: Actor[]) => void, o: { seed?: number; title?: string } = {}): Furnished {
   return furnished({
-    name, size, furniture, lamps,
+    name, size, furniture, lamps, title: o.title ? () => o.title! : undefined,
     finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); stockChest(sim, room, door) },
     people(sim: Sim, room): Actor[] {
-      const { id, region, name: town } = sim.town!, r = rng(3300 + id * 19 + name.length * 101), folk = townsfolk(r, (region + 3 + (id % 5)) % 9, town, 'the next town', 14).filter(o => o.size > 0.85)
+      const { id, region, name: town } = sim.town!, r = rng((o.seed ?? 3300 + name.length * 101) + id * 19), folk = townsfolk(r, (region + 3 + (id % 5)) % 9, town, 'the next town', 14).filter(o => o.size > 0.85)
       const all = who.map((w, i) => {
         const one = folk[i], a = actor(sim, 'villager', region, w.as ? `${one.name.split(' ')[0]} the ${w.as}` : one.name, null, w.x, w.y)
         if (w.facing !== undefined) a.facing = a.stays = w.facing

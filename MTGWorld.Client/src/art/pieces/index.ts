@@ -1,5 +1,6 @@
 import type { Model } from '../models.ts'
 import { bookstand } from './bookstand.ts'
+import { DWELLINGS_ART } from '../stores/dwellings.ts'
 import { COTTAGE } from './cottage.ts'
 import { PACKRACK } from './packrack.ts'
 import { HALL } from './hall.ts'
@@ -21,6 +22,7 @@ export interface PieceArt {
 
 const PIECES = (): PieceArt[] => [
   ...COTTAGE,
+  ...DWELLINGS_ART,
   bookstand,
   ...SMITHY,
   ...STORES,

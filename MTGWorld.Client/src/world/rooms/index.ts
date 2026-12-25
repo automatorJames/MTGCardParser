@@ -6,7 +6,7 @@ import { PAINTINGS } from '../paintings/canvas.ts'
 import { moat } from '../paintings/moat.ts'
 import { orb } from '../paintings/orb.ts'
 import { stasis } from '../paintings/stasis.ts'
-import { cottageName, cottages } from './cottage.ts'
+import { cottageName, cottages, dwellingBehind } from './dwellings.ts'
 import { deep } from './deep.ts'
 import { den } from './den.ts'
 import { chapel, duelhalls, hallName, studies, studyName } from './homes.ts'
@@ -50,7 +50,7 @@ const LEADS: Lead[] = [
   door => isSmithy(door) && smithyName(door.region),
   (door, sim) => door.kind === 'door' && !!sim.town && (['', innPlan(door.region), hallName(door.region), studyName(door.region), smithyName(door.region), 'chapel'][door.id] ?? false),
   door => door.kind === 'shopfront' && 'own shop',
-  (door, sim) => cottageName((sim.town?.id ?? 0) * 3 + door.id),
+  (door, sim) => cottageName(dwellingBehind(sim, door)),
 ]
 
 let known: Map<string, Plan> | null = null
