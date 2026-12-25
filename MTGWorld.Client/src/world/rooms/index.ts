@@ -14,6 +14,7 @@ import { chapel, duelhall, study } from './homes.ts'
 import { inn } from './inn.ts'
 import { hall } from './hall.ts'
 import { gallery } from './gallery.ts'
+import { ownShop } from './ownshop.ts'
 import type { Plan } from './plan.ts'
 import { isSmithy, smithy } from './smithy.ts'
 
@@ -36,6 +37,7 @@ const PLANS = (): Plan[] => [
   stasis,
   orb,
   deep,
+  ownShop,
 ]
 
 /** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
@@ -50,6 +52,7 @@ const LEADS: Lead[] = [
   door => door.kind === 'door' && door.id === 0 && 'card shop',
   door => isSmithy(door) && 'smithy',
   (door, sim) => door.kind === 'door' && !!sim.town && (['', 'inn', 'duelists hall', 'study', 'smithy', 'chapel'][door.id] ?? false),
+  door => door.kind === 'shopfront' && 'own shop',
   () => 'cottage',
 ]
 
