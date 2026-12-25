@@ -167,8 +167,8 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
             w.Query<DraftRow>("select Subject [Set], isnull(convert(int, json_value(Detail, '$.place')), 0) Place from WorldDeed where PlayerId = @player and Kind = 'draft' order by DeedId", new { player }),
             new(w.Query<CountOf>("select isnull(json_value(Detail, '$.how'), 'found') Kind, count(*) Times from WorldDeed where PlayerId = @player and Kind = 'card' group by isnull(json_value(Detail, '$.how'), 'found')", new { player }),
                 w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'card' and json_value(Detail, '$.foil') = 'true'", new { player }),
-                w.Scalar<int>("select count(*) from WorldPack where PlayerId = @player and Opened is not null", new { player }),
-                w.Scalar<int>("select count(*) from WorldDraft where PlayerId = @player", new { player }),
+                w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'opened'", new { player }),
+                w.Scalar<int>("select count(*) from WorldDraft with (forceseek) where PlayerId = @player", new { player }),
                 w.Scalar<int>("select isnull(sum(Count), 0) from WorldDeed where PlayerId = @player and Kind in ('sold', 'fenced')", new { player })));
     });
 
