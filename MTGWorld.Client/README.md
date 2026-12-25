@@ -453,6 +453,16 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 - **Rehearsed**: what gives way (`things`, and `yielding` leaves) and the moonlit figures have their lines in `rehearse`. Piercing is in the shader always and is switched by a uniform, so none is made as it begins. Whatever stands about in the open and could hide a fight takes `this.things[…]`; ground and cliffs take `this.skins[…]`.
 - **Opening a saved game in a test**: give it a name of its own and click that, never the nth in the list: the list is in the order last played, and changes while others play.
 
+### What it is for, and who says so
+
+- **What it is all for** is said by those who live there, once each: Fennel's last line, the marshal of a Duelists' Hall, whoever is behind a counter once the player has the coins for a draft (`ui/shop/draftword.ts`), and at the foot of a guardian's ante. The map says who the next set is stuck behind (`ui/map/Next.tsx`, by `nextGoal` in `world/guardians/next.ts`). `guideOf(sim).first('something')` is true the first time only, and is kept with the game.
+- **A town in trouble writes** (`world/factions/letter.ts`): who, where, for how long, and what helping is worth. The letter lies at the edge of the screen until it is read, or under the door in the morning. `open('map', { at })` opens the map at a spot.
+- **The Duelists' Hall** has four at its tables who play for ante, each once a day. Who they are and what they say is in `world/rooms/regulars.ts`; their decks, of what is out, in the server's `HallPlayers.cs`, by the same names (a test holds the two together).
+- **One of a kind is beaten once** (`Once.cs`): a guard, a gate or a keep whose duel was won is known to the server, even if the page was closed on the victory. It is gone when the game is opened again, and there is no second duel to be paid for.
+- **Bought back** (`Shops/Regret.cs`): the last thing sold, for what was paid, while it still lies in that shop. The very copies come back.
+- **Lost things in the open** have somebody small sitting with them (`world/systems/fans.ts`), who fights nobody and sees the thing off for a way.
+- **The life over a creature's head** is the duel's own: the server is asked as they meet, and until it answers there is none.
+
 ## Settings
 
 The Settings button, on the menu and in play, sets how loud the music and the other sounds are, whether steps and jumps keep to it, turns off what costs time to draw, lowers the resolution or caps the frame rate (`src/settings.ts`). The world waits while it is open and shows each change at once. The part marked Developer is for working on the game: it sends the mobs away, all of them and wherever they were until they are wanted back, and holds the time of day. It can also have a click on the map, small or large, take one there at once. The wheel over the small map zooms it, apart from the world.
