@@ -8,38 +8,33 @@ public sealed partial class WorldStore
     /// <summary>Writes down what a duel is for, and which match it is. Nothing changes hands until it is settled.</summary>
     public int Stake(int player, string rival, string yours, string theirs, string match = null, Staked staked = null)
     {
-        using var db = Open();
-        return db.ExecuteScalar<int>("insert WorldAnte (PlayerId, Rival, Yours, Theirs, At, MatchId, Detail) output inserted.AnteId values (@player, @rival, @yours, @theirs, sysutcdatetime(), @match, @detail)",
-            new { player, rival, yours, theirs, match, detail = staked is null ? null : JsonSerializer.Serialize(staked, Json) });
+        return Look(db => db.ExecuteScalar<int>("insert WorldAnte (PlayerId, Rival, Yours, Theirs, At, MatchId, Detail) output inserted.AnteId values (@player, @rival, @yours, @theirs, sysutcdatetime(), @match, @detail)",
+            new { player, rival, yours, theirs, match, detail = staked is null ? null : JsonSerializer.Serialize(staked, Json) }));
     }
 
     const string AnteColumns = "select AnteId, PlayerId, Rival, Yours, Theirs, Won, MatchId from WorldAnte";
 
     public WorldAnte Ante(int player, int id)
     {
-        using var db = Open();
-        return db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where AnteId = @id and PlayerId = @player", new { player, id });
+        return Look(db => db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where AnteId = @id and PlayerId = @player", new { player, id }));
     }
 
     /// <summary>What a match is played for, or null if it is for nothing.</summary>
     public WorldAnte Ante(string match)
     {
-        using var db = Open();
-        return db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where MatchId = @match", new { match });
+        return Look(db => db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where MatchId = @match", new { match }));
     }
 
     /// <summary>The duel the player is in the middle of, if any.</summary>
     public WorldAnte Playing(int player)
     {
-        using var db = Open();
-        return db.QueryFirstOrDefault<WorldAnte>(AnteColumns + " where PlayerId = @player and Won is null and MatchId is not null order by AnteId desc", new { player });
+        return Look(db => db.QueryFirstOrDefault<WorldAnte>(AnteColumns + " where PlayerId = @player and Won is null and MatchId is not null order by AnteId desc", new { player }));
     }
 
     /// <summary>A duel that came to nothing: both keep their cards.</summary>
     public void Void(int ante)
     {
-        using var db = Open();
-        db.Execute("update WorldAnte set MatchId = null where AnteId = @ante and Won is null", new { ante });
+        Look(db => db.Execute("update WorldAnte set MatchId = null where AnteId = @ante and Won is null", new { ante }));
     }
 
     sealed record AnteRow(string Rival, string Yours, string Theirs, string Detail)

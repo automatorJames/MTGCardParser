@@ -1,0 +1,88 @@
+/* The hatter's, the mirror and the other small screens. */
+.sprite { image-rendering: pixelated; display: block; }
+.sprite.unknown { filter: brightness(.55) contrast(.6); opacity: .8; }
+.hero { position: relative; display: flex; align-items: flex-end; justify-content: center; }
+
+.glass { position: relative; padding: 18px 34px 12px; background: linear-gradient(118deg, #35506b 0 30%, #42617c 30% 44%, #35506b 44% 52%, #42617c 52% 56%, #35506b 56%); border: 10px solid #b98235; outline: 4px solid #6b4520; box-shadow: inset 0 0 0 4px #20324a, 0 14px 34px #000a; }
+.glass::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: #5a3b2c; box-shadow: inset 0 4px #7a5440; z-index: 0; }
+.glass .hero { z-index: 1; }
+
+.hatter-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(420px, 1fr) auto; gap: 30px; padding: 18px 26px; justify-content: center; align-items: center; max-width: 1240px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.hats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; align-content: center; }
+.hats { box-sizing: border-box; padding: 20px 20px 6px; background: #4a2440; border: 6px solid #6b4520; box-shadow: inset 0 0 40px #0008; }
+.hats .ware { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; border: 0; border-radius: 0; background: none; padding: 0 0 10px; margin-bottom: 18px; min-height: 206px; box-shadow: 0 12px #8a5a3a, 0 17px #4a2f26; }
+.hats button .sprite { margin: 0 0 -46px; filter: drop-shadow(0 6px 0 #0004); }
+.hats button b { position: relative; background: #4a2440cc; padding: 2px 8px; }
+.hats button:hover:not(:disabled) .sprite { translate: 0 -4px; }
+.hats .ware[aria-pressed=true] { background: radial-gradient(closest-side, #ffd98a55, #ffd98a00); }
+.hats b { font-weight: 400; font-size: 17px; line-height: 1.15; }
+.hats .tag { position: absolute; right: 8px; top: 10px; background: #fff6dc; color: #5a3b2c; padding: 3px 8px; font: 400 20px/1 'Jersey 10', monospace; rotate: 4deg; }
+.hats .tag .coins { color: #7a4d10; }
+.trying { width: 430px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.trying blockquote { margin: 0; width: 100%; box-sizing: border-box; background: #fff6dc; color: #2a1f33; padding: 12px 16px; font-size: 17px; line-height: 1.35; box-shadow: 0 0 0 3px #1d1426; min-height: 74px; }
+.trying blockquote b { display: block; color: #8a4a2a; font-size: 14px; }
+.trying .row { display: flex; gap: 12px; align-items: center; min-height: 48px; }
+
+.mirror-body { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(460px, 760px); gap: 34px; padding: 18px 26px; justify-content: center; }
+.mirror-body > div { min-height: 0; }
+.mirror-body h3 { margin: 0 0 8px; font-weight: 400; font-size: 20px; }
+.mirror-body h3 small { color: #cfc3b4; font-size: 15px; margin-left: 10px; }
+/* Whoever comes along stands a little to the side, half behind. */
+.beside { position: absolute; right: 26px; bottom: 26px; z-index: 0; }
+.pegs button canvas { max-width: 100%; object-fit: contain; }
+.pegs.beasts button canvas { margin: 0; max-height: 72px; }
+.rack { overflow-y: auto; padding-right: 8px; }
+.pegs { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-bottom: 24px; }
+.sheet .pegs button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5px; height: 104px; overflow: hidden; background: #1e1826; }
+.pegs button .sprite { flex: none; margin-top: -14px; }
+.sheet .pegs button[aria-pressed=true] { border-color: #ffd98a; box-shadow: inset 0 0 0 1px #ffd98a; background: #372c45; }
+.pegs small { color: #cfc3b4; font-size: 12px; line-height: 1.1; }
+.name-tag { display: flex; align-items: center; gap: 10px; margin-top: 14px; justify-content: center; }
+.sheet .name-tag input { font: inherit; font-size: 17px; width: 210px; background: #17131f; color: inherit; border: 1px solid #55465f; border-radius: 4px; padding: 6px 9px; }
+
+/* A hat somebody left behind. */
+.new-hat { position: absolute; right: 22px; top: 50%; translate: 0 -50%; z-index: 3; width: 236px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; background: #1d1628f2; border: 2px solid #ffd98a; padding: 14px 16px 16px; animation: hat-in .3s cubic-bezier(.2, 1.6, .5, 1); }
+@keyframes hat-in { from { opacity: 0; scale: .7 } }
+.new-hat b { font-weight: 400; font-size: 20px; color: #ffd98a; }
+.new-hat p { margin: 0; font-size: 15px; line-height: 1.3; }
+.new-hat .row { display: flex; gap: 8px; margin-top: 6px; }
+.new-hat button { background: #251d30; border: 1px solid #55465f; border-radius: 4px; padding: 6px 12px; }
+.new-hat button.go { background: #6a4f86; border-color: #ffd98a; }
+
+/* Held up to be looked at. */
+.caught { position: absolute; left: 50%; top: 84px; translate: -50% 0; z-index: 3; width: 340px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: #1d1628f2; border: 2px solid #7fc4e0; padding: 14px 18px 16px; animation: hat-in .3s cubic-bezier(.2, 1.6, .5, 1); pointer-events: none; }
+.caught b { font-weight: 400; font-size: 23px; color: #ffd98a; }
+.caught span { font-size: 16px; }
+.caught .record { color: #9fe3a8; }
+.caught p { margin: 4px 0 0; font-size: 16px; line-height: 1.35; }
+
+/* The scarecrow, in his field. */
+.field { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minmax(0, 620px); gap: 50px; align-items: center; justify-content: center; padding: 20px 40px; }
+.stood { height: 520px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; box-sizing: border-box; background: linear-gradient(#2f3f66 0 40%, #8a5f6a 62%, #e0a565 72%, #c89a3c 72% 76%, #a87c2c 76%); border: 10px solid #6b4a32; box-shadow: 0 14px 34px #000a; }
+.asks blockquote { margin: 0 0 18px; background: #fff6dc; color: #2a1f33; padding: 12px 16px; font-size: 18px; line-height: 1.35; box-shadow: 0 0 0 3px #1d1426; min-height: 74px; }
+.asks blockquote b { display: block; color: #8a4a2a; font-size: 14px; }
+.riddle { font-size: 25px; line-height: 1.3; margin: 0 0 18px; min-height: 66px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.sheet .choices button { font-size: 17px; padding: 12px 14px; text-align: left; }
+.sheet .choices .wrong { text-decoration: line-through; }
+.sheet .choices .right { opacity: 1; background: #3f6b3c; color: #fff6dc; border-color: #a8d890; }
+.after { display: flex; align-items: center; gap: 14px; }
+.own { display: flex; gap: 10px; margin-bottom: 14px; }
+.sheet .own input { flex: 1; min-width: 0; font: inherit; font-size: 17px; background: #17131f; color: inherit; border: 1px solid #55465f; border-radius: 4px; padding: 8px 11px; }
+.sheet .own input:focus-visible { outline: 2px solid #ffd98a; outline-offset: 1px; }
+
+/* The well, from above. */
+.down { flex: 1; min-height: 0; display: grid; grid-template-columns: 560px minmax(0, 560px); gap: 46px; align-items: center; justify-content: center; padding: 16px 40px; }
+.shaft { position: relative; width: 560px; aspect-ratio: 1; }
+.shaft canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.risen { position: absolute; left: 50%; top: 50%; translate: -50% -50%; animation: risen 1.5s cubic-bezier(.2, .7, .3, 1), bob 4s 1.5s ease-in-out infinite; }
+@keyframes risen { from { opacity: 0; scale: .12; rotate: -26deg; filter: blur(5px) brightness(.35) } 60% { filter: blur(0) brightness(.8) } }
+@keyframes bob { 50% { translate: -50% calc(-50% - 7px); rotate: 1.2deg } }
+.deep { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; font-size: 60px; color: #7fc4e8; }
+.down h3 { margin: 0; font-weight: 400; font-size: 25px; min-height: 34px; }
+.echo { margin: 6px 0 0; min-height: 96px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.echo b { font-weight: 400; font-size: 42px; color: #9fd8f5; }
+.echo i { font-size: 25px; color: #9fd8f5; opacity: 0; animation: echo 2.2s .5s both; }
+.echo small { font-size: 16px; color: #9fd8f5; opacity: 0; animation: echo 2.2s 1s both; }
+@keyframes echo { 25% { opacity: .7 } to { opacity: .28 } }
+@media (max-width: 1240px) { .shaft { width: 420px } .down { grid-template-columns: 420px minmax(0, 1fr) } }

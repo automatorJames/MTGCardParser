@@ -11,6 +11,10 @@ import type { Show } from './show.ts'
 import { stones } from './stones.ts'
 import { tempers } from './tempers.ts'
 import { territories } from './territories.ts'
+import { company } from './company.ts'
+import { fishing } from './fishing.ts'
+import { paintings } from './paintings.ts'
+import { sights } from './sights.ts'
 
 // Everything to be seen beside the land and who is in it, one to a line: a new one is a file beside this one that makes it,
 // and its line here.
@@ -28,4 +32,8 @@ export const makeShows = (): Show[] => [
   guardians(),
   night(),
   first(),
+  company(),
+  fishing(),
+  paintings(),
+  sights(),
 ]

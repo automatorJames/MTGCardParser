@@ -129,6 +129,13 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         }
     }
 
+    /// <summary>One thing asked or written by itself, over again like any other work if the database undid it.</summary>
+    T Look<T>(Func<SqlConnection, T> look) => Again(() =>
+    {
+        using var db = Open();
+        return look(db);
+    });
+
     T Once<T>(Func<Work, T> work)
     {
         Work w;
@@ -165,24 +172,21 @@ public sealed partial class WorldStore(string connectionString, Printings printi
 
     public IReadOnlyList<CardValue> Values()
     {
-        using var db = Open();
-        return db.ExecuteScalar<int?>("select object_id('WorldCardValue')") is null
+        return Look(db => db.ExecuteScalar<int?>("select object_id('WorldCardValue')") is null
             ? throw new InvalidOperationException("The cards have no prices yet: run tools/world/card_values.py --write")
-            : db.Query<CardValue>("select Name, convert(int, Rarity) Rarity, Strength, Price, Joke from WorldCardValue").ToList();
+            : db.Query<CardValue>("select Name, convert(int, Rarity) Rarity, Strength, Price, Joke from WorldCardValue").ToList());
     }
 
     const string PlayerRow = "select PlayerId, convert(int, Color) Color, Seed, Coins, DeckId, Created, Played, Moved from WorldPlayer";
 
     public IReadOnlyList<WorldPlayer> Players()
     {
-        using var db = Open();
-        return db.Query<WorldPlayer>(PlayerRow + " order by Played desc").ToList();
+        return Look(db => db.Query<WorldPlayer>(PlayerRow + " order by Played desc").ToList());
     }
 
     public WorldPlayer Player(int id)
     {
-        using var db = Open();
-        return db.QuerySingleOrDefault<WorldPlayer>(PlayerRow + " where PlayerId = @id", new { id });
+        return Look(db => db.QuerySingleOrDefault<WorldPlayer>(PlayerRow + " where PlayerId = @id", new { id }));
     }
 
     /// <summary>A new game, with only the first set out: the player, their starting deck, saved and owned, and the cards that came with it.</summary>
@@ -199,15 +203,10 @@ public sealed partial class WorldStore(string connectionString, Printings printi
 
     public void Touch(int id)
     {
-        using var db = Open();
-        db.Execute("update WorldPlayer set Played = sysutcdatetime() where PlayerId = @id", new { id });
+        Look(db => db.Execute("update WorldPlayer set Played = sysutcdatetime() where PlayerId = @id", new { id }));
     }
 
-    public bool End(int id) => Again(() =>
-    {
-        using var db = Open();
-        return db.Execute("delete WorldPlayer where PlayerId = @id", new { id }) > 0;
-    });
+    public bool End(int id) => Look(db => db.Execute("delete WorldPlayer where PlayerId = @id", new { id }) > 0);
 
     /// <summary>Coins from nowhere: for whoever is working on the game.</summary>
     public void Grant(int player, int coins) => Together(w =>

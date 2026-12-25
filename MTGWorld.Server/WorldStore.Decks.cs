@@ -11,11 +11,13 @@ public sealed partial class WorldStore
 
     public IReadOnlyList<WorldDeck> Decks(int player)
     {
-        using var db = Open();
-        var cards = db.Query<DeckCardRow>("select c.DeckId, convert(int, c.Section) Section, c.Name, c.Count from WorldDeckCard c join WorldDeck d on d.DeckId = c.DeckId where d.PlayerId = @player order by c.DeckId, c.Section, c.Position", new { player }).ToLookup(x => (x.DeckId, x.Section));
-        IReadOnlyList<DeckEntry> Of(int deck, int section) => [.. cards[(deck, section)].Select(x => new DeckEntry(x.Name, x.Count))];
-        return db.Query<DeckRow>("select DeckId, Name, Notes, Modified from WorldDeck where PlayerId = @player order by Modified desc", new { player })
-            .Select(x => new WorldDeck(x.DeckId, x.Name, x.Notes, DateTime.SpecifyKind(x.Modified, DateTimeKind.Utc), Of(x.DeckId, 0), Of(x.DeckId, 1))).ToList();
+        return Look<IReadOnlyList<WorldDeck>>(db =>
+        {
+            var cards = db.Query<DeckCardRow>("select c.DeckId, convert(int, c.Section) Section, c.Name, c.Count from WorldDeckCard c join WorldDeck d on d.DeckId = c.DeckId where d.PlayerId = @player order by c.DeckId, c.Section, c.Position", new { player }).ToLookup(x => (x.DeckId, x.Section));
+            IReadOnlyList<DeckEntry> Of(int deck, int section) => [.. cards[(deck, section)].Select(x => new DeckEntry(x.Name, x.Count))];
+            return db.Query<DeckRow>("select DeckId, Name, Notes, Modified from WorldDeck where PlayerId = @player order by Modified desc", new { player })
+                .Select(x => new WorldDeck(x.DeckId, x.Name, x.Notes, DateTime.SpecifyKind(x.Modified, DateTimeKind.Utc), Of(x.DeckId, 0), Of(x.DeckId, 1))).ToList();
+        });
     }
 
     /// <summary>Saves a deck: a new one, or over the one with this id. Returns its id.</summary>
@@ -54,7 +56,6 @@ public sealed partial class WorldStore
     /// <summary>Takes up a deck to play with.</summary>
     public bool Carry(int player, int id)
     {
-        using var db = Open();
-        return db.Execute("update WorldPlayer set DeckId = @id where PlayerId = @player and exists (select 1 from WorldDeck where DeckId = @id and PlayerId = @player)", new { player, id }) > 0;
+        return Look(db => db.Execute("update WorldPlayer set DeckId = @id where PlayerId = @player and exists (select 1 from WorldDeck where DeckId = @id and PlayerId = @player)", new { player, id }) > 0);
     }
 }

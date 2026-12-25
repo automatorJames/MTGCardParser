@@ -27,8 +27,7 @@ public sealed partial class WorldStore
     /// <summary>What grade a shop the player has been to is, or null for one they haven't.</summary>
     public int? Grade(int player, int shop)
     {
-        using var db = Open();
-        return db.ExecuteScalar<int?>("select convert(int, Grade) from WorldShop where PlayerId = @player and ShopId = @shop", new { player, shop });
+        return Look(db => db.ExecuteScalar<int?>("select convert(int, Grade) from WorldShop where PlayerId = @player and ShopId = @shop", new { player, shop }));
     }
 
     /// <summary>Buys a card off the shelf: the one of that id, or any of that name at that price.</summary>

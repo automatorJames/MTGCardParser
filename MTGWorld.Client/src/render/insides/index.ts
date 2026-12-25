@@ -9,6 +9,8 @@ import { hall } from './hall.ts'
 import type { InsideKind } from './inside.ts'
 import { smithy } from './smithy.ts'
 import { STORES } from './stores.ts'
+import { gallery } from './gallery.ts'
+import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 
 // How each plan (world/rooms) is drawn, by its name, one to a line. A room told by a list of furniture needs no line here
 // unless there is more to it than that: then it is drawn as it is told.
@@ -21,6 +23,10 @@ const INSIDES: InsideKind[] = [
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },
   ...STORES,
   ...HOMES,
+  gallery,
+  paintedMoat,
+  paintedStasis,
+  paintedOrb,
 ]
 
 /** How the area is to be drawn, if it is the inside of something. */

@@ -215,6 +215,8 @@ public sealed class WildTests(Cards cards) : IDisposable
     {
         var x = Begin(4);
         WonderView Pet(int n) => _wild.Pet(x.Id, new Petting($"town/{n}", $"Cat {n}", n % 4, "Nowhere"), new Random(n));
+        // It may be among the cards one sets out with, and a cat brings only what one hasn't got.
+        cards.Store.Together(w => w.Execute("delete WorldCopy where PlayerId = @Id and Name = 'Savannah Lions'", new { x.Id }));
         Assert.Null(Pet(1).Card);
         Pet(1);
         Assert.Equal((1, 2), (Wild(x.Id).Cats.Count, Wild(x.Id).Cats[0].Times));

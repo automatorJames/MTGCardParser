@@ -10,8 +10,7 @@ public sealed partial class WorldStore
     /// <summary>What a game not opened since cards became things has, as it was counted then. Looking moves nothing.</summary>
     public IReadOnlyList<StockCard> Counted(int player)
     {
-        using var db = Open();
-        return db.Query<StockCard>("select Name, Count from WorldCard where PlayerId = @player", new { player }).ToList();
+        return Look(db => db.Query<StockCard>("select Name, Count from WorldCard where PlayerId = @player", new { player }).ToList());
     }
 
     /// <summary>Something found, once only if it has a place it was found in: null when that place was emptied before, or the copy's id.</summary>

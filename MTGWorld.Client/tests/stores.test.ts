@@ -34,7 +34,8 @@ for (const land of LANDS) test(`everything in the stores of land ${land} can be 
 })
 
 test('everything in an inn and in each sort of house can be gone up to and used', () => {
-  for (let door = 1; door < 7; door++) assert.deepEqual(unreached(inside(door % 5, 0, door)), [])
+  // Not in the first town, which has a gallery for a chapel.
+  for (let door = 1; door < 7; door++) assert.deepEqual(unreached(inside(door % 5, 1, door)), [])
 })
 
 test('nobody stands in a wall, but for keepers behind their counters and those sitting down', () => {
