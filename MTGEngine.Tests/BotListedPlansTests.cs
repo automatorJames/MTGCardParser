@@ -100,6 +100,19 @@ public sealed class BotListedPlansTests
         Assert.DoesNotContain(both, x => x.Contains("Serra Angel"));
     }
 
+    // Rip, Spawn Hunter and Arabella went on such blocks for a hair's difference: a creature worth keeping needs more of one than a Rat does.
+    [Theory]
+    [InlineData("Grizzly Bears", "Hill Giant", true)]
+    [InlineData("Innocuous Rat", "Hill Giant", false)]
+    [InlineData("Grizzly Bears", "Raging Goblin", false)]
+    [InlineData("Hill Giant", "Hill Giant", false)]
+    public void What_a_block_spends(string blocker, string attacker, bool spends)
+    {
+        var game = Board([blocker], [attacker]);
+        var (mine, theirs) = (game.State.Battlefield.Single(x => x.Controller == P0).Id, game.State.Battlefield.Single(x => x.Controller == P1).Id);
+        Assert.Equal(spends, CombatPlans.Spends(game.State, [(mine, theirs)]));
+    }
+
     // 073508-d7f0806df0 T17: eight lands, Shattered Yard to unlock for five, and an Island kept in hand as the last card.
     [Fact]
     public void The_last_land_is_played_where_the_mana_has_a_use_beside_the_next_draw()

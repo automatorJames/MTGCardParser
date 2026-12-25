@@ -612,6 +612,14 @@ public static class CombatPlans
         return living.Count > 0 ? living : plans.OrderByDescending(x => x.Count).ToList();
     }
 
+    /// <summary>Whether it leaves something behind as it dies, or has nothing left to do.</summary>
+    static bool LittleLoss(GameState state, (GameObject Object, Characteristics Traits) x) => HasDiesTrigger(x.Traits) || Standing.Share(state, x.Object, x.Traits) < 0.5;
+
+    /// <summary>Whether the blocks spend a creature, not little loss, that dies to its attacker alone and leaves it standing.</summary>
+    public static bool Spends(GameState state, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> blocks) =>
+        blocks.Where(x => blocks.Count(y => y.Attacker == x.Attacker) == 1).Any(x => state.Object(x.Blocker) is { } mine && state.Object(x.Attacker) is { } theirs
+            && (mine, Characteristics.Of(state, mine)) is var b && (theirs, Characteristics.Of(state, theirs)) is var a && !LittleLoss(state, b) && !Kills(state, b, a) && !Survives(state, b, a));
+
     /// <summary>
     /// Beside the good blocks, those with creatures that are little loss (one that leaves something behind as it dies, Innocuous Rat; a 0/2 with its abilities taken), each on the attacker it keeps the most damage of off;
     /// and then, one at a time, the cheapest other blocker on each attacker. None of them survives or kills, so no other plan had them, and with nothing else to block there was no search at all.
@@ -621,7 +629,7 @@ public static class CombatPlans
         var open = state.Battlefield.Where(x => x.Attacking && x.Controller != me && good.All(g => g.Attacker != x.Id)).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(x => x.Traits.IsCreature && Game.FewestBlockers(state, x.Object) <= 1).ToList();
         var blocks = ImmutableList<(ObjectId Blocker, ObjectId Attacker)>.Empty;
-        foreach (var blocker in Blockers(state, x => x == me).Where(x => good.All(g => g.Blocker != x.Object.Id) && (HasDiesTrigger(x.Traits) || Standing.Share(state, x.Object, x.Traits) < 0.5))
+        foreach (var blocker in Blockers(state, x => x == me).Where(x => good.All(g => g.Blocker != x.Object.Id) && LittleLoss(state, x))
             .OrderBy(x => EvaluationTerms.CreatureValue(x.Object, x.Traits)))
         {
             int KeptOff((GameObject Object, Characteristics Traits) a) => Dealt(a.Traits) - Trampled(state, a.Traits, [blocker.Object]);

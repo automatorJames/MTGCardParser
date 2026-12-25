@@ -549,6 +549,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - Math.Max(TradeMargin * scale, fed.Count > 0 ? 0.01 : 0))
             best = safer;
+        // Spare: a creature worth keeping isn't spent on a block that neither kills nor saves the game for a hair's difference: Arabella and Rip, Spawn Hunter went that way.
+        if (_options.Spare && best.Blocks is { Count: > 0 } spends && CombatPlans.Spends(state, spends)
+            && _all.Where(x => x.Plan.Blocks is { } other && !CombatPlans.Spends(state, other)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } sparing } keeps
+            && CombatPlans.Through(state, action.Player, sparing.Blocks) < state.Player(action.Player).Life && keeps.Mean >= _means.Max(x => x.Mean) - SpendingMargin * scale)
+            best = sparing;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
         // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.
         if ((last || state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty) && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } keep } kept)
@@ -862,6 +867,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             game.Copy(game.State.Players.Select(p => p.Id == action.Player ? new Forced(first, game.State.Turn, settled) : (IDecisionMaker)new Settled()).ToList(), seed: 0)
                 .Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
         }
+    /// <summary>How much better a block that spends a creature must be than the best that doesn't.</summary>
+    const double SpendingMargin = 0.05;
+
         catch (ProbeDone)
         {
         }
