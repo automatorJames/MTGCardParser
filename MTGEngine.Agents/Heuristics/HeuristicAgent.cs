@@ -48,7 +48,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets { Prompt: "Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard" } scry when scry.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == scry.Player)
-                => DecisionResponse.Of(ScryAway(state, scry)),
+                => DecisionResponse.Of(LibraryTop.Away(state, scry)),
             // "Untap up to two lands" (Snap untapped an untapped Island, and one land it was paid with stayed tapped): its own tapped
             // permanents; "tap": the opponent's untapped ones.
             ChooseTargets { Slot: null } untap when untap.Prompt.EndsWith(" to untap", StringComparison.Ordinal) || untap.Prompt.EndsWith(" to tap", StringComparison.Ordinal)
@@ -708,6 +708,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (picks && targets.Prompt.Contains("into your hand", StringComparison.OrdinalIgnoreCase)
             && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: not (Core.Zone.Battlefield or Core.Zone.Hand) } found && found.Owner == targets.Player))
             score = x => Picked(state, targets.Player, state.Object(x.Object.Value).Card);
+        if (targets.Prompt == "Manifest dread: the card to manifest" && targets.Candidates.All(x => x.Object is { } id && state.Object(id)?.Owner == targets.Player))
+            score = x => LibraryTop.Manifested(state, targets.Player, state.Object(x.Object.Value).Card);
         if (equips && TargetIntent.AttachesItself(state, targets))
         {
             var bearers = Equipping.Bearers(state, targets.Player);
@@ -881,16 +883,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     /// <summary>Whether it controls a permanent with an activated ability putting a creature card from its hand onto the battlefield (Sneak Attack).</summary>
-    static bool CheatsCreaturesIn(GameState state, PlayerId me) =>
+    internal static bool CheatsCreaturesIn(GameState state, PlayerId me) =>
         state.Battlefield.Where(x => x.Controller == me).SelectMany(x => Characteristics.AbilitiesOf(state, x).OfType<ActivatedAbility>())
             .SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect)).OfType<ChangeZone>()
             .Any(c => c is { To.Zone: "Battlefield", Objects: ObjectSelector { Filter.Zone.Zone: "Hand" } });
 
-    /// <summary>
-    /// Scry or surveil of its own library: what goes away. A land while it has lands enough for what it holds (and at least
-    /// five), and kept while short of them (Preordain's scry bottomed both lands with two in play, and it stayed on three);
-    /// a spell it couldn't cast for a while while short of lands, and else kept.
-    /// </summary>
     /// <summary>For an untap: its own tapped permanents, lands first; for a tap: the opponent's untapped ones, the most valuable first; then whatever the minimum still needs.</summary>
     static List<TargetRef> TapChoice(GameState state, ChooseTargets choice)
     {
@@ -940,30 +937,6 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         double Swing(bool even) => state.Battlefield.Where(x => !x.PhasedOut && Characteristics.Of(state, x).IsCreature && (x.ManaValue % 2 == 0) == even)
             .Sum(x => (x.Controller == me ? -1 : 1) * (1 + 0.5 * x.ManaValue + Math.Max(0, Characteristics.Of(state, x).Power)));
         return Swing(false) >= Swing(true) ? 0 : 1;
-    }
-
-    static List<TargetRef> ScryAway(GameState state, ChooseTargets scry)
-    {
-        var me = scry.Player;
-        var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand)
-            + state.Player(me).Hand.Select(state.Object).Count(x => x?.Card.IsLand == true);
-        var spells = state.Player(me).Hand.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).ToList();
-        var wanted = Math.Max(5, spells.DefaultIfEmpty(0).Max());
-        var away = new List<TargetRef>();
-        foreach (var target in scry.Candidates)
-        {
-            var card = state.Object(target.Object.Value).Card;
-            if (card.IsLand)
-            {
-                if (lands >= wanted)
-                    away.Add(target);
-                else
-                    lands++;
-            }
-            else if (lands < 4 && card.ManaCost.ManaValue > lands + 2 && !(card.IsCreature && CheatsCreaturesIn(state, me)))
-                away.Add(target);
-        }
-        return away;
     }
 
     /// <summary>

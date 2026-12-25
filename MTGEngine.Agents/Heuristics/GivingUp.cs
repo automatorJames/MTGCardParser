@@ -116,6 +116,6 @@ static class GivingUp
             return null;
         var player = state.Player(may.Player);
         return player.Library.Count <= 12 || !state.Battlefield.Where(x => x.Controller == may.Player).Concat(player.Hand.Select(state.Object).OfType<GameObject>())
-            .Any(x => x.Card.Keywords.Contains("Delirium"));
+            .Any(x => CardRoles.CountsCardTypes(x.Card));
     }
 }
