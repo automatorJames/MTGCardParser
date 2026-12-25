@@ -764,7 +764,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             if (purpose.Intent == Intent.Help)
             {
                 var aim = score;
-                score = x => TargetIntent.GivesNothing(state, targets, x) ? -0.5 : aim(x);
+                score = x => TargetIntent.GivesNothing(state, targets, x) ? Math.Min(0, aim(x)) : aim(x);
             }
             // With no card of the opponent's to exile, one of its own that it won't miss.
             else if (TargetIntent.CountsExiled(state, targets))

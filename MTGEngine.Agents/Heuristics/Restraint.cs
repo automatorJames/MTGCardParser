@@ -111,7 +111,8 @@ public static class Restraint
         EffectContext ctx = null;
         bool Zero(Quantity count)
         {
-            if (count is null or Fixed or Variable)
+            // (Of all there are now, not of what the effect itself chooses or did: Monstrous Emergence's damage, by the creature shown for it.)
+            if (count is not (CountOf or DistinctCount) || NodeWalker.Nodes(count).OfType<Selector>().Any(x => x is not (Self or PlayerSelector or ObjectSelector { Quantifier: Quantifier.All })))
                 return count is Fixed { Value: 0 };
             try
             {
@@ -652,27 +653,6 @@ public static class Restraint
         var fights = held.Attacking || held.Blocking is not null || !held.Tapped
             && (state.ActivePlayer == me ? state.Step < Step.DeclareAttackers && !traits.Cant("Attack") : state.Step < Step.DeclareBlockers && !traits.Cant("Block"));
         return !fights && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))) && !AnswersCasts(state, me);
-    }
-
-    /// <summary>
-    /// Whether a card is spent on a creature of the opponent's that an aura of its own has left with nothing already (Insidious Fungus
-    /// sacrificed to destroy a Glimmer Seeker that Unable to Scream had made a 0/2, the aura gone with it): no power, no abilities, and the
-    /// attack it could still block no matter of life and death.
-    /// </summary>
-    public static bool RemovesNothing(GameState state, PlayerId me, ChooseTargets asked, TargetRef target)
-    {
-        if (asked.Source is not { } id || state.Object(id) is not { } source || target.Object is not { } aimed || state.Object(aimed) is not { Zone: Zone.Battlefield } held || held.Controller == me
-            || Characteristics.Of(state, held) is not { IsCreature: true, Power: <= 0, Abilities.Count: 0 }
-            || !state.Battlefield.Any(x => x.AttachedTo == aimed && x.Controller == me && x.Card.Abilities.OfType<StaticAbility>().Any(a => NodeWalker.Nodes(a.Effect).OfType<LoseAllAbilities>().Any())))
-            return false;
-        // (An ability costs a card when its source is given up for it.)
-        if (source.Zone == Zone.Battlefield && !Characteristics.AbilitiesOf(state, source).OfType<ActivatedAbility>().Any(x => x.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: Self } })))
-            return false;
-        if (TargetIntent.Of(state, asked).Intent != Intent.Harm)
-            return false;
-        var attack = state.ActivePlayer == me && state.Step < Step.DeclareBlockers
-            ? state.Battlefield.Where(x => x.Controller == me && x.Id != id && !x.PhasedOut && (x.Attacking || !x.Tapped)).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature && !x.Cant("Attack")).Sum(x => Math.Max(0, x.Power)) : 0;
-        return attack < state.Player(held.Controller).Life;
     }
 
     static bool AnswersCasts(GameState state, PlayerId me) =>
