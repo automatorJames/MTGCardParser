@@ -79,17 +79,22 @@ export const keep = (p: Player): Player => { const state = p.state ?? (player?.i
 /** For the parts of the game that stand on their own: asks something at an address of this player's, and takes in what the player has now, if that is the answer. */
 export const theirs = { ask: <T>(path: string, method?: string, body?: unknown) => ask<T>(mine(path), method, body), have: keep }
 
+let lately: { card: string; coins: number; copy: number | null } | null = null
+
 export const world = {
   players: () => ask<Summary[]>('players'),
   begin: async (color: number, seed: number) => keep(await ask<Player>('players', 'POST', { color, seed })),
   open: async (id: number) => keep(await ask<Player>(`players/${id}`)),
   forget: (id: number) => ask<void>(`players/${id}`, 'DELETE'),
   close: () => have(null),
+  /** What was found last, for whoever speaks of it. */
+  get lately() { return lately },
   /** A card found: null where it had been taken before. */
   async find(rarity: number, place: string | null): Promise<{ card: string; coins: number; copy: number | null } | null> {
     const f = await ask<{ card: string | null; coins: number; copy: number | null; player: Player }>(mine('/found'), 'POST', { rarity, place })
+    lately = f.card ? { card: f.card, coins: f.coins, copy: f.copy } : null
     keep(f.player)
-    return f.card ? { card: f.card, coins: f.coins, copy: f.copy } : null
+    return lately
   },
   /** Sits down to a duel with whoever plays that deck. */
   duel: (foe: { deck: string; foe: string; strength: number; life: number; place?: string; by?: string }) => ask<Duel>(mine(foe.by ?? '/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life, place: foe.place }),
