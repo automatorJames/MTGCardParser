@@ -1,0 +1,22 @@
+import { memo, useEffect, useRef } from 'react'
+import { wildOf } from '../../cards/wild.ts'
+import type { Player } from '../../cards/world.ts'
+import type { Game } from '../../game.ts'
+import { tell } from '../../world/wild/told.ts'
+import type { Widget } from './index.ts'
+
+/** Tells the world what the game's server says there is on the road, and says so when there is news. */
+const Road = memo(function Road({ game, player }: { game: Game; player: Player | null }) {
+  const wild = wildOf(player), known = useRef<typeof wild | null>(null)
+  useEffect(() => {
+    tell(game.sim, wild)
+    const was = known.current
+    known.current = wild
+    if (!was || !player) return
+    const back = was.away.filter(x => !wild.away.some(y => y.id === x.id)), cards = back.flatMap(x => x.cards)
+    if (cards.length) game.onSay(cards.length === 1 ? `Your ${cards[0].name}, back where it belongs.` : `Yours again: ${cards.map(c => c.name).join(', ')}.`)
+  }, [game, player, wild])
+  return null
+})
+
+export const wild: Widget = { name: 'wild', component: ({ game, player }) => <Road game={game} player={player} /> }

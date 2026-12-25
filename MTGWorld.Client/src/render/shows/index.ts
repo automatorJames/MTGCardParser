@@ -1,3 +1,5 @@
+import { away } from './away.ts'
+import { shiny } from './shiny.ts'
 import type { Show } from './show.ts'
 import { tempers } from './tempers.ts'
 
@@ -6,4 +8,6 @@ import { tempers } from './tempers.ts'
 
 export const makeShows = (): Show[] => [
   tempers(),
+  shiny(),
+  away(),
 ]

@@ -28,6 +28,8 @@ export interface Sleeves { kind: number; name: string; price: number; duels: num
 export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null; sleeves: Sleeves[] }
 /** A duel for a card out of each deck: the match, as the duel hub knows it, against whom, how many lands the player's deck had to be made up with, and which cards were too worn to be in it. */
 export interface Duel { id: number; match: string; foe: string; deckName: string; yours: string; theirs: string; lands: number; land: string | null; worn?: string[] | null; copy?: number | null }
+/** By what a part of the game knows whom it is with (Actor.post), where one does. */
+export interface Duel { key?: string | null }
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
