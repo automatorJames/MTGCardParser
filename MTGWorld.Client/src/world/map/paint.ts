@@ -27,3 +27,23 @@ export function painted(a: Area, owners: Readonly<Record<number, number>>): Area
     sites: a.sites.map(s => (s.pass ? { ...s, pass: { ...s.pass } } : { ...s })),
   }
 }
+
+/** Gives patches of a world that is lived in to others, there and then: like is the same world as makeOverworld would give it to them. Says which have changed. */
+export function repaint(a: Area, like: Area): number[] {
+  const { w, territory } = a, changed = a.territories!.filter(t => t.owner !== like.territories![t.id - 1].owner)
+  if (!changed.length) return []
+  const ids = new Set(changed.map(t => t.id)), boxes = new Map(changed.map(t => [t.id, { x: Infinity, y: Infinity, to: { x: 0, y: 0 } }]))
+  for (const t of changed) t.owner = like.territories![t.id - 1].owner
+  for (let k = 0; k < a.region.length; k++) {
+    const b = boxes.get(territory![k])
+    if (!b) continue
+    a.region[k] = like.region[k]
+    const x = k % w, y = (k / w) | 0
+    b.x = Math.min(b.x, x); b.y = Math.min(b.y, y); b.to.x = Math.max(b.to.x, x); b.to.y = Math.max(b.to.y, y)
+  }
+  // Whatever else has been stood on the land meanwhile is left alone.
+  const known = new Map(like.props.map(p => [`${p.x},${p.y}`, p]))
+  a.props = a.props.map(p => (ids.has(territory![Math.floor(p.y) * w + Math.floor(p.x)]) && known.get(`${p.x},${p.y}`)) || p)
+  a.changes = [...(a.changes ?? []), ...[...boxes].map(([id, b]) => ({ id, x: b.x, y: b.y, w: b.to.x - b.x + 1, h: b.to.y - b.y + 1 }))]
+  return [...ids]
+}
