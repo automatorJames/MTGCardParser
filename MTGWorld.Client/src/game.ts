@@ -172,8 +172,12 @@ export class Game {
     this.onKey(code)
   }
 
+  /** The one button for doing things. Pointed at someone or something too far off for it, it sends the player there to do it. */
   private act() {
-    this.sim.act(this.aim())
+    const { sim } = this, at = sim.target ?? sim.guard ?? sim.near, busy = at || sim.threatened || sim.ambusher || sim.encounter || sim.scene || sim.systems.some(s => s.prompt?.(sim))
+    const far = busy ? null : this.under()
+    if (far) sim.visit(far)
+    else sim.act(this.aim())
   }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
