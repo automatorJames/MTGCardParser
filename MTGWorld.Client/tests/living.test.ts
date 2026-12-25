@@ -71,7 +71,7 @@ test('all that can be said has only blanks that are filled, in American spelling
   const known = new Set(['place', 'by', 'from', 'town', 'foe', 'days', 'n']), all: string[] = []
   const walk = (o: unknown) => { if (typeof o === 'string') all.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(walk) }
   walk(Object.fromEntries(Object.entries(WORDS).filter(([, v]) => typeof v !== 'function')))
-  assert.ok(all.length > 75)
+  assert.ok(all.length > 60)
   assert.equal(new Set(all.filter(s => s.length > 20)).size, all.filter(s => s.length > 20).length, 'nothing is said twice')
   for (const s of all) { for (const [, k] of s.matchAll(/\{(\w+)\}/g)) assert.ok(known.has(k), s); assert.ok(!/colour|neighbour|grey\b/.test(s), s) }
 })

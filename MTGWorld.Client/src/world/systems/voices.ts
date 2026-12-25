@@ -78,9 +78,11 @@ export function voices(): Voices {
     sayable(sim, soul, who) {
       const town = others(soul), times = new Map<string, number>(), alike = new Map<string, number>()
       for (const m of town) for (const k of m.keys()) { times.set(k, (times.get(k) ?? 0) + 1); alike.set(sort(k), (alike.get(sort(k)) ?? 0) + 1) }
+      // One good piece of advice from each is enough, and not the same again in the next town.
+      const wise = [...said.get(soul.id)?.keys() ?? []].some(k => k.startsWith('tip')), tipped = (f: Fact) => (!f.key.startsWith('tip') ? 1 : (wise ? 0.4 : 1) * ([...said.values()].some(m => m.has(f.key)) ? 0.5 : 1))
       const wish = (f: Fact) => {
         const can = ways(f, soul), trade = can.some(i => typeof f.lines[i] !== 'string') ? 1.12 : 1, heard = Math.max(...can.map(i => since(f, i)))
-        return f.weight * trade * (0.82 + 0.36 * luckOf(f.key, soul)) * (f.weight < 90 && heard < 14 ? 0.6 : f.weight < 90 && heard < 40 ? 0.85 : 1) * (f.weight >= 90 ? 0.7 : STALE) ** (times.get(f.key) ?? 0) * (f.weight >= 90 ? 1 : ALIKE ** Math.min(6, alike.get(sort(f.key)) ?? 0))
+        return f.weight * trade * (f.weight >= 90 ? 1 : 0.82 + 0.36 * luckOf(f.key, soul)) * (f.weight < 90 && heard < 14 ? 0.6 : f.weight < 90 && heard < 40 ? 0.85 : 1) * (f.weight >= 90 ? 0.7 : STALE) ** (times.get(f.key) ?? 0) * tipped(f) * (can.every(i => town.some(m => m.get(f.key) === i)) ? 0.3 : 1) * (f.weight >= 90 ? 1 : ALIKE ** Math.min(6, alike.get(sort(f.key)) ?? 0))
       }
       const know = { deeds, run, mat: me.mat, spoke: (id: string) => said.has(id), market, word }
       return factsFor(sim, soul, know, who).filter(f => f.weight > 0 && ways(f, soul).length).map(f => ({ f, w: wish(f) })).sort((a, b) => b.w - a.w).map(({ f }) => f)
@@ -102,7 +104,7 @@ export function voices(): Voices {
       said.set(soul.id, mine)
       if (said.size > PEOPLE) said.delete(said.keys().next().value!)
       f.then?.()
-      const text = fill(raw(f, i), f.b as Record<string, string | number>)
+      const text = fill(raw(f, i), f.b as Record<string, string | number>).replace(/\b([Aa]) (?=[AEIO][a-z])/g, '$1n ')
       // The machines have only the one voice.
       return soul.look === 'attendant' ? text.toUpperCase() : text
     },
