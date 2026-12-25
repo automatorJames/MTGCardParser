@@ -351,6 +351,23 @@ public sealed class BotShorthandTests
         Assert.Equal(["Hill Giant", "Hill Giant"], game.State.Battlefield.Where(x => !x.Card.IsLand).Select(x => x.Card.Name));
     }
 
+    // The user's game: five creatures went into five 2/2s and a 3/4, the user at 3 life, and all five died, a won game thrown away: the rollouts had the user block the biggest with the least of its creatures.
+    [Fact]
+    public void It_does_not_run_its_creatures_into_as_many_blockers()
+    {
+        string[] mine = ["Grizzly Bears", "Grizzly Bears", "Hill Giant", "Raging Goblin", "Raging Goblin"];
+        Assert.All(Enumerable.Range(1, 3), seed =>
+        {
+            var game = Board(mine, ["Rootwise Survivor", .. Enumerable.Repeat("Grizzly Bears", 5)], Bot(seed), new HeuristicAgent(seed));
+            foreach (var player in new[] { P0, P1 })
+                foreach (var land in Enumerable.Repeat("Island", 6))
+                    Put(game, Cards.Basic(land), player);
+            game.Emit(new LifeChanged(P1, -17, "test"));
+            game.PlayTurn(P0);
+            Assert.DoesNotContain(game.Log.OfType<AttackersDeclared>(), x => x.Attackers.Count >= 4);
+        });
+    }
+
     // Winter's Intervention (2 damage) was cast at an attacking Arabella, a 1/3, every time, and nothing died.
     [Fact]
     public void Removal_waits_for_a_creature_it_kills()
