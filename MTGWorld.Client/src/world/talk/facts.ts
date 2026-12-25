@@ -108,7 +108,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
   const own = (town: Site) => town.id === home.id
 
   // For the first days: how one gets on. Nobody tells what the player has plainly found out already.
-  if (day < 4 && sim.released === 0 && (me.spot === 'street' || me.spot === 'inn')) {
+  if (day < 4 && sim.released === 0 && !GUARDIANS.some(g => sim.beaten.has(postOf(g))) && (me.spot === 'street' || me.spot === 'inn')) {
     const did = (...kinds: Deed['kind'][]) => know.deeds.some(d => kinds.includes(d.kind)), goal = nextGoal(sim), tip = (topic: Topic, weight: number, b: Blanks = {}) => add(topic, topic, weight - 10, b)
     if (!did('courier')) tip('tipCourier', 74)
     if (!me.child) {
@@ -129,7 +129,7 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
   /** How much of a stir it still makes: less every day. What it isn't known when it was is old. */
   const stir = (d: Deed, first: number, loses = 11) => (d.day === null ? first * 0.5 : first - (day - d.day) * loses)
   for (const d of recent) {
-    const n = (counts.get(d.kind) ?? 0) + 1, key = `deed/${d.id}`, add_ = (topic: Topic, weight: number, b: Blanks = d.b) => { if (weight > 18) add(key, topic, weight - n * 3, b, () => tell(d, me)) }
+    const n = (counts.get(d.kind) ?? 0) + 1, key = `deed/${d.id}`, add_ = (topic: Topic, weight: number, b: Blanks = d.b) => { if (weight > 18) add(key, topic, weight - n * 3, b.near === home.name ? { ...b, near: undefined } : b, () => tell(d, me)) }
     counts.set(d.kind, n)
     if (d.kind === 'won' || d.kind === 'lost') {
       if (n > (d.kind === 'won' ? 3 : 2)) continue
