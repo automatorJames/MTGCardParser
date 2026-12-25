@@ -4,7 +4,7 @@ import { ROBBERS_CAST } from '../src/world/robbers/cast.ts'
 import { trophyOf } from '../src/world/ownshop/look.ts'
 import type { Caller, OwnShop } from '../src/world/ownshop/types.ts'
 import { rateAt } from '../src/world/ownshop/types.ts'
-import { answerTo, greeting, newsLine, newsLines } from '../src/world/ownshop/words.ts'
+import { answerTo, greeting, newsLine, newsLines, worthTelling } from '../src/world/ownshop/words.ts'
 import { GUARDIANS } from '../src/world/guardians/index.ts'
 import { findPath } from '../src/world/path.ts'
 import { Sim } from '../src/world/sim.ts'
@@ -109,6 +109,12 @@ test('everything there is to tell is told in a line, with nothing left open in i
   }
   const eight = newsLines(Array.from({ length: 8 }, () => ({ kind: 'sold', seed: 3, creature: null, card: 'Fog', coins: 4, with: null, count: 1 })))
   assert.equal(new Set(eight).size, 8)
+  // Nobody hears of the same turnip twice: those who bought nothing are told of in each way once, and the rest are counted.
+  const news = (kind: string, n: number, count = 1) => Array.from({ length: n }, (_, i) => ({ kind, seed: i, creature: null, card: 'Fog', coins: 4, with: null, count }))
+  const busy = worthTelling([...news('poor', 9), ...news('sold', 2), ...news('others', 1, 9)])
+  assert.equal(newsLines(busy).filter(l => l.includes('turnip')).length, 1)
+  assert.deepEqual(busy.map(n => n.kind), ['poor', 'poor', 'poor', 'poor', 'poor', 'sold', 'sold', 'others'])
+  assert.equal(busy[7].count, 13); assert.equal(busy[7].coins, 4)
   assert.match(newsLine({ kind: 'sold', seed: 0, creature: null, card: 'Fog', coins: 4, with: null, count: 1 }), /^A baker, floury, bought Fog/)
   for (const wants of ['buy', 'sell', 'talk'] as const) for (let seed = 0; seed < 40; seed++) assert.doesNotMatch(greeting(caller({ wants, seed, taste: seed % 2 === 0 })), /[{}]/)
   for (const said of ['deal', 'half', 'yielded', 'pack', 'closer', 'more', 'last', 'left', 'gone', 'fake', 'worn']) for (const sells of [false, true]) assert.doesNotMatch(answerTo(said, 5, 9, sells), /[{}]|undefined/)
