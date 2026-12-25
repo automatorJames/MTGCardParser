@@ -14,16 +14,19 @@ const EARTH = hex('#6d5140'), BARK = hex('#8a6344'), MOSS = hex('#5f8f4a'), GLOW
 function sleeper(o: Door): { back: Model; jaw: Model; lids: Model } {
   const back = new Model(), jaw = new Model(), lids = new Model(), r = rng(o.link.id + 7), c = lit(BARK, 0.92 + r() * 0.2), low = lit(c, 0.6)
   // A mouth to walk in at, with the bark thick around it.
-  for (const s of [-1, 1]) { back.box(s * 1.32 - 0.24, 0, -0.34, 0.48, 2.0, 0.68, c, 'roof'); back.soft(s * 1.4, 0.18, 0.1, 0.42, 0.3, 0.5, lit(c, 0.85), r); back.tube([s * 1.35, 0.2, 0.2], [s * 1.85, 0, 0.62], 0.16, 0.05, 6, lit(c, 0.9)) }
-  back.box(-1.56, 1.34, -0.4, 3.12, 1.0, 0.8, lit(c, 1.04), 'roof'); back.soft(0, 2.32, 0, 1.5, 0.3, 0.42, lit(c, 1.1), r); back.box(-1.1, 1.24, -0.3, 2.2, 0.14, 0.6, low)
+  for (const s of [-1, 1]) { back.box(s * 1.32 - 0.24, 0, -0.34, 0.48, 2.0, 0.68, c); back.soft(s * 1.4, 0.18, 0.1, 0.42, 0.3, 0.5, lit(c, 0.85), r); back.tube([s * 1.35, 0.2, 0.2], [s * 1.85, 0, 0.62], 0.16, 0.05, 6, lit(c, 0.9)) }
+  back.box(-1.56, 1.34, -0.4, 3.12, 1.0, 0.8, lit(c, 1.04)); back.soft(0, 2.32, 0, 1.5, 0.3, 0.42, lit(c, 1.1), r); back.box(-1.1, 1.24, -0.3, 2.2, 0.14, 0.6, low)
   for (let i = 0; i < 7; i++) { const x = -0.9 + i * 0.3; if (i !== 3) back.tube([x, 1.32, 0.24], [x + 0.02, 1.12 - (i % 2) * 0.05, 0.28], 0.07, 0.02, 5, PALE) }
+  // Bark, in long uneven ridges.
+  for (let i = 0; i < 13; i++) { const x = -1.5 + i * 0.25, k = 0.72 + r() * 0.5; back.tube([x, 1.42, 0.4], [x + (r() - 0.5) * 0.14, 2.3, 0.36], 0.05 + r() * 0.05, 0.03, 5, lit(c, k)); jaw.tube([x * 0.7, 0.04, 0.3], [x * 0.72, 1.0, 0.27], 0.05 + r() * 0.05, 0.05, 5, lit(c, k)) }
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) back.tube([s * (1.14 + i * 0.13), 0.1, 0.34], [s * (1.12 + i * 0.13), 1.4, 0.32], 0.06, 0.05, 5, lit(c, 0.74 + r() * 0.5))
   // Moss for hair, a nose that was a branch, and mushrooms where an ear would be.
   for (let i = 0; i < 11; i++) back.soft(-1.3 + i * 0.26, 2.5 + Math.sin(i * 2.2) * 0.07, 0.1 + r() * 0.2, 0.24, 0.17, 0.24, lit(MOSS, 0.8 + r() * 0.5), r)
-  back.tube([0, 1.72, 0.38], [0.06, 1.56, 0.86], 0.16, 0.13, 7, lit(c, 1.16)); back.soft(0.06, 1.55, 0.88, 0.16, 0.14, 0.12, lit(c, 1.28), r)
+  back.tube([0, 1.8, 0.38], [0.08, 1.58, 0.98], 0.23, 0.19, 7, lit(c, 1.3)); back.soft(0.08, 1.57, 1.0, 0.24, 0.2, 0.17, lit(hex('#c8785a'), 1.05), r)
   for (const [x, y, k] of [[1.5, 1.6, 1], [1.62, 1.3, 0.7]]) { back.tube([x, y - 0.14, 0.3], [x + 0.06, y, 0.42], 0.05, 0.05, 5, PALE); back.soft(x + 0.08, y + 0.03, 0.44, 0.17 * k, 0.09 * k, 0.17 * k, hex('#d8584a'), r) }
-  for (const s of [-1, 1]) { back.soft(s * 0.62, 1.86, 0.38, 0.27, 0.2, 0.12, INK, r); back.soft(s * 0.62, 1.85, 0.44, 0.21, 0.16, 0.1, hex('#f4f0d8'), r); back.soft(s * 0.6, 1.83, 0.53, 0.085, 0.09, 0.05, INK, r); back.box(s * 0.62 - 0.32, 2.06, 0.36, 0.64, 0.1, 0.14, low) }
-  for (const s of [-1, 1]) { lids.soft(s * 0.62, 0, 0.42, 0.28, 0.21, 0.16, lit(c, 1.18), r); lids.box(s * 0.62 - 0.24, -0.07, 0.565, 0.48, 0.035, 0.03, low); for (const u of [-0.16, 0, 0.16]) lids.box(s * 0.62 + u - 0.015, -0.13, 0.56, 0.03, 0.07, 0.03, low) }
-  jaw.box(-1.12, 0, -0.26, 2.24, 1.14, 0.56, lit(c, 0.96), 'roof'); jaw.box(-1.02, 1.1, -0.2, 2.04, 0.1, 0.5, hex('#8a3a3a')); for (let i = 0; i < 6; i++) jaw.tube([-0.78 + i * 0.31, 1.14, 0.26], [-0.78 + i * 0.31, 1.34 - (i % 2) * 0.06, 0.26], 0.08, 0.02, 5, PALE)
+  for (const s of [-1, 1]) { back.soft(s * 0.74, 1.88, 0.42, 0.4, 0.31, 0.14, INK, r); back.soft(s * 0.74, 1.87, 0.5, 0.33, 0.25, 0.12, hex('#f8f4dc'), r); back.soft(s * 0.7, 1.83, 0.62, 0.13, 0.14, 0.05, INK, r); back.tube([s * 0.34, 2.12 + (s > 0 ? 0.1 : 0), 0.5], [s * 1.18, 2.2, 0.44], 0.1, 0.07, 6, lit(MOSS, 1.15)) }
+  for (const s of [-1, 1]) { lids.soft(s * 0.74, 0, 0.47, 0.42, 0.33, 0.2, lit(c, 1.5), r); lids.box(s * 0.74 - 0.36, -0.13, 0.62, 0.72, 0.055, 0.05, INK); for (const u of [-0.25, -0.08, 0.09, 0.26]) lids.box(s * 0.74 + u - 0.02, -0.24, 0.6, 0.045, 0.12, 0.05, INK) }
+  jaw.box(-1.12, 0, -0.26, 2.24, 1.14, 0.56, lit(c, 0.96)); jaw.box(-1.02, 1.1, -0.2, 2.04, 0.1, 0.5, hex('#8a3a3a')); for (let i = 0; i < 6; i++) jaw.tube([-0.78 + i * 0.31, 1.14, 0.26], [-0.78 + i * 0.31, 1.34 - (i % 2) * 0.06, 0.26], 0.08, 0.02, 5, PALE)
   jaw.box(-0.7, 0.95, 0.29, 1.4, 0.05, 0.03, low); for (let i = 0; i < 8; i++) jaw.tube([-0.7 + i * 0.2, 0.74, 0.28], [-0.72 + i * 0.205, 0.3 - (i % 3) * 0.1, 0.34], 0.075, 0.02, 5, lit(MOSS, 0.75 + (i % 3) * 0.2))
   return { back, jaw, lids }
 }
@@ -89,7 +92,7 @@ export const cellar: Style = {
           // Its lids lift for a knock, or by a hair for the one that only pretends.
           const peeks = o.temper === 'light' && !o.up ? (o.calm > 0 ? 0.6 * (1 - o.calm / QUIET) : 0.75) : 0
           d.wide += ((o.up ? 0 : cross ? 1 : peeks) - d.wide) * e(12)
-          d.l.position.y = 1.87 + d.wide * 0.27; d.l.scale.y = 1 - d.wide * 0.4
+          d.l.position.y = 1.87 + d.wide * 0.38; d.l.scale.y = 1 - d.wide * 0.4
           d.g.rotation.z = since < 0.5 ? Math.sin(since * 40) * 0.03 * (1 - since * 2) : 0
           const n = (clock * 0.45 + o.link.id * 0.3) % 1, asleep = d.wide < 0.3
           d.z.visible = asleep; d.z.position.set(o.link.x + 0.6 + Math.sin(n * 7) * 0.12 + n * 0.3, 2.2 + n * 0.9, o.link.y + 0.5); d.z.scale.setScalar(0.4 + n * 0.9); d.z.material.opacity = Math.sin(n * Math.PI)
