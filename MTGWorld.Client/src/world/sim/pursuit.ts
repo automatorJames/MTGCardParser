@@ -46,7 +46,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
   if (a.fedUp) { a.fedUp = false; quit(sim, a, SULK) }
   if (['flee', 'peek', 'trip', 'squeeze'].includes(a.mood)) a.nerve -= dt
   // Couriers run from the player whatever the player has just been through.
-  const flees = t.behavior === 'flee', spared = !flees && (sim.shield > 0 || sim.away)
+  const sight = t.sight * sim.knack.seen, flees = t.behavior === 'flee', spared = !flees && (sim.shield > 0 || sim.away)
   const wary = sim.grace <= 0 && p.mood !== 'fallen' && !spared
   if (spared && (a.mood === 'chase' || a.mood === 'notice' || a.mood === 'fume')) { a.mood = 'home'; a.timer = 2 }
   if (sim.away && !flees && a.mood !== 'hidden' && a.mood !== 'bolt' && a.mood !== 'squeeze' && keepOff(sim, a, toPlayer, dt)) return
@@ -56,7 +56,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
     case 'hidden':
       // A slight stir in the leaves, from close by, is all the warning there is.
       if (toPlayer < 4.4 && a.timer < 0) { a.timer = 1.6 + sim.random() * 2.2; sim.happen('rustle', a) }
-      if (wary && a.numb <= 0 && toPlayer < t.sight) {
+      if (wary && a.numb <= 0 && toPlayer < sight) {
         a.mood = 'chase'
         a.vz = SPRING
         a.facing = Math.atan2(p.y - a.y, p.x - a.x)
@@ -154,7 +154,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       break
     }
   }
-  if (wary && toPlayer < t.sight && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush' && (flees || (a.numb <= 0 && fromHome(a) < TETHER.near && abroad(a) < 1))) {
+  if (wary && toPlayer < sight && (a.mood === 'idle' || a.timer < 0) && t.behavior !== 'ambush' && (flees || (a.numb <= 0 && fromHome(a) < TETHER.near && abroad(a) < 1))) {
     a.mood = 'notice'
     a.timer = t.behavior === 'flee' ? 0.25 : 0.45
     sim.happen('notice', a)

@@ -29,8 +29,7 @@
 .bounties .bounty-pay { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .bounties .bounty-pay .coins { font-size: 19px; }
 .bounties .prize-card, .bounties .bounty-fits .pocket > span, .pick-one .pick-three .pocket { position: relative; }
-.bounties .bounty-pack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px; text-align: center; color: #fff6dc; background: linear-gradient(115deg, #41307a, #7a4fa8 42%, #c79be0 50%, #7a4fa8 58%, #41307a); border-block: 5px solid; border-image: repeating-linear-gradient(90deg, #d8c9f0 0 3px, #6b5a90 3px 6px) 5; }
-.bounties .bounty-pack b { font: 400 15px/1 'Jersey 10', monospace; } .bounties .bounty-pack small { font-size: 11px; }
+.bounties .bounty-pack { filter: drop-shadow(0 3px 5px #0008); }
 
 .bounties .bounty-held { width: min(1120px, 100%); }
 .bounties .bounty-held h3 { margin: 0 0 10px; font-weight: 400; font-size: 21px; color: #ffd98a; }

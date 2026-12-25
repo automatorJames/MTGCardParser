@@ -38,7 +38,7 @@ function reach(area: Area): Set<number> {
 }
 
 test('every dungeon that chance lays out is whole: all of it can be got to, and nothing else', () => {
-  for (const [kind, land] of LAND) for (let depth = 1; depth <= 5; depth++) for (let seed = 0; seed < 12; seed++) for (const castle of depth < 3 ? [false, true] : [false]) {
+  for (const [kind, land] of [...LAND, ['hive', Colorless] as [KindName, number]]) for (let depth = 1; depth <= 5; depth++) for (let seed = 0; seed < 12; seed++) for (const castle of depth < 3 ? [false, true] : [false]) {
     if (castle && land === Colorless) continue
     const area = make(kind, land, depth, castle, seed), d = area.deep!, what = `${kind} ${depth} ${seed}${castle ? ' castle' : ''}`
     assert.ok(d.rooms.length >= 4 && d.rooms.length <= 9, `${what}: ${d.rooms.length} rooms`)
@@ -49,6 +49,7 @@ test('every dungeon that chance lays out is whole: all of it can be got to, and 
     reveal(area)
     const all = new Set<number>()
     if (kind === 'library') { const t = d.trick as Waters; for (const high of [true, false]) { t.high = high; for (const l of t.wet) for (let y = l.link.y0; y <= l.link.y1; y++) for (let x = l.link.x0; x <= l.link.x1; x++) area.hurdle[y * area.w + x] = 0 } }
+    if (kind === 'hive') area.hurdle.fill(0)
     for (const l of d.links) if (kind !== 'archive') for (const k of l.tiles) area.blocked[k] = 0
     if (kind === 'archive') for (let k = 0; k < d.rock.length; k++) if (d.rock[k] === 2 && !area.sites.some(s => tileAt(area, s.x, s.y) === k)) area.blocked[k] = 0
     for (const l of d.links) for (const k of l.tiles) area.blocked[k] = 0

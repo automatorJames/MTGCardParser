@@ -15,13 +15,26 @@ test('no issue has a blank left in it, whatever there is to tell', () => {
   const some: News[] = [
     duel(9, true, 'quorum'), duel(8, true), duel(7, false), { kind: 'release', subject: 'arn', count: 1, at: at(6), card: null, price: 0, set: 'Arabian Nights', detail: { set: 1 } },
     { kind: 'found', subject: 'Fog', count: 1, at: at(5), card: 'Fog', price: 5, set: null, detail: { place: 'chest/12', coins: 3 } }, { kind: 'sold', subject: 'Fog', count: 1, at: at(4), card: 'Fog', price: 5, set: null, detail: { coins: 2 } },
-    { kind: 'draft', subject: 'lea', count: 1, at: at(3), card: null, price: 0, set: 'Alpha', detail: { won: 3, lost: 0 } }, { kind: 'bounty', subject: 'goat', count: 1, at: at(2), card: null, price: 0, set: null, detail: { bounty: 'The Goat', price: 50 } }, duel(1, true, 'Craw Wurm', { won: null }),
+    { kind: 'draft', subject: 'lea', count: 1, at: at(3), card: null, price: 0, set: 'Alpha', detail: { won: 3, lost: 0 } }, { kind: 'bounty', subject: 'goat', count: 1, at: at(2), card: null, price: 0, set: null, detail: { name: 'The Goat', coins: 50 } }, { kind: 'robbed', subject: '', count: 1, at: at(2), card: null, price: 0, set: null, detail: { robber: 'hush', coins: 5 } }, duel(1, true, 'Craw Wurm', { won: null }),
   ]
   for (let i = 0; i < 60; i++) {
     const e = printed(facts({ news: some.slice(i % 9), falls: i % 4, newTown: i % 5 === 0 }), i, i)
     assert.ok(e.stories.length >= 2, `issue ${i} has ${e.stories.length}`)
     assert.doesNotMatch(whole(e), /[{}]|undefined|null|NaN/)
     assert.equal(new Set(e.stories.map(s => s.headline)).size, e.stories.length)
+  }
+})
+
+test('robbers are named, with what they took, and those who were caught as well', () => {
+  const news = (kind: string, subject: string, detail: News['detail'], card: string | null = null): News => ({ kind, subject, count: 1, at: at(1), card, price: 0, set: null, detail })
+  for (let i = 0; i < 12; i++) {
+    const [taken] = printed(facts({ news: [news('robbed', 'Fog', { robber: 'crumpet', coins: 0 }, 'Fog')] }), i, i).stories
+    assert.deepEqual([taken.when, taken.foe], ['robbery', 'Captain Crumpet'])
+    assert.match(taken.body, /Fog/)
+    assert.match(printed(facts({ news: [news('robbed', '', { robber: 'wick', coins: 1 })] }), i, i).stories[0].body, /1 coin\b/)
+    const [caught] = printed(facts({ news: [news('robber', 'overdue', null)] }), i, i).stories
+    assert.deepEqual([caught.when, caught.foe], ['robberCaught', 'Madam Overdue'])
+    assert.equal(printed(facts({ news: [news('bounty', 'goat', { name: 'The Goat', coins: 50 })] }), i, i).stories[0].when, 'bounty')
   }
 })
 

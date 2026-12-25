@@ -1,5 +1,6 @@
 import { KEEPS } from '../guardians/keeps.ts'
 import { PASSES } from '../guardians/passes.ts'
+import { ROBBERS_CAST } from '../robbers/cast.ts'
 import { pick, rng, type Rng } from '../rng.ts'
 import { ADS, type Ad, BLANKS, type Blank, CHESS, CORRECTIONS, type Happening, HOROSCOPES, LETTERS, type Letter, type Puzzle, STORIES, WEATHER } from './pages.ts'
 
@@ -51,6 +52,7 @@ export const FIRST = 4117
 
 interface Event { when: Happening; weight: number; says: Partial<Record<Blank, string | number>>; subject: string }
 
+const robberOf = (key: unknown) => ROBBERS_CAST.find(r => r.key === key)
 const guardianOf = (key: string) => [...KEEPS, ...PASSES].find(g => g.key === key)
 const text = (x: unknown): string | undefined => (typeof x === 'string' && x ? x : undefined)
 const number = (x: unknown): number | undefined => (typeof x === 'number' ? x : undefined)
@@ -75,12 +77,15 @@ function events({ news, since, falls, newTown, where }: Facts): Event[] {
     else if (n.kind === 'draft') add((number(d.won) ?? 0) > (number(d.lost) ?? 0) && !number(d.lost) ? 'draftWon' : 'draftLost', 8 - late, { set: n.set ?? undefined, foe: text(d.foe), card: text(d.card) }, `draft/${n.at}`)
     else if (n.kind === 'bought') add('bought', 2 - late + (n.price > 200 ? 3 : 0), { card: n.card ?? undefined, price: coins }, `bought/${n.at}`)
     else if (n.kind === 'sold') add('sold', 2.2 - late + (n.price > 200 ? 3 : 0), { card: n.card ?? undefined, price: coins, worth: price }, `sold/${n.at}`)
-    // These say in so many words what the paper asks for.
-    else if (n.kind === 'bounty' || n.kind === 'robbery' || n.kind === 'patch') {
+    // This says in so many words what the paper asks for.
+    else if (n.kind === 'patch') {
       const says: Event['says'] = {}
-      for (const b of BLANKS[n.kind]) says[b] = (d[b] as string | number | undefined) ?? (b === 'price' ? coins : undefined)
-      add(n.kind, 6 - late, says, `${n.kind}/${n.at}`)
-    }
+      for (const b of BLANKS.patch) says[b] = d[b] as string | undefined
+      add('patch', 6 - late, says, `patch/${n.at}`)
+    } else if (n.kind === 'bounty') add('bounty', 6 - late, { bounty: text(d.name), price: coins }, `bounty/${n.at}`)
+    // The night says who by a robber's key, and what by the card, or else the coins.
+    else if (n.kind === 'robbed') add('robbery', 6 - late, { foe: robberOf(d.robber)?.name, loss: n.card ?? (coins ? `${coins} ${coins === 1 ? 'coin' : 'coins'}` : undefined) }, `robbery/${n.at}`)
+    else if (n.kind === 'robber') add('robberCaught', 5.5 - late, { foe: robberOf(n.subject)?.name }, `caught/${n.at}`)
   })
   if (falls >= 2) add('falls', 3, { count: falls })
   if (newTown) add('newTown', 3.2, {})

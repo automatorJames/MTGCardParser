@@ -37,12 +37,22 @@ public static class Dungeons
     /// </summary>
     public const int Life = 20, Draught = 10;
 
-    public static readonly string[] Kinds = ["crypt", "library", "catacomb", "foundry", "cellar", "archive"];
+    public static readonly string[] Kinds = ["crypt", "library", "catacomb", "foundry", "cellar", "archive", "hive"];
+
+    /// <summary>The one hive there is, as the page names it (src/world/dungeons).</summary>
+    public const string Hive = "dungeon/hive";
 
     public static DungeonDoor Checked(DungeonDoor x) =>
-        x is { Key: { Length: > 0 and <= 40 } key } && Kinds.Contains(x.Kind) && (key.StartsWith("dungeon/") || key.StartsWith("castle/")) && Bosses.Of(x.Kind, x.Castle, x.Land) is not null
+        x is { Key: { Length: > 0 and <= 40 } key } && Kinds.Contains(x.Kind) && (key.StartsWith("dungeon/") || key.StartsWith("castle/")) && key == Hive == (x.Kind == "hive") && Bosses.Of(x.Kind, x.Castle, x.Land) is not null
             ? x with { Depth = Math.Clamp(x.Depth, 1, 5) }
             : throw new RefusedException("There is no such place.");
+
+    /// <summary>The hive's lid stays on until the set is out that has its queen in it.</summary>
+    public static void Open(DungeonDoor at, int released)
+    {
+        if (at.Kind == "hive" && released < Bosses.Stronghold)
+            throw new RefusedException("There is a lid on it.");
+    }
 
     /// <summary>Whom one plays at the end, and what they openly begin with: the deeper, the more.</summary>
     public static Challenge Boss(DungeonDoor at, int released)
@@ -52,8 +62,8 @@ public static class Dungeons
             Ahead: at.Castle || at.Depth < 3 ? null : new SeatAhead(at.Depth > 4 ? 1 : 0, 1), Place: $"{at.Key}/boss") { Own = boss.At(released) };
     }
 
-    /// <summary>The prize for getting to the end of it, which is told at the door and stays what it was said to be.</summary>
-    public static DungeonPrize Prize(Random chance, DungeonDoor at, int released, Market market, Calendar calendar) => chance.Next(10) switch
+    /// <summary>The prize for getting to the end of it, which is told at the door and stays what it was said to be. From the hive one brings its queen home.</summary>
+    public static DungeonPrize Prize(Random chance, DungeonDoor at, int released, Market market, Calendar calendar) => at.Kind == "hive" ? new(Card: "Sliver Queen") : chance.Next(10) switch
     {
         // The best of a few, the more of them the deeper it lies.
         < 5 => new(Card: Enumerable.Range(0, at.Castle ? 1 : 1 + at.Depth / 2).Select(_ => market.Draw(chance, 2, released)).MaxBy(x => x.Price).Name),

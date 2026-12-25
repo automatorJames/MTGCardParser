@@ -19,6 +19,7 @@ const ROOTS: Record<string, string[]> = {
   'ui/guardian/guardian.css': ['guardian', 'herald'],
   'ui/judge/judge.css': ['judge'],
   'ui/map/map.css': ['chart'],
+  'ui/market/market.css': ['late-market'],
   'ui/menu/menu.css': ['menu'],
   'ui/packs/packs.css': ['packs', 'opening'],
   'ui/screens/night.css': ['night-screen', 'hearts', 'evening'],

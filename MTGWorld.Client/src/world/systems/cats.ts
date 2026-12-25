@@ -67,7 +67,7 @@ export function cats(): Cats {
     name: 'cats', here: [],
     /** Those of the road live by signs and rings of stones, all over the world. */
     begin(sim) {
-      const r = rng(sim.world.sites.length * 101 + 7), by = sim.world.sites.filter(s => s.kind === 'sign' || s.kind === 'shrine' || s.kind === 'landmark').sort((a, b) => a.id - b.id || a.x - b.x), open = (x: number, y: number) => { const k = tileAt(sim.world, x, y); return !sim.world.blocked[k] && !sim.world.hurdle[k] && !!sim.reached[k] }
+      const r = rng(sim.world.sites.filter(s => s.kind !== 'hive').length * 101 + 7), by = sim.world.sites.filter(s => s.kind === 'sign' || s.kind === 'shrine' || s.kind === 'landmark').sort((a, b) => a.id - b.id || a.x - b.x), open = (x: number, y: number) => { const k = tileAt(sim.world, x, y); return !sim.world.blocked[k] && !sim.world.hurdle[k] && !!sim.reached[k] }
       if (!by.length || road.length) return
       const named = sim.world.sites.filter(s => s.kind === 'town')
       for (let n = 0, tries = 0; n < ROAD_CATS && tries < 900; tries++) {

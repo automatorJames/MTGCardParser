@@ -4,9 +4,11 @@ import { paintCharacter } from '../../art/characters.ts'
 import { engraved } from '../../art/engraving.ts'
 import { wear } from '../../art/hats.ts'
 import { small } from '../../cards/small.ts'
-import { nameOf } from '../../world/company/who.ts'
 import { KEEPS } from '../../world/guardians/keeps.ts'
 import { PASSES } from '../../world/guardians/passes.ts'
+import { lookArt } from '../../art/looks/index.ts'
+import { ROBBERS_CAST } from '../../world/robbers/cast.ts'
+import type { Look } from '../../world/sim/types.ts'
 import { lookOf } from '../../world/company/who.ts'
 import type { Edition, Piece } from '../../world/mulligan/edition.ts'
 import { hatsOn } from '../../world/systems/hats.ts'
@@ -22,15 +24,18 @@ const CAPTIONS = ['as described to our artist over a wall.', 'or somebody very l
 /** The problem, as it has stood since Alpha: white below, and nine pawns to it. */
 const BOARD = ['r..k..Rr', 'pp.b.ppp', '..n.p...', '.q.pP...', 'P..P.nQ.', '.PN..P..', 'P.P.BPPP', 'B..RK...'], MEN: Record<string, string> = { k: '\u265a', q: '\u265b', r: '\u265c', b: '\u265d', n: '\u265e', p: '\u265f' }
 
+/** What somebody in a story looks like, by the name the paper has for them: a guardian, a robber, or a creature by its card, with or without its article. */
+const faceOf = (foe: string) => [...KEEPS, ...PASSES, ...ROBBERS_CAST].find(g => g.name === foe)?.look ?? lookOf(foe) ?? lookOf(foe.replace(/^(the|an?) /i, ''))
+
 /** Whom the picture on the front is of: the other one, if the first story is of one, or else the player as they are, hat and all. */
 function Front({ lead, game, name, n }: { lead: Piece; game: Game; name: string; n: number }) {
-  const known = lead.foe && (lookOf(lead.foe) ?? [...KEEPS, ...PASSES].find(g => g.name === lead.foe)?.look), look = known && beastOf(known) ? known : null, hat = hatsOn(game.sim).worn
+  const known = lead.foe && faceOf(lead.foe), look = known && (beastOf(known) || lookArt(known)?.dressed) ? known : null, hat = hatsOn(game.sim).worn
   const of = useMemo(() => {
-    if (look) { const p = paintBeast(look, 'front', 0); return engraved(p, p.h > 60 ? 3 : 4) }
+    if (look) { const p = beastOf(look) ? paintBeast(look, 'front', 0) : paintCharacter(look as Look, 4, 'front', 0), k = p.h > 60 ? 3 : p.h > 44 ? 4 : 5; return engraved(p, k) }
     const p = paintCharacter('hero', game.sim.color, 'quarter', 1)
     return engraved(hat ? wear(p, hat, 'quarter', 1) : p, 8, 24)
   }, [look, hat, game])
-  return <figure><Sprite of={of} k={1} label={look ? nameOf(look) : name} /><figcaption><b>{look ? lead.foe : name}</b>, {CAPTIONS[n % CAPTIONS.length]}</figcaption></figure>
+  return <figure><Sprite of={of} k={1} label={look ? lead.foe! : name} /><figcaption><b>{look ? lead.foe : name}</b>, {CAPTIONS[n % CAPTIONS.length]}</figcaption></figure>
 }
 
 function Mulligan({ onClose, game }: ScreenProps) {

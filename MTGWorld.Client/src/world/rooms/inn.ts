@@ -51,6 +51,7 @@ export const inn = furnished({
     CAT(9.35, 2.7),
     { ...CHEST(13, 8.6), use: { ...CHEST(13, 8.6, [11.5, 8.7]).use!, name: 'Lost and Found' } },
     { piece: 'barrel', at: [1.6, 9.4], on: [1, 9, 1, 9] },
+    { piece: 'keptshelf', at: [1.75, 5.75], on: [1, 5, 2, 5], use: { name: 'Things That Turned Up', from: [1.75, 6.5], reach: 1.3, tall: 2.1, lines: [], act: sim => sim.wants.push({ kind: 'open', screen: 'keptshelf', with: { keeper: hostOf(sim).name, look: hostOf(sim).look } }), prompt: () => 'Look over the shelf' } },
   ],
   lamps: [{ x: 3.2, y: 3.8, up: 2, strong: 8 }, { x: 12, y: 4.2, up: 2, strong: 6 }, { x: 4, y: 7.6, up: 1.9, strong: 7 }, { x: 10.8, y: 7.2, up: 1.9, strong: 7 }],
   finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0); for (const y of [1, 2]) for (let x = 1; x < 6; x++) room.blocked[y * room.w + x] = SOLID; stockChest(sim, room, door) },

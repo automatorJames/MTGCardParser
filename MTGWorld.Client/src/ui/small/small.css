@@ -36,7 +36,8 @@
 .mirror .pegs button .sprite { flex: none; margin-top: -14px; }
 .sheet.mirror .pegs button[aria-pressed=true] { border-color: #ffd98a; box-shadow: inset 0 0 0 1px #ffd98a; background: #372c45; }
 .mirror .pegs small { color: #cfc3b4; font-size: 12px; line-height: 1.1; }
-.mirror .name-tag { display: flex; align-items: center; gap: 10px; margin-top: 14px; justify-content: center; }
+.mirror .name-tag { display: flex; align-items: center; gap: 10px; margin-top: 14px; justify-content: center; flex-wrap: wrap; }
+.mirror .name-tag .lends { flex-basis: 100%; text-align: center; max-width: 340px; font-size: 15px; line-height: 1.35; opacity: .85; }
 .sheet.mirror .name-tag input { font: inherit; font-size: 17px; width: 210px; background: #17131f; color: inherit; border: 1px solid #55465f; border-radius: 4px; padding: 6px 9px; }
 
 /* A hat somebody left behind. */

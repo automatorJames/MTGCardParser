@@ -12,6 +12,8 @@
 .draft .one .foil { inset: 3px; }
 .draft .one.ware:hover .pixel-card { translate: none; }
 .draft .large { position: fixed; z-index: 30; top: 50%; translate: 0 -50%; pointer-events: none; filter: drop-shadow(0 14px 30px #000c); animation: larger .12s .22s both; }
+/* While one picks it stands below, beside what one has, clear of the pack. */
+.draft:has(.at-draft) .large { top: auto; bottom: 14px; translate: none; }
 .draft .large.west { left: 26px } .draft .large.east { right: 26px }
 @keyframes larger { from { opacity: 0; scale: .94 } }
 

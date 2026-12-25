@@ -130,7 +130,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
           {said && <div className="said" key={said.n}>{said.text}</div>}
           {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
         </div>
-        {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
+        {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>{hud.town}</button>}
       </div>
       {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
