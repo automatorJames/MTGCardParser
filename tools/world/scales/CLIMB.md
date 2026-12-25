@@ -40,7 +40,7 @@ The guardians by the time of the game, all of them that the players could walk u
 | hardest | Quorum 12 ±9, Nana 19 ±10 | Ottoline 24 ±17, Quercus 27 ±15 | Rex Tacet 2 ±6, Gormagog 2 ±7, Reveille 11 ±10 |
 | easiest | Lintel 49 ±12, Ottoline 46 ±10 | Lintel 50 ±19, Brimble 46 ±13 | Quercus 70 ±26, Nana 50 ±32 |
 
-The late guardians as they are now, every one of them against twelve decks of players with nine sets or more out (2,926 games, all of them 39 ±8). Four of the decks are as the players above build them, eight have fewer dear cards (two of those put together by hand out of what a player had by then); the guardians were set for the two kinds together, and the first kind does worse than these numbers.
+The late guardians as they are now, every one of them against twelve decks of players with nine sets or more out (2,926 games, all of them 39 ±8). Four of the decks are as the players above build them, eight have fewer dear cards (two of those put together by hand out of what a player had by then); the guardians were set for the two kinds together. In the runs before, with the guardians nearly as they are, the first kind won some 32 of a hundred and the second some 48. The tool builds only the first kind, so weighing again with it will give lower numbers than these.
 
 | Quibble | Percival | Brimble | Nana | Oswin | Lintel | Ottoline |
 |---|---|---|---|---|---|---|
