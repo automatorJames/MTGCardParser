@@ -287,6 +287,18 @@ From about half past eight (`DUSK` in `src/world/systems/night.ts`) until a litt
 - A test that runs the open world for more than half a day meets robbers: hold the hour with `sim.held = 12`.
 - **Sleeping** is the inn's (see Houses): its screen pays, moves the clock on (`slept`) and shows the morning.
 
+### The night market
+
+On one night of every three (one of the first two, to begin with) lamps are lit in the wild 13 to 27 tiles from the town the player was nearest to that morning. The dawn news says which way, and it has a ring on the map.
+
+- **When and where**: `src/world/systems/market.ts` (`marketOf(sim)`: `next`, `since`, `lights(x, y)`) and `src/world/market/ground.ts` (what stands where, and what ground is good enough). It is lit from 20:30 to 5:12. The stalls and those who keep them are sites of kind `stall` and actors, put into the world as the lamps come on and taken out again as they go, with the tiles as they were. `night.ts` asks `lights` in `safe`, so that no robber comes near.
+- **Who**: `src/world/market/cast.ts` has everybody and all they say; looks in `art/looks/market.ts`, stalls in `art/market.ts`, put up by `render/shows/market.ts`. A new stall is a `StallKey`, a place in `STALLS`, a model, and a section in `ui/market/NightMarket.tsx`.
+- **What is on the stalls**: `MTGWorld.Server/Night/MarketModule.cs`, drawn once a night and kept in `WorldNightMarket` (one row to a player). Prices hang on `Terms.Best`: other people's cards cost 8 hundredths more than any store gives, so that nothing can be carried from here for a living. Doubtful cards come with their `Flaw`, which the screen shows: a careful eye can tell. The one who buys what no store wants takes fakes (15 coins at the most, less than one costs to make) and copies worn past `Condition.Ragged`. The odd stall sells the swag marked `night`, which is had nowhere else.
+- **By day** the player's own things stand on a shelf at every inn (`keptshelf` in `rooms/inn.ts`), at 45 hundredths of their worth and not a third.
+- **Packs**: a guardian's fall brings one of the set that comes out (`GuardianModule.Packs`), besides those of the album, the bounties and the dungeons.
+- **The sundial** (`world/toys/sundial.ts`) takes three pushes and throws off whoever gives it a fourth within a few minutes, with a beard, which is a hat (`from: 'sundial'`, never sold, `POST players/{id}/hats/grown`).
+- **`world/leaving.ts`** words the button that leaves a place.
+
 ## Surprises on the road
 
 (Server `Wild/WildModule.cs`, `parts.wild`; client types and `tell` in `world/wild/told.ts`, calls in `cards/wild.ts`.) The server says what there is and what is won; a system says where it is. `ui/widgets/wild.tsx` tells every system that has a `told` (Hears) what the server last said.
