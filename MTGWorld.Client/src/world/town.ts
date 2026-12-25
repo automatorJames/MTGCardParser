@@ -34,6 +34,7 @@ export function makeTown(site: Site): Area {
     const p = props[props.length - 1], t = THINGS[type]
     area.sites.push({ id: 50 + i, kind: 'thing', name: t.name, region: site.region, x: p.x, y, ex: p.x, ey: y + 0.95, v: p.v, lines: type === 'stall' ? WARES[site.region][i - 1] : t.lines })
   })
+  // None stands before a door, where whoever comes out would be stuck in it (tests/doors.test.ts).
   for (const [x, y] of plan.lamps) pen.put('lamp', x, y, r())
   plan.last?.(pen)
 
