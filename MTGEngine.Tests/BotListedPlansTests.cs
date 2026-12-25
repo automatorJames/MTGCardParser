@@ -82,4 +82,41 @@ public sealed class BotListedPlansTests
         var options = new SearchOptions(Rollouts: 8, Horizon: 1, Seed: 1, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true);
         return new SearchAgent(new HeuristicAgent(1, restrain: true), with?.Invoke(options) ?? options);
     }
+
+    /// <summary>The bot, and what it weighed at each choice in its first main phase.</summary>
+    sealed class Watched(SearchAgent bot) : IGameDecisionMaker
+    {
+        public List<string> Weighed { get; } = [];
+        public string First { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            var response = bot.Decide(game, decision);
+            if (game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null } choose)
+            {
+                Weighed.AddRange(bot.LastSearch.Select(x => x.Plan));
+                First ??= choose.Options[response.Index].ToString();
+            }
+            return response;
+        }
+    }
+
+    // 073459-d7f0806df0 T23: with eleven mana it paid six to shuffle away a creature that was held down, and Shattered Yard's five, which with the attack won the game, were gone;
+    // the door had waited for the second main phase, and was no rival.
+    [Theory]
+    [InlineData(5, false, false)]
+    [InlineData(5, true, true)]
+    // With mana for both there is no choice to make: it waits, as it did.
+    [InlineData(9, true, false)]
+    public void What_waits_for_the_second_main_phase_is_weighed_against_what_takes_its_mana(int lands, bool putOff, bool weighed)
+    {
+        var watched = new Watched(Bot(x => x with { PutOff = putOff }));
+        var game = Board(watched, [.. Enumerable.Repeat("Mountain", lands), "Hill Giant", "Glassworks // Shattered Yard"], ["Grizzly Bears"], "Raging Goblin");
+        game.PlayTurn(P0);
+        Assert.Contains(watched.Weighed, x => x.Contains("Raging Goblin"));
+        Assert.True(weighed == watched.Weighed.Any(x => x.Contains("Shattered Yard")), string.Join(" / ", watched.Weighed));
+        Assert.DoesNotContain("Unlock", watched.First);
+    }
 }

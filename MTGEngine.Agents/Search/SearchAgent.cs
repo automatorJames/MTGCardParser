@@ -76,6 +76,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="ValueWeight">The share of the policy's value of the position where a rollout ends, 0 to 1.</param>
 /// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
+/// <param name="PutOff">What <paramref name="Later"/> keeps for the second main phase is weighed all the same where another play now would take its mana, and if it is best the mana is kept for it.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -150,7 +151,8 @@ public sealed record SearchOptions(
     int LeafAt = 0,
     bool Lines = false,
     StrongChoice Strong = null,
-    bool Fed = true);
+    bool Fed = true,
+    bool PutOff = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -475,13 +477,22 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty && action.Options.FindIndex(x => x is PassPriority) is var keepIt and >= 0
             && plans.RemoveAll(p => Idle(p) && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action])) > 0 && plans.Count == 0)
             plans.Add(new Plan(keepIt));
+        List<Plan> putOff = [];
         // Later: what does nothing for this combat isn't cast before it (Vicious Clown shown to the opponent before Piggy Bank attacked, the
         // mana for a trick gone with it). The second main phase casts it. Passing scored within a margin had been the only test, and
         // two rollouts' luck passes that.
         if (_options.Later && state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty
             && action.Options.FindIndex(x => x is PassPriority) is var toPass and >= 0 && AttackPlans(state, action.Player).Any(x => x.Count > 0)
-            && plans.RemoveAll(p => NothingForCombat(game, action.Player, action.Options, p)) > 0 && plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
-            plans.Insert(0, new Plan(toPass));
+            && plans.Where(p => NothingForCombat(game, action.Player, action.Options, p)).ToList() is { Count: > 0 } quiet)
+        {
+            // (PutOff: unless something else to do now takes the mana it needs. Struck out, it was no rival to that: six mana went on shuffling away a creature that
+            // was held down already, and unlocking Shattered Yard after the attack, the win, had never been weighed.)
+            if (_options.PutOff)
+                putOff = quiet.Where(q => plans.Any(p => !quiet.Contains(p) && !PaysForBoth(game, action, p, q))).ToList();
+            plans.RemoveAll(p => quiet.Contains(p) && !putOff.Contains(p));
+            if (plans.All(p => action.Options[p.Action] is not (PassPriority or PlayLand)))
+                plans.Insert(0, new Plan(toPass));
+        }
         // Unhurried: nor is what could be done as well later, with the mana free and the opponent guessing till then (Spineseeker Centipede
         // turned up in its first main phase, and then Oblivious Bookworm attacked alone).
         if (_options.Unhurried && state.ActivePlayer == action.Player && state.StackIsEmpty && (state.IsMainPhase || state.Step == Step.BeginCombat)
@@ -556,6 +567,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && Heuristics.Restraint.Incoming(state, action.Player) >= state.Player(action.Player).Life
             && LeastIncoming(game, action, plans, best) is { } holding)
             best = holding;
+        // PutOff: what waits for the second main phase was the best use of the mana. It waits, and what leaves it the mana goes first: a land, a spell beside it, or nothing.
+        if (putOff.Contains(best))
+            best = _all.Where(x => !putOff.Contains(x.Plan) && (action.Options[x.Plan.Action] is PassPriority or PlayLand || PaysForBoth(game, action, x.Plan, best))).OrderByDescending(x => x.Mean).FirstOrDefault().Plan
+                ?? (action.Options.FindIndex(x => x is PassPriority) is var waiting and >= 0 ? new Plan(waiting) : best);
         // Its own first main phase: a permanent that does nothing for this combat (a creature without haste) waits for the
         // second main phase when the rollouts score passing level with casting it, keeping the mana up through combat for
         // a trick or the look of one and showing the opponent nothing before blocks (Patched Plaything cast before attacking
@@ -738,6 +753,27 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (_options.Declare && plan.Blocks is not null)
             _blockPlan = (state.Turn, plan.Blocks);
         return DecisionResponse.Choose(plan.Action);
+    }
+
+    /// <summary>Whether <paramref name="then"/> can still be done after <paramref name="first"/>: carried out on a copy, for the first may tap the one source of a colour (five lands left, and none for Shattered Yard's {R}).</summary>
+    static bool PaysForBoth(Game game, ChooseAction action, Plan first, Plan then)
+    {
+        if (action.Options[first.Action] is PassPriority or PlayLand)
+            return true;
+        var settled = new Settled(Key(game.State, action.Options[then.Action]));
+        try
+        {
+            game.Copy(game.State.Players.Select(p => p.Id == action.Player ? new Forced(first, game.State.Turn, settled) : (IDecisionMaker)new Settled()).ToList(), seed: 0)
+                .Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+        }
+        catch (ProbeDone)
+        {
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+        return settled.Offered;
     }
 
     /// <summary>Whether casting (or unlocking) any of these leaves too little mana for an instant or flash card it could cast now.</summary>
@@ -1206,18 +1242,21 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     };
 
     /// <summary>Lets the spell on the stack and what it triggers resolve, answering what's asked, and stops with the position then.</summary>
-    sealed class Settled : IDecisionMaker
+    /// <param name="wanted">An action by its <see cref="Key"/>, to say whether it is there then (<see cref="Offered"/>).</param>
+    sealed class Settled(string wanted = null) : IDecisionMaker
     {
         readonly HeuristicAgent _meanwhile = new(0);
         public GameState State { get; private set; }
+        public bool Offered { get; private set; }
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
-            if (decision is not ChooseAction { Paying: null })
+            if (decision is not ChooseAction { Paying: null } choose)
                 return _meanwhile.Decide(state, decision);
             if (!state.StackIsEmpty)
                 return DecisionResponse.Pass;
             State = state;
+            Offered = wanted is not null && choose.Options.Any(x => Key(state, x) == wanted);
             throw new ProbeDone();
         }
     }
