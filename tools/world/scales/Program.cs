@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using MTGDuel.Server;
 using MTGDuel.Server.Bots;
 using MTGDuel.Server.Decks;
+using MTGDuel.Server.Play;
 using MTGEngine.Core;
 using MTGWorld.Server;
 
@@ -23,12 +24,14 @@ using MTGWorld.Server;
 //   --deck list.txt       another deck for the player, as text ("4 Craw Wurm" a line); may be given again; without the starters
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
 //                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
+//   --guardians a.json    instead: the guardians as GET /api/world/guardians?released=0 of a running server gives them, against the players' decks at
+//                         twenty life, with all they begin with. By name (keys) only those named; may be given again, for other times
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
 //   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it
 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
-List<string> names = [], files = [], sets = [];
+List<string> names = [], files = [], sets = [], lairs = [];
 List<Rules> ways = [];
 var (threads, seconds, real, think) = (8, 60.0, false, false);
 for (var i = 0; i < args.Length; i++)
@@ -38,6 +41,7 @@ for (var i = 0; i < args.Length; i++)
         case "--seconds": seconds = double.Parse(args[++i]); break;
         case "--sets": sets.AddRange(args[++i].Split(',')); break;
         case "--deck": files.Add(args[++i]); break;
+        case "--guardians": lairs.Add(args[++i]); break;
         case "--try": ways.Add(Rules.Read(args[++i])); break;
         case "--real": real = true; break;
         case "--think": think = true; break;
@@ -63,7 +67,7 @@ var likely = BotFactory.LikelyDecks(catalog, Duels.Format, []);
 // Strength and life are the client's.
 var traits = new Dictionary<string, (string Set, int Strength, int Least, int Most)>();
 foreach (var file in Directory.GetFiles(Path.Combine(root, "MTGWorld.Client/src/world/rivals"), "*.ts"))
-    foreach (Match x in Regex.Matches(File.ReadAllText(file), @"name: (?:'((?:[^'\\]|\\.)*)'|""([^""]*)""),.*?strength: (\d).*?life: \[(\d+), (\d+)\]"))
+    foreach (System.Text.RegularExpressions.Match x in Regex.Matches(File.ReadAllText(file), @"name: (?:'((?:[^'\\]|\\.)*)'|""([^""]*)""),.*?strength: (\d).*?life: \[(\d+), (\d+)\]"))
         traits[(x.Groups[1].Success ? x.Groups[1].Value : x.Groups[2].Value).Replace("\\'", "'")] = (Path.GetFileNameWithoutExtension(file), int.Parse(x.Groups[3].Value), int.Parse(x.Groups[4].Value), int.Parse(x.Groups[5].Value));
 List<Side> foes = [];
 foreach (var x in Rivals.All)
@@ -75,6 +79,10 @@ foreach (var x in Rivals.All)
     else if (sets.Count == 0 || sets.Contains(t.Set, StringComparer.OrdinalIgnoreCase))
         foes.Add(new Side(x.Name, new Deck(x.Name, catalog.Cards(x.Deck)), t.Strength, t.Least, t.Most));
 }
+List<(string File, Side Side, Ahead Ahead)> guardians = [];
+foreach (var file in lairs)
+    foreach (var x in System.Text.Json.JsonSerializer.Deserialize<Lair[]>(File.ReadAllText(file), System.Text.Json.JsonSerializerOptions.Web).Where(x => names.Count == 0 || names.Contains(x.Key)))
+        guardians.Add((Path.GetFileNameWithoutExtension(file), new Side(x.Key, new Deck(x.Key, catalog.Cards(x.Deck)), 5), x.Ahead));
 List<Side> players = [];
 foreach (var file in files)
 {
@@ -90,6 +98,18 @@ Console.WriteLine($"{foes.Count} creatures, {players.Count} decks to play them w
 if (think)
 {
     Think();
+    return;
+}
+if (guardians.Count > 0)
+{
+    var played = Play([.. Mixed(from r in Enumerable.Range(0, 60) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, guardians.Count) select (r, a, b))
+        .Select(x => new Job(players[x.a], guardians[x.b].Side, Rules.Table, x.r * 100003 + x.a * 311 + x.b, guardians[x.b].Ahead))]);
+    Console.WriteLine($"{"",-26} {"the player wins",-16} by {string.Join(", ", players.Select(x => x.Name))}; turns");
+    foreach (var (file, x, _) in guardians)
+    {
+        var own = played.Where(y => y.Job.Theirs == x).ToList();
+        Console.WriteLine($"{file + "/" + x.Name,-26} {Share(own),-16} {string.Join(" ", players.Select(p => $"{Percent(own.Where(y => y.Job.Yours == p)),4}"))}   {own.Select(y => y.Turns).DefaultIfEmpty(0).Average():F0}");
+    }
     return;
 }
 if (names.Count == 0)
@@ -146,7 +166,7 @@ else
 // The cards of these decks alone: reading all there are takes most of a minute.
 DeckCatalog Read()
 {
-    var wanted = Duels.Decks.SelectMany(x => x.Main).Select(x => x.Name).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
+    var wanted = Duels.Decks.SelectMany(x => x.Main).Select(x => x.Name).Concat(lairs.SelectMany(x => System.Text.Json.JsonSerializer.Deserialize<Lair[]>(File.ReadAllText(x), System.Text.Json.JsonSerializerOptions.Web)).SelectMany(x => x.Deck.Select(c => c.Name).Concat(x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest"))).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
     var folder = Directory.CreateTempSubdirectory("scales").FullName;
     try
     {
@@ -198,8 +218,13 @@ Game Table(Job job, int think, Func<IDecisionMaker, IDecisionMaker> watch)
     var (yours, theirs) = (job.Yours.Deck with { PlayerName = "You" }, job.Theirs.Deck with { PlayerName = "Foe" });
     var lives = (You: job.Rules.You, Foe: job.Rules.Foe(job.Theirs.Strength, body));
     var land = new HeadStart(job.Rules.Lands);
+    var a = job.Ahead;
+    var theirStart = a is null ? land : new HeadStart(a.Lands, a.Cards, a.Play is null ? null : [.. a.Play.Select(catalog.Definition)]);
+    if (a is not null)
+        lives.Foe += a.Life;
+    var house = a?.House is null ? null : SeatAhead.House(catalog, [a.House]);
     var first = job.Seed % 2 == 0;
-    var game = Game.Start(first ? [yours, theirs] : [theirs, yours], first ? [you, foe] : [foe, you], job.Seed, mulligans: true, lives: first ? [lives.You, lives.Foe] : [lives.Foe, lives.You], ahead: [land, land]);
+    var game = Game.Start(first ? [yours, theirs] : [theirs, yours], first ? [you, foe] : [foe, you], job.Seed, mulligans: true, lives: first ? [lives.You, lives.Foe] : [lives.Foe, lives.You], ahead: first ? [land, theirStart] : [theirStart, land], house: house);
     game.Run(80);
     return game;
 }
@@ -257,14 +282,16 @@ static string Length(List<Result> x)
 /// <summary>A deck, and of a creature its strength and the life of its body, from and to.</summary>
 sealed record Side(string Name, Deck Deck, int Strength = 0, int Least = 20, int Most = 20);
 
-sealed record Job(Side Yours, Side Theirs, Rules Rules, int Seed);
+sealed record Job(Side Yours, Side Theirs, Rules Rules, int Seed, Ahead Ahead = null);
+
+sealed record Lair(string Key, string Name, DeckEntry[] Deck, Ahead Ahead);
 
 sealed record Result(Job Job, double Won, int Turns);
 
 /// <summary>What each side begins with.</summary>
 sealed record Rules(string Name, int You, int Lands, Func<int, int, int> Foe)
 {
-    public static readonly Rules Balance = Of("the road's rules", 0), Even = new("even", 10, MTGWorld.Server.Balance.RoadLands, (_, _) => 10);
+    public static readonly Rules Balance = Of("the road's rules", 0), Even = new("even", 10, MTGWorld.Server.Balance.RoadLands, (_, _) => 10), Table = new("a whole game", MTGWorld.Server.Balance.TableLife, 0, (_, _) => MTGWorld.Server.Balance.TableLife);
 
     static Rules Of(string name, int links)
     {
