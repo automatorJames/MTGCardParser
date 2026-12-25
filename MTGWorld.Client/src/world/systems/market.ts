@@ -1,6 +1,6 @@
 import { Hurdle, type Site, SOLID, tileAt } from '../area.ts'
 import { AFTER, GUESTS, PACKED, RUMORS, SELLERS, SIGHTED, type StallKey } from '../market/cast.ts'
-import { footing, glade, LIGHT, STALLS, STANDS, windOf } from '../market/ground.ts'
+import { FAR, footing, glade, LIGHT, STALLS, STANDS, windOf } from '../market/ground.ts'
 import { hash2, pick } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
@@ -135,9 +135,10 @@ export function market(): Market {
       if (!isMarketNight(sim.world.seed, day)) return
       if (undo) { undo(); undo = null; me.since = null }
       const p = sim.trail[0] ? { x: sim.trail[0].by.ex, y: sim.trail[0].by.ey } : sim.player, towns = sim.world.sites.filter(s => s.kind === 'town').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
-      const reached = about(sim, p.x, p.y)
-      for (const town of towns.slice(0, 6)) {
-        const at = glade(sim.world, reached, town, day)
+      const reached = about(sim, p.x, p.y), open = towns.filter(t => reached[tileAt(sim.world, t.ex, t.ey + 0.5)])
+      // Where the woods or the hills leave no room by any of them, it is held further out.
+      for (const [town, most] of [FAR, 2 * FAR].flatMap(far => open.map(t => [t, far] as const))) {
+        const at = glade(sim.world, reached, town, day, most)
         if (!at) continue
         me.next = { night: day, town: town.name, ...at }
         seen = after = false
