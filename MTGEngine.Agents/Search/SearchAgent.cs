@@ -65,6 +65,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Mirrors">As <paramref name="Twins"/> for attacks and blocks that differ only in which of two alike creatures goes or is blocked (one of two Glimmers beside Fear of Infinity), and for the same targets named in another order.</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
+/// <param name="Arriving">What will be a creature once its time counters are gone (an impending Overlord) counts as part of that creature (<see cref="BoardView.Arriving"/>).</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
@@ -136,6 +137,7 @@ public sealed record SearchOptions(
     bool Dear = true,
     double Explore = 0,
     bool Dwindling = false,
+    bool Arriving = true,
     bool Ganged = false,
     bool Clean = true,
     bool Twins = true,
@@ -267,7 +269,7 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
-    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling);
+    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling, (options ?? new SearchOptions()).Arriving);
     readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
 
     /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>

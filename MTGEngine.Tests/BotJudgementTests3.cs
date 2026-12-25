@@ -923,4 +923,45 @@ public sealed class BotJudgementTests3
         Assert.Equal((0, 10), Held(true, comes: false));
         Assert.Equal((0, 0), Held(false, comes: false));
     }
+
+    // Overlord of the Floodpits for its impending cost (draw two, discard one, a 5/3 flier in four turns) scored below Meat Locker on a face-down
+    // 3/3: until its last time counter went it was worth what any enchantment is. By strong play to the end it won 15 points more.
+    [Fact]
+    public void An_impending_creature_counts_as_part_of_the_creature_it_will_be()
+    {
+        double Score(int counters, bool arriving, string card = "Overlord of the Floodpits")
+        {
+            var game = Board(null, null, "Island", 5);
+            var id = Put(game, Named(card), P0);
+            if (counters > 0)
+                game.Emit(new CountersChanged(id, "time", counters));
+            return BoardEvaluator.Default.Seeing(true, true, arriving: arriving).Score(game.State, P0);
+        }
+        // (Put there without the impending cost it is a creature, counters or not: cast for it below.)
+        Assert.Equal(Score(0, false), Score(0, true));
+
+        // Three lands, a creature of the opponent's to stun or an Overlord to cast.
+        (int Overlord, double Worth) Played(bool arriving)
+        {
+            var (overlords, worth) = (0, 0.0);
+            for (var seed = 1; seed <= 5; seed++)
+            {
+                var game = Board(Bot(seed, x => x with { Arriving = arriving, Rollouts = 24 }), null, "Island", 3, ("Overlord of the Floodpits", P0, Zone.Hand), ("Meat Locker // Drowned Diner", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield));
+                game.PlayTurn(P0);
+                if (game.State.Battlefield.FirstOrDefault(x => x.Card.Name == "Overlord of the Floodpits") is not { } coming)
+                    continue;
+                overlords++;
+                Assert.False(Characteristics.Of(game.State, coming).IsCreature);
+                double Now() => BoardEvaluator.Default.Seeing(true, true, arriving: true).Score(game.State, P0);
+                worth = Now() - BoardEvaluator.Default.Seeing(true, true).Score(game.State, P0);
+                Assert.InRange(worth, 0.8, 3);
+                var before = Now();
+                game.Emit(new CountersChanged(coming.Id, "time", -1));
+                Assert.True(Now() > before);
+            }
+            return (overlords, worth);
+        }
+        Assert.InRange(Played(true).Overlord, 4, 5);
+        Assert.InRange(Played(false).Overlord, 0, 1);
+    }
 }
