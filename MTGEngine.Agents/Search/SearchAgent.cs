@@ -1910,12 +1910,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return found;
         var opponent = state.OpponentsOf(me).First();
         var life = state.Player(opponent).Life;
-        var blockers = state.Battlefield.Where(x => x.Controller == opponent && !x.Tapped && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block"))
-            .Select(x => Characteristics.Of(state, x)).ToList();
-        bool Evasive(Characteristics traits) => traits.HasKeyword("Flying") ? !blockers.Any(b => b.HasKeyword("Flying") || b.HasKeyword("Reach")) : blockers.Count == 0;
-        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !traits.HasKeyword("Defender") && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
-        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).ToList();
-        var through = mine.Where(x => Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
+        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => CombatPlans.Evades(state, x.Obj, x.Traits)).ToList();
+        var through = mine.Where(x => CombatPlans.CanAttack(state, x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
         var copies = state.Battlefield.Count(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<MTGRulesIR.Model.TriggeredAbility>()
             .Any(t => t.Trigger is MTGRulesIR.Model.SpellCastEvent && MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect).OfType<MTGRulesIR.Model.CopySpell>().Any()));
         int CastBonus(Characteristics traits) => traits.Keywords.Count(k => k == "Prowess")
@@ -1933,13 +1930,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             var haste = pumps.Any(x => x.Keywords?.Any(k => k.Keyword == "Haste") == true);
             foreach (var (obj, traits) in mine)
             {
-                if (!Evasive(traits) || traits.Cant("Attack") || obj.Tapped)
+                if (obj.Tapped || !CombatPlans.CanAttack(state, obj, traits, later: true))
                     continue;
-                var able = Able(obj, traits);
+                var able = CombatPlans.CanAttack(state, obj, traits);
                 if (!able && !haste)
                     continue;
                 // (Other evasive attackers with cast triggers grow too.)
-                var others = mine.Where(x => x.Obj != obj && Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => CastBonus(x.Traits));
+                var others = mine.Where(x => x.Obj != obj && CombatPlans.CanAttack(state, x.Obj, x.Traits)).Sum(x => CastBonus(x.Traits));
                 var total = through + (able ? 0 : Math.Max(0, traits.Power)) + power * (1 + copies) + CastBonus(traits) + others;
                 if (total >= life)
                 {

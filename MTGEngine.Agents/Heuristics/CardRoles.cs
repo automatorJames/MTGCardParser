@@ -64,10 +64,15 @@ public static class CardRoles
 
     static int Reach(IEnumerable<IrNode> nodes)
     {
+        var all = nodes.ToList();
+        // ("If that creature would die this turn, exile it instead": Scorching Dragonfire's exile takes nothing its 3 damage doesn't.)
+        var instead = all.OfType<Replacement>().SelectMany(x => NodeWalker.Nodes(x.Instead)).ToHashSet(ReferenceEqualityComparer.Instance);
         var reach = 0;
-        foreach (var node in nodes)
+        foreach (var node in all)
             switch (node)
             {
+                case var _ when instead.Contains(node) || node is Effect elsewhere && Elsewhere(elsewhere):
+                    break;
                 case Destroy or Exile or GainControl or Fight:
                 case ChangeZone { To.Zone: not "Battlefield" }:
                     return int.MaxValue;
@@ -121,7 +126,10 @@ public static class CardRoles
             return Role.Counter;
         if (effects.Any(x => Harms(x) && Selects(x, Quantifier.All, Quantifier.Each)))
             return Role.Sweeper;
-        if (effects.Any(x => Harms(x) && Selects(x, Quantifier.Target)))
+        var targets = effects.SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Binding: not null }).DistinctBy(x => x.Binding).ToDictionary(x => x.Binding);
+        // (Berserk destroys what it pumped as the turn ends: a trick.)
+        var pumps = effects.Any(x => x is Pump && !Harms(x) && Selects(x, Quantifier.Target));
+        if (effects.Any(x => Harms(x) && (Selects(x, Quantifier.Target) || !pumps && HarmsNamed(x, targets))))
             return Role.Removal;
         if (effects.Any(x => x is Pump or PutCounters or Untap or Regenerate or GrantAbility or PreventDamage && Selects(x, Quantifier.Target)))
             return Role.Trick;
@@ -133,12 +141,34 @@ public static class CardRoles
     static bool Harms(Effect effect) =>
         effect switch
         {
+            _ when Elsewhere(effect) => false,
             Destroy or Exile or DealDamage or Fight or GainControl => true,
             ChangeZone move => move.To?.Zone is not "Battlefield",
             Pump pump => Negative(pump.Power) || Negative(pump.Toughness),
             PutCounters counters => counters.Counters?.Kind is { } kind && kind.StartsWith('-'),
             _ => false,
         };
+
+    /// <summary>Whether it moves cards that aren't on the battlefield: a card returned from the graveyard to hand (Raise Dead) is no removal, nor the top card exiled to be played.</summary>
+    static bool Elsewhere(Effect effect) =>
+        (effect switch { Exile x => x.Objects, ChangeZone x => x.Objects, _ => null }) is ObjectSelector { Filter.Zone.Zone: { } zone } && zone != "Battlefield";
+
+    /// <summary>
+    /// Whether what it harms is a target named before it: "target nonland permanent's owner puts it on the top or bottom of their library" (Vanish from Sight), "choose target creature you
+    /// control and target creature an opponent controls … deals damage equal to its power to the creature an opponent controls" (Beastie Beatdown).
+    /// </summary>
+    static bool HarmsNamed(Effect effect, Dictionary<string, ObjectSelector> targets) =>
+        (effect switch
+        {
+            ChangeZone x => [x.Objects],
+            Destroy x => [x.Objects],
+            Exile x => [x.Objects],
+            DealDamage x => x.Portions.Select(y => y.To),
+            _ => Enumerable.Empty<Selector>(),
+        }).OfType<Reference>().Any(x => x.Binding is not null && targets.TryGetValue(x.Binding, out var target)
+            // (Its own put back in hand, "its owner's": not what it is done to.)
+            && target.Filter is not { Zone.Zone: not "Battlefield" } and not { Controller: { Player: PlayerSelector { Kind: PlayerKind.You }, Negated: false } }
+            && target.Filter?.Kinds?.Any(k => k.Value is "Spell" or "Player") != true);
 
     static bool Negative(Quantity quantity) => quantity is Fixed { Value: < 0 } or Negated;
 
