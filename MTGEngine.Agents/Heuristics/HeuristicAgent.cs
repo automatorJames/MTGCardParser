@@ -217,7 +217,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         !(skipEmptyReanimation && NothingToReanimate(state, me, card)) && CardRoles.Of(card) switch
         {
             Role.Permanent => !card.IsInstant && (!CardRoles.AnswersTheStack(card) || Restraint.SorcerySpeedOnly(state, me)),
-            Role.Removal => WorthRemoving(state, me, CardRoles.Reach(card)),
+            Role.Removal => WorthRemoving(state, me, CardRoles.Reach(card), CardRoles.Burns(card)),
             Role.Sweeper => Behind(state, me),
             Role.Counter or Role.Trick => false,
             Role.CardFlow => !card.IsInstant,
@@ -349,7 +349,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             Role.CardFlow when sorceryOnly || CardRoles.Searches(ability) => mainPhase,
             Role.CardFlow => !myTurn && state.Step == Step.End && state.StackIsEmpty,
-            Role.Removal => state.StackIsEmpty && WorthRemoving(state, me, CardRoles.Reach(ability)) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
+            Role.Removal => state.StackIsEmpty && WorthRemoving(state, me, CardRoles.Reach(ability), CardRoles.Burns(ability)) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
             Role.Sweeper => state.StackIsEmpty && TheyHaveCreatures(state, me) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
             Role.Trick when sorceryOnly => mainPhase,
             Role.Trick => state.StackIsEmpty && attacking && _rng.NextDouble() < 0.5,
@@ -442,18 +442,18 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
 
         if (!state.StackIsEmpty)
-            return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is not (Role.Counter or Role.Sweeper)) : null;
+            return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is not (Role.Counter or Role.Sweeper) and var role && (role != Role.Removal || WorthRemoving(state, me, CardRoles.Reach(x.Card), CardRoles.Burns(x.Card)))) : null;
 
         if (!myTurn && state.Step == Step.End)
             return Best(x => CardRoles.Of(x.Card) switch
             {
                 Role.CardFlow or Role.Permanent or Role.Other => true,
-                Role.Removal => WorthRemoving(state, me, CardRoles.Reach(x.Card)),
+                Role.Removal => WorthRemoving(state, me, CardRoles.Reach(x.Card), CardRoles.Burns(x.Card)),
                 _ => false,
             });
 
         if (!myTurn && state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking))
-            return Best(x => CardRoles.Of(x.Card) == Role.Removal && WorthRemoving(state, me, CardRoles.Reach(x.Card)))
+            return Best(x => CardRoles.Of(x.Card) == Role.Removal && WorthRemoving(state, me, CardRoles.Reach(x.Card), CardRoles.Burns(x.Card)))
                 // With combatTricks, a blocker of its own gets a trick as an attacker would.
                 ?? (combatTricks && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Blocking is not null) && _rng.NextDouble() < 0.5
                     ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null);
@@ -509,10 +509,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// Whether removal has a target worth it now. With <c>removalWorth</c> above 0: a creature of the opponent's it would
     /// kill (toughness left within <paramref name="reach"/>) and worth at least that much by the evaluation (a 1/1 0.9, a
     /// 2/2 1.4, a 3/3 1.9), so it's held for a better target rather than spent on the first. Otherwise any creature of the
-    /// opponent's.
+    /// opponent's that it kills, by itself or with the damage of the fight it's in (Winter's Intervention, 2 damage, was cast at an attacking 1/3 every time, and
+    /// nothing died), and that doesn't die in that fight anyway. What can go to a player (<paramref name="burns"/>) goes there when there is none.
     /// </summary>
-    bool WorthRemoving(GameState state, PlayerId me, int reach) =>
-        removalWorth <= 0 ? TheyHaveCreatures(state, me)
+    bool WorthRemoving(GameState state, PlayerId me, int reach, bool burns) =>
+        removalWorth <= 0 ? burns && TheyHaveCreatures(state, me)
+            || state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } traits && CombatPlans.Finishes(state, x, traits, reach) && !CombatPlans.DiesAnyway(state, x, traits))
         : state.Battlefield.Where(x => x.Controller != me).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Any(x => x.Traits.IsCreature && x.Traits.Toughness - x.Object.Damage <= reach && EvaluationTerms.CreatureValue(x.Object, x.Traits) >= removalWorth);
 
@@ -1062,7 +1064,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // a Fervent Champion left home rather than the attacking Anax.)
         if (!harm)
             return ours ? 1 + worth + (combat && Fighting(state, target)
-                || state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Object(target.Object.Value) is { } fighter && (fighter.Attacking || fighter.Blocking is not null) ? 5 : 0) : -1 - worth;
+                || state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Object(target.Object.Value) is { } fighter && (fighter.Attacking || fighter.Blocking is not null) ? 5 : 0)
+                + (CombatPlans.MadeSafe(state, me, source, slot, target.Object.Value) ? 10 : 0) : -1 - worth;
         // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).
         if (ours)
         {
@@ -1098,10 +1101,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (purpose.Damage is not null && target.IsObject && state.Object(target.Object.Value) is { } doomed && Characteristics.Of(state, doomed) is { IsCreature: true } doomedTraits
             && PendingDamage(state, me, target) is > 0 and var pending && doomedTraits.Toughness - doomed.Damage <= pending)
             return -0.5;
-        // Damage that doesn't kill the creature is mostly wasted.
-        if (purpose.Damage is { } amount && target.IsObject && state.Object(target.Object.Value) is { } obj && Characteristics.Of(state, obj) is { IsCreature: true } traits
-            && traits.Toughness - obj.Damage > amount)
-            return Math.Min(0.3, 0.2 * worth);
+        // Damage that doesn't kill the creature is mostly wasted, and so is toughness taken that leaves it alive, and whatever is done to one that dies in the fight
+        // it's in without taking anyone with it.
+        if (target.IsObject && state.Object(target.Object.Value) is { } obj && Characteristics.Of(state, obj) is { IsCreature: true } traits)
+        {
+            if ((purpose.Damage ?? purpose.Shrinks) is { } amount && !CombatPlans.Finishes(state, obj, traits, amount))
+                return Math.Min(0.3, 0.2 * worth);
+            if (CombatPlans.DiesAnyway(state, obj, traits))
+                return 0.1;
+        }
         // Power taken for a turn from what's tapped takes nothing (Fear of Falling's -2/-0 at a tapped, stunned Spectral Snatcher), and a
         // ward paid with a card takes that card off what the target is worth.
         if (cardWards && target.Object is { } aimed && state.Object(aimed) is { } hit)

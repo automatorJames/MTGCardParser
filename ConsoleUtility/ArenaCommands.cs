@@ -5,6 +5,8 @@ using MTGEngine.Agents.Evaluation;
 using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
+using Told = (int Action, System.Collections.Immutable.ImmutableHashSet<MTGEngine.Core.ObjectId> Attackers, System.Collections.Immutable.ImmutableList<(MTGEngine.Core.ObjectId Blocker, MTGEngine.Core.ObjectId Attacker)> Blocks,
+    System.Collections.Immutable.ImmutableList<MTGEngine.Core.TargetRef> Targets, int? Mode, string ModeText, (int At, string Prompt, MTGEngine.Core.DecisionResponse Response)? Answer);
 
 namespace ConsoleUtility;
 
@@ -58,17 +60,19 @@ namespace ConsoleUtility;
 /// </para>
 /// <para>
 /// An agent of another build: <c>b=search,…,build=C:/some/folder</c>, with that folder's <c>MTGEngine.Agents.dll</c> and this build's engine (<see cref="OtherBuild"/>), for a change no setting turns off.
-/// The workers get the file too. With <c>swapped=1</c> and a and b named the other way round the same games are played, each pair's two in the other order. <c>record</c>, <c>compare</c> and <c>parted</c> can't be had with it.
+/// The workers get the file too. With <c>swapped=1</c> and a and b named the other way round the same games are played, each pair's two in the other order. <c>record</c> and <c>parted</c> can't be had with it.
 /// </para>
 /// <para>
 /// With <c>compare=FILE</c>, not a match: a plays both seats, one game a pair, and each choice b would answer otherwise is written to the file and played on (<see cref="ComparedChoices"/>,
 /// with <c>votes</c>, <c>strong</c>, <c>strongbot</c>, <c>strongturns</c> and <c>share</c>). It goes on where the file ends; <c>compared FILE</c> says what is there so far.
+/// b may be another build's; then <c>parts=FOLDER;FOLDER</c> names builds of a's code with one thing each taken out, and a choice that lasts is put down to each of them that answers it as b does.
+/// Several judges (<c>strongbot=SPEC;SPEC</c>) play on from the same choices; <c>near=1</c> asks b only where a player faces a lethal attack.
 /// </para>
 /// </summary>
 static class ArenaCommands
 {
     /// <summary>The arena's own settings, those of an agent aside (which Configure asks for one by one: <see cref="AskedSettings"/>).</summary>
-    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why", "swapped", "parted", "partedstrong", "partedwith", "partedat", "partedturns", "partedwhere", "strongbot", "only", "compare", "strong", "strongturns", "votes", "share"];
+    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why", "swapped", "parts", "near", "parted", "partedstrong", "partedwith", "partedat", "partedturns", "partedwhere", "strongbot", "only", "compare", "strong", "strongturns", "votes", "share"];
 
     /// <summary>An agent's settings, with which of them were asked for: one that never was is a name nobody knows.</summary>
     sealed class AskedSettings(IEnumerable<string> given)
@@ -106,6 +110,23 @@ static class ArenaCommands
     /// <summary>What a searching agent counted; null for another.</summary>
     public static (int Searched, double Seconds, int Rollouts, int Failed)? Counted(IDecisionMaker agent) =>
         agent switch { SearchAgent s => s.Stats, TreeSearchAgent s => s.Stats, _ => (SearchStats)null } is { } stats ? (stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts) : null;
+
+    /// <summary>Tells a searching agent how many choices came before the next (<see cref="ComparedChoices.Bot"/>); null for another.</summary>
+    public static Action<int> Counting(IDecisionMaker agent) => agent is SearchAgent s ? n => s.Stats.Decisions = n : null;
+
+    /// <summary>The plan behind a searching agent's last answer, in the engine's types alone, for another build to read (<see cref="OtherBuild.Asked"/>).</summary>
+    public static Told? LastPlan(IDecisionMaker agent) => agent is SearchAgent { LastPlan: { } x }
+        ? (x.Action, x.Attackers, x.Blocks, x.Targets, x.Mode, x.ModeText, x.Answer is { } y ? (y.At, y.Prompt, y.Response) : null) : null;
+
+    /// <summary>What compares a's choices with b's. (On its own, for a copy that makes the agents of a build without it: <see cref="OtherBuild"/>.)</summary>
+    static ComparedChoices.Setup Comparing(Func<string, int, IDecisionMaker> make, string a, string b, List<string> settings, List<string> strong, int votes, int deals, int turns, double share, bool each, bool near)
+    {
+        ComparedChoices.Bot Asked(string spec, int s) => make(spec, s) is var made && made is SearchAgent own ? own
+            : OtherBuild.Asked(made) ?? throw new ArgumentException($"compare asks two search bots, not {spec}");
+        string With(IReadOnlyList<string> others) => string.Join(',', a.Split(',').Where(x => !others.Any(y => y.Split('=')[0] == x.Split('=')[0])).Concat(others));
+        return new(s => make(a, s) as SearchAgent ?? throw new ArgumentException($"compare asks two search bots, not {a}"), s => Asked(b, s), (others, s) => Asked(With(others), s), s => make(strong[0], s),
+            settings, votes, deals, turns, share, each, [.. strong.Skip(1).Select(x => (Func<int, IDecisionMaker>)(s => make(x, s)))], near);
+    }
 
     public static void Run(string rulesPath, IEnumerable<string> settings) => Run(rulesPath, settings, null);
 
@@ -338,16 +359,15 @@ static class ArenaCommands
         ComparedChoices.Setup asked = null;
         if (comparing)
         {
-            SearchAgent Searching(string spec, int s) => Make(spec, s) as SearchAgent ?? throw new ArgumentException($"compare asks two search bots, not {spec}");
-            string With(IReadOnlyList<string> settings) => string.Join(',', a.Split(',').Where(x => !settings.Any(y => y.Split('=')[0] == x.Split('=')[0])).Concat(settings));
-            if (otherwise.Count == 0)
+            otherwise = [.. otherwise.Where(x => !x.StartsWith("build=")), .. Text("parts", "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(x => $"build={x}")];
+            if (otherwise.Count == 0 && !b.Contains(",build="))
                 throw new ArgumentException("compare: b has no setting that a hasn't");
-            asked = new(s => Searching(a, s), s => Searching(b, s), (settings, s) => Searching(With(settings), s), s => Make(Text("strongbot", "search,rollouts=8,holdtricks=1,holdinstants=1,restrain=1") + ",threads=1", s),
-                otherwise, Number("votes", 8), Number("strong", 40), Number("strongturns", 15), double.Parse(Text("share", "1"), System.Globalization.CultureInfo.InvariantCulture));
+            asked = Comparing(Make, a, b, otherwise, [.. Text("strongbot", "search,rollouts=8,holdtricks=1,holdinstants=1,restrain=1").Split(';').Select(x => x + ",threads=1")], Number("votes", 8), Number("strong", 40), Number("strongturns", 15),
+                double.Parse(Text("share", "1"), System.Globalization.CultureInfo.InvariantCulture), each: Text("parts", "") != "", near: Number("near", 0) != 0);
         }
         // (What records or compares a bot's choices reads this build's types.)
-        if ((recording || comparing || Number("parted", 0) > 0) && $",{a},{b}".Contains(",build="))
-            throw new ArgumentException("record, compare and parted know only this build's bots: not with build=");
+        if ((recording || Number("parted", 0) > 0) && $",{a},{b}".Contains(",build=") || comparing && a.Contains(",build="))
+            throw new ArgumentException("record, parted and compare's a know only this build's bots: not with build=");
         static SearchStats Of(IDecisionMaker agent) => (Counted(agent) ?? OtherBuild.Counted(agent)) is { } x ? new SearchStats { Searched = x.Searched, Seconds = x.Seconds, Rollouts = x.Rollouts, FailedRollouts = x.Failed } : null;
         var (searchedByA, secondsOfA) = (0, 0.0);
         GameResult Play(int g)
@@ -403,7 +423,7 @@ static class ArenaCommands
             // The game itself in a few letters: the same in two runs only when all that happened in it was.
             var moves = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', game.Log))))[..16];
             if (comparing)
-                thread.Lines.Add(JsonSerializer.Serialize(new ComparedChoices.Finished(g, [.. deckPairs[g / 2].Select(x => x.PlayerName)], agents.OfType<ComparedChoices>().Sum(x => x.Choices), game.State.Turn, error, seconds), ComparedChoices.Json));
+                thread.Lines.Add(JsonSerializer.Serialize(new ComparedChoices.Finished(g, [.. deckPairs[g / 2].Select(x => x.PlayerName)], agents.OfType<ComparedChoices>().Sum(x => x.Choices), game.State.Turn, error, seconds, agents.OfType<ComparedChoices>().Sum(x => x.Near)), ComparedChoices.Json));
             var (record, writing) = ((byte[])null, Stopwatch.StartNew());
             if (searchedDecisions.Count > 0 && error is null)
                 record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
@@ -495,7 +515,7 @@ static class ArenaCommands
             for (var g = 1; g < pairs * 2; g += 2)
                 queue.Skip(g);
             var file = Text("compare", null);
-            var head = JsonSerializer.Serialize(new { run = 1, a, b, seed, decks = Text("decks", ""), votes = asked.Votes, strong = asked.Deals, strongturns = asked.Turns, share = asked.Share, strongbot = Text("strongbot", "") });
+            var head = JsonSerializer.Serialize(new { run = 1, a, b, seed, decks = Text("decks", ""), votes = asked.Votes, strong = asked.Deals, strongturns = asked.Turns, share = asked.Share, near = asked.Near, strongbot = Text("strongbot", "") });
             var before = File.Exists(file) ? File.ReadAllLines(file) : [];
             if (before.Length > 0 && before[0] != head)
                 throw new ArgumentException($"{file} is another run's: {before[0]}. Give this one a file of its own.");

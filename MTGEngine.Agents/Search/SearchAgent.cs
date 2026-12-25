@@ -408,6 +408,16 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return action.Options.FindIndex(x => x is PassPriority) is var nothing and >= 0 ? DecisionResponse.Choose(nothing) : fallback.Decide(state, decision);
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
+        // Plain waste, whatever a few rollouts make of it: a trick after which the combat ends as it would have without it, and an attacker
+        // tapped for mana that a land still to be played gives.
+        if (action.Options.FindIndex(x => x is PassPriority) is var doNothing and >= 0
+            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p) || MovesItOnceMore(game.State, action.Player, action.Options, p)) > 0)
+        {
+            if (plans.Count == 0)
+                plans.Add(new Plan(doNothing));
+            if (plans.Count == 1)
+                return Take(state, action, plans[0]);
+        }
         // An action that wins on its own (Seal of Fire at an opponent on 2): taken, whatever the rollouts would make of
         // passing, which against a random opponent wins too, only later.
         // (Already: with an attack declared that would win unblocked, the first spell of any kind passed for one that wins:
@@ -975,6 +985,69 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return false;
         }
     }
+
+    /// <summary>
+    /// Whether the plan is a trick, the blocks declared, after which the turn ends just as it does without it, no one doing anything else: Jump Scare (+2/+2 and flying) on Arabella, a
+    /// 1/3 blocked by a 5/4, which died and killed nothing. (Not one whose card, with what dies, makes the graveyard delirious.)
+    /// </summary>
+    static bool ChangesNoCombat(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan, int pass)
+    {
+        var state = game.State;
+        if (state.Step != Step.DeclareBlockers || !state.StackIsEmpty)
+            return false;
+        var spell = actions[plan.Action] is CastSpell { Card: var id } && state.Object(id) is { } card ? card : null;
+        if (spell is not null ? Heuristics.CardRoles.Of(CastFace(state, (CastSpell)actions[plan.Action])) != Heuristics.Role.Trick
+            : !(actions[plan.Action] is ActivateAbility { Source: var from, Index: var index } && state.Object(from) is { } source
+                && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(index) is MTGRulesIR.Model.ActivatedAbility ability && Heuristics.CardRoles.OfAbility(ability) == Heuristics.Role.Trick))
+            return false;
+        bool Delirious(GameState end) => end.Player(me).Graveyard.Select(end.Object).SelectMany(x => x.Card.Types).Distinct().Count() >= 4;
+        GameState End(Plan played)
+        {
+            try
+            {
+                var copy = game.Copy(state.Players.Select(p => p.Id == me ? new Forced(played, state.Turn, new PassiveAgent()) : (IDecisionMaker)new PassiveAgent()).ToList(), seed: 0);
+                copy.Continue(maxTurns: int.MaxValue, throughTurn: state.Turn);
+                return copy.State;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+        // (What paid for it is no difference, nor is the card itself.)
+        static string Told(GameState end, PlayerId who, int cards) => string.Join("|", end.Players.Select(p => $"{p.Life} {p.Poison} {p.Hand.Count + (p.Id == who ? cards : 0)} {p.Library.Count} {p.Lost}")
+            .Concat(end.Battlefield.Select(x => Characteristics.Of(end, x).IsCreature ? CombatPlans.Looks(end, x)
+                : $"{x.Controller} {x.Card.Name} {string.Join(",", (x.Counters ?? ImmutableDictionary<string, int>.Empty).Select(c => $"{c.Key}{c.Value}").Order(StringComparer.Ordinal))} {x.AttachedTo}").Order(StringComparer.Ordinal)));
+        return End(plan) is { } with && End(new Plan(pass)) is { } without
+            && Told(with, me, spell?.Zone == Zone.Hand ? 1 : 0) == Told(without, me, 0) && Delirious(with) == Delirious(without)
+            && with.Players.All(p => p.Id == me || p.Graveyard.Count == without.Player(p.Id).Graveyard.Count);
+    }
+
+    /// <summary>
+    /// Whether, in its first main phase with a land still to play, the plan's mana is taken from a creature that could attack: an animated 6/6 Forest tapped to move a
+    /// Baseball Bat, with a Plains in hand. The land is played first, and then the plan is there again.
+    /// </summary>
+    static bool TapsAnAttackerForALand(Game game, PlayerId me, ImmutableList<LegalAction> actions, Plan plan)
+    {
+        var state = game.State;
+        if (state.ActivePlayer != me || state.Step != Step.Main1 || !state.StackIsEmpty || actions[plan.Action] is not (CastSpell or ActivateAbility or TurnFaceUp or UnlockDoor)
+            || !actions.Any(x => x is PlayLand { Card: var id } && state.Object(id) is { } land && !land.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is MTGRulesIR.Model.EntersBattlefield { States: { } states } && states.Contains("Tapped"))))
+            return false;
+        var attackers = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x) is { IsCreature: true, Power: > 0 } traits && CombatPlans.CanAttack(state, x, traits) && !ManaPayment.Produces(state, x).IsEmpty).ToList();
+        return attackers.Count > 0 && After(game, me, plan) is { } after && attackers.Any(x => after.Object(x.Id) is { Zone: Zone.Battlefield, Tapped: true }
+            && !(actions[plan.Action] is ActivateAbility { Source: var by } && by == x.Id));
+    }
+
+    /// <summary>
+    /// Whether, before combat, the plan moves an equipment on that went to a creature this turn already, and that creature can still attack: a Glimmerlight went from one 1/1 Gremlin to
+    /// the next for a mana, for its estimate was a hair higher, sixteen times in a hundred games. What has come since the player couldn't have chosen then (a creature that can attack at once).
+    /// </summary>
+    static bool MovesItOnceMore(GameState state, PlayerId me, ImmutableList<LegalAction> actions, Plan plan) =>
+        state.ActivePlayer == me && state.Step == Step.Main1 && actions[plan.Action] is ActivateAbility action && state.Activations.GetValueOrDefault($"{action.Source}:{action.Index}") > 0
+        && state.Object(action.Source) is { AttachedTo: { } on } equipment && state.Object(on) is { Zone: Zone.Battlefield } bearer && bearer.Controller == me
+        && Characteristics.AbilitiesOf(state, equipment).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility { Effect: MTGRulesIR.Model.Attach { Attachment: MTGRulesIR.Model.Self } }
+        && CombatPlans.CanAttack(state, bearer, Characteristics.Of(state, bearer))
+        && !state.Battlefield.Any(x => x.Controller == me && x.EnteredThisTurn && x.Id != on && CombatPlans.CanAttack(state, x, Characteristics.Of(state, x)));
 
     /// <summary>
     /// Whether the plan casts a permanent (or opens a door) that leaves this turn's combat as it was: carried out on a copy, every other
@@ -1939,12 +2012,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return found;
         var opponent = state.OpponentsOf(me).First();
         var life = state.Player(opponent).Life;
-        var blockers = state.Battlefield.Where(x => x.Controller == opponent && !x.Tapped && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block"))
-            .Select(x => Characteristics.Of(state, x)).ToList();
-        bool Evasive(Characteristics traits) => traits.HasKeyword("Flying") ? !blockers.Any(b => b.HasKeyword("Flying") || b.HasKeyword("Reach")) : blockers.Count == 0;
-        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !CombatPlans.StaysHome(traits) && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
-        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).ToList();
-        var through = mine.Where(x => Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
+        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => CombatPlans.Evades(state, x.Obj, x.Traits)).ToList();
+        var through = mine.Where(x => CombatPlans.CanAttack(state, x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
         var copies = state.Battlefield.Count(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<MTGRulesIR.Model.TriggeredAbility>()
             .Any(t => t.Trigger is MTGRulesIR.Model.SpellCastEvent && MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect).OfType<MTGRulesIR.Model.CopySpell>().Any()));
         int CastBonus(Characteristics traits) => traits.Keywords.Count(k => k == "Prowess")
@@ -1962,13 +2032,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             var haste = pumps.Any(x => x.Keywords?.Any(k => k.Keyword == "Haste") == true);
             foreach (var (obj, traits) in mine)
             {
-                if (!Evasive(traits) || traits.Cant("Attack") || obj.Tapped)
+                if (obj.Tapped || !CombatPlans.CanAttack(state, obj, traits, later: true))
                     continue;
-                var able = Able(obj, traits);
+                var able = CombatPlans.CanAttack(state, obj, traits);
                 if (!able && !haste)
                     continue;
                 // (Other evasive attackers with cast triggers grow too.)
-                var others = mine.Where(x => x.Obj != obj && Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => CastBonus(x.Traits));
+                var others = mine.Where(x => x.Obj != obj && CombatPlans.CanAttack(state, x.Obj, x.Traits)).Sum(x => CastBonus(x.Traits));
                 var total = through + (able ? 0 : Math.Max(0, traits.Power)) + power * (1 + copies) + CastBonus(traits) + others;
                 if (total >= life)
                 {
