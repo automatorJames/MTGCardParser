@@ -11,7 +11,7 @@ export const worldSeven = (): Area => makeOverworld(7)
 export function field(): Sim {
   const sim = new Sim(7, 4, worldSeven()), a = sim.world
   a.blocked.fill(0); a.hurdle.fill(0); a.ground.fill(0); a.level.fill(1); a.region.fill(4)
-  a.sites.length = 0
+  a.sites.length = a.props.length = 0
   sim.actors.length = 0
   sim.player.x = sim.player.y = sim.player.safeX = sim.player.safeY = 80.5
   for (let i = 0; i < 150; i++) sim.step(DT, { x: 0, y: 0 })

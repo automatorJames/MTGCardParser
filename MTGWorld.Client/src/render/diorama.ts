@@ -13,6 +13,9 @@ import { ARM, CLICK, CROUCH, paintArm, paintCharacter, shoulder, SPLIT, SPRITE_H
 import { REEL, SAT } from '../art/legs.ts'
 import type { Pose } from '../feet.ts'
 import { gloom, lampAt } from '../world/day.ts'
+import { addBarrier } from '../art/barrier.ts'
+import { castleModel } from '../art/castles.ts'
+import { barsModel, gateModel, signModel } from '../art/gates.ts'
 import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, dungeonModel, houseModel, keepModel, Model, shrineModel, type Skin, townModel } from '../art/models.ts'
 import { MOODS } from '../art/palette.ts'
@@ -107,8 +110,10 @@ interface Stage {
   /** Where each tree and rock is drawn, by its tile. */
   planted: Map<number, { mesh: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>
   water: Water | null
+  /** What bars the gates, which sinks into the ground when one is opened. */
+  bars: THREE.Mesh[]
 }
-const stageFor = (area: Area, solid: boolean): Stage => ({ area, solid, ground: new THREE.Group(), greenery: new THREE.Group(), cliffs: [], built: [], planted: new Map(), water: null })
+const stageFor = (area: Area, solid: boolean): Stage => ({ area, solid, ground: new THREE.Group(), greenery: new THREE.Group(), cliffs: [], built: [], planted: new Map(), water: null, bars: [] })
 
 /** The ground is made in squares this many tiles wide, so that only those in view need be drawn. */
 const CHUNK = 48
@@ -277,7 +282,7 @@ export class Diorama {
       if (!parts) this.models.set(key, (parts = make().build()))
       for (const p of parts) {
         const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
-        m.position.set(x, STEP, y)
+        m.position.set(x, Math.max(1, groundAt(area, x, y)) * STEP, y)
         m.castShadow = m.receiveShadow = p.skin !== 'glow'
         m.userData.shared = true
         m.userData.site = site
@@ -290,6 +295,14 @@ export class Diorama {
       if (s.kind === 'keep') place(`keep/${s.region}`, () => keepModel(s.region), s.x, s.y, s)
       if (s.kind === 'dungeon') place(`dungeon/${s.region}`, () => dungeonModel(s.region), s.x, s.y, s)
       if (s.kind === 'shrine') place(`shrine/${s.region}`, () => shrineModel(s.region), s.x, s.y, s)
+      if (s.kind === 'castle') { const { native, owner } = area.territories![s.territory! - 1]; place(`castle/${native}/${owner}`, () => castleModel(native, owner), s.x, s.y, s) }
+      if (s.kind === 'sign') place(`sign/${s.region}/${s.ways!.map(o => o.way)}`, () => signModel(s.ways!, s.region), s.x, s.y, s)
+      if (s.pass) {
+        place(`gate/${s.which}`, () => gateModel(s.which!, s.pass!.half), s.x, s.y, s)
+        const from = this.stage.built.length
+        place(`bars/${s.which}`, () => barsModel(s.which!, s.pass!.half), s.x, s.y, s)
+        for (const bar of this.stage.built.slice(from)) { this.stage.bars.push(bar); if (!s.pass.closed) bar.visible = false }
+      }
     }
     area.houses.forEach((h, i) => place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y, area.sites[i]))
     this.plant()
@@ -330,6 +343,7 @@ export class Diorama {
       for (let i = x0; i < x0 + w; i++) {
         const t = tileOf(a, i, j)
         g.drawImage(tile(t), i * PX, j * PX)
+        if (a.barrier && addBarrier(cliff, a, i, j)) continue
         if (t.kind === WATER) continue
         this.edges(g, i, j)
         const hurdle = a.hurdle[j * a.w + i], bridge = t.kind === Ground.Bridge
@@ -794,6 +808,7 @@ export class Diorama {
     }
     for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
 
+    for (const bar of this.stage.bars) if (bar.visible && !(bar.userData.site as Site).pass!.closed) { bar.position.y -= dt * 1.6; bar.visible = bar.position.y > STEP - 3 }
     this.passing()
     this.sway()
     this.markThing()

@@ -49,6 +49,7 @@ test('a shut gate stops whoever comes to it, and an open one lets them through, 
         assert.equal(sim.near, s, `${s.name} isn't noticed`)
         openPass(a, s.id)
         assert.ok(go(), `not through ${s.name} though open`)
+        assert.notEqual(sim.near, s)
       }
     }
   }

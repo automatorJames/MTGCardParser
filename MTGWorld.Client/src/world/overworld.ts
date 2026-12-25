@@ -273,9 +273,9 @@ function shape(seed: number): Area {
   for (const g of gates)
     for (let v = -g.long; v <= g.long; v++)
       for (let u = -g.half; u <= g.half; u++) {
-        const k = (g.y + v) * w + g.x + u, over = [-g.half - 1, g.half + 1].some(o => barrier[(g.y + v) * w + g.x + o] === Barrier.Gorge) || (Math.abs(v) <= 1 && barrier[(g.y + 2) * w + g.x - g.half - 1] === Barrier.Gorge)
-        if (over) ground[k] = Ground.Bridge
-        else if (Math.abs(u) < 1 || hash2(u + g.x, v + g.y, seed) < 0.75 - Math.abs(v) / (g.long + 3) * 0.5) ground[k] = Ground.Road
+        const k = (g.y + v) * w + g.x + u
+        const over = [-g.half - 1, g.half + 1].some(o => barrier[(g.y + v) * w + g.x + o] === Barrier.Gorge) || (Math.abs(v) <= 1 && barrier[(g.y + 2) * w + g.x - g.half - 1] === Barrier.Gorge)
+        ground[k] = over ? Ground.Bridge : Ground.Road
       }
 
   // Sights stand well off the roads, on ground one can get to dry-shod.
@@ -317,7 +317,7 @@ function shape(seed: number): Area {
   const capped = bar()
   for (const s of signs(area, k => !ground[k] && !barrier[k] && !hurdle[k] && !footprint[k] && !kept[k] && level[k] > 0)) {
     footprint[tile(s.x, s.y)] = 1
-    sites.push({ id: sites.length, kind: 'sign', name: s.ways!.map(o => `${o.to}, ${o.way}`).join('  \u00b7  '), ex: s.x, ey: s.y + 1, v: r(), tall: 1.35, ...s })
+    sites.push({ id: sites.length, kind: 'sign', name: s.ways!.map(o => `${o.to}, ${o.way}`).join('  \u00b7  '), ex: s.x, ey: s.y + 1, v: r(), tall: 1.35, reach: 0, ...s })
   }
 
   // What grows and stands on the land.
@@ -327,7 +327,8 @@ function shape(seed: number): Area {
       if (s.pass) return false
       if (s.kind === 'sign') return Math.abs(s.x - x) < 1.1 && y > s.y - 1 && y < s.y + 2
       const r = s.kind === 'keep' ? 4 : wide(s.kind) ? 3.1 : 2.6
-      return Math.abs(s.x - x) < r && Math.abs(s.y - y) < r
+      // Nor does anything hide the way in to a castle.
+      return Math.abs(s.x - x) < r && Math.abs(s.y - y) < (s.kind === 'castle' && y > s.y ? 5.1 : r)
     })
   for (let y = 2; y < h - 2; y++)
     for (let x = 2; x < w - 2; x++) {

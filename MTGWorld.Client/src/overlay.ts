@@ -149,10 +149,12 @@ export class Overlay {
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
       if (s === hover || s === of || s.kind === 'thing') continue
-      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? (sim.area.kind === 'room' || sim.area.kind === 'dungeon' ? 2.6 : 6) : 11
+      const d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'door' ? 5 : s.kind === 'exit' ? (sim.area.kind === 'room' || sim.area.kind === 'dungeon' ? 2.6 : 6) : s.kind === 'sign' ? 3.4 : 11
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))
-      if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
+      // What a signpost says, a line for each way.
+      if (at && s.ways) s.ways.forEach((o, i) => this.text(`${o.to}, ${o.way}`, at.x, at.y - (s.ways!.length - 1 - i) * 16, 13, Math.min(1, reach - d)))
+      else if (at) this.text(s.kind === 'exit' && sim.area.kind === 'town' ? 'To the overworld' : s.name, at.x, at.y, s.kind === 'keep' ? 19 : 15, Math.min(1, (reach - d) / 2))
     }
     // The townsfolk near by, by name.
     for (const a of sim.actors) {

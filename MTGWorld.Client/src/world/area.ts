@@ -159,6 +159,8 @@ export function openPass(a: Area, id: number) {
   const s = a.sites.find(o => o.id === id && o.pass)
   if (!s?.pass?.closed) return
   s.pass.closed = false
+  // There is nothing more to be done at it.
+  s.reach = 0
   for (const k of s.pass.bars) a.blocked[k] = 0
 }
 
