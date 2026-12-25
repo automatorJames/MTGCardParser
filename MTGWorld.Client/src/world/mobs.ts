@@ -197,7 +197,7 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
 export type Gait = 'press' | 'surge' | 'flag'
 export const GAITS: Record<Gait, { pace: [number, number]; time: [number, number] }> = {
   press: { pace: [1, 1.14], time: [0.6, 1.3] },
-  surge: { pace: [1.35, 1.65], time: [0.7, 1.4] },
+  surge: { pace: [1.3, 1.6], time: [0.6, 1.2] },
   flag: { pace: [0.6, 0.82], time: [0.4, 0.8] },
 }
 
@@ -230,7 +230,7 @@ export interface PaceContext {
  * runs ever slower. spur and drag are what that makes of its pace at the one and at the other. And abroad is how far it will
  * go beyond the border of the land it lives in, which it likes less with every step.
  */
-export const TETHER = { near: 18, far: 30, spur: 1.15, drag: 0.6, abroad: 4.5 }
+export const TETHER = { near: 18, far: 30, spur: 1.1, drag: 0.6, abroad: 4.5 }
 export const strayedBy = (far: number, abroad: number): number => Math.max(0, Math.min(1, Math.max((far - TETHER.near) / (TETHER.far - TETHER.near), abroad / TETHER.abroad)))
 /** How many blows it takes before a mob has had enough of the player, and for how many seconds it then leaves them be. */
 export const GRIT = [1, 2, 3] as const

@@ -62,7 +62,7 @@ export class Overlay {
         case 'die': this.burst(h.x, h.y, 16, DUST, 2.6, 2.6, 6); break
         case 'parry': this.burst(h.x, h.y, 26, SPARK, 6, 4, 6); this.cries.push({ text: 'Parried!', x: h.x, y: h.y, age: 0 }); break
         case 'bolt': this.burst(h.x, h.y, 18, DUST, 3, 2, 7); this.cries.push({ text: 'Bye!', x: h.x, y: h.y, age: 0 }); break
-        case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
+        case 'trip': case 'stumble': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 5, DUST, 1.5, 0.5, 4); break
         case 'clear': this.burst(h.x, h.y, 5, SPARK, 1.1, 1.5, 4, 0.1); break
         case 'oof': this.burst(h.x, h.y, 9, DUST, 2, 1.8, 5); break
@@ -107,7 +107,7 @@ export class Overlay {
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
         case 'rustle': this.burst(h.x, h.y, 1, MOODS[h.region].leaf, 0.5, 1.2, 4); break
-        case 'pop': this.burst(h.x, h.y, 26, MOODS[h.region].leaf, 4, 4.5, 7); break
+        case 'pop': case 'ambush': this.burst(h.x, h.y, 26, MOODS[h.region].leaf, 4, 4.5, 7); break
         case 'fall': { const k = Math.floor(h.y) * sim.area.w + Math.floor(h.x); this.burst(h.x, h.y, 14, sim.area.level[k] === 0 ? SPLASH : DUST, 1.6, 3.4); break }
       }
     }

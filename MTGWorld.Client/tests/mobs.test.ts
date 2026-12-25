@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GUARD_SIZE, type Behavior, rollMob, runningPace, sizeOf, TETHER } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
-import { WALK } from '../src/world/sim.ts'
-import { DT, field, gap, until } from './field.ts'
+import { SOLID } from '../src/world/area.ts'
+import { type Actor, type Sim, WALK } from '../src/world/sim.ts'
+import { go } from '../src/world/sim/places.ts'
+import { DT, field, gap, until, worldSeven } from './field.ts'
 
 test('roaming mobs run at many paces: many a little faster than the player, some far slower', () => {
   const r = rng(1), paces: number[] = []
@@ -160,8 +162,44 @@ test('a courier chased too long bolts out of reach and is gone, some sooner than
   assert.ok(took.length >= 6 && Math.max(...took) - Math.min(...took) > 3, took.map(t => t.toFixed(1)).join())
 })
 
-test('a pursuit is never even: it surges and flags, and a player who only runs is caught about as often as not', () => {
-  let caught = 0, chases = 0, surges = 0, long = 0
+test('a courier that has seen the player never goes back to its business: it is caught or it is gone, whatever the player does', () => {
+  const lazy = new Set(['idle', 'home', 'chase', 'fume', 'hidden'])
+  const met = (i: number, far = 5) => {
+    const sim = field(); (sim as unknown as { random(): number }).random = rng(40 + i * 7919)
+    const a = sim.spawn('flee', sim.player.x + far, sim.player.y, 1)
+    assert.ok(until(sim, () => a.mood === 'flee', 2) < 2)
+    return { sim, a, there: () => sim.mobs.includes(a) }
+  }
+  // Let go, run from, followed for a while and then let go, or chased into a corner of rock with no way out.
+  const ways: ((sim: Sim, a: Actor, t: number) => { x: number; y: number })[] = [
+    () => ({ x: 0, y: 0 }), () => ({ x: -1, y: 0 }),
+    (sim, a, t) => { const d = gap(sim, a), go = t < 5 && d > 2 ? 1 : 0; return { x: ((a.x - sim.player.x) / d) * go, y: ((a.y - sim.player.y) / d) * go } },
+    (sim, a) => { const d = gap(sim, a), go = d > 3 ? 1 : 0; return { x: ((a.x - sim.player.x) / d) * go, y: ((a.y - sim.player.y) / d) * go } },
+  ]
+  for (let i = 0; i < 24; i++) {
+    const { sim, a, there } = met(i), way = ways[i % 4], w = sim.world.w
+    if (i % 4 === 3) for (let n = 0; n <= 12; n++) for (const [x, y] of [[88, 74 + n], [80 + (n % 9), 74], [80 + (n % 9), 86]]) sim.world.blocked[y * w + x] = SOLID
+    let t = 0
+    for (; t < 60 && there(); t += DT) { assert.ok(!lazy.has(a.mood), `${a.mood} after ${t}`); sim.step(DT, way(sim, a, t)) }
+    assert.ok(t < 48, `still about after a minute, ${a.mood}, way ${i % 4}`)
+    if (i % 4 < 2) assert.ok(t < 20 && sim.happenings.some(h => h.kind === 'escape') && sim.notice?.includes('got away'), `${t}`)
+  }
+  // Down a hole it comes up running.
+  const hole = met(1); hole.a.mood = 'fallen'; hole.a.timer = 0.1
+  until(hole.sim, () => hole.a.mood !== 'fallen', 1)
+  assert.equal(hole.a.mood, 'flee')
+  // Called away by somebody else, or gone in somewhere, the player finds it gone; one that never saw them is still there.
+  for (const by of ['meeting', 'town']) {
+    const { sim, a, there } = met(2), calm = sim.spawn('flee', 20.5, 20.5, 1), foe = sim.spawn('guard', sim.player.x + 1, sim.player.y, 5)
+    if (by === 'town') go(sim, { ...worldSeven().sites.find(s => s.kind === 'town')! }, worldSeven())
+    else { sim.step(DT, { x: 0, y: 0 }); sim.act(); assert.equal(sim.encounter?.foe, foe); until(sim, () => !sim.encounter, 1) }
+    assert.ok(!there() && sim.mobs.includes(calm), by)
+    assert.ok(sim.notice?.includes(a.name))
+  }
+})
+
+test('a pursuit is never even: it surges and flags, and a player with open ground before them mostly gets away, though seldom by much', () => {
+  let caught = 0, chases = 0, surges = 0, long = 0, close = 0
   // Enough of them, each with chances of its own, that luck hardly comes into it.
   for (let i = 0; i < 240; i++) {
     const sim = field(), p = sim.player, color = i % 5
@@ -170,15 +208,18 @@ test('a pursuit is never even: it surges and flags, and a player who only runs i
     const a = sim.spawn('roam', 0, p.y, 1 + ((i % 80) >> 4), color)
     a.x = a.hx = p.x - a.traits!.sight + 0.05
     const paces: number[] = []
-    until(sim, () => { if (a.mood === 'chase') paces.push(Math.hypot(a.vx, a.vy) / WALK / a.traits!.pace); return !!sim.encounter || a.mood === 'home' }, 20, () => ({ x: 1, y: 0 }))
+    let near = Infinity
+    until(sim, () => { near = Math.min(near, gap(sim, a)); if (a.mood === 'chase') paces.push(Math.hypot(a.vx, a.vy) / WALK / a.traits!.pace); return !!sim.encounter || a.mood === 'home' }, 20, () => ({ x: 1, y: 0 }))
     chases++
     if (sim.encounter) caught++
+    if (near < 2.5) close++
     // One that is over in a moment has no time to vary.
     if (paces.length < 210) continue
     long++
     if (Math.max(...paces) > 1.25 && Math.min(...paces.slice(40)) < 0.95) surges++
   }
-  assert.ok(caught / chases > 0.4 && caught / chases < 0.6, `caught ${caught} of ${chases}`)
+  assert.ok(caught / chases > 0.03 && caught / chases < 0.25, `caught ${caught} of ${chases}`)
+  assert.ok(close / chases > 0.35, `${close} of ${chases} came close`)
   assert.ok(long > 75 && surges / long > 0.65, `${surges} of ${long} varied`)
 })
 

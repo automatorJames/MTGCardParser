@@ -134,7 +134,7 @@ export function fall(sim: Sim, a: Actor, dt: number) {
   const wet = over(sim, a), pit = !wet && sim.area.hurdle[tileAt(sim.area, a.x, a.y)] === Hurdle.Pit
   const top = floor(sim, a), was = a.z
   if (a.vz > 0 || a.z > top || pit) {
-    a.vz -= (a === sim.player ? sim.heft : GRAVITY) * dt
+    a.vz -= (a === sim.player ? sim.heft : a.heft ?? GRAVITY) * dt
     a.z += a.vz * dt
     if (wet && was > SURFACE !== a.z > SURFACE) sim.happen('splash', a, a.vz < 0 ? -a.vz : 1)
     if (pit && a.z < -0.05) { a.mood = 'fallen'; a.timer = 0.55; stopFor(sim, a); sim.happen('fall', a); return }
@@ -162,7 +162,7 @@ export function climbOut(sim: Sim, a: Actor, dt: number) {
   a.x = a.safeX
   a.y = a.safeY
   a.z = a.vz = 0
-  a.mood = a === sim.player || !a.traits ? 'idle' : 'home'
+  a.mood = a === sim.player || !a.traits ? 'idle' : a.fled ? 'flee' : 'home'
   a.timer = 1
   if (a === sim.player) sim.grace = Math.max(sim.grace, 0.8)
 }

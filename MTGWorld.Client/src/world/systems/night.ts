@@ -84,7 +84,7 @@ export function night(): Night {
   const hush = (sim: Sim) => {
     for (const a of sim.mobs) {
       const b = a.traits?.behavior
-      if ((b !== 'roam' && b !== 'ambush' && b !== 'flee') || a.mind || a.post || (b === 'ambush' && a.mood === 'chase')) continue
+      if ((b !== 'roam' && b !== 'ambush' && b !== 'flee') || a.mind || a.post || a.fled || (b === 'ambush' && a.mood === 'chase')) continue
       a.mind = doze
       a.vain = 0
       a.fedUp = false

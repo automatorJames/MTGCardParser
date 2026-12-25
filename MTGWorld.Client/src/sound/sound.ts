@@ -194,7 +194,7 @@ export class Sound {
   react(happenings: readonly Happening[], sim: Sim, pulse: Pulse | null) {
     const me = sim.player
     for (const h of happenings) {
-      const dx = h.x - me.x, d = Math.hypot(dx, h.y - me.y), near = CARRIES.has(h.kind) ? Math.max(0.12, 1 - d / 34) : Math.max(0, 1 - d / 13), pan = dx / 9
+      const dx = h.x - me.x, d = Math.hypot(dx, h.y - me.y), near = h.kind === 'ambush' ? 1 : CARRIES.has(h.kind) ? Math.max(0.12, 1 - d / 34) : Math.max(0, 1 - d / 13), pan = dx / 9
       if (h.kind === 'splash') this.play(h.force > 4 ? 'splash' : 'slop', near, pan)
       const name = h.kind in HEARD ? HEARD[h.kind] : h.kind
       // The player's own hop, blow and landing wait for the beat, if they come just before it.
