@@ -669,12 +669,26 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (pairs.Count == 0)
             return best;
         Orders = Orders with { Differed = Orders.Differed + 1 };
-        var worth = Weigh(game, me, [.. pairs.SelectMany(x => new[] { x.As, x.Turned })], 0, OrderRollouts, Stats.Decisions);
-        Stats.Rollouts += worth.Length * OrderRollouts;
-        var told = pairs.Select((x, i) => (x.Other, As: worth[2 * i].Average() ?? 0, Turned: worth[2 * i + 1].Average() ?? 0)).ToList();
-        LastOrder = string.Join(" / ", told.Select(x => $"{best.Describe(state, action.Options)} then {x.Other.Describe(state, action.Options)} {x.As:0.000}, turned round {x.Turned:0.000}"));
+        // (A third of the deals first: where the other way round isn't ahead on those, that is the end of it.)
+        List<Plan> lines = [.. pairs.SelectMany(x => new[] { x.As, x.Turned }), Line(best)];
+        List<double>[] worth = [.. lines.Select(_ => new List<double>())];
+        List<(Plan Other, double As, double Turned)> told = [];
+        var alone = 0.0;
+        foreach (var (from, count) in new[] { (0, OrderRollouts / 3), (OrderRollouts / 3, OrderRollouts - OrderRollouts / 3) })
+        {
+            var more = Weigh(game, me, lines, from, count, Stats.Decisions);
+            Stats.Rollouts += lines.Count * count;
+            for (var i = 0; i < lines.Count; i++)
+                worth[i].AddRange(more[i].OfType<double>());
+            told = pairs.Select((x, i) => (x.Other, As: worth[2 * i].DefaultIfEmpty().Average(), Turned: worth[2 * i + 1].DefaultIfEmpty().Average())).ToList();
+            // (And the play chosen without the other: that one going first is no reason to play what it is better off without.)
+            alone = worth[^1].DefaultIfEmpty().Average();
+            if (told.All(x => x.Turned <= Math.Max(x.As, alone)))
+                break;
+        }
+        LastOrder = string.Join(" / ", told.Select(x => $"{best.Describe(state, action.Options)} then {x.Other.Describe(state, action.Options)} {x.As:0.000}, turned round {x.Turned:0.000}")) + $" / alone {alone:0.000}";
         var better = told.MaxBy(x => x.Turned - x.As);
-        if (better.Turned - better.As < OrderMargin * (_options.Scaled ? Scale(_means) : 1) || better.Turned < told.Max(x => x.As))
+        if (better.Turned - better.As < OrderMargin * (_options.Scaled ? Scale(_means) : 1) || better.Turned < Math.Max(alone, told.Max(x => x.As)))
             return best;
         Orders = Orders with { Turned = Orders.Turned + 1 };
         return land ?? better.Other;
@@ -853,6 +867,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         return DecisionResponse.Choose(plan.Action);
     }
 
+    /// <summary>How much better a block that spends a creature must be than the best that doesn't.</summary>
+    const double SpendingMargin = 0.05;
+
     /// <summary>How much better than everything else what could wait for the second main phase must be to be done at once.</summary>
     const double AtOnce = 0.05;
 
@@ -867,9 +884,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             game.Copy(game.State.Players.Select(p => p.Id == action.Player ? new Forced(first, game.State.Turn, settled) : (IDecisionMaker)new Settled()).ToList(), seed: 0)
                 .Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
         }
-    /// <summary>How much better a block that spends a creature must be than the best that doesn't.</summary>
-    const double SpendingMargin = 0.05;
-
         catch (ProbeDone)
         {
         }
