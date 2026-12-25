@@ -9,7 +9,7 @@ import { type Mine, useWindow } from '../../cards/hooks.ts'
 import { wished, wishOf } from '../../cards/lacks.ts'
 import { Coins, PixelCard, pixels } from '../../cards/PixelCard.tsx'
 import { RARITY, usePlayer, type Value } from '../../cards/world.ts'
-import { partOf } from '../guardian/cards.ts'
+import { type Goal, partOf } from '../guardian/cards.ts'
 import { fetchPrize, type Handed, prizesHad } from './api.ts'
 import { Aside } from './Aside.tsx'
 import { Beast } from './Beast.tsx'
@@ -121,8 +121,13 @@ function Front({ laid, due, all, onPrize, onWish }: { laid: Slot[][]; due: Promi
   )
 }
 
-/** What makes a stir, and so brings the next set out, in the order one would like to be told of it. */
-const STIRS: Record<string, string> = { page: 'a full page', bounty: 'a bounty', kind: 'a new creature beaten', dungeon: 'a dungeon', rarity: 'all the commons, or uncommons, or rares', set: 'a whole set', tournament: 'a tournament won' }
+/** What makes a stir, and so brings the next set out. */
+const STIRS: Record<string, string> = { page: 'a full page', bounty: 'a bounty', kind: 'a new creature beaten', dungeon: 'a dungeon', rarity: 'all of a set\u2019s commons, uncommons or rares', set: 'a whole set', tournament: 'a tournament won' }
+/** In a sentence, those that make as much together: 1 nearer for a bounty or a new creature beaten, 2 for a full page. */
+function stirs(goal: Goal): string {
+  const by = [...new Set(goal.ways.map(w => w.worth))].sort((a, b) => a - b).map(n => `${n >= goal.of ? 'and all the way' : `${n}`} for ${goal.ways.filter(w => w.worth === n && STIRS[w.what]).map(w => STIRS[w.what]).join(' or ')}`)
+  return `Nearer by ${by.join(', ')}.`
+}
 /** How far it is to the next set. */
 function Next({ more }: { more: number }) {
   const goal = partOf(usePlayer())?.goal
@@ -131,7 +136,7 @@ function Next({ more }: { more: number }) {
     <div className="next">
       <p><b>The next set</b><span>{goal.have} of {goal.of}</span></p>
       <Fill of={[goal.have, goal.of]} />
-      <p className="hand">{Object.entries(STIRS).flatMap(([what, name]) => { const w = goal.ways.find(x => x.what === what); return w ? [`${name} ${w.worth}`] : [] }).join(', ')}.</p>
+      <p className="hand">{stirs(goal)}</p>
     </div>
   )
 }
