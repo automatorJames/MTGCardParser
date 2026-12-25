@@ -1,4 +1,5 @@
 import type { Model } from '../models.ts'
+import { bookstand } from './bookstand.ts'
 import { COTTAGE } from './cottage.ts'
 import { SHOP } from './shop.ts'
 
@@ -15,6 +16,7 @@ export interface PieceArt {
 const PIECES = (): PieceArt[] => [
   ...COTTAGE,
   ...SHOP,
+  bookstand,
 ]
 
 let known: Map<string, PieceArt> | null = null

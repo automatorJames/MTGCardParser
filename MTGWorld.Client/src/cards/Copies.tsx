@@ -26,6 +26,7 @@ function came({ how, from }: Copy): string {
   if (how === 'found') return !from ? 'Found on the way' : from === 'a courier' ? 'Dropped by a courier' : `Found in ${from}`
   if (how === 'won') return `Won${from ? ` from ${from}` : ' in a duel'}`
   if (how === 'bought') return `Bought${from ? ` at ${from}` : ' in a shop'}`
+  if (how === 'prize') return `A prize from ${from}`
   if (how === 'drafted') return `Drafted${from ? ` at ${from}` : ''}`
   return `${how[0].toUpperCase()}${how.slice(1)}${from ? `, ${from}` : ''}`
 }

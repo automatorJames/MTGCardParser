@@ -1,0 +1,57 @@
+import { type ReactNode, useMemo } from 'react'
+import { COLOR_ACCENT } from '../../art/palette.ts'
+import { distance, type Entry, type Guide, type Share, summary } from '../../books/creatures.ts'
+import { Coins } from '../../cards/PixelCard.tsx'
+import type { Player } from '../../cards/world.ts'
+import type { Game } from '../../game.ts'
+import { travelsOf } from '../../world/systems/travels.ts'
+import { Beast } from './Beast.tsx'
+import { Fill, sized, usePocket } from './Cards.tsx'
+import { prizesHad } from './api.ts'
+import { Volume } from './Volume.tsx'
+
+const COLORS: [number, string][] = [[0, 'White'], [1, 'Blue'], [2, 'Black'], [3, 'Red'], [4, 'Green'], [8, 'Colorless']]
+const none = () => {}
+/** What one's feet have to say for themselves, by how many tiles they have gone. */
+const FEET: [number, string][] = [[500, 'Barely out of the door.'], [1760 * 2, 'Your boots are starting to take your side.'], [1760 * 10, 'Your boots have asked for a raise.'], [1760 * 26, 'That’s to the sea and back, by way of a sandwich.'], [Infinity, 'A marathon, and nobody gave you a banana.']]
+
+/** Everything that can be counted, on two pages. */
+export function Records({ guide, entries, player, game, onCreature }: { guide: Guide; entries: Entry[]; player: Player; game: Game; onCreature(opening: number): void }) {
+  const width = usePocket(), s = useMemo(() => summary(guide.duels), [guide]), { count: legs } = travelsOf(game.sim), most = (of: (e: Entry) => number) => entries.reduce<Entry | null>((a, e) => (of(e) > (a ? of(a) : 0) ? e : a), null), best = s.best && entries.find(e => e.creature.name === s.best!.creature)
+  const times = (kind: string) => guide.counts.find(c => c.kind === kind)?.times ?? 0, came = guide.coins.reduce((n, c) => n + c.came, 0), went = guide.coins.reduce((n, c) => n + c.went, 0)
+  const places = guide.drafts.map(d => d.place).filter(Boolean), decided = s.won + s.lost
+  const rows = (all: [ReactNode, ReactNode][]) => <dl className="lines">{all.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+  const pages = (e: Entry) => Math.ceil(entries.length / 40) + e.no - 1, old = most(e => (e.met > 1 ? e.met : 0)), sore = most(e => e.lost)
+  const one = (e: Entry | null, what: string, how: string) => e && <button className="proudest" onClick={() => onCreature(pages(e))}><Beast look={e.creature.look} room={[70, 70]} most={2} met /><span><small>{what}</small><b>{e.creature.name}</b><span className="hand">{how}</span></span></button>
+  const left = (
+    <div className="sheetlet records">
+      <h2>Duels</h2>
+      <dl><div><dt>Dueled</dt><dd>{s.duels}</dd></div><div><dt>Won</dt><dd>{s.won}</dd></div><div><dt>Lost</dt><dd>{s.lost}</dd></div><div><dt>Won of all</dt><dd>{decided ? `${Math.round((s.won / decided) * 100)}%` : '\u2013'}</dd></div></dl>
+      {rows([['Won in a row, just now', s.streak], ['The most ever won in a row', s.longest], ...(s.drawn ? [['Nobody won', s.drawn] as [string, number]] : [])])}
+      <h3>By color</h3>
+      <ul className="shares">{COLORS.map(([c, name]) => <Row key={c} name={name} share={s.colors.get(c)!} color={COLOR_ACCENT[c]} />)}</ul>
+      <h3>By strength</h3>
+      <ul className="shares">{s.strengths.map((share, i) => <Row key={i} name={<span className="pips" aria-label={`Strength ${i + 1}`}>{'\u25c6'.repeat(i + 1)}</span>} share={share} color="#a8322a" />)}</ul>
+      <div className="two">{one(old, 'An old acquaintance', `met ${old?.met} times`)}{one(sore, 'We don\u2019t talk about', `lost to it ${sore?.lost === 1 ? 'once' : `${sore?.lost} times`}`)}</div>
+    </div>
+  )
+  const right = (
+    <div className="sheetlet records">
+      <h2>And everything else</h2>
+      {s.best ? (
+        <button className="proudest" disabled={!best} onClick={() => best && onCreature(pages(best))}>
+          {best ? <Beast look={best.creature.look} room={[96, 84]} most={3} met /> : null}
+          <span><small>The best win</small><b>{s.best.foe ?? s.best.creature}</b>{s.best.turns ? <span className="hand">in {s.best.turns} turns{s.best.deck ? `, with ${s.best.deck}` : ''}</span> : null}</span>
+        </button>
+      ) : <p className="hand">The best win goes here. No hurry.</p>}
+      <h3>On the road</h3>
+      {rows([['Gone on foot', distance(legs.far)], ['Of that, through water', distance(legs.waded)], ['Jumps', legs.jumps.toLocaleString('en-US')], ['Jumps in a row, at the most', legs.row], ['Holes fallen down', legs.falls], ['Things run into', legs.oofs], ['Ambushes parried', legs.parries], ['Towns seen', legs.towns.length]])}
+      <p className="hand">{FEET.find(([most]) => legs.far < most)![1]}</p>
+      <h3>In the purse and out of it</h3>
+      {rows([['Coins that came', <Coins key="a" n={came} />], ['Coins that went', <Coins key="b" n={went} />], ['Cards found, bought and sold', `${times('found')}, ${times('bought')}, ${times('sold')}`], ['Prizes from the album', prizesHad(player).length], ['Bounties', times('bounty')], ['Drafts', places.length ? `${guide.drafts.length}, the best ${ordinal(Math.min(...places))}` : guide.drafts.length]])}
+    </div>
+  )
+  return <><div className="tools"><span className="hand">Kept since {new Date(guide.began).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.</span></div><div className="tome-body alone" style={sized(width)}><Volume pages={2} at={0} onGo={none} page={n => (n ? right : left)} /></div></>
+}
+const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
+const Row = ({ name, share, color }: { name: ReactNode; share: Share; color: string }) => <li className={share[1] ? undefined : 'untried'}><span>{name}</span><Fill of={share} color={color} /><small>{share[1] ? `${share[0]} of ${share[1]}` : 'not yet'}</small></li>
