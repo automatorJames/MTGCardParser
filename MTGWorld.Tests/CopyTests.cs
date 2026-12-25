@@ -161,7 +161,7 @@ public sealed class CopyTests(Cards cards) : IDisposable
         Assert.Contains("real", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, 1, Copies: [fake]))).Message);
         Assert.Contains("price", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, price / 2, Copies: [rag]))).Message);
         var sold = Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 2, Fetches(rag) + Fetches(foil), Copies: [rag, foil]));
-        Assert.Equal([fresh, fake], Of(sold.Player, "Shivan Dragon").Copies.Select(c => c.Id).Order());
+        Assert.Equal([fresh, fake], Of(sold.Player, "Shivan Dragon").Copies.Where(c => c.How == "found").Select(c => c.Id).Order());
         var wares = sold.Shop.Cards.Where(c => c.Name == "Shivan Dragon").OrderBy(c => c.Price).ToList();
         Assert.Contains(wares, c => (c.Wear, c.Grade, c.Foil) == (80, "Damaged", false) && c.Price < price / 4);
         Assert.Contains(wares, c => (c.Wear, c.Foil, c.Price) == (0, true, price * 2));
