@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Lot } from '../ui/wild/Lot.tsx'
-import { Against } from '../ui/bounties/Against.tsx'
+import { Against, isIt } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
@@ -43,7 +43,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)
-          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
+          return <figure key={whose}><figcaption>{whose === 'Their ante' && isIt(foe.deck ?? '') ? 'Its ante' : whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
         })}
       </div>
       <p>The winner keeps both.</p>

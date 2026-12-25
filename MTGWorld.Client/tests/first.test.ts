@@ -106,6 +106,22 @@ test('a game that isn\u2019t new has none of it, and whoever sends her away is l
   assert.ok(!later.world.hurdle[fenced])
 })
 
+test('whoever beats the little one first still finds Fennel in the brambles, and hears from her once she is free', () => {
+  const sim = fresh(KNOWN, 0), f = firstOf(sim), { pen } = f, b = { ...f.brambles! }
+  Object.assign(sim.player, pen!.out)
+  assert.ok(walk(sim, pen!.x + pen!.w / 2, pen!.y + pen!.h / 2, () => !!sim.encounter, 30), 'the little one comes up')
+  sim.wants = []
+  sim.duel()
+  sim.dismiss(true)
+  wait(sim, 6)
+  assert.ok(gap(f.fennel!, b) < 0.1, 'she is still in there')
+  Object.assign(sim.player, { x: b.x, y: b.y + 1.2 })
+  sim.act(-Math.PI / 2)
+  wait(sim, 0.5)
+  assert.equal(f.brambles, null)
+  assert.ok(follow(sim, () => sim.speech?.text.startsWith('You won!') ?? false, 10), 'she says how it went')
+})
+
 test('left in the middle, it goes on where it was', () => {
   const sim = fresh(KNOWN, 2)
   cut(sim)

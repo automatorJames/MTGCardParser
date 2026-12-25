@@ -132,7 +132,8 @@ export function first(): First {
       return
     }
     if (sim.calm) { indoors(sim, a, dt, d); return }
-    if (at!.step === 'stuck') {
+    // Whoever went for the little one first comes back to somebody who is still in the brambles.
+    if (at!.step === 'stuck' || brambles) {
       a.facing += turnTo(a.facing, Math.atan2(p.y - a.y, p.x - a.x)) * (1 - Math.exp(-8 * dt))
       // She wriggles, which doesn't help.
       a.vx = a.vy = 0
@@ -286,6 +287,7 @@ export function first(): First {
       if (!brambles) { if (at.step === 'pen' && since > 1.2 && touched(fennel.x, fennel.y)) call(sim, next(SAYS.hurt), true); return }
       if (!touched(brambles.x, brambles.y)) return
       cut(sim)
+      if (at.step !== 'stuck') return
       at.step = 'pen'
       call(sim, SAYS.free, true)
     },
