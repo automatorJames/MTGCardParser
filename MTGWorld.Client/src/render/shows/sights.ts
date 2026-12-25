@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { sightParts } from '../../art/sights.ts'
-import { groundAt, type Site } from '../../world/area.ts'
+import { type Area, groundAt, type Site } from '../../world/area.ts'
 import { STEP } from '../../world/sim.ts'
 import { gloom } from '../../world/day.ts'
 import { sightsOn } from '../../world/systems/sights.ts'
 import { burning } from '../insides/fire.ts'
-import { shaft } from '../insides/inside.ts'
+import { type Kit, shaft } from '../insides/inside.ts'
 import type { Show } from './show.ts'
 
 /** What of the eighteen sights moves, by their numbers: g are its parts, age the seconds since it was last tried, and n how often. A part comes to it where it belongs. */
@@ -38,52 +38,64 @@ const MOVES: Moves[] = [
 
 const COLORS: Record<string, [number, number, number]> = { feather: [255, 250, 235], drip: [200, 236, 255], puff: [200, 196, 210], rocket: [255, 170, 70], boing: [240, 226, 190], ahchoo: [190, 226, 170], fanfare: [255, 214, 90], swing: [150, 210, 110], shell: [226, 214, 160], creak: [190, 130, 100] }
 
+const AHEAD = 42
 /** The sights of the map: whatever of them moves, near the player, and what flies about when they are tried. */
 export function sights(): Show {
+  /** Those that haven't been made yet. */
+  let ahead: Site[] = []
   let all: { site: Site; which: number; group: THREE.Group; parts: THREE.Group[]; at: THREE.Vector3[]; age: number; n: number }[] = [], flames: { pictures: THREE.Material[]; mesh: THREE.Mesh } | null = null, beam: THREE.Group | null = null, glow: THREE.PointLight | null = null, seen: object | null = null
+  const height = (a: Area, site: Site) => Math.max(1, groundAt(a, site.x, site.y)) * STEP
+  const raise = (area: Area, site: Site, kit: Kit) => {
+    const which = site.which!, group = new THREE.Group(), made = sightParts(which), parts = made.map(p => { const g = new THREE.Group(); g.position.set(...p.at); kit.add(p.model, g, site); group.add(g); return g })
+    group.position.set(site.x, height(area, site), site.y)
+    if (which === 3) {
+      // The glass, which one sees through, and the light along it.
+      const glass = new THREE.Mesh(kit.keep(new THREE.CapsuleGeometry(1.02, 2.3, 6, 20)), kit.keep(new THREE.MeshLambertMaterial({ color: 0xbfe8e0, transparent: true, opacity: 0.3, depthWrite: false }))), neck = new THREE.Mesh(kit.keep(new THREE.CylinderGeometry(0.36, 0.62, 0.9, 16, 1, true)), glass.material), shine = new THREE.Mesh(kit.keep(new THREE.BoxGeometry(1.5, 0.06, 0.03)), kit.keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })))
+      const sea = new THREE.Mesh(kit.keep(new THREE.BoxGeometry(2.3, 0.3, 1.0)), kit.keep(new THREE.MeshLambertMaterial({ color: 0x3f8fd0 })))
+      for (const m of [glass, neck]) m.rotation.z = -Math.PI / 2
+      glass.position.set(-0.25, 1.52, 0); neck.position.set(1.72, 1.52, 0); shine.position.set(-0.7, 2.33, 0.62); sea.position.set(-0.25, 0.97, 0)
+      group.add(sea, glass, neck, shine)
+    }
+    if (which === 4) {
+      beam = new THREE.Group()
+      for (const s of [1, -1]) beam.add(kit.soft(shaft([[0.2 * s, 0.12, 0], [0.2 * s, -0.12, 0]], [[11 * s, 1.1, 0], [11 * s, -1.6, 0]], '#fff0b0'), 0.5))
+      beam.position.set(0, 4.9, 0)
+      parts[0].add(beam)
+    }
+    if (which === 7) {
+      const { pictures, sheet } = burning(kit), mesh = new THREE.Mesh(sheet, pictures[0])
+      mesh.position.set(0.05, 3.95, 0.05)
+      group.add(mesh)
+      flames = { pictures, mesh }
+    }
+    kit.group.add(group)
+    all.push({ site, which, group, parts, at: parts.map(p => p.position.clone()), age: 999, n: 0 })
+  }
   return {
     name: 'sights',
     load(area, kit) {
       all = []
+      ahead = []
       flames = beam = glow = null
       if (area.kind !== 'world') return
-      for (const site of area.sites) {
-        if (site.kind !== 'landmark') continue
-        const which = site.which!, group = new THREE.Group(), made = sightParts(which), parts = made.map(p => { const g = new THREE.Group(); g.position.set(...p.at); kit.add(p.model, g, site); group.add(g); return g })
-        group.position.set(site.x, Math.max(1, groundAt(area, site.x, site.y)) * STEP, site.y)
-        if (which === 3) {
-          // The glass, which one sees through, and the light along it.
-          const glass = new THREE.Mesh(kit.keep(new THREE.CapsuleGeometry(1.02, 2.3, 6, 20)), kit.keep(new THREE.MeshLambertMaterial({ color: 0xbfe8e0, transparent: true, opacity: 0.3, depthWrite: false }))), neck = new THREE.Mesh(kit.keep(new THREE.CylinderGeometry(0.36, 0.62, 0.9, 16, 1, true)), glass.material), shine = new THREE.Mesh(kit.keep(new THREE.BoxGeometry(1.5, 0.06, 0.03)), kit.keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })))
-          const sea = new THREE.Mesh(kit.keep(new THREE.BoxGeometry(2.3, 0.3, 1.0)), kit.keep(new THREE.MeshLambertMaterial({ color: 0x3f8fd0 })))
-          for (const m of [glass, neck]) m.rotation.z = -Math.PI / 2
-          glass.position.set(-0.25, 1.52, 0); neck.position.set(1.72, 1.52, 0); shine.position.set(-0.7, 2.33, 0.62); sea.position.set(-0.25, 0.97, 0)
-          group.add(sea, glass, neck, shine)
-        }
-        if (which === 4) {
-          beam = new THREE.Group()
-          for (const s of [1, -1]) beam.add(kit.soft(shaft([[0.2 * s, 0.12, 0], [0.2 * s, -0.12, 0]], [[11 * s, 1.1, 0], [11 * s, -1.6, 0]], '#fff0b0'), 0.5))
-          beam.position.set(0, 4.9, 0)
-          parts[0].add(beam)
-        }
-        if (which === 7) {
-          const { pictures, sheet } = burning(kit), mesh = new THREE.Mesh(sheet, pictures[0])
-          mesh.position.set(0.05, 3.95, 0.05)
-          glow = new THREE.PointLight(0xffa050, 14, 9, 1.4)
-          glow.position.set(0, 4.7, 0.9)
-          group.add(mesh, glow)
-          flames = { pictures, mesh }
-        }
-        kit.group.add(group)
-        all.push({ site, which, group, parts, at: parts.map(p => p.position.clone()), age: 999, n: 0 })
-      }
+      ahead = area.sites.filter(s => s.kind === 'landmark')
+      // Its light is there from the first, though dark while it is far off: with every change in how many there are, all the shaders are made anew.
+      const candle = ahead.find(s => s.which === 7)
+      if (!candle) return
+      glow = new THREE.PointLight(0xffa050, 0, 9, 1.4)
+      glow.position.set(candle.x, height(area, candle) + 4.7, candle.y + 0.9)
+      kit.group.add(glow)
     },
-    frame(sim, _, clock, dt) {
+    frame(sim, kit, clock, dt) {
+      // Each is made as one comes near it, a little before it is in sight; there is more to them than to a town.
+      const near = (s: Site) => Math.abs(s.x - sim.player.x) < AHEAD && Math.abs(s.y - sim.player.y) < AHEAD
+      if (ahead.some(near)) { for (const s of ahead) if (near(s)) raise(sim.area, s, kit); ahead = ahead.filter(s => !near(s)) }
       const { last } = sightsOn(sim), dark = gloom(sim.hour)
       for (const o of all) {
         o.age += dt
         if (last && last !== seen && last.which === o.which) { seen = last; o.age = last.age; o.n = last.n }
         o.group.visible = Math.abs(o.site.x - sim.player.x) < 34 && Math.abs(o.site.y - sim.player.y) < 34
-        if (!o.group.visible) continue
+        if (!o.group.visible) { if (o.which === 7 && glow) glow.intensity = 0; continue }
         o.parts.forEach((p, i) => p.position.copy(o.at[i]))
         MOVES[o.which](o.parts, clock, o.age, o.n, dark)
         if (o.which === 4 && beam) { beam.rotation.y = clock * 0.9; beam.visible = dark > 0.15; for (const m of beam.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = dark * 0.5 }

@@ -44,11 +44,16 @@ function banner(color: string): Model {
 
 export function territories(): Show {
   let flags: Flag[] = [], stood = new THREE.Group(), changes = -1, friends = ''
+  /** Each kind of pole and banner there is, of which all that stand are copies. */
+  const kinds = new Map<string, THREE.Group>()
+  const copy = (kit: Kit, kind: string, make: () => Model): THREE.Group => {
+    let one = kinds.get(kind)
+    if (!one) { kinds.set(kind, (one = new THREE.Group())); kit.add(make(), one) }
+    return one.clone()
+  }
   const plant = (a: Area, kit: Kit, at: { x: number; y: number }, color: string, tall = 1.95) => {
-    const post = new THREE.Group(), cloth = new THREE.Group()
+    const post = copy(kit, `${tall}`, () => pole(tall)), cloth = copy(kit, color, () => banner(color))
     post.position.set(at.x, Math.max(1, floorAt(a, Math.floor(at.x), Math.floor(at.y))) * STEP, at.y)
-    kit.add(pole(tall), post)
-    kit.add(banner(color), cloth)
     cloth.position.y = tall - 1.95
     post.add(cloth)
     stood.add(post)
@@ -65,7 +70,7 @@ export function territories(): Show {
   }
   return {
     name: 'territories',
-    load() { changes = -1; flags = [] },
+    load() { changes = -1; flags = []; kinds.clear() },
     frame(sim, kit, clock) {
       if (sim.area !== sim.world) return
       const { towns, threat } = linksOf(sim), now = `${[...towns.keys()].join()}/${threat?.town}`
