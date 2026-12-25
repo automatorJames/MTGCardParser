@@ -1,6 +1,7 @@
 import type { Area, Site } from '../area.ts'
 import { placeOf } from '../places/index.ts'
 import { leadsTo } from '../rooms/index.ts'
+import { slipAway } from './pursuit.ts'
 import type { Sim } from '../sim.ts'
 import { meet } from './meeting.ts'
 import { recalled } from './snapshot.ts'
@@ -49,6 +50,7 @@ export function say(sim: Sim, of: Interest, text: string) { sim.speech = { of, t
 
 /** Takes the player into an area by a site of the one they are in, before whose entrance they will stand when they leave it. actors is who is there. */
 export function go(sim: Sim, by: Site, into: Area, actors: Actor[] = []) {
+  slipAway(sim)
   sim.trail.push({ area: sim.area, actors: sim.actors, by })
   arrive(sim, into, actors)
 }

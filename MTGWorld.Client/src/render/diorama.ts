@@ -792,10 +792,10 @@ export class Diorama {
   /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
   react(happenings: readonly Happening[]) {
     for (const h of happenings) {
-      if (h.kind === 'pop' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
+      if (h.kind === 'pop' || h.kind === 'ambush' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
       if (h.kind === 'land') { const f = this.folk.get(h.actor.id); if (f) f.landed = this.clock }
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
-      if (h.kind === 'pop') this.shake = 0.3
+      if (h.kind === 'pop' || h.kind === 'ambush') this.shake = 0.3
       if (h.kind === 'sneeze') this.shake = 0.7
       this.inside?.it.happened?.(h)
       if (h.kind === 'gate') this.shake = 0.5

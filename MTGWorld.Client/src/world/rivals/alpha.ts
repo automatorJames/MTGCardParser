@@ -27,7 +27,7 @@ export const ALPHA: Rival[] = [
   { look: 'giantSpider', name: 'Giant Spider', home: [4], strength: 2, pace: [0.88, 1.06], life: [18, 28], poise: 0.3, jumps: true, girth: [0.95, 0.95, 1.9] },
   { look: 'crawWurm', name: 'Craw Wurm', home: [4], strength: 3, pace: [0.7, 0.9], life: [28, 38], poise: 0.55, girth: [0.8, 1.2, 2.1] },
   { look: 'forceOfNature', name: 'Force of Nature', home: [4], strength: 5, pace: [0.56, 0.75], life: [32, 40], poise: 0.75, girth: [0.95, 0.9, 1.95] },
-  { look: 'jadeStatue', name: 'Jade Statue', home: [8], strength: 1, pace: [1.0, 1.14], life: [14, 24], poise: 0.5, still: true, girth: [0.55, 0.5, 2.1] },
+  { look: 'jadeStatue', name: 'Jade Statue', home: [8], strength: 1, pace: [0.92, 1.06], life: [14, 24], poise: 0.5, still: true, girth: [0.55, 0.5, 2.1] },
   { look: 'livingWall', name: 'Living Wall', home: [8], strength: 1, pace: [0.5, 0.64], life: [28, 40], poise: 0.8, girth: [0.95, 0.47, 2.3] },
   { look: 'clockworkBeast', name: 'Clockwork Beast', home: [8], strength: 2, pace: [1.08, 1.2], life: [18, 28], poise: 0.4, wind: 5, girth: [0.5, 0.85, 2] },
   { look: 'obsianusGolem', name: 'Obsianus Golem', home: [8], strength: 3, pace: [0.68, 0.88], life: [26, 36], poise: 0.65, girth: [0.75, 0.4, 2.1] },
