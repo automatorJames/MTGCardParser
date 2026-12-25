@@ -201,6 +201,16 @@ public static class TargetIntent
         decision.Slot is ObjectSelector { Filter.Zone.Zone: "Graveyard" } && decision.Source is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Battlefield } source && EffectOf(state, decision) is Exile
         && Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>().Any(x => x.While is not null && NodeWalker.Nodes(x.While).Any(n => n is Related { Relation: Relation.ExiledWith, To: Self }));
 
+    /// <summary>Whether what is done to it leaves the creature unable to block this turn: it dies, leaves, changes sides or is tapped.</summary>
+    public static bool TakesOut(GameState state, ChooseTargets decision, GameObject creature)
+    {
+        var purpose = Of(state, decision);
+        if (purpose.Intent != Intent.Harm || Restraint.WardUnaffordable(state, decision.Player, TargetRef.Of(creature.Id), decision.Source, decision.Slot, true))
+            return false;
+        return (purpose.Damage ?? purpose.Shrinks) is { } amount ? Search.CombatPlans.Finishes(state, creature, Characteristics.Of(state, creature), amount)
+            : purpose.Taps || EffectOf(state, decision) is Destroy or Exile or ChangeZone or GainControl;
+    }
+
     // Having one twice does nothing (not ward, toxic, prowess or annihilator, which add up, nor protection, which is from something).
     static readonly HashSet<string> NoMoreOfIt = new(StringComparer.OrdinalIgnoreCase)
     {

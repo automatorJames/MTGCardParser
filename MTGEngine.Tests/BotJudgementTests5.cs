@@ -288,6 +288,23 @@ public sealed class BotJudgementTests5
         Assert.Equal(paid == "life" ? (life - 2, "") : (life, paid), (game.State.Player(P0).Life, string.Join(", ", given)));
     }
 
+    // At 2 life the bot kept one flier back against a 2/3 flier and cast a 3/3 rather than stun the attacker: the player of its rollouts never took
+    // the one flier out of the way, for its removal went to the biggest creature. (Hill Giant, worth more, is in nobody's way.)
+    [Theory]
+    [InlineData("Scorching Dragonfire", "Fear of Isolation", 2, true), InlineData("Get Out", "Fear of Isolation", 2, false), InlineData("Scorching Dragonfire", "Fear of Isolation", 3, false)]
+    [InlineData("Scorching Dragonfire", "Fear of Falling", 2, false)]
+    public void Removal_goes_to_the_blocker_that_stands_between_it_and_the_win(string spell, string flier, int life, bool wins)
+    {
+        var game = Board(new HeuristicAgent(1), 2, spell);
+        game.Emit(new LifeChanged(P1, life - 20, "test"));
+        var attacker = Put(game, "Fear of Infinity", P0);
+        var (blocker, _) = (Put(game, flier, P1), Put(game, "Hill Giant", P1));
+        game.Emit(new SummoningSicknessCleared(P0));
+        Assert.Equal(life == 2 ? [blocker] : [], CombatPlans.Openers(game.State, P0));
+        game.PlayTurn(P0);
+        Assert.Equal(wins ? P0 : (PlayerId?)null, game.State.Winner);
+    }
+
     // A Glimmer stayed home from an opponent whose only creature was a 0/2 that Unable to Scream had left with nothing.
     [Fact]
     public void What_cant_be_lost_and_isnt_needed_at_home_can_go_along()

@@ -748,6 +748,18 @@ public static class Restraint
             _ => (default, null),
         };
 
+    /// <summary>Whether casting the spell, or unlocking the door, can take one of these creatures out of the way (<see cref="TargetIntent.TakesOut"/>) as it resolves or arrives.</summary>
+    public static bool Opens(GameState state, PlayerId me, LegalAction action, IReadOnlyList<ObjectId> openers)
+    {
+        var (id, face) = Arriving(state, action);
+        if (face is null || face.IsCreature && CardRoles.Of(face) == Role.Counter)
+            return false;
+        var slots = (face.IsInstant || face.IsSorcery ? face.Abilities.OfType<SpellAbility>().Cast<IrNode>() : Arrivals(face)).SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>()
+            .Where(x => x.Quantifier == Quantifier.Target && OnBattlefield(x.Filter)).ToList();
+        return slots.Any(slot => openers.Select(state.Object).Any(x => Filters.Matches(state, slot.Filter, x, me, id)
+            && TargetIntent.TakesOut(state, new ChooseTargets(me, "Choose a target", [TargetRef.Of(x.Id)], 1, 1, id, slot), x)));
+    }
+
     /// <summary>What a card does as it enters, or as the door is unlocked.</summary>
     internal static List<TriggeredAbility> Arrivals(CardDefinition face) =>
         face.Abilities.OfType<TriggeredAbility>().Where(t => t.Trigger is NamedEvent { Kind: "UnlockThisDoor" }

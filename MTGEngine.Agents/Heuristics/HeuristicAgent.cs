@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool opens = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -176,6 +176,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             && (chooseLands ? BestLand(state, me, options) : land) is var playing && !Restraint.ReturnsOnlyItself(state, me, options[playing]))
             return DecisionResponse.Choose(playing);
 
+        // What wins now comes first: the one blocker in the way taken out of it.
+        if (opens && mainPhase && state.Step == Step.Main1 && options.Any(x => x is CastSpell or UnlockDoor) && CombatPlans.Openers(state, me) is { Count: > 0 } openers
+            && options.FindIndex(x => x is CastSpell or UnlockDoor && Restraint.Opens(state, me, x, openers)) is var opener and >= 0)
+            return DecisionResponse.Choose(opener);
         if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
             return Activate(state, options, outlet);
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
@@ -718,6 +722,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             var bearers = Equipping.Bearers(state, targets.Player);
             score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : TargetIntent.GivesNothing(state, targets, x) ? 0.5 : bearers(x);
+        }
+        if (opens && state.ActivePlayer == targets.Player && state.Step <= Step.BeginCombat && targets.Prompt == "Choose a target" && CombatPlans.Openers(state, targets.Player) is { Count: > 0 } openers)
+        {
+            var otherwise = score;
+            score = x => x.Object is { } id && openers.Contains(id) && TargetIntent.TakesOut(state, targets, state.Object(id)) ? 100 + otherwise(x) : otherwise(x);
         }
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
