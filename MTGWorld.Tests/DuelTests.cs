@@ -277,6 +277,30 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void One_who_is_one_of_a_kind_is_beaten_and_paid_for_once_though_the_page_was_closed_on_the_victory()
+    {
+        var x = Begin();
+        var guard = new Challenge("Juggernaut", "Gatekeeper", 4, 34, Place: "keep/3");
+        // The match ends and is settled by itself; the page never hears of it, and asks for the same duel again.
+        var duel = _duels.Begin(x.Id, _cards.Store.Met(x.Id, guard));
+        Assert.True(_cards.Store.Settle(x.Id, duel.Id, true, 5));
+        var coins = _cards.Game.Open(x.Id).Coins;
+        Assert.True(coins > x.Coins);
+        Assert.Null(_duels.Current(x.Id));
+        Assert.Equal(["keep/3"], (IReadOnlyList<string>)_cards.Game.Open(x.Id).Parts["once"]);
+        Assert.Contains("already", Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, guard)).Message);
+        Assert.Equal(coins, _cards.Game.Open(x.Id).Coins);
+        // One who won stands there still, and so does the next guard.
+        var other = _duels.Begin(x.Id, _cards.Store.Met(x.Id, guard with { Place = "keep/4" }));
+        _cards.Store.Settle(x.Id, other.Id, false);
+        Assert.Equal("keep/4", _cards.Store.Met(x.Id, guard with { Place = "keep/4" }).Place);
+        // On the road anyone may come by twice.
+        var road = _duels.Begin(x.Id, _cards.Store.Met(x.Id, guard with { Place = null }));
+        _cards.Store.Settle(x.Id, road.Id, true);
+        Assert.Null(_cards.Store.Met(x.Id, guard with { Place = null }).Place);
+    }
+
+    [Fact]
     public void Without_a_deck_there_is_no_duel_and_a_deck_of_cards_not_owned_is_played_without_them()
     {
         var x = Begin();

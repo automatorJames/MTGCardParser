@@ -7,7 +7,7 @@ import { beforeHiding, load, save } from '../cards/state.ts'
 import { current, type Duel, usePlayer, world } from '../cards/world.ts'
 import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
-import { MEETING, type Snapshot } from '../world/sim.ts'
+import { MEETING, settled as setRight, type Snapshot } from '../world/sim.ts'
 import { ASKS } from './asks/index.ts'
 import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
@@ -39,7 +39,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
-    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: load<Snapshot>('world') })
+    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
     game.current = g
     ;(window as unknown as { game: Game }).game = g
     g.mapOn(map.current!)

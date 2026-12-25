@@ -18,9 +18,10 @@ import { makeSystems } from './systems/index.ts'
 import type { System } from './systems/system.ts'
 import { dismiss } from './sim/meeting.ts'
 import { actor, populate, release, spawn } from './sim/people.ts'
-import { recall, resume, type Snapshot, snapshot } from './sim/snapshot.ts'
+import { recall, resume, settled, type Snapshot, snapshot } from './sim/snapshot.ts'
 
 export type { Snapshot }
+export { settled }
 export * from './sim/types.ts'
 
 // Everything that lives and moves, with no idea of how it is drawn.
