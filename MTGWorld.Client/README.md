@@ -153,7 +153,7 @@ What a mob is like is data, in `src/world/mobs.ts`; `src/world/sim.ts` reads it 
 |---|---|
 | `roam` | Wanders, and gives chase. Most kinds are a little faster than the player, a few far slower. |
 | `guard` | Never leaves its post before a keep, a dungeon or a ring of stones. It fights when challenged. |
-| `ambush` | Lies hidden beside a road, in a plant or stone that stirs a little when the player is near; then it springs, too fast to outrun. Attacking in the half second before it lands parries it, whichever way one aims, and kills it. A blow just before it shows itself leaves no time for another. |
+| `ambush` | Lies hidden beside a road, in a plant or stone that stirs a little when the player is near; then it springs, too fast to outrun. Attacking between its leap and its landing, 0.8 to 1.3 seconds, parries it, whichever way one aims, and kills it. |
 | `flee` | Rare. Carries loot and runs from the player, always a little faster, and more so the better the loot (`LOOT`). But it stops to look back and quake, and it trips. After 16 to 28 seconds of being chased it bolts, far too fast to follow, and is gone for good. Cornered, it forces its way through trees and rocks, where no one can follow (`squeeze` in `sim.ts`), wriggling and shaking them as it goes. |
 
 **Who they are.** The roamers are 175 creatures of the old sets: thirty of Alpha and Beta, five to a color and five of none, and the five best known of each set after, through Scourge. Only those of sets that are out roam, those of the latest set three times as often, and no deck holds a card younger than its creature. Each is named for its card, drawn after its painting and playing a deck of forty built about it. All of a land's own are met there, but the nearer one's strength is to what the place calls for, the likelier it is: a dragon near the start is rare. One of several colors roams the lands of all of them. The lands between the colors have strays from everywhere, and the works mostly machines. Alpha and Beta have only four creatures among their artifacts; the fifth is the Jade Statue, which becomes one.
@@ -168,7 +168,7 @@ Guards and ambushers keep their own looks, and have decks of their own (see Who 
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
 
-**A pursuit** is never even: a roamer presses on, surges, flags and surges again (`GAITS` and `nextGait` in `mobs.ts`), which shows in how it leans, in dust and in sweat; `!!` over it means it is gaining just now. It goes round what lies in the way (`pursue` in `sim.ts`) and doesn't turn for home while it is close behind. The speeds are set so that a player who only runs is caught more often than not, about two times in three on real maps; a blow, water or a slow kind of mob is what saves them. A test holds it between 55 and 85 percent on open ground.
+**A pursuit** is never even: a roamer presses on, surges, flags and surges again (`GAITS` and `nextGait` in `mobs.ts`), which shows in how it leans, in dust and in sweat; `!!` over it means it is gaining just now. It goes round what lies in the way (`pursue` in `sim.ts`) and doesn't turn for home while it is close behind. How often one gets away is under Being chased.
 
 **Roads** are no quicker than the ground beside them. They were for a while, but are hard to keep to.
 
@@ -189,6 +189,24 @@ Guards and ambushers keep their own looks, and have decks of their own (see Who 
 **A mob that can't get at the player**, who stands still where it can't go, soon gives up trying and fumes: it glares, hops, stamps, huffs and turns its back, in no set order (`ANTICS`). As soon as the player moves it gives chase again.
 
 **Barriers** (`Hurdle` in `area.ts`) lie across roads: walls, logs and fences, which can be stood on, and pits and missing bridge planks, which can't. Falling into a pit sets one back where one jumped from; through a bridge, the player is only in the water. Most mobs can't cross them; goblins, elves, wolves and ambushers can.
+
+### Being chased, ambushed, and losing a courier
+
+**An ambush** (`SPRING`, `sim/pursuit.ts`): on sight it breaks cover, gathers itself for a quarter of a second, goes up a little over a tile and is 0.7 s in the air, and having come down needs a tenth of a second to get hold of the player. It can be parried all that while, 0.8 to 1.3 s (it was half a second), whichever way one aims. There is still no hint of what to press, and no more rustling beforehand. A blow struck just before it shows itself parries nothing, but there is now time for another. An actor may fall slower than others by its own `heft`.
+
+**Its sound** (`ambush` in `sound/effects.ts`, a happening of its own; `pop` is only for robbers now) is the same for every ambusher and at any distance: a step up to two notes that rub, tongued twice. Measured, not heard: about 3 dB over what it was at the source.
+
+**A pursuit** can be got away from. A roamer often stumbles just as it has the player (`STUMBLE`, the happening `stumble`), and one that is out of breath with the player well ahead loses heart (`HEART`). It surges a little less than it did, and takes half a second to get over its surprise. `node --experimental-strip-types tools/chases.ts [how many to a world] [good|careless|runner]` measures it with the players of `tests/evader.ts` on six real worlds, by strength, pace, land and sort; `tests/chases.test.ts` holds it. Creatures of the day sleep at night, so there is no chase by night to measure.
+
+| Got away, in 100 | Before | After | from the fast ones (pace over 1.08), before and after |
+|---|---|---|---|
+| runs well, never strikes | 45 | 69 | 30, 57 |
+| runs well and strikes 4 chances in 5 | 89 | 98 | 80, 95 |
+| careless: 0.6 s late, runs into things, strikes half the time | 35 | 55 | 23, 42 |
+
+(284 chases each before, 341 after.) The chases are still close: in six of ten the pursuer comes within a step and a half of the one who only runs.
+
+**A courier** that has noticed the player (`fled`) is caught or gone, and never goes back to its business: left behind by 13 tiles it bolts and is gone once out of sight, and it is gone when the player goes in somewhere or comes out of a meeting with somebody else (`slipAway`). At the latest it is gone 14 s after its nerve is. Another turns up in the same land after five minutes for one that got away, not for one that was caught (`comeback.ts`).
 
 ## Guardians and sets
 
@@ -249,6 +267,61 @@ Each town has twelve people, the same ones every visit (`townsfolk` in `src/worl
 
 What can be looked at in a town is in `THINGS`, in the same file: the well, the stalls and the notice board. While the player stands still, whoever or whatever is under the cursor is lit up and named; out in the world too, for places and guards.
 
+### What people say
+
+**What people say** (`src/world/talk`). Nobody has lines of their own. As somebody of a town is spoken to, `factsFor` (`talk/facts.ts`) works out everything they could say that is so in this very game, and `systems/voices.ts` picks the most pressing thing they haven't said yet: a threat at the gate before a duel, a duel before a sight, a sight before the well.
+
+- **Who lives where** is `talk/who.ts`: every soul of every town, worked out from the world alone (`soulsIn`, `soulOf`), with an id like `12/street/3`, which an actor carries as `Actor.soul`. `tiesOf` says who is kin, rival, debtor, old partner or teacher to whom in other towns, the same from both ends.
+- **Lines** are data in `talk/lines.ts`, by topic. Whoever hears only this one line, on their first evening, must know who is spoken of, what is meant and what they can do about it: the plain thing first, by its name, and a joke only on the side. A line with a blank that isn’t known is never said. `{ by: 'Hunter,Watch', say }` is for those trades. Two sentences, 178 letters at most (a test). `{foe}` comes with its article, `{way}` is "a short walk north of here". What is made up is about the speaker, never about the world.
+- **The first days** (before the fourth, with no set out yet) have the topics `tip…`: one piece of advice from each, and none that the player has plainly found out already.
+- **To have people speak of something new:** in the world's own state, an `add(...)` in `facts.ts` and a topic in `lines.ts`; from outside, one line in `SOURCES` (`talk/sources.ts`: a key, a few ways to say it, where it is). What one person has to say before anything else goes into `MATTERS` (`talk/matters.ts`).
+- **Weights:** 90 and more for a gate under threat, a guardian just fallen or a word brought from kin; 60 to 80 for what the player did or what changed hands; 50 for odd things near by; 40 for people elsewhere; 20 to 35 for what is always so. A deed loses some ten a day and is dropped after twelve.
+- **Nobody repeats themselves** until they have said all they have, those of one town share out the news, and the same wording comes back only when it is the one not heard for longest.
+- **What the player did** (`Deed`, `talk/deeds.ts`) is seen by the system itself, and the page (`ui/widgets/voices.tsx`) hands it the server's news on coming into a town, for the cards, sales and drafts. What an earlier sitting left is undated, and counts for half.
+- **A duel's story grows** from town to town, and is laid at the door of whoever told it there. **A word** given by one end of a tie is answered by the other, and that is heard at home. Neither is written down anywhere for the player.
+- **Whoever stands behind a counter** speaks through `overCounter`. A store's keeper also has the lines of `shops/keepers.ts`, where `{same}` and `{cross}` are keepers of other towns. **Guardians** speak of each other from `talk/guardians.ts`, of whoever fell last before anybody else.
+- To hear a town: `voicesOf(game.sim).sayable(sim, soul)` is all somebody could say, the most pressing first.
+
+### How a line is written
+
+Somebody reads only this line, on their first evening. They must know who or what it speaks of, what is meant, and what they can do about it.
+
+1. Name the one spoken of before any "he", "she", "they" or "it": the shopkeeper, my deck, the guardian at the gate.
+2. Say one true and useful thing first (what this place does, what the speaker wants, what comes next). The joke comes after it, or not at all.
+3. A joke must hold by itself: a comparison compares two of a kind, a surprise needs what it surprises from in the same line.
+4. No line that needs knowledge the reader can't have (what is in somebody's deck, last week's story, a word of the code).
+5. Rules and choices in the plainest words there are, with the numbers: who stakes what, what it costs, what one keeps, what is lost.
+6. A refusal says why, and what to do instead. A miss says "Too soon!" or "Too late!" before it is funny.
+7. What happens to a thing is told with the thing as its subject: "The rock tips", not "It tips".
+8. What is claimed is true in the game as it is now. If a shop pays more for walls, that is worth saying; if it doesn't, don't.
+9. Two short sentences, as a rule; a balloon holds about 130 letters. American spelling, curly quotes.
+10. The nearer to the first town, the plainer. Good dry wit that is clear stays as it is (the paper, the naturalist's notes, the guardians).
+
+Before and after:
+- Collector: "I'm told they're bad. They're not bad. They're trusting." -> "People say Auras are bad cards, because you lose two cards when the creature dies. I feel sorry for them. Have you any to swap?"
+- Hall player: "They only want to play! Put a card down and they'll fetch it." -> "My deck is all big animals. Bears, spiders, a wurm. Would you like to duel them?"
+- Before a hall duel: "One card from each of you lies on the table, as on any road." -> "You and Brannoc each stake a card, drawn at random from your decks. The winner keeps both."
+
+#### One word for each thing
+
+- **ante** the card each side puts up; **to stake** it. Not "a card on the table", "for keeps", "as on any road".
+- **coins**, never gold.
+- **duel**, not "a game" or "a go" (a game is one of a best of three, or the saved game).
+- **your book** (Cards, Creatures, Records); **your album**, its card pages, where every card goes. Not "binder".
+- **your deck**; the rest is **spare**.
+- **set**, which "comes out" when a guardian is beaten.
+- **guardian** at a **gate** or in a **keep**; the lord of a castle; whoever is at the end of a dungeon by name.
+- a town is **your friend**; not "link", which is a word of the code.
+- **foil** for a card; **shiny** only for the rare glittering creature. **fake**, **worn**, **sleeve**, **bounty**, **notice board**, **inn**, **robber** (night only), **courier**, **Duelists' Hall**, **card shop**, **Night Market**.
+
+#### For whoever edits after this
+
+The lines of the paper (`world/mulligan/pages.ts`), the notes on creatures, the hats, the robbers and the guardians were read and left nearly as they were: they are clear as comedy, and one knows what one is reading. `C:/tmp/ow/plain/ex.py <regex>` prints every line of the client's files whose path fits, for the next reading.
+
+#### Speech and instructions apart
+
+What a person says stands in a `blockquote` with their name in a `<b>` above it and quotation marks around it (`.ante blockquote` in cards.css); what the game tells the player (stakes, prices, what a button does) stands outside it as a plain `<p>` with no quotation marks. Never two like paragraphs, one of each.
+
 ## Houses
 
 The houses of a town are all different, and in the manner of their land. They are drawn like doll's houses, open at the front. The chest opens and closes, and stays as it was left; in one house of each town there is a card in it. Leaving puts the player back in the street as it was.
@@ -282,6 +355,13 @@ The houses of a town are all different, and in the manner of their land. They ar
 - **A new set** (the deed `release`) doubles the custom for four days. **Burglars** try the window on about one night in eight: a lock stops half of them, a dog most, a sleeping dragon all. A stolen card goes to the pawnbroker's by `WorldTaken`.
 - **What stands in it** is drawn anew whenever the shop changes (`render/insides/ownshop.ts`, `art/ownshop.ts`): sign, wallpaper, a playmat from the swag, four trophies of guardians and dungeon bosses.
 - **What it earns** (`OwnShopTests`, a hundred days, four cards a day to sell, at what cards are worth everywhere: the simulation doesn't lean them by the town): about 2,900 coins more than stores would give if one looks in every other day, 4,200 if one also serves eight customers a day, 1,300 if one comes every tenth. Flattering labels, fakes, store cards and packs all do worse than honest dealing or lose money.
+
+### Houses from outside
+
+- **The houses of a town, from outside** (`src/art/houses`): `street.ts` chooses for the whole town at once what each is like, so that no two share an outline. `MANNERS` has how each land builds: colors of walls, roofs and doors, shapes of roofs, windows and doors, outlines of its homes, and what stands about them (the first 13 anywhere, the rest only there). `build.ts` puts one up by its `form` (with a trade: shop, inn, hall, forge, chapel; homes: gable, narrow, long, tower, sunk, hull, cap, tree, mill, ribs, tank, drum and more), `things.ts` has vines, washing, bees, signs and the like, `kit.ts` the roofs, windows, doors and chimneys. A house is one model of at most four skins, as before. It keeps within its footprint, with its door in the middle of the south side: `tests/houses.test.ts`.
+- **Who lives there is seen from the street:** `House.owner` is a calling from `world/rooms/dwellings.ts`, and `belonging` in `things.ts` has something for each (the Baker's pretzel, the Stargazer's telescope). A new calling needs a case there.
+- **Smoke** (`render/shows/chimneys.ts`) comes from every chimney of a town, all of it one thing to draw.
+- **Nothing solid before a door.** `tests/doors.test.ts` walks out of every door of every town of twelve worlds. Whoever is put down in something solid all the same is set free onto the nearest ground with a way out (`setFree` in `sim/walk.ts`): on arriving anywhere, on opening a saved game, or after 0.8 seconds wedged in one spot. What carries the player about may take them through things for less than that.
 
 ## The map
 
@@ -369,6 +449,26 @@ On one night of every three (one of the first two, to begin with) lamps are lit 
 - Cats (`systems/cats.ts`, names in `world/wild/cats.ts`) are actors with no traits and a `mind`, each with a site of kind `cat` that goes where it goes. So `sim.mobs` holds some without traits: write `a.traits?.`.
 - How often each happens: the constants at the top of `WildModule`.
 
+### Hidden places and caches
+
+- **Nooks** (`world/nooks/lay.ts`, `systems/nooks.ts`, `render/nooks/`): ten small places off the road, one of each to a world: the Garden of Good Manners, the Smallest Island, Teapot Cove, the Stair in the Reeds, the Curtain, the Tree With a Doorbell, the Last Flower Bed, the Whale's Harp, Four Plates and the Warm Camp. They are laid by the world's seed when the game begins, after all else has its place, as sites 900 and up, and move nothing: whoever picks a spot of the world by chance and must come to the same one as ever asks `withoutNooks(area)` for it, and then `besideNooks` so as not to land on one. A nook is on the map, by name, once it has been found. A new one is a line in `NOOKS`, `LINES`, `FINDS` and `heard.ts`, and a scene in `render/nooks`; the server's list of keys (`CachesModule.Nooks`) has to have it too, and tests say so.
+- Three nooks have an inside (`world/rooms/nooks.ts`, `art/pieces/nooks.ts`, `render/insides/nooks.ts`). The moon lies in its pool by day and is out at night; the glowworms light up for whoever keeps still for three seconds, and then point; the lost things in the oak belong to true people of the towns about.
+- What changes: the stone gardeners creep up while nobody faces them (`nooks/movers.ts`); the tide in the cove is out at ten, morning and evening (`tideAt`); the seven ribs passed in a row call the whale; there is a flower more in the bed every other day; somebody reads in the tent by night.
+- **Caches** (`world/nooks/hides.ts`, `MTGWorld.Server/Caches`): twenty in the open and one in each nook of a new world, and two more hidden with every set. Each has something to notice: a blue stone, a cross of driftwood, a heart in a tree, footprints that stop, birds that circle, a gleam in the water, a pile of stones whose top one rocks, a burrow. The right button opens it. Where one is and whose it was (`stories.ts`, by the ties of `talk/who.ts`) is the client's to say, and what is in it the server's: `POST players/{id}/caches`, once to a game by `WorldFound` (`cache/<id>`): one to three cards, the first leaning to what the player lacks, a little gold, now and then a foil or something to play with. The numbers `FIRST` and `MORE` are the same on both sides, and a test holds them to it.
+- One is worth 57 coins on average in a new world and about 35 later on, more in a nook. `TradeRouteTests.Playing_pays…` has somebody find two a day besides all else there is.
+- What people have heard of all this is a `Source` (`world/nooks/heard.ts`), and says what to notice and which way, never just where. Every third torn map leads to a spot a few steps from a cache.
+
+### Things to break, and those who pass by
+
+**Things to break, those who pass by, and the small ones** (`src/world/marvels`, `systems/smash.ts`, `systems/passers.ts`, `systems/touches.ts`).
+
+- **What can be broken** is in `marvels/things.ts`: a line in `SMASHABLE` (its size is its size to a blow, so it has to be that of its model in `art/marvels/things.ts`) and one in `SCENES` for where it stands. How it falls apart is a case in `render/shows/smash.ts`, how it sounds `<kind>burst` in `sound/noises/marvels.ts`. A blow asks `crosses` (`sim/blow.ts`), the same rule as for creatures, and strikes a thing once.
+- **What is in them** the server settles (`MTGWorld.Server/Small/Marvels.cs`): four purses to a day of the game, a card in 45 minutes at most, a shining one in six hours. `TradeRouteTests` has a trader who breaks sixty things a day.
+- **Those who pass by** are each a `Pass` in `systems/passers.ts` (when, come, go), a name, a line and what is said of them in `marvels/passing.ts`, and a case in `render/shows/passers.ts`. `EVERY` is how many minutes of walking in the right place they take on the whole. To look at one: `game.sim.system('passers').send(game.sim, 'bird')`.
+- **Small pictures** go on one sheet (`art/marvels/small.ts`, `sheet.ts`) and are drawn by a `Flock` (`render/flock.ts`), all of them in two calls; bits of broken things by `Shards`, in one. Both keep one of no size, so that their shaders are made before anybody walks.
+- **Grass** is cut by `Diorama.mow`, which needs no more than the tile and how high it stands.
+- **What people say of it** is `marvels/told.ts`, a line in `SOURCES`.
+
 ## Little things
 
 What one comes across by the way, all of it beside the point. On the server it is in `MTGWorld.Server/Small` (hats, the company, the paper's news, fishing, riddles, the well, the sights: what any of them pays is settled there), and the page asks for it through `src/cards/small.ts`.
@@ -395,7 +495,7 @@ Everything is made in code, with no recordings: `src/sound/synth.ts` has the voi
 
 Music is data, in `src/sound/score.ts`: a tune as text, chords, and who plays what in which order. Each land has its own, the towns share one (`wander`), and `music.ts` has the instruments, the ways of accompanying and the drums. A track says how loud it is (`vol`), which is set from measurements so that all sound about as loud. The tests hold every tune to its bars and its long notes to their chords.
 
-Every track has a night version (`night`): the same tune, slower, sparser and in the minor, with accompaniment of its own. One gives way to the other between two sections, never in the middle of a phrase, so it can come some seconds after dusk or dawn.
+Every track but the showdowns has a night version (`night`): the same tune, slower, sparser and in the minor, with accompaniment of its own. One gives way to the other between two sections, never in the middle of a phrase, so it can come some seconds after dusk or dawn.
 
 All music keeps to one beat (`src/sound/clock.ts`), whose tempo glides when the track changes. The player's footsteps keep to it (`src/feet.ts`): the first falls at once, and every other one where the music has it. It is the stride that gives, never the speed. "Walk and jump to the music" in the settings turns all of this off.
 
@@ -417,7 +517,19 @@ Like a hop, a slash waits for the beat if it comes just before it. It is no bett
 
 People speak in a mutter of two to five quick notes (`mumble` in `effects.ts`), under a third of a second in all.
 
-Where one land gives way to another, so does the music (`src/sound/seams.ts`): once most of the ground about the player has belonged to the new land for a moment, the old track fades out over four seconds and the new one comes up under it. Walking along a seam changes nothing. A track that is come back to takes up from the start of the section it left off in. The three tracks of no-man's land are sparse on purpose, as they lie between all the others. Indoors the music is muffled, and at the dragon's door it all but stops, as her snoring is what one has to listen to.
+Where one land gives way to another, so does the music (`src/sound/seams.ts`): once most of the ground about the player has belonged to the new land for a moment, the new land's comes in in about two seconds, tempo and all (see What plays when). Walking along a seam changes nothing. A track that is come back to takes up from the start of the section it left off in. The three tracks of no-man's land are sparse on purpose, as they lie between all the others. At the dragon's door the music all but stops, as her snoring is what one has to listen to.
+
+### What plays when
+
+- **What plays where** is said in one place, `own` in `src/sound/sound.ts`: the lands' music in the open, the towns' in the streets, `lamplight` in every room and over every screen one sits over for a while (`QUIET` in `ui/screens/index.tsx`: a new screen of that sort adds its name), `below` in dungeons, a showdown from the moment somebody makes the player sit down, and nothing during a duel. `src/sound/pieces.ts` has all pieces by name. In a script, `game.sound.piece` says which is on. (No music is muffled by walls any more: rooms and dungeons have their own.)
+- **At once or slowly.** From land to land the music goes over in about a second and a half, tempo and all, once most of the ground has been the new land's for 0.4 seconds; the walk goes with the louder of the two, from a beat on (`Seams.follow`). Turning back to the land just left takes 1.6 seconds until that is well behind, so that a border walked to and fro changes nothing. Everywhere else it cuts over in about 0.3 seconds, and the new piece begins on a beat of its own a tenth of a second after (`cut` in `seams.ts`, `strike` in `sound.ts`). It is written down before the new place is drawn (`arrive`), so that loading doesn't hold it up.
+- **The quiet** (`src/sound/quiet.ts`): one note or two to a bar, whole bars of silence, no drums, about 10 dB under the lands' music.
+- **Showdowns** (`src/sound/showdown.ts`): one tune written in D minor and moved to the minor its land has after dark, with five bands, one to each strength, each faster, fuller and about 1 dB louder than the last. Whoever holds a pass, a keep or the end of a dungeon has a piece of their own, over a bass that goes down by half steps. A chord may name its bass (`A7/C#`), and then the bass is led to the nearest note. Tests hold all of it to its chords, and forbid fifths and octaves in a row from bar to bar, and a doubled leading note.
+- **Flourishes** (`src/sound/stings.ts`, `kinds.ts`): two beats before the tune, always the dominant of the key, in the manner of the creature: beast, dragon, grave, knight, machine, spell, sea, rowdy, air or wood. A new creature needs its name in `kinds.ts`, which a test asks for. The duel begins on a cadence (`cadence`).
+- **Loudness** is measured by rendering the notes and weighing them as BS.1770 does; nobody who made it could hear it.
+- **Switches** (`src/ui/Toggles.tsx`): music on or off, in the bar of the world and of the draft, kept as `tunes` in the settings apart from how loud it is; and in a draft `oneClick`, whether one click takes a card or two (two, unless changed).
+
+- **Pictures keep time too** (`src/beat.ts`): a figure on a screen changes its picture on the half beats of whatever plays (`onBeat`), at 100 to the minute when nothing does, and stands still for whoever asked for less motion.
 
 ## Decisions
 
@@ -442,6 +554,16 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 | Art so far | All made in code |
 | Scenery | A mix: trees, rocks and mountains are low-poly (`src/art/scenery.ts`), rocks with flat faces and worn edges, between the angular and the round ones that were tried; bushes, stumps, stones and graves are solid too; wheat, reeds, flowers and the like are cutouts. A setting turns the solid ones back into cutouts, which are quicker to draw |
 
+### What a newcomer minded
+
+- **Fennel's way.** `lead` in `world/systems/first.ts` takes the nearest tile that can be reached when something stands on the one asked for. Without a way she jumped to the end of it, unseen. Whoever beats the little one before cutting her free finds her still in the brambles, and hears how it went once she is out.
+- **What a duel brought** is shown also by a page that was opened in the middle of that duel: `since.won` in `ui/bounties/api.ts`, set by `Play.tsx` as it leaves the table. The staked card isn't among the three to pick from (`Pay.Offer(..., staked)`).
+- **A new set's banner** goes before the guardian's prize also there: `Herald.tsx` holds the prize back while the banner is up.
+- **A saved world is never written before it has been read**: `save` in `cards/state.ts` does nothing without `player.state`, and a hot reload of `cards/world.ts` reloads the page.
+- **It and they.** `isIt(kind)` in `ui/bounties/Against.tsx` says which of the two a foe is.
+- **The deck builder in the game** keeps a changed deck that can be played when one leaves it (`leaveBuilder` in `DeckBuilder.tsx`).
+- **A sheet's `text-wrap: balance`** is for its own paragraphs (`.ante > p`): cards inherit it otherwise, and their text breaks early.
+
 ## Light
 
 Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lamps, runes, the fire in cracks, and couriers with rare or mythic loot.
@@ -450,10 +572,10 @@ Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lam
 
 - **Seen by night** (`src/render/sight.ts`): out in the world the player has a faint warm light about them (`GLIM` in `diorama.ts`; less of it over pale ground, which would glare), and every figure has a rim of moonlight, one pixel of its picture wide, along the top and the side the moon is on (`moonlit`). The dark shape of the player behind a tree has it all round. A new material for people wants `moonlit(...)` round it.
 
-## For "Mobs" or "How it is put together"
+### What stands before a fight
 - **What stands before a fight gives way.** Trees, rocks and buildings are pierced, pixel by pixel in a pattern fixed to the screen, where they hide a robber or a creature giving chase within 9 tiles (`SIGHT` in `diorama.ts`), and also the player once one is within 5; four at a time at most. It opens in a third of a second, and closes a moment after it is over. The ground doesn't give way, nor does what lies in wait give itself away. Whatever is drawn in the open with `this.things` or `yielding(...)` does so by itself. Otherwise the player behind something is a dark shape, as before.
 
-## For "Decisions", at Controls
+### Being led round things
 - Held against something solid or a rise for a fifth of a second and getting nowhere, the player is led round it, if there is a way within reach that brings them nearer (`src/world/sim/round.ts`). Never up a rise, and not round a wall, fence or hole across the road: those are there to be jumped. As soon as the way is clear, or the hand turns, they go straight for the cursor again. In the open nothing is different, to the bit.
 - The right button walks up to somebody a few steps off in town, as the left one does.
 - **Rehearsed**: what gives way (`things`, and `yielding` leaves) and the moonlit figures have their lines in `rehearse`. Piercing is in the shader always and is switched by a uniform, so none is made as it begins. Whatever stands about in the open and could hide a fight takes `this.things[…]`; ground and cliffs take `this.skins[…]`.
