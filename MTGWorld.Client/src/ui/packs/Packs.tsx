@@ -62,6 +62,7 @@ export function PackShelf({ packs, onPacks, onLoose, noise }: { packs: PacksView
           <PackPicture set={o.set} name={o.name} cards={o.cards} scale={scale} />
           <b>{o.name}</b><small>{o.released.slice(0, 4)}</small>
           <button disabled={busy || o.price > packs.coins} onClick={() => void deal(async () => { onPacks(await hall.buy(o.set, o.price)); noise?.('cardSlide') })}>A pack <Coins n={o.price} /></button>
+          {o.price > packs.coins ? <small>You are {o.price - packs.coins} short of a pack</small> : null}
           <button disabled={busy || o.loosePrice > packs.coins} title="Somebody has been at this pack before you, and at its rare too. The rest is still good." onClick={() => void deal(async () => onLoose(await hall.loose(o.set, o.loosePrice), o))}>{o.looseCards} loose cards <Coins n={o.loosePrice} /></button>
         </div>
       ))}</div>

@@ -215,6 +215,14 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
 
   const leaveDeck = () => !dirty || deck.main.length + deck.sideboard.length === 0 || window.confirm(`${deck.name} has unsaved changes. Leave it anyway?`)
 
+  // In a game a changed deck that can be played is kept as one walks off with it; only one that can't be is asked about.
+  const leaveBuilder = async () => {
+    if (game && dirty && problems.length === 0) {
+      try { const { deck: saved } = await kept.save(deck); localStorage.setItem(DRAFT, JSON.stringify({ deck: saved, saved })) } catch (e) { flash(e instanceof Error ? e.message : String(e), true); return }
+      onExit()
+    } else if (leaveDeck()) onExit()
+  }
+
   const newDeck = () => {
     if (!leaveDeck()) return
     setDraft({ deck: emptyDeck(), saved: null })
@@ -305,7 +313,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
   return (
     <div className="builder">
       <div className="builder-top">
-        <button onClick={() => { if (leaveDeck()) onExit() }} title={game ? undefined : 'Back to the duel setup'}>← {game?.back ?? 'Duel'}</button>
+        <button disabled={busy} onClick={() => void leaveBuilder()} title={game ? undefined : 'Back to the duel setup'}>← {game?.back ?? 'Duel'}</button>
         <input className="deck-name" value={deck.name} onChange={(e) => setDraft((d) => ({ ...d, deck: { ...d.deck, name: e.target.value } }))} aria-label="Deck name" />
         <span className={`save-state ${dirty ? 'dirty' : ''}`}>{dirty ? '● unsaved' : 'saved'}</span>
         <button className="primary" disabled={busy} onClick={() => void save()} title="Save (Ctrl+S)">Save</button>
@@ -365,7 +373,7 @@ function Preview({ shown: now, pool, about }: { shown: { card: PoolCard; printin
   useEffect(() => { if (now) setLast(now) }, [now])
   const shown = now ?? last
   const [failed, setFailed] = useState<string | null>(null)
-  if (!shown) return <div className="builder-preview empty"><span className="hint">Point at a card to see it here.</span></div>
+  if (!shown) return <div className="builder-preview empty"><span className="hint">Point at a card to see it here. A click puts it in the deck, and a click on one below takes it out.</span></div>
   const { card, printing } = shown
   const chosen = printing ? printingUrl(printing, 'scan') : null
   const fallback = card.scan ? `/assets/${card.scan}` : null
