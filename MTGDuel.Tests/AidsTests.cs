@@ -125,6 +125,13 @@ public sealed class AidsTests(Corpus corpus) : IClassFixture<Corpus>
     {
         var (match, table) = Sit(mine: "20 Forest\n20 Grizzly Bears\n20 Giant Growth");
         var prompt = Until(match, table, "pass");
+        // One in which the player begins, and has no eighth card to discard before the first they draw.
+        for (var seed = 1; Hand().Count > 7; seed++)
+        {
+            match.Close();
+            (match, table) = Sit(mine: "20 Forest\n20 Grizzly Bears\n20 Giant Growth", seed: seed);
+            prompt = Until(match, table, "pass");
+        }
         while (true)
         {
             var (turn, held) = (table.Seen.Turn, Hand());
