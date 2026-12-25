@@ -23,6 +23,7 @@ using MTGWorld.Server;
 //   --deck list.txt       another deck for the player, as text ("4 Craw Wurm" a line); may be given again; without the starters
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
 //                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
+//   --all games.csv       instead: every creature against a spread of the others, evenly; writes who won, for tools/world/ratings.py to rate them by
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
 //   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it; only those named, if any are
 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
@@ -31,6 +32,7 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 List<string> names = [], files = [], sets = [];
 List<Rules> ways = [];
 var (threads, seconds, real, think) = (8, 60.0, false, false);
+string all = null;
 for (var i = 0; i < args.Length; i++)
     switch (args[i])
     {
@@ -39,6 +41,7 @@ for (var i = 0; i < args.Length; i++)
         case "--sets": sets.AddRange(args[++i].Split(',')); break;
         case "--deck": files.Add(args[++i]); break;
         case "--try": ways.Add(Rules.Read(args[++i])); break;
+        case "--all": all = args[++i]; break;
         case "--real": real = true; break;
         case "--think": think = true; break;
         default:
@@ -90,6 +93,14 @@ Console.WriteLine($"{foes.Count} creatures, {players.Count} decks to play them w
 if (think)
 {
     Think();
+    return;
+}
+if (all is not null)
+{
+    // In each round everyone plays two: the one so many places on, and the one as many back.
+    var jobs = Enumerable.Range(0, 200).SelectMany(r => Enumerable.Range(0, foes.Count).Select(a => new Job(foes[a], foes[(a + 1 + r * 37 % (foes.Count - 1)) % foes.Count], Rules.Even, r * 100003 + a))).ToList();
+    var played = Play(jobs);
+    File.WriteAllLines(all, played.Select(x => $"{x.Job.Yours.Name}\t{x.Job.Yours.Strength}\t{x.Job.Theirs.Name}\t{x.Job.Theirs.Strength}\t{x.Won}\t{x.Turns}"));
     return;
 }
 if (names.Count == 0)
