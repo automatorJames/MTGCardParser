@@ -181,24 +181,52 @@ public sealed class BotWastedPlaysTests
         Assert.Empty(Away(true, forests, ["Grizzly Bears", "Murder"], "Grizzly Bears"));
     }
 
+    /// <summary>What the bot does where it would have passed at its first choice with these options, in words; "pass" where it leaves it at that.</summary>
+    sealed class Passing(SearchAgent bot) : IGameDecisionMaker
+    {
+        readonly HeuristicAgent _otherwise = new(0);
+        public string Instead { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAction { Paying: null } ? DecisionResponse.Pass : _otherwise.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (Instead is null && game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null } choose)
+                Instead = bot.HasteFirst(game, choose, new Plan(choose.Options.FindIndex(x => x is PassPriority)), bot.Plans(game, choose))?.Describe(game.State, choose.Options) ?? "pass";
+            return Decide(game.State, decision);
+        }
+    }
+
     // 151452 T6: one Mountain open, Clockwork Percussionist (1/1, haste) and Scorching Dragonfire in hand, the opponent without an untapped creature: it attacked first and cast the
     // Percussionist after combat, for in the rollouts a second untapped creature frightened the opponent's three Gremlins off.
     [Fact]
-    public void An_instant_it_cannot_pay_for_keeps_no_haste_creature_from_the_attack()
+    public void A_haste_creature_is_cast_before_combat_when_it_takes_nothing_elses_mana()
     {
-        List<string> At(bool hasty, params string[] lands) => Weighed(Board(null, lands, [], "Raging Goblin", "Murder"), Step.Main1, x => x with { Hasty = hasty });
-        Assert.Contains(At(false, "Mountain"), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(["cast Raging Goblin"], At(true, "Mountain"));
-        // (A Forest manifested face down is no second mana, as it was there.)
-        var manifested = Board(null, ["Mountain", "Forest"], [], "Raging Goblin", "Lightning Helix");
-        manifested.Emit(new TurnedFace(The(manifested, "Forest"), FaceDown: true));
-        Assert.Equal(["cast Raging Goblin"], Weighed(manifested, Step.Main1, x => x));
-        // Three lands pay for Murder, and not for both: there is something to weigh.
-        Assert.Contains(At(true, "Swamp", "Swamp", "Mountain"), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
-        // So it is with a cheaper instant beside it, which could be cast after the creature: a Mountain and a Plains, Lightning Bolt and Lightning Helix.
-        Assert.Contains(Weighed(Board(null, ["Mountain", "Plains"], [], "Raging Goblin", "Lightning Bolt", "Lightning Helix"), Step.Main1, x => x), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
-        // Four pay for both.
-        Assert.Equal(["cast Raging Goblin"], At(true, "Swamp", "Swamp", "Mountain", "Swamp"));
+        string At(string[] lands, params string[] hand)
+        {
+            var passing = new Passing(Bot());
+            Board(passing, lands, ["Hill Giant"], [.. hand, "Raging Goblin"]).PlayTurn(P0);
+            return passing.Instead;
+        }
+        Assert.Equal("cast Raging Goblin", At(["Mountain"], "Murder"));
+        // Three lands pay for Murder, and not for both; four do.
+        Assert.Equal("pass", At(["Swamp", "Swamp", "Mountain"], "Murder"));
+        Assert.Equal("cast Raging Goblin", At(["Swamp", "Swamp", "Mountain", "Swamp"], "Murder"));
+        // The dearer of two instants counts.
+        Assert.Equal("pass", At(["Mountain", "Plains"], "Lightning Bolt", "Lightning Helix"));
+        // A counterspell with nothing to counter yet, and what the bot may mean to cast after combat.
+        Assert.Equal("pass", At(["Island", "Island", "Mountain"], "Cancel"));
+        Assert.Equal("pass", At(["Mountain", "Mountain", "Mountain"], "Hill Giant", "Murder"));
+    }
+
+    // (And the search does as much with its own choice; a Forest manifested face down is no second mana, as it was there.)
+    [Fact]
+    public void A_land_face_down_makes_no_open_mana()
+    {
+        var game = Board(null, ["Mountain", "Forest"], []);
+        Assert.Equal(2, Restraint.ManaAvailable(game.State, P0));
+        game.Emit(new TurnedFace(The(game, "Forest"), FaceDown: true));
+        Assert.Equal(1, Restraint.ManaAvailable(game.State, P0));
     }
 
     // 151448 T10: Chainsaw without a counter (+0/+0) went on Clockwork Percussionist for three of five mana, with Hand That Feeds and Turn Inside Out in hand.

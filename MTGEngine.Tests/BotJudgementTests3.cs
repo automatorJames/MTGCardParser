@@ -613,6 +613,24 @@ public sealed class BotJudgementTests3
         Assert.Equal((home ? 0 : 12, 12), (Attacks(true), Attacks(false)));
     }
 
+    // The user's report: five creatures against three blockers and the opponent at 1 life. The attack scored 100.0%, staying home 99.8%, and Fed kept them all home.
+    // (Three turns looked ahead, for staying home to win as well, only later.)
+    [Theory]
+    [InlineData(1, true), InlineData(20, false)]
+    public void An_attack_that_wins_however_it_is_blocked_is_made(int life, bool wins)
+    {
+        int All(bool finishes) => Count(8, seed =>
+        {
+            var game = Board(Bot(seed, x => x with { Finishes = finishes, Horizon = 3 }), new HeuristicAgent(seed), "Forest", 5,
+                [.. Enumerable.Repeat(("Bashful Beastie", P0, Zone.Battlefield), 2), .. Enumerable.Repeat(("Grizzly Bears", P0, Zone.Battlefield), 2), .. Enumerable.Repeat(("Hill Giant", P1, Zone.Battlefield), 3)]);
+            game.ChangeLife(P1, life - 20, "effect");
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count == 4);
+        });
+        Assert.Equal((wins ? 8 : 0, 0), (All(true), All(false)));
+    }
+
     [Fact]
     public void What_counts_as_fed_to_a_blocker()
     {

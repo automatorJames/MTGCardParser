@@ -784,16 +784,17 @@ public static class Restraint
         };
 
     /// <summary>Whether casting the spell, unlocking the door or using the ability can take one of these creatures out of the way (<see cref="TargetIntent.TakesOut"/>) as it resolves or arrives.</summary>
-    public static bool Opens(GameState state, PlayerId me, LegalAction action, IReadOnlyList<ObjectId> openers)
+    /// <param name="loyalty">Also a planeswalker's ability (Kaito's, that taps a creature).</param>
+    public static bool Opens(GameState state, PlayerId me, LegalAction action, IReadOnlyList<ObjectId> openers, bool loyalty = false)
     {
         IEnumerable<IrNode> does;
         ObjectId id;
         if (action is ActivateAbility use)
         {
-            if (state.Object(use.Source) is not { } from || Characteristics.AbilitiesOf(state, from).ElementAtOrDefault(use.Index) is not ActivatedAbility ability)
+            if (state.Object(use.Source) is not { } from || Characteristics.AbilitiesOf(state, from).ElementAtOrDefault(use.Index) is not { } ability || !(ability is ActivatedAbility || loyalty && ability is LoyaltyAbility))
                 return false;
-            (id, does) = (use.Source, [ability.Effect]);
-            if (ability.Costs.Any(c => CostsAnAttacker(state, me, from, c)))
+            (id, does) = (use.Source, [(ability as ActivatedAbility)?.Effect ?? (ability as LoyaltyAbility)?.Effect]);
+            if (ability is ActivatedAbility { Costs: { } costs } && costs.Any(c => CostsAnAttacker(state, me, from, c)))
                 return false;
         }
         else

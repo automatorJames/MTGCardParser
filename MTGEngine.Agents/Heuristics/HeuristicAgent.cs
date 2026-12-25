@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false, bool opens = false, bool ambush = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true, bool flow = false, bool opens = false, bool ambush = false, bool kills = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -55,7 +55,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 => DecisionResponse.Of(TapChoice(state, untap)),
             ChooseTargets { Prompt: KeywordActions.ProliferatePrompt } proliferate => DecisionResponse.Of(KeywordActions.ProliferateDefault(state, proliferate.Player, proliferate.Candidates)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
-            ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
+            ChooseAttackers attackers => kills && CombatPlans.WinningAttack(state, attackers.Player, attackers.Candidates) is { } winning ? DecisionResponse.Of(winning) : AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep, mulliganColors)),
             YesNo powder when powder.Prompt.StartsWith("Exile your hand with Serum Powder", StringComparison.Ordinal)
@@ -179,10 +179,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             && (chooseLands ? BestLand(state, me, options) : land) is var playing && !Restraint.ReturnsOnlyItself(state, me, options[playing]))
             return DecisionResponse.Choose(playing);
 
+        // An attack that wins as things are waits for nothing (Unable to Scream went on the player's own Glimmer, no other creature being there, and took the last damage away).
+        if (kills && mainPhase && state.Step == Step.Main1 && options.FindIndex(x => x is PassPriority) is var on and >= 0 && CombatPlans.WinningAttack(state, me, Equipping.Able(state, me)) is not null)
+            return DecisionResponse.Choose(on);
         // What wins now comes first: the one blocker in the way taken out of it.
-        if (opens && mainPhase && state.Step == Step.Main1 && options.Any(x => x is CastSpell or UnlockDoor or ActivateAbility) && CombatPlans.Openers(state, me) is { Count: > 0 } openers
-            && options.FindIndex(x => x is CastSpell or UnlockDoor or ActivateAbility && Restraint.Opens(state, me, x, openers)) is var opener and >= 0)
+        if ((opens || kills) && mainPhase && state.Step == Step.Main1 && options.Any(x => x is CastSpell or UnlockDoor or ActivateAbility) && CombatPlans.Openers(state, me, exact: kills) is { Count: > 0 } openers
+            && options.FindIndex(x => x is CastSpell or UnlockDoor or ActivateAbility && Restraint.Opens(state, me, x, openers, loyalty: kills)) is var opener and >= 0)
             return options[opener] is ActivateAbility ? Activate(state, options, opener) : DecisionResponse.Choose(opener);
+        if (kills && mainPhase && state.Step == Step.Main1 && options.FindIndex(x => CombatPlans.EquipsToWin(state, me, x)) is var armed and >= 0)
+            return Activate(state, options, armed);
         if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
             return Activate(state, options, outlet);
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
@@ -738,7 +743,17 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             var bearers = Equipping.Bearers(state, targets.Player);
             score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : TargetIntent.GivesNothing(state, targets, x) ? 0.5 : bearers(x);
         }
-        if (opens && state.ActivePlayer == targets.Player && state.Step <= Step.BeginCombat && targets.Prompt == "Choose a target" && CombatPlans.Openers(state, targets.Player) is { Count: > 0 } openers)
+        if (kills && state.ActivePlayer == targets.Player && state.Step <= Step.Main1 && TargetIntent.AttachesItself(state, targets) && CombatPlans.WinningBearer(state, targets.Player, state.Object(targets.Source.Value)) is { } bearer)
+        {
+            var otherwise = score;
+            score = x => x.Object == bearer ? 1000 : otherwise(x);
+        }
+        if (kills && state.Step == Step.DeclareAttackers && state.ActivePlayer == targets.Player && targets.Prompt == "Choose a target" && targets.Candidates.Count > 1)
+        {
+            var otherwise = score;
+            score = x => otherwise(x) + (x.Object is { } id ? CombatPlans.GiftWorth(state, targets.Player, targets.Source, targets.Slot, id) : 0);
+        }
+        if ((opens || kills) && state.ActivePlayer == targets.Player && state.Step <= (kills ? Step.DeclareAttackers : Step.BeginCombat) && targets.Prompt == "Choose a target" && CombatPlans.Openers(state, targets.Player, exact: kills) is { Count: > 0 } openers)
         {
             var otherwise = score;
             score = x => x.Object is { } id && openers.Contains(id) && TargetIntent.TakesOut(state, targets, state.Object(id)) ? 100 + otherwise(x) : otherwise(x);

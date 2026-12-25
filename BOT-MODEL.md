@@ -475,3 +475,37 @@ The folder holds the program, the rules file, the decks and the judge. A part of
 **What the match has not of the live form:** the limit. The workers play many games at once on two threads each, where 5 seconds would cut nearly every choice, so the full form plays there. On this machine, by the choices timed before the match, 5 seconds would have cut none of 52: 46 with the bot at horizon 1 and before the night's mends (32 threads, mean 1.6 seconds, slowest 4.7), and the six above. None of 52 still allows about one in 17. Where the limit does cut, deals not played through count by the hand-made word after one turn, and those that hadn't got that far don't count.
 
 **Checked before:** four games of seed 5,220,000 (not in the match), played by the start command on this machine alone, twice, with three games at once and with two: the same moves both times, 4 of 4, and none threw. The new side took 7.9 and 9.6 seconds a searched decision there, the old 0.43 and 0.49, on efficiency cores shared with other work; the longest single answer was 53 seconds against 1.6. No worker has been tried with this folder.
+
+## Kills and ambushes in the rollouts, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. The player of the rollouts seldom killed where strong play did: on 42 positions of new games in which the bot was near death (2,420 deals each played by all three, none of them seen while the changes were written) strong opponents killed it by the end of their next turn in 57.4%, the rollouts' player in 45.3%. So the search thought itself safer than it was, and its own kills further off.
+
+**The new side** has `kills=1` and `ambush=1`, both for the player of its rollouts, on both sides of a rollout, and `kills` for the bot's own fallback too:
+- `kills`: it attacks with all it has when that wins this turn however the untapped creatures block (evasion, menace, trample, what the attack taps, and what attack triggers give or take are counted), casts nothing before such an attack, and first does what makes one: the one blocker in the way taken out, an equipment on the attacker with which it wins. On the 42 positions it killed in 51.6%, 6.0 points more often than without, each position counted once (95% interval by games 1.2 to 12.9).
+- `ambush`: it casts a creature it can cast at that time once the opponent's attackers are declared, when by the block an attacker dies, the creature lives or the player does; without it, only at the end of the turn. What it does to the picture of the rollouts wasn't counted on the 42 positions.
+
+**The old side** is the same bot without the two. Both sides are one build, caa9ec28f (f25ad200e, which stands on the live bot's ab660a967, and the arena's word for `kills`), with 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1,arriving=1,opens=1,within=1` and `horizon=2`.
+
+**The match can't part them.** `kills` and `ambush` are tested together: whatever comes out is said of the two, not of either.
+
+**The match.** 1,000 pairs of games, 2,000 games, with the ten Duskmourn decks, seed 1,160,000,000 (no arena run used it before). No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/h2/match-g/start.sh SURFACE,OMEN`
+
+By the pace of the last two matches the two take about three and a half hours for it, all four workers about an hour and three quarters. The folder holds the program, the rules file and the decks. A part of the games: a second word such as `only=0-999`. `python C:/tmp/ag/m1/pairs.py 1000 1160000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| Bots, `match-g/MTGEngine.Agents.dll`, clean checkout of caa9ec28f | `f4df9653d4132455583cec96541823dd5796cf22ae8b42577fb16738c63d2aee` |
+| Engine, `match-g/MTGEngine.Core.dll` | `102e40a59dc77e28fa6c5a7d144bbc26c55781e95314f66cb3217436ae3b7fad` |
+| Program, `match-g/ConsoleUtility.dll` | `673b08355c2a96023baddb8d7003ab23b38b23999a991a8f715891a7bfc4265a` |
+| Rules, `match-g/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 1.6 points either way.
+- **Better:** the interval lies wholly above 50%. Both go on in the live bot.
+- **Worse:** wholly below 50%. Both stay off.
+- **Otherwise** both stay off as well. This changes every rollout and cures no reported blunder by itself, so that it does no harm isn't enough. It isn't made up for with more pairs of the same match; a longer match, or one of either alone, would be a new one from another seed.
+- **No more than a small gain is to be expected:** put side by side with the live bot over 966 choices of 39 saved games, `kills` alone changed 16 (1.7%). Played out by strong players from there, 16 deals each, they came out 5 for it, 4 against it and 7 level (mean -0.02 of a game, 95% interval by games -0.07 to +0.03). The worst, an attacker it held back in the saved game 20261224-123810 at decision 403, was worse again when played out anew (7 wins of 48 against 25). `ambush` wasn't in that comparison.
+- It weighs the bot only against itself with these decks.
+
+**Checked before:** four games of seed 5,240,000 (not in the match), played with the start command twice on this machine, with three games at once and with two, and once each on SURFACE, OMEN and BAMBU: the same moves, turns and rollouts everywhere, 4 of 4, and none threw. On FROST, which was busy with the match of close choices, only two of the four were played before the check was stopped, both with the same moves. The switches reach the rollouts: with both sides the old one, two of the four games went otherwise. The new side is as fast as the old: 0.67 against 0.70 seconds a searched decision on OMEN, 1.03 against 1.04 on SURFACE, and over 228 choices of 7 saved games `kills` alone played 1.013 times as many rollouts a second (1.006 to 1.020).

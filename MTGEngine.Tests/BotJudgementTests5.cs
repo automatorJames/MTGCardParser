@@ -25,10 +25,12 @@ public sealed class BotJudgementTests5
         new(new HeuristicAgent(seed, restrain: true), new SearchOptions(Rollouts: 8, Horizon: 1, Seed: seed, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true));
 
     /// <summary>A game with empty hands, the first player's third turn, with so many Mountains.</summary>
-    static Game Board(IDecisionMaker first, int lands, params string[] hand)
+    static Game Board(IDecisionMaker first, int lands, params string[] hand) => Against(new PassiveAgent(), first, lands, hand);
+
+    static Game Against(IDecisionMaker second, IDecisionMaker first, int lands, params string[] hand)
     {
         var deck = Cards.DeckOf("A", (Cards.Basic("Mountain"), 40));
-        var game = GameExtensions.Started(deck, deck, first ?? new PassiveAgent(), new PassiveAgent(), 0);
+        var game = GameExtensions.Started(deck, deck, first ?? new PassiveAgent(), second, 0);
         foreach (var player in new[] { P0, P1 })
             foreach (var card in game.State.Player(player).Hand.ToList())
                 game.MoveToZone(card, Zone.Library);
@@ -297,14 +299,16 @@ public sealed class BotJudgementTests5
     [Theory]
     [InlineData("Scorching Dragonfire", "Fear of Isolation", 2, true), InlineData("Get Out", "Fear of Isolation", 2, false), InlineData("Scorching Dragonfire", "Fear of Isolation", 3, false)]
     [InlineData("Scorching Dragonfire", "Fear of Falling", 2, false)]
-    public void Removal_goes_to_the_blocker_that_stands_between_it_and_the_win(string spell, string flier, int life, bool wins)
+    [InlineData("Scorching Dragonfire", "Fear of Isolation", 2, true, true), InlineData("Get Out", "Fear of Isolation", 2, false, true), InlineData("Scorching Dragonfire", "Fear of Isolation", 3, false, true)]
+    [InlineData("Scorching Dragonfire", "Fear of Falling", 2, false, true)]
+    public void Removal_goes_to_the_blocker_that_stands_between_it_and_the_win(string spell, string flier, int life, bool wins, bool kills = false)
     {
-        var game = Board(new HeuristicAgent(1, opens: true), 2, spell);
+        var game = Board(new HeuristicAgent(1, opens: !kills, kills: kills), 2, spell);
         game.Emit(new LifeChanged(P1, life - 20, "test"));
         var attacker = Put(game, "Fear of Infinity", P0);
         var (blocker, _) = (Put(game, flier, P1), Put(game, "Hill Giant", P1));
         game.Emit(new SummoningSicknessCleared(P0));
-        Assert.Equal(life == 2 ? [blocker] : [], CombatPlans.Openers(game.State, P0));
+        Assert.Equal(life == 2 ? [blocker] : [], CombatPlans.Openers(game.State, P0, exact: kills));
         game.PlayTurn(P0);
         Assert.Equal(wins ? P0 : (PlayerId?)null, game.State.Winner);
     }
@@ -336,6 +340,63 @@ public sealed class BotJudgementTests5
         // At Piggy Bank, not at the bigger one that is tapped.
         game.PlayTurn(P0);
         Assert.Equal(TargetRef.Of(bank), bot.Way?.Targets?[0]);
+    }
+
+    // What gets past any blocks is attacked for: a ground creature doesn't stop a flier, one blocker doesn't stop menace, a chump block not a trampler; and what the attack's own
+    // trigger gives (Tunnel of Hate's double strike) goes to the one that gets through, not to the biggest.
+    [Theory]
+    [InlineData("Wind Drake, Wind Drake", "Serra Angel, Craw Wurm", 2, "", true), InlineData("Wind Drake, Wind Drake", "Serra Angel, Craw Wurm", 3, "", false)]
+    [InlineData("Boggart Brute, Boggart Brute", "Craw Wurm, Craw Wurm", 3, "", true), InlineData("Boggart Brute, Boggart Brute", "Craw Wurm, Craw Wurm", 4, "", false)]
+    [InlineData("Yavimaya Wurm", "Craw Wurm", 2, "", true), InlineData("Yavimaya Wurm", "Craw Wurm", 3, "", false)]
+    [InlineData("Wind Drake, Craw Wurm", "Grizzly Bears", 4, "Ticket Booth // Tunnel of Hate", true), InlineData("Wind Drake, Craw Wurm", "Grizzly Bears", 5, "Ticket Booth // Tunnel of Hate", false)]
+    [InlineData("Wind Drake, Craw Wurm", "Grizzly Bears", 4, "", false)]
+    [InlineData("Clammy Prowler, Hill Giant, Grizzly Bears", "Craw Wurm, Craw Wurm, Craw Wurm", 3, "", true), InlineData("Clammy Prowler, Hill Giant, Grizzly Bears", "Craw Wurm, Craw Wurm, Craw Wurm", 4, "", false)]
+    [InlineData("Arabella; Abandoned Doll, Grizzly Bears, Hill Giant", "Craw Wurm, Craw Wurm, Craw Wurm", 2, "", true), InlineData("Arabella; Abandoned Doll, Grizzly Bears, Hill Giant", "Craw Wurm, Craw Wurm, Craw Wurm", 3, "", false)]
+    public void An_attack_that_wins_past_any_blocks_is_made(string own, string theirs, int life, string room, bool wins)
+    {
+        var game = Against(new HeuristicAgent(2), new HeuristicAgent(1, extraAttackerChance: 0, kills: true), 0);
+        game.Emit(new LifeChanged(P1, life - 20, "test"));
+        if (room != "")
+            SecondDoorOpen(game, room);
+        var mine = own.Split(", ").Select(x => Put(game, x.Replace(';', ','), P0)).ToList();
+        foreach (var x in theirs.Split(", "))
+            Put(game, x, P1);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Assert.Equal(wins ? mine : null, CombatPlans.WinningAttack(game.State, P0, mine));
+        if (!wins)
+            return;
+        game.PlayTurn(P0);
+        Assert.Equal(P0, game.State.Winner);
+    }
+
+    [Fact]
+    public void Nothing_is_cast_before_an_attack_that_wins()
+    {
+        var game = Against(new HeuristicAgent(2), new HeuristicAgent(1, extraAttackerChance: 0, kills: true), 3, "Unable to Scream", "Island");
+        game.Emit(new LifeChanged(P1, 2 - 20, "test"));
+        Put(game, "Grizzly Bears", P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.PlayTurn(P0);
+        Assert.Equal(P0, game.State.Winner);
+    }
+
+    // What is before combat that makes the winning attack: a planeswalker's ability that taps the one blocker (Kaito's cards were drawn instead), and an equipment on
+    // the attacker with which it wins, not on the biggest.
+    [Theory]
+    [InlineData("Kaito; Bane of Nightmares", "Grizzly Bears", "Craw Wurm", 4, true), InlineData("Conductive Machete", "Wind Drake, Craw Wurm", "Craw Wurm", 4, true), InlineData("Conductive Machete", "Wind Drake, Craw Wurm", "Craw Wurm", 5, false)]
+    [InlineData("Cursed Windbreaker", "Craw Wurm", "Craw Wurm", 6, true), InlineData("Cursed Windbreaker", "Craw Wurm", "Serra Angel", 6, false)]
+    public void What_makes_the_winning_attack_is_done_before_it(string first, string own, string theirs, int life, bool wins)
+    {
+        var game = Against(new HeuristicAgent(2), new HeuristicAgent(1, extraAttackerChance: 0, abilityChance: 0, kills: true), 4);
+        game.Emit(new LifeChanged(P1, life - 20, "test"));
+        Put(game, first.Replace(';', ','), P0);
+        foreach (var x in own.Split(", "))
+            Put(game, x, P0);
+        foreach (var x in theirs.Split(", "))
+            Put(game, x, P1);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.PlayTurn(P0);
+        Assert.Equal(wins ? P0 : (PlayerId?)null, game.State.Winner);
     }
 
     // A Glimmer stayed home from an opponent whose only creature was a 0/2 that Unable to Scream had left with nothing.

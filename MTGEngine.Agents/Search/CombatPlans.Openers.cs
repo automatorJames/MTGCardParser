@@ -9,8 +9,16 @@ public static partial class CombatPlans
     /// behind a single flier the bot thought itself safe from a 2/3 flier, for the player of its rollouts spent its removal on the biggest creature, tapped or
     /// not, and never once killed it, where strong players did in 14 of 36.
     /// </summary>
-    public static IReadOnlyList<ObjectId> Openers(GameState state, PlayerId me)
+    /// <param name="exact">By <see cref="WinningAttack"/>'s count of what gets past any blocks, for the attackers declared too.</param>
+    public static IReadOnlyList<ObjectId> Openers(GameState state, PlayerId me, bool exact = false)
     {
+        if (exact)
+        {
+            if (Attacking(state, me) is not { Count: > 0 } sent)
+                return [];
+            var all = Blockers(state, x => x != me);
+            return all.Count == 0 || WinsThrough(state, me, sent, all) ? [] : [.. all.Select(x => x.Object.Id).Where(x => WinsThrough(state, me, sent, [.. all.Where(b => b.Object.Id != x)]))];
+        }
         var life = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
         var able = state.Battlefield.Where(x => x.Controller == me).Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => CanAttack(state, x.Object, x.Traits)).ToList();
         // (Most turns end here.)

@@ -360,8 +360,7 @@ public static partial class CombatPlans
     /// </summary>
     static IEnumerable<(GameObject Object, Characteristics Traits)> LeftToBlock(GameState state, PlayerId me, GameObject attacker, Characteristics traits, IEnumerable<(GameObject Object, Characteristics Traits)> blockers)
     {
-        var taps = (attacker.FaceDown || traits.LostAbilities ? [] : _attackTaps.GetValue(attacker.Card, x => new(x)).Own.Select(x => (x.Filter, x.Count, Source: attacker.Id)))
-            .Concat(state.Battlefield.Where(x => x.AttachedTo == attacker.Id).SelectMany(x => _attackTaps.GetValue(x.Card, c => new(c)).Worn.Select(w => (w.Filter, w.Count, Source: x.Id)))).ToList();
+        var taps = TapsAsItAttacks(state, attacker, traits);
         if (taps.Count == 0)
             return blockers;
         var left = blockers.ToList();
@@ -370,6 +369,10 @@ public static partial class CombatPlans
                 left.RemoveAt(hit);
         return left;
     }
+
+    static List<(ObjectFilter Filter, int Count, ObjectId Source)> TapsAsItAttacks(GameState state, GameObject attacker, Characteristics traits) =>
+        (attacker.FaceDown || traits.LostAbilities ? [] : _attackTaps.GetValue(attacker.Card, x => new(x)).Own.Select(x => (x.Filter, x.Count, Source: attacker.Id)))
+            .Concat(state.Battlefield.Where(x => x.AttachedTo == attacker.Id).SelectMany(x => _attackTaps.GetValue(x.Card, c => new(c)).Worn.Select(w => (w.Filter, w.Count, Source: x.Id)))).ToList();
 
     /// <summary>Whether the attacker is offered to a creature worth less: an untapped blocker that kills it, which its controller blocks with only if they like the trade.</summary>
     public static bool OfferedForLess(GameState state, PlayerId me, ObjectId attacker)

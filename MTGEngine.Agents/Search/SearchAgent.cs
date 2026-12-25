@@ -86,10 +86,11 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Midway">A flash creature that would change nothing in its own attack isn't cast in the middle of it either, but kept for the opponent's turn, as <paramref name="Unhurried"/> has it before combat.</param>
 /// <param name="Blocked">Once it has attacked, what it could do as well when the blocks are made waits for them (<see cref="SearchAgent.AsGoodAfterBlocks"/>): a pump, an aura or creature with flash, an ability, a creature turned up.</param>
 /// <param name="HeldAuras">An aura with flash that helps its creature is held before the attack, too, as <paramref name="HoldTricks"/> holds an instant that does (off: nothing speaks for it yet).</param>
+/// <param name="Finishes">An attack that wins however the opponent blocks (<see cref="CombatPlans.WinningAttack"/>) and scores within a point of the best plan is made, and no rule below that keeps a creature home speaks against it.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
-/// <param name="Hasty">A creature with haste is cast before combat, passing not weighed, also with an instant in hand that the mana open doesn't pay for, or pays for beside it: neither is a reason to wait.</param>
+/// <param name="Hasty">Where its first main phase would end with a pass, a creature with haste is cast first when that takes the mana of nothing else in hand (<see cref="SearchAgent.HasteFirst"/>).</param>
 /// <param name="Worn">Mana isn't paid to put an equipment on a creature it gives nothing now (<see cref="SearchAgent.WornForNothing"/>): before combat never, after it only when no spell in hand is left unpaid by it.</param>
 /// <param name="Landed"><paramref name="Order"/> also looks at a permanent that only the land still to be played pays for, beside the play chosen.</param>
 /// <param name="Cycled">A card isn't given up for a land (landcycling) when the lands in play pay for it and for all it holds (<see cref="SearchAgent.LandForNothing"/>).</param>
@@ -180,10 +181,11 @@ public sealed record SearchOptions(
     bool Midway = true,
     bool Blocked = true,
     bool HeldAuras = false,
+    bool Finishes = true,
     bool Along = false,
     bool Opening = true,
     bool Within = false,
-    bool Hasty = true,
+    bool Hasty = false,
     bool Worn = true,
     bool Landed = true,
     bool Cycled = true,
@@ -648,6 +650,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && _all.Where(x => x.Plan.Blocks is { } other && !CombatPlans.Spends(state, other)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } sparing } keeps
             && CombatPlans.Through(state, action.Player, sparing.Blocks) < state.Player(action.Player).Life && keeps.Mean >= _means.Max(x => x.Mean) - SpendingMargin * scale)
             best = sparing;
+        // Finishes: with a win in the attack whatever is blocked, none of the above keeps anything home, nor does a plan that scores as well and only waits (five attackers
+        // against three blockers and an opponent at 1 life: 100.0% for the attack, 99.8% for none, and Fed took the one without Bashful Beastie, which was none).
+        if (_options.Finishes && action.Options[best.Action] is PassPriority && state.ActivePlayer == action.Player && state.StackIsEmpty && state.Step <= Step.DeclareAttackers
+            && _all.Where(x => x.Plan.Attackers is { Count: > 0 } all && x.Mean >= _means.Max(m => m.Mean) - 0.01 && CombatPlans.WinningAttack(state, action.Player, [.. all]) is not null)
+                .OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } finishing } && best != finishing && !(best.Attackers is { Count: > 0 } picked && CombatPlans.WinningAttack(state, action.Player, [.. picked]) is not null))
+            best = finishing;
         // Along: and what can't be lost by any block and isn't needed at home goes along when that scores as well (57.0% against 56.8% kept a Glimmer
         // home from a lone 0/2).
         if (_options.Along && best.Attackers is { } few && state.ActivePlayer == action.Player && _means.FirstOrDefault(x => x.Plan == best) is { Plan: not null } so
@@ -709,6 +717,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             best = FirstOfTwo(game, action, best, [.. plans, .. waits]);
         if (_options.Strong is { Deals: > 0 } && StrongPlayer is not null)
             best = PlayedOut(game, action.Player, best);
+        if (_options.Hasty && HasteFirst(game, action, best, plans) is { } early)
+            best = early;
         // (For recorded games: now and then another of the better plans.)
         var explored = _options.Explore > 0 && _exploring.NextDouble() < _options.Explore ? Another(best) : null;
         best = explored ?? best;
@@ -2281,18 +2291,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 && !Heuristics.Restraint.Pointless(state, state.Priority, plus));
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
-        // (Hasty: an instant is a reason to wait only if it could be cast now and couldn't after the creature, the dearest of them that can. With one mana left, a Scorching Dragonfire in hand is none: Clockwork Percussionist, a 1/1, waited for the second main phase, the attack free: untapped, it
-        // counted for more in the rollouts, whose opponent sent nothing into two blockers.)
         // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
         // cast triggers and prowess for nothing; let the permanent resolve first unless copying it.
         var ownPermanentOnStack = state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell, Spell: { } ownSpell } top
             && top.Controller == state.Priority && state.Object(ownSpell)?.Card.IsPermanentCard == true;
-        var mana = _options.Hasty ? Heuristics.Restraint.ManaAvailable(state, state.Priority) : 0;
-        var held = state.Player(state.Priority).Hand.Select(state.Object).Where(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))).Select(c => c.Card.ManaCost.ManaValue)
-            .Where(x => !_options.Hasty || x <= mana).DefaultIfEmpty(int.MaxValue).Max();
         var hasteInMain1 = state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer
-            && (_options.Hasty || held == int.MaxValue)
-            && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste") && (held == int.MaxValue || mana - hasty.ManaCost.ManaValue >= held)
+            && !state.Player(state.Priority).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash")))
+            && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste")
                 && !Heuristics.Restraint.DuplicateLegend(state, state.Priority, cast) && !Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, cast));
         for (var i = 0; i < options.Count; i++)
         {
@@ -2345,7 +2350,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            if (holdInstants && !lethalMainPump.Contains(i) && !opening.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } waiting && !Heuristics.Restraint.ManaFilter(waiting)
+            if (holdInstants && !lethalMainPump.Contains(i) && !opening.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
                 && !Heuristics.Restraint.KillsOnlyNow(state, state.Priority, instant))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).

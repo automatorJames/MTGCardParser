@@ -9,6 +9,29 @@ namespace MTGEngine.Agents.Search;
 public sealed partial class SearchAgent
 {
     /// <summary>
+    /// The haste creature to cast before combat where the bot would pass, when it takes nothing by that: every other spell and door it could pay for now it still can afterwards, and any instant in
+    /// hand too. Null otherwise. Clockwork Percussionist, the one card the last mana paid for, waited for the second main phase with the attack free: untapped, it counted for more in the
+    /// rollouts, whose opponent sent nothing into two blockers. Cast first, whether it attacks is still to be chosen. (With no instant in hand at all, passing isn't among the plans.)
+    /// </summary>
+    public Plan HasteFirst(Game game, ChooseAction action, Plan best, List<Plan> plans)
+    {
+        var (state, me) = (game.State, action.Player);
+        if (state.ActivePlayer != me || state.Step != Step.Main1 || !state.StackIsEmpty || action.Options[best.Action] is not PassPriority)
+            return null;
+        var mana = Restraint.ManaAvailable(state, me);
+        foreach (var plan in plans.Where(p => action.Options[p.Action] is CastSpell cast && CastFace(state, cast) is { IsCreature: true } face && face.Keywords.Contains("Haste") && !face.Keywords.Contains("Flash")).OrderByDescending(p => _means.Where(x => ReferenceEquals(x.Plan, p)).Select(x => x.Mean).DefaultIfEmpty(-1).First()))
+        {
+            var cast = (CastSpell)action.Options[plan.Action];
+            // (A counterspell isn't among the options with nothing to counter: by its cost alone.)
+            var held = state.Player(me).Hand.Where(x => x != cast.Card).Select(state.Object).Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash"))).Select(x => x.Card.ManaCost.ManaValue).Where(x => x <= mana).DefaultIfEmpty(0).Max();
+            if (mana - DeployCost(state, cast) >= held && Settling(game, me, plan) is { } settled
+                && !action.Options.Where(x => x is CastSpell or UnlockDoor && x != cast).Select(x => Key(state, x)).Where(x => x != Key(state, cast)).Except(settled.Options.Select(x => Key(settled.State, x))).Any())
+                return plan;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Whether the plan pays for putting an equipment on a creature that gets nothing by it as things stand: Chainsaw, +X/+0 for its counters, went for {3} onto a 1/1 with no counter
     /// on it, and with the two mana left the bot could cast Hand That Feeds or hold its trick, not both. Before combat it can wait for the second main phase, by when a creature may
     /// have died; then it is waste only if a spell that could be cast no longer can.
