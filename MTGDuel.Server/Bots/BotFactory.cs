@@ -41,7 +41,7 @@ public static class BotFactory
     static readonly BotSetting[] Search =
     [
         new("rollouts", "Rollouts per decision", "int", 64),
-        new("horizon", "Horizon (turns)", "int", 1),
+        new("horizon", "Horizon (turns)", "int", 2),
         new("threads", "Threads (0: all cores)", "int", 0),
         .. PolicyWorth > 0 ? [new("policy", "Trained advice (worth so many rollouts, 0: none)", "int", PolicyWorth)] : Array.Empty<BotSetting>(),
     ];
@@ -145,7 +145,7 @@ public static class BotFactory
             "random" => new RandomAgent(seed),
             "heuristic" => Restrained(seed),
             "search" => SearchAgent.Playing(Restrained, new SearchOptions(
-                Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
+                Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 2), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Arriving: Flag("arriving", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Within: Flag("within", false), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true), Along: Flag("along", false), Opening: Flag("opening", true),
                 Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share,
                 // (closedeals=8 and the rest, as in the arena: a close choice is played out by good players first. Off until a match of this form is won.)
