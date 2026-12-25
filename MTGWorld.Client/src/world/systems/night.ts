@@ -1,6 +1,6 @@
 import { Ground, Hurdle, tileAt } from '../area.ts'
 import type { Sim } from '../sim.ts'
-import { drive, grounded } from '../sim/body.ts'
+import { drive } from '../sim/body.ts'
 import { hardnessAt } from '../sim/people.ts'
 import { stroll } from '../sim/pursuit.ts'
 import type { Actor } from '../sim/types.ts'
@@ -67,7 +67,7 @@ const MUTTERS = ['Five more minutes.', 'Mmf.', 'Is it Tuesday?', 'I pass the tur
 const EVENINGS = ['The light is going. They will be putting out the lanterns in town.', 'Dusk. Somewhere a raccoon is putting on a coat.', 'It is getting dark. An inn would have a bed for you.', 'Evening. The honest folk go in, and the others come out.']
 
 export function night(): Night {
-  let dark = false, next = 9, star = 25, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1
+  let dark = false, next = 9, star = 25, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1, was = false
   const asleep = new Set<Actor>()
 
   /** What a creature of the day does at night. Struck, it turns over. */
@@ -179,7 +179,7 @@ export function night(): Night {
     },
     step(sim, dt) {
       const p = sim.player, { hour } = sim, out = sim.area === sim.world
-      me.idle = Math.hypot(p.vx, p.vy) > 0.3 || !grounded(sim, p) || sim.sinceSwing < 0.2 || sim.sinceReach < 0.2 || sim.path.length || sim.oof !== null ? 0 : me.idle + dt
+      me.idle = Math.hypot(sim.course.x, sim.course.y) > 0.05 || sim.sinceSwing < 0.2 || sim.sinceReach < 0.2 || sim.path.length ? 0 : me.idle + dt
       for (const o of me.words) { o.left -= dt; if (o.a.traits && sim.actors.includes(o.a)) { o.x = o.a.x; o.y = o.a.y } }
       me.words = me.words.filter(o => o.left > 0)
       me.robbers = me.robbers.filter(r => sim.mobs.includes(r.a))
@@ -221,6 +221,7 @@ export function night(): Night {
       if (r.doing !== 'lurk') coming.add(r)
     },
     happened(sim, h) {
+      if (h.kind === 'jump' && h.actor === sim.player) me.idle = 0
       if (h.kind === 'swing' && h.actor === sim.player && sim.sinceFirst === 0) {
         const r = me.robbers.find(o => landing(sim, o))
         if (!r) return
@@ -236,7 +237,8 @@ export function night(): Night {
     entered(sim, area) { if (area !== sim.world) { me.clear(sim); me.finds = [] } },
     dawn() { me.nights++; me.hearts = me.most; me.finds = me.finds.filter(f => f.kind === 'odd') },
     save: () => ({ hearts: me.hearts, nights: me.nights, letter: me.letter === 'due' ? 'due' : 'read', inn: me.inn, owed: me.robbers.some(r => r.asked || r.loot) }),
-    load(sim, saved) { const { owed, ...rest } = saved as { owed?: boolean }; Object.assign(me, rest); if (owed) returned(sim) },
+    load(_, saved) { const { owed, ...rest } = saved as { owed?: boolean }; Object.assign(me, rest); if (owed) was = true },
+    begin(sim) { if (was) returned(sim) },
   }
 
   /** Those who have yet to say something: they do as soon as they are near enough to be seen saying it. */

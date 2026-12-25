@@ -10,9 +10,10 @@ import type { Night } from '../systems/night.ts'
 import { type Robber, ROBBERS_CAST } from './cast.ts'
 import { covers, type Move, MOVES, SET, type Shape } from './moves.ts'
 
-// A robber: how it comes, winds up, strikes, reels, snatches and runs. One of them winds up at a time, and shows it. Once
-// it has begun a blow won't stop it: the first still tells, and any after that glance off, so that hammering away is a poor
-// answer. One gets out of the way, or strikes just as the blow lands; then it is dizzy, and that is when to have at it.
+// A robber: how it comes, winds up, strikes, reels, snatches and runs. One of them winds up at a time, and shows it. One
+// blow that catches it unawares tells; then it has set its teeth, and until it has had its turn whatever else comes glances
+// off, so that hammering away is a poor answer. One gets out of the way, or strikes just as the blow lands; then it is
+// dizzy, and that is when to have at it.
 
 /** What a robber has hold of, once the game's server has said what it got. With neither coins nor a card the pockets were empty. */
 export interface Loot { id: number; coins: number; card: string | null }
@@ -44,6 +45,8 @@ export interface Robbing {
   asked: boolean
   /** Which side of the player it is going to stand on, or which way round them it goes. */
   side: 1 | -1
+  /** For how much longer blows glance off it, unless it has its turn first. */
+  guard: number
   /** Seconds the player has been out of its reach. */
   lost: number
   bored: boolean
@@ -52,7 +55,7 @@ export interface Robbing {
 /** For how long before a blow lands it can be answered with one. */
 export const ANSWER = 0.3
 /** How long a player who does nothing at all is still taken to be there. */
-export const THERE = 5
+export const THERE = 4
 /** How far off a thief has got away, and after how many seconds in any case. */
 const AWAY = 15, LONG = 32
 /** The most blows one can take while it is dizzy: the last of them sends it flying. */
@@ -67,7 +70,7 @@ export function appear(sim: Sim, night: Night, key: string, x: number, y: number
   const a = actor(sim, kind.look, sim.world.region[tileAt(sim.world, x, y)], kind.name, {
     behavior: 'roam', strength: 0, life: 0, size: move.size, pace: kind.pace, poise: 0.35, sight: 7, wind: Infinity, loot: 0, jumps: true, set: null, deck: null, girth: move.girth, grip: 10, still: false,
   }, x, y)
-  const r: Robbing = { a, kind, move, hearts: kind.hearts, doing: 'stalk', t: 0, way: 0, go: 0, from: { x, y }, got: false, cool: 0.6, daze: 0, taken: 0, loot: null, asked: false, side: x < sim.player.x ? -1 : 1, lost: 0, bored: false }
+  const r: Robbing = { a, kind, move, hearts: kind.hearts, doing: 'stalk', t: 0, way: 0, go: 0, from: { x, y }, got: false, cool: 0.6, daze: 0, taken: 0, loot: null, asked: false, guard: 0, side: x < sim.player.x ? -1 : 1, lost: 0, bored: false }
   a.numb = Infinity
   if (key === 'dennis') { r.doing = 'lurk'; a.pose = 7; a.name = 'Signpost'; a.facing = Math.PI / 2 }
   a.mind = (s, _, dt) => think(s, night, r, dt)
@@ -80,7 +83,8 @@ function begin(r: Robbing, doing: Doing) {
   r.doing = doing
   r.t = 0
   r.a.pose = doing === 'wind' ? 4 : doing === 'strike' ? 5 : doing === 'dizzy' ? 6 : undefined
-  r.a.traits!.poise = 0.35
+  if (doing === 'dizzy' || doing === 'thief' || doing === 'rest') r.guard = 0
+  r.a.traits!.poise = (doing === 'wind' ? !r.move.frail : r.guard > 0 || doing === 'strike') ? 1 : 0.35
 }
 
 function daze(sim: Sim, r: Robbing, long: number) {
@@ -139,12 +143,8 @@ export function struck(sim: Sim, night: Night, r: Robbing) {
   hurt(sim, night, r)
   if (r.hearts <= 0) return
   if (thief) { says(sim, night, r, 'caught'); give(sim, night, r); a.kx *= 0.4; a.ky *= 0.4; daze(sim, r, 1.7) }
-  else if (was === 'wind') {
-    still()
-    if (r.move.frail) daze(sim, r, 1.2)
-    // It has set its teeth, and what comes now glances off (the sweep of a blow looks at poise).
-    else a.traits!.poise = 1
-  } else if (was === 'strike') { still(); a.traits!.poise = 1 }
+  // Only the frail are touched while they wind up: from the others it glances off (the sweep of a blow looks at poise).
+  else if (was === 'wind') { still(); daze(sim, r, 1.2) }
   else if (was === 'dizzy') {
     // It stays within reach of the next, until it has had as many as it can take at once.
     if (++r.taken < RUN_OF) { a.kx *= 0.28; a.ky *= 0.28; r.daze = Math.max(r.daze, r.t + 0.5) }
@@ -152,10 +152,11 @@ export function struck(sim: Sim, night: Night, r: Robbing) {
   } else if (was !== 'lurk') reel(r, 0.45)
 }
 function reel(r: Robbing, long: number) {
+  // It comes back wanting its turn, with its teeth set.
+  r.guard = long + 2.2
   begin(r, 'reel')
   r.a.stun = r.daze = long
-  // And comes back wanting its turn.
-  r.cool = 0.15
+  r.cool = 0
 }
 
 /** Whatever it has goes back where it belongs. */
@@ -176,6 +177,7 @@ function think(sim: Sim, night: Night, r: Robbing, dt: number) {
   const { a, kind, move } = r, p = sim.player, dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), t = a.traits!
   r.t += dt
   r.cool -= dt
+  if (r.guard > 0 && (r.guard -= dt) <= 0 && r.doing === 'stalk') t.poise = 0.35
   if (a.stun > 0) a.stun -= dt
   const here = night.idle < THERE && !sim.away, stand = (grip = 12) => drive(sim, a, 0, 0, dt, grip)
   const face = (fast = 10) => { a.facing += turnTo(a.facing, Math.atan2(dy, dx)) * (1 - Math.exp(-fast * dt)) }
@@ -214,7 +216,7 @@ function think(sim: Sim, night: Night, r: Robbing, dt: number) {
       }
       // Waiting its turn it keeps its distance, and goes round; else it comes on, or if it needs a little room, gives some.
       const wait = busy ? 3.1 : r.cool > 0 ? Math.max(1.9, (least + most) / 2) : (least + most) / 2
-      if (d > wait + 0.7) {
+      if (d > (busy || r.cool > 0 ? wait + 0.7 : Math.min(wait + 0.7, most * 0.9))) {
         if (d > 4.5) { const [x, y] = pursue(sim, a, dt); go(x, y, kind.pace) }
         else go(move.beside ? p.x - Math.sign(dx || 1) * wait - a.x : dx, move.beside ? dy : dy, kind.pace)
       } else if (d < Math.min(wait, busy ? 2.6 : least)) { const [x, y] = wayOut(sim, a, p); go(x, y, Math.min(0.7, kind.pace)); face(20) }

@@ -216,7 +216,8 @@ export function night(): Show {
           sack(over, x, y + Math.sin(clock * 9) * 3)
           continue
         }
-        if (d < 9 && r.doing !== 'leave') for (let i = 0; i < kind.hearts; i++) shape(over, HEART, at.x + (i - (kind.hearts - 1) / 2) * 19, at.y, 2, (x, y) => (i >= r.hearts ? '#4a3b56' : y > 3 ? '#c02a48' : x < 3 && y < 2 ? '#ff9a98' : '#ef4a5c'))
+        // Of steel while blows glance off it.
+        if (d < 9 && r.doing !== 'leave') for (let i = 0; i < kind.hearts; i++) shape(over, HEART, at.x + (i - (kind.hearts - 1) / 2) * 19, at.y, 2, (x, y) => (i >= r.hearts ? '#4a3b56' : a.traits!.poise === 1 ? (y > 3 ? '#7d8aa6' : x < 3 && y < 2 ? '#ffffff' : '#b9c6de') : y > 3 ? '#c02a48' : x < 3 && y < 2 ? '#ff9a98' : '#ef4a5c'))
         if (r.loot || r.asked) {
           const y = at.y - 20 + Math.sin(clock * 11) * 3
           sack(over, at.x, y)

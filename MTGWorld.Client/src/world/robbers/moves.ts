@@ -49,7 +49,7 @@ export interface Move {
   pulls?: boolean
   /** It holds them where they stand, for so many seconds. */
   roots?: number
-  /** A blow puts it off, while others who have begun can only be answered at the last moment. */
+  /** A blow puts it off, while from others who have begun it glances, and they can only be answered at the last moment. */
   frail?: boolean
   /** It goes round the player while it winds up, so far from them. */
   circles?: number
@@ -75,12 +75,13 @@ export const MOVES: Record<string, Move> = {
   },
   dennis: {
     size: 0.9, girth: [0.5, 0.42, 3.3], begins: [0.6, 1.5], lasts: 1.25, dizzy: 2.1, tint: '#ffe0a0', goes: 0.9, heavy: true,
-    ground: () => round(1.75),
+    // He wanders off a little as he spins.
+    ground: () => round(2.2, 0, 0.45),
     strikes: t => (t > 0.94 ? null : round(1.75)),
   },
   fingers: {
     size: 1, girth: [0.65, 0.95, 2.1], begins: [2, 4], beside: true, lasts: 0.8, dizzy: 2.2, clear: 0.25, goes: 4.8, heavy: true, tint: '#d6e4ff',
-    ground: () => ({ kind: 'strip', near: 0, far: 5.3, half: 0.62 }),
+    ground: () => ({ kind: 'strip', near: 0, far: 5.45, half: 0.62 }),
     strikes: () => round(0.62),
   },
   lapel: {
@@ -101,7 +102,7 @@ export const MOVES: Record<string, Move> = {
   crumpet: {
     size: 1, girth: [0.5, 0.95, 2.4], begins: [1.6, 3], beside: true, lasts: 0.62, dizzy: 1.9, leaps: true, heavy: true, tint: '#ffd0b0',
     ground: go => round(0.85, 0, go),
-    strikes: t => (t < 0.84 ? null : round(0.85)),
+    strikes: t => (t < 0.87 ? null : round(0.85)),
   },
   overdue: {
     size: 0.92, girth: [0.7, 0.6, 2.9], begins: [1.2, 2.8], lasts: 0.5, dizzy: 1.6, roots: 1, frail: true, tint: '#ffc24a',
@@ -109,7 +110,7 @@ export const MOVES: Record<string, Move> = {
     strikes: t => (t > 0.4 ? null : { kind: 'ring', near: 0.3, far: 0.9 + 2.6 * (t / 0.4), from: -0.62, to: 0.62 }),
   },
   wick: {
-    size: 1, girth: [0.45, 0.4, 2], begins: [0.6, 2.4], lasts: 0.4, dizzy: 1.5, circles: 1.15, tint: '#ffb04a',
+    size: 1, girth: [0.45, 0.4, 2], begins: [0.6, 2.4], lasts: 0.4, dizzy: 1.5, circles: 1.25, tint: '#ffb04a',
     ground: () => round(1.2),
     strikes: t => (t > 0.6 ? null : round(0.4 + 0.8 * Math.min(1, t / 0.25))),
   },
