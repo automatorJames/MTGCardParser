@@ -30,8 +30,9 @@ import { TEMPEST } from './rivals/tempest.ts'
 import { TORMENT } from './rivals/torment.ts'
 import { VISIONS } from './rivals/visions.ts'
 import { WEATHERLIGHT } from './rivals/weatherlight.ts'
+import { grown, hasLearned } from './learned.ts'
 import type { Rng } from './rng.ts'
-import { AMBUSHERS, COURIERS, GUARDS } from './waylayers.ts'
+import { AMBUSHERS, COURIERS, GUARD_LIFE, GUARDS } from './waylayers.ts'
 
 // What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
 // new kind of mob, or a new reason for one to be fast or big, is a change to this file alone.
@@ -134,9 +135,9 @@ export const ROSTER: (Rival & { set: SetName })[] = Object.entries(SETS).flatMap
 /** Who roams each land: a creature of several colors is at home in each of them. The three lands between have no one of their own (homeOf). */
 export const RIVALS = Array.from({ length: Colorless + 1 }, (_, region) => ROSTER.filter(k => k.home.includes(region)))
 const out: (typeof RIVALS)[] = []
-/** The same, of the sets that are out, up to the one at that place in their order. */
+/** The same, of the sets that are out, up to the one at that place in their order. Those of old sets have learned from later ones by then. */
 export const rivalsOut = (released: number): typeof RIVALS =>
-  (out[Math.max(0, Math.min(SET_NAMES.length - 1, released))] ??= RIVALS.map(land => land.filter(k => SET_NAMES.indexOf(k.set) <= released)))
+  (out[Math.max(0, Math.min(SET_NAMES.length - 1, released))] ??= RIVALS.map(land => land.filter(k => SET_NAMES.indexOf(k.set) <= released).map(k => (hasLearned(SET_NAMES.indexOf(k.set), released) ? grown(k) : k))))
 
 /** The land whose creatures roam here: its own, or on ground of no one's any color's, and at the works mostly those of no color. */
 const homeOf = (region: number, r: Rng): number => (!isNeutral(region) ? region : r() < (region === Works ? 0.65 : 0.12) ? Colorless : Math.floor(r() * COLORS))
@@ -171,7 +172,7 @@ const between = (r: Rng, [lo, hi]: [number, number]) => lo + r() * (hi - lo)
 /** Makes one mob of a behavior, at home in a land, about as hard as asked, out of the sets up to the one released last. */
 export function rollMob(behavior: Behavior, region: number, strength: number, r: Rng, loot = 0, released = SET_NAMES.length - 1): Rolled {
   const mob = (t: Partial<Rolled> & Pick<Rolled, 'look' | 'name' | 'life' | 'pace' | 'poise'>): Rolled =>
-    ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: sizeOf(t.life) * (behavior === 'guard' ? GUARD_SIZE : 1) })
+    ({ behavior, strength, sight: 4.2 + (t.strength ?? strength) * 0.4, wind: 10 + r() * 4, loot: 0, jumps: false, set: null, deck: null, girth: PERSON, grip: GRIP, still: false, ...t, size: behavior === 'guard' ? sizeOf(Math.max(t.life, GUARD_LIFE[0])) * GUARD_SIZE : sizeOf(t.life) })
   switch (behavior) {
     case 'roam': {
       const k = rival(region, strength, r, released)
@@ -180,7 +181,7 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
       return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, set: k.set, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
     }
-    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: GUARDS[region].name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
+    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: GUARDS[region].name, life: Math.round(between(r, GUARDS[region].life ?? GUARD_LIFE)), pace: 0, poise: 1, sight: 5 })
     case 'ambush': return mob({ ...AMBUSHERS[region], deck: AMBUSHERS[region].name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
     case 'flee': {
       const carries = loot || rollLoot(r), l = LOOT[carries]

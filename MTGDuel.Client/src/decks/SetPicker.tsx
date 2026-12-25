@@ -3,6 +3,8 @@ import { fold, type Pool, type PoolSet } from './pool'
 
 interface SetPickerProps {
   pool: Pool
+  /** The codes there are to choose from, if not all. */
+  only?: string[]
   /** The chosen set codes. */
   value: string[]
   onChange: (codes: string[]) => void
@@ -25,7 +27,7 @@ const setKey = (s: PoolSet) => ` ${fold([s.name, s.code, s.released.slice(0, 4),
  * collection into a table of sets, newest first: year, name, code, cards the engine can run, type. Arrows and Enter
  * choose, Backspace in the empty search takes off the last chip, Escape closes.
  */
-export function SetPicker({ pool, value, onChange }: SetPickerProps) {
+export function SetPicker({ pool, only, value, onChange }: SetPickerProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -35,10 +37,10 @@ export function SetPicker({ pool, value, onChange }: SetPickerProps) {
   const list = useRef<HTMLDivElement>(null)
 
   const sets = useMemo(() => {
-    const shown = pool.sets.filter((s) => s.cards > 0)
+    const shown = pool.sets.filter((s) => (only ? only.includes(s.code) : s.cards > 0))
     shown.sort((a, b) => (a.released < b.released ? 1 : a.released > b.released ? -1 : a.name.localeCompare(b.name)))
     return shown.map((s) => ({ set: s, key: setKey(s) }))
-  }, [pool])
+  }, [pool, only])
 
   const matches = useMemo(() => {
     const words = fold(query).split(' ').filter(Boolean)

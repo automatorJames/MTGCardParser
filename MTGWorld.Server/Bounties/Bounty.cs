@@ -40,8 +40,14 @@ public sealed record Bounty
     public Wants Wants { get; init; }
 }
 
-/// <summary>What a bounty pays, down to the very card, as it was settled when it was pinned up.</summary>
-public sealed record BountyPrize(int Coins, string Card = null, string Set = null, bool Foil = false, string Pack = null, string PackName = null);
+/// <summary>
+/// What a bounty pays, down to the very card, as it was settled when it was pinned up. For cards handed over it pays by what they
+/// are worth: <see cref="Share"/> hundredths of it, and the coins on top.
+/// </summary>
+public sealed record BountyPrize(int Coins, string Card = null, string Set = null, bool Foil = false, string Pack = null, string PackName = null, int Share = 0)
+{
+    public int For(int worth) => Coins + worth * Share / 100;
+}
 
 /// <summary>A bounty as it hangs on a board: once it is taken, or anything like it, it goes by its key.</summary>
 public sealed record Posted(string Key, Bounty Bounty, BountyPrize Prize);

@@ -77,7 +77,7 @@ public sealed class GuardianTests : IDisposable
     public void Which_deck_it_is_goes_by_the_sets_that_are_out()
     {
         Assert.Equal([0, 0, 1, 1, 2, 2], new[] { 0, 3, 4, 8, 9, 29 }.Select(Guardians.Stage));
-        Assert.Equal((60, 150, 150), (GuardianModule.Coins(0), GuardianModule.Coins(13), GuardianModule.Coins(20)));
+        Assert.Equal((150, 400, 400), (GuardianModule.Coins(0), GuardianModule.Coins(13), GuardianModule.Coins(20)));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class GuardianTests : IDisposable
     {
         var x = Begin();
         var before = _module.Meet(x, "quibble");
-        Assert.Equal((0, "Please Take a Number", 60, false), (before.Stage, before.DeckName, before.Coins, before.Beaten));
+        Assert.Equal((0, "Please Take a Number", 150, false), (before.Stage, before.DeckName, before.Coins, before.Beaten));
         var duel = _module.Begin(x, "quibble", "The Upper Pass");
         Assert.Equal(("Ferdinand Quibble", "Please Take a Number", 20, 16, 1), (duel.Foe, duel.DeckName, duel.You.Life, duel.Them.Life, duel.Them.Cards));
         Assert.Equal((before.Them.Life, before.Them.Cards), (duel.Them.Life, duel.Them.Cards));
@@ -112,8 +112,8 @@ public sealed class GuardianTests : IDisposable
         Won(x, "guardian/quibble");
         var part = Part(x);
         var beaten = Assert.Single(part.Beaten);
-        Assert.Equal(("quibble", (int?)1, 60, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
-        Assert.Equal((1, coins + 60), (_cards.Store.Released(x), _cards.Game.Open(x).Coins));
+        Assert.Equal(("quibble", (int?)1, 150, null), (beaten.Key, beaten.Set, beaten.Coins, beaten.Chosen));
+        Assert.Equal((1, coins + 150), (_cards.Store.Released(x), _cards.Game.Open(x).Coins));
         Assert.Equal(GuardianModule.Packs, _cards.Store.Together(w => w.Scalar<int>("select count(*) from WorldPack where PlayerId = @x and SetCode = 'arn' and Opened is null", new { x })));
         Assert.Equal(("arabian", 3), (part.News.Key, part.News.Cards.Distinct().Count()));
         Assert.All(part.News.Cards, c => Assert.Equal(1, _cards.Calendar.FirstSet(c).Index));

@@ -47,7 +47,7 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
 
     sealed record Row(int HeldId, string BountyId, string Key, int Town, string TownName, int Land, string State, string Posted)
     {
-        public Posted Offer => JsonSerializer.Deserialize<Posted>(Posted, WorldStore.Json);
+        public Posted Offer => Fair(JsonSerializer.Deserialize<Posted>(Posted, WorldStore.Json));
     }
 
     const string Columns = "select HeldId, BountyId, [Key], Town, TownName, Land, State, Posted from WorldBounty where PlayerId = @player";
@@ -108,7 +108,8 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
         });
     }
 
-    static IReadOnlyList<Posted> Read(string json) => JsonSerializer.Deserialize<IReadOnlyList<Posted>>(json, WorldStore.Json);
+    static Posted Fair(Posted x) => x with { Prize = BountyBoards.Sought(x.Prize, x.Bounty) };
+    static IReadOnlyList<Posted> Read(string json) => [.. JsonSerializer.Deserialize<IReadOnlyList<Posted>>(json, WorldStore.Json).Select(Fair)];
 
     static (int Day, IReadOnlyList<Posted> Offers) Hanging(Work w, int player, int town) =>
         w.Query<(int Day, string Offers)>("select Day, Offers from WorldBountyBoard with (updlock, holdlock) where PlayerId = @player and Town = @town", new { player, town }) is [var x] ? (x.Day, Read(x.Offers)) : (-1, null);
@@ -151,23 +152,26 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
         {
             var row = Need(w, player, id);
             var (key, bounty, prize) = row.Offer;
+            var coins = prize.Coins;
             if (bounty.Wants is { } wants)
             {
                 var ids = (body?.Copies ?? []).Distinct().ToList();
-                Boards.Check(wants, [.. w.Copies(player).Where(x => ids.Contains(x.Id))]);
+                var given = w.Copies(player).Where(x => ids.Contains(x.Id)).ToList();
+                Boards.Check(wants, given);
+                coins = prize.For(given.Sum(market.Worth));
                 foreach (var copy in ids)
                     w.Take(player, copy, "bounty");
             }
             else if (row.State != "ready")
                 throw new RefusedException(bounty.Kind == BountyBoards.Hunt ? $"{bounty.Name} hasn\u2019t been beaten yet." : "You haven\u2019t got it yet.");
             w.Execute("update WorldBounty set State = 'done', Closed = sysutcdatetime() where HeldId = @id", new { id });
-            w.Coins(player, prize.Coins);
-            w.Note(player, "bounty", null, null, 0, prize.Coins);
+            w.Coins(player, coins);
+            w.Note(player, "bounty", null, null, 0, coins);
             if (prize.Card is not null)
                 w.Gain(player, new NewCopy(prize.Card, "bounty", bounty.Giver, prize.Set, prize.Foil));
             if (prize.Pack is not null)
                 DraftStore.AddPacks(w, player, prize.Pack, 1, "bounty");
-            w.Deed(player, "bounty", bounty.Id, 1, new { kind = bounty.Kind, name = bounty.Name, giver = bounty.Giver, creature = bounty.Creature, town = row.Town, townName = row.TownName, land = row.Land, coins = prize.Coins, card = prize.Card, pack = prize.Pack });
+            w.Deed(player, "bounty", bounty.Id, 1, new { kind = bounty.Kind, name = bounty.Name, giver = bounty.Giver, creature = bounty.Creature, town = row.Town, townName = row.TownName, land = row.Land, coins, card = prize.Card, pack = prize.Pack });
         });
         return game.Now(player);
     }

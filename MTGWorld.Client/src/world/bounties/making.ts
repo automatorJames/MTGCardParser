@@ -81,21 +81,22 @@ export const LOST_AGAIN = {
 
 export interface Asked { name: string; notice: string; thanks: string; wants: Omit<Rule, 'color'> & { count: number; different?: boolean; /** Of whichever color comes up. */ anyColor?: boolean }; coins: number; card?: 'uncommon' | 'rare' }
 
+/** There is a new one every day, so the coins on top of the cards' worth are few, and there are no cards: gathering for these is no living (TradeRouteTests). */
 export const MADE_COLLECTIONS: Asked[] = [
   { name: 'A Little More {color}', notice: 'My front room wants something {color}. I\u2019ve tried a cushion. Four different {color} cards, please, and nothing that moves about at night.',
-    wants: { anyColor: true, count: 4, different: true }, thanks: 'That\u2019s the room finished! Now I\u2019ll have to do the hall.', coins: 70 },
+    wants: { anyColor: true, count: 4, different: true }, thanks: 'That\u2019s the room finished! Now I\u2019ll have to do the hall.', coins: 15 },
   { name: 'A Fair Fight', notice: 'My two boys play duels on the stairs, and only one of them has any creatures. Five of any kind, please. It\u2019s been very one-sided, and very loud.',
-    wants: { type: 'Creature', count: 5 }, thanks: 'They\u2019re evenly matched now. It\u2019s twice as loud. Thank you, I think.', coins: 70 },
+    wants: { type: 'Creature', count: 5 }, thanks: 'They\u2019re evenly matched now. It\u2019s twice as loud. Thank you, I think.', coins: 15 },
   { name: 'Quick, Quick', notice: 'I\u2019m told that I\u2019m slow to act. I thought about that for a month, and now I mean to do something about it. Three different instants, please. There\u2019s no hurry.',
-    wants: { type: 'Instant', count: 3, different: true }, thanks: 'Right! Now! Go! ...Just let me sit down first.', coins: 65 },
+    wants: { type: 'Instant', count: 3, different: true }, thanks: 'Right! Now! Go! ...Just let me sit down first.', coins: 15 },
   { name: 'By the Book', notice: 'I teach the evening class in sorcery. We\u2019ve no books, so I draw on the wall, and the wall is full. Three different sorceries, please, and then we can wash the wall.',
-    wants: { type: 'Sorcery', count: 3, different: true }, thanks: 'The class is delighted. One of them is a newt, but a delighted newt.', coins: 75 },
+    wants: { type: 'Sorcery', count: 3, different: true }, thanks: 'The class is delighted. One of them is a newt, but a delighted newt.', coins: 15 },
   { name: 'Under a Spell', notice: 'The doctor says that I\u2019m not under any enchantment, and I\u2019m a little hurt. Everybody else in the family has one. Four enchantments, please, and I\u2019ll pick.',
-    wants: { type: 'Enchantment', count: 4 }, thanks: 'Oh, I feel dreadful! It\u2019s wonderful!', coins: 75, card: 'uncommon' },
+    wants: { type: 'Enchantment', count: 4 }, thanks: 'Oh, I feel dreadful! It\u2019s wonderful!', coins: 15 },
   { name: 'Eight Pockets', notice: 'I\u2019ve had a coat made with eight pockets, and there\u2019s nothing in any of them. Eight commons, please, any at all. I only want something to pat as I walk.',
-    wants: { rarity: 'common', count: 8 }, thanks: 'Listen to that. Pat, pat. I sound like somebody with cards.', coins: 85 },
+    wants: { rarity: 'common', count: 8 }, thanks: 'Listen to that. Pat, pat. I sound like somebody with cards.', coins: 15 },
   { name: 'Something to Point At', notice: 'I give talks on {color} creatures, and so far I\u2019ve had to describe them. Three different ones, please. People keep asking what I mean by \u201csort of sideways.\u201d',
-    wants: { anyColor: true, type: 'Creature', count: 3, different: true }, thanks: 'Now they can see for themselves. It IS sort of sideways.', coins: 70 },
+    wants: { anyColor: true, type: 'Creature', count: 3, different: true }, thanks: 'Now they can see for themselves. It IS sort of sideways.', coins: 15 },
   { name: 'Just the One', notice: 'I\u2019ve never owned a rare card. I once stood near one. Just one, please, I don\u2019t mind which, and I\u2019ll tell everybody that I pulled it myself.',
-    wants: { rarity: 'rare', count: 1 }, thanks: 'I pulled it myself! ...You see? It works already.', coins: 120, card: 'uncommon' },
+    wants: { rarity: 'rare', count: 1 }, thanks: 'I pulled it myself! ...You see? It works already.', coins: 15 },
 ]

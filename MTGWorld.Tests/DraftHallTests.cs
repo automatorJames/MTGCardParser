@@ -159,9 +159,8 @@ public sealed class DraftHallTests : IDisposable
             Assert.Equal(before, _cards.Store.Copies(x).Count);
             view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
         }
-        var drafted = _cards.Store.Copies(x).Where(c => c.How == "drafted").ToList();
-        Assert.Equal(("building", 45, "Nether Wallop"), (view.Phase, drafted.Count, drafted[0].From));
-        Assert.Equal(view.Pool.Select(c => (c.Name, c.Set)).Order(), drafted.Select(c => (c.Name, c.Set)).Order());
+        // They are handed over once a match has been played.
+        Assert.Equal(("building", 45, before), (view.Phase, view.Pool.Count, _cards.Store.Copies(x).Count));
 
         Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39)])));
         Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39), new("Tarmogoyf", 1)])));
@@ -169,9 +168,22 @@ public sealed class DraftHallTests : IDisposable
         Refused(() => Hall.Play(x));
         view = Hall.Submit(x, Hall.Suggest(x));
         Assert.Equal(("playing", 4, true, null), (view.Phase, view.Rounds[0].Tables.Count, view.CanPlay, view.Match));
+        Hall.Play(x);
+        Hall.GetUp(x);
+        var drafted = _cards.Store.Copies(x).Where(c => c.How == "drafted").ToList();
+        Assert.Equal((45, "Nether Wallop"), (drafted.Count, drafted[0].From));
+        Assert.Equal(view.Pool.Select(c => (c.Name, c.Set)).Order(), drafted.Select(c => (c.Name, c.Set)).Order());
         Hall.Leave(x);
         Assert.Null(Hall.Current(x));
         Assert.Equal(45, _cards.Store.Copies(x).Count(c => c.How == "drafted"));
+
+        // Whoever goes home before the first match keeps what they took out of the first pack, and gets no prize.
+        var early = Begin();
+        view = Drafted(early);
+        Hall.Leave(early);
+        Assert.Null(Hall.Current(early));
+        Assert.Equal(view.Pool.Take(15).Select(c => c.Name).Order(), _cards.Store.Copies(early).Where(c => c.How == "drafted").Select(c => c.Name).Order());
+        Assert.Equal((view.Coins, 0), (_cards.Game.Open(early).Coins, _cards.Ledger.Count(early, "draft")));
     }
 
     [Fact]
@@ -271,7 +283,7 @@ public sealed class DraftHallTests : IDisposable
         Hall.Leave(x);
         var prize = Prize.For(4, Hall.Offers(x)[0].Fee);
         var packs = Hall.Packs(x);
-        Assert.Equal((1, "lea", view.Coins + prize.Coins), (Assert.Single(packs.Sealed).Count, packs.Sealed[0].Set, packs.Coins));
+        Assert.Equal((prize.Packs, "lea", view.Coins + prize.Coins), (Assert.Single(packs.Sealed).Count, packs.Sealed[0].Set, packs.Coins));
         Assert.Equal((4, 1), (_cards.Ledger.First(x, "draft").Get<int>("place"), _cards.Ledger.First(x, "draft").Get<int>("won")));
     }
 
@@ -287,7 +299,9 @@ public sealed class DraftHallTests : IDisposable
         Assert.DoesNotContain(_cards.Store.Copies(x), c => c.How == "drafted");
         Refused(() => Hall.Keep(x, new KeepBody([0])));
         Hall.Submit(x, Hall.Suggest(x));
-        // Whoever goes home early is last, and may still choose; nobody sits down to another draft before that.
+        // Whoever goes home after a match is last, and may still choose; nobody sits down to another draft before that.
+        Hall.Play(x);
+        Hall.GetUp(x);
         Hall.Leave(x);
         view = Hall.Current(x);
         Assert.Equal(("over", 8, 45, offer.Prizes[7].Free, true), (view.Phase, view.Place, view.Keep.Worth.Count, view.Keep.Free, ((DraftsPart)_module.View(x)).Choosing));
@@ -302,8 +316,11 @@ public sealed class DraftHallTests : IDisposable
         Refused(() => Hall.Keep(x, new KeepBody([5])));
         Hall.Leave(x);
         Assert.Null(Hall.Current(x));
-        // One that is left while the packs go round is lost, and nothing is chosen.
-        Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true));
+        // One that is left before a match has been played is lost, and nothing is chosen.
+        view = Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1, true));
+        while (view.Phase == "picking")
+            view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        Hall.Submit(x, Hall.Suggest(x));
         Hall.Leave(x);
         Assert.Null(Hall.Current(x));
     }

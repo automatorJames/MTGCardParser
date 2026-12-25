@@ -16,7 +16,7 @@ export const ALPHA: Rival[] = [
   { look: 'sengirVampire', name: 'Sengir Vampire', home: [2], strength: 3, pace: [0.96, 1.12], life: [20, 30], poise: 0.25, girth: [0.5, 0.45, 1.65] },
   { look: 'nightmare', name: 'Nightmare', home: [2], strength: 4, pace: [1.08, 1.2], life: [18, 30], poise: 0.3, jumps: true, girth: [0.42, 0.9, 1.9] },
   { look: 'hypnoticSpecter', name: 'Hypnotic Specter', home: [2], strength: 4, pace: [0.94, 1.1], life: [16, 26], poise: 0.1, jumps: true, girth: [0.45, 0.4, 2.2] },
-  { look: 'lordOfThePit', name: 'Lord of the Pit', home: [2], strength: 5, pace: [0.62, 0.79], life: [32, 40], poise: 0.6, jumps: true, girth: [0.75, 0.65, 2.1] },
+  { look: 'lordOfThePit', name: 'Lord of the Pit', home: [2], strength: 5, pace: [0.62, 0.79], life: [24, 30], poise: 0.6, jumps: true, girth: [0.75, 0.65, 2.1] },
   { look: 'goblinBalloonBrigade', name: 'Goblin Balloon Brigade', home: [3], strength: 2, pace: [0.66, 0.86], life: [10, 16], poise: 0, jumps: true, girth: [0.62, 0.62, 2.9] },
   { look: 'hurloonMinotaur', name: 'Hurloon Minotaur', home: [3], strength: 2, pace: [1.0, 1.14], life: [18, 28], poise: 0.45, girth: [0.46, 0.5, 1.8] },
   { look: 'goblinKing', name: 'Goblin King', home: [3], strength: 4, pace: [1.02, 1.16], life: [12, 20], poise: 0.1, jumps: true, girth: [0.45, 0.45, 1.8] },

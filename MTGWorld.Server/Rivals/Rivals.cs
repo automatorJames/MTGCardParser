@@ -8,6 +8,24 @@ public sealed class Rival(string name, string deckName, string cards)
     public string Name => name;
     public string DeckName => deckName;
     public IReadOnlyList<DeckEntry> Deck { get; } = [.. cards.Split("; ").Select(x => new DeckEntry(x[(x.IndexOf(' ') + 1)..], int.Parse(x[..x.IndexOf(' ')])))];
+
+    /// <summary>Another deck of theirs, as this one but for some cards that made room for others: "3 Mogg Fanatic for 3 Mons's Goblin Raiders; ...".</summary>
+    public Rival With(string called, string swaps)
+    {
+        var deck = Deck.ToDictionary(x => x.Name, x => x.Count);
+        foreach (var swap in swaps.Split("; "))
+        {
+            var (put, taken) = swap.Split(" for ") is [var a, var b] ? (Counted(a), Counted(b)) : throw new FormatException($"{name}: {swap}");
+            if (put.Count != taken.Count || deck.GetValueOrDefault(taken.Name) < taken.Count)
+                throw new FormatException($"{name} has no {swap}");
+            if ((deck[taken.Name] -= taken.Count) == 0)
+                deck.Remove(taken.Name);
+            deck[put.Name] = deck.GetValueOrDefault(put.Name) + put.Count;
+        }
+        return new(name, called, string.Join("; ", deck.Select(x => $"{x.Value} {x.Key}")));
+    }
+
+    static DeckEntry Counted(string x) => new(x[(x.IndexOf(' ') + 1)..], int.Parse(x[..x.IndexOf(' ')]));
 }
 
 /// <summary>
@@ -29,6 +47,9 @@ public static class Rivals
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);
     public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "") ?? Young.Of(name ?? "");
+
+    /// <summary>One of them as they are with so many sets out: one whose set is old has learned from later ones (<see cref="Learned"/>).</summary>
+    public static Rival At(string name, int released) => Learned.Has(name, released) ? Learned.All[name].Deck : Of(name);
 }
 
 public static class Ante

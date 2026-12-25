@@ -141,6 +141,15 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    public void Only_sleeves_that_are_sold_lie_by_the_till()
+    {
+        var sold = Stores.View(Begin(), 5, 0, Terms.White, 1).Sleeves;
+        Assert.Equal(Condition.Sleeves.Where(x => x.Price > 0 && x.From == Swag.Shop).Select(x => x.Name), sold.Select(x => x.Name));
+        Assert.All(sold, x => Assert.Equal(Condition.Sleeves[x.Kind].Name, x.Name));
+        Assert.True(sold.Count < Condition.Sleeves.Length - 1);
+    }
+
+    [Fact]
     public void A_store_stays_as_it_is_for_a_day_and_deals_at_its_own_prices()
     {
         var id = Begin();

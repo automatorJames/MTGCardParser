@@ -278,7 +278,7 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
     /// <summary>What a beaten creature puts up for another go: the dearest of three cards drawn from its deck, or if they are all worth less, nothing.</summary>
     void Offer(Work w, int player, Deed deed, string card, int round, Random chance)
     {
-        if (Rivals.Of(deed.Subject) is not { } rival || Won(w, player, card) is not { } copy)
+        if (Rivals.At(deed.Subject, w.Released(player)) is not { } rival || Won(w, player, card) is not { } copy)
             return;
         int Price(string name) => market.Of(name)?.Price ?? 0;
         var theirs = Enumerable.Range(0, 3).Select(_ => Ante.Draw(chance, rival.Deck)).Where(x => !Starters.IsFree(x)).MaxBy(Price);

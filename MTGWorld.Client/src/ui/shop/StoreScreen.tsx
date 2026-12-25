@@ -9,6 +9,7 @@ import type { When } from '../../world/shops/uses.ts'
 import { PATTER, wordOn } from '../../world/shops/words.ts'
 import { missingWords, news, type Sign, signTitle, signWords, thanksWords } from '../../world/trade/words.ts'
 import { Keeper } from './Keeper.tsx'
+import { Sleeves } from './Sleeves.tsx'
 import { act, type Deed, enter, slips, type Store } from './stores.ts'
 import './shop.css'
 
@@ -151,10 +152,7 @@ export function StoreScreen({ with: at, onClose }: { with: AtStore; onClose: () 
             ) : (
               <>
                 <p className="quiet">{swaps ? 'Pick what you want from the branch.' : 'Pick a card on either side to talk about it.'}</p>
-                <div className="sleeves">
-                  <h4>Sleeves for the deck you carry</h4>
-                  {store.sleeves.map(s => <button key={s.kind} disabled={busy || s.price > coins} onClick={() => void deal('sleeves', { kind: s.kind }, patter.sleeves)}>{s.name.replace(' sleeves', '')}<small>last {s.duels} duels</small><Coins n={s.price} /></button>)}
-                </div>
+                <Sleeves of={store.sleeves} coins={coins} busy={busy} onBuy={kind => void deal('sleeves', { kind }, patter.sleeves)} />
               </>
             )}
           </section>
