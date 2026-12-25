@@ -253,6 +253,7 @@ Model training is on hold (the user's wish). In its place Opus agents play to wi
 3. **The user's report on Vengeful Possession** (`20261225-202501-31d171021d-g1-t17`, open) has two halves. The better of two targets that score level: finished on the local branch `h2-targets` (d024e7158, switch `better`), not merged; it takes the right creature in 12 of 12 replays of the report and changed nothing in 18 fresh games, so nothing is known of its worth (`bash C:/tmp/ag/h2/cmpt.sh 160 5250000` goes on counting). And the borrowed creature stayed at home, where attacking with it as well is worth 17 points (±9) in strong play, 64 deals, while the rollouts call it 11 points worse (126 against 172 wins of 400), for a reason not found yet. One fault seen on the way: `CombatPlans.SwingBack` counts a borrowed creature among the player's blockers, though it will be the opponent's by then.
 4. **The match of `kills` and `ambush`** (seed 1160000000, 1,000 pairs, `C:/tmp/ag/h2/match-g`): read once with `python C:/tmp/ag/m1/pairs.py 1000 1160000000` when all 2,000 games are in; the rule is in `BOT-MODEL.md`.
 5. **A third round of agents** (20 games) with all of that in.
+6. **Checks broken off:** `blocked` over 64 deals, 4 of 5 games in and no harm seen (`bash /c/tmp/ag/h1/queue5.sh "B/G Delirium"` plays the last); how often `lurks`, which is live, and `ambush` act in fresh games, not begun (`bash /c/tmp/ag/h1/lurks.sh`, after merging master into `h1-removal`). The report 154433 needs `lends` and `kills` both.
 
 ## Decisions
 
