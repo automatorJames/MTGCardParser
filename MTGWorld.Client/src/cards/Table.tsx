@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DuelView, hubConnection, pictures, SignalRTransport } from '@duel/duel'
+import { Across } from '../foe/Across.tsx'
 import { pixels } from './PixelCard.tsx'
 import type { Duel } from './world.ts'
 
@@ -17,7 +18,7 @@ export default function Table({ duel, onOver }: { duel: Duel; onOver: () => void
   }, [duel.match])
   return (
     <div className="duel-ui at-table">
-      {transport ? <DuelView transport={transport} seat={0} staked onExit={onOver} exitLabel="Back to the road" />
+      {transport ? <DuelView transport={transport} seat={0} staked onExit={onOver} exitLabel="Back to the road" beside={<Across name={duel.foe} life={duel.them?.life} yours={duel.you?.life} />} />
         : <div className="duel loading">{error ? <div className="modal"><div className="modal-title">{error}</div><p>The duel is kept. Go on with this game from the menu to take it up again.</p></div> : 'Shuffling\u2026'}</div>}
     </div>
   )
