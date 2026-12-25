@@ -1,6 +1,7 @@
 import { type Area, Barrier, Black, Blue, Colorless, Flats, Green, Ground, Heath, Hurdle, isNeutral, LANDS, type Pass, type Prop, type PropType, Red, type Site, White, Works, SOLID, WATER, GROWTH } from './area.ts'
 import { castleName, dungeonName, KEEPS, PASSES, shrineName, townName } from './names.ts'
 import { divide } from './map/cells.ts'
+import { raiseHive } from './map/hive.ts'
 import { painted, repaint } from './map/paint.ts'
 import { signs } from './map/signs.ts'
 import { patches, territories } from './map/territory.ts'
@@ -451,6 +452,7 @@ function shape(seed: number): Area {
   const seats = new Map<number, number>()
   for (const s of sites) if (s.kind === 'keep' || s.kind === 'castle') seats.set(s.kind === 'keep' ? LANDS.indexOf(s.region as (typeof LANDS)[number]) + 1 : territory[tile(s.x, s.y)], s.id)
   area.territories = territories(N, territory, level, found, seats)
+  raiseHive(area)
   return area
 
   /** Puts a place's walls in the way. */

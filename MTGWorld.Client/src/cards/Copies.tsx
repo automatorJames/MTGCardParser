@@ -29,11 +29,14 @@ function came({ how, from }: Copy): string {
   if (how === 'won') return `Won${from ? ` from ${from}` : ' in a duel'}`
   if (how === 'bought') return `Bought${from ? ` at ${from}` : ' in a shop'}`
   if (how === 'prize') return `A prize from ${from}`
+  if (how === 'swapped') return `Got in a swap${from ? ` with ${from}` : ''}`
+  if (how === 'gift') return `A present${from ? ` from ${from}` : ''}`
   if (how === 'forged') return 'Made by you, by candlelight,'
   if (how === 'pack') return `Out of a pack${from ? ` of ${from}` : ''}`
   if (how === 'loose') return `One of three loose cards${from ? ` of ${from}` : ''}, bought`
   if (how === 'kept') return `Kept from a draft${from ? ` at ${from}` : ''}`
   if (how === 'drafted') return `Drafted${from ? ` at ${from}` : ''}`
+  if (how === 'counter') return 'Bought across your own counter'
   if (how === 'bounty') return `For a bounty${from ? ` of ${from.split(',')[0]}\u2019s` : ''}`
   return `${how[0].toUpperCase()}${how.slice(1)}${from ? `, ${from}` : ''}`
 }
@@ -51,7 +54,7 @@ export function Story({ of, pool }: { of: Copy; pool: Pool | null }) {
       <p>{came(of)} on {new Date(of.got).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. {of.played ? `Played in ${duels(of.played)}, ${of.won || 'none'} won.` : 'Never played.'}</p>
       {of.sleeve ? <p>In a {sleeveName(of.sleeve)}, good for {duels(of.sleeveLeft)} more.</p> : of.wear >= 50 ? <p className="ragged">Too worn to play without a sleeve.</p> : null}
       {scarsOf(of.id).map((s, i) => <p key={i} className="ragged">{DONE[s.kind] ?? 'Hurt'}{s.by ? ` by ${s.by[0].toLowerCase()}${s.by.slice(1)}` : ''}.</p>)}
-      {of.stored ? <p>Left at an inn.</p> : null}
+      {of.stored ? <p>For sale, on a shelf in your shop.</p> : null}
     </div>
   )
 }

@@ -84,7 +84,7 @@ public sealed class DungeonTests : IDisposable
                         .Concat(cards.Where(c => c.Count > 4 && !Starters.IsFree(c.Name)).Select(c => $"{deck.DeckName}: {c.Count} {c.Name}"))
                     select bad;
         Assert.Empty(wrong);
-        Assert.All(Bosses.All, x => Assert.Equal(0, x.Decks[0].From));
+        Assert.All(Bosses.All, x => Assert.Equal(x.Kind == "hive" ? Bosses.Stronghold : 0, x.Decks[0].From));
         Assert.All(Dungeons.Kinds, x => Assert.NotNull(Bosses.Of(x, false, 0)));
         Assert.All(Enumerable.Range(0, 5), x => Assert.NotNull(Bosses.Of("crypt", true, x)));
         Assert.All(Bosses.All, x => Assert.Null(Rivals.Of(x.Name)));
@@ -109,6 +109,21 @@ public sealed class DungeonTests : IDisposable
         Assert.Equal(seen.Prize, _dungeons.Look(x, Crypt).Prize);
         Assert.Equal("Captain Kaboom\u2019s Nephew", _dungeons.Look(x, Fort).Boss);
         Assert.Throws<RefusedException>(() => _dungeons.Look(x, Crypt with { Kind = "ballroom" }));
+    }
+
+    [Fact]
+    public void The_hive_has_a_lid_on_until_its_queen_is_out_and_she_is_the_prize()
+    {
+        var x = Begin();
+        var hive = new DungeonDoor(Dungeons.Hive, "hive", 4, 8);
+        Assert.Throws<RefusedException>(() => _dungeons.Look(x, hive));
+        Assert.Throws<RefusedException>(() => _dungeons.Enter(x, hive));
+        // Nor is any other place the hive, or the hive any other.
+        Assert.Throws<RefusedException>(() => Dungeons.Checked(hive with { Key = "dungeon/3" }));
+        Assert.Throws<RefusedException>(() => Dungeons.Checked(hive with { Kind = "crypt" }));
+        Assert.Equal("The Royal We", Dungeons.Boss(hive, Bosses.Stronghold).Own.DeckName);
+        Assert.Equal("Our Whole Family", Dungeons.Boss(hive, 29).Own.DeckName);
+        Assert.Equal(new DungeonPrize(Card: "Sliver Queen"), Dungeons.Prize(new Random(1), hive, Bosses.Stronghold, _cards.Market, _cards.Services.GetRequiredService<Calendar>()));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ import { bounties } from './bounties.ts'
 import { cats } from './cats.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
+import { collectors } from './collectors.ts'
 import { company } from './company.ts'
 import { deep } from './deep.ts'
 import { den } from './den.ts'
@@ -22,10 +23,14 @@ import { territories } from './territories.ts'
 import { tidings } from './tidings.ts'
 import { fishing } from './fishing.ts'
 import { hats } from './hats.ts'
+import { hill } from './hive.ts'
+import { ownshop } from './ownshop.ts'
 import { paintings } from './paintings.ts'
 import { paper } from './paper.ts'
 import { sights } from './sights.ts'
+import { talents } from './talents.ts'
 import { toys } from './toys.ts'
+import { market } from './market.ts'
 
 // Everything that goes on in the world, one to a line: a new one is a file beside this one that makes it, and its line here.
 
@@ -54,8 +59,13 @@ export const makeSystems = (): System[] => [
   toys(),
   hats(),
   company(),
+  collectors(),
+  talents(),
+  hill(),
   paper(),
   deep(),
+  ownshop(),
+  market(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]

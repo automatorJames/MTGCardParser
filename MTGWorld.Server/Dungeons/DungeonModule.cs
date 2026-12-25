@@ -56,6 +56,7 @@ public sealed class DungeonModule : IWorldModule
     /// <summary>What is there, which is settled the first time anyone looks.</summary>
     Row Settled(Work w, int player, DungeonDoor at)
     {
+        Dungeons.Open(at, w.Released(player));
         if (Known(w, player, at.Key) is { } known)
             return known;
         var prize = JsonSerializer.Serialize(Dungeons.Prize(Random.Shared, at, w.Released(player), _market, _calendar), WorldStore.Json);

@@ -87,6 +87,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
 
   // The world waits while one looks at the settings, and shows each change as it is made.
   useEffect(() => { game.current?.hold(tuning || !!panel || !!dueling) }, [tuning, panel, dueling])
+  const shaded = !!panel || !!dueling
+  useEffect(() => { game.current?.shade(shaded) }, [shaded])
   const playing = !!dueling && !dueling.foe
   useEffect(() => { game.current?.table(playing) }, [playing])
   const over = async () => {
@@ -106,29 +108,36 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
       <div ref={host} className="host" />
-      {hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}
-      <nav className="bar">
-        <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
-        <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
-        {buttons.filter(s => (s.show ? s.show(player) : player)).map(s => <button key={s.name} onClick={() => setPanel({ screen: s })}>{s.button!.label}</button>)}
-        {player && <Coins n={player.coins} />}
-        <span className="fps">{hud?.fps ?? 0} fps</span>
-      </nav>
-      {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
-      <canvas ref={map} hidden={hud?.indoors} className={`map${teleport ? ' there' : ''}`} width={200} height={200} />
-      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
-      {help && (
-        <div className="help">
-          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+      {/* What stands at the edge: the widgets put theirs into these too (Edge.tsx). */}
+      <div className="edge">
+        <nav className="bar">
+          <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
+          <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
+          {buttons.filter(s => (s.show ? s.show(player) : player)).map(s => <button key={s.name} onClick={() => setPanel({ screen: s })}>{s.button!.label}</button>)}
+          {player && <Coins n={player.coins} />}
+          <span className="fps">{hud?.fps ?? 0} fps</span>
+        </nav>
+        <div className="left">
+          {help && (
+            <div className="help">
+              <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+            </div>
+          )}
         </div>
-      )}
-      {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
-      {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
+        <div className="top">{hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}</div>
+        <div className="right"><canvas ref={map} hidden={hud?.indoors} className={`map${teleport ? ' there' : ''}`} width={200} height={200} /></div>
+        <div className="foot">
+          {said && <div className="said" key={said.n}>{said.text}</div>}
+          {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
+        </div>
+        {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>{hud.town}</button>}
+      </div>
+      {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
+      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
       {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={() => void over()} /></Suspense>}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
-      {said && <div className="said" key={said.n}>{said.text}</div>}
       {foe?.traits && !dueling && (
         <div className="meet" role="status">
           <h2>{foe.name}</h2>
@@ -141,18 +150,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   )
 }
 
-/** Tells the world, once the screen that is opened is there, whether it can be seen through it. */
-function Veil({ game }: { game: Game }) {
-  useEffect(() => {
-    const thick = (e: HTMLElement) => { const [, , , a = '1'] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g) ?? []; return +a > 0.9 && e.offsetWidth >= innerWidth && e.offsetHeight >= innerHeight }
-    game.veil([...document.querySelectorAll<HTMLElement>('.sheet')].some(thick))
-    return () => game.veil(false)
-  }, [game])
-  return null
-}
-
 function Opened({ screen, ...props }: { screen: Screen } & ScreenProps) {
   const { onClose } = props, C = screen.component
   useEscape(screen.ownEscape ? () => {} : onClose)
-  return <Suspense fallback={<div className="sheet"><p className="trouble">{screen.waiting ?? 'One moment\u2026'}</p></div>}><C {...props} /><Veil game={props.game} /></Suspense>
+  return <Suspense fallback={<div className="sheet"><p className="trouble">{screen.waiting ?? 'One moment\u2026'}</p></div>}><C {...props} /></Suspense>
 }

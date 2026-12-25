@@ -3,7 +3,7 @@ import { useCards } from '../../cards/hooks.ts'
 import { Mark } from '../../cards/Copies.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import type { ScreenProps } from '../screens/screen.ts'
-import { choose, type Pick, usePay } from './api.ts'
+import { choose, type Pick, putOff, usePay } from './api.ts'
 import './bounties.css'
 
 /** Three cards of the deck of someone beaten for the first time, face up, and one of them is the player's. */
@@ -11,7 +11,7 @@ export function PickOne({ onClose, say }: ScreenProps) {
   const pay = usePay(), { pool } = useCards(), [chosen, setChosen] = useState<string | null>(null), [trouble, setTrouble] = useState<string | null>(null)
   // The one that was there as it was opened, which is gone from the player's part as soon as it is made.
   const [pick] = useState<Pick | undefined>(() => pay?.picks.at(-1)), last = pay?.last?.first && pay.last.creature === pick?.creature ? pay.last : null
-  useEffect(() => { if (!pick) onClose() }, [pick, onClose])
+  useEffect(() => { if (!pick) onClose(); else return () => { putOff.add(pick.id) } }, [pick, onClose])
   if (!pick) return null
   const take = async (name: string) => {
     if (chosen) return

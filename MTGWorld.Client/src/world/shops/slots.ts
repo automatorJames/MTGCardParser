@@ -1,13 +1,13 @@
 import type { Site } from '../area.ts'
 import type { Furniture } from '../rooms/plan.ts'
 import { lookAt } from '../sim/places.ts'
-import { about } from './uses.ts'
+import { about, openStall } from './uses.ts'
 
-// Four things stand in every store, for the parts of the game that see to them: the album on its stand, packs, the draft's
-// poster and the swag. Whoever makes one of them work gives it an act here (and a prompt, if "Look at" won't do), and
+// Five things stand in every store, for the parts of the game that see to them: the album on its stand, packs, the draft's
+// poster, the swag, and the glass cabinet. Whoever makes one of them work gives it an act here (and a prompt, if "Look at" won't do), and
 // that is all: the rooms have the places. The town is sim.town, and where one is sim.where.
 
-export type SlotName = 'album' | 'packs' | 'draft' | 'swag'
+export type SlotName = 'album' | 'packs' | 'draft' | 'swag' | 'cabinet'
 export interface Slot { name: string; verb?: string; lines: string[]; act?: Site['act']; prompt?: Site['prompt'] }
 
 export const SLOTS: Record<SlotName, Slot> = {
@@ -15,6 +15,7 @@ export const SLOTS: Record<SlotName, Slot> = {
   packs: { name: 'Booster Packs', verb: 'Look through', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'packrack', with: { shop: about(sim).name } }) } },
   draft: { name: 'Draft Poster', verb: 'Read', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'draft', with: { town: sim.town!.name, id: sim.town!.id, day: sim.day } }) } },
   swag: { name: 'Swag Rack', verb: 'Browse', lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'rack', with: about(sim) }) } },
+  cabinet: { name: 'Glass Cabinet', verb: 'Look into', lines: [], act: sim => openStall(sim, 'cabinet') },
 }
 
 /** One of them in a room: where it stands, on which tile, and from where one looks at it. */

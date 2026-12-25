@@ -8,6 +8,7 @@ import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
 import { Sound } from './sound/sound.ts'
+import { leaving } from './world/leaving.ts'
 import { gloom, HELD } from './world/day.ts'
 import { promptOf } from './world/places/index.ts'
 import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Snapshot, type Steer, type Want } from './world/sim.ts'
@@ -16,15 +17,13 @@ export interface Hud {
   place: string
   region: number
   prompt: string | null
-  /** The town, house or dungeon the player is in, if they are in one, as one would say where they are leaving. */
+  /** What the button says that leaves the town, house, dungeon or painting the player is in, if they are in one. */
   town: string | null
   indoors: boolean
   encounter: Encounter | null
   fps: number
 }
 
-/** After "Exit": the Inn, the Chapel, but No Questions, which is a name. */
-const theName = (name: string, room: boolean) => (!room || /^The |(House|Hall|Smithy|Chapel|Cottage|Shop)$/.test(name) ? `the ${name.replace(/^The /, '')}` : name)
 
 /** One walk through the world: the loop that joins the simulation, the picture and the player's hands. */
 export class Game {
@@ -65,7 +64,9 @@ export class Game {
   private since = performance.now()
   private fps = 0
   private covered = false
-  private veiled = false
+  /** Whether a screen lies over the world, and whether what is seen of the world under it is out of date. */
+  private shaded = false
+  private stale = true
 
   /** from is a game to go on with, and released how many sets are out (Sim.released). */
   constructor(host: HTMLElement, color: number, seed: number, how: { from?: Snapshot; released?: number } = {}) {
@@ -139,13 +140,16 @@ export class Game {
     if (on) this.sim.stop()
   }
 
-  /** A screen lies over the world through which hardly anything is seen of it. As it is held besides, a few pictures a second will do, and the screen has the rest of the time. */
-  veil(on: boolean) { this.veiled = on }
-
   /** The player sits down to a duel, over which nothing is seen of the world, so nothing of it is drawn; or gets up from it. */
   table(on: boolean) {
     this.covered = on
     this.sound.table(on)
+  }
+
+  /** A screen is opened over the world, or shut. What shows of the world beneath it is a still picture: drawing it on and on would leave a slow machine no time for the screen itself. */
+  shade(on: boolean) {
+    this.shaded = on
+    this.stale = true
   }
 
   /** Makes a noise of the page's own, by its name in sound/noises. force says how much of it, however that one takes it. */
@@ -264,12 +268,12 @@ export class Game {
     const w = Math.max(1, this.stage.clientWidth), h = Math.max(1, this.stage.clientHeight)
     this.view.resize(w, h)
     this.overlay.resize(w, h)
+    this.stale = true
   }
 
   private readonly loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop)
     if (this.covered) { this.last = now; return }
-    if (this.veiled && this.held && now - this.last < 60) return
     if (!this.pacer.ready(now)) return
     // A frame's time can lie a moment before the one the game began at, and nothing here is ready for a clock below nought.
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000))
@@ -284,6 +288,7 @@ export class Game {
     if (this.sim.version === this.version) return
     this.view.load(this.sim.area)
     this.version = this.sim.version
+    this.stale = true
   }
 
   private advance(dt: number) {
@@ -308,27 +313,32 @@ export class Game {
       for (const s of view.shows) if (s.happened) for (const h of sim.happenings) s.happened(h, this.overlay, sim)
       sim.happenings = []
     }
-    const hover = this.hovered()
-    view.mark(hover)
-    this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     const p = sim.player, { hour } = this
     this.feet.step(dt, sim.encounter || this.held || sim.oof !== null ? 0 : Math.hypot(p.vx, p.vy), sim.grounded(p), sim.wading, sim.area.kind === 'dungeon' && pulse ? { ...pulse, walk: null } : pulse)
+    if (!this.shaded || this.stale) this.draw(dt, hour)
+    this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
+    // A meeting is brief, so its coming and going is shown at once.
+    const news = this.met !== sim.encounter
+    this.met = sim.encounter
+    if (this.tick++ % (this.shaded ? 20 : 6) === 0 || news) {
+      if (this.map && !this.shaded && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.span)
+      this.onHud({
+        place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
+        prompt: this.prompt(), town: leaving(sim), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
+      })
+    }
+  }
+
+  private draw(dt: number, hour: number) {
+    const { sim, view } = this, hover = this.hovered()
+    this.stale = false
+    view.mark(hover)
+    this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
     view.frame(sim, dt, this.feet.pose, hour)
     this.overlay.frame(sim, view, dt, hover, this.foe(), this.feet)
     for (const s of view.shows) s.overlay?.(sim, this.overlay, view, dt)
     if (this.heading && !sim.encounter && !this.held) this.overlay.arrow(sim.player, this.heading.way, this.heading.hard, view)
-    this.sound.frame(sim, this.feet, gloom(hour) > 0.5)
-    // A meeting is brief, so its coming and going is shown at once.
-    const news = this.met !== sim.encounter
-    this.met = sim.encounter
-    if (this.tick++ % 6 === 0 || news) {
-      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.span)
-      this.onHud({
-        place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name, sim.area.kind === 'room'), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
-      })
-    }
   }
 
   dispose() {

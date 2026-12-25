@@ -88,15 +88,25 @@ public sealed class MatchStore(string folder)
     /// <summary>The matches their players saved for later, the last saved first.</summary>
     public IReadOnlyList<MatchRecord> Kept() => All().Where(x => x.Kept).OrderByDescending(x => x.UpdatedUtc).ToList();
 
+    /// <summary>
+    /// Forgets a saved match. Tried again while something briefly holds the file, as in <see cref="Save"/>; a file that can't be deleted then is
+    /// left, since this is called from the match's own thread, where throwing would end the server.
+    /// </summary>
     public void Delete(string id)
     {
-        try
-        {
-            File.Delete(PathOf(id));
-        }
-        catch (IOException)
-        {
-        }
+        lock (_saving.GetOrAdd(id, _ => new object()))
+            for (var attempt = 1; attempt <= 5; attempt++)
+            {
+                try
+                {
+                    File.Delete(PathOf(id));
+                    return;
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                {
+                    Thread.Sleep(50 * attempt);
+                }
+            }
     }
 
     /// <summary>The records saved, each with its file's path; one that can't be read is skipped (and left for a look).</summary>

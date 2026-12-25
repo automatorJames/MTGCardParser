@@ -6,6 +6,7 @@ import { timekeeper } from '../menu/Timekeeper.tsx'
 import { grudge, swagWon } from './things.tsx'
 import { wild } from './wild.tsx'
 import { Tracker } from '../bounties/Tracker.tsx'
+import { ownShopKeeper } from './ownshop.tsx'
 import { tidings } from './tidings.tsx'
 import { herald } from '../guardian/Herald.tsx'
 import { evening, hearts } from './night.tsx'
@@ -14,8 +15,8 @@ import { newHat } from './newhat.tsx'
 import { Life } from '../deep/Life.tsx'
 
 // Whatever stands at the edge of the screen while the player walks, past the bar, the map and the prompt: one to a line. A
-// new one is a file beside this one, and its line here. They are drawn anew some ten times a second, with the hud; where
-// they stand is for their own style (position: absolute).
+// new one is a file beside this one, and its line here. They are drawn anew some ten times a second, with the hud. Where
+// they stand is said with an Edge (ui/Edge.tsx): in a row with the others, never at a place of their own.
 
 export interface WidgetProps { game: Game; hud: Hud; player: Player | null }
 export interface Widget { name: string; component: ComponentType<WidgetProps> }
@@ -34,4 +35,5 @@ export const WIDGETS: Widget[] = [
   newHat,
   catchWidget,
   { name: 'deep-life', component: Life },
+  ownShopKeeper,
 ]

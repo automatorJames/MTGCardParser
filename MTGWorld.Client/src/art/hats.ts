@@ -67,6 +67,8 @@ export interface HatArt {
   every?: number
   /** How much it shines in the dark, from 0 to 1. */
   glow?: number
+  /** One that doesn't leave the head whatever the wearer does. */
+  grown?: boolean
 }
 
 const WHITE = hex('#fbf8ee'), INK = hex('#231c2c'), GOLD = hex('#edb93a'), RED = hex('#d13c37'), STRAW = hex('#e8c565')
@@ -237,6 +239,15 @@ const wig: Paint = (p, _, f) => {
   if (f.back || f.side) { const x = f.side ? M - 7 : M - 2 + f.rear / 2; p.rect(x, Y + 9, 2, 2, INK); if (!f.side) { p.rect(x + 3, Y + 9, 2, 2, INK); p.rect(x + 2, Y + 9, 1, 1, RED) } }
 }
 
+/** Not a hat, but it is worn on the head. From behind one sees only that there is a good deal of it. */
+const beard: Paint = (p, b, f) => {
+  const hair = (i: number) => lit(WHITE, i % 3 === 2 ? 0.84 : 1)
+  if (f.back) { stack(b, Y + 7, [12, 14, 14, 12], hair); return }
+  const dx = f.front * 0.6, wide = f.side ? 5 : 8
+  // The mustache, the beard down to the belt, and a mouth, which has nothing to say to it.
+  stack(p, Y + 6, [wide, wide + 1, wide + 1, wide, wide, wide - 1, wide - 2, wide - 3, 1], hair, dx)
+  dots(p, lit(WHITE, 0.6), [M + dx - 1, Y + 7], [M + dx, Y + 7], [M + dx - 2, Y + 10], [M + dx + 1, Y + 12])
+}
 const crown: Paint = (p, _, f) => {
   const blue = hex('#59cbe8'), drop = (x: number) => (x > M ? 1 : 0)
   // It was made for a larger skull, and has slipped to one side.
@@ -452,6 +463,7 @@ export const HATS = {
   acorn: { paint: acorn, frames: 4, every: 0.5 },
   bowl: { paint: bowl, frames: 6, every: 0.35 },
   cat: { paint: cat, frames: 4, every: 0.8 },
+  beard: { paint: beard, grown: true },
 } satisfies Record<string, HatArt>
 
 export type HatKey = keyof typeof HATS
@@ -489,7 +501,7 @@ export function wear(frame: Pixels, hat: HatKey, view: View, step: number, far =
   const out = new Pixels(WORN_W, WORN_H), at = headAt(view, step)
   for (let y = 0; y < frame.h; y++) out.data.set(frame.data.subarray(y * frame.w * 4, (y + 1) * frame.w * 4), ((y + HAT_ABOVE) * WORN_W + HAT_SIDE) * 4)
   const made = layers(hat, at.view, at.turned !== far, tick).map(l => leant(at.turned ? l.mirror() : l, at.lean))
-  const dx = HAT_SIDE + at.x + 4 - M, dy = HAT_ABOVE + at.y - at.lift - Y
+  const dx = HAT_SIDE + at.x + 4 - M, dy = HAT_ABOVE + at.y - ((HATS[hat] as HatArt).grown ? 0 : at.lift) - Y
   const each = (l: Pixels, f: (x: number, y: number, c: RGB) => void) => {
     for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) if (l.solid(x, y)) { const k = (y * l.w + x) * 4; f(x, y, [l.data[k], l.data[k + 1], l.data[k + 2]]) }
   }

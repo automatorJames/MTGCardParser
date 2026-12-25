@@ -1,3 +1,5 @@
+using MTGDuel.Server.Cards;
+
 namespace MTGWorld.Server;
 
 /// <summary>What a card is worth in the game (tools/world/card_values.py). Rarity: 0 common, 1 uncommon, 2 rare, 3 mythic.</summary>
@@ -16,7 +18,7 @@ public sealed record Ware(string Name, int Count, string Set, bool Foil = false,
 public sealed record ShopGrade(string Name, int[] Shelves, int Dearest, int Picks, int Worth);
 
 /// <summary>What shops lay out and what they pay. Chance comes from the caller, so that it can be settled in a test.</summary>
-public sealed class Market
+public sealed partial class Market
 {
     /// <summary>Minutes until a shop has new cards: two of the game's days.</summary>
     public const int RestockMinutes = 20;
@@ -41,12 +43,15 @@ public sealed class Market
 
     readonly Lazy<Dictionary<string, CardValue>> _values;
     readonly ICalendar _calendar;
+    readonly Func<string, PoolCard> _card;
     /// <summary>By which set is the latest out: the cards there are then, by rarity.</summary>
     readonly System.Collections.Concurrent.ConcurrentDictionary<int, CardValue[][]> _out = [];
 
     /// <param name="values">Every card the game can play that has a price, read when first asked for. Jokes, which no tournament allows, are known but never turn up by chance.</param>
-    public Market(Func<IEnumerable<CardValue>> values, ICalendar calendar)
+    /// <param name="card">What a card is, by its name: a town goes by that in what it pays (<see cref="Here(Place, Copy)"/>). Without it all towns pay the same.</param>
+    public Market(Func<IEnumerable<CardValue>> values, ICalendar calendar, Func<string, PoolCard> card = null)
     {
+        _card = card ?? (_ => null);
         _values = new(() => values().ToDictionary(x => x.Name));
         _calendar = calendar;
     }

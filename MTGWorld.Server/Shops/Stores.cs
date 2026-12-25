@@ -5,7 +5,7 @@ namespace MTGWorld.Server;
 
 /// <summary>What the client has of a store. Gives is what is given for each copy the player has at hand, by its id, and Fours what for each of four alike; at the treehouses Gives is what it counts for in a swap.</summary>
 public sealed record StoreView(int Id, int Grade, int Land, string Kind, int Percent, string Taste, IReadOnlyList<ShopCard> Cards, IReadOnlyDictionary<int, int> Gives, IReadOnlyDictionary<int, int> Fours, int MinutesLeft, int? Needs,
-    IReadOnlyList<SleeveView> Sleeves, IReadOnlyList<LotView> Lots, IReadOnlyList<DoubtView> Tray, DiceView Dice, int Slip, int Mystery);
+    IReadOnlyList<SleeveView> Sleeves, IReadOnlyList<LotView> Lots, IReadOnlyList<DoubtView> Tray, DiceView Dice, int Slip, int Mystery, SignsView Signs, MissingView Missing, GlassView Glass, TalkView Talk);
 /// <summary>A lot as the player may see it. Next is the least they may bid.</summary>
 public sealed record LotView(string Name, string Set, bool Foil, int Worth, int Bid, int Next, int? Leader, bool? Won);
 public sealed record DoubtView(int Id, string Name, string Set, int Price);
@@ -27,7 +27,7 @@ public sealed record StallDeal(int? Id, string Where);
 /// The game stores of the five colors and of the land without one. What is on the shelves is kept as any shop's is
 /// (WorldShop, WorldShelf); a store keeps its stalls beside that until it is stocked anew, which is every day of the game.
 /// </summary>
-public sealed class Stores(WorldStore store, WorldGame game, Market market, CardPool pool, Calendar calendar)
+public sealed partial class Stores(WorldStore store, WorldGame game, Market market, CardPool pool, Calendar calendar)
 {
     public const string Tables = """
         if object_id('WorldTownStore') is null create table WorldTownStore (
@@ -43,36 +43,51 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
     public const int Slip = 5;
 
     /// <summary>What a store keeps past its shelves. Stocked is when its shelves were filled, as these go when those do.</summary>
-    sealed record Kept(long Stocked, IReadOnlyList<Lot> Lots, IReadOnlyList<Doubt> Tray, Throw Throw);
-    sealed record Open(WorldPlayer Player, int Shop, int Grade, Terms Terms, int Released, IReadOnlyList<Shelved> Shelf, DateTime Stocked, Kept Kept);
+    /// <remarks>
+    /// The rest outlasts that: the day it was by the client's clock when the player was last in, the towns nearby, what is in the cabinet, in which
+    /// spell the keeper was last brought what they were missing (<see cref="Market.Spell"/>), and how often that has been.
+    /// </remarks>
+    sealed record Kept(long Stocked, IReadOnlyList<Lot> Lots, IReadOnlyList<Doubt> Tray, Throw Throw, int Day = 0, IReadOnlyList<int> Near = null, Glass Glass = null, int Given = -1, int Favors = 0);
+    sealed record Open(WorldPlayer Player, int Shop, int Grade, Terms Terms, Place Place, IReadOnlyList<Shelved> Shelf, DateTime Stocked, Kept Kept)
+    {
+        public int Released => Place.Released;
+    }
 
     readonly Random _chance = Random.Shared;
 
-    /// <summary>The store as it is now, stocked if it is a new day.</summary>
-    Open Enter(int id, int shop, int? grade = null, int? land = null)
+    /// <summary>The store as it is now, stocked if it is a new day. The plain card shops of the other lands are known here too, but only for their cabinets.</summary>
+    /// <param name="day">Which of the game's days it is, which the client knows; prices go by it until the player comes in again.</param>
+    /// <param name="near">The towns nearby that have a store, by their numbers.</param>
+    Open Enter(int id, int shop, int? grade = null, int? land = null, int? day = null, IReadOnlyList<int> near = null)
     {
         var player = store.Player(id) ?? throw new RefusedException("There is no such game.");
-        var known = store.Together(w => w.Single<int?>("select convert(int, Land) from WorldTownStore where PlayerId = @id and ShopId = @shop", new { id, shop }));
-        var where = known ?? land ?? -1;
-        if (!Terms.Lands.Contains(where))
+        var known = store.Together(w => w.Query<(int Land, string Json)>("select convert(int, Land), Json from WorldTownStore where PlayerId = @id and ShopId = @shop", new { id, shop })) is [var row] ? row : (Land: land ?? -1, Json: null);
+        var where = known.Land;
+        if (where is < 0 or > 8)
             throw new RefusedException("There is no store like that here.");
+        var last = known.Json is null ? null : JsonSerializer.Deserialize<Kept>(known.Json, WorldStore.Json);
+        var now = Math.Max(day ?? 0, last?.Day ?? 0);
+        near = near is { Count: > 0 } ? [.. near.Where(t => t != shop).Distinct().Take(6)] : last?.Near ?? [];
         var kind = Math.Clamp(grade ?? store.Grade(id, shop) ?? 0, 0, Market.Grades.Length - 1);
         var released = store.Released(id);
-        var (shelf, stocked) = store.Shop(id, shop, kind, TimeSpan.FromMinutes(Day), () => Stock(where, kind, released));
+        var place = new Place(player.Seed, shop, where, now, released);
+        var (shelf, stocked) = store.Shop(id, shop, kind, TimeSpan.FromMinutes(place.ByTheBook ? Market.RestockMinutes : Day), () => place.ByTheBook ? market.Stock(_chance, kind, released, store.Printings) : Stock(_chance, place, kind, near));
         return store.Together(w =>
         {
             var json = w.Single<string>("select Json from WorldTownStore with (updlock, holdlock) where PlayerId = @id and ShopId = @shop", new { id, shop });
             var kept = json is null ? null : JsonSerializer.Deserialize<Kept>(json, WorldStore.Json);
-            if (kept is null || kept.Stocked != stocked.Ticks)
+            if (kept is null || kept.Stocked != stocked.Ticks || kept.Day != now || !(kept.Near ?? []).SequenceEqual(near))
             {
                 // Dice that were on the anvil overnight are still on it.
-                kept = new(stocked.Ticks, where == Terms.Blue ? Lots(kind, released) : [], where == Terms.Black ? Tray(kind, released) : [], kept?.Throw);
+                if (kept is null || kept.Stocked != stocked.Ticks)
+                    kept = (kept ?? new(0, null, null, null)) with { Stocked = stocked.Ticks, Lots = where == Terms.Blue ? Lots(kind, place) : [], Tray = where == Terms.Black ? Tray(kind, place) : [] };
+                kept = kept with { Day = now, Near = near, Glass = kept.Glass is null || kept.Glass.Sold && now >= kept.Glass.Day + EmptyDays ? Display(_chance, now, released) : kept.Glass };
                 if (json is null)
                     w.Execute("insert WorldTownStore (PlayerId, ShopId, Land, Json) values (@id, @shop, @where, @json)", new { id, shop, where, json = JsonSerializer.Serialize(kept, WorldStore.Json) });
                 else
                     Keep(w, id, shop, kept);
             }
-            return new Open(player, shop, kind, Terms.Of(player.Seed, shop, where), released, shelf, stocked, kept);
+            return new Open(player, shop, kind, Terms.Of(player.Seed, shop, where), place, shelf, stocked, kept);
         });
     }
 
@@ -84,23 +99,26 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
         JsonSerializer.Deserialize<Kept>(w.Single<string>("select Json from WorldTownStore with (updlock, holdlock) where PlayerId = @id and ShopId = @shop", new { id, shop }), WorldStore.Json);
 
     bool Likes(Terms terms, string card) => pool.Card(card) is { } x && terms.Taste.Likes(x);
-    int Worth(Shelved x) => market.Worth(x.Name, x.Wear, x.Foil);
+    int Worth(Open at, Shelved x) => market.Here(at.Place, x.Name, x.Set, x.Wear, x.Foil);
     static bool Locked(Open x, int worth) => Market.Grades[x.Grade].Worth > worth;
 
     /// <summary>
     /// The day's cards. Every other one is of the land's own color, or without one in the middle. The guild halls have commons by the
-    /// four, the pawnbrokers what has been through something, and the machine nothing that has been touched.
+    /// four, the pawnbrokers what has been through something, and the machine nothing that has been touched. Now and then there is one
+    /// that is being missed in a town nearby, and never the one that is missed here.
     /// </summary>
-    IReadOnlyList<Ware> Stock(int land, int grade, int released)
+    public IReadOnlyList<Ware> Stock(Random _chance, Place at, int grade, IReadOnlyList<int> near)
     {
+        var (land, released) = (at.Land, at.Released);
         var g = Market.Grades[grade];
         var stock = new Dictionary<string, Ware>();
+        var missing = market.Missing(at);
         bool Own(string card) => pool.Card(card) is { } x && (land == Terms.Middle ? x.Colors.Count == 0 : x.Colors.Contains("WUBRG"[land].ToString()));
         for (var rarity = 0; rarity < g.Shelves.Length; rarity++)
             for (var n = 0; n < g.Shelves[rarity]; n++)
             {
                 var own = _chance.Next(2) == 0;
-                bool May(CardValue x) => x.Price <= g.Dearest && !stock.ContainsKey(x.Name) && (!own || Own(x.Name));
+                bool May(CardValue x) => x.Price <= g.Dearest && x.Name != missing && !stock.ContainsKey(x.Name) && (!own || Own(x.Name));
                 if (Enumerable.Range(0, g.Picks).Select(_ => market.Draw(_chance, rarity, released, May)).MaxBy(x => x?.Price ?? 0) is not { } card)
                     continue;
                 var used = _chance.NextDouble() < Condition.UsedChance;
@@ -109,15 +127,19 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
                 var count = land switch { Terms.White when rarity == 0 && n < 5 => 4, Terms.Black or Terms.Middle => 1, _ => rarity == 0 && wear == 0 ? _chance.Next(1, 4) : 1 };
                 stock.Add(card.Name, new Ware(card.Name, count, store.Printings.Any(_chance, card.Name, released), foil, land == Terms.White && count == 4 ? 0 : wear));
             }
+        foreach (var town in near ?? [])
+            if (_chance.NextDouble() < Luckily && market.Missing(at with { Town = town }) is { } sought && sought != missing && market.Of(sought).Price <= g.Dearest && !stock.ContainsKey(sought))
+                stock.Add(sought, new Ware(sought, 1, store.Printings.Any(_chance, sought, released), false, land == Terms.Black ? _chance.Next(30, 60) : 0));
         return [.. stock.Values];
     }
 
     /// <summary>Three cards for the block, better than what is in the boats.</summary>
-    IReadOnlyList<Lot> Lots(int grade, int released)
+    IReadOnlyList<Lot> Lots(int grade, Place at)
     {
+        var (released, missing) = (at.Released, market.Missing(at));
         var lots = new List<Lot>();
         foreach (var rarity in new[] { 1, 2, 2 })
-            if (Enumerable.Range(0, 3).Select(_ => market.Draw(_chance, rarity, released, x => x.Price >= 8 && x.Price <= Market.Grades[grade].Dearest && !lots.Exists(l => l.Name == x.Name))).MaxBy(x => x?.Price ?? 0) is { } card)
+            if (Enumerable.Range(0, 3).Select(_ => market.Draw(_chance, rarity, released, x => x.Price >= 8 && x.Price <= Market.Grades[grade].Dearest && x.Name != missing && !lots.Exists(l => l.Name == x.Name))).MaxBy(x => x?.Price ?? 0) is { } card)
             {
                 var foil = _chance.Next(8) == 0;
                 lots.Add(Stalls.PutUp(card.Name, store.Printings.Any(_chance, card.Name, released), foil, market.Worth(card.Name, 0, foil), _chance));
@@ -126,11 +148,12 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
     }
 
     /// <summary>Six cards that look a good deal better than they cost. Every other one is just that.</summary>
-    IReadOnlyList<Doubt> Tray(int grade, int released)
+    IReadOnlyList<Doubt> Tray(int grade, Place at)
     {
+        var (released, missing) = (at.Released, market.Missing(at));
         var tray = new List<Doubt>();
         for (var n = 0; n < 6; n++)
-            if (market.Draw(_chance, n < 3 ? 1 : 2, released, x => x.Price >= 6 && x.Price <= Market.Grades[grade].Dearest * 2L && !tray.Exists(t => t.Name == x.Name)) is { } card)
+            if (market.Draw(_chance, n < 3 ? 1 : 2, released, x => x.Price >= 6 && x.Price <= Market.Grades[grade].Dearest * 2L && x.Name != missing && !tray.Exists(t => t.Name == x.Name)) is { } card)
             {
                 var wear = _chance.Next(0, 12);
                 tray.Add(new Doubt(n, card.Name, store.Printings.Any(_chance, card.Name, released), wear, (market.Worth(card.Name, wear, false) * 36 + 99) / 100, _chance.Next(2) == 0));
@@ -152,7 +175,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
     static readonly string[] Oddities =
         ["a sandwich. It is still warm, which is worse", "a button, with four holes and a serial number", "a coupon for this slot, expired before you were born", "one glove", "a small card reading \u201cTHINK ABOUT WHAT YOU HAVE DONE\u201d", "a rubber goblin", "a receipt for somebody else\u2019s sandwich", "a key. It fits nothing. It is very proud"];
 
-    public StoreView View(int id, int shop, int? grade = null, int? land = null) => View(Enter(id, shop, grade, land));
+    public StoreView View(int id, int shop, int? grade = null, int? land = null, int? day = null, IReadOnlyList<int> near = null) => View(Enter(id, shop, grade, land, day, near));
 
     StoreView View(Open x)
     {
@@ -160,21 +183,26 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
         var copies = all.Where(c => !c.Stored && market.Worth(c) > 0).ToList();
         var worth = market.Worth(all);
         var slips = x.Terms.Land == Terms.Middle ? Slips(x.Player.PlayerId) : [];
-        int Give(Copy c) => Gives(x.Terms, c, false, slips);
+        var paid = Paid(x.Player.PlayerId, x.Shop);
+        int Give(Copy c) => Gives(x, c, false, slips, paid);
         ShopCard[] wares = Locked(x, worth) ? [] :
-            [.. x.Shelf.Where(c => market.Of(c.Name) is not null).GroupBy(c => (c.Name, c.Set, c.Foil, c.Wear)).Select(c => new ShopCard(c.First().Id, c.Key.Name, c.Count(), x.Terms.Asks(Worth(c.First())), c.Key.Set, c.Key.Foil, c.Key.Wear, Condition.Of(c.Key.Wear).Name))];
+            [.. x.Shelf.Where(c => market.Of(c.Name) is not null).GroupBy(c => (c.Name, c.Set, c.Foil, c.Wear)).Select(c => new ShopCard(c.First().Id, c.Key.Name, c.Count(), x.Terms.Asks(Worth(x, c.First())), c.Key.Set, c.Key.Foil, c.Key.Wear, Condition.Of(c.Key.Wear).Name))];
         return new StoreView(x.Shop, x.Grade, x.Terms.Land, Market.Grades[x.Grade].Name, x.Terms.Percent, x.Terms.Taste.Words, wares, copies.ToDictionary(c => c.Id, Give),
-            x.Terms.Land == Terms.White ? copies.GroupBy(c => c.Name).Where(c => c.Count() >= 4).SelectMany(c => c).ToDictionary(c => c.Id, c => Gives(x.Terms, c, true, slips)) : [],
+            x.Terms.Land == Terms.White ? copies.GroupBy(c => c.Name).Where(c => c.Count() >= 4).SelectMany(c => c).ToDictionary(c => c.Id, c => Gives(x, c, true, slips, paid)) : [],
             Math.Max(1, (int)Math.Ceiling((x.Stocked.AddMinutes(Day) - DateTime.UtcNow).TotalMinutes)), Locked(x, worth) ? Market.Grades[x.Grade].Worth : null,
             [.. Condition.Sleeves.Select((s, kind) => new SleeveView(kind, s.Name, s.Price, s.Duels)).Skip(1)],
             [.. x.Kept.Lots.Select(l => new LotView(l.Name, l.Set, l.Foil, l.Worth, l.Bid, l.Next, l.Leader, l.Won))], [.. x.Kept.Tray.Select(t => new DoubtView(t.Id, t.Name, t.Set, t.Price))],
-            x.Terms.Land == Terms.Red ? new DiceView(Prizes(x.Released), x.Kept.Throw) : null, Slip, x.Terms.Land == Terms.Middle ? Mystery(x.Released) : 0);
+            x.Terms.Land == Terms.Red ? new DiceView(Prizes(x.Released), x.Kept.Throw) : null, Slip, x.Terms.Land == Terms.Middle ? Mystery(x.Released) : 0,
+            new SignsView(Locked(x, worth) ? new Dictionary<int, Sign>() : Only(wares.Select(c => (c.Id, SignOf(x, x.Shelf.First(s => s.Id == c.Id))))), Only(copies.Select(c => (c.Id, SignOf(x, c, Well(x.Terms, c, slips), paid))))),
+            Missed(x, copies, paid), Cabinet(x), Talk(x));
     }
 
-    int Gives(Terms terms, Copy c, bool four, IReadOnlyDictionary<int, decimal> slips)
+    bool Well(Terms terms, Copy c, IReadOnlyDictionary<int, decimal> slips) => Likes(terms, c.Name) || slips?.TryGetValue(c.Id, out var score) == true && score >= Stalls.Fine;
+
+    int Gives(Open x, Copy c, bool four, IReadOnlyDictionary<int, decimal> slips, IReadOnlyDictionary<int, int> paid)
     {
-        var well = four || Likes(terms, c.Name) || slips?.TryGetValue(c.Id, out var score) == true && score >= Stalls.Fine;
-        return terms.Land == Terms.Green ? Terms.Counts(market.Worth(c), well) : Terms.Gives(market.Worth(c), well);
+        var (worth, well) = (market.Here(x.Place, c), four || Well(x.Terms, c, slips));
+        return Capped(x.Terms.Land == Terms.Green ? Terms.Counts(worth, well) : Terms.Gives(worth, well), c, paid);
     }
 
     /// <summary>The slips the player has from grading booths, by the copy.</summary>
@@ -185,7 +213,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
     Open Of(int id, int shop, int? land = null)
     {
         var x = Enter(id, shop);
-        return land is null || x.Terms.Land == land ? x : throw new RefusedException("They don\u2019t do that here.");
+        return !x.Place.ByTheBook && (land is null || x.Terms.Land == land) ? x : throw new RefusedException("They don\u2019t do that here.");
     }
 
     public StoreAnswer Buy(int id, int shop, StoreDeal deal)
@@ -198,7 +226,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
         if (!deal.Four)
         {
             var name = x.Shelf.FirstOrDefault(c => c.Id == deal.Ware)?.Name ?? throw new RefusedException("That one is gone.");
-            store.Buy(id, shop, name, deal.Ware, deal.Price, c => x.Terms.Asks(Worth(c)), deal.Where);
+            store.Buy(id, shop, name, deal.Ware, deal.Price, c => x.Terms.Asks(Worth(x, c)), deal.Where);
             return Answer(id, shop);
         }
         if (x.Terms.Land != Terms.White)
@@ -209,12 +237,15 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
             var four = w.Query<int>("select top 4 WareId from WorldShelf with (updlock) where PlayerId = @id and ShopId = @shop and Name = @Name and [Set] = @Set and Foil = @Foil and Wear = @Wear order by WareId", new { id, shop, one.Name, one.Set, one.Foil, one.Wear });
             if (four.Count < 4)
                 throw new RefusedException("There aren\u2019t four of those left.");
-            if (x.Terms.Four(Worth(one)) != deal.Price)
+            if (x.Terms.Four(Worth(x, one)) != deal.Price)
                 throw new RefusedException("The price has changed. Have another look.");
             w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId in @four", new { id, shop, four });
             w.Coins(id, -deal.Price);
             for (var i = 0; i < 4; i++)
-                w.Gain(id, new NewCopy(one.Name, "bought", deal.Where, one.Set, one.Foil, one.Wear), shop, -(deal.Price * (i + 1) / 4 - deal.Price * i / 4));
+            {
+                var paid = deal.Price * (i + 1) / 4 - deal.Price * i / 4;
+                Receipts.Write(w, id, w.Gain(id, new NewCopy(one.Name, "bought", deal.Where, one.Set, one.Foil, one.Wear), shop, -paid), shop, paid);
+            }
             w.Deed(id, "bought", one.Name, 4, new { shop, coins = deal.Price, set = one.Set });
         });
         return Answer(id, shop);
@@ -234,7 +265,8 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
         if (market.Of(name) is null)
             throw new RefusedException("No one here deals in that.");
         var slips = x.Terms.Land == Terms.Middle ? Slips(id) : [];
-        store.Sell(id, shop, name, which.Count, which, deal.Price, c => Gives(x.Terms, c, x.Terms.Land == Terms.White && which.Count >= 4, slips));
+        var paid = Paid(id, shop);
+        store.Sell(id, shop, name, which.Count, which, deal.Price, c => Gives(x, c, x.Terms.Land == Terms.White && which.Count >= 4, slips, paid));
         return Answer(id, shop);
     }
 
@@ -247,20 +279,9 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
         store.Together(w =>
         {
             var one = OnShelf(w, id, shop, deal.Ware);
-            var which = (deal.Copies ?? []).Distinct().ToList();
-            var owned = w.Copies(id).Where(c => !c.Stored).ToList();
-            var given = owned.IntersectBy(which, c => c.Id).ToList();
-            if (given.Count == 0 || given.Count != which.Count)
-                throw new RefusedException("You haven\u2019t got that.");
-            if (given.Any(c => c.Fake))
-                throw new RefusedException("They sniff it. That one never grew on any tree.");
-            foreach (var pile in given.GroupBy(c => c.Name))
-            {
-                var needed = w.Scalar<int>("select isnull(sum(c.Count), 0) from WorldDeckCard c join WorldPlayer p on p.DeckId = c.DeckId where p.PlayerId = @id and c.Name = @name", new { id, name = pile.Key });
-                if (owned.Count(c => c.Name == pile.Key) - pile.Count() < needed)
-                    throw new RefusedException($"Your deck needs {pile.Key}. Take it out of the deck first.");
-            }
-            if (given.Sum(c => Gives(x.Terms, c, false, null)) < x.Terms.Asks(Worth(one)))
+            var given = Receipts.Offered(w, id, deal.Copies, "They sniff it. That one never grew on any tree.");
+            var (asks, paid) = (x.Terms.Asks(Worth(x, one)), Receipts.Of(w, id, shop));
+            if (given.Sum(c => Gives(x, c, false, null, paid)) < asks)
                 throw new RefusedException("The twig tips the wrong way. It wants a little more.");
             foreach (var c in given)
             {
@@ -268,7 +289,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
                 w.Execute("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) values (@id, @shop, @Name, @Set, @Foil, @Wear)", new { id, shop, c.Name, c.Set, c.Foil, c.Wear });
             }
             w.Execute("delete WorldShelf where PlayerId = @id and ShopId = @shop and WareId = @ware", new { id, shop, ware = one.Id });
-            w.Gain(id, new NewCopy(one.Name, "swapped", deal.Where, one.Set, one.Foil, one.Wear), shop);
+            Receipts.Write(w, id, w.Gain(id, new NewCopy(one.Name, "swapped", deal.Where, one.Set, one.Foil, one.Wear), shop), shop, asks);
             w.Deed(id, "swapped", one.Name, 1, new { shop, gave = given.Select(c => c.Name) });
         });
         return Answer(id, shop);
@@ -296,7 +317,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
             if (lot.Won == true)
             {
                 w.Coins(id, -lot.Bid);
-                w.Gain(id, new NewCopy(lot.Name, "bought", bid.Where, lot.Set, lot.Foil), shop, -lot.Bid);
+                Receipts.Write(w, id, w.Gain(id, new NewCopy(lot.Name, "bought", bid.Where, lot.Set, lot.Foil), shop, -lot.Bid), shop, lot.Bid);
                 w.Deed(id, "auction", lot.Name, 1, new { shop, coins = lot.Bid, worth = lot.Worth });
             }
             Keep(w, id, shop, kept with { Lots = [.. kept.Lots.Select(x => x == was ? lot : x)] });
@@ -315,6 +336,7 @@ public sealed class Stores(WorldStore store, WorldGame game, Market market, Card
             var x = kept.Tray.FirstOrDefault(t => t.Id == deal.Id) ?? throw new RefusedException("That one is gone.");
             w.Coins(id, -x.Price);
             var copy = w.Gain(id, new NewCopy(x.Name, "bought", deal.Where, x.Set, false, x.Wear, x.Fake, Flaw: x.Fake ? Fakes.Make(_chance, 1) : null), shop, -x.Price);
+            Receipts.Write(w, id, copy, shop, x.Price);
             w.Deed(id, "risked", x.Name, 1, new { shop, coins = x.Price, fake = x.Fake });
             Keep(w, id, shop, kept with { Tray = [.. kept.Tray.Where(t => t != x)] });
             return (x, copy);

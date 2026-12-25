@@ -1,6 +1,6 @@
 # Roadmap: collect them all
 
-Third draft, 2026-12-25, after the user's own account of what the game is and their notes on cards as things, the night, the living map and a shop of one's own; agreed ("go with what feels right"), and being built. It replaces the first, whose story of a world losing its music was mine and is dropped: music and rhythm are a small hook, not the theme. `README.md` says what the game is now and holds the decisions already made; this file says what comes next, in units that agents can build side by side.
+Third draft, 2026-12-25, after the user's own account of what the game is and their notes on cards as things, the night, the living map and a shop of one's own; agreed ("go with what feels right"). It replaces the first, whose story of a world losing its music was mine and is dropped: music and rhythm are a small hook, not the theme. `README.md` says what the game is now and holds the decisions already made; this file says what comes next, in units that agents can build side by side.
 
 ## The loop
 
@@ -15,16 +15,16 @@ Over all of it lie the books: every card of every set, every creature, and how o
 
 ## Where it stands
 
-| Part of the loop | Now |
-|---|---|
-| Creatures, ante, duels | Sixty creatures from Alpha to Ice Age, all met from the first minute |
-| Cards, shops, deck builder | Work, but shops and finds draw on every card ever printed |
-| Guardians, passages | None. The whole map can be walked at once; keeps and rings of stones have a guard and nothing behind it |
-| Dungeons | One plan for all of them, with the sleeping dragon |
-| Drafts, packs, bounties, sets coming out, statistics | Nothing yet |
-| The world's memory | Cards, coins, decks, shops and duels are kept; place, hour, beaten guards and opened chests are not |
+By eight in the morning of 2026-12-25 waves 0 to 5 are built and merged, but for the few in the second row; the plan below is left as it was agreed.
 
-Three facts to plan with:
+| | Units |
+|---|---|
+| **Built** | F1 to F6; G1 to G7; D1 to D4; P1 to P3; E1 to E3; M1 to M3, M5 to M9; S1, S2, S5; N1 to N13; P4 and M4; the Sliver Queen's dungeon |
+| **Being built** | E4 creatures that keep up, S3 speed and memory, S4 one thing to run |
+| **Not begun** | Nothing that was planned |
+| **Not known** | How any of it feels to a person: the sounds are measured and unheard, and only bots have played the duels by which it is balanced |
+
+Three facts from before the building, which the plan went by:
 
 - **The cards are there.** The engine plays nearly every card of each early set (286 of Alpha's, 75 of Arabian Nights', 307 of Legends', 335 of Mirage's), so sets can come out and be drafted whole. Rarity by printing is in the card file already on this machine.
 - **No creature's deck keeps to its own time.** Of 1,470 nonbasic cards in the sixty decks, 765 were first printed after the creature's own set. Through the ante they would give away sets that aren't out.

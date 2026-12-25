@@ -1,0 +1,81 @@
+import { type Rival, ROSTER } from '../mobs.ts'
+
+// What each creature is good at, for as long as a small one of its kind goes along with the player. It goes by what the card is:
+// its types and what is written on it. What each talent does is in systems/talents.ts, and how it looks in render/shows/talents.ts.
+
+export type Talent = 'climb' | 'swim' | 'drift' | 'trample' | 'scent' | 'coins' | 'light' | 'hush' | 'gallop' | 'awe' | 'ping' | 'woods'
+
+/** What the mirror says of a talent, after the name of whoever has it; and what they say, or do, when first they get to use it. */
+export const TALENTS: Record<Talent, { is: string; says: string[] }> = {
+  climb: { is: 'goes up first, and lets down a thread. You can walk up any rise, and needn\u2019t jump', says: ['has gone up. There is a thread.', 'holds the other end. Probably.'] },
+  swim: { is: 'takes you in tow. You go through water as fast as over land', says: ['has got you. Kick!', 'is home, and wants you to see it'] },
+  drift: { is: 'has you by the collar when you jump, and lets you down slowly for as long as you keep going', says: ['has hold of your collar', 'is flapping for two', 'says not to look down'] },
+  trample: { is: 'goes through bushes, stumps and stones, and leaves a gap your size', says: ['didn\u2019t see a bush. There was a bush?', 'says sorry to the bush', 'has made a door'] },
+  scent: { is: 'can smell whoever lies in wait for you, and points', says: ['has gone quite stiff. That bush.', 'is pointing. It is rude, but useful.'] },
+  coins: { is: 'can smell a courier\u2019s purse a mile off. Follow the gold footprints', says: ['smells money. Somebody else\u2019s.', 'has found some footprints it likes'] },
+  light: { is: 'shines. After dark you will be able to see where you put your feet', says: ['clears its throat, and is a lamp', 'has been saving this up all day'] },
+  hush: { is: 'has a fog of its own, and there is room in it for two. You will be noticed from half as far', says: ['says you were never here', 'puts the fog on'] },
+  gallop: { is: 'knows what a road is for, and will race you down it. You go faster on roads', says: ['is on a road! A ROAD!', 'was built for this', 'says last one there is a mule'] },
+  awe: { is: 'has kept its old shadow. Anyone weaker than it used to be will run, which is quiet, but you will meet fewer of them', says: ['growled. It came out rather large.', 'has let its shadow off the lead'] },
+  ping: { is: 'pokes whoever runs after you, once, from where it sits. Then it needs a moment', says: ['tapped.', 'poked them. For one.'] },
+  woods: { is: 'asks the trees, and they make room. You can walk through a wood, if slowly', says: ['had a word with the trees', 'is related to that one, on the bark side'] },
+}
+
+/** Who has which. */
+const WHO: Record<Talent, readonly string[]> = {
+  // Reach, and whatever has more hands than it needs: spiders, apes, lizards, and those that are mostly claws.
+  climb: ['giantSpider', 'gargantuanGorilla', 'kirdApe', 'uktabiOrangutan', 'karplusanYeti', 'baskingRootwalla', 'clickslither', 'atog', 'psychatog', 'sneakyHomunculus', 'muscleSliver'],
+  // Merfolk and all that lives in the sea; islandwalk and swampwalk; frogs, snakes and hydras.
+  swim: ['lordOfAtlantis', 'leviathan', 'homarid', 'giantOyster', 'polarKraken', 'chromeshellCrab', 'chamberedNautilus', 'aboshan', 'sporeFrog', 'bullHippo', 'hammerheadShark', 'aquamoeba', 'manOWar', 'ancientHydra', 'mysticSnake', 'ophidian', 'solkanar'],
+  // Flying, on wings or by hot air, and light enough to hold on to somebody.
+  drift: ['stormCrow', 'goblinBalloonBrigade', 'airElemental', 'ornithopter', 'killerBees', 'kangee', 'wonder', 'lieutenantKirtar', 'spiketailHatchling', 'tradewindRider', 'serendibEfreet', 'mahamotiDjinn', 'cavernHarpy', 'freneticEfreet', 'teferisImp', 'skitteringSkirge', 'selenia'],
+  // Trample, and great beasts on foot.
+  trample: ['juggernaut', 'crawWurm', 'forceOfNature', 'colossusOfSardia', 'orgg', 'woollyMammoths', 'phantomNishoba', 'twoHeadedGiant', 'lesserGargadon', 'krosanTusker', 'huntedWumpus', 'krosanCloudscraper', 'hurloonMinotaur', 'spiritmonger', 'obsianusGolem', 'balduvianHorde', 'clockworkBeast', 'gallowbraid', 'suChi', 'blastoderm'],
+  // Dogs, cats and bears, and whatever else goes by its nose.
+  scent: ['wildMongrel', 'savannahLions', 'grizzlyBears', 'jeditOjanen', 'spectralLynx', 'blurredMongoose', 'brushwagg', 'kezzerdrix', 'tsaboTavoc'],
+  // Goblins, thieves, and those who covet.
+  coins: ['thievingMagpie', 'goblinLackey', 'goblinKing', 'goblinLegionnaire', 'goblinWelder', 'squee', 'covetousDragon', 'cateranOverlord'],
+  // Fire, angels, clerics, and what glows by itself.
+  light: ['serraAngel', 'archangel', 'akroma', 'blinkingSpirit', 'bogardanPhoenix', 'ballLightning', 'blisteringFirecat', 'motherOfRunes', 'academyRector', 'orderOfLeitbur', 'preacher', 'glitteringLion', 'karonaFalseGod'],
+  // Shroud, fear and shadow; vampires, assassins, and those who come in the night.
+  hush: ['nantukoShade', 'autumnWillow', 'hypnoticSpecter', 'sengirVampire', 'baronSengir', 'crovaxTheCursed', 'royalAssassin', 'nekrataal', 'orderOfTheEbonHand', 'elvesOfDeepShadow', 'facelessButcher', 'phyrexianRager'],
+  // Horses, those who ride them, haste, and people who live on the road.
+  gallop: ['pearledUnicorn', 'zebraUnicorn', 'nightmare', 'workhorse', 'whiteKnight', 'paladinEnVec', 'knightOfStromgald', 'tradeCaravan', 'nomadsEnKor', 'linSivvi', 'anger'],
+  // Demons, the djinn, the dead and the dragons: whoever has only to be seen.
+  awe: ['lordOfThePit', 'shivanDragon', 'juzamDjinn', 'nicolBolas', 'rith', 'draco', 'bladewingTheRisen', 'eternalDragon', 'alabasterDragon', 'spiritOfTheNight', 'lordOfTresserhorn', 'phage', 'volrath', 'phyrexianNegator', 'phyrexianPlaguelord', 'avatarOfWoe', 'visara', 'maraxusOfKeld', 'dakkonBlackblade', 'carnophage', 'balthorTheDefiled'],
+  // Tap: one damage to any target. And those who throw, spit or say no.
+  ping: ['prodigalSorcerer', 'triskelion', 'anabaShaman', 'moggFanatic', 'kamahl', 'grimLavamancer', 'catapultMaster', 'flametongueKavu', 'spittingHydra', 'masticore', 'ertai', 'meddlingMage'],
+  // Elves, forestwalk, and those who are trees themselves, or were.
+  woods: ['llanowarElves', 'erhnamDjinn', 'mirri', 'derangedHermit', 'nemata', 'forgottenAncient', 'liegeOfTheHollows', 'genesis'],
+}
+
+/** Those who have no talent that is of use to anybody, and mean well. */
+export const MEANS_WELL: Record<string, string> = {
+  phelddagrif: 'would love to help. It helps everyone you meet, too, so it comes to nothing',
+  livingWall: 'is a wall. It has walked further today than any wall ever has, and all for you',
+  wallOfBlossoms: 'smells nice. That is all, and it is plenty',
+  thallid: 'is growing something for you. It will be ready in the spring',
+  jadeStatue: 'can stand perfectly still. It is showing you now',
+  karn: 'could go through that bush, and won\u2019t. It might be somebody\u2019s',
+  vesuvanDoppelganger: 'does an impression of you. The nose is wrong',
+  morphling: 'can do anything at all, and can\u2019t decide',
+  bouncingBeebles: 'bounces. You had hoped it might be catching',
+  aliFromCairo: 'says that nothing can happen to you while he is here. Nothing does',
+  uncleIstvan: 'has brought his axe, in case there is wood',
+  choManno: 'has never been hurt by anything, and recommends it',
+  scornfulEgotist: 'has a very great talent. You wouldn\u2019t understand it',
+  blindSeer: 'has seen how all this ends, and would rather not say',
+  ixidor: 'has imagined a much better road, just over there',
+  personalIncarnation: 'would take a blow for you, if anyone were to aim at it',
+}
+
+let known: Map<string, Talent> | null = null
+/** What a creature lends, by its look, or null for one that only means well. */
+export function talentOf(look: string): Talent | null {
+  known ??= new Map((Object.keys(WHO) as Talent[]).flatMap(t => WHO[t].map(l => [l, t] as [string, Talent])))
+  return known.get(look) ?? null
+}
+/** What the mirror says of it, after its name. */
+export const lends = (look: string): string => { const t = talentOf(look); return t ? TALENTS[t].is : (MEANS_WELL[look] ?? 'means well') }
+/** How strong one of its kind is when it is full grown. */
+export const rankOf = (look: string): number => (ROSTER as Rival[]).find(k => k.look === look)?.strength ?? 0

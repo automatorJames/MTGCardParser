@@ -15,9 +15,9 @@ export function Portrait({ look, region, variant = 0, k = 5, whole = false, titl
 }
 
 /** The keeper and what they have to say. */
-export const Keeper = ({ look, land, name, says }: { look: string; land: number; name: string; says: string }) => (
+export const Keeper = ({ look, land, name, says, variant }: { look: string | null; land: number; name: string; says: string; variant?: number }) => (
   <div className="keeper">
-    <Portrait look={look} region={land} />
+    {look ? <Portrait look={look} region={land} variant={variant} /> : null}
     <blockquote key={says}><b>{name}</b>{says}</blockquote>
   </div>
 )

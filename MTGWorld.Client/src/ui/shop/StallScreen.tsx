@@ -5,6 +5,7 @@ import { useCards, useEscape, useMine } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import type { Stall } from '../../world/shops/uses.ts'
+import { CABINET } from '../../world/trade/words.ts'
 import { Keeper, Portrait } from './Keeper.tsx'
 import { act, type Answer, type Deed, enter, slips, type Store, type Won } from './stores.ts'
 import './shop.css'
@@ -167,11 +168,31 @@ function Mystery({ store, pool, coins, busy, say, go }: Bench) {
   )
 }
 
+/** One card behind glass: not for sale, until the keeper relents. */
+function Cabinet({ at, store, pool, coins, busy, say, go }: Bench) {
+  const g = store.glass, card = g && pool.byName.get(g.name), [asked, setAsked] = useState(0), loud = (s: string) => (at.land === 8 ? s.toUpperCase() : s), n = at.shop + at.day
+  useEffect(() => { say(loud(!g || g.sold ? CABINET.gone[n % CABINET.gone.length] : g.price !== null ? CABINET.sale[n % CABINET.sale.length] : CABINET.not[0])) }, [])
+  return (
+    <div className="glass-case">
+      <div className={`pane${g && !g.sold ? '' : ' empty'}`}>{g && card && !g.sold ? <><PixelCard card={card} width={250} /><Mark of={{ grade: 'Mint', foil: g.foil }} /></> : null}<i className="cushion" /></div>
+      <div className="calls">
+        {g && !g.sold ? <p>{setName(pool, g.set)}, mint{g.foil ? ', and it shines' : ''}.</p> : <p>There will be another in a few days.</p>}
+        <div className="moves">
+          {!g || g.sold ? null : g.price !== null
+            ? <button className="go" disabled={busy || g.price > coins} onClick={async () => { if (await go('cabinet', { price: g.price, copies: [] })) say(loud(CABINET.sold[n % CABINET.sold.length])) }}>{g.price > coins ? <>It would be <Coins n={g.price} /></> : <>Buy it for <Coins n={g.price} /></>}</button>
+            : <button className="go" onClick={() => { say(loud(CABINET.not[1 + (asked % (CABINET.not.length - 1))])); setAsked(asked + 1) }}>Ask anyway</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const WAYS: Record<Stall['way'], { title: string; bench: (b: Bench) => ReactNode; says: string }> = {
   auction: { title: 'The auction', bench: Auction, says: 'Welcome, welcome, mind the wet patch! Three lots today. Paddles up when you mean it.' },
   tray: { title: 'The doubtful tray', bench: Tray, says: 'As it is, as it lies. A third of what they\u2019d ask upstairs, and I don\u2019t know a thing about them.' },
   dice: { title: 'The dice anvil', bench: Dice, says: 'Two dice, one anvil, no crying! What are we throwing for?' },
   grade: { title: 'The grading booth', bench: Grade, says: 'PLACE CARD UNDER LENS. REMOVE THUMB. THAT IS YOUR THUMB.' },
+  cabinet: { title: 'The glass cabinet', bench: Cabinet, says: '\u2026' },
   mystery: { title: 'The mystery slot', bench: Mystery, says: 'IT IS A MYSTERY. I STOCKED IT AND I DO NOT KNOW.' },
 }
 
@@ -179,7 +200,7 @@ export function StallScreen({ with: at, onClose }: { with: Stall; onClose: () =>
   const { pool, error } = useCards(), player = usePlayer(), way = WAYS[at.way], Bench = way.bench
   const [store, setStore] = useState<Store | null>(null), [says, setSays] = useState(way.says), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null)
   useEscape(onClose)
-  useEffect(() => { let live = true; enter(at.shop, at.grade, at.land).then(s => { if (live) setStore(s) }, e => { if (live) setTrouble((e as Error).message) }); return () => { live = false } }, [at])
+  useEffect(() => { let live = true; enter(at).then(s => { if (live) setStore(s) }, e => { if (live) setTrouble((e as Error).message) }); return () => { live = false } }, [at])
   const go: Bench['go'] = async (deed, what) => {
     setBusy(true)
     try { const a = await act(at.shop, deed, { where: at.name, ...what }); setStore(a.store); return a } catch (e) { setSays((e as Error).message); return null } finally { setBusy(false) }
