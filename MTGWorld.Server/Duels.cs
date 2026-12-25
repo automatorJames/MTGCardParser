@@ -82,8 +82,8 @@ public sealed class Duels
             try
             {
                 match = _matches.Create(new MatchSetup([
-                    new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead),
-                    new SeatSetup(foe, false, Player(with.Strength), $"{Format}/{rival.Name}", Life: them.Life, Ahead: them.Ahead),
+                    new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead()),
+                    new SeatSetup(foe, false, Player(with.Strength), $"{Format}/{rival.Name}", Life: them.Life, Ahead: them.Ahead()),
                 ], House: house.Count > 0 ? house : null));
             }
             catch (HubException ex)

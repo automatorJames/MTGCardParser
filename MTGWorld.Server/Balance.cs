@@ -5,7 +5,7 @@ namespace MTGWorld.Server;
 /// <summary>What one side of a duel begins with, as the screen before it tells: life, basic lands and other permanents in play, cards more in hand.</summary>
 public sealed record SideView(int Life, int Lands, int Cards, IReadOnlyList<string> InPlay)
 {
-    public SeatAhead Ahead => Lands > 0 || Cards > 0 || InPlay.Count > 0 ? new SeatAhead(Lands, Cards, InPlay) : null;
+    public SeatAhead Ahead() => Lands > 0 || Cards > 0 || InPlay.Count > 0 ? new SeatAhead(Lands, Cards, InPlay) : null;
 
     public static SideView Of(SeatSetup seat, int usual) => new(seat.Life ?? usual, seat.Ahead?.Lands ?? 0, seat.Ahead?.Cards ?? 0, seat.Ahead?.InPlay ?? []);
 }
