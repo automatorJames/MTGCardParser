@@ -11,7 +11,7 @@ using MTGDuel.Server.Hubs;
 // authoritative here and each seat sent only what it may see. Serves the client (wwwroot, built from MTGDuel.Client),
 // the card art (the assets folder tools/sync_card_art.py fills) and the saved game logs. See DUEL-GUI.md.
 // (The tools below think as long as a match does: not on the efficiency cores alone, where Windows puts a process without a window.)
-if (args is ["rethink" or "unweighed" or "likeness", ..])
+if (args is ["rethink" or "unweighed" or "likeness" or "leftout", ..])
     ConsoleUtility.FullSpeed.Request();
 // `audit`: read saved games for bugs and file reports (Audit/GameAuditor.cs), without starting the server.
 if (args is ["audit", ..])
@@ -32,6 +32,11 @@ if (args is ["shorthand", ..])
 if (args is ["unweighed", ..])
 {
     Environment.ExitCode = MTGDuel.Server.Audit.UnweighedCommand.Run(args[1..]);
+    return;
+}
+if (args is ["leftout", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.LeftOutCommand.Run(args[1..]);
     return;
 }
 if (args is ["likeness", ..])
