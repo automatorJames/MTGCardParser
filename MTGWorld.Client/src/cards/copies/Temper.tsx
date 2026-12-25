@@ -8,10 +8,10 @@ export function temperOf(deck: string | null | undefined): TemperName | null {
   return salty.includes(deck) ? 'salty' : sharp.includes(deck) ? 'sharp' : null
 }
 
-/** The sign of a creature's temper, with a word about it if there is room. */
-export function Temper({ of, said }: { of: string | null | undefined; said?: boolean }) {
+/** The sign of a creature's temper, the word for it, and what that means for whoever plays it. */
+export function Temper({ of, said }: { of: string | null | undefined; said: string }) {
   const name = temperOf(of)
   if (!name) return null
   const { icon, word, say } = TEMPERS[name]
-  return <p className={`temper ${name}`} title={`${word}. ${say}`}><img src={urlOf(name, () => icon)} alt="" />{said ? <span><b>{word}.</b> {say}</span> : word}</p>
+  return <p className={`temper ${name}`}><img src={urlOf(name, () => icon)} alt="" /><span><b>{word}.</b> {say(said[0].toUpperCase() + said.slice(1))}</span></p>
 }

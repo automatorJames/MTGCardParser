@@ -75,14 +75,14 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
         </div>
       ) : null}
       <div className="player-zones">
-        <span title="Library">📚 {player.libraryCount}</span>
+        <span title={`Library: ${me ? 'your' : 'their'} deck, face down, with ${player.libraryCount} ${player.libraryCount === 1 ? 'card' : 'cards'} left to draw. Whoever has to draw from an empty one loses.`}>Library <b>{player.libraryCount}</b></span>
         {/* Opponent's hand can be opened whenever cards in it are revealed (or in debug mode to peek). */}
         {!me && ((debug && actions.transport.interactive) || player.hand.some((id) => view?.objects.some((o) => o.id === id && !o.hidden)))
-          ? <button title={debug && actions.transport.interactive ? 'Debug: peek at this hand' : 'View revealed cards in hand'} onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Hand' }) }}>✋ {player.hand.length}</button>
-          : <span title="Hand">✋ {player.hand.length}</span>}
-        <button title="Graveyard" onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Graveyard' }) }}>🪦 {player.graveyard.length}</button>
-        <button title="Exile" onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Exile' }) }}>⛔ {player.exile.length}</button>
-        {player.libraryKnown.length > 0 ? <button title="Known library cards" onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Library' }) }}>👁 {player.libraryKnown.length}</button> : null}
+          ? <button title={debug && actions.transport.interactive ? 'Debug: peek at this hand' : 'Hand: some of these cards have been revealed. Click to see those.'} onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Hand' }) }}>Hand <b>{player.hand.length}</b></button>
+          : <span title={me ? 'Hand: the cards you hold. Your opponent can’t see them.' : 'Hand: how many cards your opponent holds. You can’t see which.'}>Hand <b>{player.hand.length}</b></span>}
+        <button title={`Graveyard: ${me ? 'your' : 'their'} creatures that died, spells that were used and cards that were discarded. Click to see them.`} onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Graveyard' }) }}>Graveyard <b>{player.graveyard.length}</b></button>
+        <button title="Exile: cards that were taken out of the game. Click to see them." onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Exile' }) }}>Exile <b>{player.exile.length}</b></button>
+        {player.libraryKnown.length > 0 ? <button title="Known: cards in this library that you have seen. Click to see them." onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Library' }) }}>Known <b>{player.libraryKnown.length}</b></button> : null}
       </div>
       <div className="player-pool">
         {MANA.filter(([k]) => player.pool[k] > 0).map(([k, s]) => <span key={k}><ManaSymbol symbol={s} />{player.pool[k]}</span>)}

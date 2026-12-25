@@ -43,17 +43,28 @@ export function lookAt(sim: Sim, to: Site) {
   say(sim, to, to.lines[n % to.lines.length])
 }
 
-/** Opens a chest or shuts it, which stays as it was left. The first of its lines is for the one and the second for the other. If its area has a prize, it is in there once. */
+/** How long a card takes to rise out of a chest and fly to the player, in seconds: what it was is told as it gets there. */
+export const FLIGHT = 1.7
+
+/** Opens a chest, which stays open from then on. If its area has a prize, it goes to the player; or else the chest's line says what little is in it. One that is empty says so. */
 export function openChest(sim: Sim, chest: Site) {
-  const open = !sim.chestOpen, { where, area } = sim
-  if (open) sim.opened.add(where)
-  else sim.opened.delete(where)
-  sim.happenAt(open ? 'chest' : 'shut', chest)
-  say(sim, chest, chest.lines![open ? 0 : 1])
-  if (!open || sim.emptied.has(where)) return
+  const { where, area } = sim, open = sim.chestOpen, holds = area.prize !== undefined
+  if (open || !holds) say(sim, chest, holds ? EMPTIED : chest.lines?.[0] ?? 'This chest is empty.')
+  if (open) return
+  sim.opened.add(where)
   sim.emptied.add(where)
-  if (area.prize !== undefined) sim.wants.push({ kind: 'found', rarity: area.prize, place: area.prizeId ?? where })
+  sim.happenAt('chest', chest)
+  if (!holds) return
+  say(sim, chest, 'There is a card in the chest!')
+  sim.wants.push({ kind: 'found', rarity: area.prize!, place: area.prizeId ?? where, chest: where })
 }
+export const EMPTIED = 'This chest is empty. You have already taken what was in it.'
+
+/** What was in a chest never got to the player, as the game's server didn't answer: it is shut again, with everything still in it. */
+export function unopen(sim: Sim, where: string) { sim.opened.delete(where); sim.emptied.delete(where) }
+
+/** Says something more over the chest the player has just opened, if they are still at it. */
+export function sayOfChest(sim: Sim, text: string) { const of = sim.speech?.of; if (of && !isActor(of) && of.piece === 'chest') say(sim, of, text) }
 
 /** Nothing said is no speech, and no empty balloon either: whoever is spoken to and says nothing has an answer of their own coming (Fennel). */
 export function say(sim: Sim, of: Interest, text: string) { sim.speech = text ? { of, text, left: 1.8 + text.length * 0.055 } : null }

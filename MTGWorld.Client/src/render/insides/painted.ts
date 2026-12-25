@@ -65,7 +65,7 @@ class Painted implements Inside {
     return { mesh, high: h, show: n => { mesh.material = all[n % all.length] } }
   }
 
-  frame(sim: Sim, clock: number, dt: number) { this.chest.frame(sim.chestOpen, clock, dt); this.more(sim, clock, dt) }
+  frame(sim: Sim, clock: number, dt: number) { this.chest.frame(sim.chestOpen, clock, dt, sim.player); this.more(sim, clock, dt) }
   dispose() { this.kit.dispose() }
 }
 

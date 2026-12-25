@@ -27,7 +27,6 @@ export const moat: Plan = {
     const area = canvas({
       name: 'Moat', plan: 'painted moat', region: White, w: W, h: H, out: [5.5, 15.5], chest: [14.5, 5.6],
       solid: (x, y) => (within(WATER, x, y) && !within(ISLE, x, y)) || (within(ISLE, x, y) && (y === 4 || x === 9 || x === 16 || (y === 9 && x !== 11 && x !== 10 && x !== 12))),
-      lines: ['Nobody had come for it. Nobody could.', 'It\u2019s quite safe here.'],
       sites: [
         { name: 'Goblin Balloon', piece: 'balloon', x: LANDINGS[0][0], y: LANDINGS[0][1], reach: 1.7, tall: 3.2, prompt: 'Climb aboard', act: board },
         { name: 'A Bear', piece: 'bear', x: 8.5, y: 14.3, tall: 1.9, prompt: 'Ask the bear', act: lookAt, lines: ['\u201cWe\u2019re attacking,\u201d says the bear. It doesn\u2019t move.', '\u201cEvery turn we say: this turn.\u201d', '\u201cHe can\u2019t swim either,\u201d says the bear, of the other bear.'] },

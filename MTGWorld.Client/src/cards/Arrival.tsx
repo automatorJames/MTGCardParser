@@ -11,10 +11,10 @@ import './arrival.css'
 /** How long a card is shown large, a rarer one longer, and how long its words are left after it has flown, in milliseconds. */
 const SHOWN = [1700, 1900, 2300, 2700], RISE = 480, FLY = 520, READ = 1300
 
-/** Where in the world it came from, on the screen: whoever was met, spoken to or stood at, else the player. */
+/** Where in the world it came from, on the screen: whoever was met, spoken to or stood at, else the player, as also for what has just flown to them out of a chest. */
 function whence(game: Game, line: string): { x: number; y: number } | null {
   const { sim } = game, near = [...sim.actors, ...sim.mobs].find(a => a.name && line.includes(a.name) && Math.hypot(a.x - sim.player.x, a.y - sim.player.y) < 8)
-  const of = sim.encounter?.foe ?? near ?? sim.speech?.of ?? sim.player
+  const of = sim.encounter?.foe ?? near ?? (sim.speech && (isActor(sim.speech.of) || sim.speech.of.piece !== 'chest') ? sim.speech.of : sim.player)
   return game.spot(of.x, of.y, isActor(of) ? 1 : 0.6)
 }
 

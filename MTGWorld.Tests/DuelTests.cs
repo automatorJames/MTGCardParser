@@ -103,6 +103,62 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void A_duel_can_be_bought_off_once_for_more_each_time_and_both_keep_their_cards()
+    {
+        var x = Begin();
+        var before = Counts(_cards.Game.Open(x.Id));
+        int Coins() => _cards.Game.Open(x.Id).Coins;
+        var had = Coins();
+        foreach (var (times, price) in new[] { (0, 24), (1, 36), (2, 48), (3, 60) })
+        {
+            // How strong it is isn't for the page to say.
+            var duel = _duels.Begin(x.Id, new Challenge("Savannah Lions", "Savannah Lions", 1, 20));
+            Assert.Equal(new PayOffView(PayOff.Price(2, times), times), duel.PayOff);
+            Assert.Equal((price, duel.PayOff), (duel.PayOff.Price, _duels.Current(x.Id).PayOff));
+            Assert.Equal(had -= price, _duels.BuyOff(x.Id, duel.Id).Coins);
+            Assert.Null(_duels.Current(x.Id));
+            Assert.DoesNotContain(_matches.All, m => m.Id == duel.Match);
+            Assert.Throws<RefusedException>(() => _duels.BuyOff(x.Id, duel.Id));
+            Assert.Null(_duels.Leave(x.Id, duel.Id).Won);
+            Assert.Equal((had, times + 1), (Coins(), new Ledger(_cards.Store).Latest(x.Id, "payoff").Count));
+        }
+        // Two hundred coins don't go far, and what isn't there can't be paid.
+        var last = _duels.Begin(x.Id, new Challenge("Savannah Lions", "Savannah Lions", 1, 20));
+        Assert.True(last.PayOff.Price > had);
+        Assert.Throws<RefusedException>(() => _duels.BuyOff(x.Id, last.Id));
+        Assert.Equal((last.Id, had), (_duels.Current(x.Id).Id, Coins()));
+        Assert.Equal(before, Counts(_cards.Game.Open(x.Id)));
+        Assert.Equal(0, new Ledger(_cards.Store).Count(x.Id, "duel"));
+    }
+
+    [Fact]
+    public void Nobody_is_paid_off_whom_the_player_went_looking_for_nor_the_little_ones()
+    {
+        foreach (var with in new[] { new Challenge("Juggernaut", "Gatekeeper", 4, 34, Balance.Guardian), new Challenge("Juggernaut", "Gatekeeper", 4, 34, Key: "bounty/1"), new Challenge("Juggernaut", "Gatekeeper", 4, 34, Place: "dungeon/3/1"), new Challenge("Bear Cub", "Bear Cub", 1, 10) })
+        {
+            var x = Begin();
+            var duel = _duels.Begin(x.Id, with);
+            Assert.Null(duel.PayOff);
+            Assert.Throws<RefusedException>(() => _duels.BuyOff(x.Id, duel.Id));
+            Assert.Equal((duel.Id, x.Coins), (_duels.Current(x.Id).Id, _cards.Game.Open(x.Id).Coins));
+        }
+    }
+
+    [Fact]
+    public void Always_paying_makes_one_poor()
+    {
+        for (var strength = 1; strength <= 5; strength++)
+        {
+            // Once is less than such a duel pays. But two in a day are more than two won bring in.
+            Assert.InRange(PayOff.Price(strength, 0), PayModule.For(strength, false) * 3 / 4, PayModule.For(strength, false) - 1);
+            Assert.True(PayOff.Price(strength, 0) + PayOff.Price(strength, 1) > 2 * PayModule.For(strength, false));
+            Assert.True(PayOff.Price(strength, 2) > PayOff.Price(strength, 1));
+        }
+        // Whoever plays none of them is through what a game begins with within a day.
+        Assert.True(Enumerable.Range(0, 6).Sum(x => PayOff.Price(1, x)) > Starters.Coins);
+    }
+
+    [Fact]
     public void Who_guards_a_door_plays_a_deck_of_their_own_whatever_the_page_calls_them()
     {
         var x = Begin();
