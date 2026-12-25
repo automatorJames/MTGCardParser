@@ -84,21 +84,48 @@ test('crossing a seam, the old track fades and the new one comes up under it: no
   for (let t = 0; t < 14; t += DT) {
     s.step(DT, only(5))
     const all = [...s.levels.values()]
-    for (const [k, v] of s.levels) assert.ok(Math.abs(v - (last.get(k) ?? 0)) < 0.01, 'it jumps')
+    for (const [k, v] of s.levels) assert.ok(Math.abs(v - (last.get(k) ?? 0)) < 0.02, 'it jumps')
     assert.ok(Math.hypot(...all.map(loudness)) > 0.45, `nearly silent at ${t}`)
     assert.ok(all.filter(v => v > 0.55).length <= 1, `two at once at ${t}`)
     if (!done && s.levels.get(LANDS[5]) === 1) done = t
     last = new Map(s.levels)
   }
-  assert.ok(done > 5 && done < 9, `took ${done} s`)
+  assert.ok(done > 1.2 && done < 2, `took ${done} s`)
   assert.deepEqual([...s.levels], [[LANDS[5], 1]])
+})
+
+test('whoever goes to and fro over a border keeps the music they came to, until they have gone for good', () => {
+  const s = new Seams(), share = (to: number) => { const l = REGIONS.map(() => 0); l[1] = 1 - to; l[2] = to; return l }
+  let turns = 0, was = LANDS[1] as string
+  for (let t = 0; t < 40; t += DT) {
+    s.step(DT, share(t < 5 ? 0 : 0.5 - Math.cos((t - 5) * 2.2) * 0.32))
+    if (s.piece !== was) { turns++; was = s.piece! }
+  }
+  assert.equal(turns, 1)
+  for (let t = 0; t < 2; t += DT) s.step(DT, share(0))
+  assert.equal(s.piece, LANDS[1])
+  // Well inside, there is nothing left to be slow about.
+  for (let t = 0; t < 0.6; t += DT) s.step(DT, share(1))
+  assert.equal(s.piece, LANDS[2])
+})
+
+test('the walk goes over to the louder of two pieces, and on a beat', () => {
+  const s = new Seams(), rate = 1.7
+  let beat = 0.3, changed = -1
+  for (let t = 0; t < 3; t += DT) { s.step(DT, only(1)); s.follow((beat += DT * rate)) }
+  assert.equal(s.lead, LANDS[1])
+  for (let t = 0; t < 3 && changed < 0; t += DT) { s.step(DT, only(4)); s.follow((beat += DT * rate)); if (s.lead === LANDS[4]) changed = t }
+  assert.ok(beat % 1 < DT * rate + 1e-9, `on ${beat}`)
+  assert.ok(changed > 0.4 && changed < 2, `after ${changed} s`)
+  s.step(DT, only(4), 'wander'); s.follow(beat + 0.5)
+  assert.equal(s.lead, 'wander')
 })
 
 test('neither walking along a seam nor cutting a corner changes the music, and a town has its own at once', () => {
   const s = new Seams()
   for (let t = 0; t < 8; t += DT) s.step(DT, only(1))
   for (let t = 0; t < 20; t += DT) { const o = 0.5 + Math.sin(t * 3) * 0.09, l = REGIONS.map(() => 0); l[1] = 1 - o; l[6] = o; s.step(DT, l) }
-  for (let t = 0; t < 0.7; t += DT) s.step(DT, only(6))
+  for (let t = 0; t < 0.3; t += DT) s.step(DT, only(6))
   s.step(DT, only(1))
   assert.deepEqual([...s.levels], [[LANDS[1], 1]])
   s.step(DT, only(1), 'wander')
@@ -108,7 +135,7 @@ test('neither walking along a seam nor cutting a corner changes the music, and a
   s.step(DT, only(1))
   assert.ok(s.cut)
   assert.deepEqual([...s.levels], [[LANDS[1], 1]])
-  for (let t = 0; t < 1.5; t += DT) s.step(DT, only(2))
+  for (let t = 0; t < 0.6; t += DT) s.step(DT, only(2))
   assert.ok(!s.cut && s.piece === LANDS[2] && s.levels.get(LANDS[1])! > 0.7)
 })
 

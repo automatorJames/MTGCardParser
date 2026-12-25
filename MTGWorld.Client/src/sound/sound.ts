@@ -27,6 +27,8 @@ const CARRIES = new Set<Happening['kind']>(['snore', 'whistle', 'ah', 'sneeze', 
 const ANSWER = 0.02
 /** How fast the music changes where it does so at once: the last piece is all but gone in three times the first, and the new one is there before its first note, which falls after the third. In seconds. */
 const CUT = { fall: 0.1, rise: 0.02, first: 0.1 }
+/** How much of the way to the next piece's tempo the clock goes each time it is seen to, some sixteen times a second: it is there as the last piece is gone. */
+const GLIDE = 0.2
 /** How many beats somebody's own flourish lasts, before the showdown's tune comes in. */
 const STING = 2
 
@@ -131,7 +133,7 @@ export class Sound {
     // The clock leans to whatever is loudest, a little at a time; what has been written down already stays as it is.
     let tempo = 0, sum = 0
     for (const [name, level] of this.seams.levels) { tempo += this.voice(name).player.version.tempo * level; sum += level }
-    if (sum > 0) this.beat.turn(Math.max(this.written, this.ctx.currentTime), this.written ? this.beat.tempo + (tempo / sum - this.beat.tempo) * 0.05 : tempo / sum)
+    if (sum > 0) this.beat.turn(Math.max(this.written, this.ctx.currentTime), this.written ? this.beat.tempo + (tempo / sum - this.beat.tempo) * GLIDE : tempo / sum)
     this.written = until
     if (this.playing) for (const name of this.seams.levels.keys()) { const { player, hands } = this.voice(name); player.upTo(hands, this.beat, until, this.dark) }
   }
@@ -148,8 +150,7 @@ export class Sound {
   get pulse(): Pulse | null {
     if (this.ctx.state !== 'running' || !this.written) return null
     this.smooth()
-    let lead: PieceName | null = null, most = 0
-    for (const [name, level] of this.seams.levels) if (level > most) { most = level; lead = name }
+    const { lead } = this.seams
     if (!lead) return null
     const { player } = this.voice(lead), { swing: late, meter } = pieceOf(lead), { beat, even } = this, { began } = player
     return {
@@ -187,6 +188,7 @@ export class Sound {
     for (const [name, level] of seams.levels) this.voice(name).gain.gain.setTargetAtTime(loudness(level), t, seams.cut ? CUT.rise : 0.05)
     for (const [name, p] of this.players) if (!seams.levels.has(name)) p.gain.gain.setTargetAtTime(0, t, seams.cut ? CUT.fall : 0.05)
     if (seams.piece !== was && seams.cut) this.strike(seams.piece!)
+    seams.follow(this.beat.beatAt(t))
   }
 
   /** Has a piece begin now, on a beat of its own: whoever goes in at a door doesn't wait for the last one's. */
