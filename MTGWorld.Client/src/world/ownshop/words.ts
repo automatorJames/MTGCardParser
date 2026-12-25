@@ -23,7 +23,7 @@ const NEWS: Record<string, readonly string[]> = {
   ],
   above: ['{who} paid {coins} for {card} without looking at the number. Norbert looked at it for them.', '{who} said {coins} for {card} was robbery, and then paid it, robbed.', '{who} had wanted {card} since childhood. {coins}. Childhood is expensive.'],
   rush: ['{who} queued since dawn for the new set, and had {card} for {coins}.', '{who} elbowed four people to get at {card}. {coins}, and an apology.', '{who} bought {card} for {coins}, still warm from the printer.'],
-  poor: ['{who} fell in love with {card}, turned out both pockets, and left a button.', '{who} came to visit {card} again. One day, they said. One day.', '{who} offered Norbert a turnip for {card}. Norbert held firm.'],
+  poor: ['{who} fell in love with {card}, turned out both pockets, and left a button.', '{who} came to visit {card} again. One day, they said. One day.', '{who} offered Norbert a turnip for {card}. Norbert held firm.', '{who} asked whether {card} could be had by the week.', '{who} counted out what {card} costs, got as far as seven, and began again.'],
   dear: ['{who} looked at {card}, then at the price, then at the door.', '{who} read the price of {card} out loud, twice, slower the second time.', '{who} laughed at what you ask for {card}. Not a nice laugh.', '{who} would have had {card} for less. They told Norbert how much less. Norbert forgot.'],
   bare: ['{who} came in, admired the empty shelves, and left with a sense of space.', '{who} tried to buy Norbert.', '{who} found nothing to their taste, and stroked the wallpaper instead.', '{who} only came in to get warm. The till did not.'],
   fake: ['{who} held {card} up to the light. The light said no. They tore it in half, and told the street.', '{who} licked {card}. It came off on their tongue. So did your good name, a little.'],
@@ -58,6 +58,23 @@ export function newsLines(news: readonly OwnNews[]): string[] {
     used.set(n.kind, had.add(way))
     return newsLine(n, way)
   })
+}
+/** What is worth telling: of those who bought nothing, each way there is to tell it once, and the rest are only counted. */
+export function worthTelling(news: readonly OwnNews[]): OwnNews[] {
+  const told = new Map<string, number>(), left: OwnNews[] = []
+  const kept = news.filter(n => {
+    if (n.kind === 'others') { left.push(n); return false }
+    if (n.kind !== 'poor' && n.kind !== 'dear' && n.kind !== 'bare') return true
+    const times = told.get(n.kind) ?? 0
+    told.set(n.kind, times + 1)
+    if (times < NEWS[n.kind].length) return true
+    left.push(n)
+    return false
+  })
+  if (!left.length) return kept
+  const more: OwnNews = { kind: 'others', seed: left[0].seed, creature: null, card: null, with: null, count: 0, coins: 0 }
+  for (const n of left) { more.count += n.count; if (n.kind === 'others') more.coins += n.coins }
+  return [...kept, more]
 }
 export const newsTone = (kind: string): 'good' | 'bad' | 'plain' => (['sold', 'above', 'rush'].includes(kind) || kind.startsWith('foiled') ? 'good' : /fake|worn|burgled/.test(kind) ? 'bad' : 'plain')
 

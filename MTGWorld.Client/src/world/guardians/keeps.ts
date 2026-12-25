@@ -15,7 +15,7 @@ export const KEEPS: Guardian[] = [
     cheat: [
       'I have been up since three. I already have a land out. You had the same morning I did.',
       'One land before breakfast, as ever. And whatever flies in my house flies better. For you as well!',
-      'Two lands before breakfast. And in this citadel everyone in white stands up straighter. EVERYONE.',
+      'A land before breakfast, as ever. And in this citadel everyone in white stands up straighter. EVERYONE.',
     ],
   },
   // An octopus in a judge's wig whose arms each have a vote, and use it.
@@ -47,7 +47,7 @@ export const KEEPS: Guardian[] = [
     cheat: [
       'I start with twenty-four life. Clean living. I have not touched food in ages.',
       'Twenty-seven life, and my personal trainer stands beside me. He is very thin. I envy him.',
-      'Thirty life! I have never felt better. And the moon is bad tonight, which suits my complexion.',
+      'I begin with the same life as you. It\u2019s all the rage. But the moon is bad tonight, which suits my complexion.',
     ],
   },
   // A volcano of a duchess who has been told to count to ten.
@@ -79,7 +79,7 @@ export const KEEPS: Guardian[] = [
     cheat: [
       'That is not a wall. That is my uncle. He is staying to watch.',
       'My uncle the wall is here again, and he has brought a forest. It was on his way.',
-      'A forest, a very old aunt made of roots, and the sap is up. Yours as well. It is spring. Enjoy it.',
+      'A forest, one card more, five more life, an old aunt made of roots. And the sap is up. Yours too. Enjoy it.',
     ],
   },
   // A clockwork tyrant lizard whose key is in the one place its arms will never reach.
@@ -95,7 +95,7 @@ export const KEEPS: Guardian[] = [
     cheat: [
       'One workshop. Already running. I left it on. Nine hundred years ago.',
       'One ring. Like a small sun. It winds the others. It cannot wind me. I tried.',
-      'The ring. One more card. And my beast. It was a toy. I had no one else. To play with.',
+      'The ring. One more card. And my gnomes. They were toys. I had no one else. To play with.',
     ],
   },
 ]

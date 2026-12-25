@@ -10,5 +10,6 @@ export function leaving(sim: Sim): string | null {
   if (area.kind === 'town') return `Leave ${area.name}`
   if (area.kind === 'room') return `Leave ${the(area.name)}`
   if (area.plan?.startsWith('painted')) return `Climb out of ${area.name}`
-  return by?.kind === 'dungeon' ? `Climb out of the ${area.name.replace(/^The /, '')}` : `Leave the ${area.name.replace(/^The /, '')}`
+  // The Belfry Below, but Fort Pardon.
+  return `${by?.kind === 'dungeon' ? 'Climb out of' : 'Leave'} ${area.name.replace(/^The /, 'the ')}`
 }

@@ -15,13 +15,13 @@ static class PassesGuardians
         new("percival", "Percival Smalls",
             new("Something Behind You", "4 Hypnotic Specter; 3 Sengir Vampire; 2 Bog Wraith; 2 Frozen Shade; 2 Royal Assassin; 1 Juzám Djinn; 1 Vesuvan Doppelganger; 1 Nightmare; 3 Terror; 2 Psionic Blast; 1 Control Magic; 1 Dark Ritual; 4 Underground Sea; 9 Swamp; 4 Island", new(Life: -6, Play: ["Nether Shadow"])),
             new("Gregory Did That", "3 Abyssal Specter; 3 Hypnotic Specter; 3 Order of the Ebon Hand; 2 Sengir Vampire; 2 Hoar Shade; 1 Ihsan's Shade; 1 Baron Sengir; 3 Hymn to Tourach; 3 Dark Banishing; 1 Psionic Blast; 1 Control Magic; 4 Underground Sea; 3 Underground River; 8 Swamp; 2 Island", new(Life: -6, Play: ["Frozen Shade"])),
-            new("The Taller Half", "3 Dauthi Slayer; 3 Dauthi Horror; 2 Dauthi Marauder; 2 Thalakos Mistfolk; 2 Phantom Warrior; 2 Hypnotic Specter; 1 Dauthi Mercenary; 1 Dauthi Warlord; 2 Diabolic Edict; 2 Hymn to Tourach; 1 Bad Moon; 1 Terror; 1 Curiosity; 4 Underground Sea; 3 Underground River; 8 Swamp; 2 Island", new(Cards: 1, Play: ["Dauthi Marauder"]))),
+            new("The Taller Half", "3 Dauthi Slayer; 3 Dauthi Horror; 2 Dauthi Marauder; 2 Thalakos Mistfolk; 2 Phantom Warrior; 2 Hypnotic Specter; 1 Dauthi Mercenary; 1 Dauthi Warlord; 2 Diabolic Edict; 2 Hymn to Tourach; 1 Bad Moon; 1 Terror; 1 Curiosity; 4 Underground Sea; 3 Underground River; 8 Swamp; 2 Island", new(Cards: 1, Life: 5, Play: ["Dauthi Marauder"]))),
 
         // Black and red: a demon who cooks. Everything is burned.
         new("brimble", "Chef Brimble",
             new("The Set Menu", "3 Cuombajj Witches; 3 Sedge Troll; 2 Erg Raiders; 2 Granite Gargoyle; 2 Dragon Whelp; 2 Sengir Vampire; 1 Shivan Dragon; 3 Lightning Bolt; 2 Chain Lightning; 2 Fireball; 1 Terror; 4 Badlands; 7 Mountain; 6 Swamp", new(House: "Copper Tablet")),
             new("Everything Is Overdone", "3 Knight of Stromgald; 3 Sedge Troll; 2 Storm Shaman; 2 Balduvian Horde; 2 Sengir Vampire; 1 Krovikan Vampire; 1 Shivan Dragon; 4 Lightning Bolt; 3 Incinerate; 1 Fireball; 1 Aeolipile; 4 Badlands; 3 Sulfurous Springs; 5 Swamp; 5 Mountain", new(Lands: 1, Cards: 1)),
-            new("Second-Degree Dinner", "3 Mogg Fanatic; 3 Suq'Ata Lancer; 2 Fireslinger; 2 Fallen Askari; 2 Nekrataal; 1 Shard Phoenix; 1 Shivan Dragon; 4 Lightning Bolt; 3 Incinerate; 1 Kaervek's Torch; 1 Cursed Scroll; 4 Badlands; 3 Sulfurous Springs; 4 Swamp; 6 Mountain", new(Life: 5, House: "Furnace of Rath"))),
+            new("Second-Degree Dinner", "3 Mogg Fanatic; 3 Suq'Ata Lancer; 2 Fireslinger; 2 Fallen Askari; 2 Nekrataal; 1 Shard Phoenix; 1 Shivan Dragon; 4 Lightning Bolt; 3 Incinerate; 1 Kaervek's Torch; 1 Cursed Scroll; 4 Badlands; 3 Sulfurous Springs; 4 Swamp; 6 Mountain", new(Life: 10, House: "Furnace of Rath"))),
 
         // Red and green: a grandmother who knits, and her very large grandchildren.
         new("nana", "Nana Thunderhoof",
@@ -39,7 +39,7 @@ static class PassesGuardians
         new("lintel", "Lintel",
             new("Knock First", "3 Yotian Soldier; 3 Su-Chi; 3 Serra Angel; 2 Wall of Spears; 2 Wall of Swords; 1 Living Wall; 1 Triskelion; 2 Jade Statue; 2 Icy Manipulator; 3 Swords to Plowshares; 1 Sol Ring; 3 Mishra's Factory; 14 Plains", new(Life: 5)),
             new("Who's There?", "3 Serra Angel; 2 Shield Sphere; 2 Phyrexian War Beast; 2 Su-Chi; 2 Abbey Gargoyles; 1 Walking Wall; 1 Soldevi Simulacrum; 1 Snow Fortress; 1 Triskelion; 1 Jade Statue; 2 Serrated Arrows; 3 Swords to Plowshares; 1 Icy Manipulator; 1 Sol Ring; 4 Mishra's Factory; 1 Kjeldoran Outpost; 12 Plains", new(Life: 5, Play: ["Walking Wall"])),
-            new("The Portcullis Is Down", "2 Serra Angel; 1 Archangel; 1 Triskelion; 3 Jade Statue; 3 Chimeric Sphere; 4 Swords to Plowshares; 2 Cursed Scroll; 2 Icy Manipulator; 2 Mind Stone; 1 Serrated Arrows; 1 Wrath of God; 1 Sol Ring; 4 Mishra's Factory; 2 Stalking Stones; 11 Plains", new(Lands: 1, House: "Portcullis"))),
+            new("The Portcullis Is Down", "2 Serra Angel; 1 Archangel; 1 Triskelion; 3 Jade Statue; 3 Chimeric Sphere; 4 Swords to Plowshares; 2 Cursed Scroll; 2 Icy Manipulator; 2 Mind Stone; 1 Serrated Arrows; 1 Wrath of God; 1 Sol Ring; 4 Mishra's Factory; 2 Stalking Stones; 11 Plains", new(Lands: 1, Cards: 1, House: "Portcullis"))),
 
         // Blue and artifacts: a hermit crab with a cabinet of curiosities on her back. One of each, always; islands don't count.
         new("ottoline", "Ottoline Oddment",
@@ -51,6 +51,6 @@ static class PassesGuardians
         new("gormagog", "Gormagog the Unstoppable",
             new("Avalanche, Pocket Size", "4 Juggernaut; 3 Dragon Engine; 2 Brass Man; 2 Atog; 2 Su-Chi; 1 Clockwork Beast; 1 Triskelion; 4 Lightning Bolt; 1 Fireball; 2 Black Vise; 1 Sol Ring; 3 Mishra's Factory; 14 Mountain", new(Play: ["Ornithopter", "Ornithopter"])),
             new("Wound Too Tight", "3 Juggernaut; 3 Phyrexian War Beast; 2 Ball Lightning; 2 Clockwork Steed; 1 Soldevi Sentry; 1 Atog; 1 Clockwork Swarm; 1 Clockwork Avian; 1 Clockwork Beast; 1 Triskelion; 3 Lightning Bolt; 2 Incinerate; 1 Black Vise; 1 Sol Ring; 4 Mishra's Factory; 13 Mountain", new(Life: -9, Play: ["Ornithopter", "Aesthir Glider"])),
-            new("Nine Inches of Doom", "3 Juggernaut; 2 Mogg Fanatic; 2 Jackal Pup; 2 Phyrexian War Beast; 2 Ball Lightning; 1 Patchwork Gnomes; 1 Su-Chi; 1 Thopter Squadron; 1 Triskelion; 4 Lightning Bolt; 2 Incinerate; 1 Cursed Scroll; 1 Sol Ring; 4 Mishra's Factory; 1 Ancient Tomb; 12 Mountain", new(Cards: 1, Life: -10, Play: ["Juggernaut"]))),
+            new("Nine Inches of Doom", "2 Juggernaut; 2 Mogg Fanatic; 2 Jackal Pup; 2 Ornithopter; 2 Phyrexian War Beast; 2 Patchwork Gnomes; 2 Goblin Digging Team; 1 Su-Chi; 2 Obsianus Golem; 1 Thopter Squadron; 1 Triskelion; 2 Lightning Bolt; 1 Incinerate; 1 Shatter; 2 Mishra's Factory; 15 Mountain", new(Life: -10, Play: ["Juggernaut"]))),
     ];
 }
