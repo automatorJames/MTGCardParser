@@ -244,6 +244,16 @@ all, so games are the likely limit. That speaks for one base and few specialists
 plays best, specialists or LoRA-like layers for archetypes, combos or decks included; the goal is better than most skilled humans. The
 first test: a specialist for one combo deck and one aggressive deck against the base playing the same decks.
 
+### Where it stands: stopped on 25 December 2026, 15:10, at the user's word
+
+Model training is on hold (the user's wish). In its place Opus agents play to win against the bot, a second agent reviews the games, and what holds up under strong play is mended; the user's own F8 reports come first. Live is a0ed8e633. To pick up, in this order:
+
+1. **Close choices played out** won their match (57.2%; `BOT-MODEL.md`) and are to be switched on in the service.
+2. **`hasty`** in its new form is measured harmless in 60 fresh games: on by default again (`SearchOptions`, the arena and `BotFactory`).
+3. **The user's report on Vengeful Possession** (`20261225-202501-31d171021d-g1-t17`, open) has two halves. The better of two targets that score level: begun on the branch `h2-targets`. And the borrowed creature stayed at home, where attacking with it as well is worth 17 points (±9) in strong play, 64 deals, while the rollouts call it 11 points worse (126 against 172 wins of 400), for a reason not found yet. One fault seen on the way: `CombatPlans.SwingBack` counts a borrowed creature among the player's blockers, though it will be the opponent's by then.
+4. **The match of `kills` and `ambush`** (seed 1160000000, 1,000 pairs, `C:/tmp/ag/h2/match-g`): read once with `python C:/tmp/ag/m1/pairs.py 1000 1160000000` when all 2,000 games are in; the rule is in `BOT-MODEL.md`.
+5. **A third round of agents** (20 games) with all of that in.
+
 ## Decisions
 
 - 2026-12-22: the order above is agreed. The Scryfall rulings file may be used; it is at `%LocalAppData%/MTGDuel/assets/bulk/rulings.jsonl.gz`,

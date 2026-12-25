@@ -476,6 +476,12 @@ The folder holds the program, the rules file, the decks and the judge. A part of
 
 **Checked before:** four games of seed 5,220,000 (not in the match), played by the start command on this machine alone, twice, with three games at once and with two: the same moves both times, 4 of 4, and none threw. The new side took 7.9 and 9.6 seconds a searched decision there, the old 0.43 and 0.49, on efficiency cores shared with other work; the longest single answer was 53 seconds against 1.6. No worker has been tried with this folder.
 
+### The result: better, and not switched on yet
+
+Read once on 25 December 2026, with all 600 games in and none thrown: playing close choices out won 343 and lost 257, **57.2% (95% interval by pairs 53.9% to 60.5%)**. By the rule above it goes live with `closeseconds=5`. That is still to be done: the settings of the new side as defaults of `search` in `BotFactory` (`closedeals=0` for none), then the six test groups and a publish.
+
+**What 5 seconds cut on eight cores**, reckoned from choices timed on 16 to 32 threads, not measured: 14 to 28% of 50 choices of a bot at horizon 1, and 3 to 5 of 7 in the match's form, with 6.0 to 7.6 of the 8 deals still counting. With 8 seconds it is 8 to 10%, and none to 2 of the 7. The "none of 52" above holds for 16 to 32 threads only. If the first live games show most double checks running into the limit, 8 seconds is the better value.
+
 ## Kills and ambushes in the rollouts, fixed before its first game
 
 Written on 25 December 2026, before any game of the match. The player of the rollouts seldom killed where strong play did: on 42 positions of new games in which the bot was near death (2,420 deals each played by all three, none of them seen while the changes were written) strong opponents killed it by the end of their next turn in 57.4%, the rollouts' player in 45.3%. So the search thought itself safer than it was, and its own kills further off.
