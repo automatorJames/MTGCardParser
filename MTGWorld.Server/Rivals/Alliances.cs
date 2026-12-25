@@ -8,7 +8,7 @@ static class AlliancesRivals
         // Everything it does is a present for somebody: cards, life, a free forest to walk through.
         new("Phelddagrif", "Compliments of the Hippo", "4 Phelddagrif; 3 Birds of Paradise; 2 Fyndhorn Elves; 3 Erhnam Djinn; 1 Juniper Order Advocate; 1 Ivory Gargoyle; 1 Kaysa; 1 Arcades Sabboth; 2 Swords to Plowshares; 2 Arcane Denial; 2 Howling Mine; 1 Nature's Blessing; 3 Savannah; 2 Tropical Island; 2 Tundra; 1 City of Brass; 1 Thawing Glaciers; 5 Forest; 2 Plains; 1 Island"),
         new("Storm Crow", "The Crow Brings the Weather", "4 Storm Crow; 2 Flying Men; 2 Giant Albatross; 2 Aesthir Glider; 2 Silver Erne; 1 Thunder Wall; 1 Wind Spirit; 2 Storm Elemental; 1 Sibilant Spirit; 2 Unstable Mutation; 2 Psionic Blast; 2 Force of Will; 1 Control Magic; 15 Island; 1 Soldevi Excavations"),
-        // Two must die before he will come: serfs, worms and shadows, none of whom mind much.
+        // Two must die before he will come: serfs and walking dead, none of whom mind much.
         new("Lord of Tresserhorn", "Two Servants, Please", "2 Lord of Tresserhorn; 3 Sengir Autocrat; 3 Feast or Famine; 2 Sedge Troll; 2 Hypnotic Specter; 2 Order of the Ebon Hand; 2 Sengir Vampire; 1 Balduvian Dead; 1 Keeper of Tresserhorn; 1 Ashen Ghoul; 3 Lightning Bolt; 1 Terror; 4 Badlands; 3 Underground Sea; 1 Volcanic Island; 1 City of Brass; 8 Swamp"),
         // What the Horde throws away at random may well be Guerrilla Tactics.
         new("Balduvian Horde", "All Shouting at Once", "4 Balduvian Horde; 4 Balduvian Barbarians; 2 Keldon Warlord; 2 Storm Shaman; 2 Balduvian War-Makers; 2 Dragon Whelp; 1 Eron the Relentless; 3 Lightning Bolt; 3 Incinerate; 1 Guerrilla Tactics; 15 Mountain; 1 Balduvian Trading Post"),
