@@ -8,6 +8,7 @@ import { PACKS } from './packs.ts'
 import { GUARDIANS } from './guardians.ts'
 import { NIGHT } from './night.ts'
 import { SMALL } from './small.ts'
+import { TALENTS } from './talents.ts'
 import { deep } from './deep.ts'
 
 // What is heard of a happening, by its kind, past the first of them (effects.ts). A new one, or a file of them, is a file
@@ -24,5 +25,6 @@ export const NOISES: Noises = {
   ...NIGHT,
   snip,
   ...SMALL,
+  ...TALENTS,
   ...deep,
 }
