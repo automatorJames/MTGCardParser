@@ -244,6 +244,16 @@ test('what is remembered goes into the saved game: a duel lost is told from a dr
   assert.deepEqual(again.memory.events, all.memory.events)
 })
 
+test('what was read lately is not read again in the next town', () => {
+  const { sim, towns } = fresh(), read: string[] = []
+  let again = 0
+  for (const town of towns.slice(0, 6)) {
+    const all = draftsFor(sim, { events: [], paid: [], read }, town)
+    for (const kind of ['hunt', 'fetch', 'collect']) { const { words } = all.find(d => d.bounty.kind === kind)!; if (read.includes(words)) again++; read.push(words) }
+  }
+  assert.ok(again <= 1, `${again} of 18`)
+})
+
 test('places are called by their names', () => {
   const { sim, towns: [a, b] } = fresh()
   assert.equal(placeWords(sim, `way/${a.id}/${b.id}`), `By the road from ${a.name} to ${b.name}`)

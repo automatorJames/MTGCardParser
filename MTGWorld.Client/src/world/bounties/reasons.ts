@@ -40,7 +40,7 @@ export const HUNT_WORDS = {
   guests: {
     notices: [
       'You’ll know {patch}. It had been hunted quiet, and now {by} has moved the big ones in. {name} is the biggest. It’s {one}, and when it lies down of an evening, {town} gets dark early.',
-      '{patch} stood empty, and I’d got used to it. Now {by} has sent {name}: {one}, of the large size. It has my scarecrows on its fingers, and does a play with them. It isn’t a kind play.',
+      '{patch} stood empty, and I’d got used to it. Now {by} has sent {name}: {one}, of the large size. It has our scarecrows on its fingers, and does a play with them. It isn’t a kind play.',
     ],
     titles: ['of the Large Size', 'Who Blocks the Sun', 'the Second Helping'],
     greet: ['Speak up! You’re a long way down!', 'It was EMPTY. It said so on the gate.', 'Is that you shouting, or is it my knee?'],
@@ -226,6 +226,7 @@ export const COLLECT_WORDS = {
   ],
   hall: [
     { name: 'From the Second Table', notice: 'Go into the Duelists’ Hall in {next}, and you’ll find {player} at one of the tables, saying that nobody can beat {card}. I’d like to try that from the other end. {count} of them, please.', thanks: 'I’m off to {next}, then! If I’m not back by dark, they were right.' },
+    { name: 'A Cure for {next}', notice: '{player} plays at the hall in {next}, and has won with {card} so often that nobody there will sit down any more. {count} of them, please. I’ll sit down. Somebody has to, and I’ve brought a cushion.', thanks: 'I lost, but SLOWLY. They clapped. I’ve left the cushion there for next time.' },
   ],
   taken: [
     { name: 'Always Been in Favor', notice: '{patch} has been {by}’s since {day}, and that’s a short walk from {town}. I think it’s best to look as if we’d been in favor all along. Four different {color} cards for the window, please.', thanks: 'In the window they go. And if anybody else should come, I’ve kept the old ones.' },
@@ -238,15 +239,18 @@ export const COLLECT_WORDS = {
   ],
   game: [
     { name: 'Raising the Stakes', notice: '{kin} in {kintown} and I have played {about} for {years} years. It’s always been for buttons. Now I hear that over there they’ve got bored of buttons. Six commons, please, any at all, so that I’ve something to lose.', thanks: 'Commons! I feel dangerous. I’m four hundred buttons behind, you know.' },
+    { name: 'Double or Buttons', notice: 'I’ve played {about} with {kin} in {kintown} for {years} years, and I’ve won once. We were both so surprised that we had cake. Four different creatures, please. I mean to change the game, and I’ll say so when I’m ahead.', thanks: 'I’ve changed the game! I’ve lost at this one too, but it’s a fresh kind of losing.' },
   ],
   kin: [
     { name: 'Not Another Turnip', notice: '{kin} in {kintown} has a birthday, and is fond of {color} cards, or says so, to be kind. Four different ones, please. Last year I sent a turnip. I think that we’d both like to put that behind us.', thanks: 'Perfect. I’ll wrap them in the letter I got about the turnip.' },
+    { name: 'Best Foot Forward', notice: '{kin} is coming over from {kintown}, and has only ever heard from me how well I’m doing. Four different {color} cards, please, to leave about the house as if I hadn’t noticed them. I’ve hired a cat.', thanks: 'One on the stairs, one by the soap, two under the cat. It looks so careless!' },
   ],
   owe: [
     { name: 'All Square', notice: 'I’ve owed {kin} in {kintown} {about} for {years} years. We’ve agreed on cards instead. Five creatures, please, any at all, and then I can walk through {kintown} without a false beard.', thanks: 'All square! I’ll miss the beard. I’d begun to get letters addressed to it.' },
   ],
   recipe: [
     { name: 'The Secret of the {dish}', notice: '{kin} in {kintown} won’t give me the recipe for {about}. Not for money, and not for tears. But for three different instants, it seems, there may be something said about the onions. Three, please.', thanks: 'It’s the onions! It was ALWAYS the onions! You don’t put them in!' },
+    { name: 'As Good as {kintown}’s', notice: '{kin} in {kintown} makes the best {about} there is, and says so. I’ve made mine nine times now, and the dog has moved out. They play cards while it’s on the stove, I hear. Three different sorceries, please. It can’t hurt.', thanks: 'It hurt a bit. But it’s the best I’ve made! The dog came as far as the gate.' },
   ],
   visit: [
     { name: 'Before I Go', notice: 'I’m going over to {next} to see the hall there, and there’s {one} on that road. I’d rather not meet it with empty hands. Three different {color} cards, please. It needn’t know that I can’t play them.', thanks: 'Look at that! I hold them like this. No? The other way up? Like THIS.' },

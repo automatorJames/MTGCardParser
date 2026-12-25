@@ -26,7 +26,7 @@ import { type Bounty, COLLECTIONS, FETCHES, HUNTS, type Mark } from './written.t
 export interface Event { what: 'lost' | 'beat' | 'robber' | 'guardian' | 'set'; who: string; day: number; x: number; y: number }
 /** A bounty that was paid: whose it was and what it was about, whether they have thanked the player for it, and who else has said that they heard. */
 export interface Paid { key: string; kind: Bounty['kind']; name: string; creature?: string; thing?: string; soul: string; town: number; day: number; step: number; at?: string; thanked?: boolean; heard?: boolean; led?: boolean }
-export interface Memory { events: readonly Event[]; paid: readonly Paid[] }
+export interface Memory { events: readonly Event[]; paid: readonly Paid[]; /** Which words have hung on the boards lately (Draft.words): there are others to choose from. */ read?: readonly string[] }
 
 /** A notice as the page would have it. The reward is the server's affair, and so is the card of a deck that is asked for ({card}). */
 export interface Draft {
@@ -36,6 +36,8 @@ export interface Draft {
   strong: boolean
   /** Whose deck the card that is sought is out of: a creature, or somebody at a table. */
   deckOf?: string
+  /** The words it is made of, by how they begin. */
+  words: string
   bounty: Omit<Bounty, 'id' | 'from' | 'reward'> & { id?: string }
 }
 
@@ -72,7 +74,7 @@ export function whose(t: Tie, me: Soul): string {
 
 /** How a notice is signed. */
 export function signed(s: Soul): string {
-  const as = s.child ? 'seven and a half' : s.trade === 'Watch' ? 'of the watch' : s.spot === 'study' && !s.nth ? 'the elder' : s.trade === 'Marshal' ? 'marshal of the hall' : s.trade.toLowerCase()
+  const as = s.child ? ['six', 'seven and a half', 'nine, nearly', 'eight, and tall'][s.variant % 4] : s.trade === 'Watch' ? 'of the watch' : s.spot === 'study' && !s.nth ? 'the elder' : s.trade === 'Marshal' ? 'marshal of the hall' : s.trade.toLowerCase()
   return `${s.first}, ${as}${s.spot === 'inn' ? ', staying at the inn' : ''}`
 }
 
@@ -154,22 +156,23 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
   const tied = (n: number, fit: (t: Tie, me: Soul) => boolean = () => true) => mixed(grown(n).flatMap(s => tiesOf(world, s.id).filter(t => other(t, s).town !== town && !other(t, s).child && fit(t, s)).map(t => ({ who: s, tie: t, kin: whose(t, s), kintown: other(t, s).town.name, about: t.about, years: inWords(t.years), of: other(t, s) }))))[0]
   const person = (n: number) => one(grown(n))
 
-  const add = (to: Draft[], id: string, cause: string, who: Soul, bounty: Partial<Bounty> & { kind: Bounty['kind'] }, more: Partial<Draft> = {}) => {
+  const add = (to: Draft[], id: string, cause: string, who: Soul, text: string, bounty: Partial<Bounty> & { kind: Bounty['kind'] }, more: Partial<Draft> = {}) => {
     const { at } = bounty, courier = bounty.kind === 'fetch' && (bounty as { where?: string }).where === 'courier'
-    to.push({ id, strong: to === strong, bounty: { cause, soul: who.id, giver: signed(who), ...(at && { place: placeWords(sim, at, courier) }), step: 1, ...bounty } as Draft['bounty'], ...more })
+    to.push({ id, strong: to === strong, words: text.slice(0, 40), bounty: { cause, soul: who.id, giver: signed(who), ...(at && { place: placeWords(sim, at, courier) }), step: 1, ...bounty } as Draft['bounty'], ...more })
   }
   /** Out of a list of words one that can be said: those with {kin} want somebody who has some. */
+  const old = new Set(memory.read), unread = <T>(l: readonly T[], of: (x: T) => string): readonly T[] => { const good = l.filter(x => !old.has(of(x).slice(0, 40))); return good.length ? good : l }
   const said = (n: number, list: readonly string[]): { text: string; who: Soul; more: Record<string, string> } => {
-    const t = tied(n), text = one(list.filter(w => t || !w.includes('{kin}'))) ?? list[0]
+    const t = tied(n), text = one(unread(list.filter(w => t || !w.includes('{kin}')), w => w)) ?? list[0]
     return text.includes('{kin}') && t ? { text, who: t.who, more: { kin: t.kin, kintown: t.kintown } } : { text, who: person(n), more: {} }
   }
 
   function hunt(to: Draft[], cause: string, as: HuntCause, creature: string | undefined, at: string, more: Record<string, string> = {}, mark: Mark = 'plain', by?: Soul, step = 1) {
     if (!creature || (unique(creature) && !['taken', 'guests', 'muster'].includes(as)) || !grown(0).length) return
     const w = HUNT_WORDS[as], s = by ? { text: one(w.notices), who: by, more: {} } : said(0, w.notices)
-    const name = one(NAMES.filter(n => !n.includes(s.who.first))), b = { ...home, ...more, ...s.more, name, one: oneOf(creature), kind: kindOf(creature) }
+    const name = one(NAMES.filter(n => n !== 'Tuesday' && !n.includes(s.who.first))), b = { ...home, ...more, ...s.more, name, one: oneOf(creature), kind: kindOf(creature) }
     const [greet, beaten, thanks] = [w.greet, w.beaten, w.thanks].map(l => words(one(l), b))
-    add(to, `hunt/${cause}`, cause, s.who, { kind: 'hunt', creature, name, title: one(w.titles).replace('{next}', next!.name), mark, strength: 1, greet, beaten, thanks, notice: words(s.text, b), at, step } as Partial<Bounty> & { kind: 'hunt' })
+    add(to, `hunt/${cause}`, cause, s.who, s.text, { kind: 'hunt', creature, name, title: one(w.titles).replace('{next}', next!.name), mark, strength: 1, greet, beaten, thanks, notice: words(s.text, b), at, step } as Partial<Bounty> & { kind: 'hunt' })
   }
   const things = mixed(hands[1].flatMap(who => THINGS.filter(t => t.trade === who.trade).map(thing => ({ who, thing }))))
   let nth = 0
@@ -178,16 +181,16 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
     const has = of ?? things[nth++ % Math.max(1, things.length)]
     if (!has) return
     const { who, thing } = has, t = tiesOf(world, who.id).find(t => other(t, who).town !== town && !other(t, who).child), kin = of?.kin ? { kin: of.kin, kintown: of.kintown! } : t ? { kin: whose(t, who), kintown: other(t, who).town.name } : null
-    const text = one(list.filter(w => kin || !w.includes('{kin}')))
+    const text = one(unread(list.filter(w => kin || !w.includes('{kin}')), w => w))
     if (!text) return
     const told = words(text, { ...home, ...more, ...kin, thing: thing.thing }), miss = ` ${thing.miss}`
-    add(to, `fetch/${cause}`, cause, who, { kind: 'fetch', name: thing.name.replace('{who}', who.first), look: thing.look, joke: thing.joke, found: thing.found, thanks: thing.thanks, picture: thing.picture, notice: told.length + miss.length <= 300 ? told + miss : told, where, at, step } as Partial<Bounty> & { kind: 'fetch' })
+    add(to, `fetch/${cause}`, cause, who, text, { kind: 'fetch', name: thing.name.replace('{who}', who.first), look: thing.look, joke: thing.joke, found: thing.found, thanks: thing.thanks, picture: thing.picture, notice: told.length + miss.length <= 300 ? told + miss : told, where, at, step } as Partial<Bounty> & { kind: 'fetch' })
   }
   function collect(to: Draft[], cause: string, list: readonly Asks[], wants: Record<string, unknown>, more: Record<string, string> = {}, by?: { who: Soul; kin?: string; kintown?: string }, deckOf?: string, step = 1) {
-    const w = one(list), t = by ?? (w.notice.includes('{kin}') ? tied(2) : { who: person(2) })
+    const w = one(unread(list, w => w.notice)), t = by ?? (w.notice.includes('{kin}') ? tied(2) : { who: person(2) })
     if (!t?.who) return
     const b = { ...home, ...more, ...('kin' in t && t.kin ? { kin: t.kin, kintown: t.kintown! } : {}) }, count = inWords(Number(wants.count))
-    add(to, `collect/${cause}`, cause, t.who, { kind: 'collect', name: words(w.name, b), notice: words(w.notice, { ...b, count }), thanks: words(w.thanks, b), wants, step } as unknown as Partial<Bounty> & { kind: 'collect' }, deckOf ? { deckOf } : {})
+    add(to, `collect/${cause}`, cause, t.who, w.notice, { kind: 'collect', name: words(w.name, b), notice: words(w.notice, { ...b, count }), thanks: words(w.thanks, b), wants, step } as unknown as Partial<Bounty> & { kind: 'collect' }, deckOf ? { deckOf } : {})
   }
 
   // What came of the bounties that were paid lately: with whoever it was for, and three to a chain at the most.
@@ -220,8 +223,9 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
   const set = memory.events.findLast(e => e.what === 'set' && day - e.day <= NEWS && e.who === SET_NAMES[sim.released])
   if (set) {
     const news = { set: called(set.who), day: dayName(set.day) }, its = ROSTER.filter(k => k.set === set.who && !unique(k.name)), here = its.filter(k => k.home.includes(town.region))
-    hunt(strong, `set/${sim.released}/${town.region}`, 'set', one(here)?.name, way, news)
-    collect(strong, `set/${sim.released}`, COLLECT_WORDS.set, { count: 3, set: set.who }, news)
+    const newcomer = one(here.length ? here : its.filter(k => k.strength <= 3))
+    if (newcomer) hunt(strong, `set/${sim.released}/${newcomer.name}`, 'set', newcomer.name, way, news)
+    collect(strong, `set/${sim.released}/${town.id % 4}`, COLLECT_WORDS.set, { count: 3, set: set.who }, news)
   }
 
   // The player's own doings, if they were in these parts.
@@ -319,10 +323,12 @@ export function draftsFor(sim: Sim, memory: Memory, town: Site): Draft[] {
       const at = b.kind === 'hunt' ? way : b.kind !== 'fetch' ? undefined : b.where === 'dungeon' ? dungeon && `dungeon/${dungeon.id}` : b.where === 'house' ? cottage : b.where === 'castle' ? castle && `near/${castle.id}` : b.where === 'courier' ? way : undefined
       if (b.kind === 'fetch' && !at) return []
       const { id: _, from: __, reward: ___, ...said } = b
-      return [{ id: b.id, strong: false, bounty: { ...said, id: b.id, cause: `written/${b.id}`, soul: who.id, giver: signed(who), step: 1, ...(at && { at, place: placeWords(sim, at, b.kind === 'fetch' && b.where === 'courier') }) } as Draft['bounty'] }]
+      return [{ id: b.id, strong: false, words: b.id, bounty: { ...said, id: b.id, cause: `written/${b.id}`, soul: who.id, giver: signed(who), step: 1, ...(at && { at, place: placeWords(sim, at, b.kind === 'fetch' && b.where === 'courier') }) } as Draft['bounty'] }]
     }).slice(0, 2)
   }
-  return [...mixed(strong), ...(r() < 0.35 ? rest : []), ...mixed(common)]
+  // Words that have been read lately come after those that haven't.
+  const always = [...(r() < 0.35 ? rest : []), ...mixed(common)]
+  return [...mixed(strong), ...always.filter(d => !old.has(d.words)), ...always.filter(d => old.has(d.words))]
 }
 
 /** What the player did for somebody, as they and others speak of it. */
@@ -339,7 +345,7 @@ export function heardOf(sim: Sim, p: Paid, me: Soul): string | null {
   const b = doneFor(sim, p)
   return words(pickBy(p.key + me.id, HEARD[p.kind]), { ...b, what: theirs(b.what), giver: whose(t, me) })
 }
-export const offerOf = (b: Bounty): string => words(pickBy(b.notice, OFFERS[b.kind]), { what: b.kind === 'collect' ? 'some cards' : b.kind === 'fetch' ? midway(b.name) : b.name })
+export const offerOf = (b: Bounty): string => words(pickBy(b.notice, OFFERS[b.kind]), { what: b.kind === 'collect' ? 'some cards' : b.kind === 'fetch' ? thingOf(b) ?? midway(b.name) : b.name })
 /** Whoever hung it up, if it is one of the people of this world. */
 export const giverOf = (sim: Sim, b: Bounty): Soul | undefined => soulOf(sim.world, b.soul)
 export const thingOf = (b: Bounty): string | undefined => (b.kind === 'fetch' ? THINGS.find(t => t.look === b.look)?.thing : undefined)

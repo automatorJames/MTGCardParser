@@ -66,14 +66,16 @@ export const CLOSE = 7
 
 /** How many things are remembered; for how many seconds of the world a duel that ended and the server's word on it are the same one; and how long somebody speaks before they hold out their notice. */
 const KEPT = 40, SAME = 30, SPEAKS = 1.1
+/** And how many notices back somebody would say: I've read that before. */
+const LATELY = 18
 
 // What somebody has to say of a bounty of theirs goes before all else they would say (talk/matters.ts).
 MATTERS.push((sim, soul) => sim.systems.some(s => s.name === 'bounties') ? sim.system<Bounties>('bounties').matter(sim, soul) : null)
 
 export function bounties(): Bounties {
-  let events: Event[] = [], paid: Paid[] = [], latest: number | null = null, asker: Asker | null = null, read = '', holding: { left: number; with_: Hanging } | null = null
+  let events: Event[] = [], paid: Paid[] = [], words: string[] = [], latest: number | null = null, asker: Asker | null = null, read = '', holding: { left: number; with_: Hanging } | null = null
   let record: Record<string, readonly [number, number, number]> | null = null, lost: { who: string; x: number; y: number; time: number } | null = null
-  const grew = new Map<string, number>(), spoken = new Set<string>()
+  const grew = new Map<string, number>(), spoken = new Set<string>(), made = new Map<string, string>()
   const note = (sim: Sim, what: Event['what'], who: string, at: { x: number; y: number }) => {
     if (events.some(e => e.what === what && e.who === who && e.day === sim.day)) return
     events = [...events, { what, who, day: sim.day, x: Math.round(at.x), y: Math.round(at.y) }].slice(-KEPT)
@@ -136,12 +138,18 @@ export function bounties(): Bounties {
     get held() { return held },
     get lying() { return lying },
     spotOf: id => spots.get(id),
-    get memory() { return { events, paid } },
+    get memory() { return { events, paid, read: words } },
     get asker() { return asker },
-    draft: (sim, town) => draftsFor(sim, { events, paid }, town),
+    draft(sim, town) {
+      const all = draftsFor(sim, { events, paid, read: words }, town)
+      for (const d of all) made.set(d.id, d.words)
+      return all
+    },
 
     hang(sim, town, offers) {
       asker = null
+      const now = offers.flatMap(o => made.get(o.key.slice(0, -9)) ?? [])
+      words = [...words.filter(w => !now.includes(w)), ...now].slice(-LATELY)
       if (sim.town?.id !== town || held.length >= 3) return
       // Out in the street if there is one of theirs there, and not always the hunt.
       const may = new Set(asking(sim, town).map(s => s.id)), first = (town + sim.day) % 3, turned = [...offers.slice(first), ...offers.slice(0, first)].filter(o => o.bounty.soul && may.has(o.bounty.soul) && !spoken.has(o.key))
@@ -254,7 +262,7 @@ export function bounties(): Bounties {
       })
     },
 
-    save: () => (events.length || paid.length || latest ? { events, paid, latest } : undefined),
-    load(_, saved) { const s = saved as { events: Event[]; paid: Paid[]; latest: number | null }; events = s.events; paid = s.paid; latest = s.latest },
+    save: () => (events.length || paid.length || latest ? { events, paid, words, latest } : undefined),
+    load(_, saved) { const s = saved as { events: Event[]; paid: Paid[]; words?: string[]; latest: number | null }; events = s.events; paid = s.paid; words = s.words ?? []; latest = s.latest },
   }
 }
