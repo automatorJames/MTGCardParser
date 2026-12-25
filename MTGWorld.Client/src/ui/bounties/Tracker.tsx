@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type Bounties, CLOSE, type Held } from '../../world/systems/bounties.ts'
 import type { WidgetProps } from '../widgets/index.ts'
-import { bountiesOf, type Pay, payOf } from './api.ts'
+import { bountiesOf, type Pay, payOf, since } from './api.ts'
 import { Edge } from '../Edge.tsx'
 import './bounties.css'
 
@@ -52,7 +52,7 @@ function usePaid(pay: Pay | undefined, free: boolean, onPick: () => void): Pay['
     const id = pay.last?.id ?? 0, first = known.current === null
     if (known.current === id) return
     known.current = id
-    if (first) { for (const p of pay.picks) laid.current.add(p.id); return }
+    if (first && !since.won) { for (const p of pay.picks) laid.current.add(p.id); return }
     setNews(pay.last)
   }, [pay])
   useEffect(() => { if (!news) return; const t = setTimeout(() => setNews(null), 5200); return () => clearTimeout(t) }, [news])

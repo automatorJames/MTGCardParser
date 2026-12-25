@@ -25,9 +25,9 @@ export function Against({ duel, foe }: { duel: Duel & Sides; foe: { strength: nu
       {hunt ? <p className="titled">{hunt.title} <small>({hunt.creature})</small></p> : null}
       <p className="pips" role="img" aria-label={`Strength ${strength} of 5`}>{[1, 2, 3, 4, 5].map(n => <i key={n} className={n <= strength ? `on s${strength}` : undefined} />)}</p>
       {hunt ? <p className="greet">{hunt.greet}</p> : null}
-      <p>{duel.you && duel.them ? `You have ${duel.you.life} life, and ${it ? 'it has' : 'they have'} ${duel.them.life}. ${it ? 'It plays' : 'They play'}` : `${foe.life} life, and plays`} “{duel.deckName}”</p>
+      <p>{duel.you && duel.them ? `You have ${duel.you.life} life, and ${it ? 'it has' : 'they have'} ${duel.them.life}. ${it ? 'It plays' : 'They play'}` : `${foe.life} life, and plays`} “{duel.deckName}.”</p>
       {duel.learned ? <p className="learned"><Rosette /> {it ? 'It has' : 'They have'} learned from later sets than {it ? 'its' : 'their'} own.</p> : null}
-      <p className="record">{won + lost + drawn === 0 ? guardianOf(kind) ? 'You have never played them. Win, and the next set comes out.' : `You have never played ${one ? 'one of these' : it ? 'it' : 'them'}.` : [won && `won ${times(won)}`, lost && `lost ${times(lost)}`, drawn && `drawn ${times(drawn)}`].filter(Boolean).join(', ').replace(/^/, `Against ${!isKind(kind) ? duel.foe : `${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}`} you have `).replace(/, ([^,]*)$/, ' and $1') + '.'}{won === 0 && kind ? ` Win, and you may keep one of three of ${it ? 'its' : 'their'} cards as well.` : ''}</p>
+      <p className="record">{won + lost + drawn === 0 ? guardianOf(kind) ? 'You have never played them. Win, and the next set comes out.' : `You have never played ${one ? 'one of these' : it ? 'it' : 'them'}.` : [won && `won ${times(won)}`, lost && `lost ${times(lost)}`, drawn && `drawn ${times(drawn)}`].filter(Boolean).join(', ').replace(/^/, 'You have ').replace(/, ([^,]*)$/, ' and $1') + ` against ${isKind(kind) ? `the ${kind}` : duel.foe}.`}{won === 0 && kind ? ` Win, and you may keep one of three of ${it ? 'its' : 'their'} cards as well.` : ''}</p>
     </>
   )
 }

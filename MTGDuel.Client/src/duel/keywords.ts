@@ -12,7 +12,8 @@ export const spoken = (keyword: string) => keyword.replace(/(?<=[a-z])[A-Z]/g, c
 
 /** The live keywords the printed text has no line for ("Flying", "Ward {2}", "Flying, vigilance" are lines of their own). */
 export function gainedKeywords(named: string[] | undefined, oracleText: string | undefined, zone: string) {
-  const keywords = named?.map(spoken)
+  // (The engine names the kind as well as the whole of it: "Protection" beside "Protection from red".)
+  const all = named?.map(spoken), keywords = all?.filter(k => !all.some(o => o.startsWith(`${k} `)))
   // Without printed text (a token, a card the catalog lacks) the text box lists the keywords already.
   if (!keywords?.length || oracleText == null || zone !== 'Battlefield') return []
   const lines = oracleText.toLowerCase().split('\n').map((l) => l.replace(/\(.*?\)/g, '').trim())

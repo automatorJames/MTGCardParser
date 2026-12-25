@@ -38,7 +38,8 @@ export function hats(): Hats {
       if (a.look !== 'villager' || !a.lines.length) continue
       const mine = own.get(a) ?? a.lines, of = opinion(sim, a)
       own.set(a, mine)
-      a.lines = of ? [of, ...mine] : mine
+      // That there is no hat can wait until they have said what they had to say.
+      a.lines = !of ? mine : me.worn ? [of, ...mine] : [...mine.slice(0, 2), of, ...mine.slice(2)]
       if (of) a.said = 0
     }
   }

@@ -9,6 +9,7 @@ import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
 import { MEETING, settled as setRight, type Snapshot } from '../world/sim.ts'
 import { ASKS } from './asks/index.ts'
+import { since } from './bounties/api.ts'
 import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
@@ -113,6 +114,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
     try {
       const o = await world.leave(id)
       won = o.won
+      since.won ||= won === true
       if (told) { /* nothing more to say */ }
       else if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
       else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')

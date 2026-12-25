@@ -18,6 +18,8 @@ test('a keyword the engine calls by one word is said as cards print it', () => {
   const text = "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from black (This creature can't be blocked, targeted, dealt damage, or enchanted by anything black.)"
   assert.deepEqual(gainedKeywords(['FirstStrike', 'ProtectionFromBlack'], text, 'Battlefield'), [])
   assert.deepEqual(gainedKeywords(['FirstStrike'], 'Flying', 'Battlefield'), ['First strike'])
+  // Red Ward gives one protection, not two.
+  assert.deepEqual(gainedKeywords(['Protection', 'Protection from red'], 'Flying', 'Battlefield'), ['Protection from red'])
 })
 
 test('a keyword with a cost or a quality is printed when its line starts with it', () => {
