@@ -20,6 +20,9 @@ import { hive } from './hive.ts'
 import { paintings } from './paintings.ts'
 import { sights } from './sights.ts'
 import { market } from './market.ts'
+import { smash } from './smash.ts'
+import { touches } from './touches.ts'
+import { passers } from './passers.ts'
 import { talents } from './talents.ts'
 
 // Everything to be seen beside the land and who is in it, one to a line: a new one is a file beside this one that makes it,
@@ -48,4 +51,7 @@ export const makeShows = (): Show[] => [
   sights(),
   ownShopFront(),
   market(),
+  smash(),
+  touches(),
+  passers(),
 ]

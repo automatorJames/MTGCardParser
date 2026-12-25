@@ -10,6 +10,7 @@ import { ownShopKeeper } from './ownshop.tsx'
 import { tidings } from './tidings.tsx'
 import { herald } from '../guardian/Herald.tsx'
 import { evening, hearts } from './night.tsx'
+import { passerWidget } from './passer.tsx'
 import { catchWidget } from './catch.tsx'
 import { newHat } from './newhat.tsx'
 import { wished } from './wished.tsx'
@@ -40,4 +41,5 @@ export const WIDGETS: Widget[] = [
   catchWidget,
   { name: 'deep-life', component: Life },
   ownShopKeeper,
+  passerWidget,
 ]

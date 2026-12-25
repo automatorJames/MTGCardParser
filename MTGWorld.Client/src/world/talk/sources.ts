@@ -1,3 +1,4 @@
+import { marvels } from '../marvels/told.ts'
 import type { Sim } from '../sim.ts'
 import type { Soul } from './who.ts'
 
@@ -15,4 +16,6 @@ export interface Told {
 /** What there is to tell one of the townsfolk of (soul.town is where they live). It is asked as they are spoken to, so it is to be quick, and to change nothing. */
 export type Source = (sim: Sim, soul: Soul) => Told[]
 /** Whatever knows of something worth talking about, one to a line. */
-export const SOURCES: Source[] = []
+export const SOURCES: Source[] = [
+  marvels,
+]

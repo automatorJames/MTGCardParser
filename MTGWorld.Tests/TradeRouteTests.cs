@@ -73,11 +73,33 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             }
             if (night is not null && _chance.Next(3) == 0)
                 Night();
+            if (night is not null)
+                Smash(day);
             Town here = null;
             for (var n = 0; n < Visits; n++)
             {
                 here = _towns.Where(t => t != here).MaxBy(Promise);
                 Visit(here);
+            }
+        }
+
+        readonly Random _luck = new(seed * 17 + 3);
+        (int Card, int Splendid) _since = (-100, -100);
+        /// <summary>Everything on the way is broken as well, some sixty things in a day, and what was in them is sold with the rest.</summary>
+        void Smash(int day)
+        {
+            for (var (i, purses) = (0, 0); i < 60; i++)
+            {
+                var what = Marvels.Inside(_luck, purses, (day - _since.Card) * Marvels.DayMinutes >= Marvels.CardMinutes, (day - _since.Splendid) * Marvels.DayMinutes >= Marvels.SplendidMinutes);
+                if (what == "coins")
+                {
+                    purses++;
+                    Earn("smashed", _luck.Next(1, Marvels.MostCoins + 1));
+                }
+                if (what is not ("card" or "splendid") || Market.Draw(_luck, what == "splendid" ? 2 : 0, released, x => x.Price < Market.Precious) is not { } card)
+                    continue;
+                _since = what == "card" ? (day, _since.Splendid) : (_since.Card, day);
+                _held.Add(new(card.Name, null, what == "splendid", what == "splendid" ? 0 : 20));
             }
         }
 

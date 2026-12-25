@@ -22,6 +22,9 @@ import { first } from './first.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
 import { territories } from './territories.ts'
+import { passers } from './passers.ts'
+import { smash } from './smash.ts'
+import { touches } from './touches.ts'
 import { tidings } from './tidings.ts'
 import { fishing } from './fishing.ts'
 import { hats } from './hats.ts'
@@ -74,6 +77,9 @@ export const makeSystems = (): System[] => [
   market(),
   wish(),
   voices(),
+  touches(),
+  smash(),
+  passers(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]

@@ -241,3 +241,12 @@
 @keyframes beckon { to { filter: brightness(1.12); box-shadow: 0 1px 0 #fff8 inset, 0 2px 12px #e0a83aa0; } }
 @keyframes over { from { transform: rotateY(0) } to { transform: rotateY(-180deg) } }
 @keyframes shade { 0%, 100% { opacity: 0 } 50% { opacity: 1 } }
+
+/* What was seen by the way. */
+.tome .seen .passed { display: grid; grid-template-columns: 108px 1fr; gap: 12px; align-items: center; margin: 5px 0; }
+.tome .seen .passed > span { height: 62px; display: flex; align-items: center; justify-content: center; }
+.tome .seen .passed small, .tome .seen .plumes small { color: var(--faded); }
+.tome .seen .passed p { margin: 0; line-height: 1.2; }
+.tome .seen .plumes { display: flex; justify-content: space-around; padding: 8px 0; text-align: center; }
+.tome .seen .plumes span { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 50px; }
+.tome .seen .plumes .none canvas { filter: brightness(0); opacity: .12; }
