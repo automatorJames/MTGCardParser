@@ -68,6 +68,12 @@ public sealed class Draft
     /// <summary>Whether the cards are the shop's, and whether the player has chosen those they keep.</summary>
     public bool Lent { get; set; }
     public bool Kept { get; set; }
+    /// <summary>Whether the cards of a draft that was paid for have been handed over. Null is a draft from before they were kept back until the first match.</summary>
+    public bool? Given { get; set; }
+    /// <summary>Whether the player has played out a match here, well or badly. Whoever goes home before that has left the others an empty chair.</summary>
+    [JsonIgnore] public bool Played => Rounds.Count > 0 && Rounds[0].Exists(x => x.Has(0) && x.Winner is not null);
+    /// <summary>What of the pool the player may keep who goes now: all of it, or before their first match what they took out of the first pack.</summary>
+    [JsonIgnore] public IReadOnlyList<PackCard> Earned => Played ? Table[0].Pool : [.. Table[0].Pool.Take(Mix.Cards)];
     /// <summary>The match the player is playing now, on the duel server's matches.</summary>
     public string Match { get; set; }
     /// <summary>The round that match is of. One that is over stays until the player gets up from it, and the next round may have been called by then.</summary>
@@ -78,13 +84,8 @@ public sealed class Draft
     public static Draft Begin(Mix mix, string town, int games, int seed, Market market)
     {
         var chance = new Random(seed);
-        var folk = Drafters.Townsfolk.ToArray();
-        chance.Shuffle(folk);
-        folk = [.. folk.Where(x => x.Temper == "dealer").Take(Drafters.Eyes), .. folk.Where(x => x.Temper != "dealer")];
-        folk = folk[..(Seats - 1)];
-        chance.Shuffle(folk);
-        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed };
-        draft.Table = [new(), .. folk.Take(Seats - 1).Select(x => new DraftSeat { Name = x.Name })];
+        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed, Given = false };
+        draft.Table = [new(), .. Drafters.Company(chance).Select(x => new DraftSeat { Name = x.Name })];
         draft.Sealed = [.. mix.Packs.Select(x => Enumerable.Range(0, Seats).Select(_ => Pack.Open(x, chance, market)).ToList())];
         draft.Deal();
         return draft;
@@ -204,10 +205,10 @@ public sealed class Draft
         }).OrderBy(x => x.Best)]);
     }
 
-    /// <summary>The player goes home: during the tournament with the worst place they could still have had.</summary>
+    /// <summary>The player goes home: during the tournament with the worst place they could still have had, and before their first match with none.</summary>
     public void Leave()
     {
-        if (Phase == "playing" || Phase == "building" && Lent)
+        if (Phase == "playing" && Played)
             Place ??= Standings().Single(x => x.Seat == 0).Worst;
         Phase = "over";
         (Hands, Sealed) = ([], []);
@@ -238,7 +239,7 @@ public sealed class Draft
     public const int Keeps = 3;
 
     /// <summary>What the player gets for a place in this draft.</summary>
-    public Prize PrizeFor(int place) => Lent ? Prize.Lent(place, Fee) : Prize.For(place, Fee);
+    public Prize PrizeFor(int place) => Lent ? Prize.Lent(place, Fee) : Prize.For(place, Fee, Pack.IsSmall(Set));
 
     /// <summary>Whether the player has cards of a lent pool still to choose.</summary>
     [JsonIgnore] public bool Choosing => Lent && !Kept && Place is not null;
@@ -267,25 +268,26 @@ public sealed class Draft
 public sealed record Prize(int Place, int Packs, int Coins, string Words, int Free = 0)
 {
     /// <param name="fee">What it cost to sit down, which the coins go by.</param>
-    public static Prize For(int place, int fee) => place switch
+    /// <param name="small">Whether the packs are eights: then there are twice as many.</param>
+    public static Prize For(int place, int fee, bool small = false) => small ? For(place, fee) with { Packs = 2 * For(place, fee).Packs } : place switch
     {
-        1 => new(1, 3, Coin(fee, 0.6), "First place. The town will talk about it until lunch."),
-        2 => new(2, 2, Coin(fee, 0.35), "Second place, which is first place for the modest."),
-        3 or 4 => new(place, 1, Coin(fee, 0.2), "A respectable finish. Someone nodded."),
+        1 => new(1, 4, Coin(fee, 0.6), "First place. The town will talk about it until lunch."),
+        2 => new(2, 3, Coin(fee, 0.35), "Second place, which is first place for the modest."),
+        3 or 4 => new(place, 2, Coin(fee, 0.2), "A respectable finish. Someone nodded."),
         5 or 6 => new(place, 1, 0, "A pack, for the walk home."),
         7 => new(7, 0, Coin(fee, 0.07), "Not last. Say it slowly: not last."),
         _ => new(8, 0, 5, "Last place, and a coin or two so that you\u2019ll come back."),
     };
 
     /// <summary>
-    /// The prizes of a draft with lent cards. Whoever wins nothing gets less for the cards they keep, at a shop's half price, than
-    /// they paid to sit down: three times half of three fifths.
+    /// The prizes of a draft with lent cards. Whoever wins nothing keeps cards worth a little more than they paid to sit down, and would get
+    /// less for them in any store: three times two fifths.
     /// </summary>
     public static Prize Lent(int place, int fee) => For(place, fee) with
     {
         Packs = place switch { 1 => 2, 2 => 1, _ => 0 },
         Coins = place switch { 1 => 200, 2 => 100, 3 or 4 => 60, 5 or 6 => 30, 7 => 15, _ => 5 },
-        Free = place switch { 1 => 400, 2 => 250, 3 or 4 => 150, 5 or 6 => 100, _ => fee * 3 / 5 },
+        Free = place switch { 1 => 400, 2 => 250, 3 or 4 => 150, 5 or 6 => 100, _ => fee * 2 / 5 },
         Words = place is 5 or 6 ? "Somewhere in the middle, where the biscuits are." : For(place, fee).Words,
     };
 

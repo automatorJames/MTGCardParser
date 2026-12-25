@@ -21,7 +21,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
     }
 
     /// <summary>How somebody keeps shop: what they ask of what a card is worth, by how many grades they flatter it, how often they look in, and how many customers a day they wait for at the counter.</summary>
-    sealed record Keeper(double Asks = 1, int Flatters = 0, int LooksIn = 2, int Serves = 0, bool Buys = false, bool Forges = false, bool Packs = false, double PerDay = 4, string[] Guards = null);
+    sealed record Keeper(double Asks = 1, int Flatters = 0, int LooksIn = 2, int Serves = 0, bool Buys = false, bool Forges = false, double Packs = 0, double PerDay = 4, string[] Guards = null);
 
     /// <summary>
     /// A hundred days of the game's rules, without its database. The player comes by a few cards every day, which would bring half their worth at any store;
@@ -48,7 +48,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
         for (var day = 1; day <= 100; day++)
         {
             var now = Start + day * Custom.Day;
-            if (!k.Buys && !k.Forges && !k.Packs)
+            if (!k.Buys && !k.Forges && k.Packs == 0)
                 for (var n = 0; n < k.PerDay; n++)
                 {
                     var x = Make(Any(), Condition.Worn(chance, "won"), false, false, now);
@@ -62,10 +62,10 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
             books.Till = 0;
             books.News.Clear();
             while (shelf.Count < books.Cases * Custom.Spots)
-                if (k.Buys || k.Forges || k.Packs)
+                if (k.Buys || k.Forges || k.Packs > 0)
                 {
                     var name = Any();
-                    coins -= k.Forges ? Fakes.Costs(cards.Market.Of(name).Price) : k.Packs ? cards.Market.Of(name).Price * Pack.Share : Math.Max(2, (cards.Market.Of(name).Price * Terms.Least + 99) / 100);
+                    coins -= k.Forges ? Fakes.Costs(cards.Market.Of(name).Price) : k.Packs > 0 ? cards.Market.Of(name).Price * k.Packs : Math.Max(2, (cards.Market.Of(name).Price * Terms.Least + 99) / 100);
                     shelf.Add(Make(name, 0, k.Buys, k.Forges, now));
                 }
                 else if (drawer.Count > 0)
@@ -153,7 +153,15 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
     {
         // A pack costs less than what is in it (Pack.Share), but not even waiting behind the counter for whoever wants a card most gets that back.
         foreach (var asks in new[] { 1, 1.15, 1.3 })
-            Assert.True(Mean(new(Asks: asks, Packs: true, Serves: 8, LooksIn: 1, Guards: ["lock"])).Made < 0, $"{asks}");
+            Assert.True(Mean(new(Asks: asks, Packs: Pack.Share, Serves: 8, LooksIn: 1, Guards: ["lock"])).Made < 0, $"{asks}");
+    }
+
+    [Fact]
+    public void Drafting_to_fill_the_shelves_is_hardly_one_either()
+    {
+        // The dearest cards of a draft cost four fifths of their worth (DraftTests). Somebody who stands behind the counter for twenty customers every day makes some coins a day of it.
+        foreach (var asks in new[] { 1, 1.1, 1.2 })
+            Assert.True(Mean(new(Asks: asks, Packs: 0.8, Serves: 20, LooksIn: 1, Guards: ["lock"])).Made < 100 * 40, $"{asks}");
     }
 
     [Fact]

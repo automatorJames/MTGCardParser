@@ -118,7 +118,7 @@ public sealed class Drafts
     {
         var mix = Mix.Of(x, _calendar);
         var (fee, lent) = (mix.Fee(_market), mix.LentFee(_market));
-        return new OfferView(x.Code, x.Name, fee, mix.Names, Prizes(p => Prize.For(p, fee)), new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))));
+        return new OfferView(x.Code, x.Name, fee, mix.Names, Prizes(p => Prize.For(p, fee, Pack.IsSmall(x))), new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))));
     })];
 
     /// <summary>The draft the player is in, or null. One whose other tables were being played when a server stopped has them played again.</summary>
@@ -160,19 +160,22 @@ public sealed class Drafts
         }
     }
 
-    /// <summary>Changes the player's draft and saves it, with whatever they get by it: their cards when the picking ends, their prize when their place is settled.</summary>
+    /// <summary>Changes the player's draft and saves it, with whatever they get by it: their cards once their first match is played, their prize when their place is settled.</summary>
     DraftView Change(int player, Action<WorldDraftRow, Draft> change, bool close = false, Action<Work, Draft> also = null)
     {
         lock (Of(player))
         {
             var row = _store.Current(player) ?? throw new RefusedException("You are in no draft.");
             var draft = Draft.Load(row.State);
-            var picking = draft.Phase == "picking";
+            draft.Given ??= draft.Phase != "picking";
             change(row, draft);
             _world.Together(w =>
             {
-                if (picking && draft.Phase != "picking" && !draft.Lent)
-                    Give(w, player, draft.Table[0].Pool, "drafted", draft.Town);
+                if (!draft.Lent && draft.Given == false && (draft.Played || draft.Phase == "over"))
+                {
+                    draft.Given = true;
+                    Give(w, player, draft.Earned, "drafted", draft.Town);
+                }
                 if (draft is { Place: { } place, Paid: false })
                 {
                     draft.Paid = true;

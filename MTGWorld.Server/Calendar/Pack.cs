@@ -31,7 +31,8 @@ public static class Pack
     public const int Foils = 40;
 
     static readonly string[] Eights = ["arn", "atq", "drk", "fem"];
-    public static bool IsSmall(CardSet set) => Eights.Contains(set.Code);
+    public static bool IsSmall(string code) => Eights.Contains(code);
+    public static bool IsSmall(CardSet set) => IsSmall(set.Code);
     public static Recipe RecipeOf(CardSet set) => IsSmall(set) ? Small : Usual;
 
     /// <summary>A pack of a set, the commons first and no card twice.</summary>
