@@ -31,6 +31,7 @@ import { TORMENT } from './rivals/torment.ts'
 import { VISIONS } from './rivals/visions.ts'
 import { WEATHERLIGHT } from './rivals/weatherlight.ts'
 import type { Rng } from './rng.ts'
+import { AMBUSHERS, COURIERS, GUARDS } from './waylayers.ts'
 
 // What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
 // new kind of mob, or a new reason for one to be fast or big, is a change to this file alone.
@@ -99,11 +100,11 @@ export interface Rival {
 
 /** What a courier may carry, from the commonest to the rarest. The better it is, the faster they run and the surer their feet. */
 export const LOOT = [
-  { name: '', courier: '', odds: 0, pace: 0, trips: 0 },
-  { name: 'common', courier: 'Scurrying Courier', odds: 0.45, pace: 1.03, trips: 0.4 },
-  { name: 'uncommon', courier: 'Nimble Courier', odds: 0.3, pace: 1.06, trips: 0.33 },
-  { name: 'rare', courier: 'Gilded Courier', odds: 0.18, pace: 1.1, trips: 0.27 },
-  { name: 'mythic', courier: 'Fabled Courier', odds: 0.07, pace: 1.15, trips: 0.2 },
+  { name: '', odds: 0, pace: 0, trips: 0 },
+  { name: 'common', odds: 0.45, pace: 1.03, trips: 0.4 },
+  { name: 'uncommon', odds: 0.3, pace: 1.06, trips: 0.33 },
+  { name: 'rare', odds: 0.18, pace: 1.1, trips: 0.27 },
+  { name: 'mythic', odds: 0.07, pace: 1.15, trips: 0.2 },
 ] as const
 
 function rollLoot(r: Rng): number {
@@ -150,19 +151,6 @@ function rival(region: number, strength: number, r: Rng, released: number) {
   return all.find((_, i) => (t -= odds[i]) < 0) ?? all[0]
 }
 
-const AMBUSHERS: { look: Look; name: string }[] = [
-  { look: 'wolf', name: 'Grass Stalker' }, { look: 'merfolk', name: 'Reef Lurker' }, { look: 'skeleton', name: 'Grave Riser' },
-  { look: 'goblin', name: 'Rubble Rat' }, { look: 'wolf', name: 'Thicket Fang' },
-  { look: 'scarecrow', name: 'Heather Lurker' }, { look: 'drifter', name: 'Salt Creeper' }, { look: 'golem', name: 'Scrap Snapper' },
-  { look: 'golem', name: 'Waking Husk' },
-]
-const GUARDS: { look: Look; name: string }[] = [
-  { look: 'knight', name: 'Sunlit Warden' }, { look: 'wizard', name: 'Tidewarden' }, { look: 'skeleton', name: 'Bone Warden' },
-  { look: 'brute', name: 'Cinder Warden' }, { look: 'elf', name: 'Rootwarden' },
-  { look: 'scarecrow', name: 'Crow Warden' }, { look: 'drifter', name: 'Salt Warden' }, { look: 'golem', name: 'Brass Warden' },
-  { look: 'construct', name: 'Silver Warden' },
-]
-
 /** How quickly most of them turn. */
 const GRIP = 9
 const LEAST_LIFE = 8, MOST_LIFE = 40
@@ -192,11 +180,11 @@ export function rollMob(behavior: Behavior, region: number, strength: number, r:
       const life = Math.round(k.life[0] + lean * (k.life[1] - k.life[0]))
       return mob({ look: k.look, name: k.name, strength: k.strength, life, pace: between(r, k.pace), poise: k.poise, jumps: !!k.jumps, set: k.set, deck: k.name, girth: k.girth, grip: k.grip ?? GRIP, still: !!k.still, ...(k.wind ? { wind: k.wind + r() * 2 } : {}) })
     }
-    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: rival(region, Math.max(4, strength), r, released).name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
-    case 'ambush': return mob({ ...AMBUSHERS[region], deck: rival(region, strength, r, released).name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
+    case 'guard': return mob({ ...GUARDS[region], strength: Math.max(4, strength), deck: GUARDS[region].name, life: Math.round(between(r, [30, 40])), pace: 0, poise: 1, sight: 5 })
+    case 'ambush': return mob({ ...AMBUSHERS[region], deck: AMBUSHERS[region].name, life: Math.round(between(r, [12, 24])), pace: between(r, [1.95, 2.3]), poise: 1, sight: 2.4, wind: Infinity, jumps: true })
     case 'flee': {
       const carries = loot || rollLoot(r), l = LOOT[carries]
-      return mob({ look: 'courier', name: l.courier, life: Math.round(between(r, [8, 12])), pace: l.pace + between(r, [-0.01, 0.01]), poise: 0, sight: 7, wind: between(r, [11, 15]), loot: carries })
+      return mob({ ...COURIERS[carries - 1], life: Math.round(between(r, [8, 12])), pace: l.pace + between(r, [-0.01, 0.01]), poise: 0, sight: 7, wind: between(r, [11, 15]), loot: carries })
     }
   }
 }

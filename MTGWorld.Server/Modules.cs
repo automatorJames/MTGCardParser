@@ -1,4 +1,6 @@
 using System.Reflection;
+using MTGDuel.Server.Hubs;
+using MTGDuel.Server.Play;
 
 namespace MTGWorld.Server;
 
@@ -32,6 +34,12 @@ public interface IWorldModule
     /// deed isn't done either.
     /// </summary>
     void With(Work w, Deed deed) { }
+
+    /// <summary>
+    /// The player is getting up from a duel that is over, and nothing of it is settled or cleared away yet. It may come after the match has told of
+    /// its end by itself, or before that, if the player is quick: it is for whoever has to look at how the table was left.
+    /// </summary>
+    void Over(MatchRegistry matches, MatchStatus status) { }
 
     /// <summary>Who someone met by this key (<see cref="Challenge.Rival"/>) is, if the module knows them: what they duel with isn't for the page to say. Null for anyone else.</summary>
     Challenge Meet(int player, Challenge with) => null;
@@ -81,6 +89,13 @@ public sealed class Modules(IServiceProvider services)
     {
         foreach (var x in All)
             x.With(w, deed);
+    }
+
+    /// <summary>Lets every module look at how a duel was left.</summary>
+    public void Over(MatchRegistry matches, MatchStatus status)
+    {
+        foreach (var x in All)
+            Try(x, () => x.Over(matches, status));
     }
 
     /// <summary>Whom a challenge is really with, by whichever module knows them, or as it stands.</summary>

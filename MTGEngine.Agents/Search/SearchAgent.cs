@@ -77,6 +77,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
+/// <param name="Seconds">With more than 0, how long it may think in one turn, all its decisions together: each takes at most half of what is left, on fewer rollouts where the board is slow to play out, and with nothing left it goes by its rules of thumb. The choice then depends on the machine, so it is for people who wait and not for matches between bots. 0: as long as the rollouts take.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
     int Horizon = 1,
@@ -150,7 +151,8 @@ public sealed record SearchOptions(
     int LeafAt = 0,
     bool Lines = false,
     StrongChoice Strong = null,
-    bool Fed = true);
+    bool Fed = true,
+    double Seconds = 0);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -359,7 +361,30 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     static bool Loots(CardDefinition card) =>
         card.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().FirstOrDefault()?.Effect is MTGRulesIR.Model.Sequence { Steps: [MTGRulesIR.Model.Draw { Player: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } }, MTGRulesIR.Model.Discard { Player: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } }] };
 
+    /// <summary>What it has thought in this turn, in seconds, and how long a rollout has been taking of late (<see cref="SearchOptions.Seconds"/>).</summary>
+    double _thought, _pace;
+    int _thoughtIn = -1;
+    /// <summary>What a decision may take however little of the turn's time is left: enough to tell a blunder.</summary>
+    const double LeastSeconds = 0.08;
+
     public DecisionResponse Decide(Game game, Decision decision)
+    {
+        if (_options.Seconds <= 0)
+            return Decided(game, decision);
+        if (game.State.Turn != _thoughtIn)
+            (_thoughtIn, _thought) = (game.State.Turn, 0);
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            return Decided(game, decision);
+        }
+        finally
+        {
+            _thought += clock.Elapsed.TotalSeconds;
+        }
+    }
+
+    DecisionResponse Decided(Game game, Decision decision)
     {
         var state = game.State;
         if (decision is ChooseAction { Paying: null })
@@ -396,7 +421,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
         var action = (ChooseAction)decision;
         Stats.Decisions++;
-        if (_options.KeyStops && !KeyStop(state, action.Player))
+        // (Out of time: what is left of the turn goes by rule of thumb.)
+        if (_options.KeyStops && !KeyStop(state, action.Player) || _options.Seconds > 0 && _thought >= _options.Seconds)
             return Unsearched(state, action);
         // How it attacks is settled here, at the start of its combat: when there's one way at most, that one, not the fallback's
         // (which now and then sends one attacker more, for its rollouts' sake: Cryptid Inspector went into a deathtouch blocker).
@@ -1254,11 +1280,19 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var fuller = _options.Fuller && plans.Count >= 5;
         var next = 0;
         var played = new int[plans.Count];
+        // With a time to keep to, each round has as many rollouts as there is time for at the pace of those before, two at the least at
+        // first; and one still going well past the time (a board where every creature has something to activate) is given up.
+        var clock = _options.Seconds > 0 ? Stopwatch.StartNew() : null;
+        var allowed = Math.Max(LeastSeconds, (_options.Seconds - _thought) / 2);
+        Func<bool> late = clock is null ? null : () => clock.Elapsed.TotalSeconds > allowed * 1.25 + LeastSeconds;
         void Play((int Candidate, int Rollout)[] jobs)
         {
+            // (Deal by deal, so that every plan has had its turn when the time is up.)
+            if (late is not null)
+                jobs = [.. jobs.OrderBy(x => x.Rollout)];
             var results = new double?[jobs.Length];
             Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount },
-                i => results[i] = Rollout(game, me, carried[jobs[i].Candidate], Seed(decision, jobs[i].Rollout), through));
+                i => results[i] = late?.Invoke() == true ? null : Rollout(game, me, carried[jobs[i].Candidate], Seed(decision, jobs[i].Rollout), through, late));
             for (var i = 0; i < jobs.Length; i++)
             {
                 Stats.Rollouts++;
@@ -1277,8 +1311,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // decisions with 64 rollouts a plan, two a round lost .41 points of win chance a decision of five plans or more, four .33,
             // for a seventh more rollouts over all decisions; three, .36.)
             var each = Math.Max(fuller ? 4 : 2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
+            if (clock is not null && _pace > 0)
+                each = Math.Clamp((int)((allowed - clock.Elapsed.TotalSeconds) / (_pace * remaining.Count)), next == 0 ? Math.Min(2, each) : 1, each);
             Play(remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray());
             next += each;
+            if (clock is not null)
+                _pace = clock.Elapsed.TotalSeconds / Math.Max(1, played.Sum() + remaining.Count * each);
             foreach (var c in remaining)
                 played[c] = next;
             var even = Scale(counts.Select((n, c) => n == 0 ? 0 : total[c] / n).Max());
@@ -1295,7 +1333,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // The fallback's choice, kept, makes a third.
             // (Level: and passing one more.)
             bool Kept(int c) => Prior(c) == 0 || _options.Level && spending.Any(x => x > 0) && c == remaining.Where(x => actions[plans[x].Action] is PassPriority).Cast<int?>().FirstOrDefault();
-            if (remaining.Count <= 2 || remaining.Skip(2).All(Kept) || counts.Sum() >= _options.Rollouts * 2)
+            if (remaining.Count <= 2 || remaining.Skip(2).All(Kept) || counts.Sum() >= _options.Rollouts * 2 || clock?.Elapsed.TotalSeconds >= allowed)
             {
                 // Second: the winner's mean fell as it was played on, below what a plan dropped early stood at (Withering Torment for a
                 // face-down Centipede, .41, with the Overlord of the Hauntwoods it had passed over at .49): such a plan is played on the
@@ -1348,11 +1386,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     public const double WaitingWorth = 0.01;
 
     /// <summary>One rollout: a copy of the game with the hidden cards dealt again, the plan carried out, played on and scored as a chance of winning; null if the copy failed.</summary>
-    double? Rollout(Game game, PlayerId me, Plan plan, int seed, int through)
+    double? Rollout(Game game, PlayerId me, Plan plan, int seed, int through, Func<bool> late = null)
     {
         var from = game.State.Turn;
         var passed = _options.LeafAt > 0 && from + _options.LeafAt < through ? new GameState[_options.LeafAt + 1] : null;
-        var copy = CopyFor(game, me, plan, seed, passed is null ? null : x => new Watching(x, from, passed, int.MaxValue, new CarriedOut(false)));
+        var copy = CopyFor(game, me, plan, seed, passed is null ? late is null ? null : x => new Hurried(x, late) : x => new Watching(late is null ? x : new Hurried(x, late), from, passed, int.MaxValue, new CarriedOut(false)));
         try
         {
             copy.Continue(maxTurns: int.MaxValue, throughTurn: through, pastSkips: _options.PastSkips);
@@ -1365,6 +1403,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             return Outcome(copy.State, from, me, Judge(copy.State, copy.State, me));
         // Won or lost between the two: that's the later look's word, the first keeps its share.
         return Judge(copy.State, first, me, Outcome(copy.State, from, me, _evaluator.WinProbability(copy.State, me)));
+    }
+
+    /// <summary>Plays as the inner agent until it is too late.</summary>
+    sealed class Hurried(IDecisionMaker inner, Func<bool> late) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => late() ? throw new ProbeDone() : inner.Decide(state, decision);
     }
 
     /// <summary>A rollout's worth as a chance of winning: the evaluation's of where it ends, with the second judge's and the policy's shares, theirs of <paramref name="learned"/> (see <see cref="SearchOptions.LeafAt"/>).</summary>

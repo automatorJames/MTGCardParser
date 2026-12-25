@@ -3,6 +3,8 @@ using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using MTGDuel.Server.Decks;
+using MTGDuel.Server.Hubs;
+using MTGDuel.Server.Play;
 
 namespace MTGWorld.Server;
 
@@ -191,6 +193,9 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         w.After(() => modules.Tell(deed));
         modules.Join(w, deed);
     }
+
+    /// <summary>The modules look at how a duel was left, before it is cleared away.</summary>
+    internal void Over(MatchRegistry matches, MatchStatus status) => modules.Over(matches, status);
 
     /// <summary>Whom a challenge is really with.</summary>
     public Challenge Met(int player, Challenge with) => modules.Meet(player, with);

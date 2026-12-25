@@ -47,7 +47,8 @@ public sealed record BotDecision(int Game, int Decision, int Turn, string Step, 
 // (after a restart its tools showed the whole game, the bot's hand and library by name).
 public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false,
     // House: rules of the house, by the names of the cards that say them (SeatAhead.House).
-    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null);
+    // Among: the format whose decks a bot takes its opponent to be playing one of, if neither deck says.
+    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null, string Among = null);
 
 /// <summary>
 /// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
@@ -161,7 +162,7 @@ public sealed class Match
         _side = resume?.Side is { Count: 2 } side ? side.Select(x => x.ToList()).ToArray() : _decks.Select(x => x.Sideboard.ToList()).ToArray();
         _submitted = new bool[2];
         // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
-        var format = _decks.FirstOrDefault(x => x.Format is not ("pasted" or "my"))?.Format;
+        var format = _decks.FirstOrDefault(x => x.Format is not ("pasted" or "my"))?.Format ?? setup.Among;
         // With two decks of the player's own neither says, so the bot goes by its own cards: without lists it would deal its opponent's hand
         // from the very deck the opponent plays.
         _botDeckModel = Bots.BotFactory.LikelyDecks(catalog, format, setup.Seats.ToList().FindIndex(x => !x.Human) is var bot and >= 0 ? _decks[bot].Main.SelectMany(x => Enumerable.Repeat(x.Name, x.Count)) : []);

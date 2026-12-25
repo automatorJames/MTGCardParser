@@ -49,7 +49,7 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
         var coins = For(strength, first);
         w.Coins(deed.Player, coins);
         w.Note(deed.Player, "pay", null, null, 0, coins);
-        if (first && Rivals.Of(deed.Subject) is { } rival && Offer(Random.Shared, rival, w.Released(deed.Player)) is { Count: > 0 } cards)
+        if (first && (Rivals.Of(deed.Subject) ?? Waylayers.Of(deed.Subject)?.At(w.Released(deed.Player))) is { } rival && Offer(Random.Shared, rival, w.Released(deed.Player)) is { Count: > 0 } cards)
             w.Execute("insert WorldPick (PlayerId, Creature, Foe, Cards, At) values (@Player, @Subject, @foe, @json, sysutcdatetime())", new { deed.Player, deed.Subject, foe, json = JsonSerializer.Serialize(cards, WorldStore.Json) });
         w.Deed(deed.Player, "paid", deed.Subject, coins, new { foe, strength, first, card = deed.Get<string>("card") });
     }

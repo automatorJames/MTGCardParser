@@ -1,6 +1,7 @@
 import { book } from './book.tsx'
 import { bounties, pick } from './bounties.tsx'
 import { decks } from './decks.tsx'
+import { rematch } from './rematch.tsx'
 import { map } from './map.tsx'
 import type { Player } from '../../cards/world.ts'
 import { draft, draftTable } from './draft.tsx'
@@ -40,6 +41,7 @@ const SCREENS: Screen[] = [
   rack,
   bounties,
   pick,
+  rematch,
   stall,
   inn,
   guardian,

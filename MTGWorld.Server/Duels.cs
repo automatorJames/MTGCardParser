@@ -63,11 +63,12 @@ public sealed class Duels
 
     /// <summary>
     /// How well a mob plays. The weakest go by rule of thumb; from the third on they think ahead, each stronger one
-    /// further into what might happen.
+    /// further into what might happen. Someone is waiting for them, so that none thinks longer than a second and a half in all in a
+    /// turn, or little longer: only a crowded table comes to that (tools/world/scales --think).
     /// </summary>
     public static BotSpec Player(int strength) => strength <= 2
         ? new BotSpec("heuristic")
-        : new BotSpec("search", new() { ["rollouts"] = strength switch { 3 => "16", 4 => "32", _ => "64" } });
+        : new BotSpec("search", new() { ["rollouts"] = strength switch { 3 => "16", 4 => "32", _ => "64" }, ["seconds"] = "1.5" });
 
     /// <summary>With how many towns the player has a link, each of which gives them a life on the road.</summary>
     int Links(int player) => MTGWorld.Server.Links.Count(_store, player);
@@ -89,6 +90,9 @@ public sealed class Duels
         lock (_beginning)
         {
             own ??= with.Own;
+            // Guards, ambushers and couriers have theirs from here too.
+            if (own is null && Waylayers.Of(with.Rival) is { } met)
+                (own, with) = (met.At(_store.Released(player)), with with { Foe = met.Called });
             var rival = own ?? Rivals.Of(with.Rival) ?? throw new RefusedException("No one of that name plays.");
             if (Current(player) is { } already)
                 return already;
@@ -109,7 +113,7 @@ public sealed class Duels
                 match = _matches.Create(new MatchSetup([
                     new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead()),
                     new SeatSetup(foe, false, Player(with.Strength), own is null ? $"{Format}/{rival.Name}" : null, own is null ? null : Text(own.Deck, []), them.Life, them.Ahead()),
-                ], House: house.Count > 0 ? house : null));
+                ], House: house.Count > 0 ? house : null, Among: Format));
             }
             catch (HubException ex)
             {
@@ -143,7 +147,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);
@@ -173,6 +177,9 @@ public sealed class Duels
     public OutcomeView Leave(int player, int id)
     {
         var ante = _store.Ante(player, id) ?? throw new RefusedException("There is no such duel.");
+        // The match may have been settled from its own thread by now or not: either way this is the last anyone sees of the table.
+        if (_matches.All.FirstOrDefault(x => x.Id == ante.MatchId)?.Status() is { Phase: "over" } left)
+            _store.Over(_matches, left);
         if (ante is { Won: null, MatchId: { } match })
         {
             if (Find(match)?.Status() is not { } status)

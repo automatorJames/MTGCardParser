@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useCards, useEscape } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type DraftView, hall } from '../../draft/api.ts'
+import { drafter } from '../../draft/cast.ts'
+import { seat } from '../../foe/sitters.ts'
 import type { ScreenProps } from '../screens/screen.ts'
 import { Build, listOf } from './Build.tsx'
 import { Hall, Keeping } from './Hall.tsx'
@@ -37,12 +39,12 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
   const placed = useRef<number | null | undefined>(undefined), place = view?.place
   useEffect(() => { if (placed.current === null && place) game.noise('prize'); if (view) placed.current = view.place }, [place, view, game])
 
-  const play = () => void act(hall.play, v => setMatch(v?.match ?? null))
+  const play = () => void act(hall.play, v => { if (v?.foe) { const { region, variant } = drafter(v.foe); seat({ name: v.foe, look: 'villager', region, variant }) } setMatch(v?.match ?? null) })
   const getUp = () => void act(hall.getUp, () => setMatch(null))
   const home = () => void act(hall.leave, v => { if (!v) onClose() })
   useEscape(() => { if (!match) onClose() })
 
-  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match }} onOver={getUp} exit="Back to the hall" /></Suspense></div>
+  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit="Back to the hall" /></Suspense></div>
   const over = view?.phase === 'over', going = !!view && !over, fresh = !view || over && !view.keep && !!read && view.prize === null
   const building = !!view && (view.phase === 'building' || rebuilding && view.canPlay)
   return (

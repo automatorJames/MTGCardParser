@@ -1,3 +1,5 @@
+import { rematch } from '../../foe/rematch.ts'
+import { across } from '../../foe/sitters.ts'
 import { gone } from './away.ts'
 import { bounties } from './bounties.ts'
 import { cats } from './cats.ts'
@@ -28,6 +30,7 @@ import { toys } from './toys.ts'
 // Everything that goes on in the world, one to a line: a new one is a file beside this one that makes it, and its line here.
 
 export const makeSystems = (): System[] => [
+  across(),
   den(),
   chart(),
   comeback(),
@@ -38,6 +41,7 @@ export const makeSystems = (): System[] => [
   stones(),
   cats(),
   bounties(),
+  rematch(),
   territories(),
   links(),
   drafting(),

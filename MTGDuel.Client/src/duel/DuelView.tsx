@@ -25,13 +25,15 @@ export interface DuelViewProps {
   exitLabel?: string
   /** Something rides on this match: it's left by finishing or conceding it, and nobody looks at hidden cards. */
   staked?: boolean
+  /** Something of the larger game's own beside the table, which may look on (useDuel) but takes no part. */
+  beside?: ReactNode
 }
 
 /**
  * The duel screen. Everything it shows and does goes through the transport, so the larger game can mount it for a
  * battle with its own connection, and the replay viewer can feed it a recorded game.
  */
-export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked }: DuelViewProps) {
+export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked, beside }: DuelViewProps) {
   const duel = useMemo(() => createDuelStore(transport), [transport])
   useEffect(() => {
     let stop: (() => void) | undefined
@@ -45,13 +47,13 @@ export function DuelView({ transport, seat, onExit, onSave, exitLabel, staked }:
   return (
     <DuelContext.Provider value={duel}>
       <DuelErrorBoundary>
-        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} />
+        <Table seat={seat} onExit={onExit} onSave={onSave} exitLabel={exitLabel} staked={staked} beside={beside} />
       </DuelErrorBoundary>
     </DuelContext.Provider>
   )
 }
 
-function Table({ seat, onExit, onSave, exitLabel, staked }: Omit<DuelViewProps, 'transport'>) {
+function Table({ seat, onExit, onSave, exitLabel, staked, beside }: Omit<DuelViewProps, 'transport'>) {
   const view = useDuel(shown)
   const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
@@ -100,6 +102,7 @@ function Table({ seat, onExit, onSave, exitLabel, staked }: Omit<DuelViewProps, 
       {snap ? <div className="snap-banner">As it was: {snap.line.text}</div> : null}
       <LogPanel />
       <Arrows />
+      {beside}
       <ActionMenu />
       <ZoneViewer />
       <BigPreview />
