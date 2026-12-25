@@ -3,6 +3,9 @@
 .draft header { position: relative; z-index: 3; height: 56px; padding-block: 0; flex-wrap: nowrap; white-space: nowrap; }
 .draft header h2 { font-size: 23px; }
 .draft .quit { opacity: .75; }
+.draft .clicks { display: flex; align-items: center; gap: 7px; font-size: 15px; color: #cfc3b4; }
+.draft header .toggle { color: #cfc3b4; font-size: 15px; white-space: nowrap; }
+.draft header .toggle.on { color: #fff3cf; border-color: #a48b5f; }
 .draft .draft-says { position: absolute; z-index: 20; left: 50%; top: 66px; translate: -50% 0; margin: 0; background: #17131f; border: 1px solid #f0a08c; border-radius: 5px; padding: 9px 18px; }
 .draft .bad { color: #b03a24; }
 .draft .face-of { display: block; overflow: hidden; }

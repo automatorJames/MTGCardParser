@@ -15,7 +15,7 @@ const RARE = 2
 /** What there is to say once all are turned, by how it went. */
 const WORDS = {
   grand: ['Sit down a moment. Breathe.', 'Somebody\u2019s going to want to hear about this.', 'Don\u2019t bend it. Don\u2019t even look at it too hard.'],
-  good: ['Not bad at all.', 'That one\u2019s going in the front of the binder.', 'You can still smell the ink.'],
+  good: ['Not bad at all.', 'That one\u2019s going in the front of the album.', 'You can still smell the ink.'],
   poor: ['Well. The wrapper was nice.', 'They can\u2019t all be dragons.', 'Somewhere, somebody is one card short of these.'],
 }
 
@@ -87,15 +87,15 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
               {Array.from({ length: Math.min(5, cards.length - turned) }, (_, i) => <i key={i} className="back" style={{ translate: `${i * -1.5}px ${i * -2.5}px` }} />)}
             </button>
           ) : null}
-          <footer style={{ height: under - 40 }}>
+          <footer style={{ height: under - 40, '--by': `${width / 2 + 24}px` } as React.CSSProperties}>
             {!done ? (
               <><span className="count">{last ? 'The last one' : `${cards.length - turned} to turn`}</span>{!last && cards.length - turned > 2 ? <button onClick={() => setRushing(true)}>Turn all but the last</button> : null}</>
             ) : (
               <div className="tally">
                 <p className="word">{says[(opened.worth + cards.length) % says.length]}</p>
                 <p>Worth <Coins n={opened.worth} /> in all{opened.new.length ? `, and ${opened.new.length === 1 ? 'one is' : `${opened.new.length} are`} new to you` : ''}.</p>
-                <p className="where">They go into your binder. To play with them, put them in your deck, under Decks.</p>
-                <p className="buttons">{left > 0 ? <button className="go" onClick={onNext}>Another one ({left})</button> : null}<button className={left > 0 ? '' : 'go'} autoFocus onClick={onDone}>Into the binder with them</button></p>
+                <p className="where">They go into your album. To play with them, put them in your deck: press Decks at the top of the screen.</p>
+                <p className="buttons">{left > 0 ? <button className="go" onClick={onNext}>Another one ({left})</button> : null}<button className={left > 0 ? '' : 'go'} autoFocus onClick={onDone}>Put them in the album</button></p>
               </div>
             )}
           </footer>

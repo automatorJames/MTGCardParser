@@ -29,7 +29,7 @@ export function Stall({ shop, onSays, onTraded, onClose }: { shop: Seller; onSay
     setBusy(true)
     try {
       if (sleeve) { onTraded(await world.trade(shop.id, 'sleeves', { kind: sleeve.kind })); onSays('There. Shuffle away. Not the corners, though.') }
-      else if (good) { world.has(await world.ask<Player>('/things/buy', { shop: shop.id, key: good.s.key })); onSays('That’s the good one. I say that about all of them, but look at it.') }
+      else if (good) { world.has(await world.ask<Player>('/things/buy', { shop: shop.id, key: good.s.key })); onSays('A good choice. You’ll find it under Table, at the top of the screen.') }
     } catch (e) { onSays((e as Error).message) } finally { setBusy(false) }
   }
   return (
@@ -59,8 +59,8 @@ export function Stall({ shop, onSays, onTraded, onClose }: { shop: Seller; onSay
           <>
             {card ? <PixelCard card={card} width={250} copy={{ ...show[1][0], sleeve: sleeve.kind }} /> : null}
             <h3>{sleeve.name}</h3>
-            <p>{painted?.blurb ?? ['', 'Thin, clear, and a penny each. One can hear them.', 'Black round the edges, and they shuffle like water.', 'With a gold line. Cards have been known to sigh.'][sleeve.kind]}</p>
-            <p className="quiet">They take the wear of {sleeve.duels} duels, and whatever a sore loser has in mind.</p>
+            <p>{painted?.blurb ?? ['', 'Thin, clear and cheap.', 'Black round the edges, and they shuffle well.', 'The best there are, with a gold line.'][sleeve.kind]}</p>
+            <p className="quiet">They keep your deck from wearing for {sleeve.duels} duels, and from anything a sore loser does to it.</p>
           </>
         ) : good ? <><Pic kind={good.kind} of={good.s.key} width={good.kind === 'mats' ? 340 : good.kind === 'backs' ? 214 : 192} /><h3>{good.s.name}</h3><p>{good.s.blurb}</p></> : null}
         {sleeve || good ? <button className="go" disabled={busy || (sleeve?.price ?? good!.s.price) > coins || (!!good && owns(good.s.key) > 0)} onClick={() => void buy()}>{good && owns(good.s.key) ? 'You have it' : <>{sleeve ? 'Sleeve my deck' : 'Buy it'} for <Coins n={sleeve?.price ?? good!.s.price} /></>}</button> : null}

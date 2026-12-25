@@ -30,7 +30,7 @@ export const platesAt = (d: Deep, x: number, y: number): Plates | undefined => o
 const PATTERNS: Pattern[] = ['wave', 'checks', 'lanes', 'ring']
 
 export const foundry: Kind = {
-  name: 'foundry', land: Red, title: 'a foundry that never stopped', rumor: 'The floor keeps time. When a plate glows, be somewhere else.',
+  name: 'foundry', land: Red, title: 'a foundry that never stopped', rumor: 'The floor plates heat up in turn. When a plate glows, get off it.',
   boss: {
     name: 'Mother Crucible', look: 'motherCrucible', life: 38, size: 1.35, girth: [0.95, 0.85, 2],
     about: 'Mother Crucible, who runs the place, feeds everyone in it, and has never let anything go to waste. Such as visitors.',

@@ -298,7 +298,7 @@ public static class Custom
                     return (null, null, "left");
                 return (c with { Theirs = Toward(c.Limit, 0.6), Patience = c.Patience - 1 }, null, c.Patience == 1 ? "last" : "more");
             default:
-                throw new RefusedException("They tilt their head.");
+                throw new RefusedException("The customer doesn\u2019t understand that offer.");
         }
     }
 

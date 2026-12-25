@@ -1,0 +1,17 @@
+/* A card that comes to the player out in the world: beside them, and in nobody's way. */
+.arrival { position: absolute; left: calc(50% + 150px); top: 50%; translate: 0 -56%; z-index: 4; width: 260px; pointer-events: none; text-align: center; --glow: #fff3cf; }
+.arrival.r1 { --glow: #cfe2f2; }
+.arrival.r2 { --glow: #ffcf5a; }
+.arrival.r3 { --glow: #ff9a5a; }
+.arrival .comes { position: relative; width: fit-content; margin: 0 auto; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--glow) 60%, transparent)); }
+.arrival:is(.r2, .r3) .comes { filter: drop-shadow(0 0 20px var(--glow)); }
+/* The glint that goes over it, and over a rare one again. */
+.arrival .comes::after { content: ''; position: absolute; inset: 0; border-radius: 10px; background: linear-gradient(115deg, transparent 42%, #ffffffb0 50%, transparent 58%) 130% 0 / 260% 100% no-repeat; animation: arrival-glint .8s .45s both ease-out; }
+.arrival:is(.r2, .r3) .comes::after { animation-iteration-count: 2; }
+.arrival > p { margin: 14px 0 0; padding: 9px 14px 10px; background: #1d1628e8; border: 1px solid #55465f; border-radius: 4px; color: #f4ead2; font-size: 18px; line-height: 1.35; }
+.arrival > p .coins { margin: 0 2px; }
+.arrival > p b { display: block; margin-top: 4px; font-weight: 400; color: #ffd98a; }
+.arrival.lost .comes { filter: saturate(.35) brightness(.8); }
+.arrival.lost .comes::after { content: none; }
+@keyframes arrival-glint { to { background-position: -60% 0 } }
+@media (prefers-reduced-motion: reduce) { .arrival .comes::after { content: none; } }

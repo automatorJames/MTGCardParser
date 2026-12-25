@@ -1,5 +1,6 @@
 import { away } from './away.ts'
 import { cats } from './cats.ts'
+import { chimneys } from './chimneys.ts'
 import { collectors } from './collectors.ts'
 import { maps } from './maps.ts'
 import { shiny } from './shiny.ts'
@@ -19,6 +20,9 @@ import { hive } from './hive.ts'
 import { paintings } from './paintings.ts'
 import { sights } from './sights.ts'
 import { market } from './market.ts'
+import { smash } from './smash.ts'
+import { touches } from './touches.ts'
+import { passers } from './passers.ts'
 import { talents } from './talents.ts'
 import { towns } from './towns.ts'
 
@@ -34,6 +38,7 @@ export const makeShows = (): Show[] => [
   cats(),
   bounties(),
   territories(),
+  chimneys(),
   draftPoster(),
   guardians(),
   night(),
@@ -48,4 +53,7 @@ export const makeShows = (): Show[] => [
   ownShopFront(),
   market(),
   towns(),
+  smash(),
+  touches(),
+  passers(),
 ]

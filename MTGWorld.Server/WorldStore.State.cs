@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -17,8 +18,11 @@ public sealed partial class WorldStore
 
     public string State(int player, string key) => Together(w => w.State(player, key));
 
-    /// <summary>Keeps something for the client, in place of what was under that key.</summary>
-    public void Keep(int player, string key, JsonElement value)
+    /// <summary>The page that last kept something, and the how manieth of what it has sent that was. What is under way as a server stops is lost with it, so it is enough to know this here.</summary>
+    readonly ConcurrentDictionary<(int Player, string Key), (string Page, long Nth)> _sent = new();
+
+    /// <summary>Keeps something for the client, in place of what was under that key. A page that counts what it sends never has something older of its own take the place of something newer.</summary>
+    public void Keep(int player, string key, JsonElement value, string page = null, long nth = 0)
     {
         if (!Key().IsMatch(key ?? "") || Kept.Contains(key))
             throw new RefusedException("Nothing can be kept under that name.");
@@ -27,7 +31,15 @@ public sealed partial class WorldStore
             throw new RefusedException("That is too much to keep.");
         if (Player(player) is null)
             throw new RefusedException("There is no such game.");
-        Together(w => w.Put(player, key, json));
+        Together(w =>
+        {
+            // Whoever else would keep something here waits for this one to be done.
+            w.State(player, key);
+            if (page is not null && _sent.TryGetValue((player, key), out var last) && last.Page == page && last.Nth > nth)
+                return;
+            w.Put(player, key, json);
+            _sent[(player, key)] = (page, nth);
+        });
     }
 
     /// <summary>The latest set that is out in a player's game, by its place in the order.</summary>

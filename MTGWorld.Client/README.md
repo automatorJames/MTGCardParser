@@ -241,7 +241,7 @@ A system can mark the map with rings (`System.marks`).
 
 Each town has twelve people, the same ones every visit (`townsfolk` in `src/world/people.ts`): a name, a trade, and a few lines to say, some of the trade's, some of the land's. The trade settles what they wear and carry, and chance the rest: skin, hair and its cut, beard, hat, cloth and its pattern (`villager` in `src/art/characters.ts`). A new trade or line is one more entry in the data.
 
-**How a town is laid out** is told land by land in `src/world/towns/plans.ts` (`Pen` in `pen.ts`; every other town is the mirror image), and `makeTown` puts up what is drawn. Each has a centerpiece of its own on the square, of the 27 in `towns/boasts.ts` (looks in `art/towns/boasts.ts`, moved by `render/shows/towns.ts`); the houses are in the manner of the land, with the emblem of the trade over the door (`art/towns/houses.ts`). Whatever a system adds to a square asks `spotsNear` for room and never counts on a tile. `tests/towns.test.ts` walks to every door.
+**How a town is laid out** is told land by land in `src/world/towns/plans.ts` (`Pen` in `pen.ts`; every other town is the mirror image), and `makeTown` puts up what is drawn. Each has a centerpiece of its own on the square, of the 27 in `towns/boasts.ts` (looks in `art/towns/boasts.ts`, moved by `render/shows/towns.ts`); the houses are in `art/houses`. Whatever a system adds to a square asks `spotsNear` for room and never counts on a tile. `tests/towns.test.ts` walks to every door.
 
 What can be looked at in a town is in `THINGS`, in the same file: the well, the stalls and the notice board. While the player stands still, whoever or whatever is under the cursor is lit up and named; out in the world too, for places and guards.
 

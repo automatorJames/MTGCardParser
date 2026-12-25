@@ -94,6 +94,9 @@ function villager(region: number, variant: number): Build {
 }
 
 const made = new Map<string, Build>()
+/** Whether one of the townsfolk has a beard. */
+export const bearded = (region: number, variant: number): boolean => !!villager(region, variant).beard
+
 /** One of those that came later (looks/). */
 function later(look: string): Build {
   let c = made.get(look)

@@ -8,7 +8,7 @@ export const shopfront: Place = {
   enter(sim, site) {
     const own = ownShopOf(sim), { town } = sim
     if (own.isOurs(sim)) { goInside(sim, site); return }
-    if (!own.known || !town) sim.notice = 'Shut. There is a chair in there, and nobody on it.'
+    if (!own.known || !town) sim.notice = 'This shop is shut. Nobody owns it just now.'
     else sim.wants.push({ kind: 'open', screen: 'owndeed', with: { town: town.id, name: town.name, land: town.region } })
   },
   prompt: (sim, s) => (ownShopOf(sim).isOurs(sim) ? `Enter ${s.name}` : 'Read the sign'),

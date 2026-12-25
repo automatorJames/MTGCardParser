@@ -15,7 +15,7 @@ import { type HatArt, HATS, hatTick, wear, WORN_H, WORN_W } from '../art/hats.ts
 import { REEL, SAT } from '../art/legs.ts'
 import type { Pose } from '../feet.ts'
 import { gloom, lampAt } from '../world/day.ts'
-import { houseModel } from '../art/towns/houses.ts'
+import { houseModel } from '../art/houses/index.ts'
 import { Model, type Skin } from '../art/models.ts'
 import { MOODS } from '../art/palette.ts'
 import { Pixels } from '../art/pixels.ts'
@@ -97,6 +97,9 @@ interface Stage {
   built: THREE.Mesh[]
   /** Where each tree and rock is drawn, by its tile. */
   planted: Map<number, { mesh: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>
+  /** Where the grass and the like is, by its tile, and how high what was cut of it stands, from 0 to 1. */
+  soft: Map<number, { mesh: THREE.InstancedMesh; i: number }>
+  cut: Map<number, { up: number; base: THREE.Matrix4 }>
   water: Water | null
   /** What bars the gates, which sinks into the ground when one is opened. */
   bars: THREE.Mesh[]
@@ -108,7 +111,7 @@ interface Stage {
 /** How many tiles wide the squares are in which plants and buildings are kept. */
 const BED = 32
 const bedOf = (x: number, y: number) => `${Math.floor(x / BED)},${Math.floor(y / BED)}`
-const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.length ?? 0, laid: new Map(), making: null, area, solid, ground: new Still(), buildings: new Still(), greenery: new Still(), built: [], planted: new Map(), water: null, bars: [] })
+const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.length ?? 0, laid: new Map(), making: null, area, solid, ground: new Still(), buildings: new Still(), greenery: new Still(), built: [], planted: new Map(), soft: new Map(), cut: new Map(), water: null, bars: [] })
 const layersOf = (o: Stage) => [o.ground, o.buildings, o.greenery]
 
 /** How far from the player, in tiles, there has to be ground, as it may be seen or cast a shadow on what is; from how near on it is made beforehand, a few thousandths of a second to a frame; and how far off it is let go. */
@@ -269,7 +272,7 @@ export class Diorama {
     this.sudden = true
     this.people.clear()
     this.folk.clear()
-    this.marked = null
+    this.mark(null)
     if (this.inside) { this.scene.remove(this.inside.it.group); this.inside.it.dispose() }
     this.inside = null
     for (const k of this.kits) { this.scene.remove(k.group); k.dispose() }
@@ -307,7 +310,9 @@ export class Diorama {
       this.stage.ground.add('beyond', apron)
     }
     for (const s of area.sites) this.raise(s)
-    area.houses.forEach((h, i) => { const s = area.sites[i]; this.place(`house/${h.region}/${h.w}/${h.floors}/${h.v.toFixed(2)}/${s.id}/${s.name === 'The Gallery'}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v, s.id, s.name), h.x, h.y, s) })
+    // Every house is one of a kind, so those of the last town are let go.
+    if (area.houses.length) for (const [key, parts] of this.models) if (key.startsWith('house/')) { for (const p of parts) p.geometry.dispose(); this.models.delete(key) }
+    area.houses.forEach((h, i) => this.place(`house/${i}`, () => houseModel(area, i), h.x, h.y, area.sites[i]))
     this.plant()
   }
 
@@ -421,8 +426,10 @@ export class Diorama {
     const a = this.area, { greenery, planted } = this.stage
     this.settle()
     for (const bed of only ?? greenery.names) for (const m of greenery.take(bed)) uproot(m)
-    if (!only) planted.clear()
+    const { soft, cut } = this.stage
+    if (!only) { planted.clear(); soft.clear(); cut.clear() }
     else for (const k of [...planted.keys()]) if (only.has(bedOf(k % a.w, Math.floor(k / a.w)))) planted.delete(k)
+    if (only) for (const of of [soft, cut]) for (const k of [...of.keys()]) if (only.has(bedOf(k % a.w, Math.floor(k / a.w)))) of.delete(k)
     this.stage.solid = this.solid
     const groups = new Map<string, { bed: string; type: PropType; region: number; variant: number; at: { x: number; y: number; v: number }[] }>()
     for (const p of a.props) {
@@ -545,7 +552,7 @@ export class Diorama {
   private note(mesh: THREE.InstancedMesh, at: { x: number; y: number }[]) {
     at.forEach((p, i) => {
       const k = tileAt(this.area, p.x, p.y)
-      if (!this.area.blocked[k] && this.area.hurdle[k] !== Hurdle.Low) return
+      if (!this.area.blocked[k] && this.area.hurdle[k] !== Hurdle.Low) { this.stage.soft.set(k, { mesh, i }); return }
       const base = new THREE.Matrix4()
       mesh.getMatrixAt(i, base)
       this.stage.planted.set(k, { mesh, i, base })
@@ -558,6 +565,19 @@ export class Diorama {
     if (!it || this.shaken.has(k)) return
     it.mesh.setMatrixAt(it.i, it.base.clone().multiply(new THREE.Matrix4().makeScale(0.85 + up * 0.15, 0.07 + up * 0.93, 0.85 + up * 0.15)))
     it.mesh.instanceMatrix.needsUpdate = true
+  }
+
+  /** Cuts what grows softly on a tile down to so much of its height, or lets it grow back. */
+  mow(k: number, up: number) {
+    const { soft, cut } = this.stage, it = soft.get(k)
+    if (!it) return
+    let was = cut.get(k)
+    if (!was) { if (up === 1) return; was = { up: 1, base: new THREE.Matrix4() }; it.mesh.getMatrixAt(it.i, was.base); cut.set(k, was) }
+    if (was.up === up) return
+    was.up = up
+    it.mesh.setMatrixAt(it.i, was.base.clone().multiply(new THREE.Matrix4().makeScale(1, up, 1)))
+    it.mesh.instanceMatrix.needsUpdate = true
+    if (up === 1) cut.delete(k)
   }
 
   /** Sets upright whatever was still swaying. */
@@ -791,10 +811,10 @@ export class Diorama {
   /** Takes note of what has just happened that shows in how things stand; the overlay draws the dust and sparks. */
   react(happenings: readonly Happening[]) {
     for (const h of happenings) {
-      if (h.kind === 'pop' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
+      if (h.kind === 'pop' || h.kind === 'ambush' || h.kind === 'hit') this.pops.set(h.actor.id, this.clock)
       if (h.kind === 'land') { const f = this.folk.get(h.actor.id); if (f) f.landed = this.clock }
       if (h.kind === 'rustle') this.stirs.set(h.actor.id, this.clock)
-      if (h.kind === 'pop') this.shake = 0.3
+      if (h.kind === 'pop' || h.kind === 'ambush') this.shake = 0.3
       if (h.kind === 'sneeze') this.shake = 0.7
       this.inside?.it.happened?.(h)
       if (h.kind === 'gate') this.shake = 0.5
@@ -964,6 +984,7 @@ export class Diorama {
     // The ground and what moves on it; and whatever stands about, which gives way.
     for (const skin of Object.values(this.skins)) add(skin, { solid: true })
     add(this.skins.glow)
+    add(this.skins.plain, { many: true })
     add(new Lit(cut), { shade: true })
     for (const many of [false, true]) {
       for (const skin of Object.values(this.things)) add(skin, { many, solid: true })

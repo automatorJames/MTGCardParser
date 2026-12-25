@@ -147,6 +147,13 @@ public static class LogFormatter
                 }
             return false;
         }
+        string Several(IEnumerable<ObjectId> ids) => ids.Select(x => Obj(x)).ToList() is { Count: > 1 } names ? $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}" : Obj(ids.First());
+
+        // Each blocker with what it blocks; those that block the same several, as they do a band, are said together.
+        string Blocked(IEnumerable<(ObjectId Blocker, ObjectId Attacker)> blocks) =>
+            string.Join("; ", blocks.GroupBy(x => x.Blocker).GroupBy(x => x.Count() > 1 ? string.Join(",", x.Select(b => b.Attacker.Value).Order()) : $"alone {x.Key.Value}")
+                .Select(same => $"{Several(same.Select(x => x.Key))} {(same.Count() > 1 ? "block" : "blocks")} {Several(same.First().Select(x => x.Attacker))}"));
+
         List<int> Ids(params ObjectId?[] ids) => ids.Where(x => x is not null).Select(x => x.Value.Value).ToList();
 
         (string Kind, string Text, List<int> Objects) line = e switch
@@ -183,7 +190,8 @@ public static class LogFormatter
             Fizzled { Removed: true } => (null, null, null),
             Fizzled f => ("counter", $"{StackItemName(f.StackId)} fizzled (its targets are gone or no longer legal)", null),
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => a.Targets is { } targets && targets.TryGetValue(x, out var t) && (t.IsObject || state.Battlefield.Any(p => Characteristics.Of(state, p).Types.Any(ty => ty is "Planeswalker" or "Battle"))) ? $"{Obj(x)} (attacking {Target(t)})" : Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
-            BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
+            BandFormed b => ("combat", $"{Several(b.Members)} attack as one band: whatever blocks one of them blocks them all", b.Members.Select(x => x.Value).ToList()),
+            BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {Blocked(b.Blocks)}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
             DamageDealt d when d.Amount > 0 => ("damage", $"{(d.Source is { } s ? Obj(s) : "Something")} dealt {d.Amount} damage to {Target(d.Target)}", Ids(d.Source, d.Target.Object)),
             LifeChanged l when l.Delta > 0 => ("life", $"{P(l.Player)} gained {l.Delta} life ({LifeAfter(l.Player)})", null),
             LifeChanged l when l.Delta < 0 => ("life", $"{P(l.Player)} lost {-l.Delta} life ({LifeAfter(l.Player)})", null),

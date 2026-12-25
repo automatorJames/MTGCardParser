@@ -48,7 +48,7 @@ public sealed partial class WorldGame
     {
         Need(id);
         var grade = store.Grade(id, shop) ?? throw new RefusedException("There is no one here to trade with.");
-        make(market.Of(deal.Name ?? "") ?? throw new RefusedException("No one here deals in that."));
+        make(market.Of(deal.Name ?? "") ?? throw new RefusedException("No shop buys that card."));
         return new TradeView(View(Need(id)), Shop(id, shop, grade));
     }
 }

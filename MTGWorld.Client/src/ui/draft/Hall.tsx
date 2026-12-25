@@ -47,7 +47,7 @@ export function Hall({ view, busy, onPlay, onChange, onChoose, onPacks, onHome }
               <>
                 <h3>{won ? 'You won.' : `${view.foe} won.`}</h3>
                 <blockquote>{won ? foe?.lost : foe?.won}</blockquote>
-                <p className="quiet waiting">The others are still at it. Have a biscuit<i>.</i><i>.</i><i>.</i></p>
+                <p className="quiet waiting">The others are still playing their matches. Have a biscuit<i>.</i><i>.</i><i>.</i></p>
               </>
             )}
           </div>
@@ -95,7 +95,7 @@ export function Keeping({ view, pool, busy, onKeep, onLook }: { view: DraftView;
   return (
     <div className="keeping">
       <h3>Choose {keep.count} to take home</h3>
-      <p>For {th(view.place!)} place, cards worth up to <Coins n={keep.free} /> are free. For a dearer one you pay what it is worth past that.</p>
+      <p>For {th(view.place!)} place, cards worth up to <Coins n={keep.free} /> are free. For a dearer card you pay the difference.</p>
       <div className="keep-cards" style={{ width: across * (width + 8) }}>
         {sorted.map(t => (
           <OneCard key={t.at} tile={t} width={width} onClick={flip} onLook={onLook} className={chosen.includes(t.at) ? 'chosen' : chosen.length === keep.count ? 'faded' : ''}>

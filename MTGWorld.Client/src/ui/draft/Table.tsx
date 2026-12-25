@@ -1,9 +1,10 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useWindow } from '../../cards/hooks.ts'
 import { SECTIONS } from '../../cards/binder.ts'
 import type { DraftView, DrafterView } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
 import { byColor } from '../../draft/piles.ts'
+import { settings } from '../../settings.ts'
 import type { Pool } from '@duel/decks/pool'
 import { Face, type Look, OneCard, Piles, type Tile, useTiles } from './parts.tsx'
 
@@ -17,8 +18,11 @@ const SEATS = Array.from({ length: 7 }, (_, i) => { const a = Math.PI * (0.94 - 
 /** Picking: the seven across the table, the pack fanned out before one, and below it what one has. */
 export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: DraftView; pool: Pool | null; busy: boolean; onPick: (name: string) => void; onLook: Look; noise: (name: string, force?: number) => void }) {
   const { w, h } = useWindow(), pack = useTiles(view.pack, pool, true), mine = useTiles(view.pool, pool), [held, setHeld] = useState<number | null>(null), [going, setGoing] = useState<number | null>(null)
+  const { oneClick } = useSyncExternalStore(settings.subscribe, settings.get)
   const turn = `${view.round}/${view.pick}`, last = useRef(turn)
   useEffect(() => { if (last.current !== turn) { last.current = turn; noise('cardsPass') } setHeld(null); setGoing(null); onLook(null) }, [turn, noise, onLook])
+  // A card lifted by a first click is put down again if from now on a click takes one.
+  useEffect(() => { if (oneClick) setHeld(null) }, [oneClick])
   // One that couldn't be taken after all comes back.
   useEffect(() => { if (!busy) setGoing(null) }, [busy])
   const take = (t: Tile) => { if (busy || going !== null) return; setGoing(t.at); onLook(null); noise('cardSlide'); onPick(t.name) }
@@ -45,7 +49,7 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
             {pack.slice(r * across, (r + 1) * across).map((t, i, row) => {
               const lean = (i - (row.length - 1) / 2) / Math.max(4, row.length)
               return (
-                <OneCard key={t.at} tile={t} width={width} onLook={width < 185 ? onLook : NOTHING} onClick={() => (held === t.at ? take(t) : (setHeld(t.at), noise('cardTurn', 2)))}
+                <OneCard key={t.at} tile={t} width={width} onLook={width < 185 ? onLook : NOTHING} onClick={() => (oneClick || held === t.at ? take(t) : (setHeld(t.at), noise('cardTurn', 2)))}
                   className={`${held === t.at ? 'held' : ''}${going === t.at ? ' going' : going !== null ? ' staying' : ''}`} style={{ '--lean': `${lean * 5}deg`, '--dip': `${lean * lean * 34}px` } as CSSProperties}>
                   {held === t.at && going === null ? <span className="take">Take it</span> : null}
                 </OneCard>
@@ -56,7 +60,7 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
       </div>
       <div className="pool" style={{ height: below }}>
         {mine.length ? <Piles piles={piles} width={Math.min(160, Math.floor(below * 0.44))} high={below - 14} across={w - 40} gap={16} onLook={onLook} heads={(k, c) => <><span>{SECTIONS[k as number]}</span><b>{c.length}</b></>} />
-          : <p className="quiet">What you pick is laid here, by color and cost. Click a card to lift it, and again to take it. Nobody’s in a hurry.</p>}
+          : <p className="quiet">What you pick is laid here, by color and cost. {oneClick ? 'Click a card to take it.' : 'Click a card to lift it, and again to take it.'} Nobody’s in a hurry.</p>}
       </div>
     </div>
   )

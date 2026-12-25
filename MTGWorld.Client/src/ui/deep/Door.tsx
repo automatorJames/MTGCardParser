@@ -4,6 +4,7 @@ import { beastOf } from '../../art/bestiary.ts'
 import { paintCharacter } from '../../art/characters.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { Pixels } from '../../art/pixels.ts'
+import { onBeat } from '../../beat.ts'
 import { useCards } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer, world } from '../../cards/world.ts'
@@ -29,16 +30,12 @@ function Likeness({ look, land }: { look: Look; land: number }) {
   const at = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const beast = beastOf(look)
-    let n = 0
-    const draw = () => {
+    return onBeat(n => {
       let p: Pixels
-      if (beast) { p = new Pixels(beast.w, beast.h); beast.paint(p, 'front', n % 4); p.outline(); beast.spark?.(p, 'front', n % 4) } else p = paintCharacter(look, land, 'front', [0, 0, 0, 1, 0, 0, 0, 3][n % 8])
+      if (beast) { p = new Pixels(beast.w, beast.h); beast.paint(p, 'front', n & 3); p.outline(); beast.spark?.(p, 'front', n & 3) } else p = paintCharacter(look, land, 'front', [0, 0, 0, 1, 0, 0, 0, 3][n & 7])
       const c = at.current!, from = p.canvas()
-      c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0); n++
-    }
-    draw()
-    const t = setInterval(draw, 420)
-    return () => clearInterval(t)
+      c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0)
+    })
   }, [look, land])
   return <canvas ref={at} aria-hidden="true" />
 }
@@ -71,7 +68,7 @@ export function Door({ with: at, game, onClose }: ScreenProps) {
           <dt>Who is at the end</dt><dd>{lord.about}</dd>
           {view && <><dt>What they guard</dt><dd className="prize">{view.done ? 'Nothing any more. You have it.' : card ? <><PixelCard card={card} width={92} offered /><span>{view.prize.card}</span></> : view.prize.card ?? (view.prize.pack ? <span className="said-large">{packs(view.prize.packs, view.packName)}</span> : <Coins n={view.prize.coins} />)}</dd></>}
           <dt>How deep</dt><dd className="depth" aria-label={`${way.depth} of 5`}>{'\u25bc'.repeat(way.depth)}{'\u25bd'.repeat(5 - way.depth)}</dd>
-          <dt>Mind</dt><dd>{player ? `You go down with ${view?.life ?? 20} life for everyone in there together. There is a fountain halfway. Lose, and you wake up out here.` : 'There are no duels in this game, so whoever is in the way can be sent packing.'}</dd>
+          <dt>Mind</dt><dd>{player ? `You have ${view?.life ?? 20} life for all the duels in there together, and it isn\u2019t restored between them. A fountain halfway gives some back. If you lose, you wake up out here.` : 'There are no duels in this game, so you can simply walk past whoever is in the way.'}</dd>
           {error && <><dt>And</dt><dd>{error}</dd></>}
         </dl>
         <footer><button onClick={onClose}>Not today</button><button className="go" autoFocus onClick={go}>Go in</button></footer>

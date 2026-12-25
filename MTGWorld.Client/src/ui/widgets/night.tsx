@@ -30,7 +30,7 @@ export function evening({ game }: WidgetProps) {
       <p>After dark the creatures sleep, and robbers walk the wild ground. They don’t duel. They fight, and what touches you takes a few coins or a card, and runs. Catch it and you have it all back.</p>
       <p>They only take what you carry, and <b>never a card of your deck</b>.</p>
       <p>The ground about a town is lit, and no robber sets foot there. At its inn a bed for the night is {ROOM_COSTS} coins.</p>
-      <button onClick={e => { e.currentTarget.blur(); night.letter = 'read' }}>Good to know</button>
+      <button onClick={e => { e.currentTarget.blur(); night.letter = 'read' }}>Got it</button>
     </aside></Edge>
   )
 }

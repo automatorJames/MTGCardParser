@@ -33,5 +33,5 @@ export function Cats({ player, at, onAt }: { player: Player; at: number; onAt(n:
       </div>
     )
   }
-  return <><div className="tools"><span className="hand">Nobody asked you to keep this page. It has to be kept all the same.</span></div><div className="tome-body alone" style={sized(width)}><Volume pages={pages} at={at} onGo={onAt} page={page} /></div></>
+  return <><div className="tools"><span className="hand">Every cat you have petted is on this page. Nobody asked you to keep it.</span></div><div className="tome-body alone" style={sized(width)}><Volume pages={pages} at={at} onGo={onAt} page={page} /></div></>
 }

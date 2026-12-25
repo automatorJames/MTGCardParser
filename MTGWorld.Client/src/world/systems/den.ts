@@ -25,7 +25,7 @@ export function den(): System {
         for (const k of den.gate) sim.area.blocked[k] = 0
         const k = den.gate[1]
         sim.happenAt('gate', { x: (k % sim.area.w) + 0.5, y: Math.floor(k / sim.area.w) + 0.5, region: f.site.region })
-        sim.notice = 'Somewhere to the north, a gate goes down.'
+        sim.notice = 'That was the last brazier! To the north, a gate goes down.'
       }
       for (const q of den.pots) {
         if (!q.whole || !touched(q.x, q.y)) continue
@@ -49,7 +49,7 @@ export function den(): System {
         sim.blown = { x: p.x, y: p.y, t: 0, to: den.mat }
         sim.soot = 9
       }
-      if (d.speak > 0 && (d.speak -= dt) <= 0) { say(sim, d.site, 'Mm? Oh. Take it, dear. I have two.'); sim.happenAt('tame', d.site) }
+      if (d.speak > 0 && (d.speak -= dt) <= 0) { say(sim, d.site, 'Mm? Oh. You want the card in the chest? Take it, dear. I have two.'); sim.happenAt('tame', d.site) }
     },
   }
 }

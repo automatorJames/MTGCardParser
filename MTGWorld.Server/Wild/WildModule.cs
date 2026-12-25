@@ -127,21 +127,21 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
         if (Number(with.Place, Shiny) is { } shiny)
         {
             if (store.Together(w => Of(w, player)) is not { IsOut: true } row || row.Shiny != shiny || Rivals.Of(with.Rival) is not { } rival || store.Printings.SetOf(rival.Name) is { } set && set.Index > store.Released(player))
-                throw new RefusedException("It was a trick of the light.");
+                throw new RefusedException("The shiny creature has gone.");
             // One in three has what the player wishes for.
             var wish = WishModule.Leans(market, store.Together(w => WishModule.Of(w, player)), player * 31 + shiny);
             return new Challenge(rival.Name, $"Shiny {rival.Name}", with.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = wish?.Name ?? Own(rival), StakeSet = wish?.Set };
         }
         if (Number(with.Place, Away) is { } id)
         {
-            var x = store.Together(w => AtLarge(w, player)).FirstOrDefault(x => x.AwayId == id) ?? throw new RefusedException("It hasn\u2019t got anything of yours.");
+            var x = store.Together(w => AtLarge(w, player)).FirstOrDefault(x => x.AwayId == id) ?? throw new RefusedException("That creature has no card of yours anymore.");
             return new Challenge(x.Creature, with.Foe, x.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = x.Copies[0].Name, StakeSet = x.Copies[0].Set };
         }
         if (Number(with.Place, Dare) is { } asked)
         {
             var (dare, copy) = store.Together(w => w.Single<DareView>(DareColumns + " and DareId = @asked", new { player, asked }) is { } d ? (d, w.Copies(player, d.Card, hold: false).FirstOrDefault(c => c.Id == d.Copy)) : default);
             if (copy is null)
-                throw new RefusedException("It has thought better of it.");
+                throw new RefusedException("That offer is over. The creature has gone home.");
             return new Challenge(dare.Creature, dare.Foe, dare.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = dare.Theirs, Risk = copy };
         }
         return null;
@@ -307,7 +307,7 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
         var (card, coins, copy) = store.Together(w =>
         {
             var x = w.Single<Buried>("update WorldScrap set Dug = sysutcdatetime() output inserted.Card, inserted.[Set], inserted.Wear, inserted.Coins where PlayerId = @player and ScrapId = @scrap and Dug is null", new { player, scrap })
-                ?? throw new RefusedException("Somebody has been here before you. You, by the look of the boots.");
+                ?? throw new RefusedException("You have dug here before. There is nothing left.");
             w.Coins(player, x.Coins);
             w.Note(player, "dug", null, null, 0, x.Coins);
             var id = w.Gain(player, new NewCopy(x.Card, "found", "a hole you dug yourself", x.Set, Condition.IsFoil(Random.Shared), x.Wear));
@@ -334,7 +334,7 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
     public WonderView Pet(int player, Petting cat, Random chance)
     {
         if (cat?.Key is not { Length: > 0 and <= 64 } key || cat.Name is not { Length: > 0 and <= 60 } name || cat.Place is not { Length: <= 100 } place)
-            throw new RefusedException("That was no cat.");
+            throw new RefusedException("There is no such cat.");
         if (store.Player(player) is null)
             throw new RefusedException("There is no such game.");
         var (card, coins, copy) = store.Together(w =>

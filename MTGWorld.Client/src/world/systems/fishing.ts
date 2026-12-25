@@ -10,8 +10,8 @@ export interface Caught { kind: 'fish' | 'junk' | 'coins' | 'card'; name: string
 const FLIGHT = 0.55, SOONEST = 2.2, LATEST = 7, HOLD = 0.75, HAUL = 0.5
 /** How far out the bob lands. */
 const REACH = 2.6
-const EARLY = ['Nothing yet but a startled duck.', 'The worm asks what that was for.', 'You have caught some water. It gets away.', 'Too soon. The fish had only just read the menu.']
-const LATE = ['Gone, and the worm with it.', 'It says thank you for the worm.', 'That was the one. It always is.', 'Something down there is telling its friends.']
+const EARLY = ['Too soon! Nothing had bitten yet. You startled a duck.', 'Too soon! Wait until the float goes under.', 'Too soon! You have caught some water.', 'Too soon! The fish was still looking at the worm.']
+const LATE = ['Too late! The fish is gone, and so is the worm.', 'Too late! The fish has eaten the worm and left.', 'Too late! That felt like a big one, too.', 'Too late! Pull as soon as the float goes under.']
 
 export interface Line { phase: 'cast' | 'wait' | 'bite' | 'haul'; t: number; /** Where the bob is, or will come down. */ x: number; y: number; /** Which way the water is. */ way: number; bites: number; nibbles: number[]; dip: number }
 export interface Fishing extends System {

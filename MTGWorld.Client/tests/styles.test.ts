@@ -10,8 +10,9 @@ const SRC = new URL('../src/', import.meta.url)
 const SHARED = new Set(['index.css', 'cards/cards.css', 'cards/copies.css', 'cards/copies/worn.css'])
 /** The outermost classes of each other sheet's screens. A new sheet needs its line here. */
 const ROOTS: Record<string, string[]> = {
+  'cards/arrival.css': ['arrival'],
   'cards/ending.css': ['settled'],
-  'cards/lacks.css': ['lacks', 'wish-came'],
+  'cards/lacks.css': ['lacks'],
   'foe/across.css': ['at-table', 'across', 'posing', 'rematch'],
   'ui/book/book.css': ['tome'],
   'ui/bounties/bounties.css': ['bounties', 'pick-one', 'tracker', 'wages'],

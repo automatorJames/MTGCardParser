@@ -59,7 +59,7 @@ public sealed class Toys(WorldStore store, WorldGame game, Market market, ICalen
             w.Execute("update WorldPlayer set Coins = Coins where PlayerId = @player", new { player });
             var last = w.Scalar<DateTime?>("select max(At) from WorldDeed where PlayerId = @player and Kind = 'fish'", new { player });
             if (at is null && now - last < TimeSpan.FromSeconds(CastSeconds))
-                throw new RefusedException("The line is in a knot. Give it a moment.");
+                throw new RefusedException("Your fishing line is in a knot. Wait a moment, and cast again.");
             int Since(string kind, int minutes) => w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'fish' and At > @from and (@kind is null or json_value(Detail, '$.kind') = @kind)", new { player, kind, from = now.AddMinutes(-minutes) });
             var luck = chance.NextDouble();
             var wary = Since(null, 20) >= Wary;

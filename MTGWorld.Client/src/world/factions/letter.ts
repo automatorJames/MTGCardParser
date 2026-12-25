@@ -7,10 +7,10 @@ import { fill } from './words.ts'
 
 const OPENINGS = [
   'The {foe} has sat down in front of our gate and won\u2019t be moved. We\u2019ve tried asking. We\u2019ve tried soup.',
-  'It\u2019s about the {foe}. It came to the gate this morning with a deck and a folding chair, and it says it lives here now.',
-  'Nobody can get to the bakery. The {foe} is in front of the gate and wants to play everyone for their hats.',
+  'It\u2019s about the {foe}. It came to our gate this morning with a deck and a folding chair. It says that if nobody beats it in a duel, the town is its own.',
+  'Nobody can get to the bakery. The {foe} is in front of the gate and challenges everyone to a duel, and none of us is any good.',
 ]
-const CLOSINGS = ['Bring a deck. We\u2019ve only the one between us, and it\u2019s mostly Swamps.', 'We\u2019d go out ourselves, only it\u2019s raining. It will be raining tomorrow as well.', 'Please excuse the handwriting. The clerk is under the table.']
+const CLOSINGS = ['Please bring your deck. We\u2019ve only got one between us, and it\u2019s mostly lands.', 'We\u2019d go out ourselves, only it\u2019s raining. It will be raining tomorrow as well.', 'Please excuse the handwriting. The clerk is under the table.']
 const POINTS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']
 
 /** Its key, which is the threat's; and the town, by its site. */

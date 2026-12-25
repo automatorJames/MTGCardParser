@@ -230,6 +230,21 @@ public sealed class BountyTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void A_collection_leaves_the_player_the_cards_their_deck_needs()
+    {
+        var player = Begin();
+        var needed = cards.Game.Open(player).Decks[0].Main.First(c => !Starters.IsFree(c.Name));
+        var held = Take(player, First("collect") with { Id = "test", Wants = new Wants(1, Card: needed.Name) });
+        List<int> Have() => [.. cards.Store.Copies(player).Where(c => c.Name == needed.Name).Select(c => c.Id)];
+        foreach (var x in Have().Skip(needed.Count))
+            cards.Store.Together(w => w.Take(player, x, "lost"));
+        Assert.Contains("deck needs", Assert.Throws<RefusedException>(() => Bounties.Hand(player, held.Id, new HandOver([Have()[0]]))).Message);
+        var spare = cards.Store.Together(w => w.Gain(player, new NewCopy(needed.Name, "found")));
+        Bounties.Hand(player, held.Id, new HandOver([spare]));
+        Assert.Equal(needed.Count, Have().Count);
+    }
+
+    [Fact]
     public void Cards_that_are_sought_are_paid_for_by_their_worth_and_better_than_in_any_store()
     {
         var player = Begin();

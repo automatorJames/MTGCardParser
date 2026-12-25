@@ -74,11 +74,12 @@ function ride(d: Deep, sim: Sim, site: Site, way: 1 | -1) {
   park(d, sim.area, false)
   c.to = next
   c.gone = 0
+  sim.area.carried = true
   sim.happenAt('depart', site)
 }
 
 export const archive: Kind = {
-  name: 'archive', land: Colorless, title: 'an archive that files itself', rumor: 'The rooms are kept in order. Get in, pull the handle, and be filed. Look for the drawer that sticks out.',
+  name: 'archive', land: Colorless, title: 'an archive that files itself', rumor: 'The rooms here run on rails. Pull a handle, and the room you stand in rides along. Look for the drawer that sticks out.',
   boss: {
     name: 'Miscellaneous', look: 'miscellaneous', life: 38, size: 1.35, girth: [0.8, 0.7, 2.2],
     about: 'Miscellaneous, the cabinet into which everything was put that didn\u2019t belong anywhere. It has opinions now.',
@@ -129,6 +130,7 @@ export const archive: Kind = {
     if (Math.floor(c.gone / 1.4) !== Math.floor((c.gone - Math.abs(c.y - was)) / 1.4)) sim.happenAt('clack', p)
     if (far - c.gone > 0.02) return
     c.at = c.to; c.to = null
+    sim.area.carried = false
     c.y = to
     park(d, sim.area, true)
     gate(d, sim.area)

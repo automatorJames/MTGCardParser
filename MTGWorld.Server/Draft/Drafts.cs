@@ -201,7 +201,7 @@ public sealed class Drafts
     public DraftView Take(int player, PickBody body) => Change(player, (_, draft) =>
     {
         if (draft.Phase == "picking" && (draft.Round + 1, draft.Pick + 1) != (body.Round, body.Pick))
-            throw new RefusedException("That pack has moved on.");
+            throw new RefusedException("That pack has been passed on already.");
         draft.Take(body.Name, _ratings);
     });
 
@@ -209,7 +209,7 @@ public sealed class Drafts
     {
         var draft = _store.Current(player) is { } row ? Draft.Load(row.State) : throw new RefusedException("You are in no draft.");
         if (draft.Phase == "picking")
-            throw new RefusedException("There is no deck in it yet. Pick on.");
+            throw new RefusedException("You haven\u2019t finished picking cards yet.");
         return new DraftDeck(Drafters.Build([.. draft.Table[0].Pool.Select(x => x.Name)], _ratings));
     }
 

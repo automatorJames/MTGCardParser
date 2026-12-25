@@ -95,10 +95,10 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
             prize = _album.Find(key, w.Released(player)) ?? throw new RefusedException("There is no such prize.");
             var (copies, round) = (w.Copies(player), MTGWorld.Server.Album.RoundOf(key));
             if (round is not null && w.Scalar<int>("select count(*) from WorldPrize where PlayerId = @player and [Key] = @first", new { player, first = MTGWorld.Server.Album.First(key) }) == 0)
-                throw new RefusedException("Once round first. There is a prize there still.");
+                throw new RefusedException("Take the first prize for this page before you fill it a second time.");
             var missing = prize.Needs.Except(_album.Has(prize.Set, copies.Where(x => !x.Fake), round)).Count();
             if (missing > 0 && !prize.Needs.Except(_album.Has(prize.Set, copies, round)).Any())
-                throw new RefusedException("Something about one of these cards isn\u2019t right. Hold them up to the light, one by one.");
+                throw new RefusedException("One of these cards is a fake, so there is no prize for them. Look at each closely.");
             if (missing > 0)
                 throw new RefusedException(missing == 1 ? "One card is still missing." : $"{missing} cards are still missing.");
             if (w.Execute("insert WorldPrize (PlayerId, [Key], At) select @player, @key, sysutcdatetime() where not exists (select 1 from WorldPrize with (updlock, holdlock) where PlayerId = @player and [Key] = @key)", new { player, key }) == 0)

@@ -21,7 +21,7 @@ export function walkTo(sim: Sim, x: number, y: number) {
 /** Sends the player to someone or something, to do there whatever is to be done. One of the townsfolk stands still for it. */
 export function visit(sim: Sim, to: Interest) {
   if (isActor(to)) {
-    if (to.lines.length) to.waits = 15
+    if (to.lines.length || to.soul) to.waits = 15
     send(sim, to.x, to.y, to)
   } else send(sim, to.ex, to.ey, to)
 }

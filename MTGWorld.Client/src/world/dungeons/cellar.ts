@@ -58,7 +58,7 @@ function knock(sim: Sim, o: Door) {
 function wake(sim: Sim, o: Door, says: string) { o.up = true; say(sim, o.site, says); freeLink(sim.area, o.link); sim.happenAt('unbar', o.site) }
 
 export const cellar: Kind = {
-  name: 'cellar', land: Green, title: 'a root cellar, asleep', rumor: 'The doors are only sleeping. Some want knocking, and some want anything but.',
+  name: 'cellar', land: Green, title: 'a root cellar, asleep', rumor: 'The doors down here are alive. One yawns wide enough to slip through, one has to be knocked awake, and one opens only when you stand quite still.',
   boss: {
     name: 'Grandfather Turnip', look: 'grandfatherTurnip', life: 40, size: 1.35, girth: [0.95, 0.9, 1.9],
     about: 'Grandfather Turnip, who was put down here one autumn to keep, and has kept.',

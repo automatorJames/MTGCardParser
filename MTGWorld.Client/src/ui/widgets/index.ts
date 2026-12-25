@@ -10,9 +10,11 @@ import { ownShopKeeper } from './ownshop.tsx'
 import { tidings } from './tidings.tsx'
 import { herald } from '../guardian/Herald.tsx'
 import { evening, hearts } from './night.tsx'
+import { passerWidget } from './passer.tsx'
 import { catchWidget } from './catch.tsx'
 import { newHat } from './newhat.tsx'
 import { wished } from './wished.tsx'
+import { heard } from './voices.tsx'
 import { Life } from '../deep/Life.tsx'
 
 // Whatever stands at the edge of the screen while the player walks, past the bar, the map and the prompt: one to a line. A
@@ -35,7 +37,9 @@ export const WIDGETS: Widget[] = [
   timekeeper,
   newHat,
   wished,
+  heard,
   catchWidget,
   { name: 'deep-life', component: Life },
   ownShopKeeper,
+  passerWidget,
 ]

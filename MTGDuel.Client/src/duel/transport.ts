@@ -131,7 +131,8 @@ export function hubConnection(): Promise<signalR.HubConnection> {
   shared ??= (async () => {
     const connection = new signalR.HubConnectionBuilder()
       .withUrl('/hubs/duel')
-      .withAutomaticReconnect()
+      // For as long as it takes: left to itself it gives up within a minute, and a server that is built anew is away for longer.
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ({ previousRetryCount: n }) => Math.min(5000, n * 1000) })
       .configureLogging(signalR.LogLevel.Warning)
       .build()
     await connection.start()

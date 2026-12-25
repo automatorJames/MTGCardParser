@@ -29,7 +29,7 @@ export const deep: Record<string, Ask> = {
       world.has(b.player)
       if (b.card) found(b.card, b.coins)
       else if (b.pack) say(`In it ${b.packs === 1 ? 'is' : 'are'} ${packs(b.packs, b.packName)}${b.coins ? `, and ${b.coins} coins` : ''}.`)
-      else say(b.coins ? `${b.coins} coins, and a good deal of dust.` : 'You have already had what was in there.')
+      else say(b.coins ? `In it are ${b.coins} coins and a good deal of dust.` : 'You have already had what was in there.')
     })
   },
 }

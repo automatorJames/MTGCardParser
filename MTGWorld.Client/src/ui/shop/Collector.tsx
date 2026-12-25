@@ -16,7 +16,7 @@ interface Told { key: string; town: number; swaps: number; done: boolean; offers
 const any = <T,>(of: T[]): T => of[Math.floor(Math.random() * of.length)]
 
 /** How a collector takes what lies before them, from nothing at all to more than enough. */
-const FACES = ['They look at you, and wait.', 'They\u2019re being polite about it.', 'They tilt their head. Not quite.', 'So nearly. A little one more?', 'They nod. That\u2019s fair.', 'They\u2019re trying not to look too pleased.']
+const FACES = ['Now click your own cards to offer them.', 'That isn\u2019t nearly enough yet.', 'That isn\u2019t quite enough yet.', 'Nearly enough. One more small one?', 'That\u2019s a fair swap.', 'That\u2019s more than enough.']
 
 /** Swapping with one of the townsfolk who collect: one card out of their folder, for two to four of what they are after. */
 export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
@@ -24,7 +24,7 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
   const [told, setTold] = useState<Told | null>(null), [says, setSays] = useState(''), [want, setWant] = useState<number | null>(null), [on, setOn] = useState<number[]>([]), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null), [got, setGot] = useState<Offer | null>(null), [gift, setGift] = useState<Offer | null>(null)
   useEffect(() => {
     let live = true
-    ask<Told>(mine(`/collectors/${who}?town=${town}&day=${day}`)).then(t => { if (live) { setTold(t); setSays(t.done ? 'One swap a day. Two would be shopping. Come and talk, though.' : any(is.hello[levelOf(t.swaps)])) } }, e => { if (live) setTrouble((e as Error).message) })
+    ask<Told>(mine(`/collectors/${who}?town=${town}&day=${day}`)).then(t => { if (live) { setTold(t); setSays(t.done ? 'We\u2019ve had our swap for today. Come back tomorrow, and I\u2019ll have other cards in the folder.' : any(is.hello[levelOf(t.swaps)])) } }, e => { if (live) setTrouble((e as Error).message) })
     return () => { live = false }
   }, [who, town, day, is])
 
@@ -40,8 +40,8 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
   const face = !on.length ? 0 : share < 0.4 ? 1 : share < 0.75 ? 2 : share < 1 ? 3 : share < 1.35 ? 4 : 5, fair = !!offer && share >= 1 && on.length >= FEWEST
   const lay = (f: (typeof fits)[number]) => {
     if (on.includes(f.copy.id)) { setOn(on.filter(id => id !== f.copy.id)); return }
-    if (on.length >= MOST) { setSays('Four at the most. There\u2019s only so much room in the folder.'); return }
-    if (on.filter(id => fits.find(x => x.copy.id === id)?.name === f.name).length >= f.free) { setSays(`Doesn\u2019t your deck need ${f.name}? I couldn\u2019t.`); return }
+    if (on.length >= MOST) { setSays('Four cards at the most for one of mine, please. You\u2019d be cheating yourself.'); return }
+    if (on.filter(id => fits.find(x => x.copy.id === id)?.name === f.name).length >= f.free) { setSays(`Your deck needs ${f.name}. I won\u2019t take that from you.`); return }
     setOn([...on, f.copy.id])
   }
   const swap = async () => {
@@ -76,7 +76,7 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
                 {told.offers.map(o => <button key={o.id} className={`ware${want === o.id ? ' out' : ''}`} aria-pressed={want === o.id} onClick={() => setWant(want === o.id ? null : o.id)}>{show(o, 184)}<span>{setName(pool, o.set)}</span></button>)}
               </section>
               <section className="between">
-                <p aria-live="polite">{offer ? <><b>{offer.name}</b> for two to four of yours. {on.length === 1 && share >= 1 ? 'One would be lonely. Two at the least.' : FACES[face]}</> : 'Pick one out of the folder. It goes for two or more of what they collect.'}</p>
+                <p aria-live="polite">{offer ? <><b>{offer.name}</b> for two to four of yours. {on.length === 1 && share >= 1 ? 'It has to be two cards at the least.' : FACES[face]}</> : `Pick a card out of the folder. You pay for it with two to four of your own ${is.collects}.`}</p>
                 {offer ? <div className="balance" aria-hidden="true"><i style={{ width: `${Math.min(100, share * 74)}%` }} className={fair ? 'fair' : ''} /><b /></div> : null}
                 <button className="go" disabled={busy || !fair} onClick={() => void swap()}>Swap</button>
               </section>
@@ -84,10 +84,10 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
                 {fits.map(f => (
                   <button key={f.copy.id} className={`ware${on.includes(f.copy.id) ? ' out' : ''}`} aria-pressed={on.includes(f.copy.id)} onClick={() => lay(f)}>
                     <PixelCard card={f.card} width={112} copy={f.copy} /><Mark of={f.copy} />
-                    {f.spare ? <span className="fourth" title="You have more than three of these, which is just what they like to give a home">one too many</span> : null}
+                    {f.spare ? <span className="fourth" title="You have more than three of these, so you can spare one">to spare</span> : null}
                   </button>
                 ))}
-                {!fits.length ? <p className="quiet">You have nothing to spare that they collect. {'They don\u2019t mind. They\u2019re used to it.'}</p> : null}
+                {!fits.length ? <p className="quiet">You have no card to spare that {is.name} collects.</p> : null}
               </section>
             </>
           )}

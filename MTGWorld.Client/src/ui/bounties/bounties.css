@@ -32,6 +32,8 @@
 .bounties .bounty-pack { filter: drop-shadow(0 3px 5px #0008); }
 
 .bounties .bounty-held { width: min(1120px, 100%); }
+/* Whoever has something to be paid for came for that. */
+.bounties .bounty-held.due { order: -1; }
 .bounties .bounty-held h3 { margin: 0 0 10px; font-weight: 400; font-size: 21px; color: #ffd98a; }
 .bounties .bounty-held > p { margin: 0; }
 .bounties .bounty-held ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

@@ -157,4 +157,4 @@ export function dwellingBehind(sim: Sim, door: Site): number {
   const { region, id } = sim.town, nth = sim.world.sites.filter(s => s.kind === 'town' && s.region === region).findIndex(s => s.id === id)
   return region * 4 + nth * 2 + door.id
 }
-export const cottages: Furnished[] = DWELLINGS.map(({ who, size, stand: [x, y], says, furniture, lamps }, n) => home(cottageName(n), size, furniture, lamps, [{ x, y, facing: Math.PI / 2, as: who, lines: [says] }], undefined, { seed: 5100 + n * 101, title: `${who}\u2019s Cottage` }))
+export const cottages: Furnished[] = DWELLINGS.map(({ who, size, stand: [x, y], says, furniture, lamps }, n) => home(cottageName(n), size, furniture, lamps, [{ x, y, facing: Math.PI / 2, as: who, lines: says }], undefined, { seed: 5100 + n * 101, title: `${who}\u2019s Cottage` }))
