@@ -1941,7 +1941,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var blockers = state.Battlefield.Where(x => x.Controller == opponent && !x.Tapped && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block"))
             .Select(x => Characteristics.Of(state, x)).ToList();
         bool Evasive(Characteristics traits) => traits.HasKeyword("Flying") ? !blockers.Any(b => b.HasKeyword("Flying") || b.HasKeyword("Reach")) : blockers.Count == 0;
-        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !traits.HasKeyword("Defender") && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
+        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !CombatPlans.StaysHome(traits) && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
         var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).ToList();
         var through = mine.Where(x => Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
         var copies = state.Battlefield.Count(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<MTGRulesIR.Model.TriggeredAbility>()

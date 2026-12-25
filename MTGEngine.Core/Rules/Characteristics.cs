@@ -319,6 +319,20 @@ public sealed record Characteristics(
         // (Asked each time, not kept: nearly every spell has a set of its own, and to keep something with each costs more than to look.)
         how is { Count: > 0 } && (how.Contains("Prototyped") || how.Contains("Impending") || how.Contains("Suspended") || how.Contains("Dashed") || how.Contains("Blitz") || how.Contains("Bestowed"));
 
+    /// <summary>One addition to a permanent's power and toughness over its base and its counters: what gave it, and whether it ends (<see cref="TemporaryEffect"/>) or stands as long as its source does.</summary>
+    public sealed record StatChange(ObjectId? From, int Power, int Toughness, bool Passing);
+
+    [ThreadStatic] static List<StatChange> _changes;
+
+    /// <summary>What adds to a permanent's power and toughness now besides counters, each apart, as <see cref="Of"/> adds them up (for showing them; the game never asks).</summary>
+    public static IReadOnlyList<StatChange> Changes(GameState state, GameObject obj)
+    {
+        List<StatChange> changes = _changes = [];
+        try { Work(state, obj, true); }
+        finally { _changes = null; }
+        return changes;
+    }
+
     static Characteristics Compute(GameState state, GameObject obj, bool withStatics)
     {
         // (What a face-down one is, its card there says: that of a 2/2 without a name.)
@@ -337,6 +351,9 @@ public sealed record Characteristics(
 
     static Characteristics Work(GameState state, GameObject obj, bool withStatics)
     {
+        // (Taken here, so that what's worked out of other permanents on the way isn't listed.)
+        var changes = _changes;
+        _changes = null;
         // A face-down spell or permanent is a nameless, colorless 2/2 creature with no abilities.
         if (obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
             obj = obj with { Card = FaceDownAs(obj) };
@@ -615,6 +632,8 @@ public sealed record Characteristics(
         {
             power += effect.Power;
             toughness += effect.Toughness;
+            if (changes is not null && (effect.Power, effect.Toughness) != (0, 0))
+                changes.Add(new(effect.From, effect.Power, effect.Toughness, true));
             foreach (var restriction in effect.Restrictions ?? [])
                 restrictions.Add(restriction);
             rules.AddRange(effect.CombatRules ?? []);
@@ -835,8 +854,11 @@ public sealed record Characteristics(
                         try { return Quantities.Evaluate(amount, EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = obj.Id == source.Id ? null : TargetRef.Of(obj.Id) }) ?? 0; }
                         finally { _judgingCondition--; }
                     }
-                    power += factor * Amount(pump.Power);
-                    toughness += factor * Amount(pump.Toughness);
+                    var (more, tougher) = (factor * Amount(pump.Power), factor * Amount(pump.Toughness));
+                    power += more;
+                    toughness += tougher;
+                    if (changes is not null && (more, tougher) != (0, 0))
+                        changes.Add(new(source.Id, more, tougher, false));
                     break;
                 }
                 case CombatRestriction { By: null, If: null, Modifiers: null or { Count: 0 }, Recipient: null } restriction:

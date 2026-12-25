@@ -24,7 +24,7 @@ public static class CombatPlans
         var attackers = state.Battlefield
             .Where(x => x.Controller == me && !x.Tapped)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
-            .Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste")))
+            .Where(x => x.Traits.IsCreature && !StaysHome(x.Traits) && !x.Traits.Cant("Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste")))
             .Where(x => WorthAttacking(x.Traits, exalted))
             .ToList();
         if (attackers.Count == 0)
@@ -295,7 +295,7 @@ public static class CombatPlans
     internal static List<ImmutableHashSet<ObjectId>> EveryAttack(GameState state, PlayerId me, int most)
     {
         var able = state.Battlefield.Where(x => x.Controller == me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
-            .Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Defender") && May(state, x.Object, x.Traits, "Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste"))).Select(x => x.Object.Id).ToList();
+            .Where(x => x.Traits.IsCreature && !StaysHome(x.Traits) && May(state, x.Object, x.Traits, "Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste"))).Select(x => x.Object.Id).ToList();
         if (able.Count > 12)
             return null;
         var every = Enumerable.Range(0, 1 << able.Count).Select(mask => able.Where((_, i) => (mask & (1 << i)) != 0).ToImmutableHashSet()).DistinctBy(x => Shape(state, x)).ToList();
@@ -654,6 +654,9 @@ public static class CombatPlans
     /// attacking player being the active one). Rules that name which attackers, or read the attack itself, aren't judged.
     /// </summary>
     public static bool MayBlock(GameState state, GameObject creature, Characteristics traits) => May(state, creature, traits, "Block");
+
+    /// <summary>Whether defender keeps the creature from attacking: not where something lets it "attack this turn as though it didn't have defender" (Stalked Researcher).</summary>
+    public static bool StaysHome(Characteristics traits) => traits.HasKeyword("Defender") && !traits.Cant("AttackDespiteDefender");
 
     /// <summary>As <see cref="MayBlock"/>, for "Attack" too: "can't attack or block unless there are four or more card types among cards in your graveyard".</summary>
     public static bool May(GameState state, GameObject creature, Characteristics traits, string action) =>

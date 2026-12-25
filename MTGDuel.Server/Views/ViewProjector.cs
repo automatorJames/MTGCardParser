@@ -226,6 +226,7 @@ public static class ViewProjector
             Limits: obj.Zone == Zone.Battlefield && traits is not null ? Limits(state, obj, traits) : null,
             LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
             Active: obj.Zone == Zone.Battlefield && traits?.LostAbilities != true && !obj.FaceDown ? Active(state, obj, card) : null,
+            Buffs: obj.Zone == Zone.Battlefield && creature ? Buffs(state, obj, viewer) : null,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 
@@ -269,6 +270,27 @@ public static class ViewProjector
         }
         var labels = _limitLabels.Where(x => codes.Contains(x.Code)).Select(x => x.Label).Distinct().ToList();
         return labels.Count > 0 ? labels : null;
+    }
+
+    /// <summary>What adds to a creature's power and toughness besides its counters, what one source gives in the same way added together; null for nothing.</summary>
+    static List<BuffView> Buffs(GameState state, GameObject obj, PlayerId viewer)
+    {
+        try
+        {
+            string From(ObjectId? from) =>
+                from is not { } id || (state.Object(id) ?? state.LastKnownOf(id)) is not { } source ? null
+                : id == obj.Id ? "own ability"
+                : source.FaceDown && !Visible(state, source, viewer) ? "a face-down card" : source.Card.Name.Split(" // ")[0];
+            var buffs = Characteristics.Changes(state, obj)
+                .GroupBy(x => (Kind: x.Passing ? "turn" : x.From is { } id && state.Object(id)?.AttachedTo == obj.Id ? "attached" : "static", x.From))
+                .Select(g => new BuffView(g.Key.Kind, From(g.Key.From), g.Sum(x => x.Power), g.Sum(x => x.Toughness)))
+                .Where(x => (x.Power, x.Toughness) != (0, 0)).ToList();
+            return buffs.Count > 0 ? buffs : null;
+        }
+        catch (Exception)
+        {
+            return null;  // A view never stops the game.
+        }
     }
 
     /// <summary>The card's ability words that name a state (delirium, threshold, raid) and hold now for who has it; null for none.</summary>

@@ -1,7 +1,11 @@
 // The keywords a card is marked as having gained (src/duel/keywords.ts), run with `npm test`.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { gainedKeywords } from '../src/duel/keywords.ts'
+import { buffLabel, gainedKeywords } from '../src/duel/keywords.ts'
+
+test('power and toughness given read as a card prints them', () => {
+  assert.deepEqual([[5, 0], [2, 2], [-2, 0], [0, -1], [3, -3]].map(([power, toughness]) => buffLabel({ power, toughness })), ['+5/+0', '+2/+2', '-2/-0', '-0/-1', '+3/-3'])
+})
 
 test('a keyword the printed text lacks is gained; one it prints is not', () => {
   // Dashing Bloodsucker given indestructible by Hardened Escort.

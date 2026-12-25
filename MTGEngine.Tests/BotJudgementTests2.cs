@@ -385,6 +385,48 @@ public sealed class BotJudgementTests2
         Assert.Equal(first, before > 0);
     }
 
+    // The user's report: Stalked Researcher, a defender let attack this turn by a room fully unlocked, stayed home from an empty board: no attack with a
+    // defender was ever weighed.
+    [Fact]
+    public void A_defender_let_attack_attacks()
+    {
+        var game = Board(null, null, "Island", 3, ("Stalked Researcher", P0, Zone.Battlefield));
+        var researcher = The(game, "Stalked Researcher");
+        bool Weighed() => CombatPlans.Attacks(game.State, P0).Any(x => x.Contains(researcher));
+        Assert.False(Weighed());
+        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(researcher, 0, 0, [], game.State.Turn, Restrictions: ["AttackDespiteDefender"])));
+        Assert.True(Weighed());
+        Assert.Equal(6, Count(6, seed =>
+        {
+            var play = Board(Bot(seed), new HeuristicAgent(seed), "Island", 3, ("Stalked Researcher", P0, Zone.Battlefield));
+            play.Emit(new TurnBegan(3, P0));
+            play.Emit(new SummoningSicknessCleared(P0));
+            play.Emit(new TemporaryEffectAdded(new TemporaryEffect(The(play, "Stalked Researcher"), 0, 0, [], null, Restrictions: ["AttackDespiteDefender"])));
+            play.PlayTurn(P0);
+            return play.State.Player(P1).Life < 20;
+        }));
+    }
+
+    // The user's report: Meat Locker (tap a creature and put two stun counters on it) went on a 0/2 without abilities, an 11/5 beside it being tapped.
+    [Fact]
+    public void A_tapped_creature_is_still_worth_stunning()
+    {
+        var game = Board(null, null, "Island", 3, ("Vicious Clown", P1, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield), ("Meat Locker // Drowned Diner", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield));
+        var (clown, bears) = (The(game, "Vicious Clown"), The(game, "Grizzly Bears"));
+        game.Emit(new CountersChanged(clown, "+1/+1", 2));
+        game.Emit(new Tapped(clown));
+        game.Emit(new ChoiceRecorded(The(game, "Meat Locker"), Game.DoorsChoice, "Front"));
+        ObjectId? Best(string source)
+        {
+            var from = The(game, source);
+            var slot = game.State.Object(from).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.ObjectSelector>().First(x => x.Quantifier == MTGRulesIR.Model.Quantifier.Target);
+            return HeuristicAgent.Rank(game.State, new ChooseTargets(P0, "Choose a target", [TargetRef.Of(bears), TargetRef.Of(clown)], 0, 1, from, slot))[0].Target.Object;
+        }
+        Assert.Equal(clown, Best("Meat Locker"));
+        // Tapping alone still passes over what is tapped.
+        Assert.Equal(bears, Best("Baseball Bat"));
+    }
+
     // The user's report: Search blocked with a Glimmer and a Gremlin and cast Jump Scare on the Glimmer Seeker that had stayed out of the fight.
     [Fact]
     public void A_trick_goes_to_a_creature_in_the_fight()

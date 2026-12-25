@@ -94,9 +94,14 @@ export interface ObjectView {
   lostAbilities?: boolean
   /** The ability words on it whose condition holds now ("Delirium"). */
   active?: string[] | null
+  /** What adds to its power and toughness besides its counters, each source apart. */
+  buffs?: BuffView[] | null
   /** An emblem's ability as printed (it has no card to look up). */
   text?: string | null
 }
+
+/** Power and toughness something gives a creature: "turn" ends, "attached" comes of an aura or equipment on it, "static" stands as long as its source does. */
+export interface BuffView { kind: 'turn' | 'attached' | 'static'; from?: string | null; power: number; toughness: number }
 
 export interface TargetView { object?: number | null; player?: number | null; ability?: number | null }
 

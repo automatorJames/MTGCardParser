@@ -2217,7 +2217,7 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, baseStats,
                         Abilities: granted,
                         KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList(),
-                        LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null), effect, ctx)));
+                        LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null) { From = ctx.Source }, effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -2520,7 +2520,7 @@ public static class Interpreter
                     var (power, toughness) = effect is DoubleStats { Which: var which, Factor: var times }
                         ? (which is "Power" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Power) : 0, which is "Toughness" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Toughness) : 0)
                         : (traits.Toughness - traits.Power, traits.Power - traits.Toughness);
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until) { From = ctx.Source }, effect, ctx)));
                 }
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
