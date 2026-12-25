@@ -273,3 +273,30 @@ Written on 24 December 2026 at 21:15, before the first game of either.
 - Two arms are two chances: if just one says yes with its interval's lower end under 50.5%, that is a hint and wants a match of its own from another seed.
 
 **What a "no" would not show:** that strong play has nothing to teach, since both arms judge by words after one or two turns, and play on by a bot of 8 rollouts, no better a player than the live bot is.
+
+## One build against another: the overhauled bot against the one before it, fixed before its first game
+
+Written on 24 December 2026, before any game of the match. It asks whether the bot of `bca78f5a` (the "new" side: the bots' own idea of combat mended, removal by the simple player only where it kills, two plain wastes no longer candidates, attacks into a blocker only with a card in hand that helps) plays better than the one of `13fc0582` (the "old" side, live from 22:31 on the 24th). No setting turns these changes off, so the arena got `build=FOLDER`: that folder's MTGEngine.Agents.dll is loaded beside the running one with static caches of its own, and the engine is shared.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,010,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. Both bots come through the loader and play on the engine of `bca78f5a`, whose changes only add to the old one's. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m1/match1/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks, so nothing built or lowered later changes the match. On one free machine alone: `start.sh OMEN only=0-499`, then the rest on all, `only=500-1999`; any split will do as long as every game from 0 to 1,999 is in one run. `python C:/tmp/ag/m1/pairs.py 1000 1010000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| New side, `b/new/MTGEngine.Agents.dll`, clean checkout of bca78f5a | `49d2558185155a4bb3c8628ca548ec9a76633ce580dd1296dca4c34b9c7c4caf` |
+| Old side, `b/old/MTGEngine.Agents.dll`, clean checkout of 13fc0582 | `60a18223dbb7e26583a27636e1f3725f7fde37a4152eba9ed3ae143935edbba7` |
+| Engine, `match1/MTGEngine.Core.dll`, bca78f5a with the loader | `1d59283b543175c7f555360c5f5cf5ae01f28e273891b0f44c13743cc7e4f0e1` |
+| Program, `match1/ConsoleUtility.dll` | `bf1217fcfdd0de6aee2bcd451ca1a2775726402a760507fff82526c5db307dea` |
+| Rules, `match1/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%.
+- **Worse:** wholly below 50%. Then the parts want measuring one by one.
+- **No harm worth minding:** 50% is inside and the lower end is above 48%.
+- **Otherwise open,** and told as it is, not made up for with more pairs of the same match.
+- It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
+
+**Checked before.** A game's log comes to a short mark (`moves` in the run's log), so two runs can be held against each other move for move. On 12 games of seed 970,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the tool itself leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped (`swapped=1`) the same games mirrored, 12 of 12; old against new differs from old against old in 10 of 12, so the two really are two bots.
