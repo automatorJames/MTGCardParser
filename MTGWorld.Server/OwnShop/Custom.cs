@@ -85,8 +85,8 @@ public static class Custom
     public const double PerDay = 4;
     /// <summary>How much more of a card's worth they pay to a face than to a hat stand.</summary>
     public const double InPerson = 0.12;
-    /// <summary>Between one who comes to the counter and the next, and how long one waits there to be served.</summary>
-    public static readonly TimeSpan Between = TimeSpan.FromSeconds(20), Waits = TimeSpan.FromSeconds(90);
+    /// <summary>Between one who comes to the counter and the next, on other days and while a new set is out, and how long one waits there to be served.</summary>
+    public static readonly TimeSpan Between = TimeSpan.FromSeconds(20), InRush = TimeSpan.FromSeconds(8), Waits = TimeSpan.FromSeconds(90);
     /// <summary>How long a new set is the talk of the town.</summary>
     public static readonly TimeSpan Talk = 4 * Day;
 
@@ -298,7 +298,7 @@ public static class Custom
                     return (null, null, "left");
                 return (c with { Theirs = Toward(c.Limit, 0.6), Patience = c.Patience - 1 }, null, c.Patience == 1 ? "last" : "more");
             default:
-                throw new RefusedException("They tilt their head.");
+                throw new RefusedException("The customer doesn\u2019t understand that offer.");
         }
     }
 

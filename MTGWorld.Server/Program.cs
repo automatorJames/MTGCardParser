@@ -91,7 +91,7 @@ world.MapPost("/players", (NewGame body, WorldGame game) => game.Begin(body.Colo
 world.MapGet("/players/{id:int}", (int id, WorldGame game, Duels duels) => game.Open(id) with { Duel = duels.Current(id) });
 world.MapPost("/players/{id:int}/release", (int id, WorldGame game) => game.Release(id));
 world.MapGet("/players/{id:int}/state/{key}", (int id, string key, WorldStore store) => store.State(id, key) is { } json ? Results.Content(json, "application/json") : Results.NoContent());
-world.MapPut("/players/{id:int}/state/{key}", (int id, string key, JsonElement body, WorldStore store) => { store.Keep(id, key, body); return Results.NoContent(); });
+world.MapPut("/players/{id:int}/state/{key}", (int id, string key, JsonElement body, string page, long? nth, WorldStore store) => { store.Keep(id, key, body, page, nth ?? 0); return Results.NoContent(); });
 world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/found", (int id, Found body, WorldGame game) => game.Find(id, body));
 world.MapPost("/players/{id:int}/duels", (int id, Challenge body, WorldStore store, Duels duels) => duels.Begin(id, store.Met(id, body with { Key = null })));

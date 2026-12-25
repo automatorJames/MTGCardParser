@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import { tileAt } from '../src/world/area.ts'
 import { hourAt } from '../src/world/day.ts'
 import { slept, UP } from '../src/world/robbers/inn.ts'
-import { HOST_SAYS } from '../src/world/rooms/inn.ts'
 import { Sim } from '../src/world/sim.ts'
 import { keeperOf, storeOf } from '../src/world/shops/stores.ts'
 import { wordOn } from '../src/world/shops/words.ts'
@@ -54,7 +53,6 @@ test('no two stores of a land have one name, layout and color, and every keeper 
     assert.equal(new Set(keepers.map(k => k.name)).size, keepers.length, keepers.map(k => k.name).join())
     for (const k of keepers) assert.ok(new Set(k.lines).size >= 10, k.name)
   }
-  assert.ok(HOST_SAYS.length >= 10)
 })
 
 test('a word about a card is always the same, and has its name in it if any', () => {

@@ -17,9 +17,9 @@ import { NOBODY, paperOn } from '../../world/systems/paper.ts'
 import type { Game } from '../../game.ts'
 import { Sprite } from '../small/Sprite.tsx'
 import '../small/mulligan.css'
+import { dayName } from '../../world/week.ts'
 import type { Screen, ScreenProps } from './screen.ts'
 
-const DAYS = ['Monday', 'Tuesday', 'Also Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Nearly Sunday', 'Sunday']
 const BYLINES = ['by our correspondent, who was hiding', 'by somebody who was told', 'from our man in the bushes', 'by a witness, with his eyes shut', 'by the editor\u2019s nephew', 'as overheard at the inn', 'by a person who wishes to be named']
 const CAPTIONS = ['as described to our artist over a wall.', 'or somebody very like them.', 'in happier times.', 'Our artist ran out of patience at the feet.', 'drawn from memory, by someone who wasn\u2019t there.', 'The likeness is said to be unkind.']
 /** The problem, as it has stood since Alpha: white below, and nine pawns to it. */
@@ -43,7 +43,7 @@ function Mulligan({ onClose, game }: ScreenProps) {
   const paper = paperOn(game.sim), player = usePlayer()
   paper.known = (player?.parts?.save as { name: string | null } | undefined)?.name ?? null
   const [issue, setIssue] = useState<Edition | null>(null), [trouble, setTrouble] = useState<string | null>(null), [name, setName] = useState(paper.called === NOBODY ? '' : paper.called), [sent, setSent] = useState(false)
-  useEffect(() => { small.news().then(news => setIssue(paper.read(game.sim, news)), () => setTrouble('The presses have stopped. Somebody\u2019s sleeve is in them.')) }, [paper, game])
+  useEffect(() => { small.news().then(news => setIssue(paper.read(game.sim, news)), () => setTrouble('There is no paper today. The printing press is stuck.')) }, [paper, game])
   if (trouble) return <div className="sheet"><p className="trouble">{trouble}</p></div>
   if (!issue) return <div className="sheet"><p className="trouble">The ink is still wet…</p></div>
   const [lead, ...rest] = issue.stories, n = issue.number
@@ -57,7 +57,7 @@ function Mulligan({ onClose, game }: ScreenProps) {
           <div><h1>The Daily Mulligan</h1><p>If at first you don’t like it, draw again</p></div>
           <div className="ear"><b>Price</b>One egg. Yesterday’s, half an egg. Tomorrow’s, by arrangement.</div>
         </header>
-        <div className="dateline"><span>No. {n.toLocaleString('en-US')}</span><span>{issue.town}, {DAYS[issue.day % DAYS.length]}</span><span>Printed on both sides</span></div>
+        <div className="dateline"><span>No. {n.toLocaleString('en-US')}</span><span>{issue.town}, {dayName(issue.day)}</span><span>Printed on both sides</span></div>
         <div className="front">
           <section className="lead">
             <h2>{lead.headline}</h2>
@@ -86,7 +86,7 @@ function Mulligan({ onClose, game }: ScreenProps) {
             <h4>Corrections</h4><p>{issue.correction}</p>
             <div className="slip">
               {sent ? <p>Thank you, {paper.called}. We’ll get it wrong some other way.</p> : <>
-                <label htmlFor="slip-name">{paper.called === NOBODY ? 'We don\u2019t know your name, and have been making do. It is:' : 'We have your name down as this. If it isn\u2019t, it is:'}</label>
+                <label htmlFor="slip-name">{paper.called === NOBODY ? 'We\u2019d like to write about you, but we don\u2019t know your name. It is:' : 'We have your name down as this. If it isn\u2019t, it is:'}</label>
                 <span><input id="slip-name" maxLength={18} value={name} placeholder={paper.called} onChange={e => setName(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') correct() }} /><button onClick={correct}>Send</button></span>
               </>}
             </div>

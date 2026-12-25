@@ -24,35 +24,35 @@ export const SELLERS: Record<StallKey, Seller> = {
   // A badger. She has a glass for looking at things and another for looking at whoever brings them.
   pawn: {
     key: 'pawn', look: 'threepence', name: 'Aunt Threepence', sign: 'Lost & Not Asked After', prompt: 'See what Aunt Threepence has', cloth: ['#8a3f5c', '#e8c98a'],
-    hello: ['I never ask where it has been, dear. I ask where it would like to go.', 'If it was yours, it’s cheap. If it wasn’t, it’s nearly as cheap.', 'A snail brought half of this in. He started out on Tuesday.', 'Don’t tell me who took it. They’re all lovely boys, and some of them are three raccoons.'],
-    sold: ['There. It was fretting, you know. They do.', 'Take it home and keep it out of the draft.', 'I shall tell the snail. He’ll be so pleased, by the weekend.'],
-    bare: ['Nothing of yours, dear. Either you’re careful or they’re slow.', 'That’s the lot. Come back when somebody has been careless.'],
+    hello: ['I sell cards that robbers have stolen, dear. If one of them is yours, you can buy it back.', 'Everything here fell out of somebody’s pocket last night. Have a look for yours.', 'A snail brought me half of these cards. He is the slowest thief I know, and the most reliable.', 'The robbers bring me what they steal. They’re lovely boys, really. One of them is three raccoons.'],
+    sold: ['There you are, dear. Do hold on to it this time.', 'Put it in your deck, dear. Robbers never take a card out of a deck.', 'Sold! I shall tell the snail. He’ll be so pleased.'],
+    bare: ['I’ve nothing to sell tonight, dear. The robbers had bad luck. That’s good luck for you.', 'That’s all of it sold, dear. Come back another night.'],
   },
   // A fox who has the word Honest on his cart, his scarf and his birth certificate, each in a different hand.
   doubt: {
     key: 'doubt', look: 'abel', name: 'Honest Abel', sign: 'Honest Abel', prompt: 'Look over Honest Abel’s cards', cloth: ['#c9682f', '#f3e6c4'],
-    hello: ['Every one of these is a card. I’ll swear to that much.', 'About half are what they say they are. Which is better than most people.', 'Look as closely as you like. I’d hold the lamp, but my arm gets tired just then.', 'My father was honest, and his father was honest, and between them they lost the farm.'],
+    hello: ['Very cheap cards, these. I won’t swear that they’re all real. Look closely.', 'About half of my cards are real. That\u2019s more than anybody else here will admit.', 'Look as closely as you like. I’d hold the lamp, but my arm gets tired just then.', 'My father was honest, and his father was honest, and between them they lost the farm.'],
     sold: ['Real as you or me! Realer than me.', 'You’ve an eye, haven’t you? I’d hoped you hadn’t.'],
     bare: ['Cleaned out! I’ll have to go home and draw some more. Drawer. Get some more out of the drawer.'],
   },
   // A coat, a hat, and between them nothing but a pair of eyes.
   fence: {
     key: 'fence', look: 'nobody', name: 'Nobody in Particular', sign: 'No Such Stall', prompt: 'Show Nobody what you have', cloth: ['#3a3f5e', '#5f6a92'],
-    hello: ['I was never here. Neither were you. How much were you never asking?', 'Bent, burnt, chewed, or drawn on the back of a menu. I’m your man. I’m nobody’s man.', 'No names. I’ve only the one, and I’m not using it.', 'What do I want them for? Wallpaper. Say it was wallpaper.'],
+    hello: ['Got a fake you want to be rid of? I\u2019ll give you a coin or two for it, and I never saw you.', 'I buy the cards no shop will take. Bent, burnt, chewed, or fakes. Got any?', 'No names. I’ve only the one, and I’m not using it.', 'What do I want them for? Wallpaper. Say it was wallpaper.'],
     sold: ['This never happened. Mind the step.', 'Lovely. Horrible. Lovely.', 'You’ve never seen me before. You’re doing very well at it.'],
-    bare: ['All of that’s clean. I’ve a reputation. I haven’t, but I would have.'],
+    bare: ['You’ve no fakes and no ruined cards. Good cards I don’t buy. Take those to a shop.'],
   },
   // A moth, who only came for the lamp, and has been in business ever since.
   odd: {
     key: 'odd', look: 'lumen', name: 'Madame Lumen', sign: 'Found by Moonlight', prompt: 'See Madame Lumen’s things', cloth: ['#5a4a8c', '#cfc2ee'],
-    hello: ['I only came for the lamp. That was eleven years ago.', 'You won’t find these by day. I’ve looked. I kept bumping into the window.', 'Touch anything you like. I do. It’s mostly how I see.', 'The wool things? No. No, I couldn’t tell you what happened to the wool things.'],
+    hello: ['I only came for the lamp. That was eleven years ago.', 'I sell playmats, dice and card backs that no shop has. Only at night. I like the lamps.', 'Touch anything you like. I do. It’s mostly how I see.', 'I did sell wool scarves too. I don’t know what happened to them. I may have eaten them.'],
     sold: ['It suits you. Hold it a little nearer the light. Nearer. Oh, that’s nice.', 'Gone to a good home! Is it a bright one?'],
     bare: ['All gone. There’s the lamp, but the lamp isn’t for sale. The LAMP is not for SALE.'],
   },
   // A skeleton in an apron. He has it on good authority that the soup is good.
   soup: {
     key: 'soup', look: 'ladle', name: 'Old Ladle', sign: 'Soup', prompt: 'Have a bowl of soup, 3 coins', cloth: ['#4f8a5a', '#f0ead0'],
-    hello: ['Eat up. You’re nothing but skin.', 'I can’t taste it myself. It goes straight through me.', 'It’s mostly leek. The rest of it has asked not to be named.', 'There’s bone in it. That’s a family recipe.', 'It warms you right down to the me.', 'No, no, sit. I’ve been on my feet for two hundred years. You get used to it.'],
+    hello: ['Eat up. You’re nothing but skin.', 'I can’t taste it myself. It goes straight through me.', 'It’s mostly leek. The rest of it has asked not to be named.', 'There’s bone in it. That’s a family recipe.', 'It warms you right down to the bone. I should know.', 'No, no, sit. I’ve been on my feet for two hundred years. You get used to it.'],
     sold: ['On the house. The house is a cart, so mind the wheel.'],
     bare: ['You’re full, and you still came back. I’d cry, if I’d kept the parts.'],
   },

@@ -19,7 +19,7 @@ export function Life({ player, game }: WidgetProps) {
         <defs><clipPath id="deep-heart"><path d="M2 0h3v1h1v1h1v-1h1v-1h3v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-4h1v-1h1z" /></clipPath></defs>
         <g clipPath="url(#deep-heart)"><rect width="13" height="12" fill="#4a3040" /><rect y={full * 12} width="13" height="12" fill="#e8485a" /><rect x="3" y={Math.max(2, full * 12)} width="2" height="2" fill="#ffb8b8" /></g>
       </svg>
-      <span><b>{run.life}</b> <small>of {run.most} life, for everyone here</small></span>
+      <span><b>{run.life}</b> <small>of {run.most} life, for all duels in here</small></span>
       <span className={`vial${run.drunk ? ' dry' : ''}`}>{run.drunk ? 'fountain drunk' : 'fountain still to come'}</span>
     </div></Edge>
   )

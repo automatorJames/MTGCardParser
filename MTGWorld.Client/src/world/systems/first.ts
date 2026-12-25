@@ -57,6 +57,8 @@ export function first(): First {
   const next = (lines: readonly string[]) => lines[turn++ % lines.length]
 
   function take(sim: Sim) {
+    // What she said goes with her.
+    if (fennel && sim.speech?.of === fennel) sim.speech = null
     for (const from of [sim.mobs, sim.actors, ...sim.trail.map(t => t.actors)]) { const i = fennel ? from.indexOf(fennel) : -1; if (i >= 0) from.splice(i, 1) }
   }
   function put(sim: Sim, x: number, y: number) {
@@ -110,7 +112,16 @@ export function first(): First {
   }
   /** Leads the player to a spot, never far ahead; true once she is there. to names it, so that the way is only looked for once. */
   function lead(sim: Sim, a: Actor, dt: number, to: string, spot: Point): boolean {
-    if (goal !== to) { goal = to; way = wayTo(sim.area, a, spot); if (way.length) way.push(spot); else way = [spot]; waiting = false }
+    if (goal !== to) {
+      goal = to; waiting = false
+      // Something may stand just there: then as near to it as one gets.
+      for (const [x, y] of [[0, 0], [0, 1], [1, 0], [1, 1], [-1, 1], [2, 0], [0, 2], [-2, 1]]) {
+        const by = { x: spot.x + x, y: spot.y + y }
+        way = wayTo(sim.area, a, by)
+        if (way.length) { way.push(by); break }
+      }
+      if (!way.length) way = [spot]
+    }
     if (!way.length) return true
     const d = gap(a, sim.player)
     if (d > AHEAD) waiting = true
@@ -130,7 +141,8 @@ export function first(): First {
       return
     }
     if (sim.calm) { indoors(sim, a, dt, d); return }
-    if (at!.step === 'stuck') {
+    // Whoever went for the little one first comes back to somebody who is still in the brambles.
+    if (at!.step === 'stuck' || brambles) {
       a.facing += turnTo(a.facing, Math.atan2(p.y - a.y, p.x - a.x)) * (1 - Math.exp(-8 * dt))
       // She wriggles, which doesn't help.
       a.vx = a.vy = 0
@@ -154,7 +166,7 @@ export function first(): First {
       if (lead(sim, a, dt, 'gate', { x: town.ex + 0.9, y: town.ey + 0.9 })) {
         face(sim, a, dt, d > 5)
         if (d < 3 && greeted !== 'gate' && call(sim, SAYS.gate, true)) greeted = 'gate'
-        else if (greeted === 'gate' && since > 1.6) { sim.happen('land', a); take(sim) }
+        else if (greeted === 'gate' && since > 2.6) { sim.happen('land', a); take(sim) }
       } else if (greeted === 'won' && since > 3.5 && call(sim, SAYS.shop)) greeted = ''
     }
   }
@@ -227,7 +239,7 @@ export function first(): First {
     town = firstTown(sim)
     if (at.step === 'over') { appear(sim); return }
     const { world } = sim, beaten = sim.beaten.has(CUB)
-    if (beaten && at.step !== 'shop') at.step = 'shop'
+    if (beaten && at.step !== 'shop') { at.step = 'shop'; news = 'won' }
     pen = beaten ? null : findPen(world, sim.home)
     if (!pen && !beaten) { at.step = 'over'; return }
     if (pen) {
@@ -273,8 +285,8 @@ export function first(): First {
     step(sim) {
       if (!at) return
       const here = sim.area === sim.world
-      // A duel gone on with in another sitting is won with nobody by.
-      if (at.step === 'pen' && sim.beaten.has(CUB)) at.step = 'shop'
+      // A duel gone on with in another sitting is won with nobody by, but she has heard.
+      if (at.step === 'pen' && sim.beaten.has(CUB)) { at.step = 'shop'; news = 'won' }
       if (at.step !== 'over' && here && town && gap(sim.player, town) > GONE) finish(sim, true)
       if (cub && (at.step === 'over' || sim.beaten.has(CUB)) && (!here || gap(sim.player, cub) > 20)) strike(sim)
     },
@@ -284,6 +296,7 @@ export function first(): First {
       if (!brambles) { if (at.step === 'pen' && since > 1.2 && touched(fennel.x, fennel.y)) call(sim, next(SAYS.hurt), true); return }
       if (!touched(brambles.x, brambles.y)) return
       cut(sim)
+      if (at.step !== 'stuck') return
       at.step = 'pen'
       call(sim, SAYS.free, true)
     },

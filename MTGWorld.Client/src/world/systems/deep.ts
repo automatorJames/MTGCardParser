@@ -18,7 +18,7 @@ export interface Deeps extends System {
   resumed(sim: Sim, how: 'won' | 'lost' | 'neither'): void
 }
 
-const WAKES = ['You wake up outside. Somebody has put your hat on straight.', 'You wake up on the doorstep, with a note: \u201cBetter luck next time.\u201d', 'You are carried out, quite gently, and set down by the door.']
+const WAKES = ['You lost the duel, so you were put out. You wake up at the door. You can go in again.', 'You lost the duel. You wake up on the doorstep, with a note: \u201cBetter luck next time.\u201d', 'You lost the duel. Somebody carries you out, quite gently, and sets you down by the door.']
 
 /** What goes on in every dungeon laid out by chance, and what its kind does in it (dungeons/). Whoever loses there is put outside, and whoever goes outside has it all before them again, but for doors and chests. */
 export function deep(): Deeps {
@@ -70,7 +70,7 @@ export function deep(): Deeps {
       if (s.found || !touched(s.x, s.y)) return
       reveal(sim.area)
       sim.happenAt('crumble', { x: s.x, y: s.y, region: d.land })
-      sim.notice = 'That was never a wall.'
+      sim.notice = 'It wasn\u2019t a real wall! There is a hidden room behind it.'
     },
     // One left with the page and skipped since wasn't lost.
     skipped() { against = null },

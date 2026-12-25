@@ -1,5 +1,6 @@
 import { type Area, tileAt } from '../area.ts'
 import type { Sim } from '../sim.ts'
+import { hasGallery } from '../talk/who.ts'
 import { put, spot } from './index.ts'
 import { lookAt } from '../sim/places.ts'
 
@@ -22,8 +23,8 @@ export function townToys(sim: Sim, town: Area) {
     a.y = a.hy = a.ty = a.by = a.safeY = at.y
   }
   // One town of each land has a gallery, where others have a chapel.
-  const chapel = town.sites.find(s => s.kind === 'door' && s.id === 5), first = sim.world.sites.find(s => s.kind === 'town' && s.region === by.region)
-  if (chapel && first === by) chapel.name = 'The Gallery'
+  const chapel = town.sites.find(s => s.kind === 'door' && s.id === 5), gallery = hasGallery(sim.world, by)
+  if (chapel && gallery) chapel.name = 'The Gallery'
   // The well that is there already, which turns out to answer.
   const well = town.sites.find(s => s.kind === 'thing' && s.x === 17.5 && s.y === 13.5)
   if (well) { well.prompt = 'Ask the well'; well.act = (s, it) => { lookAt(s, it); s.wants.push({ kind: 'open', screen: 'well' }) } }

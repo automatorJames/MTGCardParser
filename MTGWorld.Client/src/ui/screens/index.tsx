@@ -68,6 +68,10 @@ const SCREENS: Screen[] = [
   report,
 ]
 
+/** Those one sits over for a while and thinks, which have the quiet music. Under any other, which is only looked at, the music goes on. */
+const QUIET = new Set(['book', 'decks', 'draft', 'drafttable', 'packs', 'packrack', 'shop', 'stall', 'collector', 'swag', 'bench', 'rack', 'hatter', 'mulligan', 'owndeed', 'ownshop', 'nightmarket', 'keptshelf', 'pick', 'prize'])
+export const isQuiet = (s: Screen): boolean => QUIET.has(s.name)
+
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)
 /** The one that is open as this player's game is gone on with, if they were in the middle of one. */
 export const openAtOnce = (player: Player | null): Screen | undefined => SCREENS.find(s => s.atOnce?.(player))

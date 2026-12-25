@@ -227,7 +227,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
     {
         var x = Of(id, shop);
         if (x.Terms.Land == Terms.Green)
-            throw new RefusedException("Coins don\u2019t grow here. Offer a card for it.");
+            throw new RefusedException("I don\u2019t take coins here. Offer me cards for it.");
         if (Locked(x, market.Worth(store.Copies(id))))
             throw new RefusedException("That case is locked.");
         if (!deal.Four)
@@ -237,7 +237,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
             return Answer(id, shop);
         }
         if (x.Terms.Land != Terms.White)
-            throw new RefusedException("One at a time, here.");
+            throw new RefusedException("I sell one card at a time here.");
         store.Together(w =>
         {
             var one = OnShelf(w, id, shop, deal.Ware);
@@ -266,11 +266,11 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
     {
         var x = Of(id, shop);
         if (x.Terms.Land == Terms.Green)
-            throw new RefusedException("Coins don\u2019t grow here. Pick something to swap it for.");
+            throw new RefusedException("I don\u2019t pay in coins here. Pick a card of mine, and offer yours for it.");
         var which = (deal.Copies ?? []).Distinct().ToList();
         var name = store.Copies(id).FirstOrDefault(c => which.Contains(c.Id))?.Name ?? throw new RefusedException("You haven\u2019t got that.");
         if (market.Of(name) is null)
-            throw new RefusedException("No one here deals in that.");
+            throw new RefusedException("No shop buys that card.");
         var slips = x.Terms.Land == Terms.Middle ? Slips(id) : [];
         var paid = Paid(id, shop);
         store.Sell(id, shop, name, which.Count, which, deal.Price, c => Gives(x, c, x.Terms.Land == Terms.White && which.Count >= 4, slips, paid));
@@ -286,10 +286,10 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         store.Together(w =>
         {
             var one = OnShelf(w, id, shop, deal.Ware);
-            var given = Receipts.Offered(w, id, deal.Copies, "They sniff it. That one never grew on any tree.");
+            var given = Receipts.Offered(w, id, deal.Copies, "One of those cards is a fake. I only swap for real ones.");
             var (asks, paid) = (x.Terms.Asks(Worth(x, one)), Receipts.Of(w, id, shop));
             if (given.Sum(c => Gives(x, c, false, null, paid)) < asks)
-                throw new RefusedException("The twig tips the wrong way. It wants a little more.");
+                throw new RefusedException("Your cards aren\u2019t worth enough for that one yet. Add another.");
             foreach (var c in given)
             {
                 w.Take(id, c.Id, "swapped", shop);
@@ -316,7 +316,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
         var said = store.Together(w =>
         {
             var kept = Held(w, id, shop);
-            var was = kept.Lots.ElementAtOrDefault(bid.Lot) ?? throw new RefusedException("There is nothing on that easel.");
+            var was = kept.Lots.ElementAtOrDefault(bid.Lot) ?? throw new RefusedException("There is no card for auction there.");
             // One who can't pay doesn't bid.
             if (bid.Bid is { } coins && w.Scalar<int>("select Coins from WorldPlayer where PlayerId = @id", new { id }) < coins)
                 throw new RefusedException("You haven\u2019t the coins for it.");
@@ -360,7 +360,7 @@ public sealed partial class Stores(WorldStore store, WorldGame game, Market mark
             var kept = Held(w, id, shop);
             if (kept.Throw is not { } now)
             {
-                var prize = Prizes(x.Released).FirstOrDefault(p => p.Key == of.Prize) ?? throw new RefusedException("Nobody throws for that.");
+                var prize = Prizes(x.Released).FirstOrDefault(p => p.Key == of.Prize) ?? throw new RefusedException("That isn\u2019t one of the prizes.");
                 w.Coins(id, -prize.Stake);
                 Keep(w, id, shop, kept with { Throw = now = new Throw(prize.Key, prize.Stake, Stalls.Dice(_chance)) });
                 return (now.Yours, (int[])null, (List<WonCard>)null);

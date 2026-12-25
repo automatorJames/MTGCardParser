@@ -12,7 +12,7 @@ const rules = (): Record<string, (sim: Sim, dt: number) => void> => ({ [moat.nam
 /** Takes a run at a painting, and is in it. A covered one is only bumped against. */
 export function dive(sim: Sim, s: Site) {
   if (sim.blown) return
-  if (!isHung(sim, PAINTINGS[s.which!])) { say(sim, s, 'It isn\u2019t dry yet. You have some on your nose.'); return }
+  if (!isHung(sim, PAINTINGS[s.which!])) { say(sim, s, 'You bump your nose. This painting isn\u2019t dry yet, so you can\u2019t jump in.'); return }
   const p = sim.player
   sim.path = []
   sim.system<System & { into: Site | null }>('paintings').into = s

@@ -11,7 +11,7 @@ import './swag.css'
 
 const KINDS: [SwagKind, string, string][] = [['mats', 'Playmats', 'Play on it'], ['backs', 'Card backs', 'Put it on the backs'], ['sleeves', 'Sleeves', 'Put your deck in them'], ['boxes', 'Deck boxes', 'Set it out'], ['dice', 'Dice', 'Set it out']]
 /** Where one would have to go for a piece one hasn't got. */
-const WHERE: Record<From, string> = { shop: 'Seen in a shop', guardian: 'Somebody large has it', draft: 'For whoever wins a draft', set: 'Comes out with a set', night: 'Only at night', bounty: 'There’s a bounty for it' }
+const WHERE: Record<From, string> = { shop: 'Seen in a shop', guardian: 'Beat a guardian to win it', draft: 'For whoever wins a draft', set: 'Comes out with a set', night: 'Sold at the Night Market', bounty: 'Do bounties to win it' }
 
 /** Everything one plays on, behind, in, out of and with, and the table laid with what one has chosen. */
 export default function SwagScreen({ onClose }: ScreenProps) {
@@ -29,11 +29,11 @@ export default function SwagScreen({ onClose }: ScreenProps) {
   }
   return (
     <div className="sheet swag" role="dialog" aria-label="Your things">
-      <header><h2>Your side of the table</h2><span className="quiet">Everybody plays with the same rules. It’s the mat one is remembered for.</span><button className="close" onClick={onClose}>Close</button></header>
+      <header><h2>Your side of the table</h2><span className="quiet">Choose the mat, sleeves and dice you duel with. They change how it looks, not how it plays.</span><button className="close" onClick={onClose}>Close</button></header>
       <div className="swag-body">
         <section className="laid">
           <div className={`tabletop${on.mats ? '' : ' bare'}`}>
-            {on.mats ? <Pic kind="mats" of={on.mats} width={860} /> : <p>A bare table. It would like a mat, if anybody asks.</p>}
+            {on.mats ? <Pic kind="mats" of={on.mats} width={860} /> : <p>A bare table. Card shops sell playmats.</p>}
             <div className="hand-laid">{some.map(([name, [copy]]) => { const card = pool?.byName.get(name); return card ? <PixelCard key={name} card={card} width={128} copy={copy} /> : null })}</div>
             <div className="beside">
               {on.dice ? <Pic kind="dice" of={on.dice} width={48} /> : null}
@@ -46,7 +46,7 @@ export default function SwagScreen({ onClose }: ScreenProps) {
               <div><h3>{seen.name}</h3><p>{seen.blurb}</p>{says ? <p className="quiet">{says}</p> : null}</div>
               {mine ? <button className="go" disabled={busy} onClick={() => void use()}>{used === seen.key && kind !== 'sleeves' ? 'Put it away' : KINDS.find(k => k[0] === kind)![2]}</button> : <p className="quiet">{WHERE[seen.from]}.</p>}
             </div>
-          ) : <div className="told"><p className="quiet">Nothing here yet. Shops have some, and those who guard things have better.</p></div>}
+          ) : <div className="told"><p className="quiet">Nothing here yet. Card shops sell these, and guardians give better ones when you beat them.</p></div>}
         </section>
         <section className="shelf">
           <nav>{KINDS.map(([k, name]) => <button key={k} aria-pressed={k === kind} onClick={() => { setKind(k); setLook(null); setSays(null) }}>{name}</button>)}</nav>

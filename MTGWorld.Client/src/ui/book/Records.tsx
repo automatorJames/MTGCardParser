@@ -17,7 +17,7 @@ const COLORS: [number, string][] = [[0, 'White'], [1, 'Blue'], [2, 'Black'], [3,
 /** The ways a card comes to one, in a word or two, the more of them the higher up. */
 const WAYS: Record<string, string> = { pack: 'Out of packs', bought: 'Bought', won: 'Won in duels', found: 'Found', swapped: 'Swapped for', gift: 'Presents', prize: 'Prizes', bounty: 'For bounties', loose: 'Loose, by the three', kept: 'Kept from drafts', drafted: 'Drafted', counter: 'Over my own counter', forged: 'Made by candlelight', pressed: 'Pressed flat', starter: 'There from the start' }
 /** What one's feet have to say for themselves, by how many tiles they have gone. */
-const FEET: [number, string][] = [[500, 'Barely out of the door.'], [1760 * 2, 'Your boots are starting to take your side.'], [1760 * 10, 'Your boots have asked for a raise.'], [1760 * 26, 'That’s to the sea and back, by way of a sandwich.'], [Infinity, 'A marathon, and nobody gave you a banana.']]
+const FEET: [number, string][] = [[500, 'Barely out of the door.'], [1760 * 2, 'Your boots are nicely worn in.'], [1760 * 10, 'Your boots have asked for a raise.'], [1760 * 26, 'That’s a very long walk. You’ve earned a sandwich.'], [Infinity, 'A marathon, and nobody gave you a banana.']]
 
 /** Everything that can be counted, on four pages: the cards first, as this is a book of them. */
 export function Records({ guide, all, album, entries, player, game, onCreature }: { guide: Guide; all: Mine[]; album: Album; entries: Entry[]; player: Player; game: Game; onCreature(opening: number): void }) {
@@ -36,7 +36,7 @@ export function Records({ guide, all, album, entries, player, game, onCreature }
     <div className="sheetlet records">
       <h2>The collection</h2>
       <dl><div><dt>Cards</dt><dd>{all.reduce((n, c) => n + c.count, 0).toLocaleString('en-US')}</dd></div><div><dt>Pockets full</dt><dd>{full.toLocaleString('en-US')}</dd></div><div><dt>Packs opened</dt><dd>{h.packs.toLocaleString('en-US')}</dd></div><div><dt>Foils, ever</dt><dd>{h.foils.toLocaleString('en-US')}</dd></div></dl>
-      <div className="cabinet">{held(dear, 'The crown of it', dear && <Coins n={bestOf(dear.copies)!.worth} />)}{held(many, 'The most of one', many && `${many.count} of them. Why?`)}{held(old, 'The old hand', old && `${worn(old)} ${worn(old) === 1 ? 'duel' : 'duels'}`)}</div>
+      <div className="cabinet">{held(dear, 'Your dearest card', dear && <Coins n={bestOf(dear.copies)!.worth} />)}{held(many, 'The card you have most of', many && `${many.count} of them. Why?`)}{held(old, 'Played in the most duels', old && `${worn(old)} ${worn(old) === 1 ? 'duel' : 'duels'}`)}</div>
       <h3>Pockets full</h3>
       <ul className="shares">{['Commons', 'Uncommons', 'Rares'].map((name, i) => <Row key={name} name={name} share={pockets[i]} color={['#4a3a30', '#8496a5', '#c9982f'][i]} />)}</ul>
       <h3>And besides</h3>
@@ -60,7 +60,7 @@ export function Records({ guide, all, album, entries, player, game, onCreature }
       <ul className="shares">{COLORS.map(([c, name]) => <Row key={c} name={name} share={s.colors.get(c)!} color={COLOR_ACCENT[c]} />)}</ul>
       <h3>By strength</h3>
       <ul className="shares">{s.strengths.map((share, i) => <Row key={i} name={<span className="pips" aria-label={`Strength ${i + 1}`}>{'\u25c6'.repeat(i + 1)}</span>} share={share} color="#a8322a" />)}</ul>
-      <div className="two">{one(known, 'An old acquaintance', `met ${known?.met} times`)}{one(sore, 'We don\u2019t talk about', `lost to it ${sore?.lost === 1 ? 'once' : `${sore?.lost} times`}`)}</div>
+      <div className="two">{one(known, 'The creature you meet most', `met ${known?.met} times`)}{one(sore, 'The one that beats you most', `lost to it ${sore?.lost === 1 ? 'once' : `${sore?.lost} times`}`)}</div>
     </div>
   )
   const right = (

@@ -247,7 +247,7 @@ export function PhaseBar() {
   const myTurn = view?.activePlayer === view?.viewer
   return (
     <div className="phase-bar">
-      <div className="phase-turn">Turn {view?.turn ?? 0}: {active?.name ?? ''}</div>
+      <div className="phase-turn">{view?.turn ? `Turn ${view.turn}: ${active?.name ?? ''}` : 'Opening hands'}</div>
       <div className="phase-steps">
         {STEPS.map(({ step, label }) => (
           <div key={step} className={`phase-step ${view?.step === step ? 'current' : ''} ${view?.step === step && myTurn ? 'mine' : ''} ${logStep === step ? 'log-step' : ''}`}>

@@ -44,12 +44,18 @@ public static class Receipts
             throw new RefusedException("You haven\u2019t got that.");
         if (given.Any(x => x.Fake))
             throw new RefusedException(fake);
+        Spared(w, player, owned, given);
+        return given;
+    }
+
+    /// <summary>Refuses if the carried deck needs any of the copies that are to go, by what the player has by them.</summary>
+    public static void Spared(Work w, int player, IReadOnlyList<Copy> owned, IReadOnlyList<Copy> given)
+    {
         foreach (var pile in given.GroupBy(x => x.Name))
         {
             var needed = w.Scalar<int>("select isnull(sum(c.Count), 0) from WorldDeckCard c join WorldPlayer p on p.DeckId = c.DeckId where p.PlayerId = @player and c.Name = @name", new { player, name = pile.Key });
             if (owned.Count(x => x.Name == pile.Key) - pile.Count() < needed)
                 throw new RefusedException($"Your deck needs {pile.Key}. Take it out of the deck first.");
         }
-        return given;
     }
 }

@@ -58,6 +58,10 @@ export const EFFECTS = {
   parry: s => { [0, 4, 7, 12, 16].forEach((n, i) => s.bell(note(n + 12), 0.5, 0.12, i * 0.035)); s.hiss({ from: 5000, q: 2, long: 0.12, vol: 0.12 }) },
   die: s => { s.tone({ from: 700, to: 1500, long: 0.07, vol: 0.18 }); s.hiss({ from: 1400, to: 500, q: 0.8, long: 0.22, vol: 0.16, at: 0.05 }) },
   pop: s => { s.tone({ type: 'triangle', from: 220, to: 880, long: 0.16, vol: 0.28 }); s.tone({ type: 'triangle', from: 880, to: 392, long: 0.2, vol: 0.22, at: 0.15 }); s.hiss({ from: 2500, q: 0.6, long: 0.16, vol: 0.16 }) },
+  // An ambush, whoever's it is: a quick step up to two notes that rub, tongued twice. Nothing else has them, and it is the same every time.
+  ambush: s => { s.tone({ pulse: 0.25, from: note(-1), to: note(6), long: 0.06, vol: 0.11, attack: 0.008, soft: 2400, held: true }); for (const [at, long, vol] of [[0.065, 0.07, 0.11], [0.15, 0.2, 0.125]]) for (const n of [6, 11.95]) s.tone({ pulse: 0.25, from: note(n), long, vol, attack: 0.008, soft: 2400, held: true, at }) },
+  // Feet that catch on something.
+  stumble: s => { s.tone({ from: 260, to: 120, long: 0.09, vol: 0.14 }); s.hiss({ from: 800, q: 0.8, long: 0.1, vol: 0.1, attack: 0.015, at: 0.04 }) },
   rustle: s => { for (const at of [0, 0.07, 0.15]) s.hiss({ from: any(2600, 3800), q: 1, long: 0.06, vol: 0.07, attack: 0.015, at }) },
   notice: s => { s.tone({ type: 'triangle', from: note(7), long: 0.09, vol: 0.15 }); s.tone({ type: 'triangle', from: note(14), long: 0.22, vol: 0.17, at: 0.09 }) },
   surge: s => { for (let i = 0; i < 4; i++) s.tone({ from: 180 + i * 45, to: 130 + i * 40, long: 0.06, vol: 0.13, at: i * 0.055 }) },
@@ -120,6 +124,8 @@ function rattle(s: Synth, f: number, long: number, vol: number) {
 
 /** Someone talking: a few quick notes in a voice of their own, more of them the more they say, and never many. */
 export function mumble(s: Synth, text: string, pitch: number) {
+  // (Whoever is being spoken to and hasn't an answer yet says nothing, and nothing is no note.)
+  if (!text) return
   const n = Math.max(2, Math.min(5, Math.round(text.length / 16)))
   for (let i = 0; i < n; i++) {
     const c = text.charCodeAt(Math.floor((i / n) * text.length)), f = pitch * 2 ** (((c % 7) - 3 + (i === n - 1 ? (text.endsWith('?') ? 5 : -2) : 0)) / 12)

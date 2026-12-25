@@ -3,7 +3,7 @@ import { usePlayer, world } from '../cards/world.ts'
 import { FINEST, LIGHTEST, type Settings, settings } from '../settings.ts'
 
 /** What it costs to draw, and nothing else. */
-const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, teleport: ______, decide: _______, skip: ________, ...rest }: Settings) => rest
+const looks = ({ music: _, sounds: __, beat: ___, day: ____, mobs: _____, teleport: ______, tunes: _______, oneClick: ________, decide: _________, skip: __________, ...rest }: Settings) => rest
 
 // The costliest first.
 const EFFECTS: [keyof Settings & ('shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid'), string][] = [
@@ -28,7 +28,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <h2>Settings</h2>
       {([['music', 'Music'], ['sounds', 'Sounds']] as const).map(([key, label]) => (
         <label key={key} className="pick">{label}
-          <input type="range" min={0} max={100} step={5} value={Math.round(s[key] * 100)} onChange={e => settings.set({ [key]: Number(e.target.value) / 100 })} />
+          <input type="range" min={0} max={100} step={5} value={key === 'music' && !s.tunes ? 0 : Math.round(s[key] * 100)} onChange={e => settings.set({ [key]: Number(e.target.value) / 100, ...(key === 'music' && { tunes: true }) })} />
         </label>
       ))}
       <label><input type="checkbox" checked={s.beat} onChange={e => settings.set({ beat: e.target.checked })} />Walk and jump to the music</label>

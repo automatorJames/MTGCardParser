@@ -271,6 +271,79 @@ public sealed class AuditTests : IDisposable
     }
 
     [Fact]
+    public void What_a_page_saved_earlier_never_takes_the_place_of_what_it_saved_later()
+    {
+        var x = Begin();
+        static System.Text.Json.JsonElement Of(int n) => System.Text.Json.JsonSerializer.SerializeToElement(n);
+        Store.Keep(x, "world", Of(2), "a", 2);
+        Store.Keep(x, "world", Of(1), "a", 1);
+        Assert.Equal("2", Store.State(x, "world"));
+        // Another key, another page and one that doesn't count are none of its business.
+        Store.Keep(x, "dueled", Of(1), "a", 1);
+        Store.Keep(x, "world", Of(3), "b", 1);
+        Assert.Equal(("1", "3"), (Store.State(x, "dueled"), Store.State(x, "world")));
+        Store.Keep(x, "world", Of(4));
+        Store.Keep(x, "world", Of(5), "b", 2);
+        Assert.Equal("5", Store.State(x, "world"));
+        // Whatever order they come in when they come at once.
+        Enumerable.Range(3, 40).AsParallel().WithDegreeOfParallelism(8).ForAll(n => Store.Keep(x, "world", Of(n), "b", n));
+        Assert.Equal("42", Store.State(x, "world"));
+    }
+
+    [Fact]
+    public void Duels_that_were_played_leave_nothing_behind_in_the_server()
+    {
+        var x = Begin();
+        var many = int.TryParse(Environment.GetEnvironmentVariable("AUDIT_DUELS"), out var asked) ? asked : 6;
+        var played = new List<WeakReference>();
+        var log = new List<string>();
+        for (var n = 0; n < many; n++)
+        {
+            played.Add(Played(x, n % 5 == 4));
+            if (n % 20 == 19 || n == many - 1)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                using var me = System.Diagnostics.Process.GetCurrentProcess();
+                log.Add($"{n + 1}: {GC.GetTotalMemory(true) >> 20} MB kept, {me.PrivateMemorySize64 >> 20} MB private, {me.Threads.Count} threads, {me.HandleCount} handles, {played.Count(p => p.IsAlive)} matches alive, {_matches.All.Count()} there, {Files("matches")} saved, {Files("games")} logs of {Size("games") >> 10} kB");
+            }
+        }
+        if (many > 6)
+            File.WriteAllLines("C:/tmp/ow/audit/duels.log", log);
+        Assert.Empty(_matches.All);
+        Assert.Equal(0, Files("matches"));
+        Until(() => { GC.Collect(); GC.WaitForPendingFinalizers(); return played.Count(p => p.IsAlive) <= 1; }, "matches that are over are still held: " + string.Join("\n", log));
+
+        int Files(string of) => Directory.Exists(Path.Combine(_folder, of)) ? Directory.GetFiles(Path.Combine(_folder, of), "*", SearchOption.AllDirectories).Length : 0;
+        long Size(string of) => new DirectoryInfo(Path.Combine(_folder, of)).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+    }
+
+    /// <summary>One duel, played to its end or left in the middle of it.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    WeakReference Played(int player, bool left)
+    {
+        var duel = _duels.Begin(player, new Challenge("Juggernaut", null, 1, 20));
+        var match = Asked(duel.Match);
+        object last = null;
+        var answers = 0;
+        Until(() =>
+        {
+            var prompt = match.Snapshot(0).Prompt;
+            if (prompt is not null && !ReferenceEquals(prompt, last))
+            {
+                last = prompt;
+                match.Human(0).Answer(DuelTests.Play(prompt));
+                answers++;
+            }
+            return left && answers > 10 || match.Status().Phase is "over" or "error";
+        }, "the duel was never over");
+        Assert.Null(match.Status().Error);
+        _duels.Leave(player, duel.Id);
+        return new WeakReference(match);
+    }
+
+    [Fact]
     public void The_smith_is_paid_once_for_one_mending_asked_for_twice()
     {
         var x = Begin(100_000);

@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useCards, useEscape } from '../../cards/hooks.ts'
+import { insist } from '../../cards/insist.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type DraftView, hall } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
 import { seat } from '../../foe/sitters.ts'
 import type { ScreenProps } from '../screens/screen.ts'
+import { Silent } from '../Silent.tsx'
+import { ClicksToggle, MusicToggle } from '../Toggles.tsx'
 import { Build, listOf } from './Build.tsx'
 import { Hall, Keeping } from './Hall.tsx'
 import { Large, type Look, type Looked } from './parts.tsx'
@@ -39,15 +42,17 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
   useEffect(() => { if (!waiting) return; const t = setInterval(() => { hall.current().then(v => setView(v), () => {}) }, 2500); return () => clearInterval(t) }, [waiting])
   // No music over a match, and nothing to be seen of the world.
   useEffect(() => { if (!match) return; game.table(true); return () => game.table(false) }, [match, game])
+  const [silent, setSilent] = useState(false), left = useRef(false)
+  useEffect(() => { left.current = false; return () => { left.current = true } }, [])
   const placed = useRef<number | null | undefined>(undefined), place = view?.place
   useEffect(() => { if (placed.current === null && place) game.noise('prize'); if (view) placed.current = view.place }, [place, view, game])
 
   const play = () => void act(hall.play, v => { if (v?.foe) { const { region, variant } = drafter(v.foe); seat({ name: v.foe, look: 'villager', region, variant }) } setMatch(v?.match ?? null) })
-  const getUp = () => void act(hall.getUp, () => setMatch(null))
+  const getUp = () => void act(() => insist(hall.getUp, setSilent, () => left.current), () => setMatch(null))
   const home = () => void act(hall.leave, v => { if (!v) onClose() })
   useEscape(() => { if (!match) onClose() })
 
-  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit="Back to the hall" /></Suspense></div>
+  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit="Back to the hall" /></Suspense>{silent ? <Silent /> : null}</div>
   const over = view?.phase === 'over', going = !!view && !over, fresh = !view || over && !view.keep && !!read && view.prize === null
   const building = !!view && (view.phase === 'building' || rebuilding && view.canPlay)
   return (
@@ -57,15 +62,17 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
         <h2>{fresh ? 'The poster by the door' : `Draft at ${view.town}`}</h2>
         {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : played(view) ? 'What you picked is yours' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
         <span className="grow" />
+        {view?.phase === 'picking' ? <ClicksToggle /> : null}
+        <MusicToggle />
         {!fresh ? <Coins n={view.coins} /> : null}
-        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really go? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what the first pack gave you') : 'Drop out'}</button> : null}
+        {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really leave? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what the first pack gave you') : 'Drop out'}</button> : null}
         <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? 'Step outside' : 'Close'}</button>
       </header>
       {view === undefined || !pool ? <p className="trouble">{trouble ?? error ?? 'Pulling up a chair\u2026'}</p>
         : fresh ? (read ? <Poster {...read} onIn={v => { setView(v); noise('cardsPass') }} /> : <p className="trouble">{trouble ?? 'You aren’t in a draft. There’s a board about it by the door of every card shop.'}</p>)
         : view.phase === 'picking' ? <DraftTable view={view} pool={pool} busy={busy} onLook={onLook} noise={noise} onPick={name => void act(() => hall.pick(view, name))} />
         : building ? <Build key={`${view.id}/${view.rounds.length}`} view={view} pool={pool} busy={busy} onLook={onLook} noise={noise} onBack={view.phase === 'building' ? undefined : () => setRebuilding(false)} onDeck={m => void act(() => hall.deck(listOf(view, m)), () => setRebuilding(false))} />
-        : view.keep && choosing ? <Keeping view={view} pool={pool} busy={busy} onLook={onLook} onKeep={cards => void act(() => hall.keep(cards), () => { noise('prize'); onLook(null); say(cards.length ? 'They go in the binder.' : 'The shop says thank you.') })} />
+        : view.keep && choosing ? <Keeping view={view} pool={pool} busy={busy} onLook={onLook} onKeep={cards => void act(() => hall.keep(cards), () => { noise('prize'); onLook(null); say(cards.length ? 'They go into your album.' : 'The shop says thank you.') })} />
         : <Hall view={view} busy={busy} onPlay={play} onChange={() => setRebuilding(true)} onChoose={() => setChoosing(true)} onHome={home} onPacks={() => { const v = view; void act(async () => (v.phase === 'over' ? hall.leave() : v), () => open('packs')) }} />}
       <Large at={look} width={view?.phase === 'picking' ? Math.max(190, Math.min(350, innerWidth * 0.16, innerHeight * 0.25)) : undefined} />
     </div>

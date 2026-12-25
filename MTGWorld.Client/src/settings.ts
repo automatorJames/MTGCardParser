@@ -27,10 +27,14 @@ export interface Settings {
   /** How loud the music and everything else are, from 0 to 1. */
   music: number
   sounds: number
+  /** Whether there is any music: switched at the top of the screen, and apart from how loud it is, so that it comes back as loud as it was. */
+  tunes: boolean
+  /** Whether one click takes a card in a draft, or two. */
+  oneClick: boolean
 }
 
-export const FINEST: Settings = { shadows: true, bloom: true, focus: true, smooth: true, particles: true, motes: true, solid: true, resolution: 1, cap: 0, beat: true, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8 }
-export const LIGHTEST: Settings = { shadows: false, bloom: false, focus: false, smooth: false, particles: false, motes: false, solid: false, resolution: 0.5, cap: 60, beat: true, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8 }
+export const FINEST: Settings = { shadows: true, bloom: true, focus: true, smooth: true, particles: true, motes: true, solid: true, resolution: 1, cap: 0, beat: true, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8, tunes: true, oneClick: false }
+export const LIGHTEST: Settings = { shadows: false, bloom: false, focus: false, smooth: false, particles: false, motes: false, solid: false, resolution: 0.5, cap: 60, beat: true, mobs: true, teleport: false, decide: false, skip: false, day: 'passes', music: 0.6, sounds: 0.8, tunes: true, oneClick: false }
 
 export const DAYS = ['passes', 'morning', 'noon', 'evening', 'night'] as const
 const KEY = 'overworld.settings'
@@ -39,10 +43,10 @@ const KEY = 'overworld.settings'
 export function parse(kept: string | null): Settings {
   let s: Partial<Record<keyof Settings, unknown>> = {}
   try { s = JSON.parse(kept ?? '{}') ?? {} } catch { /* As though nothing had been kept. */ }
-  const flag = (k: 'shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid' | 'beat' | 'mobs' | 'teleport' | 'decide' | 'skip') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : FINEST[k])
+  const flag = (k: 'shadows' | 'bloom' | 'focus' | 'smooth' | 'particles' | 'motes' | 'solid' | 'beat' | 'mobs' | 'teleport' | 'tunes' | 'oneClick' | 'decide' | 'skip') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : FINEST[k])
   const share = (k: 'music' | 'sounds') => { const v = s[k]; return typeof v === 'number' && v >= 0 && v <= 1 ? v : FINEST[k] }
   return {
-    music: share('music'), sounds: share('sounds'), beat: flag('beat'), mobs: flag('mobs'), teleport: flag('teleport'), decide: flag('decide'), skip: flag('skip'), day: DAYS.find(d => d === s.day) ?? 'passes',
+    music: share('music'), sounds: share('sounds'), tunes: flag('tunes'), oneClick: flag('oneClick'), beat: flag('beat'), mobs: flag('mobs'), teleport: flag('teleport'), decide: flag('decide'), skip: flag('skip'), day: DAYS.find(d => d === s.day) ?? 'passes',
     shadows: flag('shadows'), bloom: flag('bloom'), focus: flag('focus'), smooth: flag('smooth'), particles: flag('particles'), motes: flag('motes'), solid: flag('solid'),
     resolution: s.resolution === 0.75 || s.resolution === 0.5 ? s.resolution : 1,
     cap: s.cap === 60 || s.cap === 30 ? s.cap : 0,
@@ -61,3 +65,8 @@ export const settings = {
   },
   subscribe(f: () => void) { heard.add(f); return () => { heard.delete(f) } },
 }
+
+/** Whether there is any music to be heard. */
+export const hasMusic = (s: Settings): boolean => s.tunes && s.music > 0
+/** Turns the music off, or on again as loud as it was. */
+export function switchMusic() { settings.set(hasMusic(now) ? { tunes: false } : { tunes: true, music: now.music || FINEST.music }) }

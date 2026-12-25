@@ -6,5 +6,5 @@ import type { Ask } from './index.ts'
 export const beard: Ask = async (_, { game, say }) => {
   if (current()) keep(await ask<Player>(mine('/hats/grown'), 'POST'))
   hatsOn(game.sim).wear(game.sim, 'beard')
-  say('You have a beard. By the length of it, you have been here eleven years. It comes off at the mirror.')
+  say('You have grown a long beard! Eleven years of it, at a guess. To take it off, press Mirror at the top of the screen.')
 }

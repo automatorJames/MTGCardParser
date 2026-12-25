@@ -1,10 +1,11 @@
 import { type Area, type Site, SOLID } from '../area.ts'
 import { townsfolk } from '../people.ts'
-import { rng, type Rng } from '../rng.ts'
-import { type Grade, shopName } from '../shop.ts'
+import { rng } from '../rng.ts'
+import { shopName } from '../shop.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
+import { overCounter } from '../systems/voices.ts'
 import { packRack } from '../systems/drafting.ts'
 import type { Stall } from '../shops/uses.ts'
 import { when } from '../shops/uses.ts'
@@ -34,26 +35,6 @@ const PLACES = {
   about: { x: 7.9, y: 4.6 },
 }
 
-/** What those at the tables have to say, whoever they are. */
-const TABLE_TALK = [
-  'Shh. I\u2019m thinking. I\u2019ve been thinking for ten minutes.', 'It\u2019s my turn. No, it\u2019s your turn. Whose turn is it?', 'I had it. One more land and I had it.',
-  'Don\u2019t tell them, but I\u2019m holding four lands.', 'Best of three? Best of five. Best of seven?', 'You can watch. Just don\u2019t gasp when I draw.',
-  'I\u2019ve won twice today. Well, once. Well, they had to go home.', 'Never attack into two open islands. I keep telling myself that.', 'Is that your deck? It has a nice weight to it.',
-  'I traded my good hat for this card. It isn\u2019t a good card.', 'The shuffling is the best part. Listen to it.', 'If they had blocked, we\u2019d still be playing.',
-  'My grandmother built this deck. It\u2019s all goblins. She\u2019s a complicated woman.', 'They say there\u2019s a shop far off that keeps its best case locked.', 'Everybody needs more lands than they think.', 'You only lose if you write it down.',
-]
-const KEEPER_SAYS = [
-  ['Come in, come in. Mind the step, and the opinions.', 'New stock every couple of days. Old jokes every day.', 'If it\u2019s in the case, it\u2019s for sale. If it\u2019s asleep on the case, that\u2019s the cat.'],
-  ['You\u2019ve come a way. Let\u2019s make it worth your while.', 'I keep the better ones on the left. Now you know.', 'Hold them by the edges, there\u2019s a dear.'],
-  ['So you found the place. Most people don\u2019t.', 'There isn\u2019t another case like this one. I\u2019ve looked.', 'We don\u2019t haggle here. We sigh, and then we pay.'],
-]
-const keeperSays = (r: Rng, grade: Grade): string => KEEPER_SAYS[grade][Math.floor(r() * 3)]
-/** Two things for someone at a table to say; no two of them say the same. */
-function tableTalk(r: Rng, seats: number): string[][] {
-  const left = [...TABLE_TALK]
-  return Array.from({ length: seats }, () => [0, 1].map(() => left.splice(Math.floor(r() * left.length), 1)[0]))
-}
-
 /** One card, on a velvet cushion, under a lamp, which the keeper may part with after all. */
 function cabinet(sim: Sim) {
   const { id, region } = sim.town!, keeper = sim.area.sites.find(s => s.piece === 'counter')!.name
@@ -63,23 +44,21 @@ function cabinet(sim: Sim) {
 /** Across the counter, cards change hands, which is for the screens to see to. */
 function trade(sim: Sim, counter: Site) {
   const { id } = sim.town!, grade = sim.shops.get(id) ?? 0
-  sim.wants.push({ kind: 'trade', shop: id, grade, name: sim.area.name, keeper: counter.name, says: keeperSays(sim.random, grade) })
+  sim.wants.push({ kind: 'trade', shop: id, grade, name: sim.area.name, keeper: counter.name, says: overCounter(sim, 'store') })
 }
 
 /** Who is in a shop: whoever keeps it, two at each table, and someone looking about. The same people each time. */
 function patrons(sim: Sim, room: Area): Actor[] {
   // They come from all over, so that none is out in the street as well.
-  const { id, region } = sim.town!, r = rng(7000 + id * 13), people = townsfolk(r, (region + 1 + (id % 8)) % 9, sim.town!.name, 'the next town', 14).filter(o => o.size > 0.85).slice(0, 6)
-  const counter = room.sites.find(s => s.piece === 'counter')!, talk = tableTalk(r, PLACES.seats.length)
+  const { id, region } = sim.town!, r = rng(7000 + id * 13), people = townsfolk(r, (region + 1 + (id % 8)) % 9, 14).filter(o => o.size > 0.85).slice(0, 6)
+  const counter = room.sites.find(s => s.piece === 'counter')!
   return people.map((one, i) => {
     const keeper = i === 0, seat = i === 5 ? null : keeper ? PLACES.keeper : PLACES.seats[i - 1], at = seat ?? PLACES.about
-    const who = Object.assign(actor(sim, 'villager', region, one.name, null, at.x, at.y), { variant: one.variant, lines: one.lines.filter((_, n) => n !== 1), size: one.size })
+    const who = Object.assign(actor(sim, 'villager', region, one.name, null, at.x, at.y), { variant: one.variant, size: one.size })
     if (seat) who.facing = who.stays = seat.facing
-    if (!keeper && seat) who.lines = [...talk[i - 1], ...one.lines.slice(0, 1)]
     if (keeper) {
       // Whatever else they do, they sell cards; and they are dealt with over the counter.
       who.name = counter.name = `${one.name.split(' ')[0]} the Shopkeeper`
-      who.lines = []
       who.serves = counter
     }
     return who

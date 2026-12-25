@@ -14,10 +14,10 @@ const Title = lazy(() => import('./Title.tsx').then(m => ({ default: m.Title }))
 
 /** How each color plays, in a breath, for whoever hasn't met them. */
 const PLAYS = [
-  'Many small soldiers who stand together, some of them on wings.',
-  'Fliers, tricks, and saying no. For the patient, and the smug.',
-  'Things that won\u2019t stay buried, and a price for everything.',
-  'Quick, loud and on fire. Rarely a long game.',
+  'Many small soldiers who are strong together, and angels.',
+  'Fliers, tricks, and stopping other people\u2019s spells. For the patient.',
+  'Zombies and other things that won\u2019t stay dead. Strong cards, but they cost you life.',
+  'Goblins, dragons and lightning. Quick duels, won by attacking.',
   'Big creatures, and soon. The easiest to begin with.',
 ]
 
@@ -81,13 +81,13 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
           ))}</ul>
         </section>
       ) : null}
-      {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server is asleep, so there are no cards or shops just now. The world can still be walked.' : trouble}</p>}
+      {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server isn\u2019t answering, so there are no cards, shops or duels just now. You can still walk about.' : trouble}</p>}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {reporting && <Suspense fallback={null}><Report from="menu" onClose={() => setReporting(false)} /></Suspense>}
       <footer>
         <dl className="keys">
           <div><dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd></div>
-          <div><dt>Attack, enter</dt><dd>Right button. The slash follows the cursor, even behind you, while you run on. Press it as an ambusher springs to parry. In town it holds out a hand, to talk to people and look at things</dd></div>
+          <div><dt>Attack, enter</dt><dd>Right button. The slash follows the cursor, even behind you, while you run on. If something jumps out at you, press it at that moment to parry. In town it holds out a hand, to talk to people and look at things</dd></div>
           <div><dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked. Press it again just as you come down to go straight into another</dd></div>
           <div><dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd></div>
         </dl>

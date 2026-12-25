@@ -350,27 +350,6 @@ export function dungeonModel(region: number): Model {
   return m
 }
 
-/** A house in a town, its north-west ground corner at the origin. */
-export function houseModel(region: number, w: number, d: number, floors: number, v: number): Model {
-  const m = new Model(), c = BUILD[region], h = floors * 1.3 + 0.3, b = 0.15
-  const wall = lit(c.wall, 0.94 + Math.floor(v * 3) * 0.06), roof = lit(c.roof, 0.9 + Math.floor(v * 3) * 0.12), front = d - b, right = w - b
-  m.box(b, 0, b, w - 2 * b, h, d - 2 * b, wall); m.box(b - 0.04, 0, b - 0.04, w - 2 * b + 0.08, 0.28, d - 2 * b + 0.08, c.stone, 'brick')
-  m.gable(b, h, b, w - 2 * b, d - 2 * b, 1.5, roof, wall)
-  for (const x of [b, right - 0.1]) m.box(x, 0, front - 0.06, 0.12, h, 0.12, c.trim)
-  for (let f = 0; f < floors; f++) {
-    const y = f * 1.3 + 0.62
-    if (f) { m.box(b, f * 1.3 + 0.2, front - 0.06, w - 2 * b, 0.12, 0.12, c.trim); m.box(right - 0.06, f * 1.3 + 0.2, b, 0.12, 0.12, d - 2 * b, c.trim) }
-    for (let i = 0; i < w; i++) {
-      if (f === 0 && Math.abs(i + 0.5 - w / 2) < 0.8) continue
-      m.box(i + 0.25, y - 0.05, front - 0.03, 0.5, 0.62, 0.05, c.trim); opening(m, i + 0.32, y, front + 0.02, 0.36, 0.52, c.glow)
-    }
-    for (let j = 0; j < d; j++) { m.box(right - 0.03, y - 0.05, j + 0.25, 0.05, 0.62, 0.5, c.trim); opening(m, right + 0.02, y, j + 0.32, 0.36, 0.52, c.glow, true, true) }
-  }
-  m.box(w / 2 - 0.38, 0, front - 0.03, 0.76, 1.2, 0.07, c.trim); m.box(w / 2 - 0.29, 0, front, 0.58, 1.08, 0.08, hex('#7a4a2e'))
-  m.box(w * 0.72, h + 0.4, d * 0.28, 0.3, 1.2, 0.3, c.stone, 'brick')
-  return m
-}
-
 /** Nine standing stones about a paved ring, with a gap to the south. */
 export function shrineModel(region: number): Model {
   const m = new Model(), c = BUILD[region], r = rng(region + 40)

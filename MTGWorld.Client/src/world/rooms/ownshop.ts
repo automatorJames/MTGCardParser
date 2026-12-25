@@ -29,12 +29,12 @@ const FURNITURE: Furniture[] = [
     piece: `own case ${n}`, at: [2.5 + n * 3, 1.35], on: [1 + n * 3, 1, 3 + n * 3, 1],
     use: { name: 'Shelf', from: [2.5 + n * 3, 2.5], reach: 1.6, tall: 2, lines: [], act: sim => see((shop(sim)?.cases ?? 1) > n ? 'shelves' : 'looks')(sim), prompt: sim => ((shop(sim)?.cases ?? 1) > n ? 'Arrange the shelves' : 'Think about another shelf') },
   })),
-  { piece: 'own window', at: [11, 1.2], on: [10, 1, 11, 1], use: { name: 'The Window', from: [11, 2.5], reach: 1.5, tall: 2.2, ...guard('lock', ['A lock the size of a ham. The window has never felt so important.', 'It shuts now. It didn\u2019t like it, but it shuts.']) } },
+  { piece: 'own window', at: [11, 1.2], on: [10, 1, 11, 1], use: { name: 'The Window', from: [11, 2.5], reach: 1.5, tall: 2.2, ...guard('lock', ['A big new lock on the window. It stops one burglar in two.', 'The window shuts properly now, with a lock.']) } },
   { piece: 'own norbert', at: [11.45, 4.45], on: [11, 4, 11, 4], use: { name: 'Norbert', from: [11.4, 3.4], reach: 1.5, tall: 2.1, lines: [
-    'Norbert is a hat stand. He minds the shop while you are out.', 'You tell Norbert he is doing well. Norbert stands a little straighter, or always did.', 'Somebody has left a scarf on him. It suits him.', 'Best employee you\u2019ve ever had. Never late. Never anything.'] } },
+    'Norbert is a hat stand. He minds the shop while you are out.', 'You tell Norbert he is doing well. Norbert stands a little straighter, or always did.', 'Somebody has left a scarf on him. It suits him.', 'Norbert is the best employee you\u2019ve ever had. He is never late.'] } },
   { piece: 'own basket', at: [1.5, 7.5], on: [1, 7, 1, 7], use: { name: 'A Basket', from: [2.6, 7.4], reach: 1.45, tall: 1.1, ...guard('dog', ['She lifts one ear, and lets you go.', 'She has half a trouser leg, and is keeping it.', 'You scratch her behind the good ear. The back leg goes by itself.']) } },
   { piece: 'own cushion', at: [11, 7.5], on: [10, 7, 11, 7], use: { name: 'A Large Cushion', from: [9.5, 7.2], reach: 1.9, tall: 1.5, ...guard('dragon', ['It snores. The price tags flutter.', 'It mutters in its sleep. It seems to be counting.', 'You do not poke it. You think about it, and you do not.']) } },
-  { piece: 'own bin', at: [3, 5.1], on: [2, 5, 3, 5], use: { name: 'Bargain Bin', from: [2.9, 6.2], reach: 1.4, tall: 1.2, lines: ['\u201cEverything a coin.\u201d There are nine Forests and a glove.', 'Someone has been through it and put everything back in order. Alarming.', 'The glove is gone. So it goes.'] } },
+  { piece: 'own bin', at: [3, 5.1], on: [2, 5, 3, 5], use: { name: 'Bargain Bin', from: [2.9, 6.2], reach: 1.4, tall: 1.2, lines: ['\u201cEverything one coin.\u201d There are nine Forests and a glove in it.', 'Someone has been through it and put everything back in order. Alarming.', 'Somebody has bought the glove.'] } },
 ]
 
 export const ownShop = furnished({

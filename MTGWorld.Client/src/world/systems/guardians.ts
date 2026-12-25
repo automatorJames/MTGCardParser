@@ -8,6 +8,7 @@ import { actor, spawn } from '../sim/people.ts'
 import { say } from '../sim/places.ts'
 import { type Actor, MEETING, SHIELD, turnTo } from '../sim/types.ts'
 import { stop } from '../sim/walk.ts'
+import { wordOn } from '../talk/guardians.ts'
 import type { System } from './system.ts'
 
 /** The moments of a fall, in seconds from the blow: the guardian says its piece, we look at the gate, it opens, the new set comes out, the guardian makes way, and it is over. In a keep there is no gate to wait for. */
@@ -113,7 +114,11 @@ export function guardians(): Guardians {
     met(sim, foe) {
       const g = heldBy(foe.post)
       if (!g) return false
-      if (won(sim, g)) say(sim, foe, foe.lines[foe.said++ % foe.lines.length])
+      if (won(sim, g)) {
+        // Every other time it is of one of the others.
+        const n = foe.said++, of = n % 2 ? wordOn(sim, g, n >> 1) : null
+        say(sim, foe, of ?? foe.lines[(n >> 1) % foe.lines.length])
+      }
       else sim.wants.push({ kind: 'open', screen: 'guardian', with: { key: g.key } })
       return true
     },

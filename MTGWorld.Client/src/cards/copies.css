@@ -9,8 +9,8 @@
 .foil { position: absolute; z-index: 1; inset: 6px; border-radius: 4px; pointer-events: none; mix-blend-mode: hard-light; background: linear-gradient(115deg, #ff4d7a00 0 8%, #ff4d7a48 14%, #ffb84d48 20%, #5cff9a48 26%, #4db8ff48 32%, #b45cff48 38%, #b45cff00 46% 56%, #ff4d7a48 62%, #ffb84d48 68%, #5cff9a48 74%, #4db8ff48 80%, #b45cff48 86%, #b45cff00 94%); background-size: 180% 100%; animation: foil 6s ease-in-out infinite alternate; }
 @keyframes foil { to { background-position: 100% 0 } }
 .ware .foil { inset: 4px 4px 32px; }
-.shown { width: 284px; margin: 0 auto; }
-.shown.small { width: 262px; }
+/* As wide as its card, which the mark goes by. */
+.shown { width: fit-content; margin: 0 auto; }
 .shown .foil { inset: 6px; border-radius: 8px; }
 .shown .grade { margin-top: calc(80% - 29px); font-size: 19px; }
 .found .foil { bottom: 34px; }

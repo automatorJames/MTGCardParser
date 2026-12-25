@@ -55,13 +55,13 @@ test('talking again gives the next thing they have to say, and walking off ends 
   const sim = inTown(), who = sim.actors[0], heard = new Set<string>()
   sim.visit(who)
   until(sim, () => !!sim.speech, 25)
-  for (let i = 0; i < who.lines.length; i++) {
+  for (let i = 0; i < 6; i++) {
     heard.add(sim.speech!.text)
     until(sim, () => false, 0.5)
     assert.equal(sim.target, who)
     sim.act()
   }
-  assert.deepEqual(heard, new Set(who.lines))
+  assert.equal(heard.size, 6)
   sim.speech!.left = 99
   assert.ok(until(sim, () => !sim.speech, 5, () => ({ x: 0, y: 1 })) < 5)
 })
@@ -111,7 +111,7 @@ test('the people of a town are the same each time, and no two share a name or a 
     assert.equal(all.length, count)
     assert.equal(new Set(all.map(a => a.name)).size, count)
     assert.equal(new Set(all.map(look)).size, count, `${sim.area.name}: ${collector?.name}`)
-    assert.ok(all.every(a => isActor(a) && a.lines.length >= (a === collector ? 2 : 3) && a.lines.every(l => !/[{}]/.test(l))))
+    assert.ok(all.every(a => isActor(a) && (a === collector ? a.lines.length >= 2 : a.soul)))
     assert.deepEqual(people().map(a => a.name), all.map(a => a.name))
   }
 })
@@ -143,7 +143,7 @@ test('a jump while leading by the cursor changes nothing about the walk', () => 
 })
 
 test('the right button walks up to somebody a few steps off, and they talk; and it talks to whoever is within reach as before', () => {
-  const sim = inTown(), p = sim.player, who = sim.actors.filter(a => a.look === 'villager' && a.lines.length && !a.serves).sort((a, b) => gap(sim, a) - gap(sim, b)).find(a => gap(sim, a) > 2.5)!
+  const sim = inTown(), p = sim.player, who = sim.actors.filter(a => a.look === 'villager' && a.soul && !a.serves).sort((a, b) => gap(sim, a) - gap(sim, b)).find(a => gap(sim, a) > 2.5)!
   sim.act(Math.atan2(who.y - p.y, who.x - p.x), who)
   assert.equal(sim.errand, who)
   until(sim, () => sim.speech?.of === who, 20)

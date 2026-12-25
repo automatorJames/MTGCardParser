@@ -62,7 +62,7 @@ export class Overlay {
         case 'die': this.burst(h.x, h.y, 16, DUST, 2.6, 2.6, 6); break
         case 'parry': this.burst(h.x, h.y, 26, SPARK, 6, 4, 6); this.cries.push({ text: 'Parried!', x: h.x, y: h.y, age: 0 }); break
         case 'bolt': this.burst(h.x, h.y, 18, DUST, 3, 2, 7); this.cries.push({ text: 'Bye!', x: h.x, y: h.y, age: 0 }); break
-        case 'trip': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
+        case 'trip': case 'stumble': this.burst(h.x, h.y, 9, DUST, 2, 1.6); break
         case 'land': this.burst(h.x, h.y, 5, DUST, 1.5, 0.5, 4); break
         case 'clear': this.burst(h.x, h.y, 5, SPARK, 1.1, 1.5, 4, 0.1); break
         case 'oof': this.burst(h.x, h.y, 9, DUST, 2, 1.8, 5); break
@@ -107,7 +107,7 @@ export class Overlay {
         case 'hit': this.burst(h.x, h.y, 10, SPARK, 3.5, 3); break
         case 'block': this.burst(h.x, h.y, 5, STEEL, 2.4, 2.4, 4); break
         case 'rustle': this.burst(h.x, h.y, 1, MOODS[h.region].leaf, 0.5, 1.2, 4); break
-        case 'pop': this.burst(h.x, h.y, 26, MOODS[h.region].leaf, 4, 4.5, 7); break
+        case 'pop': case 'ambush': this.burst(h.x, h.y, 26, MOODS[h.region].leaf, 4, 4.5, 7); break
         case 'fall': { const k = Math.floor(h.y) * sim.area.w + Math.floor(h.x); this.burst(h.x, h.y, 14, sim.area.level[k] === 0 ? SPLASH : DUST, 1.6, 3.4); break }
       }
     }
@@ -158,6 +158,8 @@ export class Overlay {
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
       if (s === hover || s === of || sim.scene) continue
+      // Whoever sits on it has the same name, and is told by it once.
+      if (sim.actors.some(a => a.serves === s && a.name === s.name && (a.lines.length || a === foe || a === of))) continue
       const { near = 11, letters = 15 } = placeOf(s), d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'exit' && (sim.area.kind === 'room' || sim.area.kind === 'dungeon') ? 2.6 : near
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))
@@ -167,7 +169,7 @@ export class Overlay {
     }
     // The townsfolk near by, by name.
     for (const a of sim.actors) {
-      if (!a.lines.length || a === hover || a === of) continue
+      if (!(a.lines.length || (a.soul && !a.serves)) || a === hover || a === of) continue
       const d = Math.hypot(a.x - me.x, a.y - me.y), at = d < 4 ? view.project(a.x, a.y, topOf(a)) : null
       if (at) this.name(a.name, at.x, at.y, 13, Math.min(0.9, 4 - d), d)
     }
@@ -213,7 +215,8 @@ export class Overlay {
       const y = at && Math.max(set ? 42 : 24, at.y - (foe.mood === 'notice' || foe.mood === 'chase' || foe.mood === 'fume' ? 40 : 12))
       if (at) { this.name(foe.name, at.x, y! - (set ? 17 : 0), 19, 1, -1, '#ffe08a'); if (set) this.name(set, at.x, y!, 14, 1, -2, '#d8cfe8') }
     }
-    if (hover && hover !== of && hover !== foe) {
+    // Whoever sits on a seat that goes by their name is named once.
+    if (hover && hover !== of && hover !== foe && hover.name !== foe?.name) {
       const at = view.project(hover.x, hover.y, topOf(hover))
       if (at) this.name(hover.name, at.x, at.y - 4, 18, 1, -1, '#ffe08a')
     }

@@ -17,7 +17,7 @@ import type { Market } from './market.ts'
 
 export const HEARTS = 5
 /** From when to when robbers are about; and from when on evenings one is told of it. */
-const DUSK = 20.4, ENDS = 5.3, WARNS = 18.2
+export const DUSK = 20.4, ENDS = 5.3, WARNS = 18.2
 /** How near a town its lanterns reach, where no robber comes. */
 export const LIT = 9
 
@@ -65,7 +65,7 @@ export interface Night extends System {
 /** How hard each is, from 1 to 3. */
 const TIER: Record<string, number> = { underwoods: 1, wick: 1, hush: 1, lapel: 1.4, dennis: 1.6, fingers: 1.8, crumpet: 2.2, overdue: 2.4, otherMoon: 2.6, dimity: 3 }
 const MUTTERS = ['Five more minutes.', 'Mmf.', 'Is it Tuesday?', 'I pass the turn\u2026', 'No blocks\u2026', 'Not the left sock\u2026', 'Go home. It\u2019s night.']
-const EVENINGS = ['The light is going. They will be putting out the lanterns in town.', 'Dusk. Somewhere a raccoon is putting on a coat.', 'It is getting dark. An inn would have a bed for you.', 'Evening. The honest folk go in, and the others come out.']
+const EVENINGS = ['It\u2019s getting dark. After dark there are robbers outside the towns.', 'Dusk. The creatures are going to sleep, and the robbers are getting up.', 'It is getting dark. An inn would have a bed for you.', 'Evening. You are safe in any town, and robbers walk everywhere else.']
 
 export function night(): Night {
   let dark = false, next = 9, star = 14, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1, was = false
@@ -84,7 +84,7 @@ export function night(): Night {
   const hush = (sim: Sim) => {
     for (const a of sim.mobs) {
       const b = a.traits?.behavior
-      if ((b !== 'roam' && b !== 'ambush' && b !== 'flee') || a.mind || a.post || (b === 'ambush' && a.mood === 'chase')) continue
+      if ((b !== 'roam' && b !== 'ambush' && b !== 'flee') || a.mind || a.post || a.fled || (b === 'ambush' && a.mood === 'chase')) continue
       a.mind = doze
       a.vain = 0
       a.fedUp = false
@@ -189,7 +189,8 @@ export function night(): Night {
       const now = hour >= DUSK || hour < ENDS
       if (now !== dark) { dark = now; if (now) { next = me.nights ? 5 : 8; returned(sim) } else wake(sim) }
       me.over = !now
-      if (hour >= WARNS && hour < DUSK && told !== sim.day) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else sim.notice = EVENINGS[Math.floor(sim.random() * EVENINGS.length)] }
+      // Nobody sees the evening from under the ground: whoever comes up in time is told of it then.
+      if (hour >= WARNS && hour < DUSK && told !== sim.day && !sim.area.deep) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else sim.notice = EVENINGS[Math.floor(sim.random() * EVENINGS.length)] }
       if (me.faint !== null) {
         if ((me.faint += dt) > 1.5) {
           me.faint = null
@@ -272,4 +273,4 @@ export function night(): Night {
   return me
 }
 
-const EMPTY = ['Nothing? NOTHING? I have never been so sorry for anyone.', 'Your pockets have an echo.', 'Not even lint. I will tell the others to leave you be.']
+const EMPTY = ['You have nothing to steal? NOTHING? I am so sorry for you.', 'I looked in all your pockets. They are empty. I feel dreadful.', 'You have nothing worth stealing. I will tell the other robbers to leave you be.']

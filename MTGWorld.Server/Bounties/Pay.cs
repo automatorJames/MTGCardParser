@@ -51,7 +51,7 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
         var coins = For(strength, first);
         w.Coins(deed.Player, coins);
         w.Note(deed.Player, "pay", null, null, 0, coins);
-        if (first && (Rivals.At(deed.Subject, w.Released(deed.Player)) ?? Waylayers.Of(deed.Subject)?.At(w.Released(deed.Player))) is { } rival && Offer(Random.Shared, rival, w.Released(deed.Player)) is { Count: > 0 } cards)
+        if (first && (Rivals.At(deed.Subject, w.Released(deed.Player)) ?? Waylayers.Of(deed.Subject)?.At(w.Released(deed.Player))) is { } rival && Offer(Random.Shared, rival, w.Released(deed.Player), deed.Get<string>("card")) is { Count: > 0 } cards)
             w.Execute("insert WorldPick (PlayerId, Creature, Foe, Cards, At) values (@Player, @Subject, @foe, @json, sysutcdatetime())", new { deed.Player, deed.Subject, foe, json = JsonSerializer.Serialize(cards, WorldStore.Json) });
         w.Deed(deed.Player, "paid", deed.Subject, coins, new { foe, strength, first, card = deed.Get<string>("card") });
     }
@@ -59,12 +59,12 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
     /// <summary>
     /// Three different cards of a creature's deck, each as likely as there are copies of it, but the most precious only now and then, as
     /// everywhere. Only what is out is shown, unless that is hardly anything. One of the three is always among the best the deck has, or a hard
-    /// win could end in three goblins nobody wants.
+    /// win could end in three goblins nobody wants. The card it staked, which was won already, isn't offered over again.
     /// </summary>
-    public IReadOnlyList<PickCard> Offer(Random chance, Rival rival, int released)
+    public IReadOnlyList<PickCard> Offer(Random chance, Rival rival, int released, string staked = null)
     {
         var deck = rival.Deck.Where(x => !Starters.IsFree(x.Name) && market.Of(x.Name) is not null).ToList();
-        var bag = deck.Where(x => calendar.IsOut(x.Name, released)).ToList();
+        var bag = deck.Where(x => calendar.IsOut(x.Name, released) && x.Name != staked).ToList();
         var own = printings.SetOf(rival.Name);
         var cards = new List<PickCard>();
         var best = bag.Where(x => market.Of(x.Name).Price < Market.Precious).OrderByDescending(x => market.Of(x.Name).Strength).ThenByDescending(x => market.Of(x.Name).Price).Take(Best).ToList();

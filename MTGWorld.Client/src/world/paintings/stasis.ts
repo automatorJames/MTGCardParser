@@ -70,6 +70,6 @@ export function stepStasis(sim: Sim, dt: number) {
     if (s.caught < HAND) return
     s.since = 0
     sim.happen('untap', p)
-    sim.notice = 'Your hand is full. There is time for one untap step.'
+    sim.notice = 'You have caught every card! Time moves again, and the chest is untapped. Open it.'
   })
 }

@@ -26,12 +26,20 @@
 .sheet.bounties .bounty-notice button.go { color: #fff6dc; font-size: 18px; }
 .sheet.bounties .bounty-notice button.go:disabled { opacity: 1; background: #cbb894; border-color: #b19d78; color: #5c4a36; }
 
+.bounties .bounty-one { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 4px 20px 10px; }
+.bounties .bounty-one .asks { margin: 0; max-width: 28em; font-size: 21px; line-height: 1.4; text-align: center; }
+.bounties .bounty-one .bounty-notice { width: 380px; transform: none; }
+.bounties .bounty-one .quiet { margin: 0; }
+.sheet.bounties .bounty-one .bounty-notice button:not(.go) { background: none; border-color: transparent; color: #6b5240; }
+
 .bounties .bounty-pay { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .bounties .bounty-pay .coins { font-size: 19px; }
 .bounties .prize-card, .bounties .bounty-fits .pocket > span, .pick-one .pick-three .pocket { position: relative; }
 .bounties .bounty-pack { filter: drop-shadow(0 3px 5px #0008); }
 
 .bounties .bounty-held { width: min(1120px, 100%); }
+/* Whoever has something to be paid for came for that. */
+.bounties .bounty-held.due { order: -1; }
 .bounties .bounty-held h3 { margin: 0 0 10px; font-weight: 400; font-size: 21px; color: #ffd98a; }
 .bounties .bounty-held > p { margin: 0; }
 .bounties .bounty-held ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

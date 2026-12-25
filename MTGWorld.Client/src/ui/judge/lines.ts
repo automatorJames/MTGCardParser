@@ -13,13 +13,13 @@ const FOUND: Record<FlawKind, string> = {
 export interface Step { does: 'call' | 'down' | 'lean' | 'take' | 'look' | 'read' | 'tear' | 'fine' | 'up'; who?: string; says?: string }
 /** The whole of it, from the call to the way back up. */
 export const steps = (foe: string, card: string, flaw: FlawKind, fine: number): Step[] => [
-  { does: 'call', who: foe, says: 'Wait. Hold that one up. No, higher. \u2026 JUDGE!' },
+  { does: 'call', who: foe, says: 'Wait. Let me see that card. That\u2019s a FAKE! \u2026 JUDGE!' },
   { does: 'down' },
   { does: 'lean', who: 'The Universal Judge', says: 'Good evening. Don\u2019t get up. I was only on the other side of the sky.' },
   { does: 'take', who: 'The Universal Judge', says: `${card}, you say. May I?` },
   { does: 'look', who: 'The Universal Judge', says: FOUND[flaw] },
   { does: 'read', who: 'The Universal Judge', says: 'I shall read you the rule. \u201cOne: cards should be cards.\u201d Yes, that\u2019s all of it. It has never needed a second page.' },
   { does: 'tear', who: 'The Universal Judge', says: 'I take no pleasure in this. A little. It\u2019s a good sound.' },
-  { does: 'fine', who: 'The Universal Judge', says: `The duel is ${foe}\u2019s. ${fine ? `And ${fine} coin${fine === 1 ? '' : 's'} from you, for the stairs.` : 'There would be a fine, but I\u2019ve seen your purse. Let\u2019s not embarrass it.'} Everything else you own is still yours, and still real, I trust.` },
+  { does: 'fine', who: 'The Universal Judge', says: `The duel is ${foe}\u2019s. ${fine ? `And ${fine} coin${fine === 1 ? '' : 's'} from you, as a fine.` : 'There would be a fine, but you have no coins to pay it with.'} Everything else you own is still yours, and still real, I trust.` },
   { does: 'up' },
 ]
