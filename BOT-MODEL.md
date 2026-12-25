@@ -316,6 +316,8 @@ The folder holds the program, the rules file and the decks. On one free machine 
 
 **Checked before,** by each game's `moves`, on 12 games of seed 975,000,000, one thread a game: old loaded into the new build plays the same moves as by its own engine, 12 of 12; new loaded the same as not loaded, 12 of 12; the loader leaves the old bot's games as its clean build plays them (outcome, turn, searches and rollouts), 12 of 12; with the sides swapped the same games mirrored, 12 of 12; old against new differs from old against old in 10 and from new against new in 12.
 
+On the four machines eight games of new against old (seed 976,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 85 seconds on FROST, 94 on OMEN, 136 on SURFACE and 170 on BAMBU. That was a copy of the program that asks a busy worker again after a second in place of a minute; the start command itself played two of the games on OMEN, the same. All six test groups pass on `bfa6730f`, as its author reports.
+
 ### The plan before it, not played
 
 Written on 24 December 2026 for `bca78f5a` against `13fc0582`, and kept in case the choice-by-choice comparison speaks clearly against the mended blocks; then this one is played as it stands here.
