@@ -25,7 +25,7 @@ test('jumped from anywhere near, it is cleared, and the jump is one of the speci
   const tricks = new Set<number>()
   for (const off of [-0.3, 0, 0.3]) for (let from = 81.1; from < 82.5; from += 0.2) {
     const { sim, p } = stone(off)
-    for (let n = 0; n < from * 50; n++) sim['random']()
+    for (let n = 0; n < from * 50 + (off + 0.3) * 111; n++) sim['random']()
     until(sim, () => p.x > from, 1, east)
     sim.jump()
     tricks.add(sim.trick)
