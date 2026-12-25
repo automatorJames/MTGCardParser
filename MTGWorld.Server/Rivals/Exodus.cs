@@ -12,7 +12,7 @@ static class ExodusRivals
         // Everything here is cheap in mana and paid for in blood, its own first; what is left goes into one Hatred.
         new("Carnophage", "Seconds, Please", "4 Carnophage; 2 Foul Imp; 2 Vampire Hounds; 2 Serpent Warrior; 2 Dauthi Warlord; 2 Thrull Surgeon; 1 Plaguebearer; 1 Grollub; 1 Spike Cannibal; 1 Pit Spawn; 1 Hatred; 1 Unholy Strength; 1 Dark Ritual; 1 Dark Banishing; 1 Death Stroke; 16 Swamp; 1 Volrath's Stronghold"),
         // Cats that walk through forests, and elves enough to pay for what waits at the end of the branch.
-        new("Mirri, Cat Warrior", "Soft Feet, Long Knife", "4 Mirri, Cat Warrior; 3 Cat Warriors; 2 Mtenda Lion; 3 Stalking Tiger; 1 King Cheetah; 2 Panther Warriors; 1 Uktabi Wildcats; 2 Spike Weaver; 3 Llanowar Elves; 1 Waiting in the Weeds; 1 Overrun; 17 Forest"),
+        new("Mirri, Cat Warrior", "Soft Feet, Long Knife", "4 Mirri, Cat Warrior; 3 Cat Warriors; 2 Spectral Bears; 2 River Boa; 2 Stalking Tiger; 1 King Cheetah; 2 Panther Warriors; 2 Spike Weaver; 1 Verdant Force; 3 Llanowar Elves; 1 Desert Twister; 1 Overrun; 16 Forest"),
         // Whatever goes on its legs here goes on counters, and can be taken apart for them.
         new("Workhorse", "Count Your Eggs", "4 Workhorse; 2 Mindless Automaton; 2 Thopter Squadron; 2 Triskelion; 1 Clockwork Beast; 1 Clockwork Avian; 2 Su-Chi; 2 Metallic Sliver; 2 Bottle Gnomes; 2 Fellwar Stone; 1 Sol Ring; 1 Icy Manipulator; 1 Erratic Portal; 4 Urza's Mine; 4 Urza's Power Plant; 4 Urza's Tower; 2 City of Traitors; 2 Mishra's Factory; 1 Stalking Stones"),
     ];

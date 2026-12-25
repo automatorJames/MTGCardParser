@@ -11,7 +11,7 @@ static class AlliancesRivals
         // Two must die before he will come: serfs, worms and shadows, none of whom mind much.
         new("Lord of Tresserhorn", "Two Servants, Please", "2 Lord of Tresserhorn; 3 Sengir Autocrat; 3 Feast or Famine; 2 Sedge Troll; 2 Hypnotic Specter; 2 Order of the Ebon Hand; 2 Balduvian Dead; 1 Keeper of Tresserhorn; 2 Ashen Ghoul; 3 Lightning Bolt; 1 Contagion; 4 Badlands; 3 Underground Sea; 1 Volcanic Island; 1 City of Brass; 8 Swamp"),
         // What the Horde throws away at random may well be Guerrilla Tactics.
-        new("Balduvian Horde", "All Shouting at Once", "4 Balduvian Horde; 4 Balduvian Barbarians; 2 Balduvian Hydra; 2 Balduvian War-Makers; 2 Storm Shaman; 1 Márton Stromgald; 2 Keldon Warlord; 1 Eron the Relentless; 3 Lightning Bolt; 2 Incinerate; 1 Guerrilla Tactics; 15 Mountain; 1 Balduvian Trading Post"),
+        new("Balduvian Horde", "All Shouting at Once", "4 Balduvian Horde; 4 Balduvian Barbarians; 2 Keldon Warlord; 2 Storm Shaman; 2 Balduvian War-Makers; 2 Dragon Whelp; 1 Eron the Relentless; 3 Lightning Bolt; 3 Incinerate; 1 Guerrilla Tactics; 15 Mountain; 1 Balduvian Trading Post"),
         // It eats a Forest every turn, and there is nothing it won't trample for a snowy one.
         new("Gargantuan Gorilla", "It Wanted That Tree", "3 Gargantuan Gorilla; 4 Gorilla Chieftain; 2 Gorilla Berserkers; 2 Elvish Ranger; 1 Deadly Insect; 3 Barbary Apes; 3 Fyndhorn Elves; 1 Yavimaya Ancients; 2 Bounty of the Hunt; 2 Nature's Lore; 16 Snow-Covered Forest; 1 Heart of Yavimaya"),
     ];

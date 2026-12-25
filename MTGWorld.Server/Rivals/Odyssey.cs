@@ -10,7 +10,7 @@ static class OdysseyRivals
         // His whole court has eight arms each, and what they can't tie down they keep.
         new("Aboshan, Cephalid Emperor", "You May Kiss the Tentacle", "3 Aboshan, Cephalid Emperor; 3 Cephalid Looter; 4 Cephalid Retainer; 2 Cephalid Broker; 2 Cephalid Scout; 1 Amugaba; 2 Persuasion; 2 Syncopate; 2 Aether Burst; 1 Concentrate; 1 Rootwater Matriarch; 1 Cephalid Coliseum; 1 Seafloor Debris; 15 Island"),
         // It eats the hand and it eats the graveyard, so everything here fills the one or the other.
-        new("Psychatog", "Food for Thought", "4 Psychatog; 3 Shadowmage Infiltrator; 2 Thieving Magpie; 2 Man-o'-War; 1 Doomsday Specter; 1 Mortivore; 1 Cognivore; 1 Zombie Infestation; 1 Fact or Fiction; 2 Repulse; 2 Ghastly Demise; 1 Recoil; 1 Undermine; 3 Darkwater Catacombs; 2 Underground River; 1 Salt Marsh; 1 Cephalid Coliseum; 5 Swamp; 6 Island"),
+        new("Psychatog", "Food for Thought", "3 Psychatog; 3 Shadowmage Infiltrator; 2 Ophidian; 2 Thieving Magpie; 2 Man-o'-War; 2 Cognivore; 1 Mortivore; 2 Air Elemental; 2 Repulse; 2 Ghastly Demise; 1 Recoil; 1 Fact or Fiction; 3 Darkwater Catacombs; 2 Underground River; 1 Salt Marsh; 1 Cephalid Coliseum; 4 Swamp; 6 Island"),
         // The pits of Otaria: men who hit first, dogs that must attack, and fire that comes back.
         new("Kamahl, Pit Fighter", "The Shoulder Goes First", "3 Kamahl, Pit Fighter; 3 Mad Dog; 2 Barbarian Lunatic; 2 Ember Beast; 2 Halberdier; 2 Pardic Firecat; 1 Minotaur Explorer; 1 Savage Firecat; 3 Firebolt; 2 Flame Burst; 1 Reckless Charge; 1 Urza's Rage; 2 Barbarian Ring; 15 Mountain"),
         // It digs up the garden: whatever it throws away comes back out of the ground as something larger.
