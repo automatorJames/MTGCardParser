@@ -50,6 +50,9 @@
 .pack > p { margin: 0; font-size: 19px; }
 .spread { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 1180px; min-height: 430px; }
 .spread > div { animation: dealt .3s both ease-out; }
+/* Large enough to be read under the cursor. */
+.pack .spread > div { transition: scale .12s .12s; }
+.pack .spread > div:hover { scale: 1.8; z-index: 2; position: relative; }
 @keyframes dealt { from { transform: translateY(40px) rotate(4deg); opacity: 0 } }
 .edge .found { background: none; border: 0; padding: 0; text-align: center; animation: found 4.2s forwards; text-shadow: 0 1px 3px #000; }
 .found > p { margin: 8px 0 0; }

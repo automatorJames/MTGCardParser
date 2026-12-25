@@ -57,6 +57,8 @@ export function first(): First {
   const next = (lines: readonly string[]) => lines[turn++ % lines.length]
 
   function take(sim: Sim) {
+    // What she said goes with her.
+    if (fennel && sim.speech?.of === fennel) sim.speech = null
     for (const from of [sim.mobs, sim.actors, ...sim.trail.map(t => t.actors)]) { const i = fennel ? from.indexOf(fennel) : -1; if (i >= 0) from.splice(i, 1) }
   }
   function put(sim: Sim, x: number, y: number) {
@@ -154,7 +156,7 @@ export function first(): First {
       if (lead(sim, a, dt, 'gate', { x: town.ex + 0.9, y: town.ey + 0.9 })) {
         face(sim, a, dt, d > 5)
         if (d < 3 && greeted !== 'gate' && call(sim, SAYS.gate, true)) greeted = 'gate'
-        else if (greeted === 'gate' && since > 1.6) { sim.happen('land', a); take(sim) }
+        else if (greeted === 'gate' && since > 2.6) { sim.happen('land', a); take(sim) }
       } else if (greeted === 'won' && since > 3.5 && call(sim, SAYS.shop)) greeted = ''
     }
   }
@@ -227,7 +229,7 @@ export function first(): First {
     town = firstTown(sim)
     if (at.step === 'over') { appear(sim); return }
     const { world } = sim, beaten = sim.beaten.has(CUB)
-    if (beaten && at.step !== 'shop') at.step = 'shop'
+    if (beaten && at.step !== 'shop') { at.step = 'shop'; news = 'won' }
     pen = beaten ? null : findPen(world, sim.home)
     if (!pen && !beaten) { at.step = 'over'; return }
     if (pen) {
@@ -273,8 +275,8 @@ export function first(): First {
     step(sim) {
       if (!at) return
       const here = sim.area === sim.world
-      // A duel gone on with in another sitting is won with nobody by.
-      if (at.step === 'pen' && sim.beaten.has(CUB)) at.step = 'shop'
+      // A duel gone on with in another sitting is won with nobody by, but she has heard.
+      if (at.step === 'pen' && sim.beaten.has(CUB)) { at.step = 'shop'; news = 'won' }
       if (at.step !== 'over' && here && town && gap(sim.player, town) > GONE) finish(sim, true)
       if (cub && (at.step === 'over' || sim.beaten.has(CUB)) && (!here || gap(sim.player, cub) > 20)) strike(sim)
     },

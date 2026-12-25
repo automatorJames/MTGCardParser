@@ -84,6 +84,7 @@ export function Pack({ player, onDone }: { player: Player; onDone: () => void })
       <div className="spread">
         {extras.map((x, i) => { const card = pool?.byName.get(x.name); return <div key={x.name} style={{ animationDelay: `${i * 60}ms` }}>{card ? <PixelCard card={card} width={150} /> : null}</div> })}
       </div>
+      <p className="quiet">These aren’t in the deck yet. You can put them in, under Decks.</p>
       <button className="go" autoFocus onClick={onDone}>Set out</button>
     </div>
   )

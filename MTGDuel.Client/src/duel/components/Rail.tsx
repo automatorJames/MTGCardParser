@@ -117,7 +117,7 @@ export function Preview() {
           : <img className="preview-scan" src={scan} alt={name} onError={() => setFailed(scan)} />
         : <Card object={object} cardName={hover.cardName} width={frame} />}
       {object ? <LiveFacts object={object} /> : null}
-      {face?.artist ? <div className="preview-credit">Illustrated by {face.artist}{entry ? ` · ${entry.setName}` : ''}</div> : null}
+      {face?.artist ? <div className="preview-credit">{face.artist}{entry ? ` · ${entry.setName}` : ''}</div> : null}
     </div>
   )
 }
