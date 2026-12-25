@@ -9,7 +9,7 @@ import type { Where } from './written.ts'
 // can go into) is a line in whereLies, and what lies inside a place finds a corner of it by itself (cornerOf).
 
 /** What has to be known of a bounty to say where it is. Its key and its town settle it, so that it is always the same place. */
-export interface Sought { key: string; town: number; kind: 'hunt' | 'fetch' | 'collect'; where?: Where }
+export interface Sought { key: string; town: number; kind: 'hunt' | 'fetch' | 'collect'; where?: Where; /** Where exactly, if the bounty says: dungeon/21, house/12/6, near/124, patch/7, or way/12/14 for by the road between two towns. */ at?: string }
 
 export interface Spot {
   /** The way to the place it is inside of, as Sim.where has it (dungeon/21, town/12/door/6), or nothing if it is out in the open. */
@@ -33,6 +33,14 @@ export function whereLies(sim: Sim, b: Sought): Spot {
   /** One of the nearest places of a kind in the same land behind the same gates. */
   const place = (kind: string, of = 2) => { const all = a.sites.filter(s => s.kind === kind && s.id !== (kind === 'town' ? town.id : -1) && here(s) && reachable(sim, s)).sort((p, q) => far(p) - far(q)).slice(0, of); return all.length ? pick(r, all) : undefined }
   const open = (at: { x: number; y: number }, least: number, most: number) => openGround(sim, r, at, least, most, here) ?? openGround(sim, r, at, 6, most * 2, here) ?? { x: sim.home.x, y: sim.home.y }
+  const [how, one, two] = b.at?.split('/') ?? [], site = (id: string) => a.sites.find(s => s.id === Number(id))
+  switch (how) {
+    case 'dungeon': case 'house': { const s = site(one); if (s) return { inside: how === 'house' ? `town/${one}/door/${two}` : b.at!, x: s.x, y: s.y }; break }
+    case 'near': { const s = site(one), at = s && (openGround(sim, r, s, 4, 11, here) ?? openGround(sim, r, s, 4, 24, here)); if (at) return { inside: '', ...at }; break }
+    case 'patch': { const id = Number(one), t = a.territories?.[id - 1], at = t && openGround(sim, r, t, 0, Math.sqrt(t.size), s => a.territory![tileAt(a, s.x, s.y)] === id); if (at) return { inside: '', ...at }; break }
+    // A third of the way, and not so far that it is more the other town's affair.
+    case 'way': { const s = site(two), way = s && Math.min(0.4, 46 / Math.max(1, far(s))), at = s && openGround(sim, r, { x: town.x + (s.x - town.x) * way!, y: town.y + (s.y - town.y) * way! }, 0, 15, o => here(o) && far(o) > 14); if (at) return { inside: '', ...at }; break }
+  }
   if (b.kind === 'fetch') switch (b.where) {
     case 'dungeon': { const s = place('dungeon', 1); if (s) return { inside: `dungeon/${s.id}`, x: s.x, y: s.y }; break }
     // The last two doors of every town are cottages.
@@ -43,7 +51,7 @@ export function whereLies(sim: Sim, b: Sought): Spot {
   return { inside: '', ...besideNooks(sim.world, sim.reached, open(town, NEAR, FAR)) }
 }
 
-const reachable = (sim: Sim, s: Site) => !!sim.reached[tileAt(sim.world, s.ex, s.ey + 0.8)] || !!sim.reached[tileAt(sim.world, s.ex, s.ey)]
+export const reachable = (sim: Sim, s: Site) => !!sim.reached[tileAt(sim.world, s.ex, s.ey + 0.8)] || !!sim.reached[tileAt(sim.world, s.ex, s.ey)]
 
 /** Whether a tile and all round it is dry, level and clear. */
 function clear(a: Area, x: number, y: number): boolean {
