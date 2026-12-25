@@ -1,3 +1,4 @@
+import { rematch } from '../../foe/rematch.ts'
 import { across } from '../../foe/sitters.ts'
 import { bounties } from './bounties.ts'
 import { chart } from './chart.ts'
@@ -15,4 +16,5 @@ export const makeSystems = (): System[] => [
   comeback(),
   travels(),
   bounties(),
+  rematch(),
 ]

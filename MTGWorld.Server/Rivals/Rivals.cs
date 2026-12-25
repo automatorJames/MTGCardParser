@@ -12,8 +12,8 @@ public sealed class Rival(string name, string deckName, string cards)
 
 /// <summary>
 /// The decks of the mobs: forty cards each, from any set, old ones first, and a file to a set. Who roams where, how strong each is and how
-/// it looks is the client's (src/world/mobs.ts), which goes by the same names. Guards and ambushers play the deck of
-/// one of these.
+/// it looks is the client's (src/world/mobs.ts), which goes by the same names. Guards,
+/// ambushers and couriers have decks of their own (<see cref="Waylayers"/>).
 /// </summary>
 public static class Rivals
 {

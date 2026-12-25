@@ -5,6 +5,8 @@ import { Across, DOZE, MOST, type Pose, QUIET, THINKS } from '../src/foe/act.ts'
 import { bearing, cost, glimpse, news } from '../src/foe/mood.ts'
 import { LONGEST, MOMENTS, OWN, temperOf, WORDS } from '../src/foe/words.ts'
 import { ROSTER } from '../src/world/mobs.ts'
+import { AMBUSHERS, COURIERS, GUARDS } from '../src/world/waylayers.ts'
+import { PLEAS } from '../src/foe/rematch.ts'
 import { rng } from '../src/world/rng.ts'
 
 type Table = { you?: number; them?: number; mine?: [number, number, number][]; theirs?: [number, number, number][]; hidden?: string[]; turn?: number; active?: number; priority?: number; stack?: { id: number; by: number; mana?: string }; won?: boolean | null; attacking?: number[] }
@@ -112,10 +114,12 @@ test('words are few and far between, and never while they would not be read', ()
 })
 
 test('everyone has a temper and every line is short', () => {
-  const looks = new Set(ROSTER.map(k => k.look as string))
+  const looks = new Set([...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS].map(k => k.look as string))
   // Those the rest would do for are named as well, so a new creature is given a thought.
   for (const k of ROSTER) assert.ok(temperOf(k.look) !== 'gruff' || ['Minotaur', 'Giant', 'Orgg', 'Yeti', 'Shaman', 'Balthor', 'Kamahl', 'Horde', 'Maraxus', 'Anger'].some(n => k.name.includes(n)), `${k.name} has no temper of its own (foe/words.ts)`)
   for (const look of Object.keys(OWN)) assert.ok(looks.has(look), look)
+  for (const w of [...GUARDS, ...AMBUSHERS, ...COURIERS]) for (const m of MOMENTS) assert.ok(OWN[w.look]?.[m]?.length, `${w.name} has nothing to say of its own: ${m}`)
+  assert.deepEqual(Object.keys(PLEAS), COURIERS.map(c => c.look))
   for (const all of [...Object.values(WORDS), ...Object.values(OWN)]) for (const m of MOMENTS) for (const l of all[m] ?? []) assert.ok(l.length > 0 && l.length <= LONGEST, l)
   for (const all of Object.values(WORDS)) for (const m of MOMENTS) assert.ok(all[m].length >= 2)
 })

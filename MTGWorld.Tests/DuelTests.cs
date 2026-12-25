@@ -103,6 +103,19 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void Who_guards_a_door_plays_a_deck_of_their_own_whatever_the_page_calls_them()
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x.Id, new Challenge("Honking Warden", "Swan", 3, 34));
+        Assert.Equal(("The Honking Warden", "None Shall Pass"), (duel.Foe, duel.DeckName));
+        Assert.Contains(duel.Theirs, Waylayers.Of("Honking Warden").At(0).Deck.Select(c => c.Name));
+        Assert.Equal(13, Seen(duel).Players.Single(p => p.Name == "The Honking Warden").Life);
+        Assert.Equal("None Shall Pass", _duels.Current(x.Id).DeckName);
+        // Neither deck says which world it is of, and it has to think of the player as playing something.
+        Assert.Equal(Duels.Format, _matches.Get(duel.Match).Setup.Among);
+    }
+
+    [Fact]
     public void A_guardian_plays_a_whole_game_and_cheats_openly()
     {
         var x = Begin();

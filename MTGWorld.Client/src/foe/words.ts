@@ -96,18 +96,18 @@ export const WORDS: Record<Temper, Said> = {
 const KINDS: Record<Temper, string> = {
   beast: 'savannahLions nightmare grizzlyBears giantSpider crawWurm atog mysticSnake spectralLynx phyrexianRager leviathan thievingMagpie masticore carnophage homarid polarKraken woollyMammoths blurredMongoose '
     + 'killerBees chromeshellCrab clickslither chamberedNautilus huntedWumpus zebraUnicorn teferisImp brushwagg ancientHydra blastoderm wildMongrel blisteringFirecat krosanTusker flametongueKavu glitteringLion '
-    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf',
-  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight',
+    + 'spiketailHatchling lesserGargadon skitteringSkirge bullHippo hammerheadShark spittingHydra kezzerdrix muscleSliver baskingRootwalla manOWar ophidian stormCrow kirdApe gargantuanGorilla wolf wrongSheep tollCow deeperPuddle',
+  noble: 'serraAngel whiteKnight pearledUnicorn jeditOjanen paladinEnVec mirri orderOfLeitbur kangee linSivvi lieutenantKirtar catapultMaster akroma archangel nomadsEnKor phantomNishoba choManno knight honkingWarden',
   grand: 'personalIncarnation mahamotiDjinn lordOfAtlantis lordOfThePit shivanDragon spiritmonger serendibEfreet juzamDjinn erhnamDjinn covetousDragon rith nicolBolas solkanar cateranOverlord spiritOfTheNight volrath '
-    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade',
+    + 'aboshan draco avatarOfWoe eternalDragon bladewingTheRisen karonaFalseGod alabasterDragon lordOfTresserhorn phage visara dakkonBlackblade saltSphinx',
   sly: 'prodigalSorcerer vesuvanDoppelganger sengirVampire royalAssassin elvesOfDeepShadow ertai orderOfTheEbonHand baronSengir knightOfStromgald tsaboTavoc psychatog ixidor meddlingMage cavernHarpy morphling '
-    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf',
-  silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier',
-  gruff: 'hurloonMinotaur twoHeadedGiant orgg karplusanYeti anabaShaman balthorTheDefiled kamahl balduvianHorde maraxusOfKeld anger brute drifter',
-  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow',
-  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow',
-  machine: 'jadeStatue clockworkBeast obsianusGolem juggernaut triskelion suChi colossusOfSardia ornithopter workhorse karn golem construct',
-  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix',
+    + 'scornfulEgotist crovaxTheCursed selenia grimLavamancer nekrataal gallowbraid sneakyHomunculus wizard merfolk elf kindStranger convenientWell helpfulSignpost',
+  silly: 'goblinBalloonBrigade goblinKing goblinLegionnaire ballLightning phelddagrif goblinWelder derangedHermit bouncingBeebles squee goblinLackey moggFanatic freneticEfreet sporeFrog uktabiOrangutan goblin courier looseBoulder scurryingCourier nimbleCourier perfectPicnic',
+  gruff: 'hurloonMinotaur twoHeadedGiant orgg karplusanYeti anabaShaman balthorTheDefiled kamahl balduvianHorde maraxusOfKeld anger brute drifter furnaceBouncer hedgeSergeant',
+  gentle: 'llanowarElves aliFromCairo preacher academyRector tradeCaravan motherOfRunes blindSeer giantOyster thallid wallOfBlossoms villager tradewindRider autumnWillow lampkeeper gildedCourier',
+  grave: 'hypnoticSpecter livingWall uncleIstvan phyrexianNegator phyrexianPlaguelord nantukoShade facelessButcher skeleton scarecrow nightPorter',
+  machine: 'jadeStatue clockworkBeast obsianusGolem juggernaut triskelion suChi colossusOfSardia ornithopter workhorse karn golem construct turnstile standingDoor unattendedCrate fabledCourier',
+  wild: 'airElemental forceOfNature blinkingSpirit wonder genesis nemata krosanCloudscraper forgottenAncient liegeOfTheHollows aquamoeba bogardanPhoenix innocentBush',
 }
 const TEMPERS = new Map(Object.entries(KINDS).flatMap(([temper, looks]) => looks.split(' ').map(l => [l, temper as Temper])))
 export const temperOf = (look: string): Temper => TEMPERS.get(look) ?? 'gruff'
@@ -165,6 +165,28 @@ export const OWN: Record<string, Partial<Said>> = {
   thallid: { begin: ['*grows on you*'] },
   polarKraken: { begin: ['I\u2019ll just put my feet up. All of them.'] },
   chamberedNautilus: { begin: ['*blub, thoughtfully*'] },
+  honkingWarden: { begin: ['Honk.', 'HONK. That means halt.'], hurt: ['HONK?!'], low: ['honk\u2026'], gloat: ['HONK!', '*hisses, victoriously*'], win: ['None shall pass. Honk.'], lose: ['*steps aside, with dignity*'] },
+  lampkeeper: { begin: ['Mind the step. All ninety of them.'], hurt: ['Not the lamp!'], low: ['*the light flickers*'], gloat: ['Pinch.', 'Pinch, pinch.'], win: ['Good night, all ships.'], lose: ['*turns the lamp down, and sighs*'] },
+  nightPorter: { begin: ['Do you have a reservation?', 'Name? No, the other one.'], hurt: ['That comes off my tip.'], low: ['I\u2019m only bone, you know.'], gloat: ['No vacancies.'], win: ['Checkout is at eleven.'], lose: ['*tries another key*', 'Your room is ready, then.'] },
+  furnaceBouncer: { begin: ['You\u2019re not on the list.', 'Not in those shoes.'], hurt: ['Mind the tie.'], low: ['I\u2019m burning low here.'], gloat: ['Sir. SIR.', 'Step back, please.'], win: ['Told you. The list.'], lose: ['\u2026Must be a different list.'] },
+  hedgeSergeant: { begin: ['OFF the grass, recruit!', 'Stand up straight! Like a hedge!'], hurt: ['I\u2019ll grow back!'], low: ['Medic! Gardener!'], gloat: ['Snip!', 'Trimmed!'], win: ['Drop and give me twenty. Acorns.'], lose: ['*salutes, and sheds*'], },
+  tollCow: { begin: ['Moo. One bundle, please.', '*holds out a bowl*'], hurt: ['Moo!'], low: ['Moo\u2026'], gloat: ['*chews, slowly, at you*'], win: ['*eats your receipt*'], lose: ['*lifts the bar with one horn*'] },
+  saltSphinx: { begin: ['Answer me this! \u2026Give me a moment.', 'What walks on four\u2026 no. Three?'], hurt: ['I had it, and you made me lose it!'], low: ['It rhymed, I think.'], gloat: ['Wrong! Whatever it was.'], win: ['The answer was \u2019a sphinx\u2019.', 'It\u2019s always \u2019time\u2019. Or eggs.'], lose: ['Correct. Probably.'] },
+  turnstile: { begin: ['EXACT CHANGE ONLY.', '*clunk?*'], hurt: ['NO REFUNDS.'], low: ['OUT OF OR\u2026 DER\u2026'], gloat: ['*CLUNK*', 'INSERT ANOTHER.'], win: ['THANK YOU. NEXT.'], lose: ['*turns, for once*'] },
+  standingDoor: { begin: ['Knock, knock.', 'I am NOT ajar.'], hurt: ['Mind the hinges!'], low: ['*creeeak*'], gloat: ['Slam!'], win: ['Closed.'], lose: ['*opens, a little hurt*'] },
+  perfectPicnic: { begin: ['Sit! There\u2019s plenty. Of you.', 'Do try the sandwich.'], hurt: ['Not the good china!'], low: ['*the lid droops*'], gloat: ['Chomp.', 'Seconds!'], win: ['Compliments to the guest.'], lose: ['*folds up its own blanket*', 'Ants. It\u2019s always ants.'] },
+  deeperPuddle: { begin: ['Blub.', '*periscope goes up*'], hurt: ['*splash!*'], low: ['*periscope goes down*'], gloat: ['Blub BLUB.'], win: ['*bubbles, smugly*'], lose: ['*glug, glug, glug*'] },
+  kindStranger: { begin: ['Good day, fellow one person.', 'We\u2026 I mean I\u2019m new in town.'], hurt: ['Ow!\u2019 \u2019Shh!\u2019 \u2019Ow.'], low: ['The middle wants to go home.'], gloat: ['We win! I. I win.', 'Hee. Hee. Hee.'], win: ['Do you have any cheese? Unrelated.'], lose: ['*falls into three*'] },
+  looseBoulder: { begin: ['Rock. Just rock.', 'No goblins here! Is rock!'], hurt: ['Ow! says rock.', 'Hey! \u2019Shh! Rocks don\u2019t hey!'], low: ['Rock is a bit scared.'], gloat: ['Rock wins paper!', 'Rolled you!'], win: ['ROCK! ROCK! ROCK!'], lose: ['*four feet run away*'] },
+  innocentBush: { begin: ['Berry?', '*holds out a berry*'], hurt: ['*rustles, crossly*'], low: ['*drops all its berries*'], gloat: ['*burps up a boot*'], win: ['Mmm. Juicy.'], lose: ['*pretends to be a bush*'] },
+  wrongSheep: { begin: ['Baa. BAA. That\u2019s sheep for hello.', 'Seen any other sheep? Alone?'], hurt: ['Awoo\u2026 baa!'], low: ['*the zip slips*'], gloat: ['Baa-HA-HA!'], win: ['What big life totals you had.'], lose: ['*bleats off*'] },
+  convenientWell: { begin: ['Thirsty? Lean in.', 'Make a wish. Closer. Closer.'], hurt: ['*gurgle!*'], low: ['*sounds rather empty*'], gloat: ['Glug.', 'Wish granted. Mine.'], win: ['All\u2019s well.'], lose: ['Well, well. Well.'] },
+  unattendedCrate: { begin: ['Sign here.', '*ticks. Probably a clock*'], hurt: ['FRAGILE! It says FRAGILE!'], low: ['*sproing?*'], gloat: ['*SPROING!*', 'Special delivery!'], win: ['*lid claps*'], lose: ['*return to sender*'] },
+  helpfulSignpost: { begin: ['You are here. So am I. Awkward.', 'Lost? Good.'], hurt: ['Wrong way!'], low: ['Dead end.'], gloat: ['Told you: this way.'], win: ['Last exit: that way. No, that way.'], lose: ['Keep left. Just leave.'] },
+  scurryingCourier: { begin: ['*sits on the parcel to see*'], hurt: ['Eep!'], low: ['*nibbles the string*'], gloat: ['Squeak!'], win: ['Signed for!'], lose: ['*squeaks off, lighter*'] },
+  nimbleCourier: { begin: ['Quick, quick, I\u2019m late!'], hurt: ['Whiskers!'], low: ['Oh, my ears.'], gloat: ['Too slow!'], win: ['Delivered! Bye!'], lose: ['*is late somewhere else*'] },
+  gildedCourier: { begin: ['No\u2026 need\u2026 to\u2026 rush.'], hurt: ['Mind\u2026 the gold.'], low: ['*goes indoors*'], gloat: ['Express.'], win: ['Right\u2026 on\u2026 time.'], lose: ['*leaves, for the next hour*'] },
+  fabledCourier: { begin: ['*stamps, politely*'], hurt: ['*loses a feather*'], low: ['*laces tremble*'], gloat: ['*clicks its heels*'], win: ['*tap dances*'], lose: ['*walks out. both of it*'] },
 }
 
 /** A line for a moment, or none for one who says nothing. */

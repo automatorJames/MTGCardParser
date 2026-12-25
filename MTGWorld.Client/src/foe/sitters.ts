@@ -3,6 +3,7 @@ import { KEEPS } from '../world/guardians/keeps.ts'
 import { PASSES } from '../world/guardians/passes.ts'
 import { ROSTER } from '../world/mobs.ts'
 import type { Actor } from '../world/sim/types.ts'
+import { AMBUSHERS, COURIERS, GUARDS } from '../world/waylayers.ts'
 import type { System } from '../world/systems/system.ts'
 import type { Face } from './figure.ts'
 
@@ -23,7 +24,7 @@ export const across = (): System => ({ name: 'across', met: (_, foe: Actor) => {
 
 const plain = (name: string) => name.replace(/^The /, '').split(', ')[0].toLowerCase()
 const GUARDIANS = new Map([...PASSES, ...KEEPS].map(g => [plain(g.name), g.look]))
-const LOOKS = new Map(ROSTER.map(k => [plain(k.name), k.look]))
+const LOOKS = new Map([...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS].map(k => [plain(k.name), k.look]))
 
 /** The face for a duel with someone of that name. One of the townsfolk does for whoever nobody knows. */
 export function faceOf(name: string): Face & { mute: boolean } {

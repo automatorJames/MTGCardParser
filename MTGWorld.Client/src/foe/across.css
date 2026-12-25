@@ -10,3 +10,6 @@
 /* The rows keep to their edges whatever else lies on a half of the table (duel.css goes by which is first and last). */
 .at-table .battlefield > .bf-row:has(~ .bf-row) { align-items: flex-start; }
 .at-table .battlefield > .bf-row:not(:has(~ .bf-row)) { align-items: flex-end; }
+.posing { display: block; margin: 0 auto; image-rendering: pixelated; }
+.rematch p { max-width: 460px; text-align: center; }
+.rematch .answers { display: flex; justify-content: center; align-items: center; gap: 12px; }

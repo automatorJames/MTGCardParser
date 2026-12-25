@@ -379,7 +379,7 @@ export class Diorama {
         body: shining(body, shine, true),
         ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
           // A courier in the thick of a wood shows through it, or no one would see it struggle.
-          : a.look === 'courier' ? new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0xd8cfb4, depthFunc: THREE.GreaterDepth, depthWrite: false }) : null,
+          : a.traits?.behavior === 'flee' ? new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 0xd8cfb4, depthFunc: THREE.GreaterDepth, depthWrite: false }) : null,
         ring: a.look === 'villager' || a.traits?.behavior === 'guard' ? ringed(p) : null,
       }
       this.sprites.set(key, m)
@@ -443,7 +443,7 @@ export class Diorama {
       this.people.add(m)
       return m
     }
-    f = { body: make(hero ? 2 : 0), ghost: hero || o.look === 'courier' ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, landed: -9, dir: -1 }
+    f = { body: make(hero ? 2 : 0), ghost: hero || o.traits?.behavior === 'flee' ? make(1) : null, blob: new THREE.Mesh(this.flat, this.blob), born: this.clock, landed: -9, dir: -1 }
     f.body.castShadow = true
     this.people.add(f.blob)
     this.folk.set(o.id, f)

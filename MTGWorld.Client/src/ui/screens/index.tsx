@@ -1,6 +1,7 @@
 import { book } from './book.tsx'
 import { bounties, pick } from './bounties.tsx'
 import { decks } from './decks.tsx'
+import { rematch } from './rematch.tsx'
 import type { Screen } from './screen.ts'
 import { shop } from './shop.tsx'
 import { bench, swag } from './things.tsx'
@@ -15,6 +16,7 @@ const SCREENS: Screen[] = [
   bench,
   bounties,
   pick,
+  rematch,
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

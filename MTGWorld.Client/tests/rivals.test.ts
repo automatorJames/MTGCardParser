@@ -5,6 +5,7 @@ import { BEASTS, type BeastLook, frameOf, heightOf, paintBeast } from '../src/ar
 import { Colorless, Flats, Heath, Works } from '../src/world/area.ts'
 import { PERSON, type Rival, RIVALS, rollMob, ROSTER } from '../src/world/mobs.ts'
 import { rng } from '../src/world/rng.ts'
+import { AMBUSHERS, COURIERS, GUARDS } from '../src/world/waylayers.ts'
 import { DT, field, gap, until } from './field.ts'
 
 const all = ROSTER
@@ -37,7 +38,10 @@ test('all of a land are met there, the weak ones mostly near home and the strong
 })
 
 test('whoever fights has a deck, and a courier has none', () => {
-  const r = rng(4), names = new Set(all.map(k => k.name))
+  // Those by the way have decks of their own, by the same names as on the server, where they are looked up.
+  const waylaid = readFileSync(new URL('../../MTGWorld.Server/Waylayers.cs', import.meta.url), 'utf8'), own = [...GUARDS, ...AMBUSHERS, ...COURIERS].map(w => w.name)
+  assert.deepEqual([...waylaid.matchAll(/^ +new\("([^"]+)"/gm)].map(m => m[1]), own)
+  const r = rng(4), names = new Set([...all.map(k => k.name), ...own])
   for (let region = 0; region < 9; region++) for (let s = 1; s < 6; s++) for (const b of ['roam', 'guard', 'ambush'] as const) assert.ok(names.has(rollMob(b, region, s, r).deck!), `${b} in ${region}`)
   assert.equal(rollMob('flee', 0, 1, r).deck, null)
 })
@@ -56,7 +60,7 @@ test('a meeting asks what it is played for, once, and a courier caught does not'
 
 test('every one of them has pictures of itself, from three sides in four steps, whole and unlike the others', () => {
   const seen = new Set<string>()
-  for (const look of Object.keys(BEASTS) as BeastLook[]) for (const view of ['front', 'side', 'back'] as const) {
+  for (const look of [...Object.keys(BEASTS), ...[...GUARDS, ...AMBUSHERS, ...COURIERS].map(w => w.look)] as BeastLook[]) for (const view of ['front', 'side', 'back'] as const) {
     const steps = new Set<string>()
     for (let step = 0; step < 4; step++) {
       const p = paintBeast(look, view, step)
@@ -74,7 +78,7 @@ test('every one of them has pictures of itself, from three sides in four steps, 
 })
 
 test('what a blow has to touch is what is seen of a mob', () => {
-  for (const k of all) {
+  for (const k of [...all, ...GUARDS, ...AMBUSHERS, ...COURIERS]) {
     const { w, k: scale } = frameOf(k.look), widest = (w / 32) * scale
     assert.ok(k.girth[0] <= widest && k.girth[1] <= widest && k.girth[2] <= heightOf(k.look), k.name)
     assert.ok(k.girth.every((n, i) => n >= PERSON[i] * 0.94), k.name)
