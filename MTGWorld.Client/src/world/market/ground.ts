@@ -33,13 +33,13 @@ export function fits(a: Area, reached: Uint8Array, x: number, y: number): boolea
 }
 
 /** A place for it not far from a town, or null: which of those there are goes by the night. */
-export function glade(a: Area, reached: Uint8Array, town: Site, night: number): { x: number; y: number } | null {
+export function glade(a: Area, reached: Uint8Array, town: Site, night: number, most = FAR): { x: number; y: number } | null {
   let best: { x: number; y: number } | null = null, luck = -1
   // Flowers are trodden on, but nobody puts up a stall round a gravestone if there is a better place.
-  const about = a.props.filter(p => !UNDERFOOT.has(p.type) && Math.hypot(p.x - town.x, p.y - town.y) < FAR + 8), bare = (x: number, y: number) => !about.some(p => Math.abs(p.x - x - 0.5) < WIDE && Math.abs(p.y - y - 0.5) < SOUTH + 0.5)
-  for (let y = Math.floor(town.y - FAR); y <= town.y + FAR; y++) for (let x = Math.floor(town.x - FAR); x <= town.x + FAR; x++) {
+  const about = a.props.filter(p => !UNDERFOOT.has(p.type) && Math.hypot(p.x - town.x, p.y - town.y) < most + 8), bare = (x: number, y: number) => !about.some(p => Math.abs(p.x - x - 0.5) < WIDE && Math.abs(p.y - y - 0.5) < SOUTH + 0.5)
+  for (let y = Math.floor(town.y - most); y <= town.y + most; y++) for (let x = Math.floor(town.x - most); x <= town.x + most; x++) {
     const far = Math.hypot(x - town.x, y - town.y), chance = hash2(x, y, night + 400)
-    if (chance + 1 < luck || far < NEAR || far > FAR || !fits(a, reached, x, y)) continue
+    if (chance + 1 < luck || far < NEAR || far > most || !fits(a, reached, x, y)) continue
     const l = chance + (bare(x, y) ? 1 : 0)
     if (l < luck) continue
     best = { x: x + 0.5, y: y + 0.5 }

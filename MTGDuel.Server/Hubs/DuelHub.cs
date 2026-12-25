@@ -56,8 +56,16 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
     /// <summary>The matches saved for later.</summary>
     public IReadOnlyList<MatchRecord> Saved() => _store.Kept();
 
-    /// <summary>A match saved for later taken up again; false when there's none such.</summary>
+    readonly Lock _continuing = new();
+
+    /// <summary>A match saved for later taken up again; false when there's none such. Two who ask at once have the same one.</summary>
     public bool Continue(string id)
+    {
+        lock (_continuing)
+            return _matches.ContainsKey(id) || TakeUp(id);
+    }
+
+    bool TakeUp(string id)
     {
         if (_store.Kept().FirstOrDefault(x => x.Id == id) is not { } record)
             return false;

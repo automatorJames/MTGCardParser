@@ -1,6 +1,6 @@
 import { Hurdle, type Site, SOLID, tileAt } from '../area.ts'
 import { AFTER, GUESTS, PACKED, RUMORS, SELLERS, SIGHTED, type StallKey } from '../market/cast.ts'
-import { footing, glade, LIGHT, STALLS, STANDS, windOf } from '../market/ground.ts'
+import { FAR, footing, glade, LIGHT, STALLS, STANDS, windOf } from '../market/ground.ts'
 import { hash2, pick } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
@@ -33,7 +33,7 @@ export const isMarketNight = (seed: number, day: number): boolean => (day < EVER
 
 /** The night market: on some nights lamps are lit in the wild not far from a town, and there are stalls till dawn. */
 export function market(): Market {
-  let undo: (() => void) | null = null, here: Actor[] = [], seen = false, after = false
+  let undo: (() => void) | null = null, here: Actor[] = [], seen = false, after = false, stood = false
   const dark = (sim: Sim) => sim.hour >= OPENS || sim.hour < SHUTS
 
   /** Stands where they are put, and turns to whoever comes near. */
@@ -117,8 +117,10 @@ export function market(): Market {
       if (undo && sim.banished?.includes(here[0])) { sim.banished = sim.banished.filter(a => !here.includes(a)); sim.mobs.push(...here) }
       if (sim.day === at.night && dark(sim)) {
         if (undo) { if (!seen && far < 12) { seen = true; sim.notice = pick(sim.random, SIGHTED) } return }
-        // Nobody has a stall put up on top of them, and what has changed hands or grown since may have left no room.
-        if (footing(sim.world, at).some(k => Math.hypot((k % sim.world.w) + 0.5 - p.x, Math.floor(k / sim.world.w) + 0.5 - p.y) < 1.3) && far < 9) return
+        // Nobody has a stall put up on top of them, and what has changed hands or grown since may have left no room. Whoever left the game at a counter finds it where it was.
+        const close = stood ? 0.75 : 1.3
+        if (footing(sim.world, at).some(k => Math.hypot((k % sim.world.w) + 0.5 - p.x, Math.floor(k / sim.world.w) + 0.5 - p.y) < close) && far < 9) return
+        stood = false
         put(sim, at)
         if (far < 40) sim.happenAt('lanterns', { x: at.x, y: at.y, region: sim.world.region[tileAt(sim.world, at.x, at.y)] })
         return
@@ -135,9 +137,10 @@ export function market(): Market {
       if (!isMarketNight(sim.world.seed, day)) return
       if (undo) { undo(); undo = null; me.since = null }
       const p = sim.trail[0] ? { x: sim.trail[0].by.ex, y: sim.trail[0].by.ey } : sim.player, towns = sim.world.sites.filter(s => s.kind === 'town').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
-      const reached = about(sim, p.x, p.y)
-      for (const town of towns.slice(0, 6)) {
-        const at = glade(sim.world, reached, town, day)
+      const reached = about(sim, p.x, p.y), open = towns.filter(t => reached[tileAt(sim.world, t.ex, t.ey + 0.5)])
+      // Where the woods or the hills leave no room by any of them, it is held further out.
+      for (const [town, most] of [FAR, 2 * FAR].flatMap(far => open.map(t => [t, far] as const))) {
+        const at = glade(sim.world, reached, town, day, most)
         if (!at) continue
         me.next = { night: day, town: town.name, ...at }
         seen = after = false
@@ -146,8 +149,8 @@ export function market(): Market {
       }
     },
     marks: sim => (me.next && sim.day === me.next.night && (dark(sim) || sim.hour > SHUTS) ? [{ x: me.next.x, y: me.next.y, ring: HEARD / 4, color: '#ffcf6a', label: me.since === null ? 'Lanterns, tonight' : 'The night market' }] : []),
-    save: () => (me.next ? { next: me.next, seen, after } : undefined),
-    load(_, saved) { ({ next: me.next, seen, after } = saved as { next: Late; seen: boolean; after: boolean }) },
+    save: () => (me.next ? { next: me.next, seen, after, stood: me.since !== null } : undefined),
+    load(_, saved) { ({ next: me.next, seen, after, stood = false } = saved as { next: Late; seen: boolean; after: boolean; stood?: boolean }) },
   }
   return me
 }
