@@ -7,7 +7,7 @@ using MTGDuel.Server.Views;
 namespace MTGDuel.Server.Hubs;
 
 /// <summary>The matches being played, by id.</summary>
-public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IHubContext<DuelHub> hub, EngineInfo engine, UserDecks userDecks)
+public sealed class MatchRegistry(Lazy<DeckCatalog> catalog, DuelSettings settings, IHubContext<DuelHub> hub, EngineInfo engine, Lazy<UserDecks> userDecks)
 {
     readonly ConcurrentDictionary<string, Match> _matches = new();
     readonly MatchStore _store = new(settings.MatchesFolder);
@@ -75,7 +75,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
 
     void Take(MatchRecord record)
     {
-        var match = new Match(record.Setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store, record);
+        var match = new Match(record.Setup, catalog.Value, settings, new HubSink(hub), engine.Commit, userDecks.Value, _store, record);
         _matches[match.Id] = match;
         Presence.Began(match.Id, DateTime.UtcNow);
         match.Start();
@@ -107,7 +107,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         Match match;
         try
         {
-            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store);
+            match = new Match(setup, catalog.Value, settings, new HubSink(hub), engine.Commit, userDecks.Value, _store);
         }
         catch (ArgumentException ex)
         {

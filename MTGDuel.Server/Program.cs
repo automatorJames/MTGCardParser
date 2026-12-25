@@ -71,6 +71,9 @@ builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.Get
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
+// (The registry is made before the server starts, and asks for the rules, which take 20 seconds or more, only with its first match.)
+builder.Services.AddSingleton(x => new Lazy<DeckCatalog>(x.GetRequiredService<DeckCatalog>));
+builder.Services.AddSingleton(x => new Lazy<UserDecks>(x.GetRequiredService<UserDecks>));
 builder.Services.AddSingleton<MatchRegistry>();
 // The debug assistant: the local Claude Code CLI, with the match's tools served at /mcp (see Assistant/DuelAssistant.cs).
 builder.Services.AddSingleton(new MTGDuel.Server.Assistant.LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
