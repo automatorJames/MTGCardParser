@@ -28,6 +28,8 @@ public static class CombatPlans
             .Select(x => (x.Object, Traits: AsItAttacks(state, x.Object, x.Traits, alone: true)))
             .Where(x => WorthAttacking(x.Traits, exalted))
             .ToList();
+        // (Those a blocker would eat, but for a card in hand.)
+        List<((GameObject Object, Characteristics Traits) Attacker, List<(GameObject Object, Characteristics Traits)> Eaters)> needy = [];
         if (attackers.Count == 0)
             return [];
         var blockers = Blockers(state, x => x != me);
@@ -52,8 +54,13 @@ public static class CombatPlans
             // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless a card in hand
             // helps against that blocker or the attack is lethal.
             if (blockers.Count > 0)
-                attackers = attackers.Where(x => Evasive(x) || HasDiesTrigger(x.Traits) || AttacksForEffect(x.Traits, riskingCreature: true) || x.Traits.HasKeyword("Indestructible")
-                    || !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x) && !Helped(state, me, x, b))).ToList();
+            {
+                foreach (var x in attackers)
+                    if (!Evasive(x) && !HasDiesTrigger(x.Traits) && !AttacksForEffect(x.Traits, riskingCreature: true) && !x.Traits.HasKeyword("Indestructible")
+                        && blockers.Where(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x)).ToList() is { Count: > 0 } eaters)
+                        needy.Add((x, eaters));
+                attackers = attackers.Where(x => needy.All(n => n.Attacker.Object.Id != x.Object.Id) || Saved(state, me, [.. needy.Where(n => n.Attacker.Object.Id == x.Object.Id)]).Count > 0).ToList();
+            }
         }
         if (attackers.Count == 0)
             return [];
@@ -78,7 +85,10 @@ public static class CombatPlans
         var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
             && (Evasive(x) || blockers.All(b => !CanBlock(state, b, x) || !Kills(state, b, x)))).Select(x => x.Object.Id).ToList();
         // ("This token can't attack or block alone": sent by itself Toby's Beast stays home.)
-        return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()).Where(x => x.Count != 1 || !NotAlone(attackers.First(a => x.Contains(a.Object.Id)).Traits, "Attack")));
+        // (And a card in hand goes with one of them: two that need it don't go together. Those with menace aren't counted, as in Fed: how many of them there are blockers for is another matter.)
+        ImmutableHashSet<ObjectId> Helped(ImmutableHashSet<ObjectId> attack) => needy.Where(n => attack.Contains(n.Attacker.Object.Id) && Fewest(state, n.Attacker) == 1).ToList() is { Count: > 1 } many
+            ? attack.Except(many.Select(n => n.Attacker.Object.Id).Except(Saved(state, me, many))) : attack;
+        return Distinct(plans.Select(x => Helped(x.Concat(free).ToImmutableHashSet())).Where(x => x.Count != 1 || !NotAlone(attackers.First(a => x.Contains(a.Object.Id)).Traits, "Attack")));
     }
 
     /// <summary>
@@ -338,13 +348,42 @@ public static class CombatPlans
     }
 
     /// <summary>
-    /// Whether the player has a card to cast that helps this attacker against this blocker, which would kill it and live: a pump or removal spell at instant speed its untapped mana
-    /// pays for. Not any instant in hand: Search attacked Skymarch Bloodletter and Immersturm Predator into bigger flying blockers with cards it never cast, and Murmuring Mystic, a
-    /// 1/5, into an indestructible 9/9 with Ephemerate.
+    /// Which of these attackers, each with the blockers that would kill it and live, a card in hand helps against every one of those: pump and removal spells at instant speed that the
+    /// untapped mana pays for, each card for one attacker, the most valuable first, and all of them together within the mana. Not any instant in hand: Search attacked Skymarch
+    /// Bloodletter and Immersturm Predator into bigger flying blockers with cards it never cast, and Murmuring Mystic, a 1/5, into an indestructible 9/9 with Ephemerate.
     /// </summary>
-    static bool Helped(GameState state, PlayerId me, (GameObject Object, Characteristics Traits) attacker, (GameObject Object, Characteristics Traits) blocker) =>
-        state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))
-            && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal && Helps(state, me, c, attacker, blocker) && Pays(state, me, c.Card));
+    static HashSet<ObjectId> Saved(GameState state, PlayerId me, List<((GameObject Object, Characteristics Traits) Attacker, List<(GameObject Object, Characteristics Traits)> Eaters)> needy)
+    {
+        var cards = needy.Count == 0 ? [] : state.Player(me).Hand.Select(state.Object).Where(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))
+            && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal && Pays(state, me, c.Card)).ToList();
+        if (cards.Count == 0)
+            return [];
+        var order = needy.OrderByDescending(x => EvaluationTerms.CreatureValue(x.Attacker.Object, x.Attacker.Traits)).ToList();
+        var fits = order.Select(x => cards.Where(c => x.Eaters.All(b => Helps(state, me, c, x.Attacker, b))).Select(c => c.Id).ToList()).ToList();
+        // (A card given to one goes to the next where the first has another too.)
+        var given = new Dictionary<ObjectId, int>();
+        bool Give(int to, HashSet<ObjectId> tried)
+        {
+            foreach (var card in fits[to])
+                if (tried.Add(card) && (!given.TryGetValue(card, out var had) || Give(had, tried)))
+                {
+                    given[card] = to;
+                    return true;
+                }
+            return false;
+        }
+        for (var i = 0; i < order.Count; i++)
+            Give(i, []);
+        var mana = Heuristics.Restraint.ManaAvailable(state, me);
+        HashSet<ObjectId> saved = [];
+        foreach (var (card, to) in given.OrderBy(x => x.Value))
+            if (state.Object(card).Card.ManaCost.ManaValue is var cost && (saved.Count == 0 || cost <= mana))
+            {
+                mana -= cost;
+                saved.Add(order[to].Attacker.Object.Id);
+            }
+        return saved;
+    }
 
     /// <summary>
     /// Whether the card does something in that fight: removal that can be aimed at the blocker and takes it away or, with what the attacker deals it, kills it; a pump, by its numbers and
@@ -400,19 +439,21 @@ public static class CombatPlans
     public static IReadOnlyList<ObjectId> Fed(GameState state, PlayerId me, IEnumerable<ObjectId> attack)
     {
         var blockers = Blockers(state, x => x != me);
-        var (fed, eaters) = (new List<ObjectId>(), new HashSet<ObjectId>());
+        List<((GameObject Object, Characteristics Traits) Attacker, List<(GameObject Object, Characteristics Traits)> Eaters)> needy = [];
         foreach (var obj in attack.Select(state.Object).Where(x => x is not null))
         {
             var attacker = (Object: obj, Traits: AsItAttacks(state, obj, Characteristics.Of(state, obj)));
             if (AttacksForEffect(attacker.Traits, riskingCreature: true) || Fewest(state, attacker) > 1)
                 continue;
             var eating = LeftToBlock(state, me, obj, attacker.Traits, blockers.Where(b => CanBlock(state, b, attacker)).OrderByDescending(b => Kills(state, b, attacker) && Survives(state, b, attacker)))
-                .Where(b => Kills(state, b, attacker) && Survives(state, b, attacker) && !Helped(state, me, attacker, b)).Select(b => b.Object.Id).ToList();
-            if (eating.Count == 0)
-                continue;
-            fed.Add(obj.Id);
-            eaters.UnionWith(eating);
+                .Where(b => Kills(state, b, attacker) && Survives(state, b, attacker)).ToList();
+            if (eating.Count > 0)
+                needy.Add((attacker, eating));
         }
+        var saved = Saved(state, me, needy);
+        needy.RemoveAll(x => saved.Contains(x.Attacker.Object.Id));
+        List<ObjectId> fed = [.. needy.Select(x => x.Attacker.Object.Id)];
+        var eaters = needy.SelectMany(x => x.Eaters).Select(x => x.Object.Id).ToHashSet();
         return fed.Count <= eaters.Count ? fed : [];
     }
 

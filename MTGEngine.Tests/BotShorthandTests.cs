@@ -376,4 +376,23 @@ public sealed class BotShorthandTests
         Assert.Equal(attacks, CombatPlans.Attacks(game.State, P0).Any(x => x.Contains(id)));
         Assert.Equal(attacks, CombatPlans.Fed(game.State, P0, [id]).Count == 0);
     }
+
+    // One card helps one attacker: of two that need it, the better goes, or either, never both; with two cards and the mana for them, both.
+    [Theory]
+    [InlineData(1, 3, 1)]
+    [InlineData(2, 3, 2)]
+    [InlineData(2, 1, 1)]
+    public void A_card_in_hand_helps_one_attacker(int cards, int forests, int together)
+    {
+        var game = Board(["Grizzly Bears", "Elvish Warrior"], ["Craw Wurm", "Craw Wurm"]);
+        game.Emit(new SummoningSicknessCleared(P0));
+        for (var i = 0; i < forests; i++)
+            Put(game, Cards.Basic("Forest"), P0);
+        for (var i = 0; i < cards; i++)
+            Put(game, Cards.Named("Giant Growth"), P0, Zone.Hand);
+        Assert.Equal(together, CombatPlans.Attacks(game.State, P0).Max(x => x.Count));
+        var both = game.State.Battlefield.Where(x => x.Controller == P0 && x.Card.IsCreature).Select(x => x.Id).ToList();
+        Assert.Equal(2 - together, CombatPlans.Fed(game.State, P0, both).Count);
+        Assert.All(both, x => Assert.Empty(CombatPlans.Fed(game.State, P0, [x])));
+    }
 }
