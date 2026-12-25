@@ -418,6 +418,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
         var action = (ChooseAction)decision;
         Stats.Decisions++;
+        LastOrder = null;
         if (_options.KeyStops && !KeyStop(state, action.Player))
             return Unsearched(state, action);
         // How it attacks is settled here, at the start of its combat: when there's one way at most, that one, not the fallback's
@@ -485,6 +486,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && plans.RemoveAll(p => Idle(p) && Heuristics.Restraint.OnlyRemoves(state, action.Player, action.Options[p.Action])) > 0 && plans.Count == 0)
             plans.Add(new Plan(keepIt));
         List<Plan> putOff = [], waits = [];
+        // What waits for the second main phase is played there in the look-aheads of combat too, where it can still be paid for. The rollouts' player seldom does: with the game won by Shattered Yard's
+        // door, its mana went on turning a creature face up at the start of combat, as passing seemed to leave it unused.
+        if (state.ActivePlayer == action.Player && state.Step == Step.Main1)
+            _kept = null;
+        else if (_kept is { } reserved && reserved.Turn == state.Turn && state.ActivePlayer == action.Player && state.Step < Step.Main2)
+            plans = plans.Select(p => p with { Then = [(reserved.Key, reserved.Plan)] }).ToList();
         // Later: what does nothing for this combat isn't cast before it (Vicious Clown shown to the opponent before Piggy Bank attacked, the
         // mana for a trick gone with it). The second main phase casts it. Passing scored within a margin had been the only test, and
         // two rollouts' luck passes that.
@@ -581,10 +588,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && LeastIncoming(game, action, plans, best) is { } holding)
             best = holding;
         // PutOff: what waits for the second main phase was the best use of the mana. It waits, and what leaves it the mana goes first: a land, a spell beside it, or nothing.
-        // (Not where it is clearly better than all of those: the mana kept for it went on turning a creature face up at the start of combat, with the game won by Shattered Yard's door.)
-        if (putOff.Contains(best) && _means.Max(x => x.Mean) - _all.Where(x => !putOff.Contains(x.Plan)).Select(x => x.Mean).DefaultIfEmpty(0).Max() < AtOnce * scale)
+        if (putOff.Contains(best))
+        {
+            _kept = (state.Turn, Key(state, action.Options[best.Action]), best);
             best = _all.Where(x => !putOff.Contains(x.Plan) && (action.Options[x.Plan.Action] is PassPriority or PlayLand || PaysForBoth(game, action, x.Plan, best))).OrderByDescending(x => x.Mean).FirstOrDefault().Plan
                 ?? (action.Options.FindIndex(x => x is PassPriority) is var waiting and >= 0 ? new Plan(waiting) : best);
+        }
         // Its own first main phase: a permanent that does nothing for this combat (a creature without haste) waits for the
         // second main phase when the rollouts score passing level with casting it, keeping the mana up through combat for
         // a trick or the look of one and showing the opponent nothing before blocks (Patched Plaything cast before attacking
@@ -643,7 +652,6 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     public Plan FirstOfTwo(Game game, ChooseAction action, Plan best, List<Plan> plans)
     {
-        LastOrder = null;
         var (state, me) = (game.State, action.Player);
         // (Sorcery speed only: what can be cast at any time waits for its moment.)
         (ObjectId Of, bool Fits) Play(Plan p) => action.Options[p.Action] switch
@@ -870,8 +878,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <summary>How much better a block that spends a creature must be than the best that doesn't.</summary>
     const double SpendingMargin = 0.05;
 
-    /// <summary>How much better than everything else what could wait for the second main phase must be to be done at once.</summary>
-    const double AtOnce = 0.05;
+    /// <summary>What waits for the second main phase of a turn.</summary>
+    (int Turn, string Key, Plan Plan)? _kept;
 
     /// <summary>Whether <paramref name="then"/> can still be done after <paramref name="first"/>: carried out on a copy, for the first may tap the one source of a colour (five lands left, and none for Shattered Yard's {R}).</summary>
     static bool PaysForBoth(Game game, ChooseAction action, Plan first, Plan then)

@@ -191,17 +191,21 @@ public sealed class BotListedPlansTests
         Assert.DoesNotContain("unlock", watched.First);
     }
 
-    // The same turn: what waits is done at once where nothing else comes near it. Left for the second main phase, its mana went on turning a creature face up at the start of combat.
+    // The same turn: what waits keeps its mana through combat. It went on turning a creature face up as combat began, and the end step that would have won the game had nothing in it.
     [Fact]
-    public void What_waits_is_done_at_once_where_it_is_clearly_best()
+    public void The_mana_of_what_waits_isnt_spent_in_combat_on_something_worse()
     {
-        // (And the land it draws.)
-        var watched = new Watched(Bot());
-        var game = Board(watched, [.. Enumerable.Repeat("Mountain", 4), "Hill Giant", "Glassworks // Shattered Yard"], ["Serra Angel", "Serra Angel", "Serra Angel"], "Raging Goblin");
-        game.Emit(new LifeChanged(P0, 3 - game.State.Player(P0).Life, "test"));
-        game.Emit(new LifeChanged(P1, 1 - game.State.Player(P1).Life, "test"));
-        game.PlayTurn(P0);
-        Assert.True(watched.First.StartsWith("unlock", StringComparison.Ordinal), $"{watched.First}: {string.Join(" / ", watched.Weighed)}");
+        for (var seed = 1; seed < 4; seed++)
+        {
+            var watched = new Watched(Bot(x => x with { Seed = seed }));
+            // (And the land it draws.)
+            var game = Board(watched, ["Mountain", "Mountain", "Mountain", "Island", "Hill Giant", "Stalked Researcher", "Glassworks // Shattered Yard"], ["Serra Angel", "Serra Angel", "Serra Angel"]);
+            game.Emit(new TurnedFace(The(game, "Stalked Researcher"), FaceDown: true));
+            game.Emit(new LifeChanged(P0, 3 - game.State.Player(P0).Life, "test"));
+            game.Emit(new LifeChanged(P1, 1 - game.State.Player(P1).Life, "test"));
+            game.PlayTurn(P0);
+            Assert.True(game.State.Player(P1).Life <= 0, $"{watched.First}: {string.Join(" / ", watched.Weighed)}");
+        }
     }
 
     // 072604-65c3e76be6 T10: Final Vengeance manifested a creature, and Enduring Courage, which gives each creature that enters haste and +2/+0, was cast after it: four damage less
