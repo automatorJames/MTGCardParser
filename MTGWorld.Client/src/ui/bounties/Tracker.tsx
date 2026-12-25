@@ -21,7 +21,7 @@ export function Tracker({ game, player, hud }: WidgetProps) {
       {paid ? <p className="wages" key={paid.id} role="status"><Coins n={paid.coins} /> for beating {paid.foe}{paid.first ? ', the first you have beaten' : ''}</p> : null}
       {held.length || picks ? (
         <aside className={`tracker${folded ? ' folded' : ''}`} aria-label="Bounties">
-          <button className="fold" aria-expanded={!folded} onClick={e => { e.currentTarget.blur(); localStorage.setItem(FOLDED, folded ? 'no' : 'yes'); setFolded(!folded) }}><i aria-hidden="true" />Bounties{folded ? <span>{held.length}{held.some(h => h.ready) ? ', one is done' : ''}</span> : null}</button>
+          <button className="fold" aria-expanded={!folded} onClick={e => { e.currentTarget.blur(); localStorage.setItem(FOLDED, folded ? 'no' : 'yes'); setFolded(!folded) }}><i aria-hidden="true" />Bounties{folded ? <span>{[held.length || null, held.some(h => h.ready) ? 'one is done' : null, picks ? 'a card is waiting' : null].filter(Boolean).join(', ')}</span> : null}</button>
           {folded ? null : <ul>
             {picks ? <li><button className="ready" onClick={e => { e.currentTarget.blur(); open('pick') }}><b>A card is waiting</b><span>Pick one of three</span></button></li> : null}
             {held.map(h => <li key={h.id}><button className={h.ready ? 'ready' : undefined} title={h.bounty.notice} onClick={e => { e.currentTarget.blur(); open('bounties') }}><b>{h.bounty.name}</b><Way of={h} sought={sought} game={game} /></button></li>)}

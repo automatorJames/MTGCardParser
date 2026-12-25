@@ -62,7 +62,7 @@ export function bounties(): Bounties {
       const spot = spots.get(h.id), b = h.bounty
       if (h.ready || b.kind !== 'fetch' || walks(h) || !spot || spot.inside !== sim.where) continue
       const { x, y } = spot.inside ? cornerOf(area, h.key) : spot
-      const site: Site = { id: 9000 + h.id, kind: 'thing', name: b.name, region: area.region[Math.floor(y) * area.w + Math.floor(x)], x, y, ex: x, ey: y + 0.6, v: 0, tall: 1.25, prompt: `Pick up ${b.name}`, act: (s, at) => took(s, h, at) }
+      const site: Site = { id: 9000 + h.id, kind: 'thing', name: b.name, region: area.region[Math.floor(y) * area.w + Math.floor(x)], x, y, ex: x, ey: y + 0.6, v: 0, tall: 1.25, prompt: `Pick up ${b.name.replace(/^The /, 'the ')}`, act: (s, at) => took(s, h, at) }
       area.sites.push(site)
       lying.push({ held: h, area, site, spot })
     }
