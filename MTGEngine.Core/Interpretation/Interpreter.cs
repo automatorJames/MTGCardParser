@@ -5618,15 +5618,16 @@ public static class Interpreter
                                 && Resolver.Objects(same.With, ctx).Contains(x.Id)
                                 && (alt.Filter with { Zone = null, With = with.Where(p => p != same).ToList() }) is var others
                                 && (Filters.Matches(state, others, x, searcher, ctx.Source, ctx: ctx) || Characteristics.AsWhereItIs(() => Filters.Matches(state, others, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))));
-                        var library = Filters.DistinctBy(searched.Where(FitsAny), selector.Filter, state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                        var take = Math.Min(count, library.Count);
+                        // (Creature cards "with different powers", Threats Undetected: all of them, as which of two alike is the searcher's to say.)
+                        var library = Filters.DistinctBy(searched.Where(FitsAny), all ? selector.Filter : Filters.AlikeToo(selector.Filter), state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                        var take = Math.Min(count, Filters.DistinctBy(library, selector.Filter, state, x => state.Object(x.Object.Value)).Count());
                         if (take == 0)
                             continue;
                         // "For all cards with that name": every one found.
                         // "Search that player's library for that many cards": cards of no stated quality can't fail to be found (701.19b).
                         var plain = alternatives.Count == 1 && (selector.Filter is null || selector.Filter is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } && selector.Filter.Kinds is null or [] or [{ Value: nameof(ObjectKind.Card) }]);
                         var least = plain && !alternatives.Any(a => a.UpTo) && selector.Count is not (Bound or Special { Kind: "AnyNumber" }) ? take : 0;
-                        var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, least, take)).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
+                        var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, least, take) { Unlike = selector.Filter?.With?.Any(x => x is Distinct) == true ? selector.Filter : null }).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
                         if (chosen.Count < least)
                             chosen.AddRange(library.Where(x => !chosen.Contains(x)).Take(least - chosen.Count));
                         // "Up to two basic land cards that share a land type": the first chosen, and those that share one with it.
@@ -5759,7 +5760,7 @@ public static class Interpreter
                 var anyNumber = choose.Count is Special { Kind: "AnyNumber" };
                 var count = anyNumber ? candidates.Count : Math.Min(Quantities.Evaluate(choose.Count, ctx) ?? 1, candidates.Count);
                 var min = anyNumber || choose.UpTo ? 0 : count;
-                var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose cards", candidates, min, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+                var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose cards", candidates, min, count) { Unlike = choose.Filter?.With?.OfType<Distinct>().Any() == true ? choose.Filter : null }).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
                 if (choose.Filter?.With?.OfType<Distinct>().Any() == true)
                     picked = Filters.DistinctBy(picked, choose.Filter, state, x => state.Object(x.Object.Value)).ToImmutableList();
                 // "Up to two spells with total mana value 6 or less".
@@ -7821,7 +7822,7 @@ public static class Interpreter
             // "Choose any number of creatures with different powers", "any number of creatures they control with total power 4 or less".
             var anyNumber = objects.Quantifier == Quantifier.Count && objects.Count is Special { Kind: "AnyNumber" };
             var count = anyNumber ? candidates.Count : Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, mine) ?? 1 : 1, candidates.Count);
-            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, game.ChoosingFor is { } purpose ? $"Choose {count} {purpose}" : "Choose", candidates, objects.UpTo || anyNumber ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, game.ChoosingFor is { } purpose ? $"Choose {count} {purpose}" : "Choose", candidates, objects.UpTo || anyNumber ? 0 : count, count) { Unlike = anyNumber && objects.Filter?.With?.Any(x => x is Distinct) == true ? objects.Filter : null }).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
             if (picked.Count < count && !objects.UpTo && !anyNumber)
                 picked = picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
             if (anyNumber)

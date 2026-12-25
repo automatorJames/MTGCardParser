@@ -11,7 +11,7 @@ namespace MTGEngine.Agents.Search;
 /// Which creatures could attack or block is judged roughly here (tapped, summoning sick, defender, flying against
 /// flying or reach); a plan is cut down to what's legal when it's used.
 /// </summary>
-public static class CombatPlans
+public static partial class CombatPlans
 {
     const int MaxPlans = 8;
 

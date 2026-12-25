@@ -107,6 +107,13 @@ public static class CardRoles
         (x.Back is { } back ? x.Abilities.Concat(back.Abilities) : x.Abilities).SelectMany(NodeWalker.Nodes).OfType<ChangeZone>()
             .Any(z => z.To?.Zone == "Battlefield" && z.Objects is ObjectSelector { Filter.Zone.Zone: "Graveyard" }))).Value;
 
+    static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _delirium = new();
+
+    /// <summary>Whether the card counts the card types in its player's graveyard, as delirium does.</summary>
+    public static bool CountsCardTypes(CardDefinition card) => _delirium.GetValue(card, x => new StrongBox<bool>(
+        (x.Back is { } back ? x.Abilities.Concat(back.Abilities) : x.Abilities).SelectMany(NodeWalker.Nodes)
+            .Any(n => n is DistinctCount { Aspect: "CardTypes", Among: ObjectSelector { Filter.Zone.Zone: "Graveyard" } }))).Value;
+
     static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _answers = new();
 
     /// <summary>
@@ -121,6 +128,14 @@ public static class CardRoles
 
     /// <summary>Whether the ability searches a library (a fetch land, a tutor): worth doing at once on its own turn.</summary>
     public static bool Searches(IrNode ability) => NodeWalker.Nodes(ability).Any(x => x is SearchLibrary);
+
+    static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _otherwise = new();
+
+    /// <summary>Whether a counterspell has another mode, of use with no spell to counter ("counter target spell, or manifest dread", Twist Reality).</summary>
+    public static bool CountersOrElse(CardDefinition card) => _otherwise.GetValue(card, x => new StrongBox<bool>(
+        x.Abilities.OfType<SpellAbility>().Select(a => a.Effect).OfType<ModalEffect>().Any(m => m.Modes.Any(Counters) && m.Modes.Any(y => !Counters(y))))).Value;
+
+    static bool Counters(Mode mode) => NodeWalker.Nodes(mode.Effect).Any(x => x is CounterSpell);
 
     static Role Read(CardDefinition card)
     {

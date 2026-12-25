@@ -326,8 +326,8 @@ public static class Resolver
         if (selector is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any, Count: Special { Kind: "AnyNumber" } } anyNumber && ctx.Game is not null
             && anyNumber.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }])
         {
-            var every = Objects(anyNumber with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
-            var some = Choose(every, every.Count, true, ctx);
+            var every = Objects(anyNumber with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null, Filter = Filters.AlikeToo(anyNumber.Filter) }, ctx);
+            var some = Choose(every, every.Count, true, ctx, anyNumber.Filter);
             if (PoolOf(anyNumber, ctx) is { } pool)
                 ctx.Binds["#rest"] = pool.Except(some).Select(TargetRef.Of).ToImmutableList();
             if (anyNumber.Binding is { } named)
@@ -350,13 +350,13 @@ public static class Resolver
                 || counted.Filter.Zone.Zone == nameof(Zone.Hand) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true)
             && counted.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }] && PoolOf(counted, ctx) is null && Quantities.Evaluate(counted.Count, ctx) is { } wanted)
         {
-            var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
+            var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null, Filter = Filters.AlikeToo(counted.Filter) }, ctx);
             if (all.Count > wanted || counted.UpTo && all.Count > 0)
             {
                 // "Choose a card at random exiled with this enchantment": no one chooses.
                 var some = counted.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true
                     ? all.OrderBy(_ => ctx.Game.Rng.Next()).Take(wanted).ToImmutableList()
-                    : Choose(all, wanted, counted.UpTo, counted.Filter?.Zone?.Zone == nameof(Zone.Hand) && all.Select(x => ctx.State.Object(x)?.Owner).Distinct().ToList() is [{ } owner] ? ctx with { Controller = owner } : ctx);
+                    : Choose(all, wanted, counted.UpTo, counted.Filter?.Zone?.Zone == nameof(Zone.Hand) && all.Select(x => ctx.State.Object(x)?.Owner).Distinct().ToList() is [{ } owner] ? ctx with { Controller = owner } : ctx, counted.Filter);
                 if (counted.Binding is { } named)
                     ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
                 return some;
@@ -469,7 +469,9 @@ public static class Resolver
             {
                 // A sacrificed token is gone; it's judged as it last was.
                 GameObject Known(ObjectId id) => state.Object(id) ?? state.LastKnownOf(id);
-                var matching = Filters.DistinctBy(pool.Where(id => Known(id) is { } obj && PoolMatches(pooled.Filter, obj, ctx)), pooled.Filter, state, Known).ToImmutableList();
+                // (A counted pick of them is offered those alike too; Choose keeps them apart.)
+                var matching = Filters.DistinctBy(pool.Where(id => Known(id) is { } obj && PoolMatches(pooled.Filter, obj, ctx)),
+                    pooled.Quantifier is Quantifier.Count or Quantifier.Any && ctx.Game is not null ? Filters.AlikeToo(pooled.Filter) : pooled.Filter, state, Known).ToImmutableList();
                 var wanted = pooled.Quantifier switch
                 {
                     Quantifier.Count => Quantities.Evaluate(pooled.Count, ctx),
@@ -479,7 +481,7 @@ public static class Resolver
                 if (wanted is { } count && (count < matching.Count || pooled.UpTo))
                 {
                     var atRandom = pooled.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true;
-                    var picked = atRandom ? matching.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList() : Choose(matching, count, pooled.UpTo, ctx);
+                    var picked = atRandom ? matching.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList() : Choose(matching, count, pooled.UpTo, ctx, pooled.Filter);
                     matching = picked;
                 }
                 // "Put any number of nonland permanent cards with total mana value 4 or less from among them onto the battlefield" (Ao, the Dawn Sky).
@@ -785,16 +787,18 @@ public static class Resolver
     }
 
     /// <summary><paramref name="count"/> of <paramref name="candidates"/>, chosen by the effect's controller (the first ones when there's no game to ask).</summary>
-    internal static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx)
+    internal static ImmutableList<ObjectId> Choose(ImmutableList<ObjectId> candidates, int count, bool upTo, EffectContext ctx, ObjectFilter unlike = null)
     {
-        count = Math.Min(count, candidates.Count);
+        unlike = unlike?.With?.Any(x => x is Distinct) == true ? unlike : null;
+        ImmutableList<ObjectId> Apart(IEnumerable<ObjectId> some) => unlike is null ? some.ToImmutableList() : Filters.DistinctBy(some, unlike, ctx.State, id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).ToImmutableList();
+        count = Math.Min(count, Apart(candidates).Count);
         if (ctx.Game is null || count == 0)
-            return candidates.Take(count).ToImmutableList();
+            return Apart(candidates).Take(count).ToImmutableList();
         var options = candidates.Select(TargetRef.Of).ToImmutableList();
         // (As a cost, "return an elf you control to its owner's hand" (Wirewood Symbiote): said so, a loss to whoever pays.)
-        var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, ctx.Game.PayingCosts ? CostPrompt : ctx.Game.ChoosingFor is { } purpose ? (upTo ? $"Choose up to {count} {purpose}" : $"Choose {count} {purpose}") : "Choose", options, upTo ? 0 : count, count)).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
+        var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, ctx.Game.PayingCosts ? CostPrompt : ctx.Game.ChoosingFor is { } purpose ? (upTo ? $"Choose up to {count} {purpose}" : $"Choose {count} {purpose}") : "Choose", options, upTo ? 0 : count, count) { Unlike = unlike }).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
         if (!upTo && picked.Count < count)
-            picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
+            picked = Apart(picked.Concat(candidates.Except(picked))).Take(count).ToList();
         return picked.ToImmutableList();
     }
 

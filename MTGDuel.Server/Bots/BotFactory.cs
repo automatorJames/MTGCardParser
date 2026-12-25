@@ -105,7 +105,7 @@ public static class BotFactory
 
         // (People: in the rollouts both sides fight as people do, two blockers on one attacker and even trades taken, by which the search judges its attacks.)
         var people = Flag("people", false);
-        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false));
+        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false), modes: Flag("modes", true), flow: Flag("flow", false), opens: Flag("opens", false));
         // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;
@@ -122,7 +122,7 @@ public static class BotFactory
             "heuristic" => Restrained(seed),
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
-                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true),
+                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Arriving: Flag("arriving", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true), Along: Flag("along", false), Opening: Flag("opening", true),
                 Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),

@@ -596,6 +596,9 @@ public sealed partial class Game
         }
         var agent = _agents[decider.Value];
         var response = (agent is IGameDecisionMaker withGame ? withGame.Decide(this, decision) : agent.Decide(State, decision)) ?? new DecisionResponse();
+        // "With different powers": of two alike picked together, the first.
+        if (decision is ChooseTargets { Unlike: { } unlike } && response is { Cancel: false, Objects: null, Targets: { } together })
+            response = response with { Targets = Filters.DistinctBy(together.Where(x => x.IsObject).Distinct(), unlike, State, x => State.Object(x.Object.Value) ?? State.LastKnownOf(x.Object.Value)).ToImmutableList() };
         // A pick that needs at least so many, answered with fewer ("as an additional cost to cast this spell, sacrifice a
         // creature" answered with none): the rest are taken from what's offered, in order, as the rules require them chosen
         // (Altar's Reap was cast and drew two with nothing sacrificed). Backing out is the way not to choose.

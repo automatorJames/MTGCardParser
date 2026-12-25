@@ -96,8 +96,8 @@ public static class RethinkCommand
         }
 
         // Two bots at every choice of the game: where they part, both plays to the end on the same deals, by the players each looks ahead with.
-        // (plays=…: two plays named, whatever the bots would do.)
-        var named = options.GetValueOrDefault("plays")?.Split('/').Select(x => x.Trim()).ToList();
+        // (plays=ONE|OTHER: two plays named, whatever the bots would do; a / between them does where neither names a Room.)
+        var named = (options.GetValueOrDefault("plays") is { } both ? both.Split(both.Contains('|') ? '|' : '/').Select(x => x.Trim()).ToList() : null);
         if (named is not null and not { Count: 2 })
             return Failed(2, "plays=pass/cast Shock at Hill Giant: two plays, in the words the bot's plans have");
         if ((args.FirstOrDefault(x => x.StartsWith("against=", StringComparison.Ordinal)) ?? (named is null ? null : "against=search")) is { } rival)

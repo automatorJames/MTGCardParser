@@ -65,6 +65,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Mirrors">As <paramref name="Twins"/> for attacks and blocks that differ only in which of two alike creatures goes or is blocked (one of two Glimmers beside Fear of Infinity), and for the same targets named in another order.</param>
 /// <param name="Through">The evaluation's clock counts only the power that gets past the blockers, and for less (<see cref="BoardView.Reaching"/>); off until a match says it helps.</param>
 /// <param name="Dwindling">Its library counts for how soon it may run out from about fifteen cards down, not only the last five (<see cref="EvaluationTerms.DwindlingCost"/>).</param>
+/// <param name="Arriving">What will be a creature once its time counters are gone (an impending Overlord) counts as part of that creature (<see cref="BoardView.Arriving"/>). Off until a match.</param>
 /// <param name="Unhurried">What it can do at any time and changes nothing yet (turning a creature up, a flash creature, an ability) waits: past its attack for after blocks, past its turn for its opponent's, or for its own end step while a trigger there counts it. Not a creature that attacks better for being turned up.</param>
 /// <param name="Explore">The chance that a searched decision is played by another of its better plans, for variety in recorded games: one within <see cref="SearchAgent.ExploreWithin"/> of the best, drawn by a softmax of the means. 0, the default, never.</param>
 /// <param name="Already">A spell isn't taken for one that wins on its own when passing wins as well with no one doing anything else (attackers already declared).</param>
@@ -80,6 +81,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Tappers">A creature that taps for something, kept home for that where blockers could kill it, is among the attacks to weigh, and goes when that is clearly better.</param>
 /// <param name="Order">Of two plays it can pay for in one turn, the one it chose and another, both orders are carried out, and where the board differs both are played out (<see cref="SearchAgent.FirstOfTwo"/>).</param>
 /// <param name="Spare">Block plans also with a creature that is little loss: one that leaves something behind as it dies, or has nothing left to do.</param>
+/// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
+/// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -140,6 +143,7 @@ public sealed record SearchOptions(
     bool Dear = true,
     double Explore = 0,
     bool Dwindling = false,
+    bool Arriving = false,
     bool Ganged = false,
     bool Clean = true,
     bool Twins = true,
@@ -158,7 +162,9 @@ public sealed record SearchOptions(
     bool PutOff = true,
     bool Tappers = true,
     bool Spare = true,
-    bool Order = true);
+    bool Order = true,
+    bool Along = false,
+    bool Opening = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -219,6 +225,9 @@ public sealed class SearchStats
 {
     public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices, Deferred;
     public double Seconds;
+
+    /// <summary>The longest it took over one decision.</summary>
+    public double Slowest;
 }
 
 /// <summary>
@@ -289,7 +298,7 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
 public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
 {
     readonly SearchOptions _options = options ?? new SearchOptions();
-    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling);
+    readonly BoardEvaluator _evaluator = (options?.Evaluator ?? BoardEvaluator.Default).Seeing((options ?? new SearchOptions()).Held, (options ?? new SearchOptions()).Exiled, (options ?? new SearchOptions()).Hidden, (options ?? new SearchOptions()).Through, (options ?? new SearchOptions()).Dwindling, (options ?? new SearchOptions()).Arriving);
     readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
 
     /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>
@@ -561,6 +570,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && _all.Where(x => x.Plan.Blocks is { } other && !CombatPlans.Spends(state, other)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } sparing } keeps
             && CombatPlans.Through(state, action.Player, sparing.Blocks) < state.Player(action.Player).Life && keeps.Mean >= _means.Max(x => x.Mean) - SpendingMargin * scale)
             best = sparing;
+        // Along: and what can't be lost by any block and isn't needed at home goes along when that scores as well (57.0% against 56.8% kept a Glimmer
+        // home from a lone 0/2).
+        if (_options.Along && best.Attackers is { } few && state.ActivePlayer == action.Player && _means.FirstOrDefault(x => x.Plan == best) is { Plan: not null } so
+            && _all.Where(x => x.Plan.Action == best.Action && x.Plan.Attackers is { } more && FreeAttackers.Along(state, action.Player, few, more) && x.Mean >= so.Mean - TradeMargin * scale)
+                .OrderByDescending(x => x.Plan.Attackers.Count).ThenByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } larger })
+            best = larger;
         // Its main phases: a permanent that would arrive idle only when it's clearly better than keeping it, and passing over
         // a permanent to keep an instant's mana (in the second) only when that's clearly better than casting it.
         if ((last || state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty) && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } keep } kept)
@@ -624,6 +639,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
+        Stats.Slowest = Math.Max(Stats.Slowest, clock.Elapsed.TotalSeconds);
         if (best.Attackers is not null)
         {
             _attackPlan = (state.Turn, best.Attackers);
@@ -1016,24 +1032,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     public static int? HardCounter(GameState state, ChooseOne modes)
     {
-        if (modes.Modes is not { Count: > 0 } effects
-            || state.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Controller != modes.Player) is not { Spell: { } spellId } item
-            || state.Object(spellId) is not { Card: var spell } || spell.ManaCost.ManaValue < 4)
-            return null;
-        var opponentMana = ManaPayment.Sources(state, item.Controller).Sum(x => x.Total) + state.Player(item.Controller).Pool.Total;
-        for (var mode = 0; mode < effects.Count; mode++)
-        {
-            var (counter, tax) = effects[mode] switch
-            {
-                MTGRulesIR.Model.CounterSpell plain => (plain, 0),
-                MTGRulesIR.Model.UnlessPaid { Effect: MTGRulesIR.Model.CounterSpell inner, Payment.Cost: MTGRulesIR.Model.PayMana { Symbols: var symbols } } => (inner, ManaCost.Parse(string.Concat(symbols)).ManaValue),
-                _ => (null, 0),
-            };
-            if (counter is null || tax > 0 && opponentMana >= tax || Heuristics.Restraint.DeadMode(state, modes.Player, effects[mode], modes.ModeSource))
-                continue;
-            return mode;
-        }
-        return null;
+        return Heuristics.Restraint.CounterMode(state, modes, leastWorth: 4);
     }
 
     /// <summary>A mode worth trying: one that would do something, or any while none would.</summary>
@@ -1092,7 +1091,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && HeuristicAgent.Rank(probe.State, must, _options.CardWards).All(x => x.Score < 0))
             return [];
         bool ForNothing(ChooseTargets asked, TargetRef x) => _options.Pinned && Heuristics.Restraint.NothingLeft(probe.State, asked.Source, x)
-            || _options.SaveTricks && Heuristics.Restraint.OutsideTheFight(probe.State, asked.Player, asked.Source, x)
+            || _options.SaveTricks && (Heuristics.Restraint.OutsideTheFight(probe.State, asked.Player, asked.Source, x) || Heuristics.Restraint.NoFightLeft(probe.State, asked.Player, asked.Source, x))
             || _options.Gives && (Heuristics.TargetIntent.GivesNothing(probe.State, asked, x) || Heuristics.TargetIntent.AlreadyAttachedTo(probe.State, asked, x));
         if (probe.Found is { Candidates.Count: > 0, Min: > 0 } wanted && wanted.Candidates.All(x => ForNothing(wanted, x)))
             return [];
@@ -1115,6 +1114,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (_options.Careful && NoKill(probe.State, prompt, ranked))
             return [];
         ranked = FarBehind(probe.State, prompt, ranked);
+        // What opens the way for an attack that wins is tried first of all.
+        if (_options.Opening && prompt.Max == 1 && probe.State.ActivePlayer == prompt.Player && probe.State.Step <= Step.BeginCombat && CombatPlans.Openers(probe.State, prompt.Player) is { Count: > 0 } openers
+            && openers.Select(TargetRef.Of).Where(x => prompt.Candidates.Contains(x) && Heuristics.TargetIntent.TakesOut(probe.State, prompt, probe.State.Object(x.Object.Value))).ToList() is { Count: > 0 } clears)
+        {
+            var way = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards).First(x => clears.Contains(x.Target));
+            ranked = [way, .. ranked.Where(x => !x.Target.Equals(way.Target))];
+        }
         return (_options.Twins ? ranked.DistinctBy(x => Alike(probe.State, x.Target)) : ranked).Take(_options.TargetOptions).Select(first =>
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
@@ -2066,6 +2072,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
         // A pump spell that makes this turn's attack lethal, before combat: not held as a trick, and passing isn't a candidate.
         var lethalMainPump = LethalMainPump(state, state.Priority, options);
+        // Nor is what takes the one blocker away that stands between its attack and the win: held for combat, Live or Die wasn't among its choices, and the
+        // mana for it turned a creature face up (the opponent at 5, tapped out, with Piggy Bank before a 2/2 and a 3/2 flier).
+        var opening = _options.Opening && state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer && options.Any(x => x is CastSpell) && CombatPlans.Openers(state, state.Priority) is { Count: > 0 } openers
+            ? Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell && Heuristics.Restraint.Opens(state, state.Priority, options[i], openers)).ToHashSet() : [];
         // Short of lands with none in hand, what finds one (Expedition Map, cast and then cracked) comes first; its worth too
         // shows only past the horizon.
         var landFinders = LandFinders(state, state.Priority, options);
@@ -2129,7 +2139,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
+            if (holdInstants && !lethalMainPump.Contains(i) && !opening.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
                 && !Heuristics.Restraint.KillsOnlyNow(state, state.Priority, instant))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
