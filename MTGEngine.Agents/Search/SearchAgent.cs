@@ -85,6 +85,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
 /// <param name="Hasty">A creature with haste is cast before combat, passing not weighed, also with an instant in hand that the mana open doesn't pay for, or pays for beside it: neither is a reason to wait.</param>
+/// <param name="Worn">Mana isn't paid to put an equipment on a creature it gives nothing now (<see cref="SearchAgent.WornForNothing"/>): before combat never, after it only when no spell in hand is left unpaid by it.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -168,7 +169,8 @@ public sealed record SearchOptions(
     bool Along = false,
     bool Opening = true,
     bool Within = false,
-    bool Hasty = true);
+    bool Hasty = true,
+    bool Worn = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -469,7 +471,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // Plain waste, whatever a few rollouts make of it: a trick after which the combat ends as it would have without it, and an attacker
         // tapped for mana that a land still to be played gives.
         if (action.Options.FindIndex(x => x is PassPriority) is var doNothing and >= 0
-            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p) || MovesItOnceMore(game.State, action.Player, action.Options, p)) > 0)
+            && plans.RemoveAll(p => ChangesNoCombat(game, action.Player, action.Options, p, doNothing) || TapsAnAttackerForALand(game, action.Player, action.Options, p) || MovesItOnceMore(game.State, action.Player, action.Options, p)
+                || _options.Worn && WornForNothing(game, action.Player, action.Options, p)) > 0)
         {
             if (plans.Count == 0)
                 plans.Add(new Plan(doNothing));
@@ -1378,7 +1381,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>The position once the plan is carried out on a copy and what it put on the stack has resolved; null if it can't be told.</summary>
-    static GameState After(Game game, PlayerId me, Plan plan)
+    static GameState After(Game game, PlayerId me, Plan plan) => Settling(game, me, plan)?.State;
+
+    /// <summary>The same with what the player could do then.</summary>
+    static Settled Settling(Game game, PlayerId me, Plan plan)
     {
         var settled = new Settled();
         try
@@ -1393,7 +1399,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         {
             return null;
         }
-        return settled.State;
+        return settled.State is null ? null : settled;
     }
 
     /// <summary>Whether the plan carried out brings a permanent that an attack of the player's this turn counts (<see cref="CountsForAnAttack"/>).</summary>
@@ -1446,6 +1452,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         readonly HeuristicAgent _meanwhile = new(0);
         public GameState State { get; private set; }
         public bool Offered { get; private set; }
+        /// <summary>What it could do then.</summary>
+        public ImmutableList<LegalAction> Options { get; private set; } = [];
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
@@ -1453,7 +1461,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 return _meanwhile.Decide(state, decision);
             if (!state.StackIsEmpty)
                 return DecisionResponse.Pass;
-            State = state;
+            (State, Options) = (state, choose.Options);
             Offered = wanted is not null && choose.Options.Any(x => Key(state, x) == wanted);
             throw new ProbeDone();
         }

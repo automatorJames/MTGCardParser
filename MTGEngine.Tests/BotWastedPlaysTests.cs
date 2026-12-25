@@ -55,6 +55,33 @@ public sealed class BotWastedPlaysTests
         return [.. Bot(with).Candidates(game.State, options).Select(i => new Plan(i).Describe(game.State, options))];
     }
 
+    static ObjectId The(Game game, string name) => game.State.Objects.Values.First(x => x.Card.Name.StartsWith(name, StringComparison.Ordinal)).Id;
+
+    /// <summary>What it weighs, plain waste struck out, at its first choice in that step of the first player's turn, in words; what it does where only that is left.</summary>
+    static List<string> Plans(Game game, Watching watching)
+    {
+        game.PlayTurn(P0);
+        return watching.Weighed ?? [];
+    }
+
+    sealed class Watching(SearchAgent bot, Step step) : IGameDecisionMaker
+    {
+        readonly HeuristicAgent _otherwise = new(0);
+        public List<string> Weighed { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAction { Paying: null } ? DecisionResponse.Pass : _otherwise.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (Weighed is null && game.State.Step == step && game.State.ActivePlayer == P0 && decision is ChooseAction { Paying: null } choose && choose.Player == P0)
+            {
+                bot.Decide(game, decision);
+                Weighed = [bot.LastTaken, .. bot.LastSearch.Select(x => x.Plan.ToString())];
+            }
+            return Decide(game.State, decision);
+        }
+    }
+
     // 151452 T6: one Mountain open, Clockwork Percussionist (1/1, haste) and Scorching Dragonfire in hand, the opponent without an untapped creature: it attacked first and cast the
     // Percussionist after combat, for in the rollouts a second untapped creature frightened the opponent's three Gremlins off.
     [Fact]
@@ -67,5 +94,27 @@ public sealed class BotWastedPlaysTests
         Assert.Contains(At(true, "Swamp", "Swamp", "Mountain"), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
         // Four pay for both.
         Assert.Equal(["cast Raging Goblin"], At(true, "Swamp", "Swamp", "Mountain", "Swamp"));
+    }
+
+    // 151448 T10: Chainsaw without a counter (+0/+0) went on Clockwork Percussionist for three of five mana, with Hand That Feeds and Turn Inside Out in hand.
+    [Fact]
+    public void An_equipment_that_gives_nothing_yet_is_not_paid_for()
+    {
+        List<string> At(Step step, bool worn, int counters, string equipment, params string[] hand)
+        {
+            // (No creature of the opponent's: the three damage as Chainsaw enters would kill it, and that is a counter.)
+            var watching = new Watching(Bot(x => x with { Worn = worn }), step);
+            var game = Board(watching, ["Mountain", "Mountain", "Mountain", "Grizzly Bears", equipment], [], hand);
+            if (counters > 0)
+                game.Emit(new CountersChanged(The(game, equipment), "rev", counters));
+            return [.. Plans(game, watching).Where(x => x.StartsWith("activate", StringComparison.Ordinal))];
+        }
+        Assert.NotEmpty(At(Step.Main1, false, 0, "Chainsaw"));
+        Assert.Empty(At(Step.Main1, true, 0, "Chainsaw"));
+        Assert.NotEmpty(At(Step.Main1, true, 1, "Chainsaw"));
+        // After combat, with nothing else for the mana, it may as well.
+        Assert.NotEmpty(At(Step.Main2, true, 0, "Chainsaw"));
+        Assert.Empty(At(Step.Main2, true, 0, "Chainsaw", "Hill Giant", "Raging Goblin"));
+        Assert.NotEmpty(At(Step.Main1, true, 0, "Cursed Windbreaker"));
     }
 }
