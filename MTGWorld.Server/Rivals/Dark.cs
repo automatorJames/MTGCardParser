@@ -4,10 +4,10 @@ static class DarkRivals
 {
     public static readonly Rival[] All =
     [
-        new("Preacher", "And Furthermore", "4 Preacher; 2 Beloved Chaplain; 2 Daybreak Chaplain; 1 Airlift Chaplain; 1 Exorcist; 1 Impassioned Orator; 1 Wanderbrine Preacher; 1 Angry Mob; 2 Serra Angel; 1 Evangelize; 1 Debtor's Pulpit; 3 Swords to Plowshares; 2 Pacifism; 1 Glorious Anthem; 17 Plains"),
-        new("Leviathan", "What the Tide Brought In", "3 Leviathan; 3 Harbor Serpent; 2 Colossal Whale; 1 Breaching Leviathan; 3 Kraken Hatchling; 2 Fog Bank; 1 Whelming Wave; 2 Unsummon; 3 Sky Diamond; 2 Fellwar Stone; 18 Island"),
-        new("Uncle Istvan", "No Visitors", "4 Uncle Istvan; 1 Istvan, Butcher of Eln; 2 Crypt Rats; 2 Thrashing Wumpus; 2 Bog Rats; 1 Faceless Butcher; 1 Murk Dwellers; 1 Rag Man; 1 Underworld Hermit; 1 Grandmother Sengir; 2 Bonesplitter; 3 Terror; 1 Drain Life; 1 Bone Flute; 17 Swamp"),
-        new("Ball Lightning", "Blink and It's Over", "4 Ball Lightning; 4 Spark Elemental; 2 Hellspark Elemental; 2 Hell's Thunder; 1 Blistering Firecat; 2 Arc Runner; 1 Skizzik; 4 Lightning Bolt; 2 Chain Lightning; 1 Incinerate; 1 Fireblast; 16 Mountain"),
-        new("Elves of Deep Shadow", "Under the Black Boughs", "4 Elves of Deep Shadow; 2 Llanowar Elves; 1 Deathrite Shaman; 1 Dwynen's Elite; 2 Imperious Perfect; 2 Shaman of the Pack; 1 Abomination of Llanowar; 1 Lys Alana Scarblade; 2 Lys Alana Huntmaster; 2 Poison-Tip Archer; 1 Nath's Elite; 1 Nath of the Gilt-Leaf; 2 Eyeblight's Ending; 1 Dark Heart of the Wood; 2 Overgrown Tomb; 1 Bayou; 1 Woodland Cemetery; 1 Llanowar Wastes; 7 Forest; 5 Swamp"),
+        new("Preacher", "And Furthermore", "4 Preacher; 3 Witch Hunter; 1 Exorcist; 2 Pikemen; 2 Keepers of the Faith; 1 Knights of Thorn; 2 Angry Mob; 2 Serra Angel; 3 Swords to Plowshares; 2 Brainwash; 1 Holy Light; 16 Plains; 1 Maze of Ith"),
+        new("Leviathan", "What the Tide Brought In", "3 Leviathan; 2 Giant Shark; 2 Segovian Leviathan; 1 Island Fish Jasconius; 2 Ghost Ship; 3 Apprentice Wizard; 1 Water Wurm; 1 Drowned; 1 Flood; 2 Tangle Kelp; 2 Phantasmal Terrain; 1 Amnesia; 1 Unsummon; 18 Island"),
+        new("Uncle Istvan", "No Visitors", "4 Uncle Istvan; 2 Bog Rats; 2 Bog Imp; 1 Cyclopean Mummy; 2 Murk Dwellers; 2 Rag Man; 1 The Fallen; 1 Banshee; 2 Eater of the Dead; 1 Frankenstein's Monster; 1 Runesword; 2 Terror; 1 Ashes to Ashes; 1 Word of Binding; 17 Swamp"),
+        new("Ball Lightning", "Blink and It's Over", "4 Ball Lightning; 3 Sisters of the Flame; 2 Brothers of Fire; 2 Fire Drake; 2 Blazing Effigy; 1 Fire Elemental; 3 Chain Lightning; 1 Blood Lust; 1 Mana Clash; 1 Blood Moon; 1 Eternal Flame; 1 Fissure; 1 Wheel of Fortune; 17 Mountain"),
+        new("Elves of Deep Shadow", "Under the Black Boughs", "4 Elves of Deep Shadow; 1 Savaen Elves; 2 Tracker; 2 Spitting Slug; 2 Hypnotic Specter; 2 Scarwood Bandits; 1 Marsh Viper; 2 Elven Riders; 2 Wormwood Treefolk; 1 Cockatrice; 1 Dark Heart of the Wood; 1 Venom; 2 Terror; 4 Bayou; 8 Forest; 5 Swamp"),
     ];
 }

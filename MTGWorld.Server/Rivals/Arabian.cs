@@ -5,13 +5,13 @@ static class ArabianRivals
     public static readonly Rival[] All =
     [
         // Blue
-        new("Serendib Efreet", "Poured Out", "4 Serendib Efreet; 3 Flying Men; 2 Zephyr Falcon; 2 Tempest Djinn; 1 Indentured Djinn; 1 Serendib Djinn; 1 Old Man of the Sea; 1 Giant Tortoise; 2 Unstable Mutation; 2 Unsummon; 2 Counterspell; 2 Psionic Blast; 17 Island"),
+        new("Serendib Efreet", "Poured Out", "4 Serendib Efreet; 4 Flying Men; 2 Serendib Djinn; 2 Old Man of the Sea; 2 Giant Tortoise; 1 Sindbad; 1 Dandân; 1 Island Fish Jasconius; 3 Unstable Mutation; 3 Psionic Blast; 1 Library of Alexandria; 16 Island"),
         // Black
-        new("Juzám Djinn", "Read the Small Print", "4 Juzám Djinn; 3 Dark Ritual; 3 Fledgling Djinn; 2 Junún Efreet; 3 Erg Raiders; 1 El-Hajjâj; 1 Khabál Ghoul; 1 Cuombajj Witches; 2 Drain Life; 2 Terror; 1 Oubliette; 17 Swamp"),
+        new("Juzám Djinn", "Read the Small Print", "4 Juzám Djinn; 3 Erg Raiders; 2 Junún Efreet; 2 Hasran Ogress; 2 Khabál Ghoul; 2 Cuombajj Witches; 1 El-Hajjâj; 1 Sorceress Queen; 1 Guardian Beast; 2 Oubliette; 3 Dark Ritual; 17 Swamp"),
         // Red
-        new("Kird Ape", "Can't See the Forest", "4 Kird Ape; 4 Raging Gorilla; 3 Ferocious Tigorilla; 2 Yavimaya Steelcrusher; 2 Gearbane Orangutan; 2 Simian Spirit Guide; 1 Gorilla Shaman; 2 Koth's Courier; 1 Kavu Recluse; 3 Lightning Bolt; 13 Mountain; 3 Yavimaya, Cradle of Growth"),
-        new("Ali from Cairo", "Barely a Scratch", "3 Ali from Cairo; 1 Ali Baba; 1 Aladdin; 2 Brothers of Fire; 2 Orcish Artillery; 2 Mijae Djinn; 2 Rukh Egg; 4 Lightning Bolt; 2 Flame Rift; 2 Char; 1 Earthquake; 1 Lightning Greaves; 17 Mountain"),
+        new("Kird Ape", "Can't See the Forest", "4 Kird Ape; 3 Hurr Jackal; 3 Bird Maiden; 3 Desert Nomads; 2 Ydwen Efreet; 2 Uthden Troll; 1 Roc of Kher Ridges; 1 Brass Man; 1 Flying Carpet; 2 Lightning Bolt; 1 Fireball; 4 Taiga; 2 Desert; 11 Mountain"),
+        new("Ali from Cairo", "Barely a Scratch", "3 Ali from Cairo; 1 Ali Baba; 2 Aladdin; 2 Mijae Djinn; 3 Rukh Egg; 2 Orcish Artillery; 2 Brass Man; 1 Dancing Scimitar; 2 Bottle of Suleiman; 1 Aladdin's Ring; 1 Jandor's Saddlebags; 2 Lightning Bolt; 1 Disintegrate; 1 Bazaar of Baghdad; 16 Mountain"),
         // Green
-        new("Erhnam Djinn", "Swinging Through", "4 Erhnam Djinn; 2 Nettletooth Djinn; 2 Ifh-Bíff Efreet; 1 Uktabi Efreet; 3 Llanowar Elves; 2 Vine Trellis; 2 Vinelasher Kudzu; 2 Canopy Baloth; 1 Vengevine; 1 Wyluli Wolf; 2 Vines of Vastwood; 1 Desert Twister; 17 Forest"),
+        new("Erhnam Djinn", "Swinging Through", "4 Erhnam Djinn; 3 Ifh-Bíff Efreet; 3 Ghazbán Ogre; 2 Nafs Asp; 2 Wyluli Wolf; 2 War Mammoth; 1 Singing Tree; 3 Llanowar Elves; 1 Giant Growth; 1 Drop of Honey; 1 Desert Twister; 1 Elephant Graveyard; 1 Diamond Valley; 15 Forest"),
     ];
 }
