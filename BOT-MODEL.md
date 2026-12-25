@@ -153,6 +153,26 @@ Written on 24 December 2026 at 13:49, before the first game of it was recorded.
 - The whole network was at its best after 50 of 600 steps and only remembered afterwards; more decisions, or a gentler training chosen on the four fifths, may get more.
 - The fifth kept back has now been looked at. A policy taught on the whole night's file is judged by strong ends or a match, not by a second look there.
 
+### Which word teaches the strong end, and the rule for the night's second recording
+
+Written on 24 December 2026 at 19:45, before any of that recording was made. From the first 1,507 decisions (88 deals, 174 games) played on to the end by strong bots, two deals a plan (seed 150,000,000), and where hand-made and c80 words are concerned also the strong study's 414. Every figure is a product of different deals, drawn by deal; about 25 policies and 30 words were looked at, and the intervals make no allowance for that.
+
+- **A longer look ahead doesn't tell more, only with more luck.** Points of the strong end's differences between plans that go with a word, all luck taken out, both samples: the hand-made and c80 words together 4.72 after one strong turn, 4.89 after two, 4.95 after three, 5.14 after four (one less two: -0.17, -0.96 to 0.88). With the luck of two deals left in: 3.83, 3.43, 3.08, 2.93. The mean of all three judges after one turn is the best of those tried on two deals (4.40, 2.53 to 6.12, on the 1,507 alone; the hand-made after two turns, tonight's first label, 3.74); not shown to be better, but it costs half the playing.
+- **The end itself is a poor teacher:** one end is off by 0.30, one word after a turn by 0.07. For the same hours who won is worth about a sixteenth of what a word after two turns is, and a last layer taught by it on 22,107 decisions got worse (-0.53 points by the strong end, -1.24 to 0.11).
+- **By hours,** in the measure "told squared, luck included": the three judges after one turn 2.1 times (1.4 to 5.6) the hand-made word after two; beyond what `e-words` says already also about 2, but there the interval says nothing (-0.1 to 17). The words before the opponent's turn look cheaper still, but tell less in the end (3.5 against 4.7), and the search sees them by itself.
+- **By kind of decision** nothing tells one turn from two (attacks 4.89 against 4.14 points on two deals, own main phase 3.30 against 2.54, blocks 3.29 against 3.57, answers 7.58 against 7.43; every difference's interval has 0 in it).
+- **Taught and tested.** The same recording taught to the whole network in three ways, three seeds each, read by the strong end, less `e-words`: one turn, the three judges' mean, all 17,707 decisions **+0.38 (0.08 to 0.75)**; two turns on half of them (the same playing) +0.26 (-0.04 to 0.58); two turns on all +0.31 (0.00 to 0.64). The match's policy (`n1`, the hand-made word after two turns) +0.51 (0.04 to 1.05) here, -0.05 (-0.27 to 0.12) on the 414, +0.37 (0.00 to 0.81) on both: the first sign of a gain by the strong end, no proof.
+- **Twice the decisions gained only 0.06 (-0.05 to 0.18).** Six times as many should be expected to add a little, not to change what the bot is.
+
+**What is recorded:** decisions of the live bot's games as before, every plan played on by search bots (8 rollouts) for **one** turn on 2 deals, the three judges' words at the turn's end and after that one turn, about sixteen decisions a game rather than eight (the game itself is by then nearly half the price, and decisions of different turns were found no more alike than those of different games). Seeds from 160,000,000. The strong ends of seed 150,000,000 run on beside it until their four hours are over.
+
+**What is made of it:** the label is the mean of the three judges after one turn over both deals (`judge=1,2,0,0`; `correct.py judge=hand1+c801+p961`), on this recording and the evening's (which has the same words). From `e-words`, the whole network (rate 5e-5, stopped where a tenth of the deals says) and the last layer; the better on two other tenths is the candidate. The deals of `decisions.held` stay out of the training; how much of the label the candidate tells there is told, and decides nothing.
+
+**How it is judged,** in this order, one candidate only:
+1. The guard gives its weight (16, 24 or 32), as before.
+2. The strong ends of seed 150,000,000, **only the deals that aren't among the first 1,507 decisions**: about 3,000 decisions of 230 deals, read by nobody before the candidate is fixed. The measure is the points of the strong end told, less those of `e-words`; its interval will be about 0.22 either way. **At least +0.2: a match. Less: no match,** and no second candidate on these deals.
+3. The match: 1,000 pairs from seed 997,000,000 against the bot that is live by then. Live only if the interval by pairs is wholly above 50%.
+
 ## Notes of 23 December 2026: outside data and other projects
 
 Looked up on the web; what a source says is marked where it wasn't checked at the source itself.
