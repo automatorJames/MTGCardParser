@@ -55,6 +55,9 @@ export class Kit {
     }
   }
 
+  /** So many of one small solid thing, drawn at one go. */
+  many(shape: THREE.BufferGeometry, n: number): THREE.InstancedMesh { const m = this.keep(new THREE.InstancedMesh(this.keep(shape), this.skins.plain, n)); m.frustumCulled = false; this.group.add(m); return m }
+
   /** A sheet of light that is bright along one edge and gone at the other (shaft), or anything else that only adds its light. */
   soft(paint: THREE.BufferGeometry, opacity: number): THREE.Mesh {
     return new THREE.Mesh(this.keep(paint), this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })))

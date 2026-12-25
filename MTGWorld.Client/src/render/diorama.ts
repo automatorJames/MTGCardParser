@@ -15,7 +15,8 @@ import { type HatArt, HATS, hatTick, wear, WORN_H, WORN_W } from '../art/hats.ts
 import { REEL, SAT } from '../art/legs.ts'
 import type { Pose } from '../feet.ts'
 import { gloom, lampAt } from '../world/day.ts'
-import { houseModel, Model, type Skin } from '../art/models.ts'
+import { houseModel } from '../art/houses/index.ts'
+import { Model, type Skin } from '../art/models.ts'
 import { MOODS } from '../art/palette.ts'
 import { Pixels } from '../art/pixels.ts'
 import { propArt } from '../art/props/index.ts'
@@ -305,7 +306,9 @@ export class Diorama {
       this.stage.ground.add('beyond', apron)
     }
     for (const s of area.sites) this.raise(s)
-    area.houses.forEach((h, i) => this.place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y, area.sites[i]))
+    // Every house is one of a kind, so those of the last town are let go.
+    if (area.houses.length) for (const [key, parts] of this.models) if (key.startsWith('house/')) { for (const p of parts) p.geometry.dispose(); this.models.delete(key) }
+    area.houses.forEach((h, i) => this.place(`house/${i}`, () => houseModel(area, i), h.x, h.y, area.sites[i]))
     this.plant()
   }
 
@@ -962,6 +965,7 @@ export class Diorama {
     // The ground and what moves on it; and whatever stands about, which gives way.
     for (const skin of Object.values(this.skins)) add(skin, { solid: true })
     add(this.skins.glow)
+    add(this.skins.plain, { many: true })
     add(new Lit(cut), { shade: true })
     for (const many of [false, true]) {
       for (const skin of Object.values(this.things)) add(skin, { many, solid: true })
