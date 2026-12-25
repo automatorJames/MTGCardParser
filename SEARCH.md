@@ -69,12 +69,23 @@ before attackers are declared, a creature that could be cast as well afterwards 
 instant makes). It is only left out when casting it and passing come to the same position but for the creature. An answer to
 the stack, a creature given up for an edict, one tapped as it arrives or a card about to be discarded is weighed as before.
 
+**What can wait for the blocks** (`Blocked`, on by default; `blocked`): once its own attackers are declared, a pump, an aura or
+creature with flash, an ability or a creature turned up isn't a candidate before the opponent has blocked, when carrying it
+out leaves every creature able to block the same attackers as before, and no life or card changes but the card itself. What
+gives flying or menace, taps or removes a blocker, answers the stack or sets off something else is weighed as before. A helping
+aura with flash is also held before the attack, as `HoldTricks` holds an instant. A flash creature that does nothing for the
+attack waits past it, for the opponent's turn (`Midway`).
+
 ### 3. Split targeting spells by target, and modal spells by mode
 
 A spell or ability that targets becomes several candidates, one for each of its three likeliest targets, as ranked by
 `HeuristicAgent.Rank`. To find out what it can target, the search starts casting it on a copy of the game and stops
 at the target prompt. When that prompt comes up for real, in a rollout or in the actual game, the planned target is
 chosen.
+
+For what takes a permanent away, or its abilities, a target counts for what it lends the others too (`Lends`, on by default;
+the arena's and the service's `lends`): their creatures as they are, less as they would be without it. A creature so moved
+up is tried besides the likeliest three by body, not instead of one of them.
 
 A modal spell becomes one candidate per mode (up to four), each with its own likeliest targets, found the same way.
 

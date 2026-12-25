@@ -101,6 +101,7 @@ public sealed partial class SearchAgent
                 : Heuristics.Restraint.ArrivesIdle(state, me, options[p.Action], _options.Returns) ? "struck: arrives idle"
                 : state.Step == Step.Main1 && NothingForCombat(game, me, options, p) ? "struck: nothing for this combat (Later)"
                 : state.ActivePlayer != me && state.Step < Step.DeclareAttackers && (state.StackIsEmpty ? state : After(game, me, new Plan(pass))) is { } without && AsGoodAfterAttackers(game, me, options, p, without) ? "struck: as good once attackers are declared (Lurks)"
+                : state.ActivePlayer == me && state.Step == Step.DeclareAttackers && AsGoodAfterBlocks(game, me, options, p) ? "struck: as good after the blocks (Blocked)"
                 : ChangesNothingYet(game, me, options, p) ? "struck: as good later (Unhurried)" : "struck: other", p));
         foreach (var (kind, plan) in Unweighed(game, choose, listed, most, tooMany))
             left.Add((kind switch

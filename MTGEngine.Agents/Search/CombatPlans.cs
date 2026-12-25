@@ -162,6 +162,14 @@ public static partial class CombatPlans
     static int Fewest(GameState state, (GameObject Object, Characteristics Traits) attacker) =>
         Math.Max(Game.FewestBlockers(state, attacker.Object), attacker.Traits.HasKeyword("Menace") ? 2 : 1);
 
+    /// <summary>Which of the opponent's creatures can block which of the player's attackers, and how many it takes, as words to compare.</summary>
+    public static string WaysToBlock(GameState state, PlayerId me)
+    {
+        var blockers = Blockers(state, x => x != me);
+        return string.Join("; ", state.Battlefield.Where(x => x.Controller == me && x.Attacking).OrderBy(x => x.Id.Value).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Select(a => $"{a.Object.Id.Value} {Fewest(state, a)}: {string.Join(" ", blockers.Where(b => CanBlock(state, b, a)).Select(b => b.Object.Id.Value).Order())}"));
+    }
+
     /// <summary>Whether the rules let the creature attack this turn, its controller's (or their next, for what is <paramref name="later"/> untapped and no longer new).</summary>
     public static bool CanAttack(GameState state, GameObject creature, Characteristics traits, bool later = false) =>
         traits.IsCreature && (later || !creature.Tapped && (!creature.EnteredThisTurn || traits.HasKeyword("Haste") || traits.Cant("AttackAsThoughHaste")))
