@@ -845,4 +845,30 @@ public sealed class BotJudgementTests3
         Assert.True(with + 6 < without, $"{with} against {without}");
         Assert.True(Spent(true, "Overlord of the Floodpits") >= 10);
     }
+
+    // The rollouts' player equipped one time in twelve, and then its most valuable creature, able to attack or not.
+    [Fact]
+    public void With_equips_the_simple_player_equips_its_best_attacker_with_mana_left_over()
+    {
+        // How often in ten turns Glimmerlight (equip {1}) ends on the creature named. (Patchwork Beastie, the biggest, can't attack without delirium.)
+        int On(string bearer, bool equips, int lands, string before, params string[] hand) => Count(10, seed =>
+        {
+            var game = Board(new HeuristicAgent(seed, abilityChance: equips ? 1 : 0.08, equips: equips), null, "Forest", lands,
+                [("Glimmerlight", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield), ("Llanowar Elves", P0, Zone.Battlefield), ("Patchwork Beastie", P0, Zone.Battlefield), .. hand.Select(x => (x, P0, Zone.Hand))]);
+            if (before is not null)
+                game.Emit(new Attached(The(game, "Glimmerlight"), The(game, before)));
+            game.PlayTurn(P0);
+            return game.State.Object(The(game, "Glimmerlight")).AttachedTo is { } on && on == The(game, bearer);
+        });
+        Assert.Equal(10, On("Grizzly Bears", true, 3, null));
+        Assert.InRange(On("Grizzly Bears", false, 3, null), 0, 5);
+        // On one that can't attack yet it goes to one that can; on one that can, it stays, though another is stronger.
+        Assert.Equal(10, On("Grizzly Bears", true, 3, "Patchwork Beastie"));
+        Assert.Equal(10, On("Llanowar Elves", true, 3, "Llanowar Elves"));
+        // A creature is cast before the mana goes into equipping. (The sixth Forest is the turn's draw.)
+        var casting = Board(new HeuristicAgent(1, equips: true), null, "Forest", 5, ("Glimmerlight", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield), ("Craw Wurm", P0, Zone.Hand));
+        casting.PlayTurn(P0);
+        Assert.Contains(casting.State.Battlefield, x => x.Card.Name == "Craw Wurm");
+        Assert.Null(casting.State.Object(The(casting, "Glimmerlight")).AttachedTo);
+    }
 }

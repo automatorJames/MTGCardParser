@@ -230,6 +230,42 @@ public sealed class BotJudgementTests
         }
     }
 
+    /// <summary>At its first choice of the step three bigger creatures come, and it notes which the bot would try an equipment on; else passes.</summary>
+    sealed class Equips(Step step) : IGameDecisionMaker
+    {
+        readonly PassiveAgent _rest = new();
+        public List<string> Tried { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => _rest.Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (Tried is null && decision is ChooseAction { Paying: null } choose && choose.Player == P0 && game.State.Step == step && game.State.StackIsEmpty)
+            {
+                foreach (var come in new[] { "Craw Wurm", "Hill Giant", "Patchwork Beastie" })
+                    Put(game, Named(come), P0);
+                Tried = [.. Bot(1).Plans(game, choose).Where(p => choose.Options[p.Action] is ActivateAbility && p.Targets is not null).Select(p => game.State.Object(p.Targets[0].Object.Value).Card.Name)];
+            }
+            return _rest.Decide(game.State, decision);
+        }
+    }
+
+    // Conductive Machete was tried only on two Insects and The Swarmweaver, just come, with three creatures able to attack beside them.
+    [Fact]
+    public void Equipment_goes_first_to_a_creature_that_can_attack()
+    {
+        List<string> Tried(Step step)
+        {
+            var asks = new Equips(step);
+            Board(asks, null, "Forest", 5, ("Glimmerlight", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield)).PlayTurn(P0);
+            return asks.Tried;
+        }
+        Assert.Equal(3, Tried(Step.Main1).Count);
+        Assert.Equal("Grizzly Bears", Tried(Step.Main1)[0]);
+        // After combat, by worth as before.
+        Assert.DoesNotContain("Grizzly Bears", Tried(Step.Main2));
+    }
+
     // Winter's Intervention (2 damage) at a 3/3; Stay Hidden, Stay Silent on its own creature with no other.
     [Fact]
     public void Damage_that_kills_nothing_and_a_harmful_aura_for_its_own_arent_candidates()

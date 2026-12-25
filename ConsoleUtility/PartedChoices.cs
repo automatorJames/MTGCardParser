@@ -31,7 +31,8 @@ sealed record MadeAttack(int Turn, int Able, int Against, int Sent);
 /// <param name="at">Only at this step of the player's own turns (null: everywhere).</param>
 /// <param name="from">Only from this one of the player's own turns on.</param>
 /// <param name="to">And to this one.</param>
-sealed class PartedChoices(SearchAgent plays, IReadOnlyList<(string Name, Func<SearchAgent> Make)> others, int playouts, int strong, IReadOnlyList<Func<int, IDecisionMaker>> strongPlayers, Step? at = null, int from = 0, int to = int.MaxValue) : IGameDecisionMaker
+/// <param name="where">Only at positions of this kind (null: all), as the player to choose sees them.</param>
+sealed class PartedChoices(SearchAgent plays, IReadOnlyList<(string Name, Func<SearchAgent> Make)> others, int playouts, int strong, IReadOnlyList<Func<int, IDecisionMaker>> strongPlayers, Step? at = null, int from = 0, int to = int.MaxValue, Func<GameState, PlayerId, bool> where = null) : IGameDecisionMaker
 {
     public List<PartedChoice> Found { get; } = [];
     public List<AskedAttack> Asked { get; } = [];
@@ -40,6 +41,13 @@ sealed class PartedChoices(SearchAgent plays, IReadOnlyList<(string Name, Func<S
     public DecisionResponse Decide(GameState state, Decision decision) => plays.Decide(state, decision);
 
     bool Here(GameState state, PlayerId player) => (state.Turn + 1) / 2 is var own && own >= from && own <= to && (at is not { } step || state.Step == step && state.ActivePlayer == player);
+
+    /// <summary>Whether the player is about to attack and has a creature that two blockers together would kill for less, as the rollouts' player of <c>ganged=1</c> sees it.</summary>
+    public static bool Offered(GameState state, PlayerId player) => state.ActivePlayer == player && state.Step == Step.BeginCombat && state.StackIsEmpty
+        && CombatPlans.Attacks(state, player).SelectMany(x => x).Distinct().Any(x => CombatPlans.OfferedToTwo(state, player, x));
+
+    /// <summary>Whether either player has an equipment on the battlefield.</summary>
+    public static bool Equipment(GameState state, PlayerId player) => state.Battlefield.Any(x => !x.FaceDown && x.Card.Subtypes.Contains("Equipment"));
 
     static int Against(GameState state, PlayerId player) => state.Battlefield.Count(x => x.Controller != player && !x.Tapped && Characteristics.Of(state, x).IsCreature);
 
@@ -50,7 +58,7 @@ sealed class PartedChoices(SearchAgent plays, IReadOnlyList<(string Name, Func<S
         var state = game.State;
         if (decision is ChooseAttackers { Candidates.Count: > 0 } attackers && (state.Turn + 1) / 2 is var own && own >= from && own <= to)
             Made.Add(new(state.Turn, attackers.Candidates.Count, Against(state, attackers.Player), response.Attacks is { Count: > 0 } sentAt ? sentAt.Select(x => x.Attacker).Distinct().Count() : response.Objects?.Count ?? 0));
-        if (decision is not ChooseAction { Paying: null } choose || !Here(state, choose.Player) || plays.Stats.Searched == searched || plays.LastTaken is not { } taken || !game.CanCopy)
+        if (decision is not ChooseAction { Paying: null } choose || !Here(state, choose.Player) || where?.Invoke(state, choose.Player) == false || plays.Stats.Searched == searched || plays.LastTaken is not { } taken || !game.CanCopy)
             return response;
         // (What each play comes to is played out once, whichever bots would make it.)
         var known = new Dictionary<string, (double[] Won, double[][] Strong)>();
