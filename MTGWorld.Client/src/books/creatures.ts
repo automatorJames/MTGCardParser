@@ -11,6 +11,8 @@ export interface Guide {
   coins: { kind: string; came: number; went: number }[]
   counts: { kind: string; times: number }[]
   drafts: { set: string; place: number }[]
+  /** By which ways cards came (Copy.how), how many of them shone, the packs opened, the drafts sat down to, and the cards that went over a counter. */
+  hoard: { came: { kind: string; times: number }[]; foils: number; packs: number; drafts: number; sold: number }
 }
 
 export type Creature = (typeof ROSTER)[number]

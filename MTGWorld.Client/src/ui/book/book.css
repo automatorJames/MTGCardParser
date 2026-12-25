@@ -19,7 +19,7 @@
 .tome .tome-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 108px; padding-right: 10px; }
 .tome .tome-body.alone { padding: 0; }
 
-.tome .volume { --pw: calc(var(--cw) * 3 + 76px); --ph: calc(var(--ch) * 3 + 116px); display: flex; flex-direction: column; gap: 10px; }
+.tome .volume { --pw: calc(var(--cw) * 3 + 76px); --ph: calc(var(--ch) * 3 + 161px); display: flex; flex-direction: column; gap: 10px; }
 .tome .cover { position: relative; display: flex; padding: 13px 18px; border-radius: 9px; background: var(--leather); background-size: 384px; image-rendering: pixelated; box-shadow: 0 20px 50px #000c, inset 0 0 0 2px #8a5a42, inset 0 0 0 5px #38201690, inset 0 0 40px #0006; perspective: 2600px; }
 /* The stitching. */
 .tome .cover::before { content: ''; position: absolute; inset: 7px; border: 1px dashed #c9986a90; border-radius: 6px; pointer-events: none; }
@@ -73,13 +73,36 @@
 .tome .sheetlet p.running { margin: 0 0 4px; }
 
 /* A pocket is clear plastic let into the page; an empty one shows the page, and what is written on it. */
-.tome .pockets { display: grid; grid-template-columns: repeat(3, calc(var(--cw) + 8px)); grid-auto-rows: calc(var(--ch) + 8px); gap: 7px; justify-content: center; }
+.tome .pockets { display: grid; grid-template-columns: repeat(3, calc(var(--cw) + 8px)); grid-auto-rows: calc(var(--ch) + 23px); gap: 7px; justify-content: center; }
 .tome .pocket { position: relative; display: block; border: 0; padding: 4px; border-radius: 3px; background: #6a4a2a2e; box-shadow: inset 0 0 0 1px #fff6, inset 0 2px 3px #4a2c1450, 0 1px 0 #fff7; text-align: left; }
 .tome .pocket::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 3px; background: linear-gradient(115deg, #fff0 32%, #ffffff3d 38%, #ffffff12 47%, #fff0 48%, #fff0 70%, #ffffff24 74%, #fff0 80%); pointer-events: none; }
 .tome button.pocket:hover { background: #6a4a2a50; }
 .tome .pocket.out { box-shadow: 0 0 0 3px #d79a2b; }
 .tome .pocket .under { position: absolute; left: 7px; top: 1px; width: var(--cw); height: var(--ch); border-radius: 4px; background: #cbb894; border: 1px solid #5a4230; }
 .tome .pocket .pixel-card { position: relative; z-index: 1; }
+/* Below the card, where it hides nothing: what shape it is in, and how many there are. */
+.tome .pockets .grade, .tome .pockets .times { bottom: 2px; padding: 0 3px; background: none; box-shadow: none; border: 0; color: var(--ink); font-size: 16px; line-height: 15px; }
+/* What is in a button is held to its middle, but for this. */
+.tome .pockets .pocket:not(.missing) { display: flex; flex-direction: column; justify-content: flex-start; }
+.tome .pockets .grade { left: 4px; }
+.tome .pockets .times { top: auto; right: 4px; font-size: 19px; }
+.tome .pockets .grade.g-LP { color: #6b4e08; } .tome .pockets .grade.g-MP { color: #8a4a10; } .tome .pockets .grade.g-HP, .tome .pockets .grade.g-D { color: var(--red); }
+.tome .pockets .foil { inset: 6px 6px 21px; }
+.tome .pin { position: relative; display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb09a 0 18%, #d8402c 45%, #8e2016); box-shadow: 2px 3px 2px #0005; font-size: 0; }
+.tome .pocket .pin { position: absolute; top: 3px; left: calc(50% - 8px); width: 16px; height: 16px; z-index: 3; }
+.tome .wishing { align-self: center; display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 14px; border: 1px solid #b98a3a; background: #fff2c8; rotate: -1deg; box-shadow: 0 2px 4px #3a1d0a40; }
+.tome .wishing:hover { background: #ffe9a6; }
+.tome .look .wish { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tome .look .wish button { display: flex; align-items: center; gap: 9px; background: #251d30; border: 1px solid #55465f; border-radius: 4px; padding: 7px 14px; }
+.tome .look .wish button.go, .tome .look .wish button:hover:not(:disabled) { border-color: #ffd98a; }
+.tome .look .wish button.go { background: #6a4f86; }
+.tome .look .wish .hand { margin: 4px 0 0; font-size: 14px; color: #d9ccba; }
+.tome .look .oops { color: #f0a08c; }
+.tome .again { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tome .again .stamp, .tome .again .stamped { padding: 2px 9px; border: 1.5px dashed #8a7f76a0; border-radius: 12px; font-size: 14px; color: var(--pencil); white-space: nowrap; }
+.tome .again .stamped { border: 1.5px solid #b98a3a; background: #fff2c8; color: var(--ink); }
+.tome .again .stamped .star { width: 13px; height: 13px; margin: 0 5px -1px 0; }
+.tome .again .take { font-size: 14px; padding: 3px 10px; }
 .tome .pocket.none { background: none; box-shadow: none; }
 .tome .pocket.none::after { display: none; }
 .tome .pocket.missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; text-align: center; padding: 10px; background: #fff3; color: var(--pencil); }
@@ -118,6 +141,9 @@
 .tome .contents li.yet .hand { font-size: 12px; line-height: 1; }
 .tome .contents li.yet button { cursor: default; color: var(--pencil); opacity: .45; background: none; }
 .tome .contents > p.hand { margin-top: auto; margin-bottom: 26px; text-align: center; }
+.tome .contents .next { margin: auto 0 26px; }
+.tome .contents .next p { display: flex; justify-content: space-between; font-size: 15px; }
+.tome .contents .next p.hand { display: block; margin-top: 5px; font-size: 13px; text-align: center; }
 .tome .set-title { padding-bottom: 34px; }
 .tome .set-title h2 { font-size: 42px; margin-top: 12px; }
 .tome .set-title > p { text-align: center; }
@@ -130,6 +156,7 @@
 .tome .set-title li .fill, .tome .title li > :last-child { grid-column: 1 / -1; }
 .tome .set-title li > :last-child { min-height: 28px; font-size: 14px; color: var(--faded); justify-self: start; }
 .tome .set-title li > .take { color: #33200a; }
+.tome .set-title li.round > :last-child { grid-column: 1 / -1; }
 .tome .set-title li.set { border-top: 1px solid #8a6a4870; padding-top: 10px; }
 
 .tome .look { width: 284px; flex: none; text-align: center; color: #cfc3b4; max-height: 100%; overflow-y: auto; }
@@ -188,6 +215,14 @@
 .tome .shares small { text-align: right; font-size: 14px; }
 .tome .shares .untried { opacity: .5; }
 .tome .proudest { display: flex; align-items: center; gap: 18px; margin: 6px 0; padding: 8px 14px; border: 1px solid #8a6a4860; border-radius: 4px; background: #fff5; text-align: left; }
+.tome .cabinet { display: flex; justify-content: space-evenly; margin: 14px 0 16px; }
+.tome .cabinet figure { margin: 0; width: 146px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
+.tome .cabinet small { color: var(--faded); font-size: 14px; }
+.tome .cabinet b { margin-top: 4px; font-size: 15px; line-height: 1.15; }
+.tome .cabinet .hand { font-size: 13px; color: var(--pencil); }
+.tome .records .tally { text-align: center; margin: 8px 0 14px; }
+.tome .records .tally b { font: 400 34px/1 'Jersey 10', monospace; }
+.tome .shares.ways li { grid-template-columns: 168px 1fr 52px; line-height: 2.1; }
 .tome .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding-bottom: 20px; }
 .tome .two .proudest { padding: 8px 10px; gap: 10px; }
 .tome .two .proudest b { font-size: 15px; line-height: 1.15; }

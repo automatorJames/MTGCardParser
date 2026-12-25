@@ -25,7 +25,7 @@ export function PickOne({ onClose, say }: ScreenProps) {
       <div className="pick-three">
         {pick.cards.map((c, i) => { const card = pool?.byName.get(c.name); return (
           <button key={c.name} className={`pocket${chosen ? chosen === c.name ? ' mine' : ' not' : ''}`} style={{ animationDelay: `${i * 110}ms` }} aria-label={c.name} disabled={!!chosen} onClick={() => void take(c.name)}>
-            {card ? <><PixelCard card={card} width={250} /><Mark of={c} /></> : null}
+            {card ? <><PixelCard card={card} width={250} offered={chosen ? undefined : c.set} /><Mark of={c} /></> : null}
           </button>
         ) })}
       </div>

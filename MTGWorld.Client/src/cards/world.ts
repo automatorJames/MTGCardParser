@@ -28,6 +28,8 @@ export interface Sleeves { kind: number; name: string; price: number; duels: num
 export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null; sleeves: Sleeves[] }
 /** A duel for a card out of each deck: the match, as the duel hub knows it, against whom, how many lands the player's deck had to be made up with, and which cards were too worn to be in it. */
 export interface Duel { id: number; match: string; foe: string; deckName: string; yours: string; theirs: string; lands: number; land: string | null; worn?: string[] | null; copy?: number | null
+  /** The set their card is from, if it is of their own. */
+  theirSet?: string | null
   /** What each side begins with. */
   you?: SideView | null; them?: SideView | null }
 export interface SideView { life: number; lands: number; cards: number; inPlay: string[] }

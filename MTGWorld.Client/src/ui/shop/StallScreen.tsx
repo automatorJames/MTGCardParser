@@ -7,7 +7,7 @@ import { usePlayer } from '../../cards/world.ts'
 import type { Stall } from '../../world/shops/uses.ts'
 import { CABINET } from '../../world/trade/words.ts'
 import { Keeper, Portrait } from './Keeper.tsx'
-import { act, type Answer, type Deed, enter, slips, type Store, type Won } from './stores.ts'
+import { act, type Answer, type Deed, type Doubt, enter, slips, type Store, type Won } from './stores.ts'
 import './shop.css'
 
 /** What each stall is given: where it is, the store, all the cards there are, and how to do something, which answers null where the store said no. */
@@ -15,7 +15,7 @@ interface Bench { at: Stall; store: Store; pool: Pool; coins: number; busy: bool
 const wait = (ms: number) => new Promise(f => setTimeout(f, ms))
 
 const Cards = ({ of, pool, width = 150 }: { of: Won[]; pool: Pool; width?: number }) => (
-  <div className="haul">{of.map((c, i) => { const card = pool.byName.get(c.name); return card ? <div key={c.copy} className="ware" style={{ animationDelay: `${i * 70}ms` }}><PixelCard card={card} width={width} />{c.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}</div> : null })}</div>
+  <div className="haul">{of.map((c, i) => { const card = pool.byName.get(c.name); return card ? <div key={c.copy} className="ware" style={{ animationDelay: `${i * 70}ms` }}><PixelCard card={card} width={width} offered={c.set} but={c.copy} />{c.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}</div> : null })}</div>
 )
 
 /** Three cards on the block, and four people who want them too. */
@@ -49,7 +49,7 @@ function Auction({ at, store, pool, coins, busy, say, go }: Bench) {
       <div className="easels">
         {store.lots.map((l, i) => { const c = pool.byName.get(l.name); return c ? (
           <button key={i} className={`ware easel${i === on ? ' out' : ''}${l.won !== null ? ' used' : ''}`} disabled={calling} onClick={() => { setOn(i); say(l.won === null ? `Lot ${i + 1}: ${l.name}. We open at ${l.leader === null ? l.next : l.bid}.` : 'That one is gone.') }}>
-            <PixelCard card={c} width={i === on ? 214 : 150} />{l.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}
+            <PixelCard card={c} width={i === on ? 214 : 150} offered={l.won ? undefined : l.set} />{l.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}
             <span className="lot">{l.won ? 'Yours' : l.won === false ? 'Sold' : `Lot ${i + 1}`}</span>
           </button>
         ) : null })}
@@ -74,18 +74,19 @@ function Auction({ at, store, pool, coins, busy, say, go }: Bench) {
 
 /** Six cards that look a good deal better than they cost. */
 function Tray({ store, pool, coins, busy, say, go }: Bench) {
-  const [on, setOn] = useState<number | null>(null), [got, setGot] = useState<{ card: Won; fake: boolean } | null>(null)
-  const one = store.tray.find(t => t.id === on), card = got ? pool.byName.get(got.card.name) : one && pool.byName.get(one.name)
+  const [on, setOn] = useState<number | null>(null), [got, setGot] = useState<{ card: Won; fake: boolean; of: Doubt } | null>(null)
+  // The very copy, flaws and all: whoever has an eye for it can tell before they pay.
+  const one = store.tray.find(t => t.id === on), seen = got?.of ?? one, card = seen && pool.byName.get(seen.name)
   return (
     <div className="tray">
       <div className="spill">
-        {store.tray.map((t, i) => { const c = pool.byName.get(t.name); return c ? <button key={t.id} className={`ware${on === t.id ? ' out' : ''}`} style={{ rotate: `${((i * 37) % 13) - 6}deg` }} onClick={() => { setOn(t.id); setGot(null); say(['I\u2019m told it\u2019s genuine. I\u2019m told a lot of things.', 'The gentleman who left it was running at the time.', 'Hold it to the light if you like. We haven\u2019t any.', 'Fine card. Fine card. Don\u2019t bend it.'][i % 4]) }}><PixelCard card={c} width={150} /><span className="price"><Coins n={t.price} /></span></button> : null })}
+        {store.tray.map((t, i) => { const c = pool.byName.get(t.name); return c ? <button key={t.id} className={`ware${on === t.id ? ' out' : ''}`} style={{ rotate: `${((i * 37) % 13) - 6}deg` }} onClick={() => { setOn(t.id); setGot(null); say(['I\u2019m told it\u2019s genuine. I\u2019m told a lot of things.', 'The gentleman who left it was running at the time.', 'Hold it to the light if you like. We haven\u2019t any.', 'Fine card. Fine card. Don\u2019t bend it.'][i % 4]) }}><PixelCard card={c} width={150} copy={t} offered={t.set} /><span className="price"><Coins n={t.price} /></span></button> : null })}
         {!store.tray.length ? <p className="quiet">Only the velvet is left. That’s for sale too.</p> : null}
       </div>
       <div className="verdict">
-        {card ? <div className={`shown small${got ? (got.fake ? ' fake' : ' real') : ''}`}><PixelCard card={card} width={234} />{got ? <span className="stamp">{got.fake ? 'Fake' : 'Real'}</span> : null}</div> : <p className="quiet">About every other one is what it says it is. Nobody here will tell you which.</p>}
+        {card ? <div className={`shown small${got ? (got.fake ? ' fake' : ' real') : ''}`}><PixelCard card={card} width={300} copy={seen} offered={got || !one ? undefined : one.set} />{got ? <span className="stamp">{got.fake ? 'Fake' : 'Real'}</span> : null}</div> : <p className="quiet">About every other one is what it says it is. Nobody here will tell you which, but nobody minds if you look closely.</p>}
         {got ? <p>{got.fake ? 'Out in the daylight, the back is the wrong brown. No store will take it.' : 'Out in the daylight it\u2019s as real as rain.'}</p>
-          : one ? <button className="go" disabled={busy || one.price > coins} onClick={async () => { const a = await go('tray', { id: one.id }); if (a?.cards) { setGot({ card: a.cards[0], fake: !!a.fake }); say(a.fake ? 'No refunds. It\u2019s on the sign.' : 'See? Would I lie? Don\u2019t answer that.') } }}>Take it for <Coins n={one.price} /></button> : null}
+          : one ? <button className="go" disabled={busy || one.price > coins} onClick={async () => { const a = await go('tray', { id: one.id }); if (a?.cards) { setGot({ card: a.cards[0], fake: !!a.fake, of: one }); say(a.fake ? 'No refunds. It\u2019s on the sign.' : 'See? Would I lie? Don\u2019t answer that.') } }}>Take it for <Coins n={one.price} /></button> : null}
       </div>
     </div>
   )
@@ -174,7 +175,7 @@ function Cabinet({ at, store, pool, coins, busy, say, go }: Bench) {
   useEffect(() => { say(loud(!g || g.sold ? CABINET.gone[n % CABINET.gone.length] : g.price !== null ? CABINET.sale[n % CABINET.sale.length] : CABINET.not[0])) }, [])
   return (
     <div className="glass-case">
-      <div className={`pane${g && !g.sold ? '' : ' empty'}`}>{g && card && !g.sold ? <><PixelCard card={card} width={250} /><Mark of={{ grade: 'Mint', foil: g.foil }} /></> : null}<i className="cushion" /></div>
+      <div className={`pane${g && !g.sold ? '' : ' empty'}`}>{g && card && !g.sold ? <><PixelCard card={card} width={250} offered={g.set} /><Mark of={{ grade: 'Mint', foil: g.foil }} /></> : null}<i className="cushion" /></div>
       <div className="calls">
         {g && !g.sold ? <p>{setName(pool, g.set)}, mint{g.foil ? ', and it shines' : ''}.</p> : <p>There will be another in a few days.</p>}
         <div className="moves">

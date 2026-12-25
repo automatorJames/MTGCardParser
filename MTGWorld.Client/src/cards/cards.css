@@ -2,6 +2,7 @@
 /* The duel's own card, whose art here is pixels. */
 .pixel-card { text-align: left; user-select: none; text-shadow: none; }
 .pixel-card .card { cursor: inherit; }
+.pixel-card .card-name { font-size: calc(7cqw * var(--name, 1)); }
 .pixel-card .card-art img { image-rendering: pixelated; }
 .coins { white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd98a; font-weight: 700; }
 .coins i { display: inline-block; width: .72em; height: .72em; margin-right: .28em; background: linear-gradient(135deg, #ffeaa6 45%, #d49a24 45%); clip-path: polygon(25% 0, 75% 0, 75% 12%, 88% 12%, 88% 25%, 100% 25%, 100% 75%, 88% 75%, 88% 88%, 75% 88%, 75% 100%, 25% 100%, 25% 88%, 12% 88%, 12% 75%, 0 75%, 0 25%, 12% 25%, 12% 12%, 25% 12%); }

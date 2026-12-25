@@ -86,7 +86,7 @@ function Prizes({ view, onChoose, onPacks, onHome }: { view: DraftView; onChoose
 
 /** The shop has its cards back, but for three of one's choice. */
 export function Keeping({ view, pool, busy, onKeep, onLook }: { view: DraftView; pool: Pool | null; busy: boolean; onKeep: (cards: number[]) => void; onLook: Look }) {
-  const { w, h } = useWindow(), keep = view.keep!, mine = useTiles(view.pool, pool), [chosen, setChosen] = useState<number[]>([]), [sure, setSure] = useState(false)
+  const { w, h } = useWindow(), keep = view.keep!, mine = useTiles(view.pool, pool, true), [chosen, setChosen] = useState<number[]>([]), [sure, setSure] = useState(false)
   const owes = (at: number) => Math.max(0, keep.worth[at] - keep.free), all = chosen.reduce((n, at) => n + owes(at), 0), short = all > view.coins
   // The dearest first, and as many rows as show them largest.
   const sorted = useMemo(() => [...mine].sort((a, b) => keep.worth[b.at] - keep.worth[a.at] || a.name.localeCompare(b.name)), [mine, keep.worth])

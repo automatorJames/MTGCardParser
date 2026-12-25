@@ -11,7 +11,7 @@ export function Reward({ of, width }: { of: Prize; width: number }) {
   return (
     <div className="bounty-pay">
       <Coins n={of.coins} />
-      {of.card ? <div className="prize-card" style={{ width, height: width * 1.396 }}>{card ? <><PixelCard card={card} width={width} /><Mark of={{ grade: 'Mint', foil: of.foil }} /></> : null}</div> : null}
+      {of.card ? <div className="prize-card" style={{ width, height: width * 1.396 }}>{card ? <><PixelCard card={card} width={width} offered /><Mark of={{ grade: 'Mint', foil: of.foil }} /></> : null}</div> : null}
       {of.pack ? <div className="bounty-pack"><PackPicture set={of.pack} name={of.packName ?? ''} scale={(width * 1.3) / PACK_H} /></div> : null}
     </div>
   )

@@ -89,8 +89,9 @@
 .store .spill { display: grid; grid-template-columns: repeat(3, auto); gap: 14px 20px; padding: 26px 34px; border-radius: 10px; background: radial-gradient(ellipse at 50% 30%, #7a2a52, #42162e); border: 6px solid #8a5a3a; box-shadow: 0 0 60px #ffa8602e, inset 0 0 40px #0008; }
 .store .spill.rows .ware .grade { bottom: 4px; }
 .store .spill.rows { justify-content: center; grid-template-columns: repeat(auto-fill, 118px); width: min(900px, 62vw); max-height: 62vh; overflow-y: auto; padding: 16px; gap: 10px; background: var(--goods); border-color: var(--rim); }
-.store .verdict { width: 280px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.store .verdict { width: 320px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .store .verdict p { margin: 0; }
+.store .verdict .shown.small { width: 300px; }
 .store .stamp { position: absolute; z-index: 3; left: 50%; top: 42%; translate: -50% -50%; rotate: -14deg; padding: 4px 16px; border: 5px solid; font: 400 48px/1 'Jersey 10', monospace; text-transform: uppercase; background: #fff6dccc; color: #2f7a3a; animation: store-stamp .22s ease-in; }
 .store .fake .stamp { color: #b02a22; }
 @keyframes store-stamp { from { scale: 2.4; opacity: 0; } }

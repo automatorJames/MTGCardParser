@@ -96,7 +96,7 @@ export function StoreScreen({ with: at, onClose }: { with: AtStore; onClose: () 
             <div className="wares goods">
               {wares.map((c, i) => (
                 <button key={c.id} className={`ware${ware === c ? ' out' : ''}`} onClick={() => { setPick({ from: 'case', ware: c.id }); if (swaps) setSays(`${wordOn(c.card)} Lay something against it.`); else remark(store.signs.wares[c.id], 'ware', c.id) }}>
-                  <PixelCard card={c.card} width={width} copy={c} />
+                  <PixelCard card={c.card} width={width} copy={c} offered={c.set} />
                   <Mark of={c} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
                   {land === 8 ? <span className="cell">{cell(i)}</span> : null}
@@ -124,7 +124,7 @@ export function StoreScreen({ with: at, onClose }: { with: AtStore; onClose: () 
               <>
                 <div className="scales" style={{ '--tip': `${tip * 9}deg` } as React.CSSProperties}>
                   <i className="beam" />
-                  <figure className="pan"><PixelCard card={ware.card} width={128} /><figcaption>asks {ware.price}</figcaption></figure>
+                  <figure className="pan"><PixelCard card={ware.card} width={128} offered={ware.set} /><figcaption>asks {ware.price}</figcaption></figure>
                   <figure className="pan"><div className="heap">{offered.length ? offered.slice(-5).map(({ c, x }, i) => <div key={x.id} style={{ translate: `${i * 9}px ${i * 6}px` }}><PixelCard card={c.card} width={104} /></div>) : <span className="quiet">Nothing yet</span>}</div><figcaption>counts {weighs}</figcaption></figure>
                 </div>
                 <button className="go" disabled={busy || weighs < ware.price || !offer.length} onClick={() => void deal('swap', { ware: ware.id, copies: offer, price: 0 }, any(ware.price >= 100 ? patter.dear : patter.buy))}>{weighs < ware.price ? `${ware.price - weighs} short` : 'Swap'}</button>
@@ -133,7 +133,7 @@ export function StoreScreen({ with: at, onClose }: { with: AtStore; onClose: () 
               </>
             ) : ware ? (
               <>
-                <div className="shown small"><PixelCard card={ware.card} width={234} copy={ware} /><Mark of={ware} /></div>
+                <div className="shown small"><PixelCard card={ware.card} width={234} copy={ware} offered={ware.set} /><Mark of={ware} /></div>
                 <p className="quiet">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void buy(ware)}>Buy for <Coins n={ware.price} /></button>
                 {land === 0 && ware.count >= 4 ? <button disabled={busy || ware.price * 3 > coins} onClick={() => void buy(ware, true)}>All four for <Coins n={ware.price * 3} /></button> : null}

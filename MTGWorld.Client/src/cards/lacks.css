@@ -1,0 +1,10 @@
+/* The mark on a card one hasn't got (Lacks.tsx): a slip of paper in the corner of its picture, with an empty pocket on it. It is as large as the card lets it be, and never too small to be seen. */
+.lacks { position: absolute; z-index: 2; left: 2.4cqw; top: 13.5cqw; display: flex; align-items: center; gap: .3em; padding: .22em .3em; font: 400 max(15px, 7cqw)/1 'Jersey 10', monospace; color: #2a1f33; background: #fff6dc; box-shadow: 0 0 0 max(1px, .5cqw) #2a1f33, 0 1px 5px #000a; rotate: -4deg; pointer-events: auto; white-space: nowrap; }
+.lacks i { box-sizing: border-box; width: .8em; height: 1.1em; border: max(1.5px, .1em) dashed #a8452f; }
+.lacks.set { background: #e6dcc6; color: #574a5a; }
+.lacks.set i { border-color: #7d6a62; background: linear-gradient(to top right, #7d6a62aa 50%, #0000 50%); }
+.lacks.star { background: #ffd98a; }
+.lacks.star i { border: 0; width: 1.1em; background: #a8452f; clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 82% 96%, 50% 75%, 18% 96%, 29% 59%, 0 36%, 37% 34%); }
+/* There is room for the words on a card one can read. */
+.lacks b { display: none; font-weight: 400; }
+@container (min-width: 180px) { .lacks b { display: inline; } }

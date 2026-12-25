@@ -22,7 +22,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, onGone])
   return card ? (
     <Edge side="right"><div className="found" role="status" key={find.n}>
-      <PixelCard card={card} width={190} copy={copy} />
+      <PixelCard card={card} width={190} copy={copy} offered={copy?.set ?? true} but={copy?.id} />
       <Mark of={copy} />
       <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
     </div></Edge>
@@ -43,7 +43,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)
-          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
+          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} offered={whose === 'Your ante' ? undefined : duel.theirSet ?? true} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
         })}
       </div>
       <p>The winner keeps both.</p>
@@ -63,7 +63,7 @@ export function Spoils({ settled: { n, won, card: name, foe }, onGone }: { settl
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, n, onGone])
   return card ? (
     <Edge side="right"><div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
-      <PixelCard card={card} width={190} copy={won ? copy : undefined} />
+      <PixelCard card={card} width={190} copy={won ? copy : undefined} offered={won ? copy?.set ?? true : undefined} but={copy?.id} />
       {won ? <Mark of={copy} /> : null}
       <p>{won ? `Won from ${foe}` : `Lost to ${foe}`}</p>
     </div></Edge>

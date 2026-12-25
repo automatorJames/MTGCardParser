@@ -14,9 +14,9 @@
 .card:has(> .f-tilt.c1) .card-art img { transform: rotate(4deg) scale(.97); }
 .card:has(> .f-tilt.c2) .card-art img { transform: rotate(1.8deg); }
 .card:has(> .f-typo) .card-name, .card:has(> .f-font) .card-name { visibility: hidden; }
-.flaw b { position: absolute; left: calc(var(--w) * .032 + 3.6cqw); top: calc(var(--w) * .032 + 1.6cqw); padding-top: .6cqw; max-width: 78cqw; overflow: hidden; white-space: nowrap; color: #111; font: 700 7cqw/normal Georgia, 'Times New Roman', serif; }
-.f-font.c0 b { font-family: 'Comic Sans MS', 'Comic Neue', cursive; font-size: 6.4cqw; }
-.f-font.c1 b { font-family: Arial, Helvetica, sans-serif; font-size: 6.4cqw; }
+.flaw b { position: absolute; left: calc(var(--w) * .032 + 3.6cqw); top: calc(var(--w) * .032 + 1.6cqw); padding-top: .6cqw; max-width: 78cqw; overflow: hidden; white-space: nowrap; color: #111; font: 700 calc(7cqw * var(--name, 1))/normal Georgia, 'Times New Roman', serif; }
+.f-font.c0 b { font-family: 'Comic Sans MS', 'Comic Neue', cursive; font-size: calc(6.4cqw * var(--name, 1)); }
+.f-font.c1 b { font-family: Arial, Helvetica, sans-serif; font-size: calc(6.4cqw * var(--name, 1)); }
 .f-font.c2 b { font-weight: 400; letter-spacing: .2cqw; }
 .f-mustache i { filter: drop-shadow(0 0 .3cqw #f6ead0) drop-shadow(0 0 .5cqw #f6ead0); position: absolute; left: 50%; top: 27%; width: 46%; aspect-ratio: 44 / 16; background-size: 100% 100%; image-rendering: pixelated; transform: translateX(-50%) rotate(-5deg); }
 .f-mustache.c1 i { width: 25%; left: 46%; }
