@@ -17,9 +17,11 @@ export function shining<T extends THREE.Material>(m: T, amount = 1, person = fal
   m.onBeforeCompile = s => {
     // A person is lit the same way up whether standing, reeling or flat on their face.
     if (person) s.vertexShader = s.vertexShader.replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = (viewMatrix * vec4(0.0, 0.86, 0.5, 0.0)).xyz;')
-    if (amount) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${(1 - amount).toFixed(2)};`)
+    // A number of its own and not one written into the shader, or each new amount would have to be compiled, which can be felt.
+    s.uniforms.uDull = { value: 1 - amount }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDull;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = uDull;')
   }
-  m.customProgramCacheKey = () => `shining${amount}${person}`
+  m.customProgramCacheKey = () => `shining${person}`
   return m
 }
 
@@ -54,54 +56,36 @@ export const BLOOM_FROM_LIGHTS = `
     gl_FragColor = vec4(c.rgb * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
   }`
 
+/** Lets go of what a shape is made of once the graphics card has it, but for the places of its corners if it is to be pointed at. Should the card lose it, it has to be made anew (Diorama.anew). */
+export function fleeting(g: THREE.BufferGeometry, pointed = false): THREE.BufferGeometry {
+  g.computeBoundingSphere()
+  for (const [name, a] of [...Object.entries(g.attributes), ...(g.index ? [['index', g.index]] : [])] as [string, THREE.BufferAttribute][]) if (!pointed || name !== 'position') a.onUpload(forget)
+  return g
+}
+function forget(this: THREE.BufferAttribute) { this.array = this.array.slice(0, 0) }
+
+/** Normals that all point up, for so many corners. */
+export const upright = (n: number): THREE.BufferAttribute => { const a = new Int8Array(n * 4); for (let i = 0; i < n; i++) a[i * 4 + 1] = 127; return new THREE.BufferAttribute(a, 4, true) }
+
+let waters: THREE.Color[] | null = null
 /** The color of water at a corner of four tiles, which is that of the lands it lies in. */
-function tinge(a: Area, x: number, y: number): THREE.Color {
-  const c = new THREE.Color(0, 0, 0)
+function tinge(a: Area, x: number, y: number, c: THREE.Color): THREE.Color {
+  waters ??= MOODS.map(m => color(m.water))
+  c.setRGB(0, 0, 0)
   let count = 0
-  for (const [u, v] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (inside(a, x + u, y + v)) { c.add(color(MOODS[a.region[(y + v) * a.w + x + u]].water)); count++ }
+  for (let v = 0; v > -2; v--) for (let u = 0; u > -2; u--) if (inside(a, x + u, y + v)) { c.add(waters[a.region[(y + v) * a.w + x + u]]); count++ }
   return c.multiplyScalar(1 / Math.max(1, count))
 }
 
+/** Water, which is all of one material and moves as one, however many pieces it is made in. */
 export class Water {
-  readonly mesh: THREE.Mesh
   private readonly time = { value: 0 }
+  readonly stuff = new THREE.MeshLambertMaterial({ vertexColors: true })
+  private readonly height: number
 
-  /** A surface over every tile of water and the shore about it, coloured by the land it lies in. */
-  constructor(a: Area, height: number, pixels: number) {
-    const pos: number[] = [], col: number[] = [], local: number[] = [], land: number[] = [], idx: number[] = []
-    const wet = (i: number, j: number) => !inside(a, i, j) || a.level[j * a.w + i] === 0
-    const near = (i: number, j: number) => wet(i, j) || wet(i + 1, j) || wet(i - 1, j) || wet(i, j + 1) || wet(i, j - 1) || wet(i + 1, j + 1) || wet(i - 1, j - 1) || wet(i + 1, j - 1) || wet(i - 1, j + 1)
-    for (let j = 0; j < a.h; j++)
-      for (let i = 0; i < a.w; i++) {
-        if (!near(i, j)) continue
-        const n = pos.length / 3
-        // Which sides are land, east, south, west and north, so that foam keeps to the edges however small the pool.
-        const sides = [wet(i + 1, j), wet(i, j + 1), wet(i - 1, j), wet(i, j - 1)].map(w => (w ? 0 : 1))
-        for (const [x, y] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
-          pos.push(x, height, y)
-          const c = tinge(a, x, y)
-          col.push(c.r, c.g, c.b)
-          local.push(x - i, y - j)
-          land.push(...sides)
-        }
-        idx.push(n, n + 3, n + 2, n, n + 2, n + 1)
-      }
-    // Open sea past the edge of the map.
-    const sea = color(MOODS[1].water), far = 90
-    for (const [x0, y0, x1, y1] of [[-far, -far, a.w + far, 0], [-far, a.h, a.w + far, a.h + far], [-far, 0, 0, a.h], [a.w, 0, a.w + far, a.h]]) {
-      const n = pos.length / 3
-      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { pos.push(x, height, y); col.push(sea.r, sea.g, sea.b); local.push(0.5, 0.5); land.push(0, 0, 0, 0) }
-      idx.push(n, n + 3, n + 2, n, n + 2, n + 1)
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-    g.setAttribute('local', new THREE.Float32BufferAttribute(local, 2))
-    g.setAttribute('land', new THREE.Float32BufferAttribute(land, 4))
-    g.setIndex(idx)
-    g.computeVertexNormals()
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true })
-    m.onBeforeCompile = s => {
+  constructor(height: number, pixels: number) {
+    this.height = height
+    this.stuff.onBeforeCompile = s => {
       s.uniforms.uTime = this.time
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec2 local; attribute vec4 land; varying vec2 vLocal; varying vec4 vLand; varying vec2 vSea;')
@@ -116,22 +100,52 @@ export class Water {
           float shore = min(min(off.x, off.y), min(off.z, off.w)) + sin(uTime * 1.6 + q.x * 1.7 + q.y * 1.3) * 0.035;
           diffuseColor.rgb = shore < 0.13 ? mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.5, vec3(0.92, 0.98, 1.0) * smoothstep(0.0, 0.35, diffuseColor.b)), 0.8) : (shore < 0.3 ? diffuseColor.rgb * 1.25 : diffuseColor.rgb);`)
     }
-    this.mesh = new THREE.Mesh(g, m)
-    this.mesh.receiveShadow = true
   }
-  tick(dt: number) { this.time.value += dt }
 
-  /** Colors the water in a box of tiles anew, whose land has come into other hands. */
-  tinge(a: Area, { x, y, w, h }: { x: number; y: number; w: number; h: number }) {
-    const { position: p, color: c } = this.mesh.geometry.attributes as Record<string, THREE.BufferAttribute>
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i), v = p.getZ(i)
-      if (u < x || v < y || u > x + w || v > y + h) continue
-      const { r, g, b } = tinge(a, u, v)
-      c.setXYZ(i, r, g, b)
-    }
-    c.needsUpdate = true
+  private mesh(pos: number[], col: number[], local: number[], land: number[]): THREE.Mesh {
+    const n = pos.length / 3, idx = new Uint32Array((n / 4) * 6), g = new THREE.BufferGeometry()
+    for (let q = 0; q < n / 4; q++) idx.set([q * 4, q * 4 + 3, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 1], q * 6)
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('normal', upright(n))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    g.setAttribute('local', new THREE.Float32BufferAttribute(local, 2))
+    g.setAttribute('land', new THREE.Float32BufferAttribute(land, 4))
+    g.setIndex(new THREE.BufferAttribute(idx, 1))
+    const m = new THREE.Mesh(g, this.stuff)
+    m.receiveShadow = true
+    return m
   }
+
+  /** A surface over every tile of water in a box of tiles, and the shore about it, colored by the land it lies in; or null if there is none. */
+  over(a: Area, x0: number, y0: number, w: number, h: number): THREE.Mesh | null {
+    const pos: number[] = [], col: number[] = [], local: number[] = [], land: number[] = [], c = new THREE.Color()
+    const wet = (i: number, j: number) => !inside(a, i, j) || a.level[j * a.w + i] === 0
+    const near = (i: number, j: number) => wet(i, j) || wet(i + 1, j) || wet(i - 1, j) || wet(i, j + 1) || wet(i, j - 1) || wet(i + 1, j + 1) || wet(i - 1, j - 1) || wet(i + 1, j - 1) || wet(i - 1, j + 1)
+    for (let j = y0; j < y0 + h; j++)
+      for (let i = x0; i < x0 + w; i++) {
+        if (!near(i, j)) continue
+        // Which sides are land, east, south, west and north, so that foam keeps to the edges however small the pool.
+        const sides = [wet(i + 1, j), wet(i, j + 1), wet(i - 1, j), wet(i, j - 1)].map(w => (w ? 0 : 1))
+        for (const [x, y] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
+          pos.push(x, this.height, y)
+          tinge(a, x, y, c)
+          col.push(c.r, c.g, c.b)
+          local.push(x - i, y - j)
+          land.push(...sides)
+        }
+      }
+    return pos.length ? this.mesh(pos, col, local, land) : null
+  }
+
+  /** Open sea past the edge of the map. */
+  sea(a: Area): THREE.Mesh {
+    const pos: number[] = [], col: number[] = [], local: number[] = [], land: number[] = [], sea = color(MOODS[1].water), far = 90
+    for (const [x0, y0, x1, y1] of [[-far, -far, a.w + far, 0], [-far, a.h, a.w + far, a.h + far], [-far, 0, 0, a.h], [a.w, 0, a.w + far, a.h]])
+      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { pos.push(x, this.height, y); col.push(sea.r, sea.g, sea.b); local.push(0.5, 0.5); land.push(0, 0, 0, 0) }
+    return this.mesh(pos, col, local, land)
+  }
+
+  tick(dt: number) { this.time.value += dt }
 }
 
 /** The sun, the sky's own light, and motes in the air, all following the player and the mood of the land. */
@@ -209,16 +223,4 @@ export function pickGround(camera: THREE.Camera, ndcX: number, ndcY: number, hei
 export function projectPoint(camera: THREE.Camera, w: number, h: number, x: number, y: number, z: number): Point | null {
   const v = new THREE.Vector3(x, y, z).project(camera)
   return Math.abs(v.z) > 1 ? null : { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h }
-}
-
-/** Frees everything under an object. Geometry and materials kept in a cache are the cache's to free. */
-export function clear(root: THREE.Object3D) {
-  root.traverse(o => {
-    if (o instanceof THREE.InstancedMesh) o.dispose()
-    if (o instanceof THREE.Mesh && !o.userData.shared) {
-      o.geometry.dispose()
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose()
-    }
-  })
-  root.clear()
 }
