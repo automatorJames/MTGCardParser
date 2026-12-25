@@ -107,6 +107,23 @@ export function factsFor(sim: Sim, me: Soul, know: Known, who?: Actor): Fact[] {
   const sites = (kind: string): Site[] => world.sites.filter(s => s.kind === kind), townOf = (id: number) => world.sites.find(s => s.kind === 'town' && s.id === id)
   const own = (town: Site) => town.id === home.id
 
+  // For the first days: how one gets on. Nobody tells what the player has plainly found out already.
+  if (day < 4 && sim.released === 0 && (me.spot === 'street' || me.spot === 'inn')) {
+    const did = (...kinds: Deed['kind'][]) => know.deeds.some(d => kinds.includes(d.kind)), goal = nextGoal(sim), tip = (topic: Topic, weight: number, b: Blanks = {}) => add(topic, topic, weight - 10, b)
+    if (!did('courier')) tip('tipCourier', 74)
+    if (!me.child) {
+      if (!did('won')) tip('tipDuel', 89)
+      if (!did('lost')) tip('tipLose', 80)
+      tip('tipDeck', 86)
+      tip('tipShop', 84)
+      if (me.spot === 'street') tip('tipInn', 82, { inn: innOf(home) })
+      tip('tipBoard', 82)
+      if (goal) tip('tipGate', 80, { guardian: goal.guardian.name, place: mid(goal.site.name), way: way(goal.site) })
+      tip('tipHall', 74)
+      tip('tipSmith', 70)
+    }
+  }
+
   // What the player has done.
   const recent = [...know.deeds].reverse(), counts = new Map<string, number>()
   /** How much of a stir it still makes: less every day. What it isn't known when it was is old. */

@@ -7,34 +7,34 @@ export const SIDES: Record<number, string> = { [White]: 'White', [Blue]: 'Blue',
 
 /** A patch taken, by who took it. */
 export const TAKEN: Record<number, readonly string[]> = {
-  [White]: ['{place} belongs to White this morning. The grass has already been told to stand up straight.', 'White has taken {place} from {from}, and has begun ironing it.', '{place} woke up White. There were trumpets. They were very sorry about the hour.'],
-  [Blue]: ['Blue has {place}. Nobody saw it happen, and Blue says you did.', '{place} went to Blue in the night. It was all in a letter {from} hadn’t opened.', 'Blue holds {place} now, and it’s a little damp.'],
-  [Black]: ['{place} has gone to Black. {from} signed something.', 'Black moved into {place} overnight and has turned all the pictures to the wall.', '{place} is Black’s. The crows knew yesterday.'],
-  [Red]: ['Red has taken {place}! By morning most of it was out.', '{place} fell to Red before breakfast. Breakfast fell to Red as well.', 'Red charged at {place} in the dark, and to its own surprise it was there.'],
-  [Green]: ['{place} is Green now. It just grew over the fence.', 'Green has {place}. {from} was asked to leave by a tree.', 'Overnight {place} came up Green, and rather a lot of it.'],
-  [Colorless]: ['The Engine has {place}. It filled in a form first.', '{place} has been switched on. It belongs to the Engine.', '{place} hums this morning. {from} says it didn’t use to.'],
+  [White]: ['White has taken {place} from {from}. There are new creatures there, and very tidy grass.', '{place} belongs to White this morning, and White’s flag is up.'],
+  [Blue]: ['Blue has taken {place} from {from}. Blue’s creatures live there now, and it’s a little damp.', '{place} went to Blue in the night. Nobody saw it happen until morning.'],
+  [Black]: ['Black has taken {place} from {from}. You’ll meet Black’s creatures there now.', '{place} went over to Black in the night. The crows have moved in already.'],
+  [Red]: ['Red has taken {place} from {from}! It was quick, and rather loud.', 'Red charged into {place} in the dark, and holds it this morning.'],
+  [Green]: ['Green has taken {place} from {from}. There are trees where there weren’t any yesterday.', '{place} is Green’s this morning, and so are the creatures in it.'],
+  [Colorless]: ['The Engine has taken {place} from {from}. Its machines walk about there now.', '{place} belongs to the Engine this morning. You can hear it humming.'],
 }
 /** The same, if the player's hunting had emptied it, or had brought down its lord. */
-export const EMPTIED = ['With hardly anyone left in {place}, {by} simply walked in. They’re a rougher lot.', '{by} found {place} empty and the door open. That was your doing.']
-export const TOPPLED = ['With its lord beaten, {place} has gone to {by}. {from} blames you, and so does the lord.', '{by} has {place}. A castle without a lord is only a very cold house.']
-export const MUSTER = ['{by} is gathering near {place}. Beat {n} of theirs and they may think better of it.', 'Campfires round {place}, and all of them {by}’s. They’d turn back if {n} of them were beaten.', '{by} wants {place}, and has started looking at it in a certain way. {n} of theirs beaten would put them off.']
-export const FOILED = ['{by} has gone home. They say they never wanted {place}.', 'The march on {place} is off. {by} says it was a picnic.', '{by} won’t be coming to {place}. You saw to that, and they’ve written your name down.']
-export const WARY = ['They’re keeping out of your way in {place}. Another few and there’ll be nobody left.', 'Word has got round {place} about you. Curtains twitch in the hedges.']
-export const QUIET = ['It’s gone very quiet in {place}. You’ve hunted it out.', 'There’s nobody left to meet in {place}. Somebody will notice that it’s empty.']
-export const GUESTS = ['{by}’s creatures have moved into {place}, where it was so quiet. They’re stronger than what you were used to.', '{place} isn’t empty any more. {by} sent the big ones.']
-export const BACK = ['The visitors have left {place}, and its own have come back and are counting the spoons.', '{place} has its own creatures about again.']
-export const SHAKEN = ['The lord of {place} is beaten. By dawn it’ll be somebody else’s.', '{place} has no lord tonight, and the neighbors have heard.']
+export const EMPTIED = ['You beat so many creatures in {place} that {by} could walk in and take it. Stronger ones live there now.', '{by} found {place} nearly empty after your duels there, and took it from {from}.']
+export const TOPPLED = ['You beat the lord of the castle in {place}, and so {by} has taken it from {from}.', 'With its lord beaten, {place} couldn’t be defended. {by} holds it now.']
+export const MUSTER = ['{by} is about to attack {place}. Beat {n} of {by}’s creatures there, and the attack is off.', '{by}’s creatures are gathering round {place}. If you beat {n} of them, the rest will go home.', '{by} wants to take {place}. You can stop it by beating {n} of {by}’s creatures there.']
+export const FOILED = ['{by} has given up on {place}, because you beat too many of its creatures.', 'The attack on {place} is off, thanks to you. {by} has gone home.', '{place} is safe from {by}. That was your doing.']
+export const WARY = ['There aren’t many creatures left in {place}. A few more duels, and it will be empty.', 'You’ve beaten most of the creatures in {place}, and the rest are keeping out of your way.']
+export const QUIET = ['You’ve beaten every creature in {place}. Before long, others will move in.', 'There’s nobody left to duel in {place}. Others will come in a day or two.']
+export const GUESTS = ['{by}’s creatures have moved into {place}, now that it’s empty. They’re stronger than the ones you beat.', '{place} isn’t empty anymore. {by} has sent strong creatures there.']
+export const BACK = ['The strong visitors have left {place}, and its own creatures are back.', '{place} has its own creatures again.']
+export const SHAKEN = ['You’ve beaten the lord of {place}. By morning another color will have taken it.', '{place} has no lord tonight, and its neighbors know. One of them will have it by dawn.']
 
 /** For a dawn on which there is nothing to tell. */
-export const NOTHING = ['Nothing changed hands in the night but a sock.', 'All borders are where they were left.', 'A calm night. Even Red slept, and it says so itself.', 'No news. The crier read out a recipe.', 'The maps are still right, for once.', 'Nobody marched on anybody. It rained in one place and not in another.', 'It was a night like any other, only later.', 'All’s well. A goose disagrees.']
+export const NOTHING = ['Nobody attacked anybody last night.', 'All the borders are where they were yesterday.', 'It was a quiet night, and even Red slept through it.', 'There’s no news this morning, so enjoy your breakfast.', 'The map is still right this morning.', 'No land has changed hands. It did rain a little.', 'It was a calm night on every border.', 'All’s well in every land this morning.']
 
-export const THREAT = ['{town} sends word: the {foe} is at the gate and won’t leave. {days}, they say, and no more.', 'A runner from {town}, out of breath: the {foe} has moved in by the gate. They can hold out for {days}.', '{town} would like it known that the {foe} is no friend of theirs. It gives them {days}.']
-export const HURRY = ['{town} still has the {foe} at the gate. {days} left.', 'From {town}: “It’s still here. {days} left. No hurry. Some hurry.”']
-export const LOST = ['Nobody came to {town}. They’ve taken your picture down, and your life on the road is one less.', '{town} paid the {foe} to go away. They don’t speak of you as they did. That’s one life less on the road.']
-export const LEFT = ['The {foe} got bored and left {town}. They’d hoped somebody would come.', '{town} has got rid of the {foe} by itself, by pretending to be out.']
-export const SAVED = ['{town} won’t forget it: one more life for you on the road, for as long as they’re safe.', 'They’ve named a bun after you in {town}. You have one more life on the road while they’re safe.']
-export const HELPED = ['{town} counts you as a friend now. That’s one more life on the road, for as long as they’re safe.']
-export const HELD = ['{town} is safe again, thanks to you. The link holds.', 'You came! {town} knew you would. Mostly. The link holds.']
+export const THREAT = ['{town} needs your help: the {foe} is at the gate and won’t leave. You have {days} to beat it.', 'A runner has come from {town}. The {foe} is blocking the gate, and they can hold out for {days}.', 'The {foe} is standing at the gate of {town}. If nobody beats it within {days}, they’ll have to pay it to leave.']
+export const HURRY = ['The {foe} is still at the gate of {town}. You have {days} left to beat it.', '{town} is still waiting for somebody to beat the {foe}, with {days} left.']
+export const LOST = ['Nobody came to help {town}, and it isn’t your friend anymore. You have one life less on the road.', '{town} had to pay the {foe} to go away. You’ve lost a friend there, and one life on the road.']
+export const LEFT = ['The {foe} has left {town} by itself. People there had hoped that somebody would come.', '{town} is rid of the {foe}. It got tired of waiting, and went home.']
+export const SAVED = ['You saved {town}, and it’s your friend now. You have one more life in duels on the road.', '{town} is safe, thanks to you. As its friend you have one more life in duels on the road.']
+export const HELPED = ['{town} is your friend now. You have one more life in duels on the road, for as long as it’s safe.']
+export const HELD = ['{town} is safe again, thanks to you, and it’s still your friend.', 'You came and beat it! {town} is safe, and still your friend.']
 
 /** What makes one who threatens a town unlike others of its kind: it goes before the kind's name, as in "the Uninvited Juggernaut". */
 export const NUISANCES = ['Uninvited', 'Self-Appointed', 'Door-to-Door', 'Unreasonable', 'Loitering', 'Toll-Taking', 'Overdue', 'Slightly Famous', 'Unpaid', 'Tone-Deaf', 'Twice-Banned', 'Very Local']
