@@ -2,6 +2,7 @@ import type { Area } from '../../../world/area.ts'
 import type { KindName } from '../../../world/dungeons/deep.ts'
 import type { InsideKind } from '../inside.ts'
 import { archive } from './archive.ts'
+import { daylight } from './castle.ts'
 import { catacomb } from './catacomb.ts'
 import { cellar } from './cellar.ts'
 import { crypt } from './crypt.ts'
@@ -25,5 +26,5 @@ const styleOf = (area: Area): Style => (known ??= STYLES())[area.deep!.kind]
 export const deep: InsideKind = {
   plan: 'deep',
   make: (area, skins) => new DeepInside(area, skins, styleOf(area)),
-  mood: area => styleOf(area).mood,
+  mood: area => (area.deep!.castle ? daylight(styleOf(area).mood) : styleOf(area).mood),
 }

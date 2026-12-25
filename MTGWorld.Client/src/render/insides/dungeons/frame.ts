@@ -6,6 +6,7 @@ import type { Deep, Link } from '../../../world/dungeons/deep.ts'
 import { hash2, type Rng, rng } from '../../../world/rng.ts'
 import { type Happening, type Sim, STEP } from '../../../world/sim.ts'
 import { Chest } from '../chest.ts'
+import { dress } from './castle.ts'
 import { burning } from '../fire.ts'
 import { type Inside, Kit, type Light, pixelated, shaft, type Skins } from '../inside.ts'
 
@@ -185,6 +186,7 @@ export class DeepInside implements Inside {
     group.add(this.pool)
     stage.light(f.x, 1.1, f.y + 0.5, 9, style.fountain.water, () => (d.fountain.drunk ? 0.15 : 1))
     this.fit = style.fit(stage)
+    if (d.castle) dress(stage, r)
     this.chests = d.boxes.map(b => ({ chest: new Chest(kit, b.site, b.n === 3 ? 3 : d.land, !b.open), open: () => b.open, seen: () => b.n !== 2 || d.secret.found }))
     kit.add(stage.still)
     this.mouse = stage.sheet(mouse(), 0.36, 0.24, { alphaTest: 0.5 })
