@@ -3,6 +3,7 @@ import { pointedAt, raised } from '../pointed'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
 import type { MayPlayView, ObjectView, PlayerView, PromptView } from '../types'
+import { type Dress, pictures } from '../cards'
 import { Card, type Highlight } from './Card'
 import { makeRoom } from '../align'
 import { useBlockPreview } from '../useBlockPreview'
@@ -254,6 +255,21 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
   )
 }
 
+/** What a player brought to the table, under their cards: a playmat, and their library with whatever stands beside it. */
+function Spread({ dress, cards }: { dress: Dress; cards: number }) {
+  const picture = (url: string) => ({ backgroundImage: `url(${url})` })
+  return (
+    <>
+      {dress.mat ? <div className="bf-mat" style={picture(dress.mat)} /> : null}
+      <div className="bf-spread" aria-hidden="true">
+        {dress.die ? <i className="bf-die" style={picture(dress.die)} /> : null}
+        {dress.box ? <i className="bf-box" style={picture(dress.box)} /> : null}
+        {dress.back ? <span className="bf-library">{Array.from({ length: Math.min(6, Math.ceil(cards / 8)) }, (_, i) => <i key={i} style={{ ...picture(dress.back!), left: -i, top: -i * 2 }} />)}<b>{cards}</b></span> : null}
+      </div>
+    </>
+  )
+}
+
 /** One player's half of the table, in two centred rows. The opponent's is mirrored: their lands at the far edge. */
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
   const objects = useDuel((s) => shown(s)?.objects)
@@ -294,8 +310,10 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   useEffect(() => { if (!mirrored) actions.fieldCardWidth(width) }, [actions, mirrored, width])
   const frontRow = <Row groups={frontGroups} attached={attached} width={width} split={creatures} playable={playable} />
   const landRow = <Row groups={landGroups} attached={attached} width={width} playable={playable} />
+  const dress = pictures.dress?.(!mirrored)
   return (
-    <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}`} ref={box} data-pid-zone={player}>
+    <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}${dress ? ' dressed' : ''}`} ref={box} data-pid-zone={player}>
+      {dress ? <Spread dress={dress} cards={players?.find((p) => p.id === player)?.libraryCount ?? 0} /> : null}
       {mirrored ? <>{landRow}{frontRow}</> : <>{frontRow}{landRow}</>}
       {loose.length > 0 ? (
         <div className="bf-may-play-corner">

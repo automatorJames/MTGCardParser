@@ -1,0 +1,57 @@
+import { memo, useEffect, useRef, useState } from 'react'
+import { SWAG, type SwagKind } from '../../art/swag/index.ts'
+import { TEMPERS } from '../../art/tempers.ts'
+import { type Things, urlOf } from '../../cards/copies/Worn.tsx'
+import { useCards } from '../../cards/hooks.ts'
+import { PixelCard } from '../../cards/PixelCard.tsx'
+import type { Player } from '../../cards/world.ts'
+import { Pic } from '../swag/Pic.tsx'
+import type { Widget } from './index.ts'
+import '../swag/swag.css'
+
+// What happens to one's things is shown as it does: a piece of swag that has come to one, whoever gave it, and what a sore loser did.
+
+const has = (player: Player | null) => player?.parts?.things as Things | undefined
+
+const Won = memo(function Won({ player }: { player: Player | null }) {
+  const swag = has(player)?.swag, known = useRef<Map<string, string> | null>(null), [news, setNews] = useState<{ kind: SwagKind; key: string }[]>([])
+  useEffect(() => {
+    if (!swag) return
+    const before = known.current, now = new Map(swag.map(s => [s.key, `${s.count}/${s.got}`]))
+    known.current = now
+    // What one has bought one knows about.
+    const fresh = before ? swag.filter(s => before.get(s.key) !== now.get(s.key) && s.count >= Number(before.get(s.key)?.split('/')[0] ?? 0) && SWAG[s.kind].find(x => x.key === s.key)?.from !== 'shop') : []
+    if (fresh.length) setNews(n => [...n, ...fresh])
+  }, [swag])
+  const one = news[0], piece = one && SWAG[one.kind].find(s => s.key === one.key)
+  useEffect(() => { if (!one) return; const t = setTimeout(() => setNews(n => n.slice(1)), 6000); return () => clearTimeout(t) }, [one])
+  return piece ? <div className="swag-won" role="status" key={piece.key}><Pic kind={one.kind} of={piece.key} width={one.kind === 'mats' ? 220 : one.kind === 'boxes' || one.kind === 'dice' ? 96 : 92} /><div><small>Something for your side of the table</small><h3>{piece.name}</h3><p>{piece.blurb}</p></div></div> : null
+})
+
+const DID: Record<string, [won: string, lost: string]> = {
+  crease: ['picks up one of your cards, folds it in half, looks you in the eye, and hands it back.', 'has won, and folds one of your cards in half to keep the score on.'],
+  ring: ['puts a very wet mug down on one of your cards, and leaves it there for the rest of the conversation.', 'has won, and stands a mug on one of your cards while telling you how.'],
+  scorch: ['says that it was a good game. The breath that goes with it is rather warm.', 'laughs, and it catches.'],
+  bite: ['takes a bite out of one of your cards. It\u2019s chewed for some time.', 'has won, and is hungry.'],
+}
+const Grudge = memo(function Grudge({ player }: { player: Player | null }) {
+  const salt = has(player)?.salt, known = useRef<string | null | undefined>(undefined), [now, setNow] = useState<Things['salt']>(null), { pool } = useCards()
+  useEffect(() => { if (known.current !== undefined && salt && salt.at !== known.current) setNow(salt); if (player) known.current = salt?.at ?? null }, [salt, player])
+  // It waits for the card that changed hands to be seen first.
+  const [due, setDue] = useState(false)
+  useEffect(() => { if (!now) return; const a = setTimeout(() => setDue(true), 1500), b = setTimeout(() => { setNow(null); setDue(false) }, 9000); return () => { clearTimeout(a); clearTimeout(b) } }, [now])
+  const card = now && pool?.byName.get(now.card), copy = now && player?.cards.find(c => c.name === now.card)?.copies.find(c => c.id === now.copy)
+  return now && due && card ? (
+    <div className="grudge" role="status">
+      <div className="hurt"><PixelCard card={card} width={170} copy={copy ?? undefined} /></div>
+      <div>
+        <h3><img src={urlOf('salty', () => TEMPERS.salty.icon)} alt="" />Salt</h3>
+        <p>{now.foe[0].toUpperCase()}{now.foe.slice(1)} {(DID[now.mark] ?? DID.crease)[now.won ? 0 : 1]}</p>
+        <p>{now.sleeved ? 'The sleeve split from end to end. The card hasn\u2019t a mark on it.' : 'It had no sleeve. A smith could press it flat again, for something.'}</p>
+      </div>
+    </div>
+  ) : null
+})
+
+export const swagWon: Widget = { name: 'swag won', component: ({ player }) => <Won player={player} /> }
+export const grudge: Widget = { name: 'grudge', component: ({ player }) => <Grudge player={player} /> }

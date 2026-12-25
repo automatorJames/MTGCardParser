@@ -91,7 +91,7 @@ function Pockets({ page, number, width, chosen, onLook }: { page: Page | undefin
         return m ? (
           <button key={m.name} className={`pocket${m.name === chosen ? ' out' : ''}`} style={{ width: width + 8, height: Math.round(width * 1.3929) + 8 }} onClick={() => onLook(m.name)} title={m.name}>
             {m.count > 1 ? <><span className="under" style={{ width, height: Math.round(width * 1.3929) }} /><span className="times">×{m.count}</span></> : null}
-            <PixelCard card={m.card} width={width} />
+            <PixelCard card={m.card} width={width} copy={best(m.copies)} />
             <Mark of={best(m.copies)} />
           </button>
         ) : <span key={i} className="pocket empty" style={{ width: width + 8, height: Math.round(width * 1.3929) + 8 }} />
@@ -107,7 +107,7 @@ export function Look({ mine }: { mine: Mine }) {
   const player = usePlayer(), inDecks = (player?.decks ?? []).filter(d => [...d.main, ...d.sideboard].some(x => x.name === mine.name))
   return (
     <>
-      <div className="shown"><PixelCard card={mine.card} width={284} /><Mark of={copy} /></div>
+      <div className="shown"><PixelCard card={mine.card} width={284} copy={copy} /><Mark of={copy} /></div>
       <Chooser copies={mine.copies} chosen={copy?.id} onChoose={choose} />
       {copy ? <Story of={copy} pool={pool} /> : null}
       {inDecks.length ? <p className="quiet">In {inDecks.map(d => d.name).join(', ')}</p> : null}

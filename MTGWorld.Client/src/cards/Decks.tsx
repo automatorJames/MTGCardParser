@@ -11,7 +11,7 @@ import { current, decks, FREE, usePlayer, world } from './world.ts'
 export default function Decks({ onClose }: { onClose: () => void }) {
   const player = usePlayer()!, { values } = useCards(), { id: playerId, deckId: carried, cards } = player
   const [open, setOpen] = useState<string | null>(() => (current()?.deckId ? String(current()!.deckId) : null))
-  const has = useMemo(() => new Map(cards.map(c => [c.name, c.count])), [cards])
+  const has = useMemo(() => new Map(cards.map(c => [c.name, c.count])), [cards]), first = useMemo(() => new Map(cards.map(c => [c.name, c.copies[0]])), [cards])
   const game = useMemo((): BuilderGame => ({
     key: `world.${playerId}`,
     back: 'Back to the road',
@@ -23,7 +23,7 @@ export default function Decks({ onClose }: { onClose: () => void }) {
     },
     about: (card: PoolCard) => (FREE.has(card.name) ? 'Free in any card shop' : <>You have {has.get(card.name) ?? 0} · worth <Coins n={values?.get(card.name)?.price ?? 0} /></>),
   }), [playerId, carried, has, values])
-  const face = useCallback(({ card, width }: { card: PoolCard; width: number }) => <PixelCard card={card} width={width} />, [values])
+  const face = useCallback(({ card, width }: { card: PoolCard; width: number }) => <PixelCard card={card} width={width} copy={first.get(card.name)} />, [first])
   return (
     <div className="duel-ui">
       <CardFace.Provider value={face}>
