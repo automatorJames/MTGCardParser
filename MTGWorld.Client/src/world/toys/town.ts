@@ -12,4 +12,7 @@ export function townToys(sim: Sim, town: Area) {
   const by = sim.town!, hatter = spot(town, HATTER, 1), paper = spot(town, PAPER)
   if (hatter) put(town, { piece: 'hatter', name: 'The Hatter', tall: 2.9, reach: 2.1, prompt: 'Try a hat on', act: s => { s.wants.push({ kind: 'open', screen: 'hatter', with: { town: by.id, name: by.name } }) } }, ...hatter, 1)
   if (paper) put(town, { piece: 'newsstand', name: 'The Daily Mulligan', tall: 2.4, reach: 2.1, prompt: 'Read the paper', act: s => { s.happenAt('paper', s.near ?? s.player); s.wants.push({ kind: 'open', screen: 'mulligan' }) } }, ...paper)
+  // The well that is there already, which turns out to answer.
+  const well = town.sites.find(s => s.kind === 'thing' && s.x === 17.5 && s.y === 13.5)
+  if (well) { well.prompt = 'Ask the well'; well.act = s => { s.wants.push({ kind: 'open', screen: 'well' }) } }
 }

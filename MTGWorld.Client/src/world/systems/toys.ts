@@ -1,4 +1,5 @@
 import type { Area } from '../area.ts'
+import { standScarecrows } from '../toys/roadside.ts'
 import { townToys } from '../toys/town.ts'
 import type { System } from './system.ts'
 
@@ -7,6 +8,7 @@ export function toys(): System {
   const done = new WeakSet<Area>()
   return {
     name: 'toys',
+    begin(sim) { standScarecrows(sim) },
     entered(sim, area) { if (area.kind === 'town' && !done.has(area)) { done.add(area); townToys(sim, area) } },
   }
 }

@@ -129,3 +129,13 @@ test('it is remembered with its name', () => {
   const again = companyOn(new Sim(7, 4, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) }))
   assert.deepEqual([again.look, again.called, again.pet!.name], ['thallid', 'Terrence', 'Terrence'])
 })
+
+test('a scarecrow stands by a road in every land, where one can stand before him', () => {
+  const sim = begun(), all = sim.world.sites.filter(s => s.piece === 'scarecrow')
+  for (const land of [0, 1, 2, 3, 4]) assert.ok(all.some(s => s.region === land), `none in land ${land}`)
+  for (const s of all) assert.equal(sim.reached[Math.floor(s.ey) * sim.world.w + Math.floor(s.ex)], 1)
+  sim.teleport(all[0].ex, all[0].ey)
+  sim.step(DT, still)
+  sim.act()
+  assert.equal((sim.wants[0] as { screen: string }).screen, 'scarecrow')
+})

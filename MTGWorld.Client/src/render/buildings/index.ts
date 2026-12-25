@@ -27,7 +27,7 @@ const BUILDINGS: Building[] = [
   { kind: 'castle', model: (s, a) => castleModel(holding(s, a).native, holding(s, a).owner), key: (s, a) => `${holding(s, a).native}/${holding(s, a).owner}` },
   { kind: 'pass', model: s => gateModel(s.which!, s.pass!.half), key: s => String(s.which), bars: s => barsModel(s.which!, s.pass!.half) },
   { kind: 'sign', model: s => signModel(s.ways!, s.region), key: s => s.ways!.map(o => o.way).join() },
-  { kind: 'toy', model: s => TOYS[s.piece!](s), key: s => s.piece! },
+  { kind: 'toy', model: s => TOYS[s.piece!](s), key: s => `${s.piece}/${s.which ?? 0}` },
 ]
 
 export const buildingOf = (site: Site): Building | undefined => BUILDINGS.find(b => b.kind === site.kind)
