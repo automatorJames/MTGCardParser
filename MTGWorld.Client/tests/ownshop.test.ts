@@ -77,6 +77,14 @@ test('nobody is asked for until one stands behind the counter; then they come in
   sim.visit(sim.area.sites.find(s => s.piece === 'own counter')!)
   until(sim, () => sim.wants.length > 0, 3)
   assert.deepEqual(sim.wants[0], { kind: 'open', screen: 'owncaller' })
+  // The right button, pointed at whoever waits there, serves them too.
+  sim.wants = []
+  until(sim, () => false, 0.6)
+  const who = sim.actors[0], aim = Math.atan2(who.y - sim.player.y, who.x - sim.player.x)
+  sim.step(DT, { x: 0, y: 0, aim })
+  sim.act(aim, who.serves)
+  until(sim, () => sim.wants.length > 0, 3)
+  assert.deepEqual(sim.wants[0], { kind: 'open', screen: 'owncaller' })
   own.agree(sim, shopIn(town.id))
   assert.equal(own.waiting(sim), null)
   assert.ok(until(sim, () => !sim.actors.length, 20) < 20)
