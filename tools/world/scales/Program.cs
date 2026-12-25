@@ -24,7 +24,7 @@ using MTGWorld.Server;
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
 //                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
-//   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it
+//   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it; only those named, if any are
 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -186,12 +186,13 @@ List<Result> Play(IReadOnlyList<Job> jobs)
     return [.. played];
 }
 
-// One game, "You" against the creature. Bots of the game's kind with so many threads each, or the simple ones for 0.
+// One game, "You" against the creature. Bots of the game's kind with so many threads each, or the simple ones for 0. The one across from
+// a creature that is watched is simple.
 Game Table(Job job, int think, Func<IDecisionMaker, IDecisionMaker> watch)
 {
     var body = job.Theirs.Least + new Random(job.Seed).Next(job.Theirs.Most - job.Theirs.Least + 1);
     BotSpec Threaded(BotSpec bot) => bot.Kind == "search" ? new BotSpec(bot.Kind, new(bot.Settings) { ["threads"] = think.ToString() }) : bot;
-    IDecisionMaker you = BotFactory.Create(think > 0 ? Threaded(new BotSpec("search", new() { ["rollouts"] = "32" })) : new BotSpec("heuristic"), job.Seed, likely);
+    IDecisionMaker you = BotFactory.Create(think > 0 && watch is null ? Threaded(new BotSpec("search", new() { ["rollouts"] = "32" })) : new BotSpec("heuristic"), job.Seed, likely);
     IDecisionMaker foe = BotFactory.Create(think > 0 ? Threaded(Duels.Player(job.Theirs.Strength)) : new BotSpec("heuristic"), job.Seed + 7919, likely);
     if (watch is not null)
         foe = watch(foe);
@@ -208,17 +209,18 @@ void Think()
 {
     foreach (var strength in new[] { 3, 4, 5 })
     {
-        var (watch, own, began, games) = (new Watch(), foes.Where(x => x.Strength == strength).ToList(), clock.Elapsed.TotalSeconds, 0);
+        var (watch, own, began, games) = (new Watch(), foes.Where(x => x.Strength == strength && (names.Count == 0 || names.Contains(x.Name))).ToList(), clock.Elapsed.TotalSeconds, 0);
         foreach (var job in Mixed(from r in Enumerable.Range(0, 5) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, own.Count) select (r, a, b)).Select(x => new Job(players[x.a], own[x.b], ways[0], x.r * 100003 + x.a * 311 + x.b)))
         {
             if (clock.Elapsed.TotalSeconds - began > seconds / 3)
                 break;
             watch.NewGame();
+            watch.Of = $"{job.Theirs.Name} against {job.Yours.Name}";
             Table(job, threads, watch.Over);
             games++;
         }
         watch.NewGame();
-        Console.WriteLine($"strength {strength}, {games} games on {threads} threads: in its own turn {Times(watch.Own)}; in the player's {Times(watch.Other)}; the longest single decision {watch.Longest:F1}s");
+        Console.WriteLine($"strength {strength}, {games} games on {threads} threads: in its own turn {Times(watch.Own)}; in the player's {Times(watch.Other)}; the longest single decision {watch.Longest}");
     }
 
     static string Times(List<double> x)
@@ -226,7 +228,7 @@ void Think()
         if (x.Count == 0)
             return "nothing";
         x.Sort();
-        return $"{x.Average():F1}s (half under {x[x.Count / 2]:F1}, nine in ten under {x[x.Count * 9 / 10]:F1}, longest {x[^1]:F1})";
+        return $"{x.Average():F1}s (half under {x[x.Count / 2]:F1}, nine in ten under {x[x.Count * 9 / 10]:F1}, longest {x[^1]:F1}; over 3s in {x.Count(y => y > 3)} of {x.Count})";
     }
 }
 
@@ -286,7 +288,12 @@ sealed record Rules(string Name, int You, int Lands, Func<int, int, int> Foe)
 sealed class Watch
 {
     public readonly List<double> Own = [], Other = [];
-    public double Longest;
+    public string Of;
+    double _longest;
+    string _which;
+
+    /// <summary>The decision it thought longest about, and where.</summary>
+    public string Longest => $"{_longest:F1}s ({_which})";
     int _turn = -1;
     bool _own;
     double _spent;
@@ -301,7 +308,7 @@ sealed class Watch
         (_turn, _spent) = (-1, 0);
     }
 
-    T Time<T>(GameState state, PlayerId player, Func<T> decide)
+    T Time<T>(GameState state, PlayerId player, Decision decision, Func<T> decide)
     {
         if (state.Turn != _turn)
         {
@@ -311,13 +318,15 @@ sealed class Watch
         var clock = Stopwatch.StartNew();
         var answer = decide();
         var took = clock.Elapsed.TotalSeconds;
-        (_spent, Longest) = (_spent + took, Math.Max(Longest, took));
+        _spent += took;
+        if (took > _longest)
+            (_longest, _which) = (took, $"{Of}, turn {state.Turn}, {state.Step}, {decision.GetType().Name}, {state.Battlefield.Count()} permanents in play");
         return answer;
     }
 
     sealed class Watched(Watch watch, IDecisionMaker player) : IGameDecisionMaker
     {
-        public DecisionResponse Decide(GameState state, Decision decision) => watch.Time(state, decision.Player, () => player.Decide(state, decision));
-        public DecisionResponse Decide(Game game, Decision decision) => watch.Time(game.State, decision.Player, () => player is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : player.Decide(game.State, decision));
+        public DecisionResponse Decide(GameState state, Decision decision) => watch.Time(state, decision.Player, decision, () => player.Decide(state, decision));
+        public DecisionResponse Decide(Game game, Decision decision) => watch.Time(game.State, decision.Player, decision, () => player is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : player.Decide(game.State, decision));
     }
 }

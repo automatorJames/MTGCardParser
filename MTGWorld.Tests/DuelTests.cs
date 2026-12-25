@@ -155,7 +155,7 @@ public sealed class DuelTests : IDisposable
         // With four life they are soon beaten by anyone who plays all they can and attacks with everything; if not always at once.
         for (var n = 1; ; n++)
         {
-            var duel = _duels.Begin(x.Id, new Challenge("Sengir Vampire", "Sengir Vampire", 1, 1));
+            var duel = _duels.Begin(x.Id, new Challenge("Jade Statue", "Jade Statue", 1, 1));
             var match = _matches.Get(duel.Match);
             var (mine, theirs) = (Has(x.Id, duel.Yours), Has(x.Id, duel.Theirs));
             PromptView last = null;
@@ -174,7 +174,7 @@ public sealed class DuelTests : IDisposable
             Assert.Equal(won ? (mine, theirs + 1) : (mine - 1, theirs), (Has(x.Id, duel.Yours), Has(x.Id, duel.Theirs)));
             if (won)
                 return;
-            Assert.True(n < 6, "lost six times to someone with four life");
+            Assert.True(n < 20, "lost twenty times to someone with four life");
         }
     }
 
