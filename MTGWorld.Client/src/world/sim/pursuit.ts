@@ -21,10 +21,13 @@ const HOLD = 0.55
  * having come down on the player it takes a moment to get hold of them. All that while, nearly a second, it can be parried.
  */
 const SPRING = { gather: 0.25, high: 1.15, long: 0.7, grasp: 0.1 }
-/** How far from the player a mob may stumble, just as it has them, how likely it is to, and for how many seconds after that it is sure of its feet. */
-const STUMBLE = { near: 1.6, odds: 0.65, rest: 2.5 }
-/** Out of breath, a mob goes after no one who is further ahead than this. */
-const HEART = 2.5
+/**
+ * How far from the player a mob may stumble, just as it has them; how likely it is to, at the start of a chase and once it has
+ * run for so many seconds, which is for the good of whoever keeps their head; and for how many seconds after that it is sure of its feet.
+ */
+const STUMBLE = { near: 2.3, odds: 0.6, late: 0.95, after: 2, rest: 2 }
+/** Having used up so much of its breath, a mob goes after no one who is further ahead than this. */
+const HEART = { breath: 0.6, gap: 2.3 }
 /** How much faster than the player a courier is once it bolts. */
 const BOLT = 2.4
 /** For how many seconds beyond its nerve a courier may go on being about, whatever holds it up, before it is gone. */
@@ -93,7 +96,7 @@ export function stepActor(sim: Sim, a: Actor, dt: number) {
       if (a.heft && grounded(sim, a)) a.heft = undefined
       if (touch(sim, a, toPlayer, dt)) return
       // Its breath gone and the player well ahead, a mob loses heart.
-      if (t.behavior === 'roam' && a.running > t.wind && toPlayer > HEART) { quit(sim, a, 8); return }
+      if (t.behavior === 'roam' && a.running > t.wind * HEART.breath && toPlayer > HEART.gap) { quit(sim, a, 8); return }
       // Coming no nearer to someone who isn't even moving, it gives up trying, though not gladly.
       // How near is by the way it means to go, as going round something leads away at first.
       const left = wayLeft(sim, a), round = a.route.length > 0, turned = round && !a.round
@@ -251,7 +254,7 @@ export function vary(sim: Sim, a: Actor, gap: number, dt: number) {
   a.sure = (a.sure ?? 0) - dt
   if (gap < STUMBLE.near && a.sure < 0) {
     a.sure = STUMBLE.rest
-    if (sim.random() < STUMBLE.odds) { a.gait = 'flag'; a.gaitGoal = 0.35; a.gaitLeft = 0.45 + sim.random() * 0.3; sim.happen('stumble', a) }
+    if (sim.random() < (a.running > STUMBLE.after ? STUMBLE.late : STUMBLE.odds)) { a.gait = 'flag'; a.gaitGoal = 0.35; a.gaitPace = Math.min(a.gaitPace, 0.8); a.gaitLeft = 0.45 + sim.random() * 0.3; sim.happen('stumble', a) }
   }
   if ((a.gaitLeft -= dt) < 0) {
     const was = a.gait
