@@ -3,6 +3,8 @@ import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { den } from './den.ts'
 import { shiny } from './shiny.ts'
+import { maps } from './maps.ts'
+import { stones } from './stones.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
 
@@ -15,4 +17,6 @@ export const makeSystems = (): System[] => [
   travels(),
   shiny(),
   gone(),
+  maps(),
+  stones(),
 ]

@@ -4,3 +4,19 @@
 .ante:has(.lot.foiled) .stakes figure:last-child > div::after { content: ''; position: absolute; inset: 0; border-radius: 11px; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5; background: linear-gradient(115deg, transparent 20%, #ff5fa8 32%, #ffe45f 42%, #5fffb0 52%, #5fb8ff 62%, transparent 76%); background-size: 260% 100%; animation: glide 3.4s linear infinite; }
 @keyframes glide { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 @media (prefers-reduced-motion: reduce) { .ante:has(.lot.foiled) .stakes figure:last-child > div::after { animation: none; } }
+
+.maps { align-items: center; }
+.maps header { align-self: stretch; }
+.maps .scrap { flex: 1; display: flex; align-items: center; justify-content: center; gap: 60px; padding: 20px; flex-wrap: wrap; overflow-y: auto; }
+.maps figure { margin: 0; }
+.maps .bit { width: 250px; transform: rotate(-4deg); }
+/* A third of the painting, and not the third one would have liked. */
+.maps .bit > div { height: 260px; overflow: hidden; background: #efe4c8; }
+.maps .bit img { height: 260px; width: auto; max-width: none; margin-left: -85px; image-rendering: pixelated; }
+.maps .bit figcaption { margin-top: 14px; font-size: 16px; color: #cbbfd6; }
+.maps .back { padding: 44px 48px 62px 34px; background: radial-gradient(circle at 30% 30%, #efdcae, #d9bf87 80%); color: #4a2f1c; transform: rotate(1.5deg); }
+.maps .back canvas { display: block; width: 624px; max-width: 80vw; height: auto; }
+.maps .back figcaption { display: flex; justify-content: space-between; gap: 20px; font-family: 'Segoe Print', 'Bradley Hand', Georgia, serif; font-size: 17px; margin-top: 8px; }
+.maps .back figcaption i { font-size: 14px; max-width: 280px; text-align: right; }
+.maps .which { display: flex; gap: 10px; padding: 0 0 26px; }
+.maps .which [aria-pressed=true] { border-color: #ffd98a; }

@@ -13,6 +13,7 @@ const Road = memo(function Road({ game, player }: { game: Game; player: Player |
     const was = known.current
     known.current = wild
     if (!was || !player) return
+    if (wild.scraps.some(x => !was.scraps.some(y => y.id === x.id))) game.onSay('A torn bit of card, and somebody has drawn a map on the back of it.')
     const back = was.away.filter(x => !wild.away.some(y => y.id === x.id)), cards = back.flatMap(x => x.cards)
     if (cards.length) game.onSay(cards.length === 1 ? `Your ${cards[0].name}, back where it belongs.` : `Yours again: ${cards.map(c => c.name).join(', ')}.`)
   }, [game, player, wild])

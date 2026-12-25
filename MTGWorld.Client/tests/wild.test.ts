@@ -3,6 +3,10 @@ import { test } from 'node:test'
 import { BEASTS, paintBeast } from '../src/art/bestiary.ts'
 import { ROSTER } from '../src/world/mobs.ts'
 import { type Actor, Sim } from '../src/world/sim.ts'
+import { act } from '../src/world/sim/blow.ts'
+import type { Maps } from '../src/world/systems/maps.ts'
+import { pitch } from '../src/sound/noises/wild.ts'
+import { SINGING, type Stones, tuneOf } from '../src/world/systems/stones.ts'
 import { dismiss, meet } from '../src/world/sim/meeting.ts'
 import type { Gone } from '../src/world/systems/away.ts'
 import type { Shiny } from '../src/world/systems/shiny.ts'
@@ -96,4 +100,61 @@ test('one that wins again makes off and turns up elsewhere, and one with a face 
 test('a way is told by its name', () => {
   const o = { x: 0, y: 0 }
   assert.deepEqual([[5, 0], [0, 5], [-5, 0], [0, -5], [4, -4], [-3, 3]].map(([x, y]) => wayTo(o, { x, y })), ['east', 'south', 'west', 'north', 'northeast', 'southwest'])
+})
+
+test('a torn map leads to a spot that is told from a place, and three digs there bring it up', () => {
+  const sim = new Sim(7, 4, worldSeven()), m = by<Maps>(sim, 'maps')
+  tell(sim, wild({ scraps: [{ id: 2, card: 'Fear' }] }))
+  wait(sim, 1)
+  const at = m.at.get(2)!, from = sim.world.sites.find(s => s.name === at.from)!
+  assert.ok(Math.abs(Math.hypot(from.x - at.x, from.y - at.y) - at.paces) < 1 && wayTo(from, at) === at.way)
+  assert.ok(Math.hypot(at.x - sim.player.x, at.y - sim.player.y) > 35)
+  assert.equal(m.prompt!(sim), null)
+  sim.mobs.length = 0
+  sim.player.x = at.x + 0.8; sim.player.y = at.y
+  assert.equal(m.prompt!(sim), 'Dig')
+  for (let i = 0; i < 6; i++) { act(sim); wait(sim, 0.5) }
+  assert.deepEqual(sim.wants.filter(w => w.kind === 'ask'), [{ kind: 'ask', ask: 'dig', with: 2 }])
+  tell(sim, wild({}))
+  wait(sim, 0.6)
+  assert.equal(m.at.size, 0)
+  assert.equal(m.prompt!(sim), null)
+})
+
+const RINGS = () => { const sim = new Sim(7, 4, worldSeven()), s = by<Stones>(sim, 'stones'), ring = sim.world.sites.find(x => x.kind === 'shrine')!; sim.mobs.length = 0; sim.actors.length = 0; sim.player.x = ring.x; sim.player.y = ring.y + 1.2; return { sim, s, ring } }
+const strike = (sim: Sim, ring: { x: number; y: number }, i: number) => { act(sim, Math.atan2(ring.y + SINGING[i].y - sim.player.y, ring.x + SINGING[i].x - sim.player.x)); wait(sim, 0.35) }
+
+test('a ring of stones sings once its guard is beaten, takes a wrong note kindly, and gives what it has when its tune comes back', () => {
+  const { sim, s, ring } = RINGS()
+  s.enter(sim, ring)
+  assert.equal(s.ring, null)
+  sim.beaten.add(`shrine/${ring.id}`)
+  s.enter(sim, ring)
+  assert.ok(s.hush!(sim))
+  const heard = () => { const from = sim.happenings.length; assert.ok(until(sim, () => s.doing === 'wait', 8) < 8); return sim.happenings.slice(from).filter(h => h.kind === 'stone').map(h => h.force) }
+  assert.deepEqual(heard(), s.tune.slice(0, 3))
+  strike(sim, ring, (s.tune[0] + 1) % 5)
+  assert.deepEqual([s.missed, s.got, s.doing], [1, 0, 'sing'])
+  for (let r = 0; r < 3; r++) { sim.happenings.length = 0; assert.deepEqual(heard(), s.tune.slice(0, 3 + r)); for (const n of s.tune.slice(0, 3 + r)) strike(sim, ring, n) }
+  assert.deepEqual(sim.wants.filter(w => w.kind === 'ask'), [{ kind: 'ask', ask: 'stones', with: ring.id }])
+  assert.ok(!sim.happenings.some(h => h.kind === 'swing'))
+  // From then on it is only for playing on.
+  for (let i = 0; i < 5; i++) strike(sim, ring, i)
+  assert.equal(sim.wants.filter(w => w.kind === 'ask').length, 1)
+  assert.match(s.ask(sim, ring), /^Play /)
+  sim.player.x += 8
+  wait(sim, 0.1)
+  assert.equal(s.ring, null)
+})
+
+test('a ring sings again to whoever has forgotten it, and every tune can be told from the next', () => {
+  const { sim, s, ring } = RINGS()
+  sim.beaten.add(`shrine/${ring.id}`)
+  s.enter(sim, ring)
+  until(sim, () => s.doing === 'wait', 8)
+  assert.ok(until(sim, () => s.doing === 'sing', 9) < 9)
+  const tunes = new Set<string>()
+  for (let id = 0; id < 30; id++) { const t = tuneOf(id); assert.ok(t.length === 5 && t.every((n, i) => n >= 0 && n < 5 && n !== t[i - 1])); tunes.add(t.join()) }
+  assert.ok(tunes.size > 18, `${tunes.size}`)
+  for (let land = 0; land < 9; land++) for (let i = 1; i < 5; i++) assert.ok(pitch(land, i) > pitch(land, i - 1))
 })
