@@ -37,7 +37,7 @@ public sealed class ComparedChoicesTests
         new(new Discarding(seed, dearest), new SearchOptions(Rollouts: 6, Seed: seed, Parallelism: 1, Combat: combat, RolloutPolicy: s => new HeuristicAgent(s)));
 
     static ComparedChoices.Setup Setup(Func<int, SearchAgent> a, Func<int, SearchAgent> b, Func<IReadOnlyList<string>, int, SearchAgent> less, params string[] settings) =>
-        new(a, b, less, s => new HeuristicAgent(s), settings, Votes: 3, Deals: 6, Turns: 4);
+        new(a, s => b(s), (off, s) => less(off, s), s => new HeuristicAgent(s), settings, Votes: 3, Deals: 6, Turns: 4);
 
     static Game Board(IDecisionMaker first, IDecisionMaker second, params (string Card, PlayerId Owner, Zone Zone)[] cards)
     {

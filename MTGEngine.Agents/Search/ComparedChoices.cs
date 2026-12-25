@@ -25,10 +25,19 @@ namespace MTGEngine.Agents.Search;
 /// was asked for an action, answered as it was up to there, and then with either answer; what is hidden is dealt anew only from the next action on.
 /// </para>
 /// </summary>
-public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices.Thread thread, SearchAgent a, SearchAgent b, int game, string deck, string against) : IGameDecisionMaker
+public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices.Thread thread, SearchAgent a, ComparedChoices.Bot b, int game, string deck, string against) : IGameDecisionMaker
 {
     /// <summary>The two players from a seed, <paramref name="Less"/> the first with some of the settings as the second has them, and the judge's.</summary>
-    public sealed record Setup(Func<int, SearchAgent> A, Func<int, SearchAgent> B, Func<IReadOnlyList<string>, int, SearchAgent> Less, Func<int, IDecisionMaker> Strong, IReadOnlyList<string> Settings, int Votes, int Deals, int Turns, double Share = 1);
+    /// <param name="Each">The settings are each asked after by themselves, and all that make the difference alone are named (none: it takes more than one of them, or something else).</param>
+    public sealed record Setup(Func<int, SearchAgent> A, Func<int, Bot> B, Func<IReadOnlyList<string>, int, Bot> Less, Func<int, IDecisionMaker> Strong, IReadOnlyList<string> Settings, int Votes, int Deals, int Turns, double Share = 1, bool Each = false);
+
+    /// <summary>A bot that is asked: one of this build, or of another, of which only what the engine has crosses over.</summary>
+    /// <param name="Count">Tells it how many choices came before this one, for its deals follow from that.</param>
+    /// <param name="Behind">The plan behind its last answer.</param>
+    public sealed record Bot(IGameDecisionMaker Agent, Action<int> Count, Func<Plan> Behind)
+    {
+        public static implicit operator Bot(SearchAgent x) => new(x, n => x.Stats.Decisions = n, () => x.LastPlan);
+    }
 
     /// <summary>What both seats of a game share: where a player was last asked for an action, and every answer since.</summary>
     public sealed class Thread
@@ -68,8 +77,8 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
             thread.From = now.Copy([Nobody.Instance, Nobody.Instance]);
             thread.Answers.Clear();
         }
-        b.Stats.Decisions = a.Stats.Decisions;
-        var (mine, theirs) = (a.Decide(now, decision), b.Decide(now, decision));
+        b.Count(a.Stats.Decisions);
+        var (mine, theirs) = (a.Decide(now, decision), b.Agent.Decide(now, decision));
         Choices++;
         if (action is { Paying: not null })
         {
@@ -90,10 +99,10 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
     }
 
     /// <summary>The plan behind an action: the bot's own, with its targets, mode, and the attack or block that passing goes with, or the bare action.</summary>
-    static Plan Of(SearchAgent by, DecisionResponse r) => by.LastPlan is { } plan && plan.Action == r.Index ? plan : new Plan(r.Index);
+    static Plan Of(Bot by, DecisionResponse r) => by.Behind() is { } plan && plan.Action == r.Index ? plan : new Plan(r.Index);
 
     /// <summary>An answer in words: the same words, the same play (of two lands alike, it's no matter which).</summary>
-    public static string Told(Game now, Decision decision, SearchAgent by, DecisionResponse r)
+    public static string Told(Game now, Decision decision, Bot by, DecisionResponse r)
     {
         var state = now.State;
         if (decision is ChooseAction choose)
@@ -127,20 +136,20 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
     {
         var state = now.State;
         var clock = Stopwatch.StartNew();
-        List<(string Told, DecisionResponse Response, SearchAgent By)> Ask(Func<int, SearchAgent> make, int votes) => Enumerable.Range(1, votes).Select(s =>
+        List<(string Told, DecisionResponse Response, Bot By)> Ask(Func<int, Bot> make, int votes) => Enumerable.Range(1, votes).Select(s =>
         {
             var agent = make(s * 7919);
-            var response = agent.Decide(now, decision);
+            var response = agent.Agent.Decide(now, decision);
             return (Told(now, decision, agent, response), response, agent);
         }).ToList();
-        static (string Told, DecisionResponse Response, SearchAgent By) Most(List<(string Told, DecisionResponse Response, SearchAgent By)> asked) =>
+        static (string Told, DecisionResponse Response, Bot By) Most(List<(string Told, DecisionResponse Response, Bot By)> asked) =>
             asked.GroupBy(x => x.Told).OrderByDescending(x => x.Count()).ThenBy(x => x.Key, StringComparer.Ordinal).First().First();
-        var (withAll, withNone) = (Ask(setup.A, setup.Votes), Ask(setup.B, setup.Votes));
+        var (withAll, withNone) = (Ask(s => setup.A(s), setup.Votes), Ask(setup.B, setup.Votes));
         var (first, second) = (Most(withAll), Most(withNone));
         var lasts = first.Told != second.Told;
         // (Told of a difference that is luck: the two answers given.)
         var (p, q) = lasts ? (first.Told, second.Told) : (one, two);
-        double Share(List<(string Told, DecisionResponse, SearchAgent)> asked, string told) => asked.Count(x => x.Told == told) / (double)asked.Count;
+        double Share(List<(string Told, DecisionResponse, Bot)> asked, string told) => asked.Count(x => x.Told == told) / (double)asked.Count;
         var kind = decision is ChooseAction ? "action" : Asked(decision);
         var difference = new Difference(game, decision.Player.Value, deck, against, Choices, state.Turn, state.Step.ToString(), state.ActivePlayer == decision.Player, kind, p, q,
             [Share(withAll, p), Share(withAll, q), Share(withNone, p), Share(withNone, q)], lasts, Sign: lasts && one == q && two == p ? -1 : 1);
@@ -149,12 +158,13 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
             return difference with { Seconds = [Math.Round(asking, 1)] };
 
         clock.Restart();
-        var by = Behind(setup.Settings, off => Most(Ask(s => setup.Less(off, s), Math.Max(3, setup.Votes * 3 / 4))).Told == q);
+        bool Differs(IReadOnlyList<string> off) => Most(Ask(s => setup.Less(off, s), Math.Max(3, setup.Votes * 3 / 4))).Told == q;
+        var by = setup.Each ? [.. setup.Settings.Where(x => Differs([x]))] : Behind(setup.Settings, Differs);
         var finding = clock.Elapsed.TotalSeconds;
         difference = difference with { By = [.. by], Chance = setup.Share, Seconds = [Math.Round(asking, 1), Math.Round(finding, 1), 0] };
         if (setup.Share < 1 && new Random(Seeds.Combine(game, Choices, decision.Player.Value)).NextDouble() >= setup.Share)
             return difference with { Why = NotDrawn };
-        var (ends, why) = decision is ChooseAction choose ? (PlayedOn(now, choose, first.By, [Of(first.By, first.Response), Of(second.By, second.Response)]), null) : PlayedOn(decision, first.Response, second.Response);
+        var (ends, why) = decision is ChooseAction choose ? (PlayedOn(now, choose, [Of(first.By, first.Response), Of(second.By, second.Response)]), null) : PlayedOn(decision, first.Response, second.Response);
         difference = difference with { Seconds = [Math.Round(asking, 1), Math.Round(finding, 1), Math.Round(ends?.Sum(x => x.Sum(y => y.Seconds)) ?? 0, 1)] };
         if (ends is null)
             return difference with { Why = why };
@@ -187,8 +197,8 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
     double Worth(SearchAgent.StudiedPlayout x, int fromTurn, PlayerId me) => x.Won is { } won ? won ? 1 : 0 : x.At.LastOrDefault(s => s is not null) is { } end ? a.Judged(end, fromTurn, me) : 0.5;
 
     /// <summary>Two actions, each played on.</summary>
-    List<List<(double Worth, double Seconds)>> PlayedOn(Game now, ChooseAction choose, SearchAgent by, List<Plan> plans) =>
-        by.Study(now, choose.Player, choose.Options, plans, setup.Deals, Choices, setup.Turns, whole: false, players: setup.Strong)
+    List<List<(double Worth, double Seconds)>> PlayedOn(Game now, ChooseAction choose, List<Plan> plans) =>
+        a.Study(now, choose.Player, choose.Options, plans, setup.Deals, Choices, setup.Turns, whole: false, players: setup.Strong)
             .Select(x => x.Select(y => (Worth(y, now.State.Turn, choose.Player), y.Seconds)).ToList()).ToList();
 
     /// <summary>Two answers on the way of a play, each played on: the same way there, then what follows, dealt anew from the next action on.</summary>
@@ -298,7 +308,7 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
         }
         yield return $"{whole.Count} games ({games.Count - whole.Count} more threw), both seats: {games.Sum(x => x.Choices)} choices, {differences.Count} answered otherwise, {differences.Count - lasting.Count} of them luck, {lasting.Count} lasting, {judged.Count} of those played on";
         yield return $"  {"setting",-28} {"times",5} {"a game",7}   {"points each",-15}   points a game, for one player";
-        foreach (var by in lasting.GroupBy(x => x.By is { Length: 1 } one ? one[0] : "several").OrderByDescending(x => x.Count()))
+        foreach (var by in lasting.GroupBy(x => x.By is { Length: 1 } one ? one[0] : x.By is { Length: 0 } ? "none by itself" : "several").OrderByDescending(x => x.Count()))
             yield return Row(by.Key, by.ToList());
         yield return Row("all", lasting);
         foreach (var kind in lasting.GroupBy(x => x.Kind == "action" ? "actions" : "choices on the way").OrderBy(x => x.Key, StringComparer.Ordinal))
