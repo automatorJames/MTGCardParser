@@ -5,6 +5,7 @@ import { FRESH, YOUNG } from '../src/world/first/cast.ts'
 import { anotherMap, KNOWN } from '../src/world/map/seeds.ts'
 import { Sim } from '../src/world/sim.ts'
 import { CUB, firstOf } from '../src/world/systems/first.ts'
+import { firstTown } from '../src/world/first/ground.ts'
 import { DT } from './field.ts'
 import { walk } from './walker.ts'
 import { checkWorlds } from './worlds.ts'
@@ -58,7 +59,7 @@ test('the first minutes lead from the brambles over the fence to a duel, into th
     sim.enter()
     assert.equal(sim.area.kind, 'town')
     const door = sim.area.sites.find(s => s.kind === 'door' && s.id === 0)!
-    assert.ok(follow(sim, () => gap(sim.player, { x: door.ex, y: door.ey }) < 2.6, 60), said + 'led to the shop')
+    assert.ok(follow(sim, () => gap(sim.player, { x: door.ex, y: door.ey }) < 3.2, 60), said + 'led to the shop')
     sim.enterHouse(door)
     const child = f.fennel!
     assert.ok(sim.actors.includes(child))
@@ -120,6 +121,23 @@ test('whoever beats the little one first still finds Fennel in the brambles, and
   wait(sim, 0.5)
   assert.equal(f.brambles, null)
   assert.ok(follow(sim, () => sim.speech?.text.startsWith('You won!') ?? false, 10), 'she says how it went')
+})
+
+test('in every first town she walks to the shop ahead of the player, and is never anywhere else all at once', () => {
+  for (let seed = 1; seed <= 12; seed++) for (const color of [0, 1, 2, 3, 4]) {
+    const from = { ...structuredClone(FRESH), beaten: [CUB], systems: { first: { step: 'shop' } } } as typeof FRESH
+    const sim = new Sim(seed, color, makeOverworld(seed), { from }), town = firstTown(sim)
+    Object.assign(sim.player, { x: town.ex, y: town.ey })
+    wait(sim, 0.2)
+    sim.enter()
+    assert.equal(sim.area.kind, 'town')
+    const step = sim.step.bind(sim), { fennel } = firstOf(sim)
+    let last = { x: fennel!.x, y: fennel!.y }, far = 0
+    sim.step = (...now) => { step(...now); far = Math.max(far, gap(fennel!, last)); last = { x: fennel!.x, y: fennel!.y } }
+    const said = `world ${seed}, color ${color}: `
+    assert.ok(follow(sim, () => sim.speech?.text.startsWith('This one!') ?? false, 60), said + 'led to the door')
+    assert.ok(far < 1.5, `${said}${far.toFixed(1)} further on all at once`)
+  }
 })
 
 test('left in the middle, it goes on where it was', () => {

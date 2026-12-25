@@ -112,7 +112,16 @@ export function first(): First {
   }
   /** Leads the player to a spot, never far ahead; true once she is there. to names it, so that the way is only looked for once. */
   function lead(sim: Sim, a: Actor, dt: number, to: string, spot: Point): boolean {
-    if (goal !== to) { goal = to; way = wayTo(sim.area, a, spot); if (way.length) way.push(spot); else way = [spot]; waiting = false }
+    if (goal !== to) {
+      goal = to; waiting = false
+      // Something may stand just there: then as near to it as one gets.
+      for (const [x, y] of [[0, 0], [0, 1], [1, 0], [1, 1], [-1, 1], [2, 0], [0, 2], [-2, 1]]) {
+        const by = { x: spot.x + x, y: spot.y + y }
+        way = wayTo(sim.area, a, by)
+        if (way.length) { way.push(by); break }
+      }
+      if (!way.length) way = [spot]
+    }
     if (!way.length) return true
     const d = gap(a, sim.player)
     if (d > AHEAD) waiting = true
