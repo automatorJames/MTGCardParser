@@ -6,7 +6,7 @@ static class SagaRivals
     public static readonly Rival[] All =
     [
         // He wakes the machines standing about him, and would sooner they did the hitting.
-        new("Karn, Silver Golem", "I Would Rather Not", "3 Karn, Silver Golem; 3 Cathodion; 2 Wirecat; 2 Su-Chi; 1 Phyrexian Colossus; 1 Workhorse; 3 Worn Powerstone; 2 Chimeric Staff; 2 Cursed Scroll; 2 Serrated Arrows; 1 Metrognome; 1 Voltaic Key; 2 Ancient Tomb; 2 City of Traitors; 3 Mishra's Factory; 10 Wastes"),
+        new("Karn, Silver Golem", "I Would Rather Not", "3 Karn, Silver Golem; 3 Cathodion; 3 Su-Chi; 2 Juggernaut; 2 Triskelion; 2 Phyrexian War Beast; 1 Phyrexian Hulk; 1 Chimeric Staff; 2 Serrated Arrows; 1 Cursed Scroll; 2 Worn Powerstone; 1 Sol Ring; 3 Mishra's Factory; 1 Ancient Tomb; 1 City of Traitors; 12 Wastes"),
         // Others who are not who they seem, or not whose; the drakes and the whale pay for themselves.
         new("Morphling", "Which of You Is You", "3 Morphling; 1 Clone; 1 Gilded Drake; 2 Somnophore; 2 Peregrine Drake; 1 Great Whale; 2 Spire Owl; 2 Fog Bank; 2 Horseshoe Crab; 1 Hermetic Study; 2 Mana Leak; 1 Rewind; 1 Control Magic; 1 Stroke of Genius; 1 Time Spiral; 16 Island; 1 Remote Isle"),
         // It won't stay for another creature being cast, so its company comes by other ways: a sarcomancer's zombies, an evil that lurks, lands that get up.
