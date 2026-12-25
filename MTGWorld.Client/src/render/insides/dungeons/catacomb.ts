@@ -73,6 +73,8 @@ export const catacomb: Style = {
     const lit_ = new Map<string, { k: number[] }>()
     for (const w of s.walls) { const key = `${w.i >> 2},${w.j >> 2}`; let o = lit_.get(key); if (!o) lit_.set(key, (o = { k: [] })); o.k.push(w.j * area.w + w.i) }
     for (const { k } of lit_.values()) { const x = k.reduce((n, c) => n + (c % area.w), 0) / k.length + 0.5, z = k.reduce((n, c) => n + Math.floor(c / area.w), 0) / k.length + 0.5; s.light(x, 1.7, z + 0.6, 5.5, '#ffa04a', sim => (k.some(c => (t.caught.get(c) ?? 1e9) < sim.time) ? 1 : 0)) }
+    // Its king is alight himself.
+    s.light(s.d.boss[0], 2.6, s.d.boss[1] + 1.3, 15, '#ffb56a', sim => (sim.actors.some(a => a.look === 'oldTallow') ? 1 : 0))
     const flame = s.sheet(wisp(), 0.62, 0.72), glow = s.sheet(halo(), 3.4, 3.4, { blending: THREE.AdditiveBlending, opacity: 0.42 }), light = new THREE.PointLight('#8fdcff', 15, 8.5, 1.1)
     flame.renderOrder = 3; glow.rotation.x = -Math.PI / 2; group.add(flame, glow, light)
     const big = one.clone()
