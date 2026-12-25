@@ -9,6 +9,7 @@ namespace MTGWorld.Server;
 //
 //   GET  album              AlbumView   the sets that are out, card by card in the collector's order, and the prizes
 //   POST prize   PrizeBody  PrizeView   fetches a prize, once, if it has been earned
+//   POST press   PressBody  PressView   eight copies of a card for one that shines
 //   GET  guide              GuideView   the duels, the decks as far as they have been seen, the coins and the counts
 
 /// <summary>What the player is told with everything else: the keys of the prizes they have had.</summary>
@@ -20,8 +21,11 @@ public sealed record PromiseView(string Key, int Coins, int Packs, string Shines
 /// <summary>A set's part of the album. <see cref="Also"/> are the codes of other sets that count as it.</summary>
 public sealed record AlbumSet(string Key, string Name, string Code, IReadOnlyList<string> Also, string Released, IReadOnlyList<Pocket> Cards, IReadOnlyList<PromiseView> Prizes);
 
-/// <summary><see cref="More"/> is how many sets are yet to come out.</summary>
-public sealed record AlbumView(IReadOnlyList<AlbumSet> Sets, int More);
+/// <summary><see cref="More"/> is how many sets are yet to come out, and <see cref="Press"/> how many copies are pressed into one.</summary>
+public sealed record AlbumView(IReadOnlyList<AlbumSet> Sets, int More, IReadOnlyList<Round> Rounds, int Press);
+
+public sealed record PressBody(string Name, string Set);
+public sealed record PressView(string Name, int Copy, PlayerView Player);
 
 public sealed record PrizeBody(string Key);
 
@@ -40,7 +44,10 @@ public sealed record Purse(string Kind, int Came, int Went);
 public sealed record CountOf(string Kind, int Times);
 public sealed record DraftRow(string Set, int Place);
 
-public sealed record GuideView(DateTime Began, IReadOnlyList<DuelRow> Duels, IReadOnlyList<SeenDeck> Decks, IReadOnlyList<Purse> Coins, IReadOnlyList<CountOf> Counts, IReadOnlyList<DraftRow> Drafts);
+/// <summary>What a collector is proud of: by which ways cards came, and how many; how many of them shone; the packs opened; the drafts sat down to, played out or not; and the cards that went over a counter.</summary>
+public sealed record Hoard(IReadOnlyList<CountOf> Came, int Foils, int Packs, int Drafts, int Sold);
+
+public sealed record GuideView(DateTime Began, IReadOnlyList<DuelRow> Duels, IReadOnlyList<SeenDeck> Decks, IReadOnlyList<Purse> Coins, IReadOnlyList<CountOf> Counts, IReadOnlyList<DraftRow> Drafts, Hoard Hoard);
 
 /// <summary>The player's book: the album with its prizes, what is known of the creatures' decks, and what the records are made from.</summary>
 public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calendar, CardPool pool, Market market, MatchRegistry matches) : IWorldModule
@@ -63,6 +70,7 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
         var books = world.MapGroup("/players/{id:int}/books");
         books.MapGet("/album", (int id) => Album(id));
         books.MapPost("/prize", (int id, PrizeBody body) => Fetch(id, body.Key));
+        books.MapPost("/press", (int id, PressBody body) => Press(id, body));
         books.MapGet("/guide", (int id) => Guide(id));
     }
 
@@ -71,7 +79,7 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
     public AlbumView Album(int player)
     {
         var sets = calendar.Out(store.Released(player));
-        return new([.. sets.Select(x => new AlbumSet(x.Key, x.Name, x.Code, x.Also, x.Released.ToString("yyyy-MM-dd"), _album.Of(x), [.. _album.Rewards(x).Select(Promise)]))], calendar.Sets.Count - sets.Count);
+        return new([.. sets.Select(x => new AlbumSet(x.Key, x.Name, x.Code, x.Also, x.Released.ToString("yyyy-MM-dd"), _album.Of(x), [.. _album.Rewards(x).Select(Promise)]))], calendar.Sets.Count - sets.Count, MTGWorld.Server.Album.Rounds, MTGWorld.Server.Album.Press);
     }
 
     static PromiseView Promise(Reward x) => new(x.Key, x.Coins, x.Packs, x.Shines switch { null => null, [var one] => one, _ => x.Key.StartsWith("rares") ? "rare" : "uncommon" });
@@ -85,9 +93,11 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
         store.Together(w =>
         {
             prize = _album.Find(key, w.Released(player)) ?? throw new RefusedException("There is no such prize.");
-            var copies = w.Copies(player);
-            var missing = prize.Needs.Except(_album.Has(prize.Set, copies.Where(x => !x.Fake))).Count();
-            if (missing > 0 && !prize.Needs.Except(_album.Has(prize.Set, copies)).Any())
+            var (copies, round) = (w.Copies(player), MTGWorld.Server.Album.RoundOf(key));
+            if (round is not null && w.Scalar<int>("select count(*) from WorldPrize where PlayerId = @player and [Key] = @first", new { player, first = MTGWorld.Server.Album.First(key) }) == 0)
+                throw new RefusedException("Once round first. There is a prize there still.");
+            var missing = prize.Needs.Except(_album.Has(prize.Set, copies.Where(x => !x.Fake), round)).Count();
+            if (missing > 0 && !prize.Needs.Except(_album.Has(prize.Set, copies, round)).Any())
                 throw new RefusedException("Something about one of these cards isn\u2019t right. Hold them up to the light, one by one.");
             if (missing > 0)
                 throw new RefusedException(missing == 1 ? "One card is still missing." : $"{missing} cards are still missing.");
@@ -109,6 +119,32 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
         return new(key, prize.Coins, prize.Packs, prize.Set.Name, card, copy, game.Now(player));
     }
 
+    /// <summary>
+    /// Presses eight copies of a card out of one set into one that shines: the most worn first, none that shines already or was left in the
+    /// shop, and none the carried deck can't spare.
+    /// </summary>
+    public PressView Press(int player, PressBody body)
+    {
+        const int Of = MTGWorld.Server.Album.Press;
+        var copy = store.Together(w =>
+        {
+            var set = calendar.Set(body.Set) ?? throw new RefusedException("There is no such pocket.");
+            var there = w.Copies(player, body.Name ?? "").Where(x => !x.Stored).ToList();
+            var those = there.Where(x => !x.Foil && calendar.IndexOf(x.Set) == set.Index).OrderBy(x => x.Sleeve > 0).ThenByDescending(x => x.Wear).ThenBy(x => x.Id).ToList();
+            if (those.Count(x => !x.Fake) < Of)
+                throw new RefusedException(those.Count < Of ? $"It takes {Of} of them, all from {set.Name}." : "One of them won\u2019t lie flat with the others. Something about it isn\u2019t right.");
+            var needed = w.Scalar<int>("select isnull(sum(c.Count), 0) from WorldDeckCard c join WorldPlayer p on p.DeckId = c.DeckId where p.PlayerId = @player and c.Name = @Name", new { player, body.Name });
+            if (there.Count - Of + 1 < needed)
+                throw new RefusedException($"Your deck needs {body.Name}. Take it out of the deck first.");
+            foreach (var x in those.Where(x => !x.Fake).Take(Of))
+                w.Take(player, x.Id, "pressed");
+            var one = w.Gain(player, new NewCopy(there[0].Name, "pressed", null, set.Code, Foil: true));
+            w.Deed(player, "pressed", there[0].Name, Of, new { set = set.Code, copy = one });
+            return one;
+        });
+        return new(body.Name, copy, game.Now(player));
+    }
+
     public GuideView Guide(int player) => store.Together(w =>
     {
         var duels = w.Query<DuelRow>("""
@@ -128,7 +164,12 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
             [.. seen.Select(x => (Rival: Rivals.Of(x.Key), Cards: x)).Where(x => x.Rival is not null).Select(x => new SeenDeck(x.Rival.Name, x.Rival.DeckName, x.Rival.Deck.Count, [.. x.Cards.Select(c => new SeenCard(c.Card, c.Count))]))],
             w.Query<Purse>("select Kind, sum(iif(Coins > 0, Coins, 0)) Came, -sum(iif(Coins < 0, Coins, 0)) Went from WorldTrade where PlayerId = @player and Coins <> 0 and Kind <> 'granted' group by Kind", new { player }),
             w.Query<CountOf>("select Kind, count(*) Times from WorldDeed where PlayerId = @player group by Kind", new { player }),
-            w.Query<DraftRow>("select Subject [Set], isnull(convert(int, json_value(Detail, '$.place')), 0) Place from WorldDeed where PlayerId = @player and Kind = 'draft' order by DeedId", new { player }));
+            w.Query<DraftRow>("select Subject [Set], isnull(convert(int, json_value(Detail, '$.place')), 0) Place from WorldDeed where PlayerId = @player and Kind = 'draft' order by DeedId", new { player }),
+            new(w.Query<CountOf>("select isnull(json_value(Detail, '$.how'), 'found') Kind, count(*) Times from WorldDeed where PlayerId = @player and Kind = 'card' group by isnull(json_value(Detail, '$.how'), 'found')", new { player }),
+                w.Scalar<int>("select count(*) from WorldDeed where PlayerId = @player and Kind = 'card' and json_value(Detail, '$.foil') = 'true'", new { player }),
+                w.Scalar<int>("select count(*) from WorldPack where PlayerId = @player and Opened is not null", new { player }),
+                w.Scalar<int>("select count(*) from WorldDraft where PlayerId = @player", new { player }),
+                w.Scalar<int>("select isnull(sum(Count), 0) from WorldDeed where PlayerId = @player and Kind in ('sold', 'fenced')", new { player })));
     });
 
     /// <summary>A duel is over, and its match is still there to be looked at: what the player saw of the other's deck is written down.</summary>

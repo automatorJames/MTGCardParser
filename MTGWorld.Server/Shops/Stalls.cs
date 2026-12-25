@@ -15,8 +15,8 @@ public sealed record Lot(string Name, string Set, bool Foil, int Worth, int Bid,
 /// <summary>Something said at the auction: who bid how much.</summary>
 public sealed record Bidding(int Who, int Bid);
 
-/// <summary>A card on the doubtful tray. Whether it is a fake is not told until it is paid for.</summary>
-public sealed record Doubt(int Id, string Name, string Set, int Wear, int Price, bool Fake);
+/// <summary>A card on the doubtful tray. Whether it is a fake is not told until it is paid for, but its flaw is there to be seen.</summary>
+public sealed record Doubt(int Id, string Name, string Set, int Wear, int Price, bool Fake, string Flaw = null);
 
 /// <summary>A throw at the anvil: what for, for how much, and the player's two dice. The keeper throws when the player has settled for theirs.</summary>
 public sealed record Throw(string Prize, int Stake, int[] Yours);
@@ -25,6 +25,8 @@ public sealed record Throw(string Prize, int Stake, int[] Yours);
 public static class Stalls
 {
     public const int Rivals = 4;
+    /// <summary>What a doubtful card costs, in hundredths of what it would be worth, and what the dearest of them pretends to be worth.</summary>
+    public const int Doubtful = 46, Modest = 120;
 
     /// <summary>A lot as it is put up. Somebody always wants it badly enough that it goes for more than any store would give for it.</summary>
     public static Lot PutUp(string name, string set, bool foil, int worth, Random chance)

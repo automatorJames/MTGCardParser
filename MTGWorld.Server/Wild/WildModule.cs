@@ -128,12 +128,14 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
         {
             if (store.Together(w => Of(w, player)) is not { IsOut: true } row || row.Shiny != shiny || Rivals.Of(with.Rival) is not { } rival || store.Printings.SetOf(rival.Name) is { } set && set.Index > store.Released(player))
                 throw new RefusedException("It was a trick of the light.");
-            return new Challenge(rival.Name, $"Shiny {rival.Name}", with.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = Own(rival) };
+            // One in three has what the player wishes for.
+            var wish = WishModule.Leans(market, store.Together(w => WishModule.Of(w, player)), player * 31 + shiny);
+            return new Challenge(rival.Name, $"Shiny {rival.Name}", with.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = wish?.Name ?? Own(rival), StakeSet = wish?.Set };
         }
         if (Number(with.Place, Away) is { } id)
         {
             var x = store.Together(w => AtLarge(w, player)).FirstOrDefault(x => x.AwayId == id) ?? throw new RefusedException("It hasn\u2019t got anything of yours.");
-            return new Challenge(x.Creature, with.Foe, x.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = x.Copies[0].Name };
+            return new Challenge(x.Creature, with.Foe, x.Strength, with.Life, Place: with.Place, Key: with.Place) { Stake = x.Copies[0].Name, StakeSet = x.Copies[0].Set };
         }
         if (Number(with.Place, Dare) is { } asked)
         {
@@ -147,6 +149,8 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
 
     /// <summary>A creature's own card, which every one of them has in its deck; or if it is a basic land's neighbor in name only, the dearest there.</summary>
     string Own(Rival x) => x.Deck.Any(c => c.Name == x.Name) ? x.Name : x.Deck.Where(c => !Starters.IsFree(c.Name)).MaxBy(c => market.Of(c.Name)?.Price ?? 0).Name;
+
+
 
     // What comes of what one does
 
@@ -260,10 +264,11 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
             maps = Within(chance, NextMap);
             var released = w.Released(player);
             var rarity = chance.NextDouble() switch { < 0.5 => 1, < 0.92 => 2, _ => 3 };
-            if (market.Draw(chance, rarity, released) is { } card)
+            var wish = WishModule.Leans(market, WishModule.Of(w, player), chance.Next());
+            if ((wish is null ? market.Draw(chance, rarity, released) : market.Of(wish.Name)) is { } card)
             {
                 w.Execute("insert WorldScrap (PlayerId, Card, [Set], Wear, Coins, At) values (@player, @Name, @set, @wear, @coins, sysutcdatetime())",
-                    new { player, card.Name, set = store.Printings.Any(chance, card.Name, released), wear = chance.Next(4, 34), coins = chance.Next(15, 46) });
+                    new { player, card.Name, set = wish?.Set ?? store.Printings.Any(chance, card.Name, released), wear = chance.Next(4, 34), coins = chance.Next(15, 46) });
                 w.Deed(player, "scrap", card.Name);
             }
         }

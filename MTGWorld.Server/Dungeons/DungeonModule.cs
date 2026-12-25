@@ -89,6 +89,8 @@ public sealed class DungeonModule : IWorldModule
     /// <summary>The fountain, once each time one goes down.</summary>
     public PlayerView Drink(int player)
     {
+        if (_store.Together(w => Running(w, player)) is { } run && run.Life >= run.Most)
+            throw new RefusedException("You couldn\u2019t be better. Come back when you are worse.");
         if (_store.Together(w => w.Execute("update WorldDungeonRun set Drunk = 1, Life = iif(Life + @more > Most, Most, Life + @more) where PlayerId = @player and Drunk = 0", new { player, more = Dungeons.Draught })) == 0)
             throw new RefusedException("The fountain is dry.");
         return _game.Now(player);

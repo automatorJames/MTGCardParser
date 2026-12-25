@@ -17,8 +17,8 @@ public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, i
 /// </summary>
 public sealed record WorldAnte(int AnteId, int PlayerId, string Rival, string Yours, string Theirs, bool? Won, string MatchId);
 
-/// <summary>What else is written down with an ante: which copies are played, which of them is staked, with which deck, against whom and where.</summary>
-public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null, string Kind = null, string Key = null);
+/// <summary>What else is written down with an ante: which copies are played, which of them is staked, with which deck, against whom and where. <see cref="Set"/> is which set the other card is from.</summary>
+public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null, string Kind = null, string Key = null, string Set = null);
 
 /// <summary>A saved deck, as the deck builder has it.</summary>
 public sealed record WorldDeck(int DeckId, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard);

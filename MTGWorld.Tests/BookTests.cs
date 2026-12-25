@@ -109,6 +109,46 @@ public sealed class BookTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void A_page_may_be_filled_again_with_copies_that_were_won_or_that_shine()
+    {
+        var x = Begin();
+        var page = _books.Album(x.Id).Sets[0].Cards.Take(9).Select(c => c.Name).ToList();
+        void Again(string how, bool foil, int wear) => cards.Store.Together(w => { foreach (var name in page) w.Gain(x.Id, new NewCopy(name, how, Set: "lea", Foil: foil, Wear: wear)); });
+        Again("found", false, 40);
+        Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "clean/alpha/1"));
+        var first = _books.Fetch(x.Id, "page/alpha/1");
+        Assert.Contains("still missing", Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "clean/alpha/1")).Message);
+        Again("won", false, 0);
+        Assert.Equal((first.Coins * 25 / 100, 0), (_books.Fetch(x.Id, "clean/alpha/1").Coins, Packs(x.Id)));
+        Assert.Equal((first.Coins, 1), (_books.Fetch(x.Id, "won/alpha/1").Coins, Packs(x.Id)));
+        Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "won/alpha/1"));
+        Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "foil/alpha/1"));
+        Again("found", true, 60);
+        Assert.Equal(2, _books.Fetch(x.Id, "foil/alpha/1").Packs);
+        foreach (var key in new[] { "foil/alpha/2", "foil/alpha/99", "foil/alpha", "foil/alpha/all" })
+            Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, key));
+    }
+
+    [Fact]
+    public void Eight_of_a_kind_are_pressed_into_one_that_shines()
+    {
+        var x = Begin();
+        Give(x.Id, Enumerable.Repeat("Air Elemental", 7));
+        Give(x.Id, ["Air Elemental"], "2ed", fake: true);
+        Assert.Contains("lie flat", Assert.Throws<RefusedException>(() => _books.Press(x.Id, new("Air Elemental", "lea"))).Message);
+        Give(x.Id, ["Air Elemental", "Air Elemental"]);
+        var got = _books.Press(x.Id, new("Air Elemental", "lea"));
+        var left = got.Player.Cards.Single(c => c.Name == "Air Elemental").Copies;
+        Assert.Equal(3, left.Count);
+        Assert.Contains(left, c => c is { Foil: true, Wear: 0, How: "pressed", Set: "lea" } && c.Id == got.Copy);
+        Assert.Throws<RefusedException>(() => _books.Press(x.Id, new("Air Elemental", "lea")));
+        // They are worth more apart, so that nobody does it for a living.
+        Assert.True(Condition.Foil * 2 < Album.Press);
+        var hoard = _books.Guide(x.Id).Hoard;
+        Assert.Equal((10, 1), (hoard.Came.Single(c => c.Kind == "found").Times, hoard.Foils));
+    }
+
+    [Fact]
     public void The_same_prize_asked_for_twice_at_once_is_paid_once()
     {
         var x = Begin();

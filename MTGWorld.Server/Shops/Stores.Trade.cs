@@ -8,8 +8,8 @@ public sealed record SignsView(IReadOnlyDictionary<int, Sign> Wares, IReadOnlyDi
 public sealed record MissingView(string Name, int Pays, int? Copy);
 /// <summary>What stands in the glass cabinet. Without a price it isn't for sale, or not to a stranger.</summary>
 public sealed record GlassView(string Name, string Set, bool Foil, int? Price, bool Sold);
-/// <summary>What the keeper has to tell: the season, which set the town is mad about and which it is tired of, and what is missed in a town nearby.</summary>
-public sealed record TalkView(int Season, string Sought, string Stale, RumorView Rumor);
+/// <summary>What the keeper has to tell: the season, which set the town is mad about and which it is tired of, what is missed in a town nearby, and in which of those the card is that the player wishes for.</summary>
+public sealed record TalkView(int Season, string Sought, string Stale, RumorView Rumor, RumorView Wish = null);
 public sealed record RumorView(int Town, string Name);
 
 /// <summary>The card in a store's cabinet: what it is, what it costs, and since when it is there, or when it was sold.</summary>
@@ -63,7 +63,8 @@ public sealed partial class Stores
         var told = near.FirstOrDefault(t => x.Shelf.Any(c => c.Name == t.Name));
         if (told.Name is null && near.Count > 0)
             told = near[x.Place.Day % near.Count];
-        return new(x.Place.Season, sought is { } a ? calendar.Sets[a].Name : null, stale is { } b ? calendar.Sets[b].Name : null, told.Name is null ? null : new(told.Town, told.Name));
+        return new(x.Place.Season, sought is { } a ? calendar.Sets[a].Name : null, stale is { } b ? calendar.Sets[b].Name : null, told.Name is null ? null : new(told.Town, told.Name),
+            store.Together(w => WishModule.Of(w, x.Player.PlayerId)) is { } wish && WishModule.Where(market, x.Place, x.Kept.Near, wish) is { } town ? new(town, wish.Name) : null);
     }
 
     Sign SignOf(Open x, Shelved c)

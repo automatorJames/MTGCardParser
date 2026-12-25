@@ -219,9 +219,14 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
                 var after = Stores.Risk(id, 100 + shop, new StallDeal(x.Id, "Here"));
                 var copy = after.Player.Cards.First(c => c.Name == x.Name).Copies.First(c => c.Id == after.Cards[0].Copy);
                 Assert.Equal(after.Fake, copy.Flaw is not null);
+                // What was to be seen on the tray is what one has now.
+                Assert.Equal(x.Flaw, copy.Flaw);
+                Assert.True(x.Flaw is null || Fakes.Craft(x.Flaw) > 0);
                 if (copy.Flaw is not null) fake++; else real++;
                 // Even a real one brings less than two of them cost.
                 Assert.True(Terms.Gives(copy.Worth, true) <= x.Price * 2);
+                // And a good eye is no living: there is little in even the best of them.
+                Assert.True(Terms.Gives(copy.Worth, true) - x.Price <= Stalls.Modest / 4);
             }
             Assert.Throws<RefusedException>(() => Stores.Risk(id, 100 + shop, new StallDeal(0, "Here")));
         }
