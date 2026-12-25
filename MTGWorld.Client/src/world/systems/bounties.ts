@@ -263,6 +263,6 @@ export function bounties(): Bounties {
     },
 
     save: () => (events.length || paid.length || latest ? { events, paid, words, latest } : undefined),
-    load(_, saved) { const s = saved as { events: Event[]; paid: Paid[]; words?: string[]; latest: number | null }; events = s.events; paid = s.paid; words = s.words ?? []; latest = s.latest },
+    load(_, saved) { const s = saved as { events: Event[]; paid: Paid[]; words?: string[]; latest: number | null }; events = s.events ?? []; paid = s.paid ?? []; words = s.words ?? []; latest = s.latest ?? null },
   }
 }
