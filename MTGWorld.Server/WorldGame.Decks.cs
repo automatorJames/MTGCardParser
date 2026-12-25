@@ -82,7 +82,7 @@ public sealed partial class WorldGame
     }
 
     /// <summary>The best copy of a card first.</summary>
-    static IEnumerable<Copy> Best(IEnumerable<Copy> copies) => copies.OrderByDescending(x => x.Sleeve).ThenBy(x => x.Wear).ThenByDescending(x => x.Foil).ThenBy(x => x.Id);
+    static IEnumerable<Copy> Best(IEnumerable<Copy> copies) => copies.OrderBy(x => Condition.Sleeves[x.Sleeve].Wear).ThenBy(x => x.Wear).ThenByDescending(x => x.Foil).ThenBy(x => x.Id);
 
     /// <summary>The fewest cards a duel is played with.</summary>
     public const int Least = 40;

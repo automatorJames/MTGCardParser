@@ -14,7 +14,7 @@ public sealed partial class WorldGame
         // Copies that are alike lie on one pile.
         ShopCard[] wares = needs is not null ? [] :
             [.. cards.Where(x => market.Of(x.Name) is not null).GroupBy(x => (x.Name, x.Set, x.Foil, x.Wear)).Select(x => new ShopCard(x.First().Id, x.Key.Name, x.Count(), Asks(x.First()), x.Key.Set, x.Key.Foil, x.Key.Wear, Condition.Of(x.Key.Wear).Name))];
-        return new ShopView(shop, grade, kind.Name, wares, Math.Max(1, left), needs, [.. Condition.Sleeves.Select((x, kind) => new SleeveView(kind, x.Name, x.Price, x.Duels)).Skip(1)]);
+        return new ShopView(shop, grade, kind.Name, wares, Math.Max(1, left), needs, [.. Condition.Sleeves.Select((x, kind) => (x, kind)).Where(s => s.kind > 0 && s.x.From == Swag.Shop).Select(s => new SleeveView(s.kind, s.x.Name, s.x.Price, s.x.Duels))]);
     }
 
     int Asks(Shelved x) => market.Worth(x.Name, x.Wear, x.Foil);
@@ -37,7 +37,7 @@ public sealed partial class WorldGame
     public TradeView Sleeve(int id, int shop, Sleeving wanted)
     {
         var grade = store.Grade(id, shop) ?? throw new RefusedException("There is no one here to trade with.");
-        if (wanted.Kind <= 0 || wanted.Kind >= Condition.Sleeves.Length)
+        if (wanted.Kind <= 0 || wanted.Kind >= Condition.Sleeves.Length || Condition.Sleeves[wanted.Kind].From != Swag.Shop)
             throw new RefusedException("There are no sleeves like that.");
         var deck = Carried(id, true) ?? throw new RefusedException("You carry no deck to put in them.");
         store.Sleeve(id, [.. deck.Copies.Concat(deck.Side).Select(x => x.Id)], wanted.Kind);

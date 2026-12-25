@@ -58,8 +58,10 @@ public sealed class Market
 
     /// <summary>What one copy is worth, which is what a shop asks for it: the card's price by the copy's condition. A fake is worth nothing.</summary>
     public int Worth(string name, int wear, bool foil, bool fake = false) =>
-        fake || Of(name) is not { Price: > 0 } card ? 0 : Math.Max(2, (int)Math.Round(card.Price * Condition.Share(wear, foil, false)));
+        fake || Of(name) is not { Price: > 0 } card ? 0 : Math.Max(2, (int)Math.Round(card.Price * Condition.Share(wear, foil, false, card.Price)));
     public int Worth(Copy x) => Worth(x.Name, x.Wear, x.Foil, x.Fake);
+    /// <summary>What a copy would be worth if it is what it says it is, which is all its owner is told.</summary>
+    public int Seems(Copy x) => Worth(x.Name, x.Wear, x.Foil);
 
     /// <summary>What a shop asks for a card, and what it gives for one: half, and never nothing.</summary>
     public static int Asks(CardValue card) => card.Price;
