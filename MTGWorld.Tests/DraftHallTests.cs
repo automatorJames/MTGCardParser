@@ -200,7 +200,8 @@ public sealed class DraftHallTests : IDisposable
                 Assert.Empty(_matches.All);
                 duels.Restore();
                 Assert.Equal(view.Match, Hall.Play(x).Match);
-                Until(() => (match = _matches.Get(view.Match)).Snapshot(0).Prompt is not null, "it didn't go on after the server stopped");
+                match = _matches.Get(view.Match);
+                Asked(match);
             }
             if (round == 2)
             {

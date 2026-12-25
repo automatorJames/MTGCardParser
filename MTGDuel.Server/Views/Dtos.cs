@@ -102,7 +102,9 @@ public sealed record ObjectView(
     // What adds to its power and toughness besides its counters, each source apart: marked on the card.
     IReadOnlyList<BuffView> Buffs = null,
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
-    string Text = null);
+    string Text = null,
+    // A rule of the house: an emblem that is for both players (Game.OfTheHouse).
+    bool? House = null);
 
 /// <summary>Power and toughness something gives a permanent. <see cref="Kind"/>: "turn" (it ends), "attached" (by an aura or equipment on it), "static" (as long as another permanent, or its own ability, says so).</summary>
 public sealed record BuffView(string Kind, string From, int Power, int Toughness);

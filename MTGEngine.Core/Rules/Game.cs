@@ -199,7 +199,10 @@ public sealed partial class Game
         };
 
     /// <param name="lives">What each player starts at, where they don't all start at <paramref name="startingLife"/>.</param>
-    public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false, IReadOnlyList<int> lives = null)
+    /// <param name="ahead">What each player begins with beyond that (null for one who has nothing).</param>
+    /// <param name="house">The rules of the house, for both players.</param>
+    public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false, IReadOnlyList<int> lives = null,
+        IReadOnlyList<HeadStart> ahead = null, IReadOnlyList<HouseRule> house = null)
     {
         if (decks.Count != agents.Count || decks.Count < 2)
             throw new ArgumentException("A game needs at least two decks, one agent each.");
@@ -230,10 +233,17 @@ public sealed partial class Game
             foreach (var player in game.State.PlayerIds)
                 game.Shuffle(player);
 
+        if (ahead is not null || house is not null)
+        {
+            game.SetOut(ahead, house);
+            game._dealing = true;
+        }
+        int HandOf(PlayerId player) => handSize + Math.Max(0, ahead?[player.Value]?.Cards ?? 0);
         foreach (var player in game.State.PlayerIds)
-            game.Draw(player, handSize);
+            game.Draw(player, HandOf(player));
         if (mulligans)
-            game.Mulligans(handSize);
+            game.Mulligans(HandOf);
+        game._dealing = false;
         game.OpeningHands();
 
         game._pending.Clear();
@@ -258,10 +268,11 @@ public sealed partial class Game
     /// one of the same size, as often as they like; once they keep, they put a card on the bottom of their library for each
     /// mulligan taken.
     /// </summary>
-    void Mulligans(int handSize)
+    void Mulligans(Func<PlayerId, int> handOf)
     {
         foreach (var player in State.PlayerIds)
         {
+            var handSize = handOf(player);
             var taken = 0;
             while (true)
             {
@@ -5430,7 +5441,7 @@ public sealed partial class Game
                 // graveyard, and the other's "if this card is in your graveyard" still returned it from exile).
                 if (trigger.Ability.If is IsInZone { Object: Self } inZone)
                     effect = new Conditional(inZone, effect);
-                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
+                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null && trigger.Source.Chosen(OfTheHouse) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount,
                     // (As it was on the battlefield when the event happened, if it has left since: Kaldra Compleat's victim, dead by now.)
                     SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject
@@ -6170,6 +6181,12 @@ public sealed partial class Game
 
     public void Draw(PlayerId player, int count)
     {
+        if (_dealing)
+        {
+            for (var i = 0; i < count; i++)
+                Emit(new Drew(player, State.Player(player).Library is { Count: > 0 } deck ? deck[0] : null));
+            return;
+        }
         // "If you would draw one or more cards, you draw that many cards plus one instead": the whole draw, replaced once.
         if (count > 0 && !CantDraw(player)
             && StandingDrawReplacements(player).FirstOrDefault(x => DrawsOneMore(x.Effect.Instead) && !_drawReplacing.Contains((x.Holder.Id, x.Effect))) is { Holder: not null } plusOne)

@@ -80,6 +80,14 @@ public static class LogFormatter
             }
             return null;
         }
+        IReadOnlyList<string> Naming(IReadOnlyList<string> names)
+        {
+            cards.AddRange(names.Except(cards));
+            return names;
+        }
+        // What a player begins with was told in one line (BeganAhead, HouseRuled), and isn't again as it is put there.
+        bool ToldAlready(ObjectId id) => log is not null && TurnOf(index, e, state, log) == 0
+            && log.Take(index).Any(x => (x is BeganAhead began ? began.Objects : x is HouseRuled ruled ? ruled.Objects : null)?.Contains(id) == true);
         bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
         // Whether this event happened as a spell or ability resolved: what it tapped or untapped is told (Hidden Strings), not
         // the untap step's, an attack's or a cost's.
@@ -150,6 +158,10 @@ public static class LogFormatter
             VotesCast { Votes.Count: > 0 } votes => ("choice", "Votes: " + string.Join(", ", votes.Votes.Select(v => $"{P(v.Voter)} for {(v.Object is { } voted ? Obj(voted) : v.Choice)}")), votes.Votes.Where(v => v.Object is not null).Select(v => v.Object.Value.Value).Distinct().ToList()),
             PlayerCountersChanged { Delta: not 0 } counted => ("counter", $"{P(counted.Player)} {(counted.Delta > 0 ? "got" : "lost")} {Math.Abs(counted.Delta)} {counted.Kind.ToLowerInvariant()} counter{(Math.Abs(counted.Delta) == 1 ? "" : "s")}", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
+            BeganAhead b => ("setup", $"{P(b.Player)} {(b.Player == viewer ? "begin" : "begins")} with {HeadStartWording.Of(Naming(b.InPlay), b.Cards)}", b.Objects.Select(x => x.Value).ToList()),
+            HouseRuled h => ("setup", $"The rule of the house: {Naming([h.Name])[0]}{(h.Text is { Length: > 0 } text ? $" ({text})" : "")}", h.Objects.Select(x => x.Value).ToList()),
+            ObjectCreated { Object: { Zone: Zone.Command } set } when ToldAlready(set.Id) => (null, null, null),
+            ZoneMoved { To: Zone.Battlefield } set when ToldAlready(set.Object) => (null, null, null),
             // "You get an emblem with …" (Jace, Unraveler of Secrets): its getting was never logged.
             ObjectCreated { Object: { Zone: Zone.Command } emblem } => ("zone", $"{P(emblem.Controller)} got {(emblem.Card.Name == "Emblem" ? "an emblem" : ("AEIOUaeiou".Contains(emblem.Card.Name[0]) ? "an " : "a ") + emblem.Card.Name)}{(emblem.Chosen(Interpreter.EmblemTextKey) is { } said ? $": \"{said}\"" : "")}", Ids(emblem.Id)),
             SpellCast c => ("cast", $"{P(c.Item.Controller)} cast {Item(c.Item)}{Targets(c.Item)}", Ids(c.Item.Spell ?? c.Item.Source)),

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using MTGDuel.Server;
 using MTGDuel.Server.Decks;
 using MTGDuel.Server.Hubs;
+using MTGDuel.Server.Play;
 using MTGDuel.Server.Views;
 using MTGWorld.Server;
 using Xunit;
@@ -88,12 +89,42 @@ public sealed class DuelTests : IDisposable
         Assert.Contains(duel.Yours, x.Decks[0].Main.Where(c => c.Name != "Forest").Select(c => c.Name));
         Assert.Contains(duel.Theirs, Rivals.Of("Juggernaut").Deck.Select(c => c.Name));
         var view = Seen(duel);
-        Assert.Equal(20, view.Players.Single(p => p.Name == "You").Life);
-        Assert.Equal(34, view.Players.Single(p => p.Name == "The Gatekeeper").Life);
+        // Life on the road is short, and both have two lands in play already.
+        Assert.Equal(8, view.Players.Single(p => p.Name == "You").Life);
+        Assert.Equal(13, view.Players.Single(p => p.Name == "The Gatekeeper").Life);
+        Assert.Equal([2, 2], view.Players.Select(p => view.Objects.Count(o => o.Zone == "Battlefield" && o.Controller == p.Id && o.Supertypes.Contains("Basic"))));
+        Assert.Equal((8, 2, 13, 2), (duel.You.Life, duel.You.Lands, duel.Them.Life, duel.Them.Lands));
+        var again = _duels.Current(x.Id);
+        Assert.Equal((8, 2, 13, 2), (again.You.Life, again.You.Lands, again.Them.Life, again.Them.Lands));
         // Being asked to play costs nothing, and one duel at a time is enough.
         Assert.Equal(Counts(x), Counts(_cards.Game.Open(x.Id)));
         Assert.Equal(duel.Id, _duels.Begin(x.Id, new Challenge("Serra Angel", "Serra Angel", 5, 20)).Id);
         Assert.Throws<RefusedException>(() => _duels.Begin(x.Id, new Challenge("Nobody", "Nobody", 1, 20)));
+    }
+
+    [Fact]
+    public void A_guardian_plays_a_whole_game_and_cheats_openly()
+    {
+        var x = Begin();
+        var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", "Doorkeeper", 5, 40, Balance.Guardian, More: 5, Ahead: new SeatAhead(1, 1, ["Drudge Skeletons"]), House: ["Howling Mine"]));
+        Assert.Equal((20, 0, 0), (duel.You.Life, duel.You.Lands, duel.You.Cards));
+        Assert.Equal((25, 1, 1, "Drudge Skeletons"), (duel.Them.Life, duel.Them.Lands, duel.Them.Cards, string.Join(",", duel.Them.InPlay)));
+        Assert.Equal(["Howling Mine"], duel.House);
+        var view = Seen(duel);
+        Assert.Equal([20, 25], view.Players.OrderBy(p => p.Name == "You" ? 0 : 1).Select(p => p.Life));
+        Assert.Contains(view.Objects, o => o is { Name: "Drudge Skeletons", Zone: "Battlefield" });
+        Assert.Contains(view.Objects, o => o is { Name: "Howling Mine", Zone: "Command", House: true });
+        Assert.Contains(_matches.Get(duel.Match).Snapshot(0).Lines, l => l.Text.StartsWith("The Doorkeeper begins with a "));
+    }
+
+    [Theory]
+    [InlineData(10, 0, 8, 7)]
+    [InlineData(40, 3, 11, 14)]
+    [InlineData(22, 9, 13, 10)]
+    public void Life_on_the_road(int body, int links, int yours, int theirs)
+    {
+        var (you, them) = Balance.Sides(new Challenge("Juggernaut", null, 1, body), links);
+        Assert.Equal((yours, theirs, 2, 2), (you.Life, them.Life, you.Lands, them.Lands));
     }
 
     [Fact]
@@ -121,7 +152,7 @@ public sealed class DuelTests : IDisposable
     public void The_winner_takes_the_others_card()
     {
         var x = Begin(3);
-        // With one life they are soon beaten by anyone who plays all they can and attacks with everything; if not always at once.
+        // With four life they are soon beaten by anyone who plays all they can and attacks with everything; if not always at once.
         for (var n = 1; ; n++)
         {
             var duel = _duels.Begin(x.Id, new Challenge("Sengir Vampire", "Sengir Vampire", 1, 1));
@@ -143,7 +174,7 @@ public sealed class DuelTests : IDisposable
             Assert.Equal(won ? (mine, theirs + 1) : (mine - 1, theirs), (Has(x.Id, duel.Yours), Has(x.Id, duel.Theirs)));
             if (won)
                 return;
-            Assert.True(n < 6, "lost six times to someone with one life");
+            Assert.True(n < 6, "lost six times to someone with four life");
         }
     }
 

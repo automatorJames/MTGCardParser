@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Play;
 using MTGDuel.Server.Views;
 using MTGEngine.Core;
 
@@ -15,7 +17,12 @@ public sealed record GameHeader(int Version, string MatchId, int GameNumber, int
     // Players who were offered tapping for mana by hand (Game.TapsForManaByHand): their action lists are longer, so a replay needs the same.
     IReadOnlyList<int> TapsForManaByHand = null,
     // What each player started at, in the order of Players, where they didn't all start at StartingLife.
-    IReadOnlyList<int> Lives = null);
+    IReadOnlyList<int> Lives = null,
+    // What each player began with beyond the usual, in the same order (null for one who had nothing), and the rules of the house.
+    IReadOnlyList<SeatAhead> Ahead = null, IReadOnlyList<string> House = null)
+{
+    public IReadOnlyList<HeadStart> HeadStarts(DeckCatalog catalog) => Ahead?.Select(x => x?.Start(catalog)).ToList();
+}
 
 /// <summary>An engine response exactly as given, so a replay can give it again.</summary>
 public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null,
@@ -86,8 +93,30 @@ public sealed class GameLogWriter : IDisposable
     {
         Directory.CreateDirectory(folder);
         Path = System.IO.Path.Combine(folder, $"{header.StartedUtc:yyyyMMdd-HHmmss}-{header.MatchId}-g{header.GameNumber}.jsonl");
+        WhenFree(Path);
         _writer = new StreamWriter(Path, append: false, new UTF8Encoding(false)) { AutoFlush = false };
         Write("game", JsonSerializer.SerializeToNode(header, Json));
+    }
+
+    /// <summary>
+    /// Waits until nobody is writing a log any more. A match put by lets go of its log only once its game's thread has
+    /// stopped, and its player may be back sooner than that.
+    /// </summary>
+    public static void WhenFree(string path)
+    {
+        for (var tries = 0; tries < 200 && File.Exists(path); tries++)
+        {
+            try
+            {
+                // Whoever writes a log lets others only read it meanwhile.
+                using var _ = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 
     /// <summary>The events the game has logged since the last call.</summary>
