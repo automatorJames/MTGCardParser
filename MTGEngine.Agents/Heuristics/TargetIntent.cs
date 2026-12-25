@@ -201,14 +201,38 @@ public static class TargetIntent
         decision.Slot is ObjectSelector { Filter.Zone.Zone: "Graveyard" } && decision.Source is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Battlefield } source && EffectOf(state, decision) is Exile
         && Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>().Any(x => x.While is not null && NodeWalker.Nodes(x.While).Any(n => n is Related { Relation: Relation.ExiledWith, To: Self }));
 
-    /// <summary>Whether what is done to it leaves the creature unable to block this turn: it dies, leaves, changes sides or is tapped.</summary>
+    /// <summary>
+    /// Whether what is done to it leaves the opponent's creature unable to block this turn: it dies (of damage by a creature of the player's or a fight that one
+    /// survives, too), leaves, changes sides, is tapped or can't block; or, where all that could attack flies, loses what lets it block a flier.
+    /// </summary>
     public static bool TakesOut(GameState state, ChooseTargets decision, GameObject creature)
     {
         var purpose = Of(state, decision);
         if (purpose.Intent != Intent.Harm || Restraint.WardUnaffordable(state, decision.Player, TargetRef.Of(creature.Id), decision.Source, decision.Slot, true))
             return false;
-        return (purpose.Damage ?? purpose.Shrinks) is { } amount ? Search.CombatPlans.Finishes(state, creature, Characteristics.Of(state, creature), amount)
-            : purpose.Taps || EffectOf(state, decision) is Destroy or Exile or ChangeZone or GainControl;
+        var traits = Characteristics.Of(state, creature);
+        var mine = state.Battlefield.Where(x => x.Controller == decision.Player).Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature).ToList();
+        bool Kills(int damage) => !traits.HasKeyword("Indestructible") && Search.CombatPlans.Finishes(state, creature, traits, damage);
+        static bool Stops(IEnumerable<IrNode> nodes) => nodes.Any(x => x is CombatRestriction { Cant: { } cant } && cant.Contains("Block"));
+        if (EffectOf(state, decision) is not { } effect)
+        {
+            if (decision.Source is not { } source || state.Object(source) is not { Card: { IsAura: true } aura })
+                return false;
+            var says = aura.Abilities.SelectMany(NodeWalker.Nodes).ToList();
+            return Stops(says) || says.Any(x => x is GainControl) || Restraint.Arrivals(aura).SelectMany(NodeWalker.Nodes).Any(x => x is Tap or TapOrUntap)
+                || says.Any(x => x is LoseAllAbilities) && (traits.HasKeyword("Flying") || traits.HasKeyword("Reach"))
+                    && mine.Where(x => Search.CombatPlans.CanAttack(state, x.Object, x.Traits)).All(x => x.Traits.HasKeyword("Flying"));
+        }
+        return (purpose.Damage ?? purpose.Shrinks) is { } amount ? Kills(amount)
+            : effect switch
+            {
+                Destroy => !traits.HasKeyword("Indestructible"),
+                Exile or ChangeZone or GainControl or ExchangeControl or ShuffleInto => true,
+                CombatRestriction => Stops([effect]),
+                DealDamage => mine.Any(x => Kills(x.Traits.Power)),
+                Fight => mine.Any(x => Kills(x.Traits.Power) && !Search.CombatPlans.Finishes(state, x.Object, x.Traits, traits.Power)),
+                _ => purpose.Taps,
+            };
     }
 
     // Having one twice does nothing (not ward, toxic, prowess or annihilator, which add up, nor protection, which is from something).

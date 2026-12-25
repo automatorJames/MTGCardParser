@@ -770,16 +770,27 @@ public static class Restraint
             _ => (default, null),
         };
 
-    /// <summary>Whether casting the spell, or unlocking the door, can take one of these creatures out of the way (<see cref="TargetIntent.TakesOut"/>) as it resolves or arrives.</summary>
+    /// <summary>Whether casting the spell, unlocking the door or using the ability can take one of these creatures out of the way (<see cref="TargetIntent.TakesOut"/>) as it resolves or arrives.</summary>
     public static bool Opens(GameState state, PlayerId me, LegalAction action, IReadOnlyList<ObjectId> openers)
     {
-        var (id, face) = Arriving(state, action);
-        if (face is null || face.IsCreature && CardRoles.Of(face) == Role.Counter)
-            return false;
-        var slots = (face.IsInstant || face.IsSorcery ? face.Abilities.OfType<SpellAbility>().Cast<IrNode>() : Arrivals(face)).SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>()
-            .Where(x => x.Quantifier == Quantifier.Target && OnBattlefield(x.Filter)).ToList();
-        return slots.Any(slot => openers.Select(state.Object).Any(x => Filters.Matches(state, slot.Filter, x, me, id)
-            && TargetIntent.TakesOut(state, new ChooseTargets(me, "Choose a target", [TargetRef.Of(x.Id)], 1, 1, id, slot), x)));
+        IEnumerable<IrNode> does;
+        ObjectId id;
+        if (action is ActivateAbility use)
+        {
+            if (state.Object(use.Source) is not { } from || Characteristics.AbilitiesOf(state, from).ElementAtOrDefault(use.Index) is not ActivatedAbility ability)
+                return false;
+            (id, does) = (use.Source, [ability.Effect]);
+        }
+        else
+        {
+            (id, var face) = Arriving(state, action);
+            if (face is null)
+                return false;
+            does = face.IsInstant || face.IsSorcery ? face.Abilities.OfType<SpellAbility>() : face.IsAura ? face.Abilities.OfType<EnchantAbility>() : Arrivals(face);
+        }
+        return does.Where(x => x is not null).SelectMany(x => x is EnchantAbility { Target: ObjectSelector worn } ? [worn] : NodeWalker.Nodes(x).OfType<ObjectSelector>().Where(y => y.Quantifier == Quantifier.Target && OnBattlefield(y.Filter)))
+            .Any(slot => openers.Select(state.Object).Any(x => Filters.Matches(state, slot.Filter, x, me, id)
+                && TargetIntent.TakesOut(state, new ChooseTargets(me, "Choose a target", [TargetRef.Of(x.Id)], 1, 1, id, slot), x)));
     }
 
     /// <summary>What a card does as it enters, or as the door is unlocked.</summary>

@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool opens = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool opens = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -177,9 +177,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return DecisionResponse.Choose(playing);
 
         // What wins now comes first: the one blocker in the way taken out of it.
-        if (opens && mainPhase && state.Step == Step.Main1 && options.Any(x => x is CastSpell or UnlockDoor) && CombatPlans.Openers(state, me) is { Count: > 0 } openers
-            && options.FindIndex(x => x is CastSpell or UnlockDoor && Restraint.Opens(state, me, x, openers)) is var opener and >= 0)
-            return DecisionResponse.Choose(opener);
+        if (opens && mainPhase && state.Step == Step.Main1 && options.Any(x => x is CastSpell or UnlockDoor or ActivateAbility) && CombatPlans.Openers(state, me) is { Count: > 0 } openers
+            && options.FindIndex(x => x is CastSpell or UnlockDoor or ActivateAbility && Restraint.Opens(state, me, x, openers)) is var opener and >= 0)
+            return options[opener] is ActivateAbility ? Activate(state, options, opener) : DecisionResponse.Choose(opener);
         if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
             return Activate(state, options, outlet);
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
