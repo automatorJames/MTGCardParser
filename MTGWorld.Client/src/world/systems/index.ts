@@ -1,3 +1,4 @@
+import { bounties } from './bounties.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { den } from './den.ts'
@@ -9,4 +10,5 @@ export const makeSystems = (): System[] => [
   den(),
   chart(),
   comeback(),
+  bounties(),
 ]

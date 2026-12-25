@@ -14,8 +14,8 @@ public sealed class BountyBoards(ICalendar calendar, Printings printings, Market
     /// <summary>How often a bounty is made up although there are written ones left.</summary>
     const double Made = 0.12;
 
-    /// <summary>The lands that are nobody's: whatever roams anywhere may be hunted from a town there.</summary>
-    static bool Anyones(int land) => land is >= 5 and <= 7;
+    /// <summary>The lands without a color, where whatever roams anywhere may be hunted from a town.</summary>
+    static bool Anyones(int land) => land >= 5;
 
     static BountyBook Book => BountyBook.Book;
 

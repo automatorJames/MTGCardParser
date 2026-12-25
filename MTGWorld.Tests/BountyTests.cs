@@ -77,7 +77,7 @@ public sealed class BountyTests(Cards cards) : IDisposable
     {
         for (var n = 0; n < 300; n++)
         {
-            var (land, released) = (n % 8, n % 3 == 0 ? 0 : n % 21);
+            var (land, released) = (n % 9, n % 3 == 0 ? 0 : n % 21);
             var offers = Boards.Draw(new Random(n), land, released, None, None);
             Assert.Equal(["hunt", "fetch", "collect"], offers.Select(x => x.Bounty.Kind));
             foreach (var (key, x, prize) in offers)

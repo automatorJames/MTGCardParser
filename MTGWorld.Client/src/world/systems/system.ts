@@ -2,6 +2,8 @@ import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import type { Actor, Encounter, Happening } from '../sim/types.ts'
 
+export interface MapMark { x: number; y: number; wide: number; color: string; name?: string }
+
 /**
  * Something that goes on in the world of its own accord: fishing, followers, a night of robbers. Each game has its own, so
  * whatever it needs to know stands in the function that makes it. It does no drawing: that is for a show of the same name
@@ -29,6 +31,8 @@ export interface System {
   prompt?(sim: Sim): string | null
   /** The sun has come up on another day. */
   dawn?(sim: Sim, day: number): void
+  /** What it has marked on the map of the area the player is in: a ring so many tiles wide to each side, with a name that is written on the large map. */
+  marks?(sim: Sim): readonly MapMark[]
   /** What there is to remember of it in a saved game, as json, and how that is put back. */
   save?(sim: Sim): unknown
   load?(sim: Sim, saved: unknown): void
