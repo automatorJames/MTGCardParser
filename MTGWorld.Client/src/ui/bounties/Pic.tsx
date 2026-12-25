@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { beastOf, paintBeast } from '../../art/bestiary.ts'
 import { hex, Pixels } from '../../art/pixels.ts'
+import { onBeat } from '../../beat.ts'
 import type { Bounty, Picture } from '../../world/bounties/written.ts'
 import { ROSTER } from '../../world/mobs.ts'
 
@@ -22,11 +23,7 @@ export function Creature({ name, mark, size }: { name: string; mark?: string; si
     const c = at.current
     if (!c || !steps.length) return
     const drawn = steps.map(s => s.canvas()), g = c.getContext('2d')!
-    let n = 0
-    const draw = () => { g.clearRect(0, 0, c.width, c.height); g.drawImage(drawn[n++ % 4], -box.l, -box.t) }
-    draw()
-    const t = matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : setInterval(draw, 260)
-    return () => clearInterval(t)
+    return onBeat(n => { g.clearRect(0, 0, c.width, c.height); g.drawImage(drawn[n & 3], -box.l, -box.t) })
   }, [steps, box])
   return steps.length ? <canvas ref={at} className="pixels" width={box.w} height={box.h} style={{ width: box.w * k, height: box.h * k }} aria-hidden="true" /> : null
 }

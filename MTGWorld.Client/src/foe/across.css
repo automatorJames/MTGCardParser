@@ -11,5 +11,11 @@
 .at-table .battlefield > .bf-row:has(~ .bf-row) { align-items: flex-start; }
 .at-table .battlefield > .bf-row:not(:has(~ .bf-row)) { align-items: flex-end; }
 .posing { display: block; margin: 0 auto; image-rendering: pixelated; }
-.rematch p { max-width: 460px; text-align: center; }
+.rematch p { max-width: 520px; text-align: center; }
+.rematch .parcel { display: flex; justify-content: center; align-items: center; gap: 44px; margin: 6px 0 10px; }
+.rematch .parcel figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; } .rematch .parcel figcaption { max-width: 200px; font-size: 18px; color: #ffd98a; text-align: center; }
+.rematch .pleads { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.rematch .pleads blockquote { position: relative; margin: 0; max-width: 300px; padding: 12px 16px; background: #fff6dc; color: #2a1f33; font-size: 18px; line-height: 1.35; text-align: left; box-shadow: 0 0 0 3px #1d1426; }
+.rematch .pleads blockquote::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 14px; height: 14px; margin-left: -7px; background: #fff6dc; rotate: 45deg; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.rematch .keeps { color: #cfc3b4; font-size: 17px; }
 .rematch .answers { display: flex; justify-content: center; align-items: center; gap: 12px; }
