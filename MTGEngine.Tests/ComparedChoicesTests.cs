@@ -97,6 +97,24 @@ public sealed class ComparedChoicesTests
         Assert.All(found, x => Assert.NotNull(x.Points));
     }
 
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(3, true)]
+    public void Asked_only_near_a_lethal_attack_and_judged_by_two(int life, bool near)
+    {
+        var thread = new ComparedChoices.Thread();
+        var setup = Setup(s => Bot(s), s => Bot(s, combat: false), (off, s) => Bot(s, combat: !off.Contains("combat")), "combat") with { Near = true, Others = [s => new HeuristicAgent(s)] };
+        var player = new ComparedChoices(setup, thread, Bot(1), Bot(1, combat: false), 0, "mine", "theirs");
+        var game = Board(player, Same(setup, thread), [.. Enumerable.Repeat(("Mountain", P0, Zone.Battlefield), 4), ("Hill Giant", P0, Zone.Battlefield), ("Raging Goblin", P1, Zone.Battlefield)]);
+        game.Emit(new LifeChanged(P1, life - 20, "test"));
+        game.PlayTurn(P0);
+        Assert.NotEqual(0, player.Choices);
+        Assert.Equal(near, player.Near > 0);
+        Assert.Equal(near, thread.Lines.Count > 0);
+        // (The same judge twice says the same twice.)
+        Assert.All(Differences(thread).Where(x => x.Lasts), x => Assert.Equal([x.Points.Value, x.Error], Assert.Single(x.Others)));
+    }
+
     [Fact]
     public void The_setting_behind_a_difference_is_found_by_halves()
     {

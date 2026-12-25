@@ -186,7 +186,7 @@ public static class CombatPlans
     static int Lethal((GameObject Object, Characteristics Traits) creature) => Game.LethalThreshold(creature.Traits) - creature.Object.Damage;
 
     /// <summary>The combat damage it deals unblocked: its power (its toughness, by a rule that says so), twice with double strike.</summary>
-    static int Dealt(Characteristics traits) => Math.Max(0, Game.CombatDamageOf(traits)) * (traits.HasKeyword("DoubleStrike") ? 2 : 1);
+    internal static int Dealt(Characteristics traits) => Math.Max(0, Game.CombatDamageOf(traits)) * (traits.HasKeyword("DoubleStrike") ? 2 : 1);
 
     /// <summary>What a blocked attacker deals past these blockers: with trample, all but what is lethal to them, one each with deathtouch.</summary>
     static int Trampled(GameState state, Characteristics attacker, IEnumerable<GameObject> blockers) =>

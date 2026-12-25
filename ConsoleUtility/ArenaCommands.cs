@@ -66,12 +66,13 @@ namespace ConsoleUtility;
 /// With <c>compare=FILE</c>, not a match: a plays both seats, one game a pair, and each choice b would answer otherwise is written to the file and played on (<see cref="ComparedChoices"/>,
 /// with <c>votes</c>, <c>strong</c>, <c>strongbot</c>, <c>strongturns</c> and <c>share</c>). It goes on where the file ends; <c>compared FILE</c> says what is there so far.
 /// b may be another build's; then <c>parts=FOLDER;FOLDER</c> names builds of a's code with one thing each taken out, and a choice that lasts is put down to each of them that answers it as b does.
+/// Several judges (<c>strongbot=SPEC;SPEC</c>) play on from the same choices; <c>near=1</c> asks b only where a player faces a lethal attack.
 /// </para>
 /// </summary>
 static class ArenaCommands
 {
     /// <summary>The arena's own settings, those of an agent aside (which Configure asks for one by one: <see cref="AskedSettings"/>).</summary>
-    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why", "swapped", "parts", "parted", "partedstrong", "partedwith", "partedat", "partedturns", "partedwhere", "strongbot", "only", "compare", "strong", "strongturns", "votes", "share"];
+    static readonly string[] Known = ["a", "b", "pairs", "seed", "rollouts", "horizon", "combat", "explore", "maxturns", "mulligans", "decks", "deck", "coherent", "parallel", "workers", "fill", "games", "stop", "against", "record", "verbose", "why", "swapped", "parts", "near", "parted", "partedstrong", "partedwith", "partedat", "partedturns", "partedwhere", "strongbot", "only", "compare", "strong", "strongturns", "votes", "share"];
 
     /// <summary>An agent's settings, with which of them were asked for: one that never was is a name nobody knows.</summary>
     sealed class AskedSettings(IEnumerable<string> given)
@@ -118,13 +119,13 @@ static class ArenaCommands
         ? (x.Action, x.Attackers, x.Blocks, x.Targets, x.Mode, x.ModeText, x.Answer is { } y ? (y.At, y.Prompt, y.Response) : null) : null;
 
     /// <summary>What compares a's choices with b's. (On its own, for a copy that makes the agents of a build without it: <see cref="OtherBuild"/>.)</summary>
-    static ComparedChoices.Setup Comparing(Func<string, int, IDecisionMaker> make, string a, string b, List<string> settings, string strong, int votes, int deals, int turns, double share, bool each)
+    static ComparedChoices.Setup Comparing(Func<string, int, IDecisionMaker> make, string a, string b, List<string> settings, List<string> strong, int votes, int deals, int turns, double share, bool each, bool near)
     {
         ComparedChoices.Bot Asked(string spec, int s) => make(spec, s) is var made && made is SearchAgent own ? own
             : OtherBuild.Asked(made) ?? throw new ArgumentException($"compare asks two search bots, not {spec}");
         string With(IReadOnlyList<string> others) => string.Join(',', a.Split(',').Where(x => !others.Any(y => y.Split('=')[0] == x.Split('=')[0])).Concat(others));
-        return new(s => make(a, s) as SearchAgent ?? throw new ArgumentException($"compare asks two search bots, not {a}"), s => Asked(b, s), (others, s) => Asked(With(others), s), s => make(strong, s),
-            settings, votes, deals, turns, share, each);
+        return new(s => make(a, s) as SearchAgent ?? throw new ArgumentException($"compare asks two search bots, not {a}"), s => Asked(b, s), (others, s) => Asked(With(others), s), s => make(strong[0], s),
+            settings, votes, deals, turns, share, each, [.. strong.Skip(1).Select(x => (Func<int, IDecisionMaker>)(s => make(x, s)))], near);
     }
 
     public static void Run(string rulesPath, IEnumerable<string> settings) => Run(rulesPath, settings, null);
@@ -361,8 +362,8 @@ static class ArenaCommands
             otherwise = [.. otherwise.Where(x => !x.StartsWith("build=")), .. Text("parts", "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(x => $"build={x}")];
             if (otherwise.Count == 0 && !b.Contains(",build="))
                 throw new ArgumentException("compare: b has no setting that a hasn't");
-            asked = Comparing(Make, a, b, otherwise, Text("strongbot", "search,rollouts=8,holdtricks=1,holdinstants=1,restrain=1") + ",threads=1", Number("votes", 8), Number("strong", 40), Number("strongturns", 15),
-                double.Parse(Text("share", "1"), System.Globalization.CultureInfo.InvariantCulture), each: Text("parts", "") != "");
+            asked = Comparing(Make, a, b, otherwise, [.. Text("strongbot", "search,rollouts=8,holdtricks=1,holdinstants=1,restrain=1").Split(';').Select(x => x + ",threads=1")], Number("votes", 8), Number("strong", 40), Number("strongturns", 15),
+                double.Parse(Text("share", "1"), System.Globalization.CultureInfo.InvariantCulture), each: Text("parts", "") != "", near: Number("near", 0) != 0);
         }
         // (What records or compares a bot's choices reads this build's types.)
         if ((recording || Number("parted", 0) > 0) && $",{a},{b}".Contains(",build=") || comparing && a.Contains(",build="))
@@ -422,7 +423,7 @@ static class ArenaCommands
             // The game itself in a few letters: the same in two runs only when all that happened in it was.
             var moves = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', game.Log))))[..16];
             if (comparing)
-                thread.Lines.Add(JsonSerializer.Serialize(new ComparedChoices.Finished(g, [.. deckPairs[g / 2].Select(x => x.PlayerName)], agents.OfType<ComparedChoices>().Sum(x => x.Choices), game.State.Turn, error, seconds), ComparedChoices.Json));
+                thread.Lines.Add(JsonSerializer.Serialize(new ComparedChoices.Finished(g, [.. deckPairs[g / 2].Select(x => x.PlayerName)], agents.OfType<ComparedChoices>().Sum(x => x.Choices), game.State.Turn, error, seconds, agents.OfType<ComparedChoices>().Sum(x => x.Near)), ComparedChoices.Json));
             var (record, writing) = ((byte[])null, Stopwatch.StartNew());
             if (searchedDecisions.Count > 0 && error is null)
                 record = GameRecordFile.Pack(string.Concat(searchedDecisions.Select((x, d) => DecisionRecord.Line(x, $"{seed}-{g}", d, deckPairs[g / 2][x.Player.Value].PlayerName, deckPairs[g / 2][1 - x.Player.Value].PlayerName,
@@ -514,7 +515,7 @@ static class ArenaCommands
             for (var g = 1; g < pairs * 2; g += 2)
                 queue.Skip(g);
             var file = Text("compare", null);
-            var head = JsonSerializer.Serialize(new { run = 1, a, b, seed, decks = Text("decks", ""), votes = asked.Votes, strong = asked.Deals, strongturns = asked.Turns, share = asked.Share, strongbot = Text("strongbot", "") });
+            var head = JsonSerializer.Serialize(new { run = 1, a, b, seed, decks = Text("decks", ""), votes = asked.Votes, strong = asked.Deals, strongturns = asked.Turns, share = asked.Share, near = asked.Near, strongbot = Text("strongbot", "") });
             var before = File.Exists(file) ? File.ReadAllLines(file) : [];
             if (before.Length > 0 && before[0] != head)
                 throw new ArgumentException($"{file} is another run's: {before[0]}. Give this one a file of its own.");
