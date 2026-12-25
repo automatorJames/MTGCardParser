@@ -22,7 +22,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
   const packs = (player?.parts?.drafts as { sealed: number } | undefined)?.sealed ?? 0, closed = useRef(false)
   useEscape(onClose)
   useEffect(() => () => { closed.current = true }, [])
-  if (!c || !shop) return <div className="sheet own own-news" role="dialog"><div className="paper"><p>There is nobody there. Only Norbert.</p><button onClick={onClose}>Nod to him</button></div></div>
+  if (!c || !shop) return <div className="sheet own-shop own-news" role="dialog"><div className="paper"><p>There is nobody there. Only Norbert.</p><button onClick={onClose}>Nod to him</button></div></div>
   const beast = c.creature ? ROSTER.find(k => k.name === c.creature) : undefined, one = townsfolk(rng(c.seed), c.seed % 5, shop.townName, 'the next town', 1)[0], card = c.name ? pool?.byName.get(c.name) : undefined
   const sells = c.wants === 'sell', grade = LABELS[c.label] ?? 'Mint', at = Math.min(c.yours, c.theirs), span = Math.max(1, Math.abs(c.yours - c.theirs)), coins = player?.coins ?? 0
 
@@ -38,7 +38,7 @@ export default function Counter({ onClose, game }: ScreenProps) {
     } catch (e) { setSays((e as Error).message); setOver({ coins: null, good: false }) } finally { setBusy(false) }
   }
   return (
-    <div className="sheet own caller" role="dialog" aria-label={beast?.name ?? one.name}>
+    <div className="sheet own-shop caller" role="dialog" aria-label={beast?.name ?? one.name}>
       <div className="paper">
         <div className="own-face">{beast ? <Creature look={beast.look} k={5} still={!!over} /> : <Portrait look="villager" region={c.seed % 5} variant={one.variant} k={6} whole />}<h2>{beast?.name ?? one.name}</h2></div>
         <div className="deal">
