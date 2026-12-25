@@ -6,6 +6,8 @@ import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
 import { packRack } from '../systems/drafting.ts'
+import type { Stall } from '../shops/uses.ts'
+import { when } from '../shops/uses.ts'
 import { type Furniture, furnished } from './plan.ts'
 
 // The card shop behind a town's first door.
@@ -15,8 +17,7 @@ const FURNITURE: Furniture[] = [
   { piece: 'counter', at: [5.5, 3.5], on: [3, 2, 7, 3], use: { name: 'Counter', from: [5.5, 4.4], reach: 1.9, tall: 2.35, lines: [], act: trade, prompt: (_, s) => `Trade with ${s.name}` } },
   { piece: 'landbox', at: [1.6, 2.2], on: [1, 1, 1, 2], use: { name: 'Land Box', from: [2.5, 2.6], reach: 1.5, tall: 1.2, lines: [
     '\u201cBASIC LANDS. Take what you need.\u201d Somebody has added: \u201cNot you, Fennel.\u201d', 'Every one of them is a little bit bent. They\u2019re free, though.'] } },
-  { piece: 'cabinet', at: [9.35, 2.2], on: [9, 1, 9, 3], use: { name: 'Glass Cabinet', from: [8.4, 2.9], reach: 1.6, tall: 2.3, lines: [
-    'One card, on a velvet cushion, under a lamp. \u201cNot for sale. Don\u2019t ask.\u201d', 'Your breath fogs the glass. Somebody coughs.', 'You ask. It\u2019s not for sale.'] } },
+  { piece: 'cabinet', at: [9.35, 2.2], on: [9, 1, 9, 3], use: { name: 'Glass Cabinet', verb: 'Look into', from: [8.4, 2.9], reach: 1.6, tall: 2.3, lines: [], act: cabinet } },
   { piece: 'bookstand', at: [1.55, 7.45], on: [1, 7, 1, 7], use: { name: 'Your Book', verb: 'Open', from: [2.6, 7.5], reach: 1.4, tall: 1.5, lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'book' }) } } },
   { piece: 'duel1', at: [3, 5.5], on: [1, 5, 4, 5] },
   { piece: 'duel2', at: [8, 6.5], on: [6, 6, 9, 6] },
@@ -51,6 +52,12 @@ const keeperSays = (r: Rng, grade: Grade): string => KEEPER_SAYS[grade][Math.flo
 function tableTalk(r: Rng, seats: number): string[][] {
   const left = [...TABLE_TALK]
   return Array.from({ length: seats }, () => [0, 1].map(() => left.splice(Math.floor(r() * left.length), 1)[0]))
+}
+
+/** One card, on a velvet cushion, under a lamp, which the keeper may part with after all. */
+function cabinet(sim: Sim) {
+  const { id, region } = sim.town!, keeper = sim.area.sites.find(s => s.piece === 'counter')!.name
+  sim.wants.push({ kind: 'open', screen: 'stall', with: { way: 'cabinet', shop: id, grade: sim.shops.get(id) ?? 0, land: region, name: sim.area.name, keeper, look: '', says: '', folk: [], ...when(sim) } satisfies Stall })
 }
 
 /** Across the counter, cards change hands, which is for the screens to see to. */

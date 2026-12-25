@@ -59,6 +59,7 @@
 .scales .heap > span { position: absolute; inset: 0; display: grid; place-items: center; }
 
 /* The stalls. */
+.sheet.store.stall { display: flex; gap: 0; padding: 0; }
 .stall-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 24px 22px; }
 .stall-body > .keeper { width: min(620px, 100%); }
 .stall .keeper blockquote { min-height: 74px; }
@@ -122,3 +123,46 @@
 .sheet.store.inn .stall-body { padding: 14px 20px 20px; }
 .nighttime { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #0a0814; color: #c8c0f0; font-size: 44px; letter-spacing: .3em; animation: nighttime .6s ease-out; }
 @keyframes nighttime { from { opacity: 0; } }
+
+/* Prices that aren't what they are elsewhere, and what the keeper is missing. */
+.lean { margin-left: 5px; font: 400 15px/1 sans-serif; font-style: normal; color: #d8583a; vertical-align: 2px; }
+.lean.good { color: #4faf4a; }
+.store.land-0 .goods .lean { color: #a83a1c; } .store.land-0 .goods .lean.good { color: #2f7a3a; }
+.store button.gossip { padding: 2px 9px; font-size: 14px; }
+.lacking { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 9px 12px; background: var(--paper); color: var(--ink); rotate: -.8deg; box-shadow: 0 0 0 3px #1d1426, 3px 6px 0 #0004; position: relative; }
+.lacking::before { content: ''; position: absolute; left: 50%; top: -7px; width: 13px; height: 13px; border-radius: 50%; background: #d8442f; box-shadow: inset -3px -3px 0 #0003; }
+.lacking > div:last-child { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
+.lacking b { font-size: 18px; line-height: 1.15; }
+.lacking span .coins { color: inherit; font-weight: 700; }
+.lacking .go { padding: 7px 12px !important; color: #fff6dc; }
+.lacking.have:hover { animation-play-state: paused; }
+.lacking.have { animation: beckon 1.6s ease-in-out infinite; }
+@keyframes beckon { 50% { rotate: .6deg; translate: 0 -3px; } }
+
+.store .sleeves { width: 100%; } .store .sleeves button { display: flex; align-items: baseline; gap: 9px; width: 100%; box-sizing: border-box; margin: 0 0 4px; } .store .sleeves small { flex: 1; text-align: left; opacity: .7; }
+
+/* The glass cabinet. */
+.glass-case { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.pane { position: relative; display: grid; place-items: center; width: 330px; padding: 26px 0 46px; border: 10px solid var(--rim); border-bottom-width: 24px; background: radial-gradient(ellipse at 50% 0, #fff3cf59, #0000 65%), linear-gradient(#3a1420, #571c30); box-shadow: inset 0 0 40px #000a, 0 12px 0 #0005; }
+.pane::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, #0000 30%, #ffffff1f 31% 38%, #0000 39% 43%, #ffffff14 44% 47%, #0000 48%); }
+.pane .pixel-card { position: relative; z-index: 1; }
+.pane .cushion { position: absolute; bottom: 8px; width: 78%; height: 46px; border-radius: 46% / 60% 60% 40% 40%; background: radial-gradient(ellipse at 50% 25%, #b8385a, #6a1830 75%); }
+.pane.empty { height: 330px; }
+.pane.empty .cushion::after { content: ''; position: absolute; left: 28%; right: 28%; top: 9px; height: 15px; border-radius: 50%; background: #4a1022; }
+
+/* Swapping with a collector, over their folder. */
+.collector { --deep: linear-gradient(#3b4a3af5, #1f2a24fa); --rim: #c89a5c; --mark: #ffd98a; }
+.swapping { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 24px 18px; }
+.swapping > .keeper { width: min(700px, 100%); }
+.folder { display: flex; justify-content: center; gap: 22px; padding: 16px 34px 12px; background: repeating-linear-gradient(90deg, #7a4a34 0 6px, #754631 6px 12px); border: 5px solid #4a2a20; border-radius: 6px; box-shadow: inset 0 0 0 4px #a8714c, 0 8px 0 #0004; }
+.folder .ware { position: relative; text-align: center; } .folder .ware > span:last-child { display: block; margin-top: 5px; font-size: 14px; color: #f3e0c0; }
+.folder.done .ware { animation: deal .3s ease-out; }
+.between { display: flex; align-items: center; justify-content: center; gap: 20px; min-height: 46px; }
+.between p { margin: 0; font-size: 17px; }
+.balance { position: relative; width: 170px; height: 14px; background: #0006; box-shadow: 0 0 0 2px #1d1426; }
+.balance i { display: block; height: 100%; background: #d8a040; transition: width .25s; } .balance i.fair { background: #5fbf5a; }
+.balance b { position: absolute; left: 74%; top: -5px; width: 3px; height: 24px; background: #fff6dc; }
+.yours { flex: 1; min-height: 130px; width: min(1180px, 100%); overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, 126px); justify-content: center; align-content: start; gap: 12px 8px; padding: 12px; background: #0003; border: 2px solid #0004; }
+.yours .ware { position: relative; } .yours .ware .grade { left: 8px; bottom: 9px; font-size: 13px; } .yours .quiet { grid-column: 1 / -1; text-align: center; }
+.fourth { position: absolute; z-index: 2; left: 50%; bottom: 10px; translate: -50% 0; white-space: nowrap; padding: 2px 8px; background: #ffe27a; color: #3a2a10; font: 400 16px/1.1 'Jersey 10', monospace; box-shadow: 0 0 0 2px #3a2a10; }
+.fondness { letter-spacing: 2px; font-size: 20px; } .fondness i { font-style: normal; color: #0007; } .fondness i.on { color: #ff6a7a; }

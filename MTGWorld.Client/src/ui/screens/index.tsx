@@ -1,4 +1,5 @@
 import { book } from './book.tsx'
+import { collector } from './collector.tsx'
 import { bounties, pick } from './bounties.tsx'
 import { decks } from './decks.tsx'
 import { rematch } from './rematch.tsx'
@@ -44,6 +45,7 @@ const SCREENS: Screen[] = [
   pick,
   rematch,
   stall,
+  collector,
   inn,
   guardian,
   prize,

@@ -42,6 +42,7 @@ public sealed partial class WorldStore
         w.Execute("delete WorldShelf where PlayerId = @player and ShopId = @shop and WareId = @Id", new { player, shop, one.Id });
         w.Coins(player, -price);
         var id = w.Gain(player, new NewCopy(one.Name, "bought", where, one.Set, one.Foil, one.Wear), shop, -price);
+        Receipts.Write(w, player, id, shop, price);
         w.Deed(player, "bought", one.Name, 1, new { shop, coins = price, set = one.Set });
         return id;
     });

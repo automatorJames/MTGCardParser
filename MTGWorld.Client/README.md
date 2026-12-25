@@ -1,6 +1,6 @@
 # Overworld
 
-The overworld of the Shandalar-style RPG: walking, mobs and places, cards to find, trade and build decks of, and duels for them with whoever catches the player. What comes next is in `ROADMAP.md`.
+A Shandalar-style RPG with real Magic duels. One begins weak, beats ever stranger creatures for the cards in their decks, builds better decks of them, and with those beats the guardians who hold the passes between the lands. Each guardian that falls brings the next set out, in the order they were printed from Alpha on, and with it new creatures, packs, drafts and pages of the album to fill. In between there are towns with a card shop each, unlike any other, dungeons, bounties, eight-player drafts, a map that changes hands, nights with robbers in them, and a good many things that are there only because they are nice. What comes next is in `ROADMAP.md`.
 
 It is drawn as an HD-2D diorama: pixel-art sprites standing in a lit 3D scene (three.js). Two other styles were tried, a 2D pixel isometric and a low-poly isometric; they are in git at `9c966b87`.
 
@@ -29,17 +29,26 @@ The game is played with the mouse. Walking by keyboard or gamepad was taken out 
 
 F only strikes and E only enters. The wheel zooms, V changes the camera, M opens the map, H hides the help and Esc goes to the menu. There was a dash, at `9d080b00`; it was one thing too many to keep up with.
 
+## The title and the first minutes
+
+- **Menu** (`src/ui/menu`): `Menu.tsx` is the page, `Title.tsx` the picture behind it. The five pictures (`public/title/<color>.jpg`, 1920 by 1080, the color's castle with nobody in view) cross-fade with the color; a small canvas over them draws the hero, a creature and what drifts in the air (`SCENES`), so the world needn't run. If the castles come to look different, take the pictures again.
+- **Saved games** have a name, a place, how many sets are out and the time played (`MTGWorld.Server/Saves/SavesModule.cs`, table `WorldSave`): `GET /api/world/games`, `POST /api/world/players/{id}/save` with `{ name?, place?, more? }`. The widget `timekeeper` sends place and seconds every half minute while there is a hand on the mouse. Reading the list changes no game, not even one from before cards were things of their own.
+- **Maps**: `src/world/map/seeds.ts` has the known map (7) and `anotherMap(chance, not)`, which chooses among 1 to 290 without those that fail `tests/worlds.ts`. When the making of the map changes, run `tools/seeds.ts` again and mend `SPOILT`. `?seed=` still works.
+- **The first minutes** (`src/world/systems/first.ts`, words and creatures in `src/world/first/cast.ts`, the pen in `ground.ts`): Fennel, a child of the first town, is stuck in brambles; cut free, she leads over a fence to a small creature, then to the shop (door 0) and to a change of the deck (screen `swap`). Afterwards she stays in that shop. `firstOf(sim)` has `stage` (`stuck`, `pen`, `shop`, `over`, or null in a game without it), `fennel`, `pen`, `brambles`, `wave(sim)` to send her off.
+- A game has them only if it was begun with `FRESH` (cast.ts) as its saved world, which `App.tsx` does; older games and `?play` have none of it. Roaming creatures within 26 tiles are held back until it is over.
+- **The little ones'** decks are in `MTGWorld.Server/First/Young.cs`, found by `Rivals.Of` but not in `Rivals.All`, so no set, bounty or list of creatures has them. Between bots the starters win 91% of their games against them.
+
 ## Cards
 
 A new game begins with a set deck of forty Alpha and Beta cards in the player's color, 200 coins, and fourteen cards by chance: eight common, four uncommon and two rare. What a player has is kept by `MTGWorld.Server`, in the tables of the Magic database whose names begin with `World`, which it makes when they are missing. It is a server of its own because a second duel server would take up the matches of the first.
 
 **What a card is worth** is worked out by `tools/world/card_values.py --write` (table `WorldCardValue`). The measure is play: how large a share of the decks in the deck library had the card in its best years, format by format. A card with too little play to go by is judged by what it says, from what cards like it came to. The price climbs steeply with strength: the middle common costs 8, a rare 19, Serra Angel 40, Lightning Bolt 260, Black Lotus 1,950. Rarity is the lowest a card was ordinarily printed at. Run it again when the library has grown much.
 
-**Shops.** Every town's first door is a card shop, of one of three grades (`shopGrades` in `src/world/shop.ts`, `Grades` in `MTGWorld.Server/Market.cs`). Near where the player begins they are corner shops, with fifteen cards and hardly a rare. The best are far off, and keep their case shut until the player's own cards are worth 1,500. A shop gives half of what it asks, and changes its stock after twenty minutes. Basic lands are free.
+**Shops.** Every town's first door is a card shop, of one of three grades (`shopGrades` in `src/world/shop.ts`, `Grades` in `MTGWorld.Server/Market.cs`). What each looks like and does besides selling cards is under Stores. Near where the player begins they are corner shops, with fifteen cards and hardly a rare. The best are far off, and keep their case shut until the player's own cards are worth 1,500. A shop gives half of what it asks, and changes its stock after twenty minutes. Basic lands are free.
 
 **Finding cards.** A caught courier drops one, one house in each town has one in its chest, and a dragon's hoard has a mythic. A chest is good once in a game.
 
-**On screen** (`src/cards`): `PixelCard` is the duel's own card, border, text and all, as one sees it in one's hand there (`Card` and `card.css` in `MTGDuel.Client/src/duel/components`), but with its art from `assets/pixel`; `Binder` is the collection, in nine pockets to a page (`binder.ts` says what lies where); `ShopScreen` is the counter; `Decks` is the duel client's deck builder with the player's cards in it ("Only my cards" can be unticked, to plan). Settings has a button for 500 coins, for trying things out.
+**On screen** (`src/cards`): `PixelCard` is the duel's own card, border, text and all, as one sees it in one's hand there (`Card` and `card.css` in `MTGDuel.Client/src/duel/components`), but with its art from `assets/pixel`; `ShopScreen` is the counter; `Decks` is the duel client's deck builder with the player's cards in it ("Only my cards" can be unticked, to plan). Settings has a button for 500 coins, for trying things out.
 
 **Ante.** Every duel is for a card out of each deck, drawn at random by the server when the two meet (`WorldGame.Stakes`): each copy is as likely as the next, but basic lands are left out, as they are free. It is written down in `WorldAnte`, and `WorldStore.Settle` gives the loser's card to the winner, once.
 
@@ -53,7 +62,7 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 - During a duel the world isn't drawn and there is no music; it comes back as the player gets up.
 - The screen is the duel client's as it is on this branch, so what changes there on master shows here once master is merged in.
 
-Not there yet: duels for coins.
+**Who asks for a duel** is named by its key (`Challenge.Key`), and a module says who is behind one (`IWorldModule.Meet`), what they stake and what the player risks (`Stake`, `Risk`) and with how much life the player sits down (`Carried`). `IWorldModule.Over` is called as a match ends, before anything is settled, whichever way the player leaves.
 
 **Duels that begin otherwise.** `Game.Start` takes for each player a `HeadStart` (basic lands of their own library in play, one of each type first; cards more in hand, after a mulligan too; permanents that aren't from the deck) and `HouseRule`s for both. All of it was there before the game began: nothing triggers and no creature has just come, though what enters with counters has them. A rule of the house is an emblem named as its card, which nothing removes: one for both, or one each where the card says "you" (Castle). By name they are `SeatSetup.Ahead` (`SeatAhead`) and `MatchSetup.House`; they are in the log's header, so games replay and go on after a restart, and hold for every game of a best of three.
 
@@ -66,6 +75,54 @@ Not there yet: duels for coins.
 **Packs** are 11 commons, 3 uncommons, 1 rare; those of Arabian Nights, Antiquities, The Dark and Fallen Empires are eights, 6 commons and 2 from the uncommon sheet, of which three in ten are rares. One card in 40 is a foil. Cards from 400 coins on turn up one sixth as often as their neighbors, as in the shops. A pack costs 12% more than it is worth on the average.
 
 **The draft** (`MTGWorld.Server/Draft`): eight at the table, three packs of fifteen, left, right, left; small sets are drafted after their big one (Tempest, Tempest, Stronghold), the eights filled up from Alpha or Legends. The seven are townsfolk with a color and a temper. They judge cards by what is printed on them (`Ratings`), not by the market, but nobody passes a Black Lotus. Then a deck of forty, three rounds of single elimination in which everyone plays on for a place, twenty life, no ante. The others' games are played out by rule of thumb on three low-priority threads. The whole draft is one json row (`WorldDraft`), saved after every pick. The fee is the packs' worth and a quarter; selling all one drafts comes to about the same.
+
+### Packs and drafts
+
+- **Packs** (`src/ui/packs`, `src/draft`, server `Calendar/Pack.cs` and `Draft/`): screen `packs` holds those one has, unopened (its button is there while there are any); `packrack` with `{ shop }` is the rack in a card shop. A store of another kind puts `<PackShelf packs={some of hall.packs().offers} onPacks onLoose noise />` in its own screen, and `<Opening>` tears one open. Whoever gives a pack as a reward calls `DraftStore.AddPacks(w, player, set, count, source)`; the player opens it when they like. The wrappers are drawn in `src/draft/wrapper.ts`, a line of `PACKS` for each set: a new set needs one.
+- **Drafts** (`src/ui/draft`, server `Draft/`): the poster by the door of a town's card shop (`src/world/systems/drafting.ts`) opens screen `draft` with `{ town, id, day }`; without them it is the draft one is in. The server keeps everything at every pick, and a game left in the middle of a draft opens at its table (`atOnce` in `ui/screens/screen.ts`, which any screen may use). Two ways: buy the packs (the fee is 1.45 times what they are worth, all cards kept) or play with the shop's (60 to 120 coins; three cards kept, free up to a worth that goes by place, the rest paid). `DraftHallTests` and `DraftTests` hold that neither can be done for the money without winning: run them after touching fees, prizes or card values.
+- The seven are drawn from 22 townsfolk in `src/draft/cast.ts`, with what they say as cards come round, before a match and after it. The names are the server's (`Draft/Drafts.cs`), and a test holds the two lists together.
+- `game.noise(name, force)` makes a noise of the page's own out of `sound/noises`.
+
+### Cards as things
+
+- **Wear.** `PixelCard` takes `copy=` (anything with `id, wear, sleeve?, flaw?`) and draws over the card its wear, the marks others left on it, what is wrong with its picture, and its sleeve (`cards/copies/`: `Worn.tsx`, `wear.ts`, `flaws.ts`). Pass it wherever a certain copy is shown. Worth by grade is in `Condition.cs`: 1, .86, .66, .46, .29, .16 of the price, and a dear card falls faster.
+- **Swag.** Painted in `art/swag`, priced in `Things/Swag.cs`; a test holds the two to each other. `Things.Give(w, player, key)` gives a piece and `Things.Prize(w, player, from)` one by chance from "guardian", "draft", "set", "night" or "bounty"; the page shows by itself that it came. A deed of kind `guardian` with the guardian's key as its subject gives what `Swag.Theirs` has for them. `<Stall shop onSays onTraded onClose/>` is the shelf by any shop's till. The Table screen (`ui/swag/Swag.tsx`) lays the player's side.
+- **The duel screen** is dressed by `pictures.dress` and `pictures.over` (MTGDuel.Client `duel/cards.ts`), which `ui/swag/seated.ts` sets while a duel is on. Left unset, the ordinary duel page is as it was.
+- **Tempers.** `Things/Tempers.cs` lists the salty and the sharp-eyed by their deck. A drop or an eye hangs over them in the world and stands on the ante (`<Temper of={deck} said/>`). A salty one marks an unsleeved card after a duel; a sleeve takes it instead.
+- **Fakes.** `new NewCopy(..., Fake: true, Flaw: Fakes.Make(chance, craft))`, with craft 0 to 2, and `Fakes.Asks(price, flaw)` for what a cellar asks. The page is only told the flaw (`Copy.flaw`), never that it is a fake. Only the sharp-eyed notice (.2, .1, .04 a duel, by craft), and only once a card of that name has been seen on the table; then the Judge (`ui/judge/`) comes, the duel and the card are lost and there is a fine.
+- **The smithy** is behind a town's fifth door (`world/rooms/smithy.ts`), with a bench where cards are pressed flat or made (`ui/swag/Bench.tsx`).
+- **Swag** (`src/art/swag/`): 20 playmats, 16 card backs, 14 sleeves, 10 deck boxes and 12 dice, all painted in code. `SWAG[kind]` lists them with key, name, price, where they're got (`from`) and a blurb; `paintSwag(kind, key)` gives the picture as `Pixels` (then `.canvas()`), painted once and kept. Sizes are in `SIZES`. A sleeve is painted as it looks from behind; `openSleeve(p)` cuts the window for its front, eight pixels in on every side, for a card of a back's size. The middle of a mat stays quiet, which `tests/swag.test.ts` measures at six places for a card.
+
+### The book
+
+- **The book** (`src/ui/book`, screen `book`; server `MTGWorld.Server/Books`) is what the player keeps cards and memories in. `sim.wants.push({ kind: 'open', screen: 'book', with: { part: 'cards' | 'creatures' | 'records', to } })` opens it, `to` being a set's key or a creature's name. A stand (`bookstand` in `src/art/pieces`) opens it in every shop.
+- **The album**: which cards a set has, in what order and on which pages, and what there is for them, is said by the server alone (`Album.cs`: page = 4, 10 or 30 coins a card by rarity; all commons, uncommons or rares = packs and a foil; a set = 5 coins a card and a foil of its dearest). A pocket is filled only by a copy of that very set. `POST .../books/prize {key}` pays a prize once (table WorldPrize, `parts.books.prizes`, deed `prize`, copies with how `prize`). A fake lies in its pocket like any card, but the prize is refused.
+- **The field guide**: when a duel ends, what was seen of the foe's deck is read from the match's last view and log into WorldSeen (`BooksModule.Seen`); not for a duel nobody won. A creature counts as met when the foe's name has its name in it; someone else playing its deck only adds to what was seen of the deck.
+- **The records** come from the deeds (`duel`, `draft`, `bounty`, `prize`) and from WorldTrade for coins: whoever pays or takes coins must call `w.Note(player, kind, null, null, 0, coins)`, or they aren't counted. Distance (a tile is a yard), jumps, falls and towns are counted by the system `travels` (`travelsOf(sim).count`), saved with the world.
+- **The naturalist's notes** (`src/books/notes.ts`, `NOTES` by a creature's name) and **the Daily Mulligan** (`src/world/mulligan/pages.ts`) are only words. A story has the happening it is for (`when`), the least its numbers must be (`needs`), and for a guardian's whether it is told of one at a pass or in a keep (`home`). `BLANKS` says which blanks each happening must fill; `{player}` and `{town}` may stand anywhere in the paper. The letters and the chess corner follow on from week to week and are printed in order; so do some of the small ads. A new creature needs a note, and a new happening four stories: `tests/mulligan.test.ts` asks for both, and for lengths.
+
+### Who sits across (`src/foe`)
+
+- `DuelView` (MTGDuel.Client) has an optional `beside`, drawn inside the duel's own context after everything else; the duel service doesn't use it. `Table.tsx` puts `<Across name life yours />` there, `life` and `yours` being what each began with. Where the table's own component is made to take other duels (drafts, open tables), pass the opponent's name as the duel shows it.
+- `Across` looks at the cards' places and stands only where there is room: on the opponent's half, under every card, untouchable; smaller where it is crowded, gone where there is none. Words want room too, or aren't said.
+- `mood.ts` turns the seat's view into a `Glimpse`: life, permanents, attackers, the stack, whose turn, who is waited for. Nothing else reaches the figure, and `tests/across.test.ts` holds it to that: with another hand it looks the same.
+- `act.ts` is what it does when, on a clock of its own. A tick is a few hundredths of a millisecond, sixteen a second, and none while the page is hidden.
+- A new look needs a temper in `KINDS` (`words.ts`), and may have words of its own in `OWN` (up to 40 characters). Guardians are mute here: their words are said before and after.
+- Its face is that of whoever the player last met (`across()` in the systems, first in the list). A duel with someone who isn't met in the world says who it is with first: `seat({ name, look, region, variant })` from `foe/sitters.ts`. Otherwise it goes by the name: a guardian, a creature, one by the way, or else some villager.
+
+### By the way (guards, ambushers, couriers)
+
+- `src/world/waylayers.ts` names them, one guard and one ambusher to a land; pictures in `art/beasts/waylayers.ts`, words in `foe/words.ts`, decks in `MTGWorld.Server/Waylayers.cs` by the same names, which a test holds together.
+- A deck is forty cards of Alpha and a list of swaps, each from a set on: `(Tempest, "3 Mogg Fanatic for 3 Mons's Goblin Raiders")`. `At(released)` is the deck of the day; a test checks every stage for its size, and that every card is out and has a price.
+- `Duels.Begin` knows them by the challenge's `Rival`, and gives them their name and deck whatever the page says. `own`, its third parameter, is for anyone else with a deck of their own (guardians, bosses).
+- One courier in four (`SORE`) asks for a game once it is caught: `foe/rematch.ts`, and the screen `rematch`.
+- `MatchSetup.Among` (MTGDuel.Server) says among which format's decks a bot looks for its opponent's when its own is pasted. `Duels.Begin` always passes the world's.
+
+### How long they think
+
+- `["seconds"]` of a searching bot (`SearchOptions.Seconds`): so much in one turn, all decisions together, each at most half of what is left. A rollout that runs on past that is given up, and with nothing left it plays by its rules of thumb. 0, the usual, changes nothing for the duel service or for matches between bots. The world's have 1.5 (`Duels.Player`).
+- `tools/world/scales -- --think` runs at normal priority, tells the longest turns and how often the creature beats a simple player; `--quick 0` is without the limit, `--quick 1` with another. `--waylayers 0` weighs those by the way with the decks of that many sets past Alpha, and `--real --each 4` gives each bot four threads.
+- Measured (a simple player, 8 threads, one game at a time), without the limit and then with 1.5 s: strength 3 wins 62% and 62%, 4 wins 74% and 73%, 5 wins 76% and 75%. Its own turns over two seconds: 70 of 2572, the longest 26 s; then none of 4206, the longest 1.8 s.
 
 ## Mobs
 
@@ -86,7 +143,7 @@ A set has a file of each kind: `src/art/beasts` for the pictures (`tools.ts` has
 
 A strength is from 1 to 5. It began with a round of all the decks against each other, played by the simple bot (870 games of the first thirty, and 1,312 of the newer ones against all sixty), and allows for the life the creature has and for decks that bot is no good with (Lord of the Pit, Juzám Djinn). Some have ways of their own: the Juggernaut can hardly turn (`grip`), the Jade Statue stands like a stone until it sees someone (`still`), the Clockwork Beast is fast and soon runs down (`wind`), and what flies hovers and leaps whatever is in its way. What a blow has to touch is each one's own width and height (`girth`).
 
-Guards and ambushers keep their own looks, and play the deck of one of their land's own.
+Guards and ambushers keep their own looks, and have decks of their own (see Who sits across).
 
 **Pace** is the mob's own pace multiplied by every rule in `PACE_RULES`: the footing, being tired, being off its own color of land. What else chase speed should depend on isn't decided; a new cause is a new rule there, and whatever it needs to know goes into `PaceContext`.
 
@@ -112,6 +169,31 @@ Guards and ambushers keep their own looks, and play the deck of one of their lan
 
 **Barriers** (`Hurdle` in `area.ts`) lie across roads: walls, logs and fences, which can be stood on, and pits and missing bridge planks, which can't. Falling into a pit sets one back where one jumped from; through a bridge, the player is only in the water. Most mobs can't cross them; goblins, elves, wolves and ambushers can.
 
+## Guardians and sets
+
+Eight guardians hold the passes and six lords the keeps (`src/world/guardians/`: `passes.ts` and `keeps.ts` for who they are, `index.ts` for who holds what: `holders(world)`, `lordOf(region)`). A colored gate has the guardian of its two colors; the three gates to the middle are shared out by color among Lintel, Ottoline and Gormagog. All of it goes on in the system `guardians` (`src/world/systems/guardians.ts`): `guardiansOf(sim).beaten(sim, key)`, `.fall` while one falls, and `FALL`, the seconds of its moments. A guardian is an actor with the post `guardian/<key>`, and stands in `sim.beaten` under it once beaten.
+
+- The fall: `dismiss(true)` → the hook `fell` → `sim.scene` (the player watches and can do nothing; `render/diorama.ts` looks where it says) → happenings `felled`, `rumble`, `gate`, `unveil` → the asks `proclaim` (the world is told of the set, the banner goes up) and `spoils` (the choice of a card).
+- `System.fell(sim, foe)`: someone was beaten; true if they are to stay in the world. `sim.scene = { x, y, up, near }`: anything else the player is made to watch. A want of kind `ante` may have `by`, the player's address on the server where that duel is begun, and `says`, their words as it begins.
+- The keeps have a great hall (`world/rooms/hall.ts`, `art/hall.ts`, `render/insides/hall.ts`): one plan, six manners by the land. The champion at the door must be beaten first (`held`).
+- The server (`MTGWorld.Server/Guardians/`): `Guardians.cs` has who plays what at which time (early while fewer than four sets have followed Alpha, middle to eight, late from Mirage on), and puts stand-ins for cards that aren't out yet; only the cheat is exempt. `GuardianModule.cs` has the addresses `/players/{id}/guardians/{key}` (GET), `/duel`, `/choose`, the table `WorldGuardian`, the deeds `guardian` (subject the key; foe, place, home, set, coins) and `goal`, and the player's `parts.guardians`: `{ beaten: [{key, at, set, coins, offer, chosen}], news: {set, key, name, cards}, goal: {kinds, next} | null }`.
+- After Exodus a set comes out for every 25 kinds of creature beaten in all, and for each tournament won since (a deed `draft` with place 1), one at a time.
+- Any set that comes out, for whatever reason (`WorldGame.Release`), is told to the world and gets its banner from `ui/guardian/Herald.tsx`; nobody else need call `sim.release`.
+- The crier and the poster are in `world/guardians/crier.ts`, with two lines for each of the thirty sets.
+- To weigh them: `curl localhost:5400/api/world/guardians?released=0 > g0.json`, then the scales with `--guardians g0.json`.
+
+## Bounties
+
+The notice board in every town has three, one of each kind and fresh each day of the game's: somebody to beat (hunt), something lost (fetch), cards that are sought (collect). Three can be held, and any town's board pays. They are written in `src/world/bounties/written.ts`, and once those run out, or one time in eight before that, the server makes one up from the words in `making.ts`. The server reads both from `MTGWorld.Server/Bounties/bounties.json`: **run `npm run bounties` after any change to them, or to the strength or life of a creature** (a test says so if it was forgotten).
+
+Where a hunted creature roams or a lost thing lies is for `whereLies` in `src/world/bounties/where.ts` alone to say. It goes by the bounty's key and its town, so it is always the same spot. For a new sort of dungeon or a wreck one can go into, give back its way (`Sim.where`, as in `dungeon/21`) as `inside`; the thing finds itself a corner in there (`cornerOf`). A hunted creature has the look `atog+gold`: its own, with a mark painted on it (`src/art/looks/bounties.ts`, where crowns, bows, spectacles and scars are fitted to each head).
+
+What is hunted is dueled by the key `bounty/<number>`, and what it is, how strong and with how much life, the server knows. Other modules can do as much: `IWorldModule.Meet` says who is behind a key, `Challenge.Key` comes back in the duel's deed, and `IWorldModule.With` has a part in a deed's own work. Bounties that are paid write the deed `bounty`, with the town.
+
+**Pay.** A won duel pays 6, 12, 19, 28 or 40 coins by strength (`Pay.cs`), and the first win over a kind 4 + 2 × strength more and a pick of one of three cards of its deck, which waits until it is made. Guardians don't pay by it. Every payment is a deed `paid`.
+
+A system can mark the map with rings (`System.marks`).
+
 ## Towns
 
 Each town has twelve people, the same ones every visit (`townsfolk` in `src/world/people.ts`): a name, a trade, and a few lines to say, some of the trade's, some of the land's. The trade settles what they wear and carry, and chance the rest: skin, hair and its cut, beard, hat, cloth and its pattern (`villager` in `src/art/characters.ts`). A new trade or line is one more entry in the data.
@@ -120,7 +202,14 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 
 ## Houses
 
-Every door in a town leads into the same cottage for now (`src/world/room.ts`: what stands in it, where, and what there is to say of it). It is drawn like a doll's house, open at the front: the models are in `src/art/cottage.ts`, and the fire, the cat, the lid of the chest and the daylight in `src/render/interior.ts`. The chest opens and closes, and stays as it was left; in one house of each town there is a card in it. Leaving puts the player back in the street as it was.
+The houses of a town are all different, and in the manner of their land. They are drawn like doll's houses, open at the front. The chest opens and closes, and stays as it was left; in one house of each town there is a card in it. Leaving puts the player back in the street as it was.
+
+- **A land's store** is two layouts in `world/shops/layouts.ts` (furniture, lamps, seats, where the keeper stands), its keepers in `world/shops/keepers.ts` (ten lines or more each, first names for every town), its art in `art/stores/<land>.ts` and what moves in `render/insides/stores.ts`. `storeOf(world, town)` says which layout, color and name a town has. Regions 5 to 7 keep the plain card shop.
+- **Places kept for others** are the four `SLOTS` in `world/shops/slots.ts`: `album`, `packs`, `draft` and `swag` stand in every store. Give one an `act(sim, site)` and, if "Look at the ..." won't do, a `prompt`; the rooms need no change.
+- **A stall** (auction, tray, dice, grade, mystery) is a `Way` in `world/shops/uses.ts` and a bench in `ui/shop/StallScreen.tsx`; the server's side is `MTGWorld.Server/Shops`. `Terms.Of(seed, shop, land)` has a town's prices and what its keeper is after. Whatever a store sells must cost more than any other store gives for it: `StoreTests` checks it.
+- **An inn**: `takeRoom(sim)` (`world/rooms/inn.ts`) opens the screen `inn`, which pays by `POST players/{id}/inn` (five coins, or the hay for nothing; the deed `slept`, and the stores stock up) and calls `sleepTillMorning(sim)`. That only moves `sim.time` on to 7:12; the next step calls every system's `dawn`.
+- **A house** is a line in `world/rooms/homes.ts`: `home(name, size, furniture, lamps, who)`. `FIRE(x)`, `CAT(x, y)` and `CHEST(x, y)` come from `rooms/cottage.ts`. Every house behind doors 1 to 7 needs a chest, as any of them may hold the town's card. `homeShell` (`art/stores/homes.ts`) builds the walls in the manner of the land.
+- Where one stands to use a thing (`from`) must be 0.3 or more from any blocked tile, or the walk there never quite arrives. `tests/stores.test.ts` walks up to everything.
 
 ## The map
 
@@ -140,17 +229,73 @@ Eighteen landmarks (`which` 0 to 17, three to a land in the order of `LANDS`) ha
 
 The ground is drawn in squares of 48 tiles, and the overworld and the last town are kept in memory once built, so that going in and out is quick (`Stage` in `diorama.ts`).
 
+### The living map
+
+- **The board** (`src/world/factions/board.ts`, pure; `systems/territories.ts` plays it): the six hearts never change hands, the twelve patches do. Each color's push grows by the day and is worn down by beating its creatures. A campaign is told two days before it comes; beating so many of its creatures (`TURN_BACK` 3) turns it back. At most one patch changes hands at a dawn. A color holds one to five patches, the Engine none to two.
+- **Overhunting:** 6 to 14 creatures of a patch beaten, by its size, and it is quiet for two days; then the strongest neighbor's bigger creatures are about for a while, or the patch falls.
+- **For who opens a castle's inside:** `castleFell(sim, castleSite)` from `systems/territories.ts` when its lord is beaten; the patch is open to the strongest neighbor at the next dawn.
+- **Changing the land:** `changeHands(world, owners)` repaints patches in place and adds each to `world.changes` (`{id,x,y,w,h}[]`). Whoever keeps something drawn from the land (a map, a mesh) redoes it when `changes.length` has grown. The renderer redraws only the squares touched: one a frame out of sight, or all behind the veil if the patch is within 46 tiles of the player.
+- **Links** (`systems/links.ts`, server `MTGWorld.Server/Factions/Links.cs`): a town helped is a friend and gives a life in duels on the road, up to five. On the server a bounty makes one, within its own work, with `Links.Make(w, player, townSiteId, townName, "bounty")`; the client follows by itself from `player.parts.links`. Without a server, `linkTown(sim, id, how)`. A threatened town holds out for three days (`HOLDS`); the attacker stands by its gate as an actor whose `post` is the threat's key.
+- **News:** `tell(sim, text, color)` from `systems/tidings.ts` says something to the player now, or at dawn with the rest, and keeps it for the map's list. `tidings()` stays last in the list of systems.
+- **The big map** (`src/ui/map/`, screen `map`, M or its button). A system puts something on both maps with `marks(sim)`: `{x, y, color, ring?, label?}`; a ring is a circle of so many tiles.
+- **Server from the page:** `world.change(path, method, body)` calls an address of a module that answers with the PlayerView, and keeps that.
+
 ## Dungeons
 
-Every dungeon has the same plan for now, drawn as text in `src/world/dungeon.ts` and built in the stone of its own land (`src/art/dungeon.ts`, `src/render/cavern.ts`). Its guard has to be beaten first. It is dark: the player has a lantern, and torches catch as they come by. Three cold braziers, two behind holes in the floor, are lit by striking them, and the third opens the gate. Pots break.
+The dragon's den, one of them, has a plan of its own, drawn as text in `src/world/dungeon.ts` and built in the stone of its own land (`src/art/dungeon.ts`, `src/render/cavern.ts`). As with all of them, its guard has to be beaten first. It is dark: the player has a lantern, and torches catch as they come by. Three cold braziers, two behind holes in the floor, are lit by striking them, and the third opens the gate. Pots break.
 
 Beyond the gate a dragon is asleep on her gold, but lightly. While she snores one can walk; when she stops, she is listening, and whoever goes on faster than a tiptoe (`TIPTOE`: the cursor held close to the player), jumps or strikes tickles her nose. The last snore before she stops whistles. Three warnings, and she sneezes, which blows the player back to the door of her chamber black with soot, and does no other harm. Standing still is always safe. Once her chest has been opened she is a friend. What has been done in a dungeon stays done.
 
+**Dungeons and castles** (`src/world/dungeons`, `MTGWorld.Server/Dungeons`). Every dungeon but the dragon's den, and every castle, is laid out by chance, always the same for one world and one place. `Area.deep` (`Deep`) is what is in it: rooms by their role, links between them, chests (`boxes`: 0 and 1 ordinary, 2 behind the hidden wall, 3 the great one), the fountain, where creatures stand, the boss.
+- **A kind** is a file in `world/dungeons` (`Kind`: `layout?`, `build`, `step`, `struck`, `entered`, `save`/`load`, its `boss`), one in `render/insides/dungeons` (`Style`), its line in both `index.ts`, and its boss's decks in `Dungeons/Bosses.cs`. The colors have theirs in `KIND_OF`; a castle is a small one of its owner's kind with banners and a champion (`CHAMPIONS`).
+- **Where a thing may lie:** `restingPlaces(area, ends?)` in `world/dungeons/index.ts` gives `{x, y, room}[]`, those furthest in first; nothing at all in the den.
+- **At the door** `descend(sim, site)` opens the screen `deep-door`; its "Go in" calls `goInside`. Creatures have `post` `dungeon/<site>/<n>` or `.../boss` (castles `castle/<site>/<owner>/...`), which are in `sim.beaten` once beaten.
+- **The server** (`POST /players/{id}/dungeon/look|enter|drink|open|leave`, `parts.dungeon.run`) keeps the life that is carried (20, the fountain gives 10), the boss's deck, and the prize, which is settled the first time somebody looks at the door. It answers `IWorldModule.Meet` for a challenge whose `Place` is in the dungeon. It writes the deed `dungeon`.
+- **Losing** puts one outside; creatures stand up again on the way out unless the boss has been beaten. Doors opened and chests emptied stay so.
+- **A page closed at the table:** as a game is taken up in a dungeon the ask `deep-resumed` compares what the server says and puts the player outside, past whoever it was, or back to before the duel.
+- **How hard:** bots with the five starters against the bosses' first decks (nearest dungeon, 20 life) won 57% of 97 games (47 to 66), too few to tell one boss from another.
+- **Not there yet:** the Sliver Queen's dungeon; a bounty's thing as a prize.
+
 ## Day and night
 
-A day lasts ten minutes and starts at half past eight (`src/world/day.ts`). The sun rises in the east at six, passes to the south, the far side of the picture being the north, and sets in the west at eight; the moon takes the same way by night. Shadows follow, long at either end of the day and short at noon, and by the moon they are pale and soft-edged. The hour changes the light, the sky and the music, and nothing yet in how anyone behaves. Houses and dungeons have a light of their own. The setting "Time of day" holds it at one hour.
+A day lasts ten minutes and starts at half past eight (`src/world/day.ts`). The sun rises in the east at six, passes to the south, the far side of the picture being the north, and sets in the west at eight; the moon takes the same way by night. Shadows follow, long at either end of the day and short at noon, and by the moon they are pale and soft-edged. The hour changes the light, the sky, the music and, by night, the game itself (see The night). Houses and dungeons have a light of their own. The setting "Time of day" holds it at one hour.
 
 A cutout is flat and always faces the camera, so for its shadow it is turned to face the light (`cardShade` in `src/render/three.ts`); a new kind of card needs that as its `customDepthMaterial`.
+
+## The night
+
+From about half past eight (`DUSK` in `src/world/systems/night.ts`) until a little after five the world is another game: the creatures of the day are asleep (`doze`), and robbers come for whoever walks wild ground. Nobody comes within `LIT` tiles of a town, nor for anyone who hasn't touched a key for a few seconds.
+
+- **A robber** is a line in `src/world/robbers/cast.ts` (who, how many hearts, what it says), a picture in `src/art/beasts/robbers.ts`, and a move in `src/world/robbers/moves.ts`. A move is shapes on the ground: `ground` is all it will strike, `strikes(t)` what it strikes at a moment. The simulation asks `covers` of these, and the show (`src/render/shows/night.ts`) paints them with the same function, so what is seen is what strikes. To add a robber, write those three and its `TIER` in the system, and give the server its worth (`MTGWorld.Server/Night`).
+- **The fight** is `src/world/robbers/fight.ts`: stalk, wind up, strike, then dizzy if it missed, or a thief if it didn't. One robber winds up at a time. One blow that catches it unawares tells, and then blows glance off it (steel hearts) until it has had its turn. A blow in the last `ANSWER` seconds of a windup answers it. `tests/night.test.ts` holds every robber to being fair: all the ground shown, a way out on foot, a jump where a jump should do, a moment to answer, and no answer by hammering.
+- **Theft** is the server's to decide: `/night/rob` takes coins or a carried copy the deck can do without, `/night/taken/{id}/back` returns that very copy, `/gone` sends it to the pawnshop's shelf (`NightModule.AllPawned`, `Redeem`), from where it may also come back off a beaten robber.
+- `Sim.hour` is the hour as it is played, also when the settings hold the day still; `Show.lamps(sim)` lets a show put lights into the world; `Actor.pose` holds a creature in one step of its picture; `sprawl` (`sim/walk.ts`) sits the player down as a bump does.
+- A test that runs the open world for more than half a day meets robbers: hold the hour with `sim.held = 12`.
+- **Sleeping** is the inn's (see Houses): its screen pays, moves the clock on (`slept`) and shows the morning.
+
+## Surprises on the road
+
+(Server `Wild/WildModule.cs`, `parts.wild`; client types and `tell` in `world/wild/told.ts`, calls in `cards/wild.ts`.) The server says what there is and what is won; a system says where it is. `ui/widgets/wild.tsx` tells every system that has a `told` (Hears) what the server last said.
+
+- `shiny/<look>` and `cat/<coat>/<pose>` are looks made of what is asked for: MADE in `art/looks/index.ts`, by the word before the slash. Any creature has a shiny look.
+- Posts `shiny/N`, `away/N`, `dare/N` reach the server as the `place` of a challenge; `WildModule.Meet` answers with the card they stake (`Challenge.Stake`) and the copy the player risks (`Challenge.Risk`), which any module may set.
+- The deed `lost` has the whole copy that was lost in it. On the road (no key, or one of these) whoever won it keeps it in WorldAway, and it comes back as it was.
+- `spotNear(sim, from, least, most)` finds open, reachable ground in the same cell, clear of places.
+- `System.hush` turns the music down while there is something to listen to (the rings, `systems/stones.ts`; tunes by `tuneOf`, notes by land in `sound/noises/wild.ts`).
+- Cats (`systems/cats.ts`, names in `world/wild/cats.ts`) are actors with no traits and a `mind`, each with a site of kind `cat` that goes where it goes. So `sim.mobs` holds some without traits: write `a.traits?.`.
+- How often each happens: the constants at the top of `WildModule`.
+
+## Little things
+
+What one comes across by the way, all of it beside the point. On the server it is in `MTGWorld.Server/Small` (hats, the company, the paper's news, fishing, riddles, the well, the sights: what any of them pays is settled there), and the page asks for it through `src/cards/small.ts`.
+
+- **Hats** (`art/hats`, `systems/hats`): dropped by creatures or sold by the hatter in each town, worn in all eight directions, and remarked on by townsfolk (`world/hats/words`). A drop follows from a deed in the ledger (`Small/Hats.cs`, `On`): a won duel, or a deed of kind `guardian`, `bounty` or `robber`.
+- **The one that trots behind** (`systems/company`, habits in `world/company/habits`): chosen on the page of the mirror at three wins over a kind.
+- **The Daily Mulligan** (`world/mulligan`): `pages.ts` has the words, `edition.ts` fills them from the ledger's news (`GET players/{id}/mulligan`, `Small/Mulligan.cs`), the same paper all day long. A new kind of deed gets a line in `Mulligan.cs` and stories in `pages.ts`.
+- **Small things that stand about** (`world/toys`): `put` and `spot` set one down in a town; its looks are in `art/toys` by its `piece`. Jetties, scarecrows and the hatter are such; the well is the one that was there.
+- **Fishing** (`systems/fishing`): the action button casts, and strikes while the bob is under.
+- **Paintings** (`world/paintings`, `systems/paintings`): the gallery is behind the sixth door of the first town of each land. `canvas()` makes the place inside a painting, its rule steps in `systems/paintings`, and `render/insides/painted.ts` draws it. A painting whose set isn't out hangs under a cloth.
+- **The eighteen sights** (`world/toys/sights`, `art/sights`, `render/shows/sights`): each has its words and what it does in the first, its model and its moving parts in the second, and how those move in the third, by its number. `fly` sends the player on a row of leaps.
 
 ## Sound
 
