@@ -28,6 +28,8 @@ export interface InsideKind {
   /** How far off the camera stands, where 1 is out in the world; and whether it goes along with the player, or has the whole room in view and only leans their way. */
   distance?: number
   follows?: boolean
+  /** How high over the floor the middle of the picture is, for a room with something tall in it. */
+  high?: number
   mood?(area: Area): Light
 }
 

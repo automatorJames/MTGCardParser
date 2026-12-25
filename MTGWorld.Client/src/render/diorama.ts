@@ -709,7 +709,7 @@ export class Diorama {
     const watched = sim.scene, at = watched ? new THREE.Vector3(watched.x, groundAt(a, watched.x, watched.y) * STEP + watched.up, watched.y) : new THREE.Vector3(me.x + me.vx * 0.25, groundAt(a, me.x, me.y) * STEP + 0.7 + Math.max(0, me.z) * 0.35, me.y + me.vy * 0.25)
     // In a room the whole of it is in view, and the camera only leans the player's way; down a dungeon it looks ahead.
     if (!watched && this.inside?.as.follows) at.z -= 1.6
-    else if (!watched && this.inside) at.lerp(new THREE.Vector3(a.w / 2, STEP + 0.75, a.h / 2 + 0.1), 0.8)
+    else if (!watched && this.inside) at.lerp(new THREE.Vector3(a.w / 2, STEP + this.inside.as.high, a.h / 2 + 0.1), 0.8)
     if (this.fresh) { this.eye.copy(at); this.fresh = false }
     else this.eye.lerp(at, 1 - Math.exp(-dt * (watched ? 2.2 : 5)))
     this.nearer += ((watched?.near ?? 1) - this.nearer) * (1 - Math.exp(-dt * 2.2))

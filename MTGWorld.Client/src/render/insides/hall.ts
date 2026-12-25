@@ -8,7 +8,7 @@ import { BUILD } from '../../art/palette.ts'
 
 /** The great hall of a keep. Its fires leap up when its lord falls. */
 export const hall: InsideKind = {
-  plan: 'great hall', distance: 1.24,
+  plan: 'great hall', distance: 1.34, high: 2.5,
   make: (area, skins) => new FurnishedRoom(area, skins, {
     shell: hallShell,
     more(kit, room) {

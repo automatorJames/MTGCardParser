@@ -22,7 +22,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
       <Portrait look={g.look} />
       <div className="words">
         <h2>{g.name}</h2>
-        <p className="title">{g.title}</p>
+        <p className="styled">{g.title}</p>
         <blockquote>{line}</blockquote>
         <blockquote className="cheat">{g.cheat[it?.stage ?? 0]}</blockquote>
         {it && (
@@ -30,7 +30,7 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
             <table>
               <tbody>
                 <tr><th>You</th><td>{terms(it.you)}</td></tr>
-                <tr><th>{g.name}</th><td>{terms(it.them)}, and plays \u201c{it.deckName}\u201d</td></tr>
+                <tr><th>{g.name}</th><td>{terms(it.them)}, and plays “{it.deckName}”</td></tr>
               </tbody>
             </table>
             <ul>

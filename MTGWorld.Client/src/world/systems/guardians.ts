@@ -11,7 +11,7 @@ import { stop } from '../sim/walk.ts'
 import type { System } from './system.ts'
 
 /** The moments of a fall, in seconds from the blow: the guardian says its piece, we look at the gate, it opens, the new set comes out, the guardian makes way, and it is over. In a keep there is no gate to wait for. */
-export const FALL = { said: 0.35, look: 2.7, open: 3.5, out: 5.6, aside: 6.4, last: 7.4, over: 10.6 }
+export const FALL = { said: 0.35, look: 2.7, open: 3.5, out: 5.6, aside: 6.4, last: 7.6, over: 11.4 }
 /** How far off the player must be for a guardian to go round to the other side of its gate. */
 const UNSEEN = 26
 /** How near the player is when one turns to them, and how fast one walks. */
@@ -217,11 +217,12 @@ export const DAIS = 0.36
 /** Room beside a way through for its guardian, clear of the masonry and out of the road: the nearest there is to where they stood. */
 function beside(a: Area, s: Site, from: { x: number; y: number }, way: 1 | -1): { x: number; y: number } {
   const clear = (x: number, y: number) => { const k = tileAt(a, x, y); return !a.blocked[k] && !a.hurdle[k] && a.level[k] === a.level[tileAt(a, from.x, from.y)] }
+  // Not behind a rock either, as one sees it from the south.
   let best = from, least = Infinity
-  for (let v = 0; v <= 5; v++) for (let u = -7; u <= 7; u++) {
+  for (let v = 0; v <= 6; v++) for (let u = -7; u <= 7; u++) {
     const x = from.x + u, y = from.y + v * way
     if (Math.abs(x - s.x) < s.pass!.half + 1.5 || !clear(x, y) || !clear(x - 1, y) || !clear(x + 1, y)) continue
-    const far = Math.abs(u) + v * 1.2 + (a.ground[tileAt(a, x, y)] === Ground.Road ? 3 : 0)
+    const far = Math.abs(u) + v * 1.2 + (a.ground[tileAt(a, x, y)] === Ground.Road ? 3 : 0) + (clear(x, y + 1) && clear(x, y + 2) ? 0 : 2.5)
     if (far < least) { least = far; best = { x, y } }
   }
   return best

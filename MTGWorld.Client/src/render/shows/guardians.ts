@@ -4,7 +4,7 @@ import { COLOR_ACCENT } from '../../art/palette.ts'
 import { SET_NAMES } from '../../world/mobs.ts'
 import { type Sim, STEP } from '../../world/sim.ts'
 import { FALL, guardiansOf } from '../../world/systems/guardians.ts'
-import { type Kit, shaft } from '../insides/inside.ts'
+import type { Kit } from '../insides/inside.ts'
 import type { Show } from './show.ts'
 
 const DUST: RGB = [255, 246, 225], GOLD = hex('#ffe08a'), WHITE: RGB = [255, 255, 255]
@@ -23,14 +23,14 @@ export function guardians(): Show {
       if (f?.site) {
         // It breaks through as the bars go down, and is gone again by the time one walks on.
         const on = Math.max(0, Math.min(1, (f.t - FALL.open - 0.3) / 1.4, (FALL.over - 0.6 - f.t) / 2))
-        beams.forEach((b, i) => { b.visible = on > 0; (b.material as THREE.MeshBasicMaterial).opacity = on * (0.3 + 0.1 * Math.sin(clock * 1.7 + i * 2.1)) })
+        beams.forEach((b, i) => { b.visible = on > 0; (b.material as THREE.MeshBasicMaterial).opacity = on * (0.62 + 0.18 * Math.sin(clock * 1.7 + i * 2.1)) })
       }
       const poster = sim.area.kind === 'town' && sim.area.sites.find(s => s.name === 'Poster')
       if (poster && told !== sim.released) {
         told = sim.released
         if (hung) kit.group.remove(hung)
         hung = sheet(kit, sim)
-        hung.position.set(poster.x, STEP + 0.93, poster.y - 0.17)
+        hung.position.set(poster.x, STEP + 0.93, poster.y - 0.04)
         kit.group.add(hung)
       }
     },
@@ -51,11 +51,26 @@ export function guardians(): Show {
 /** Light that comes through a gate from beyond it, in a few sheets. */
 function light(kit: Kit, x: number, y: number, color: string): THREE.Mesh[] {
   return [[-1.1, '#fff2c8'], [-0.4, color], [0.3, '#fff2c8'], [1, color]].map(([u, c], i) => {
-    const m = kit.soft(shaft([[x + (u as number) - 0.35, 5.2, y - 1.2], [x + (u as number) + 0.35, 5.2, y - 1.2]], [[x + (u as number) * 2.3 - 1, STEP, y + 4.6], [x + (u as number) * 2.3 + 1, STEP, y + 4.6]], c as string), 0)
+    const m = kit.soft(ray(x + (u as number), y - 1.2, x + (u as number) * 2.6, y + 5, c as string), 0)
     m.renderOrder = 5 + i
     kit.group.add(m)
     return m
   })
+}
+
+/** One of them: bright down the middle, and nothing at its edges, its top and its foot. */
+function ray(x0: number, z0: number, x1: number, z1: number, color: string): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), c = new THREE.Color(color), pos: number[] = [], col: number[] = [], index: number[] = []
+  for (const [i, [t, bright]] of [[-0.15, 0], [0.3, 1], [0.7, 0.5], [1, 0]].entries()) for (const s of [-1, 0, 1]) {
+    const on = s ? 0 : bright
+    pos.push(x0 + (x1 - x0) * t + s * (0.5 + t), 6 + (STEP - 6) * t, z0 + (z1 - z0) * t)
+    col.push(c.r * on, c.g * on, c.b * on)
+    if (i < 3 && s < 1) { const k = i * 3 + s + 1; index.push(k, k + 1, k + 4, k, k + 4, k + 3) }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setIndex(index)
+  return g
 }
 
 /** What hangs by the shop: the name of the set and a picture that will do for any of them. */
@@ -76,5 +91,5 @@ function sheet(kit: Kit, sim: Sim): THREE.Mesh {
   g.fillText(name, W / 2, H - 7)
   const map = kit.keep(new THREE.CanvasTexture(c))
   map.magFilter = THREE.NearestFilter; map.colorSpace = THREE.SRGBColorSpace
-  return new THREE.Mesh(kit.keep(new THREE.PlaneGeometry(0.62, 0.83)), kit.keep(new THREE.MeshLambertMaterial({ map })))
+  return new THREE.Mesh(kit.keep(new THREE.PlaneGeometry(0.75, 1)), kit.keep(new THREE.MeshLambertMaterial({ map })))
 }
