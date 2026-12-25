@@ -222,3 +222,37 @@ Looked up on the web; what a source says is marked where it wasn't checked at th
 - **MageZero** (checked: its own description): one network per deck, AlphaZero style, on XMage. 1,000 games a generation; its tempo deck went from 16% with XMage's search bot as pilot to 66% against that bot's five decks. About 250 games an hour on 13 threads at 300 simulations a decision.
 - **Combos**: Commander Spellbook publishes every combo it knows as one file (36 MB packed, updated daily). The site says its code and data are open (MIT, from a search summary; read the licence before use).
 - **The opponent's hand**: guess kinds of card, not cards (the user's point): removal at this mana, a counterspell, a trick, a sweeper, nothing. A baseline on 17Lands data that guesses exact cards finds 38% of a hand in its first ten guesses, against 30% from the hand's size alone.
+
+## Does strong play win when it is used directly? Two matches, fixed before their first game
+
+Written on 24 December 2026 at 21:15, before the first game of either.
+
+**The question.** `policy-n1` lost its match (49.1%). If playing a decision out with strong players doesn't win matches when the bot does it itself, no policy taught by it will. So the live bot with its close choices played out (`StrongChoice`, the arena's `close…` settings) meets the live bot. It is a test of the idea: nothing goes live from it, however it ends.
+
+**Both arms.** Master f4068192 on both sides, both at 64 rollouts, ten Duskmourn decks, no early stop, one reading at the end. The player's search ends as always; then the plans within 4 points of the one chosen (four at most, that one among them) are played on by search bots with 8 rollouts on both sides, on the same deals of what the player can't see. The word on where they stand is added to the rollouts' with a weight of 0.4 a deal, a deal counting as about 24 of the 64 rollouts. There is no time limit. It never sees a hidden card: the deals are the search's own guesses, others than its rollouts had.
+
+| | Arm A | Arm B |
+|---|---|---|
+| Played on for | one strong turn | two strong turns |
+| Judge | the hand-made word | the hand-made and c80 words, half and half |
+| Deals | 4 | 8 |
+| Pairs of games | 1,000 | 300 |
+| Seed | 998,000,000 | 999,000,000 |
+| Machines | FROST, BAMBU | SURFACE, OMEN |
+| 95% interval expected, either way | 1.8 to 2.1 points | 3.3 to 3.8 points |
+
+**Why so.**
+- *Within 4 points, four plans:* on n1 (17,707 decisions, the kept-back fifth left out; one deal of two strong turns chooses, the other scores) that keeps 0.21 of the 0.24 points a decision that all plans gain, for 1.73 playouts a decision and deal in place of 3.15.
+- *Weight:* on the strong study's 281 decisions with 16 ends a plan, the gain at the strong end with 8 deals is the same from 0.2 to 1.5 a deal (0.51 to 0.54 points for A's word, 1.01 to 1.24 for B's).
+- *Four deals in A:* there the hand-made and c80 words after one turn gained 0.48 (0.03 to 0.92) with 4 deals and 0.55 (-0.01 to 1.10) with 8. Eight deals would leave time for only about 600 pairs, which sees no more.
+- *Two turns in B, not to the end:* with 8 deals the word after two turns gained 1.22 (0.61 to 1.83) at the strong end; choosing by the ends themselves gained 0.60 (0.02 to 1.17), and one end takes about five times as long. To the end, about 75 pairs would fit into the night, 7 to 8 points either way.
+- Two turns gained more than one there with 8 deals (+0.68, 0.22 to 1.15), but the word on another deal finds the two about alike. That sample is small, mostly the two best plans of a decision, and several forms were looked at on it. The two arms also differ in judge and deals, so they don't show which of these makes a difference between them.
+
+**What counts as an answer,** for each arm by itself, by the score of the side that plays out and its 95% interval by pairs (of n pairs w won both ways and l lost both ways: 50% + (w − l) / 2n, give or take 0.98 √((w + l)/n − ((w − l)/n)²) / √n):
+- **Yes, strong play wins:** the interval lies wholly above 50%.
+- **No gain worth having:** the interval lies wholly below 53%.
+- **Both** (above 50, below 53): it wins, by little.
+- **Otherwise open.** A result is then told as it is, not made up for with more pairs of the same match.
+- Two arms are two chances: if just one says yes with its interval's lower end under 50.5%, that is a hint and wants a match of its own from another seed.
+
+**What a "no" would not show:** that strong play has nothing to teach, since both arms judge by words after one or two turns, and play on by a bot of 8 rollouts, no better a player than the live bot is.
