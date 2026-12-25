@@ -44,6 +44,8 @@ export class Sim {
   path: Point[] = []
   errand: Interest | null = null
   stuck = 0
+  /** Where they stand wedged into something solid, and for how long they have. */
+  readonly wedge = { x: 0, y: 0, for: 0 }
   /** What holds the player up who is led by the cursor, and the way round it. */
   readonly stall = noStall()
   /** Something to tell the player, which whoever shows it takes away. */

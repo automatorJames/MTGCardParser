@@ -62,7 +62,8 @@ export function makeTown(site: Site): Area {
     const t = THINGS[p.type as keyof typeof THINGS]
     area.sites.push({ id: 50 + i, kind: 'thing', name: t.name, region: site.region, x: p.x, y: p.y, ex: p.x, ey: p.y + 0.95, v: p.v, lines: t.lines })
   })
-  for (const [x, y] of [[15.5, 11.5], [24.5, 11.5], [15.5, 18.5], [24.5, 18.5], [18.5, 27.5], [21.5, 27.5]]) put('lamp', x, y, true)
+  // None stands before a door, where whoever comes out would be stuck in it (tests/doors.test.ts).
+  for (const [x, y] of [[15.5, 11.5], [25.5, 11.5], [15.5, 18.5], [24.5, 18.5], [18.5, 27.5], [21.5, 27.5]]) put('lamp', x, y, true)
 
   // The town is ringed by whatever grows there, with a gap where the street leaves it.
   const tree = TREES[site.region]
