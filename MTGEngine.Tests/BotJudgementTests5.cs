@@ -231,6 +231,10 @@ public sealed class BotJudgementTests5
         Assert.True(Nothing(Step.Main2, P1, false));
         Assert.False(Nothing(Step.Main1, P0, false));
         Assert.True(Nothing(Step.Main1, P0, true));
+        // (Made to sacrifice one, its player gets a face-down card for it.)
+        var edict = Put(game, "Diabolic Edict", P1, Zone.Stack);
+        game.Emit(new SpellCast(new StackItem(game.State.NextStackId, P1, edict, StackKind.Spell, [.. game.State.Object(edict).Card.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().Select(x => x.Effect)], [TargetRef.Of(P0)], Spell: edict)));
+        Assert.False(Nothing(Step.Main1, P1, true));
     }
 
     // An amount that is 0 now is no better than no target: Roaring Furnace deals as much as there are cards in hand.
@@ -305,6 +309,35 @@ public sealed class BotJudgementTests5
         Assert.Equal(wins ? P0 : (PlayerId?)null, game.State.Winner);
     }
 
+    // The opponent at 5, tapped out, with Piggy Bank alone untapped before a 2/2 and a 3/2 flier: the instant that destroys it was held for combat, so it wasn't
+    // among the choices, and its mana turned a creature face up. (Lost for the attack, a creature given up for Final Vengeance opens nothing.)
+    [Fact]
+    public void An_instant_that_opens_the_way_to_the_win_is_a_choice_before_combat()
+    {
+        var bot = new Asks();
+        var game = Board(bot, 0, "Live or Die", "Final Vengeance");
+        for (var n = 0; n < 5; n++)
+            Put(game, "Swamp", P0);
+        game.Emit(new LifeChanged(P1, 4 - 20, "test"));
+        Put(game, "Grizzly Bears", P0);
+        Put(game, "Fear of Infinity", P0);
+        var bank = Put(game, "Piggy Bank", P1);
+        var tapped = Put(game, "Serra Angel", P1);
+        game.Emit(new Tapped(tapped));
+        game.Emit(new SummoningSicknessCleared(P0));
+        At(game, Step.Main1, P0);
+        var (spell, other) = (game.State.Player(P0).Hand[0], game.State.Player(P0).Hand[1]);
+        Assert.Equal([bank], CombatPlans.Openers(game.State, P0));
+        Assert.True(Restraint.Opens(game.State, P0, new CastSpell(spell), [bank]));
+        Assert.False(Restraint.Opens(game.State, P0, new CastSpell(other), [bank]));
+        List<int> Tried(bool opening) => new SearchAgent(new HeuristicAgent(1), new SearchOptions(HoldInstants: true, Opening: opening)).Candidates(game.State, [new PassPriority(), new CastSpell(spell)]);
+        Assert.Equal([0], Tried(false));
+        Assert.Equal([0, 1], Tried(true));
+        // At Piggy Bank, not at the bigger one that is tapped.
+        game.PlayTurn(P0);
+        Assert.Equal(TargetRef.Of(bank), bot.Way?.Targets?[0]);
+    }
+
     // A Glimmer stayed home from an opponent whose only creature was a 0/2 that Unable to Scream had left with nothing.
     [Fact]
     public void What_cant_be_lost_and_isnt_needed_at_home_can_go_along()
@@ -339,5 +372,20 @@ public sealed class BotJudgementTests5
         // (The Wurm has just come: it can fight, not attack.)
         Put(game, "Craw Wurm", P0);
         Assert.Equal(opens, Restraint.Opens(game.State, P0, new CastSpell(game.State.Player(P0).Hand.Single()), [blocker]));
+    }
+
+    /// <summary>Passes, once it has kept the first plan its search would weigh that casts a spell in its first main phase.</summary>
+    sealed class Asks : IGameDecisionMaker
+    {
+        public Plan Way { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision) => new PassiveAgent().Decide(state, decision);
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction { Paying: null } choose && game.State is { Step: Step.Main1, StackIsEmpty: true } && choose.Options.Any(x => x is CastSpell))
+                Way ??= new SearchAgent(new HeuristicAgent(1), new SearchOptions(HoldInstants: true)).Plans(game, choose).FirstOrDefault(x => choose.Options[x.Action] is CastSpell);
+            return Decide(game.State, decision);
+        }
     }
 }

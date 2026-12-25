@@ -658,9 +658,11 @@ public static class Restraint
     {
         if (state.Step is Step.DeclareBlockers || card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Pump>().Any(x => x.Toughness is not (null or Fixed { Value: 0 }) || x.Keywords is { Count: > 0 }))
             return false;
-        var leaves = card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectEvent>().Any(x => x.Events.Contains("Dies"));
-        return !leaves || !state.Stack.Any(x => x.Controller != me && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or DealDamage or Sacrifice or Fight or Pump { Toughness: Negated or Fixed { Value: < 0 } }));
+        return !LeavesSomething(card) || !state.Stack.Any(x => x.Controller != me && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Destroy or DealDamage or Sacrifice or Fight or Pump { Toughness: Negated or Fixed { Value: < 0 } }));
     }
+
+    /// <summary>Whether the trick gives its player something as the creature it went to dies: "when that creature dies this turn, manifest dread".</summary>
+    static bool LeavesSomething(CardDefinition card) => card.Abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectEvent>().Any(x => x.Events.Contains("Dies"));
 
     /// <summary>
     /// Whether a trick for the turn goes to a creature with no fight left to be in (Turn Inside Out, +3/+0, on its own tapped 0/2 in the
@@ -674,7 +676,9 @@ public static class Restraint
             return false;
         var fights = held.Attacking || held.Blocking is not null || !held.Tapped
             && (state.ActivePlayer == me ? state.Step < Step.DeclareAttackers && !traits.Cant("Attack") : state.Step < Step.DeclareBlockers && !traits.Cant("Block"));
-        return !fights && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held]))) && !AnswersCasts(state, me);
+        // (Nor one the opponent has it sacrifice a creature by, where the trick leaves something behind: Vile Mutilator's trigger on the stack.)
+        return !fights && !AnswersCasts(state, me) && !state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == aimed) || SweepsCreatures(state, x, [held])
+            || LeavesSomething(card) && x.Effects.SelectMany(NodeWalker.Nodes).Any(n => n is Sacrifice)));
     }
 
     static bool AnswersCasts(GameState state, PlayerId me) =>
@@ -789,17 +793,34 @@ public static class Restraint
             if (state.Object(use.Source) is not { } from || Characteristics.AbilitiesOf(state, from).ElementAtOrDefault(use.Index) is not ActivatedAbility ability)
                 return false;
             (id, does) = (use.Source, [ability.Effect]);
+            if (ability.Costs.Any(c => CostsAnAttacker(state, me, from, c)))
+                return false;
         }
         else
         {
             (id, var face) = Arriving(state, action);
-            if (face is null)
+            if (face is null || face.Abilities.OfType<AdditionalCost>().Any(c => CostsAnAttacker(state, me, null, c.Cost)))
                 return false;
             does = face.IsInstant || face.IsSorcery ? face.Abilities.OfType<SpellAbility>() : face.IsAura ? face.Abilities.OfType<EnchantAbility>() : Arrivals(face);
         }
         return does.Where(x => x is not null).SelectMany(x => x is EnchantAbility { Target: ObjectSelector worn } ? [worn] : NodeWalker.Nodes(x).OfType<ObjectSelector>().Where(y => y.Quantifier == Quantifier.Target && OnBattlefield(y.Filter)))
             .Any(slot => openers.Select(state.Object).Any(x => Filters.Matches(state, slot.Filter, x, me, id)
                 && TargetIntent.TakesOut(state, new ChooseTargets(me, "Choose a target", [TargetRef.Of(x.Id)], 1, 1, id, slot), x)));
+    }
+
+    /// <summary>Whether the cost takes one of the creatures that would attack out of the attack: tapped or given up, with nothing else to give up (Final Vengeance).</summary>
+    static bool CostsAnAttacker(GameState state, PlayerId me, GameObject source, Cost cost)
+    {
+        bool Attacks(GameObject x) => Search.CombatPlans.CanAttack(state, x, Characteristics.Of(state, x));
+        return cost switch
+        {
+            CompoundCost { Parts: var parts } => parts.Any(c => CostsAnAttacker(state, me, source, c)),
+            CostChoice { Options: var choice } => choice.All(c => CostsAnAttacker(state, me, source, c)),
+            TapSelf or ActionCost { Action: Sacrifice { Objects: Self } } => source is not null && Attacks(source),
+            ActionCost { Action: Sacrifice { Objects: ObjectSelector { Filter: var filter } } } =>
+                !state.Battlefield.Any(x => x.Controller == me && !Attacks(x) && Filters.Matches(state, filter, x, me, source?.Id ?? default)),
+            _ => false,
+        };
     }
 
     /// <summary>What a card does as it enters, or as the door is unlocked.</summary>
