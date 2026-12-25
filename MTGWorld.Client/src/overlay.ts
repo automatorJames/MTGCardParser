@@ -158,6 +158,8 @@ export class Overlay {
     const of = sim.speech?.of
     for (const s of sim.area.sites) {
       if (s === hover || s === of || sim.scene) continue
+      // Whoever sits on it has the same name, and is told by it once.
+      if (sim.actors.some(a => a.serves === s && a.name === s.name && (a.lines.length || a === foe || a === of))) continue
       const { near = 11, letters = 15 } = placeOf(s), d = Math.hypot(s.x - me.x, s.y - me.y), reach = s.kind === 'exit' && (sim.area.kind === 'room' || sim.area.kind === 'dungeon') ? 2.6 : near
       if (d > reach) continue
       const at = view.project(s.x, s.y, topOf(s))
@@ -213,7 +215,7 @@ export class Overlay {
       const y = at && Math.max(set ? 42 : 24, at.y - (foe.mood === 'notice' || foe.mood === 'chase' || foe.mood === 'fume' ? 40 : 12))
       if (at) { this.name(foe.name, at.x, y! - (set ? 17 : 0), 19, 1, -1, '#ffe08a'); if (set) this.name(set, at.x, y!, 14, 1, -2, '#d8cfe8') }
     }
-    if (hover && hover !== of && hover !== foe) {
+    if (hover && hover !== of && hover !== foe && !(foe?.serves === hover && foe.name === hover.name)) {
       const at = view.project(hover.x, hover.y, topOf(hover))
       if (at) this.name(hover.name, at.x, at.y - 4, 18, 1, -1, '#ffe08a')
     }
