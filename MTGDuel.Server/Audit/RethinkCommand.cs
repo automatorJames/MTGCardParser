@@ -223,7 +223,22 @@ public static class RethinkCommand
                 foreach (var (plan, share, count) in (asked[0].Studied is { } studied ? studied.Plans.Zip(studied.Playouts, (plan, played) => (plan, Share: played.Average(x => x.Won is { } won ? won ? 1 : 0 : 0.5), played.Count)) : []).OrderByDescending(x => x.Share))
                     Console.WriteLine($"    played to the end: {share:P1} ±{1.96 * Math.Sqrt(share * (1 - share) / count):P1}  {plan}");
                 Trace(game, choose);
-                if (Number("onward", 0) > 0)
+                // onward=N, with N above 1: that many bots play the turn on against the simple bot, and what's told is how each came out of it.
+                if (Number("onward", 0) is > 1 and var many)
+                {
+                    var ends = Enumerable.Range(1, many).Select(seed =>
+                    {
+                        var did = new List<string>();
+                        var on = game.Copy(game.State.Players.Select(p => p.Id == choose.Player ? new Onward(Bot(seed * 7919), null, did) : (IDecisionMaker)new MTGEngine.Agents.Heuristics.HeuristicAgent(seed)).ToList(), seed: seed);
+                        on.Continue(maxTurns: int.MaxValue, throughTurn: turn);
+                        var lives = on.State.Players.Select(p => p.Life).ToList();
+                        return (Won: on.State.Players.Any(p => p.Id != choose.Player && p.Life <= 0) && on.State.Player(choose.Player).Life > 0, Did: string.Join(" > ", did), Life: string.Join("/", lives));
+                    }).ToList();
+                    Console.WriteLine($"  won this turn: {ends.Count(x => x.Won)} of {many}");
+                    foreach (var end in ends.GroupBy(x => x).OrderByDescending(x => x.Count()))
+                        Console.WriteLine($"    {end.Count(),2}  {(end.Key.Won ? "won" : "   ")}  life {end.Key.Life}  {end.Key.Did}");
+                }
+                else if (Number("onward", 0) > 0)
                     try
                     {
                         // (The other player does nothing: only what the bot goes on to do with its own turn is looked at.)
@@ -252,7 +267,7 @@ public static class RethinkCommand
     }
 
     /// <summary>Plays a bot's turn on from a decision and prints each action it searches for.</summary>
-    sealed class Onward(IDecisionMaker bot, Action<Game, ChooseAction> trace) : IGameDecisionMaker
+    sealed class Onward(IDecisionMaker bot, Action<Game, ChooseAction> trace, List<string> did = null) : IGameDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) => bot.Decide(state, decision);
 
@@ -260,7 +275,14 @@ public static class RethinkCommand
         {
             var before = (bot as SearchAgent)?.LastSearch;
             var response = bot is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : bot.Decide(game.State, decision);
-            if (decision is ChooseAction { Paying: null } choose && bot is SearchAgent { LastSearch: { Count: > 0 } search } searching && !ReferenceEquals(before, search))
+            if (did is not null)
+            {
+                if (decision is ChooseAction { Paying: null } chosen && response.Index >= 0 && response.Index < chosen.Options.Count && chosen.Options[response.Index] is not PassPriority)
+                    did.Add($"{game.State.Step}: {new Plan(response.Index).Describe(game.State, chosen.Options)}");
+                else if (decision is ChooseAttackers && (response.Attacks?.Count ?? response.Objects?.Count ?? 0) is > 0 and var sent)
+                    did.Add($"attack with {sent}");
+            }
+            else if (decision is ChooseAction { Paying: null } choose && bot is SearchAgent { LastSearch: { Count: > 0 } search } searching && !ReferenceEquals(before, search))
             {
                 Console.WriteLine($"  onward, {game.State.Step}: {searching.LastTaken}");
                 foreach (var plan in search)
