@@ -131,7 +131,7 @@ export function createDuelStore(transport: DuelTransport) {
         views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
       })),
       prompt: (prompt) => {
-        set({ prompt, ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null } })
+        set({ prompt, ui: { ...freshUi(get().ui), division: prompt?.kind === 'divide' ? suggestedDivision(prompt.shares ?? []) : null, blocks: prompt?.declared ?? [] } })
         if (castAfterLand != null && prompt?.kind === 'action') {
           const card = castAfterLand
           castAfterLand = null

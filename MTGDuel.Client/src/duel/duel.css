@@ -253,6 +253,7 @@
 .prompt-text { font-size: 13px; }
 .prompt-source { font-weight: 600; color: var(--accent); }
 .prompt-hint { color: var(--muted); font-size: 12px; }
+.prompt-warning { color: var(--bad); font-size: 13px; font-weight: 600; }
 .prompt-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .prompt-choices { display: flex; flex-direction: column; gap: 4px; }
 .prompt-choices button { text-align: left; }

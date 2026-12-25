@@ -210,6 +210,15 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                 if (answer is null || answer.Seq != prompt.Seq)
                     continue;
                 var response = Prompts.ToResponse(decision, answer);
+                // Blocks the rules don't allow are asked for again, with the reason: the engine would drop them without a word.
+                if (decision is ChooseBlockers && response.Blocks is { Count: > 0 } blocks && Prompts.BlocksWarning(game, blocks) is { } warning)
+                {
+                    prompt = Prompts.ToPrompt(Interlocked.Increment(ref _seq), state, decision);
+                    prompt = prompt with { Text = $"{prompt.Text}. Not allowed: {warning}", Warning = warning, Declared = answer.Blocks };
+                    Pending = prompt;
+                    Match.SendPrompt(this, prompt);
+                    continue;
+                }
                 if (decision is ChooseAction choose)
                     Stops.Answered(state, choose.Options[response.Index]);
                 return (response, false);

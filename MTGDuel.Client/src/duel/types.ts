@@ -179,6 +179,9 @@ export interface PromptView {
   shares?: DamageShare[] | null
   /** Triggers were put on the stack in the default order and haven't begun to resolve: the order may be changed. */
   reorder?: boolean
+  /** "blockers", asked again: why the blocks declared aren't allowed, and which they were. */
+  warning?: string | null
+  declared?: BlockOption[] | null
 }
 
 export interface PromptAnswer {

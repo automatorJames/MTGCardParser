@@ -148,7 +148,10 @@ public sealed record PromptView(
     // A number: where the slider starts (an even share of what is divided), when that isn't the least.
     int? Suggested = null,
     // "divide": the creatures the source's damage (Max of it) is divided among.
-    IReadOnlyList<ShareView> Shares = null);
+    IReadOnlyList<ShareView> Shares = null,
+    // "blockers", asked again: why the blocks declared aren't allowed, and which they were, to be changed.
+    string Warning = null,
+    IReadOnlyList<BlockOption> Declared = null);
 
 /// <summary>A creature damage may be assigned to: the least that is lethal to it, and what is suggested for it.</summary>
 public sealed record ShareView(int Object, int Lethal, int Suggested);

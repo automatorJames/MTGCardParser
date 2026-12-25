@@ -223,9 +223,9 @@ public sealed partial class Game
         return blocks.ToImmutable();
     }
 
-    void DeclareBlockers()
+    /// <summary>The defending player's creatures that may block, and what each of them could block by itself.</summary>
+    (List<GameObject> Attackers, List<GameObject> Blockers, List<(ObjectId Blocker, ObjectId Attacker)> Legal) BlocksOffered(PlayerId defender)
     {
-        var defender = _defender;
         var attackers = State.Battlefield.Where(x => x.Attacking).ToList();
         var blockers = State.Battlefield.Where(x => x.Controller == defender && Characteristics.Of(State, x) is { IsCreature: true } able && (!x.Tapped || able.Cant("BlockTapped"))).ToList();
 
@@ -251,7 +251,24 @@ public sealed partial class Game
         // "This creature can't attack or block alone" (Toby's Beast): with no other creature able to block, its blocks aren't offered either.
         if (legal.Select(x => x.Blocker).Distinct().ToList() is [var lone] && CantAlone("Block", lone))
             legal.Clear();
+        return (attackers, blockers, legal);
+    }
 
+    /// <summary>
+    /// Which of these blocks, declared together, wouldn't stand: a lone blocker for a creature with menace, more blockers than may block, one that gives way
+    /// to a block a rule asks for. A blockers decision answered with them drops them without a word: whoever asks a person can tell them first.
+    /// </summary>
+    public ImmutableList<(ObjectId Blocker, ObjectId Attacker)> BlocksRefused(IReadOnlyList<(ObjectId Blocker, ObjectId Attacker)> blocks)
+    {
+        var (attackers, blockers, legal) = BlocksOffered(_defender);
+        var stand = BlocksStanding(_defender, attackers, blockers, legal, blocks);
+        return blocks.Where(x => !stand.Contains(x)).Distinct().ToImmutableList();
+    }
+
+    void DeclareBlockers()
+    {
+        var defender = _defender;
+        var (attackers, blockers, legal) = BlocksOffered(defender);
         if (attackers.Count == 0)
             return;
         if (legal.Count == 0)
@@ -264,8 +281,28 @@ public sealed partial class Game
         var response = State.BlockChoices?.Any(x => x.Turn == State.Turn && x.How == RandomPiles && x.Chooser == defender) == true
             ? new DecisionResponse(Blocks: PileBlocks(defender, attackers, blockers, legal))
             : Decide(new ChooseBlockers(BlockChooser(defender), legal.ToImmutableList()));
+        var chosen = BlocksStanding(defender, attackers, blockers, legal, response.Blocks);
+
+        // "Can't block … unless you pay {1}", "can't be blocked unless defending player pays {3} for each creature blocking it".
+        chosen = AfterBlockTaxes(chosen, defender);
+
+        // Banding: a creature blocking any member of a band blocks all of them.
+        foreach (var band in State.BandList)
+            foreach (var blocker in chosen.Where(x => band.Contains(x.Attacker)).Select(x => x.Blocker).Distinct().ToList())
+                foreach (var member in band)
+                    if (!chosen.Contains((blocker, member)) && State.Object(member) is { Attacking: true })
+                        chosen.Add((blocker, member));
+
+        // Declared even when nothing blocks: "whenever this creature attacks and isn't blocked" triggers then.
+        Emit(new BlockersDeclared(defender, chosen.ToImmutableList()));
+    }
+
+    /// <summary>The blocks that stand of those declared: what the rules forbid left out, what they require put in.</summary>
+    List<(ObjectId Blocker, ObjectId Attacker)> BlocksStanding(PlayerId defender, List<GameObject> attackers, List<GameObject> blockers, List<(ObjectId Blocker, ObjectId Attacker)> legal,
+        IReadOnlyList<(ObjectId Blocker, ObjectId Attacker)> blocks)
+    {
         // A creature blocks one attacker, or more where it "can block an additional creature" or "any number of creatures".
-        var chosen = (response.Blocks ?? ImmutableList<(ObjectId, ObjectId)>.Empty)
+        var chosen = (blocks ?? [])
             .Where(legal.Contains)
             .Distinct()
             .GroupBy(x => x.Blocker)
@@ -383,19 +420,7 @@ public sealed partial class Game
         // "Can't block alone": the only creature left blocking, however many it blocks.
         if (chosen.Select(x => x.Blocker).Distinct().ToList() is [var single] && CantAlone("Block", single))
             chosen.Clear();
-
-        // "Can't block … unless you pay {1}", "can't be blocked unless defending player pays {3} for each creature blocking it".
-        chosen = AfterBlockTaxes(chosen, defender);
-
-        // Banding: a creature blocking any member of a band blocks all of them.
-        foreach (var band in State.BandList)
-            foreach (var blocker in chosen.Where(x => band.Contains(x.Attacker)).Select(x => x.Blocker).Distinct().ToList())
-                foreach (var member in band)
-                    if (!chosen.Contains((blocker, member)) && State.Object(member) is { Attacking: true })
-                        chosen.Add((blocker, member));
-
-        // Declared even when nothing blocks: "whenever this creature attacks and isn't blocked" triggers then.
-        Emit(new BlockersDeclared(defender, chosen.ToImmutableList()));
+        return chosen;
     }
 
     /// <summary>
