@@ -1905,7 +1905,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     /// <summary>
     /// What the rollouts' player does with a plan, for reading a score: of <paramref name="rollouts"/> on the deals of a search, in how many
-    /// the player of <paramref name="choose"/> did each thing afterwards, by the turn and step ("+1 DeclareAttackers cast Get Out").
+    /// the player of <paramref name="choose"/> did each thing afterwards, by the turn and step ("+1 DeclareAttackers cast Get Out"), and who attacked with what.
     /// </summary>
     public IReadOnlyList<(string Did, int Rollouts)> Trace(Game game, ChooseAction choose, Plan plan, int rollouts)
     {
@@ -1932,6 +1932,11 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             var response = inner.Decide(state, decision);
             if (decision is ChooseAction { Paying: null } choose && choose.Player == me && response.Index >= 0 && response.Index < choose.Options.Count && choose.Options[response.Index] is not PassPriority)
                 did.Add($"+{state.Turn - from} {state.Step} {new Plan(response.Index).Describe(state, choose.Options)}{(state.StackIsEmpty ? "" : " in answer")}");
+            else if (decision is ChooseAttackers { Candidates.Count: > 0 } attackers)
+            {
+                var sent = string.Join(", ", (response.Objects ?? response.Attacks?.Select(x => x.Attacker) ?? []).Select(x => state.Object(x)?.Card.Name).Order());
+                did.Add($"+{state.Turn - from} {(attackers.Player == me ? "" : "they ")}attack with {(sent == "" ? "nothing" : sent)}");
+            }
             return response;
         }
     }

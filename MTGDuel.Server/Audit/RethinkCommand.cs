@@ -77,7 +77,7 @@ public static class RethinkCommand
             foreach (var plan in tracing.Plans(game, choose))
             {
                 Console.WriteLine($"    after {plan.Describe(game.State, choose.Options)}:");
-                foreach (var (did, count) in tracing.Trace(game, choose, plan, rollouts).Take(14))
+                foreach (var (did, count) in tracing.Trace(game, choose, plan, rollouts).Take(24))
                     Console.WriteLine($"      {count}/{rollouts}  {did}");
             }
         }
