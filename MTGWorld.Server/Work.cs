@@ -25,13 +25,13 @@ public sealed class Work(WorldStore store, SqlConnection db, SqlTransaction one)
 {
     readonly List<Action> _after = [];
 
-    public SqlConnection Db => db;
-    public SqlTransaction Transaction => one;
+    /// <summary>Once the database has undone the work nothing more may be done in it: that would be done by itself and at once, and then once again when the work is done over.</summary>
+    SqlTransaction One => one.Connection is null ? throw new InvalidOperationException("The database has undone the work.") : one;
 
-    public int Execute(string sql, object of = null) => db.Execute(sql, of, one);
-    public T Scalar<T>(string sql, object of = null) => db.ExecuteScalar<T>(sql, of, one);
-    public T Single<T>(string sql, object of = null) => db.QuerySingleOrDefault<T>(sql, of, one);
-    public IReadOnlyList<T> Query<T>(string sql, object of = null) => db.Query<T>(sql, of, one).AsList();
+    public int Execute(string sql, object of = null) => db.Execute(sql, of, One);
+    public T Scalar<T>(string sql, object of = null) => db.ExecuteScalar<T>(sql, of, One);
+    public T Single<T>(string sql, object of = null) => db.QuerySingleOrDefault<T>(sql, of, One);
+    public IReadOnlyList<T> Query<T>(string sql, object of = null) => db.Query<T>(sql, of, One).AsList();
 
     /// <summary>Something to do once this is committed.</summary>
     public void After(Action act) => _after.Add(act);

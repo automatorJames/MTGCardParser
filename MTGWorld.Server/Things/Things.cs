@@ -264,12 +264,12 @@ public sealed class Things(WorldStore store, WorldGame game, Market market, Ledg
 
     public PlayerView MendIt(int player, int copy)
     {
-        var x = store.Copies(player).FirstOrDefault(c => c.Id == copy) ?? throw new RefusedException("You haven\u2019t that one by you.");
-        var mend = MendOf(x) ?? throw new RefusedException("There\u2019s nothing wrong with it. Nothing I can fix, anyway.");
         store.Together(w =>
         {
+            var x = w.Copies(player).FirstOrDefault(c => c.Id == copy && !c.Stored) ?? throw new RefusedException("You haven\u2019t that one by you.");
+            var mend = MendOf(x) ?? throw new RefusedException("There\u2019s nothing wrong with it. Nothing I can fix, anyway.");
             w.Coins(player, -mend.Coins);
-            w.Execute("update WorldCopy set Wear = @wear where PlayerId = @player and CopyId = @copy and Wear = @was", new { player, copy, wear = Condition.Grades.First(g => g.Name == mend.Grade).From, was = x.Wear });
+            w.Execute("update WorldCopy set Wear = @wear where PlayerId = @player and CopyId = @copy", new { player, copy, wear = Condition.Grades.First(g => g.Name == mend.Grade).From });
             w.Execute("delete WorldScar where PlayerId = @player and CopyId = @copy", new { player, copy });
             w.Deed(player, "mended", x.Name, 1, new { grade = mend.Grade, coins = mend.Coins, copy });
             return true;

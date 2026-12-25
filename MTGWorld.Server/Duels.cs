@@ -249,22 +249,45 @@ public sealed class Duels
     /// <summary>The server is stopping: what someone is at is resumed when it starts again; what nobody is at is put by.</summary>
     public void Stop()
     {
-        foreach (var match in _matches.All.Where(x => !_matches.Presence.Here(x.Id)).ToList())
-            PutBy(match);
-        _matches.FlushAll();
+        try
+        {
+            foreach (var match in _matches.All.Where(x => !_matches.Presence.Here(x.Id)).ToList())
+                PutBy(match);
+        }
+        finally
+        {
+            _matches.FlushAll();
+        }
     }
 
     void PutBy(Match match)
     {
         try
         {
+            var ante = _store.Ante(match.Id);
+            // One that is over is settled already, unless that failed as it ended.
+            if (ante is { Won: null } && match.Status() is { Phase: "over" or "error" } status)
+                Settle(ante, status);
             // One that is over needs no keeping, nor one whose player has been forgotten.
-            if ((_store.Ante(match.Id) is not { Won: null } && !_store.Claimed(match.Id)) || !_matches.SaveForLater(match.Id))
+            if ((ante is not { Won: null } && !_store.Claimed(match.Id)) || !_matches.SaveForLater(match.Id))
                 _matches.Discard(match.Id);
         }
         catch (HubException)
         {
             // Gone meanwhile.
+        }
+        catch (Exception ex)
+        {
+            // The clock's thread mustn't fall over this, nor a server that stops. Whosever it is it is kept, and one that is over is looked at again.
+            Console.WriteLine($"Whose match {match.Id} is can't be told: {ex.Message}");
+            try
+            {
+                _matches.SaveForLater(match.Id);
+            }
+            catch (Exception worse) when (worse is HubException or IOException)
+            {
+                Console.WriteLine($"Match {match.Id} isn't kept: {worse.Message}");
+            }
         }
     }
 }

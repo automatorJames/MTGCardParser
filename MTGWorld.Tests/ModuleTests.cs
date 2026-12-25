@@ -14,6 +14,8 @@ public sealed class Probe(WorldStore store, WorldGame game, Ledger ledger, Duels
 {
     public static readonly string Table = $"WorldProbe{Environment.ProcessId}";
     public readonly ConcurrentQueue<Deed> Told = [];
+    /// <summary>Something that gets in the way of the next deed's own work, once.</summary>
+    public Action<Work, Deed> Trouble;
     public string Key => "probe";
     public string Tables => $"if object_id('{Table}') is null create table {Table} (PlayerId int not null constraint PK_{Table} primary key references WorldPlayer on delete cascade, Times int not null)";
     public void Map(RouteGroupBuilder world) => world.MapGet("/probe", () => (game, ledger, duels) is (not null, not null, not null));
@@ -25,6 +27,8 @@ public sealed class Probe(WorldStore store, WorldGame game, Ledger ledger, Duels
     });
 
     public object View(int player) => store.Together(w => w.Scalar<int?>($"select Times from {Table} where PlayerId = @player", new { player })) is { } times ? new { times } : null;
+
+    public void With(Work w, Deed deed) => Interlocked.Exchange(ref Trouble, null)?.Invoke(w, deed);
 
     public void On(Deed deed)
     {

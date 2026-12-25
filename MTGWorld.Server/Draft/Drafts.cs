@@ -169,8 +169,11 @@ public sealed class Drafts
             var draft = Draft.Load(row.State);
             draft.Given ??= draft.Phase != "picking";
             change(row, draft);
+            var changed = draft.Save();
             _world.Together(w =>
             {
+                // If the database has this done over, it is from here on.
+                draft = Draft.Load(changed);
                 if (!draft.Lent && draft.Given == false && (draft.Played || draft.Phase == "over"))
                 {
                     draft.Given = true;
@@ -236,14 +239,14 @@ public sealed class Drafts
         draft.MatchRound = draft.Rounds.Count;
     });
 
-    /// <summary>The player gets up from the table: a match that isn't over is lost.</summary>
+    /// <summary>The player gets up from the table: a match that isn't over is lost, but one that the server lost or that broke down is begun again.</summary>
     public DraftView GetUp(int player) => Change(player, (_, draft) =>
     {
         if (draft.Match is not { } match)
             return;
-        var (result, playing) = (_tables.Leave(match), draft.Playing);
+        var ((there, result), playing) = (_tables.Leave(match), draft.Playing);
         draft.Match = null;
-        if (playing)
+        if (playing && there)
             Settle(draft, result ?? (false, draft.Games / 2 + 1, 0, "left"));
     });
 
