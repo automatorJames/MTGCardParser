@@ -4,6 +4,7 @@ import { beastOf } from '../../art/bestiary.ts'
 import { paintCharacter } from '../../art/characters.ts'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { Pixels } from '../../art/pixels.ts'
+import { onBeat } from '../../beat.ts'
 import { useCards } from '../../cards/hooks.ts'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer, world } from '../../cards/world.ts'
@@ -29,16 +30,12 @@ function Likeness({ look, land }: { look: Look; land: number }) {
   const at = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const beast = beastOf(look)
-    let n = 0
-    const draw = () => {
+    return onBeat(n => {
       let p: Pixels
-      if (beast) { p = new Pixels(beast.w, beast.h); beast.paint(p, 'front', n % 4); p.outline(); beast.spark?.(p, 'front', n % 4) } else p = paintCharacter(look, land, 'front', [0, 0, 0, 1, 0, 0, 0, 3][n % 8])
+      if (beast) { p = new Pixels(beast.w, beast.h); beast.paint(p, 'front', n & 3); p.outline(); beast.spark?.(p, 'front', n & 3) } else p = paintCharacter(look, land, 'front', [0, 0, 0, 1, 0, 0, 0, 3][n & 7])
       const c = at.current!, from = p.canvas()
-      c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0); n++
-    }
-    draw()
-    const t = setInterval(draw, 420)
-    return () => clearInterval(t)
+      c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0)
+    })
   }, [look, land])
   return <canvas ref={at} aria-hidden="true" />
 }
