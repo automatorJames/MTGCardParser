@@ -86,7 +86,8 @@ public static class WorldServices
     public static IServiceCollection AddWorld(this IServiceCollection services, string connectionString, params Assembly[] more)
     {
         services.AddSingleton<MTGDuel.Server.Cards.CardPool>();
-        services.AddSingleton<ICalendar, PlainCalendar>();
+        services.AddSingleton<Calendar>();
+        services.AddSingleton<ICalendar>(x => x.GetRequiredService<Calendar>());
         services.AddSingleton<Printings>();
         services.AddSingleton<Modules>();
         services.AddSingleton(x => new WorldStore(connectionString, x.GetRequiredService<Printings>(), x.GetRequiredService<Modules>()));

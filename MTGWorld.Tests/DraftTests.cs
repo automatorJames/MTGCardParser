@@ -1,0 +1,208 @@
+using MTGDuel.Server.Cards;
+using MTGDuel.Server.Decks;
+using Microsoft.Extensions.DependencyInjection;
+using MTGWorld.Server;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace MTGWorld.Tests;
+
+/// <summary>The draft itself: picking, building, playing among themselves. What the player and the server do with it is in DraftHallTests.</summary>
+[Collection(WithCards.Name)]
+public sealed class DraftTests(Cards cards, ITestOutputHelper output)
+{
+    static Ratings _ratings;
+    readonly Calendar _calendar = cards.Services.GetRequiredService<Calendar>();
+    Ratings Ratings => _ratings ??= new Ratings(cards.Pool, cards.Services.GetRequiredService<CardCatalog>(), cards.Decks, cards.Market);
+
+    /// <summary>A draft in which the player's seat is filled as the others are.</summary>
+    Draft Drafted(string set, int seed, int games = 1, Func<Draft, string> pick = null)
+    {
+        var draft = Draft.Begin(Mix.Of(_calendar.Set(set), _calendar), "Testing", games, seed, cards.Market);
+        var chance = new Random(seed);
+        while (draft.Phase == "picking")
+            draft.Take(pick?.Invoke(draft) ?? draft.Hands[0][Drafters.Choose(draft.Hands[0], draft.Table[0].Pool, Drafters.Townsfolk[0], Ratings, chance)].Name, Ratings);
+        return draft;
+    }
+
+    [Theory]
+    [InlineData("Serra Angel", "Craw Wurm")]
+    [InlineData("Craw Wurm", "Gray Ogre")]
+    [InlineData("Grizzly Bears", "Merfolk of the Pearl Trident")]
+    [InlineData("Lightning Bolt", "Hill Giant")]
+    [InlineData("Terror", "Pearled Unicorn")]
+    [InlineData("Gray Ogre", "Circle of Protection: Red")]
+    [InlineData("Hill Giant", "Black Lotus")]
+    [InlineData("Air Elemental", "Counterspell")]
+    [InlineData("Pacifism", "Holy Strength")]
+    [InlineData("Prodigal Sorcerer", "Wall of Wood")]
+    [InlineData("Fireball", "Stone Rain")]
+    public void In_a_draft_this_card_is_the_better_pick(string better, string worse) =>
+        Assert.True(Ratings.Of(better).Score > Ratings.Of(worse).Score, $"{better} {Ratings.Of(better).Score:F1}, {worse} {Ratings.Of(worse).Score:F1}");
+
+    [Fact]
+    public void Ratings_of_every_set_are_spread_out()
+    {
+        foreach (var set in _calendar.Sets)
+        {
+            var all = set.Cards.SelectMany(x => x).Select(Ratings.Of).OrderByDescending(x => x.Score).ToList();
+            static string Some(IEnumerable<DraftCard> x) => string.Join(", ", x.Select(c => $"{c.Name} {c.Score:F1}"));
+            output.WriteLine($"{set.Name}: mean {all.Average(x => x.Score):F1}\n  best {Some(all.Take(14))}\n  creatures in the middle {Some(all.Where(x => x.Creature).Skip(all.Count(x => x.Creature) / 2).Take(8))}\n  others in the middle {Some(all.Where(x => !x.Creature).Skip(all.Count(x => !x.Creature) / 3).Take(10))}\n  worst {Some(all.Where(x => !x.Land).TakeLast(8))}");
+            Assert.InRange(all.Average(x => x.Score), 2.5, 6.5);
+        }
+    }
+
+    [Fact]
+    public void Packs_go_left_right_left_and_nobody_is_dealt_a_card_twice_over()
+    {
+        var draft = Draft.Begin(Mix.Of(_calendar.Set("lea"), _calendar), "Testing", 1, 5, cards.Market);
+        for (var round = 0; round < 3; round++)
+        {
+            Assert.Equal((round, 0, round != 1), (draft.Round, draft.Pick, draft.Left));
+            var hands = draft.Hands.ToList();
+            Assert.All(hands, x => Assert.Equal(15, x.Count));
+            draft.Take(draft.Hands[0][3].Name, Ratings);
+            // From the right they come when they go left.
+            var from = round == 1 ? 1 : 7;
+            Assert.Subset(hands[from].Select(x => x.Name).ToHashSet(), draft.Hands[0].Select(x => x.Name).ToHashSet());
+            Assert.Equal(14, draft.Hands[0].Count);
+            Assert.Throws<RefusedException>(() => draft.Take("Tarmogoyf", Ratings));
+            while (draft.Phase == "picking" && draft.Round == round)
+                draft.Take(draft.Hands[0][0].Name, Ratings);
+        }
+        Assert.Equal("building", draft.Phase);
+        Assert.All(draft.Table, x => Assert.Equal(45, x.Pool.Count));
+    }
+
+    [Fact]
+    public void Every_set_gives_everyone_a_deck_of_two_colors()
+    {
+        foreach (var set in _calendar.Sets)
+            for (var seed = 0; seed < 4; seed++)
+            {
+                var draft = Drafted(set.Code, seed);
+                var decks = draft.Table.Select(x => x.Deck ?? Drafters.Build([.. x.Pool.Select(c => c.Name)], Ratings)).ToList();
+                foreach (var (seat, deck) in draft.Table.Zip(decks))
+                {
+                    var what = $"{set.Name} {seed} {seat.Name}: {string.Join("; ", deck.Select(x => $"{x.Count} {x.Name}"))}";
+                    Assert.True(deck.Sum(x => x.Count) == 40, what);
+                    var lands = deck.Where(x => Starters.IsFree(x.Name)).ToList();
+                    var spells = deck.Except(lands).ToList();
+                    Assert.True(spells.All(x => x.Count <= seat.Pool.Count(c => c.Name == x.Name)), what);
+                    Assert.True(lands.Sum(x => x.Count) is 17 or 18, what);
+                    Assert.True(Creatures(deck) >= 5, what);
+                    Assert.True(lands.Count <= 3, what);
+                }
+                Assert.True(decks.Average(Creatures) >= 9, $"{set.Name} {seed}: {string.Join(", ", decks.Select(Creatures))} creatures");
+                if (seed == 0)
+                    output.WriteLine($"{set.Name}: {string.Join(" | ", decks.Select((d, i) => $"{string.Concat(d.Where(x => Starters.IsFree(x.Name)).Select(x => "WUBRG"[Array.IndexOf(Starters.Basics, x.Name)]))} {Drafters.Judge(d, Ratings):F1} {Creatures(d)}"))}");
+            }
+    }
+
+    int Creatures(IReadOnlyList<DeckEntry> deck) => deck.Sum(x => cards.Pool.Card(x.Name).Types.Contains("Creature") ? x.Count : 0);
+
+    [Fact]
+    public void A_draft_put_away_after_any_pick_goes_on_as_it_would_have()
+    {
+        var (whole, broken) = (Drafted("arn", 11), Draft.Begin(Mix.Of(_calendar.Set("arn"), _calendar), "Testing", 1, 11, cards.Market));
+        for (var n = 0; n < 45; n++)
+        {
+            broken = Draft.Load(broken.Save());
+            broken.Take(whole.Table[0].Pool[n].Name, Ratings);
+        }
+        Assert.Equal(whole.Save(), broken.Save());
+        Assert.True(whole.Save().Length < 60_000);
+    }
+
+    [Fact]
+    public void Everyone_plays_three_rounds_and_each_place_is_taken_once()
+    {
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var draft = new Draft { Set = "lea", Games = 3, Phase = "building", Table = [.. Enumerable.Range(0, 8).Select(x => new DraftSeat { Name = x == 0 ? null : Drafters.Townsfolk[x].Name })] };
+            draft.Start([new("Forest", 40)]);
+            var chance = new Random(seed);
+            for (var round = 1; round <= 3; round++)
+            {
+                Assert.Equal(round, draft.Rounds.Count);
+                Assert.Equal(Enumerable.Range(0, 8), draft.Now.SelectMany(x => new[] { x.A, x.B }).Order());
+                foreach (var x in draft.Now.ToList())
+                    draft.Settle(x, chance.Next(2) == 0 ? x.A : x.B, 2, chance.Next(2), "played");
+            }
+            Assert.Equal("over", draft.Phase);
+            var standings = draft.Standings();
+            Assert.Equal(Enumerable.Range(1, 8), standings.Select(x => x.Best));
+            Assert.All(standings, x => Assert.Equal((x.Best, 3), (x.Worst, x.Won + x.Lost)));
+            Assert.Equal([3, 2, 2, 2, 1, 1, 1, 0], standings.Select(x => x.Won).OrderDescending());
+            Assert.Equal(draft.Place, standings.Single(x => x.Seat == 0).Best);
+        }
+    }
+
+    [Fact]
+    public void Going_home_early_costs_the_places_not_yet_won()
+    {
+        Draft At()
+        {
+            var draft = new Draft { Set = "lea", Games = 1, Phase = "building", Table = [.. Enumerable.Range(0, 8).Select(_ => new DraftSeat())] };
+            draft.Start([new("Forest", 40)]);
+            return draft;
+        }
+        var (at, won) = (At(), At());
+        at.Leave();
+        Assert.Equal((8, "over"), (at.Place, at.Phase));
+        foreach (var x in won.Now.ToList())
+            won.Settle(x, x.A, 1, 0, "played");
+        won.Leave();
+        Assert.Equal(4, won.Place);
+    }
+
+    /// <summary>Someone who drafts for the money and sells it all again: it mustn't be a living.</summary>
+    [Fact]
+    public void Nobody_gets_rich_by_drafting_the_dearest_cards()
+    {
+        foreach (var set in _calendar.Sets)
+        {
+            var fee = Mix.Of(set, _calendar).Fee(cards.Market);
+            var got = Enumerable.Range(0, 12).Average(seed => Drafted(set.Code, seed, pick: d => d.Hands[0].MaxBy(x => cards.Market.Of(x.Name).Price).Name).Table[0].Pool.Sum(x => Market.Gives(cards.Market.Of(x.Name))));
+            output.WriteLine($"{set.Name}: fee {fee}, sold for {got:F0} on the average");
+            Assert.True(got < fee * 1.15, $"{set.Name}: {fee} for {got:F0}");
+        }
+    }
+
+    [Fact]
+    public void A_better_place_is_never_worth_less()
+    {
+        foreach (var set in _calendar.Sets)
+        {
+            var fee = Mix.Of(set, _calendar).Fee(cards.Market);
+            var worth = Enumerable.Range(1, 8).Select(x => Prize.For(x, fee)).Select(x => x.Packs * Pack.Price(set, cards.Market) + x.Coins).ToList();
+            Assert.Equal(worth.OrderDescending(), worth);
+            Assert.InRange(worth.Sum(), 1, 8 * fee);
+        }
+    }
+
+    [Fact]
+    public void Decks_drafted_beat_decks_picked_blindly()
+    {
+        var games = new QuickGames(cards.Decks, Ratings);
+        string[] sets = ["lea", "arn", "atq", "leg", "fem", "hml", "mir", "exo", "uds", "apc", "jud", "scg"];
+        // One at the table takes any card at all, and builds the best deck it makes: the others' decks against that one.
+        var tables = sets.SelectMany(x => Enumerable.Range(0, 5).Select(seed => (Set: x, Draft: Drafted(x, seed + 50, pick: d => d.Hands[0][new Random(d.Seed * 100 + d.Round * 20 + d.Pick).Next(d.Hands[0].Count)].Name)))).ToList();
+        var random = tables.Select(x => Drafters.Build([.. x.Draft.Table[0].Pool.Select(c => c.Name)], Ratings)).ToList();
+        var results = new List<(string Set, int? Winner)>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Parallel.ForEach(from t in Enumerable.Range(0, tables.Count) from seat in Enumerable.Range(1, 7) select (t, seat), new ParallelOptions { MaxDegreeOfParallelism = 8 }, x =>
+        {
+            var winner = games.Game(tables[x.t].Draft.Table[x.seat].Deck, random[x.t], x.t * 100 + x.seat, x.seat % 2);
+            lock (results)
+                results.Add((tables[x.t].Set, winner));
+        });
+        foreach (var x in results.GroupBy(x => x.Set))
+            output.WriteLine($"{x.Key}: {x.Count(r => r.Winner == 0)} won, {x.Count(r => r.Winner == 1)} lost, {x.Count(r => r.Winner is null)} without a winner");
+        output.WriteLine($"{results.Count} games in {clock.Elapsed.TotalSeconds:F0} s");
+        var decided = results.Where(x => x.Winner is not null).ToList();
+        output.WriteLine($"{100 * decided.Average(x => x.Winner == 0 ? 1.0 : 0):F0}% won");
+        Assert.True(decided.Count > results.Count * 0.9);
+        Assert.True(decided.Average(x => x.Winner == 0 ? 1.0 : 0) > 0.6);
+    }
+}

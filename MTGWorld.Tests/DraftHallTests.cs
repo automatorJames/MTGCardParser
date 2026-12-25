@@ -1,0 +1,302 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using MTGDuel.Server;
+using MTGDuel.Server.Cards;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Hubs;
+using MTGWorld.Server;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace MTGWorld.Tests;
+
+/// <summary>Packs and drafts as the player has them: with coins, cards, and matches, for players in the real database who are deleted again.</summary>
+[Collection(WithCards.Name)]
+public sealed class DraftHallTests : IDisposable
+{
+    readonly Cards _cards;
+    readonly ITestOutputHelper _output;
+    readonly string _folder = Path.Combine(Path.GetTempPath(), "mtgworld-draft", Guid.NewGuid().ToString("N"));
+    readonly List<int> _begun = [];
+    MatchRegistry _matches;
+    DraftModule _module;
+    Drafts Hall => _module.Drafts;
+
+    public DraftHallTests(Cards cards, ITestOutputHelper output)
+    {
+        (_cards, _output) = (cards, output);
+        Start();
+    }
+
+    /// <summary>A server started, or started again on the same folder.</summary>
+    void Start()
+    {
+        _module?.Dispose();
+        var settings = new DuelSettings { MatchesFolder = Path.Combine(_folder, "matches"), LogsFolder = Path.Combine(_folder, "games"), BotActionDelayMs = 0 };
+        _matches = new MatchRegistry(_cards.Decks, settings, new NoHub(), new EngineInfo("test"), null);
+        _module = new DraftModule(_cards.Store, _cards.Services.GetRequiredService<Calendar>(), _cards.Market, _cards.Pool, _cards.Services.GetRequiredService<CardCatalog>(), _cards.Decks, _matches);
+        _matches.Restore();
+    }
+
+    public void Dispose()
+    {
+        _module.Dispose();
+        foreach (var match in _matches.All.ToList())
+            _matches.Discard(match.Id);
+        foreach (var id in _begun)
+            _cards.Store.End(id);
+        try
+        {
+            Directory.Delete(_folder, true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    int Begin(int coins = 5000)
+    {
+        var x = _cards.Game.Begin(4, 7).Id;
+        _begun.Add(x);
+        if (coins > 0)
+            _cards.Store.Grant(x, coins);
+        return x;
+    }
+
+    static void Until(Func<bool> so, string what)
+    {
+        for (var i = 0; i < 6000; i++)
+        {
+            if (so())
+                return;
+            Thread.Sleep(20);
+        }
+        Assert.Fail(what);
+    }
+
+    static void Asked(MTGDuel.Server.Play.Match match)
+    {
+        for (var i = 0; i < 1500; i++)
+        {
+            if (match.Snapshot(0).Prompt is not null)
+                return;
+            Thread.Sleep(20);
+        }
+        Assert.Fail($"nothing was asked: {match.Status()} {match.Progress} {match.Status().Error}");
+    }
+
+    static int Refused(Action act) => Assert.Throws<RefusedException>(act).Message.Length;
+
+    [Fact]
+    public void A_pack_is_paid_for_kept_and_opened_once()
+    {
+        var x = Begin(1000);
+        var packs = Hall.Packs(x);
+        // Only Alpha is out.
+        var alpha = Assert.Single(packs.Shelf);
+        Assert.Equal(("lea", 1200, 0), (alpha.Set, packs.Coins, packs.Sealed.Count));
+        Refused(() => Hall.Buy(x, new BuyPack("arn", 100)));
+        Refused(() => Hall.Buy(x, new BuyPack("lea", alpha.Price - 1)));
+        Hall.Buy(x, new BuyPack("lea", alpha.Price));
+        packs = Hall.Buy(x, new BuyPack("lea", alpha.Price));
+        Assert.Equal((1200 - 2 * alpha.Price, 2), (packs.Coins, Assert.Single(packs.Sealed).Count));
+        var before = _cards.Store.Copies(x).Count;
+        var id = packs.Sealed[0].Id;
+        var opened = Hall.Open(x, id);
+        Assert.Equal((15, 1), (opened.Cards.Count, Assert.Single(opened.Packs.Sealed).Count));
+        var got = _cards.Store.Copies(x).Where(c => c.How == "pack").ToList();
+        Assert.Equal((before + 15, 15), (_cards.Store.Copies(x).Count, got.Count));
+        Assert.All(got, c => Assert.Equal(("lea", "Alpha", 0), (c.Set, c.From, c.Wear)));
+        Assert.Equal(opened.Cards.Where(c => c.Foil).Select(c => c.Name).Order(), got.Where(c => c.Foil).Select(c => c.Name).Order());
+        Refused(() => Hall.Open(x, id));
+        Refused(() => Hall.Open(Begin(0), opened.Packs.Sealed[0].Id));
+        var poor = Begin(0);
+        if (alpha.Price > 200)
+            Refused(() => Hall.Buy(poor, new BuyPack("lea", alpha.Price)));
+        Assert.Equal(1, _cards.Ledger.Count(x, "opened", "alpha"));
+        Assert.Equal(1, ((DraftsPart)_module.View(x)).Sealed);
+    }
+
+    /// <summary>Signs up, and picks and builds as anyone would.</summary>
+    DraftView Drafted(int x, int games = 1)
+    {
+        var view = Hall.Begin(x, new SignUp("Nether Wallop", "lea", games));
+        while (view.Phase == "picking")
+            view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        return Hall.Submit(x, Hall.Suggest(x));
+    }
+
+    [Fact]
+    public void Signing_up_costs_the_fee_and_every_card_picked_is_the_players()
+    {
+        var x = Begin();
+        var offer = Assert.Single(Hall.Offers(x));
+        Assert.Null(Hall.Current(x));
+        Refused(() => Hall.Begin(x, new SignUp("Nether Wallop", "ice", 1)));
+        Refused(() => Hall.Begin(Begin(0), new SignUp("Nether Wallop", "lea", 1)));
+        var view = Hall.Begin(x, new SignUp("Nether Wallop", "lea", 3));
+        Assert.Equal(("picking", 3, 1, 1, true, 15, 5200 - offer.Fee), (view.Phase, view.Games, view.Round, view.Pick, view.Left, view.Pack.Count, view.Coins));
+        Refused(() => Hall.Begin(x, new SignUp("Nether Wallop", "lea", 1)));
+        Assert.Equal(8, view.Table.Select(t => t.Name).Distinct().Count());
+        var before = _cards.Store.Copies(x).Count;
+        var first = view.Pack[0].Name;
+        view = Hall.Take(x, new PickBody(1, 1, first));
+        // A second click on the same pick takes nothing.
+        Refused(() => Hall.Take(x, new PickBody(1, 1, first)));
+        Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 40)])));
+        // A server started again goes on where it was.
+        Start();
+        var again = Hall.Current(x);
+        Assert.Equal(view.Pack, again.Pack);
+        while (view.Phase == "picking")
+        {
+            Assert.Equal(before, _cards.Store.Copies(x).Count);
+            view = Hall.Take(x, new PickBody(view.Round, view.Pick, view.Pack[0].Name));
+        }
+        var drafted = _cards.Store.Copies(x).Where(c => c.How == "drafted").ToList();
+        Assert.Equal(("building", 45, "Nether Wallop"), (view.Phase, drafted.Count, drafted[0].From));
+        Assert.Equal(view.Pool.Select(c => (c.Name, c.Set)).Order(), drafted.Select(c => (c.Name, c.Set)).Order());
+
+        Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39)])));
+        Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 39), new("Tarmogoyf", 1)])));
+        Refused(() => Hall.Submit(x, new DraftDeck([new("Forest", 41), new(view.Pool[0].Name, -1)])));
+        Refused(() => Hall.Play(x));
+        view = Hall.Submit(x, Hall.Suggest(x));
+        Assert.Equal(("playing", 4, true, null), (view.Phase, view.Rounds[0].Tables.Count, view.CanPlay, view.Match));
+        Hall.Leave(x);
+        Assert.Null(Hall.Current(x));
+        Assert.Equal(45, _cards.Store.Copies(x).Count(c => c.How == "drafted"));
+    }
+
+    [Fact]
+    public void Three_rounds_are_played_whatever_happens_to_the_screen_and_the_place_is_paid_once()
+    {
+        var x = Begin();
+        var view = Drafted(x);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var round = 1; round <= 3; round++)
+        {
+            Until(() => (view = Hall.Current(x)).Rounds.Count == round && view.CanPlay, "the round never came");
+            _output.WriteLine($"round {round} after {clock.Elapsed.TotalSeconds:F1} s");
+            view = Hall.Play(x);
+            var match = _matches.Get(view.Match);
+            Asked(match);
+            Assert.Equal((20, view.Foe), (match.Snapshot(0).View.Players[0].Life, match.Seats[1].Name));
+            Assert.Equal(45, match.Status().Seats[0].Main.Concat(match.Status().Seats[0].Sideboard).Where(c => !Starters.IsFree(c.Name)).Sum(c => c.Count));
+            // Asked for twice, it is the same match; and the deck stays as it is while it lasts.
+            Assert.Equal(view.Match, Hall.Play(x).Match);
+            Refused(() => Hall.Submit(x, Hall.Suggest(x)));
+            if (round == 2)
+            {
+                // Left alone long enough it is put by, and gone on with.
+                _module.Tidy(DateTime.UtcNow.AddHours(1));
+                Assert.Empty(_matches.All);
+                Assert.True(Hall.Current(x).CanPlay);
+                Assert.Equal(view.Match, Hall.Play(x).Match);
+                Until(() => (match = _matches.Get(view.Match)).Snapshot(0).Prompt is not null, "it didn't go on");
+            }
+            if (round == 3)
+            {
+                // Closed under the player, by a server that stops, nobody has lost.
+                _matches.Discard(view.Match);
+                Thread.Sleep(300);
+                Assert.True(Hall.Current(x).CanPlay);
+                view = Hall.Play(x);
+                match = _matches.Get(view.Match);
+                Asked(match);
+                Hall.GetUp(x);
+            }
+            else
+            {
+                match.Concede(0);
+                Until(() => Hall.Current(x).Rounds[round - 1].Tables.Single(t => t.A == 0 || t.B == 0).Winner is > 0, "the match was never settled");
+                // Getting up from it later, when the next round has been called, loses nothing.
+                Until(() => Hall.Current(x).Rounds.Count == round + 1, "the next round was never called");
+                if (round == 1)
+                    Hall.GetUp(x);
+                Assert.True(Hall.Current(x) is { CanPlay: true, Match: null });
+            }
+        }
+        Until(() => (view = Hall.Current(x)).Phase == "over", "the tournament was never over");
+        _output.WriteLine($"over after {clock.Elapsed.TotalSeconds:F1} s: {string.Join(", ", view.Standings.Select(s => $"{s.Best} {s.Name} {s.Won}-{s.Lost}"))}; {string.Join(", ", view.Rounds.SelectMany(r => r.Tables).CountBy(t => t.How))}");
+        Assert.Equal((8, 8, 0), (view.Place, view.Standings[^1].Best, view.Standings[^1].Seat));
+        var fee = Hall.Offers(x)[0].Fee;
+        Assert.Equal(5200 - fee + Prize.For(8, fee).Coins, view.Coins);
+        Hall.GetUp(x);
+        Assert.Equal(view.Coins, Hall.Current(x).Coins);
+        Assert.Equal((1, 8), (_cards.Ledger.Count(x, "draft", "alpha"), _cards.Ledger.First(x, "draft").Get<int>("place")));
+        Hall.Leave(x);
+        Assert.Null(Hall.Current(x));
+    }
+
+    [Fact]
+    public void The_prize_for_a_place_is_packs_and_coins()
+    {
+        var x = Begin();
+        var view = Drafted(x);
+        var store = new DraftStore(_cards.Store);
+        // The first round won, as it were: whoever goes home now is fourth at the worst.
+        for (var tries = 0; ; tries++)
+            try
+            {
+                var row = store.Current(x);
+                var draft = Draft.Load(row.State);
+                foreach (var table in draft.Now.ToList())
+                    draft.Settle(table, table.A, 1, 0, "played");
+                _cards.Store.Together(w => DraftStore.Update(w, row, draft, false));
+                break;
+            }
+            catch (RefusedException) when (tries < 100)
+            {
+                // The others' games are being written down meanwhile.
+                Thread.Sleep(50);
+            }
+        Hall.Leave(x);
+        var prize = Prize.For(4, Hall.Offers(x)[0].Fee);
+        var packs = Hall.Packs(x);
+        Assert.Equal((1, "lea", view.Coins + prize.Coins), (Assert.Single(packs.Sealed).Count, packs.Sealed[0].Set, packs.Coins));
+        Assert.Equal((4, 1), (_cards.Ledger.First(x, "draft").Get<int>("place"), _cards.Ledger.First(x, "draft").Get<int>("won")));
+    }
+
+    [Fact]
+    public async Task The_page_gets_all_of_it_as_json()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var app = builder.Build();
+        _module.Map(app.MapGroup("/api/world"));
+        await app.StartAsync();
+        var x = Begin();
+        using var http = new HttpClient { BaseAddress = new Uri($"{app.Urls.First()}/api/world/players/{x}/") };
+        async Task<JsonElement> Post(string to, object body = null)
+        {
+            var answer = await http.PostAsJsonAsync(to, body ?? new { });
+            Assert.True(answer.IsSuccessStatusCode, $"{to}: {answer.StatusCode} {await answer.Content.ReadAsStringAsync()}");
+            return JsonDocument.Parse(await answer.Content.ReadAsStringAsync() is { Length: > 0 } text ? text : "null").RootElement;
+        }
+        var packs = await http.GetFromJsonAsync<JsonElement>("packs");
+        packs = await Post("packs/buy", new { set = "lea", price = packs.GetProperty("shelf")[0].GetProperty("price").GetInt32() });
+        var opened = await Post($"packs/{packs.GetProperty("sealed")[0].GetProperty("id").GetInt32()}/open");
+        Assert.Equal(15, opened.GetProperty("cards").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NoContent, (await http.GetAsync("draft")).StatusCode);
+        Assert.Equal(8, (await http.GetFromJsonAsync<JsonElement>("draft/offers"))[0].GetProperty("prizes").GetArrayLength());
+        var view = await Post("draft", new { town = "Lower Slaughter", set = "lea", games = 1 });
+        while (view.GetProperty("phase").GetString() == "picking")
+            view = await Post("draft/pick", new { round = view.GetProperty("round").GetInt32(), pick = view.GetProperty("pick").GetInt32(), name = view.GetProperty("pack")[0].GetProperty("name").GetString() });
+        view = await Post("draft/deck", await http.GetFromJsonAsync<JsonElement>("draft/suggest"));
+        Assert.Equal("First round", view.GetProperty("rounds")[0].GetProperty("tables")[0].GetProperty("for").GetString());
+        view = await Post("draft/match");
+        Assert.NotNull(_matches.Get(view.GetProperty("match").GetString()));
+        view = await Post("draft/match/leave");
+        Assert.Equal(JsonValueKind.Null, view.GetProperty("match").ValueKind);
+        Assert.True((await http.GetStringAsync("draft")).Length < 40_000);
+        await Post("draft/leave");
+    }
+}

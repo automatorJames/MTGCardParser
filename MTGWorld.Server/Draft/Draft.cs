@@ -1,0 +1,247 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MTGDuel.Server.Decks;
+
+namespace MTGWorld.Server;
+
+/// <summary>A place at the draft table: seat 0 is the player's, whose name is null.</summary>
+public sealed class DraftSeat
+{
+    public string Name { get; set; }
+    public List<PackCard> Pool { get; set; } = [];
+    public List<DeckEntry> Deck { get; set; }
+
+    [JsonIgnore] public Townsperson Who => Drafters.Person(Name);
+}
+
+/// <summary>
+/// Two seats playing each other in a round, for a place no worse than <see cref="Best"/> among <see cref="Of"/>. <see cref="How"/>
+/// says how it was settled: "played", "judged" (by the look of the decks), "coin" or "left".
+/// </summary>
+public sealed class DraftTable
+{
+    public int A { get; set; }
+    public int B { get; set; }
+    public int Best { get; set; }
+    public int Of { get; set; }
+    public int[] Wins { get; set; } = [0, 0];
+    public int? Winner { get; set; }
+    public string How { get; set; }
+
+    public bool Has(int seat) => A == seat || B == seat;
+    public int Other(int seat) => A == seat ? B : A;
+    [JsonIgnore] public int? Loser => Winner is { } w ? Other(w) : null;
+}
+
+/// <summary>
+/// A draft for eight and the tournament after it, as it stands. It is whole between any two picks: saved as json, and
+/// gone on with from there, by the same chance as if it had never been put away.
+///
+/// The phases: "picking"; "building", while the player makes a deck; "playing", three rounds in which everyone plays, the
+/// winners for the places above and the losers for those below; and "over".
+/// </summary>
+public sealed class Draft
+{
+    public const int Seats = 8;
+
+    public string Town { get; set; }
+    public string Set { get; set; }
+    public int Seed { get; set; }
+    /// <summary>Games to a match: one, or the best of three.</summary>
+    public int Games { get; set; }
+    public string Phase { get; set; } = "picking";
+    /// <summary>Which of the three packs, and which pick of it, both from 0.</summary>
+    public int Round { get; set; }
+    public int Pick { get; set; }
+    public List<DraftSeat> Table { get; set; } = [];
+    public List<IReadOnlyList<PackCard>> Hands { get; set; } = [];
+    /// <summary>The packs still to be opened: by round, then seat.</summary>
+    public List<List<IReadOnlyList<PackCard>>> Sealed { get; set; } = [];
+    public List<List<DraftTable>> Rounds { get; set; } = [];
+    /// <summary>The player's place, once it is settled: 1 to 8.</summary>
+    public int? Place { get; set; }
+    /// <summary>What it cost to sit down, and whether the prize for the place has been handed over.</summary>
+    public int Fee { get; set; }
+    public bool Paid { get; set; }
+    /// <summary>The match the player is playing now, on the duel server's matches.</summary>
+    public string Match { get; set; }
+    /// <summary>The round that match is of. One that is over stays until the player gets up from it, and the next round may have been called by then.</summary>
+    public int MatchRound { get; set; }
+    /// <summary>Whether that match is still to be decided.</summary>
+    [JsonIgnore] public bool Playing => Match is not null && MatchRound == Rounds.Count && Mine is { Winner: null };
+
+    public static Draft Begin(Mix mix, string town, int games, int seed, Market market)
+    {
+        var chance = new Random(seed);
+        var folk = Drafters.Townsfolk.ToArray();
+        chance.Shuffle(folk);
+        var draft = new Draft { Town = town, Set = mix.Set.Code, Games = games, Seed = seed };
+        draft.Table = [new(), .. folk.Take(Seats - 1).Select(x => new DraftSeat { Name = x.Name })];
+        draft.Sealed = [.. mix.Packs.Select(x => Enumerable.Range(0, Seats).Select(_ => Pack.Open(x, chance, market)).ToList())];
+        draft.Deal();
+        return draft;
+    }
+
+    void Deal()
+    {
+        Hands = Sealed[0];
+        Sealed.RemoveAt(0);
+    }
+
+    /// <summary>Packs go to the left first, then to the right, and to the left again.</summary>
+    [JsonIgnore] public bool Left => Round != 1;
+
+    /// <summary>The player takes a card, and so does everyone else, and the packs go round. After the last the seven build their decks.</summary>
+    public void Take(string name, Ratings ratings)
+    {
+        if (Phase != "picking")
+            throw new RefusedException("The picking is over.");
+        var at = Hands[0].ToList().FindIndex(x => x.Name == name);
+        if (at < 0)
+            throw new RefusedException("That card isn\u2019t in this pack.");
+        for (var seat = 0; seat < Seats; seat++)
+        {
+            var hand = Hands[seat];
+            var who = Table[seat];
+            // Each pick has a chance of its own, so that a draft put away goes on as it would have.
+            var index = seat == 0 ? at : Drafters.Choose(hand, who.Pool, who.Who, ratings, new Random(HashOf(Seed, Round, Pick, seat)));
+            who.Pool.Add(hand[index]);
+            Hands[seat] = [.. hand.Where((_, i) => i != index)];
+        }
+        Hands = [.. Enumerable.Range(0, Seats).Select(x => Hands[(x + (Left ? Seats - 1 : 1)) % Seats])];
+        Pick++;
+        if (Hands[0].Count > 0)
+            return;
+        (Pick, Round) = (0, Round + 1);
+        if (Sealed.Count > 0)
+        {
+            Deal();
+            return;
+        }
+        Hands = [];
+        Round = Mix.Rounds - 1;
+        Phase = "building";
+        foreach (var who in Table.Skip(1))
+            who.Deck = [.. Drafters.Build([.. who.Pool.Select(x => x.Name)], ratings)];
+    }
+
+    /// <summary>Like a hash of all of them, and the same on every run.</summary>
+    static int HashOf(params int[] parts) => parts.Aggregate(17, (h, x) => unchecked((h * 31 + x) * 16777619 ^ (h >> 13)));
+
+    public int SeedOf(int round, int table, int game) => HashOf(Seed, 1000 + round, table, game);
+
+    /// <summary>What is wrong with a deck made of the player's pool and basic lands, in words; or null.</summary>
+    public string Refuses(IReadOnlyList<DeckEntry> deck)
+    {
+        if (deck is null || deck.Any(x => x.Count < 0) || deck.Sum(x => (long)x.Count) < Drafters.DeckSize)
+            return $"A deck here has {Drafters.DeckSize} cards at the least.";
+        if (deck.Sum(x => (long)x.Count) > 100)
+            return "That is more of a pile than a deck.";
+        foreach (var x in deck.GroupBy(x => x.Name))
+            if (!Starters.Basics.Contains(x.Key) && x.Sum(c => c.Count) > Table[0].Pool.Count(c => c.Name == x.Key))
+                return $"You didn\u2019t draft that many of {x.Key}.";
+        return null;
+    }
+
+    /// <summary>What the player drafted and leaves out of the deck.</summary>
+    public IReadOnlyList<DeckEntry> Side()
+    {
+        var pool = Table[0].Pool.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.Count());
+        foreach (var x in Table[0].Deck ?? [])
+            if (pool.ContainsKey(x.Name))
+                pool[x.Name] -= x.Count;
+        return [.. pool.Where(x => x.Value > 0).Select(x => new DeckEntry(x.Key, x.Value))];
+    }
+
+    /// <summary>The player's deck is in: the first round is called, everyone against whoever sat across.</summary>
+    public void Start(IReadOnlyList<DeckEntry> deck)
+    {
+        if (Refuses(deck) is { } why)
+            throw new RefusedException(why);
+        Table[0].Deck = [.. deck.Where(x => x.Count > 0).GroupBy(x => x.Name).Select(x => new DeckEntry(x.Key, x.Sum(c => c.Count)))];
+        if (Rounds.Count > 0)
+            return;
+        Phase = "playing";
+        Rounds.Add([.. Enumerable.Range(0, 4).Select(x => new DraftTable { A = x, B = x + 4, Best = 1, Of = 8 })]);
+    }
+
+    /// <summary>The round being played, or null.</summary>
+    [JsonIgnore] public List<DraftTable> Now => Phase == "playing" ? Rounds[^1] : null;
+
+    /// <summary>The table the player is at in this round.</summary>
+    [JsonIgnore] public DraftTable Mine => Now?.Single(x => x.Has(0));
+
+    public void Settle(DraftTable table, int winner, int won, int lost, string how)
+    {
+        if (table.Winner is not null)
+            return;
+        (table.Winner, table.How) = (winner, how);
+        table.Wins = winner == table.A ? [won, lost] : [lost, won];
+        if (table.Has(0) && Rounds.Count == Mix.Rounds)
+            Place = winner == 0 ? table.Best : table.Best + 1;
+        if (Now is not { } round || round.Any(x => x.Winner is null))
+            return;
+        if (Rounds.Count == Mix.Rounds)
+        {
+            Phase = "over";
+            return;
+        }
+        // Neighbors play on: the winners for the better half of the places they were playing for, the losers for the other.
+        Rounds.Add([.. round.Chunk(2).SelectMany(x => new DraftTable[]
+        {
+            new() { A = x[0].Winner.Value, B = x[1].Winner.Value, Best = x[0].Best, Of = x[0].Of / 2 },
+            new() { A = x[0].Loser.Value, B = x[1].Loser.Value, Best = x[0].Best + x[0].Of / 2, Of = x[0].Of / 2 },
+        }).OrderBy(x => x.Best)]);
+    }
+
+    /// <summary>The player goes home: during the tournament with the worst place they could still have had.</summary>
+    public void Leave()
+    {
+        if (Phase == "playing")
+            Place ??= Standings().Single(x => x.Seat == 0).Worst;
+        Phase = "over";
+        (Hands, Sealed) = ([], []);
+    }
+
+    /// <summary>Everyone, the best placed first: by the places still open to them, and then the games they have won.</summary>
+    public IReadOnlyList<(int Seat, int Won, int Lost, int Best, int Worst)> Standings()
+    {
+        var rows = Enumerable.Range(0, Seats).Select(seat =>
+        {
+            var (best, worst, won, lost) = (1, Seats, 0, 0);
+            foreach (var x in Rounds.SelectMany(r => r).Where(x => x.Has(seat)))
+            {
+                (best, worst) = (x.Best, x.Best + x.Of - 1);
+                if (x.Winner is not { } winner)
+                    continue;
+                if (winner == seat)
+                    (won, worst) = (won + 1, x.Best + x.Of / 2 - 1);
+                else
+                    (lost, best) = (lost + 1, x.Best + x.Of / 2);
+            }
+            return (Seat: seat, Won: won, Lost: lost, Best: best, Worst: worst);
+        });
+        return [.. rows.OrderBy(x => x.Best + x.Worst).ThenByDescending(x => x.Won - x.Lost).ThenBy(x => x.Seat)];
+    }
+
+    static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+    public string Save() => JsonSerializer.Serialize(this, Options);
+    public static Draft Load(string text) => JsonSerializer.Deserialize<Draft>(text, Options);
+}
+
+/// <summary>What a place is worth: packs of the set that was drafted, and coins.</summary>
+public sealed record Prize(int Place, int Packs, int Coins, string Words)
+{
+    /// <param name="fee">What it cost to sit down, which the coins go by.</param>
+    public static Prize For(int place, int fee) => place switch
+    {
+        1 => new(1, 3, Coin(fee, 0.6), "First place. The town will talk about it until lunch."),
+        2 => new(2, 2, Coin(fee, 0.35), "Second place, which is first place for the modest."),
+        3 or 4 => new(place, 1, Coin(fee, 0.2), "A respectable finish. Someone nodded."),
+        5 or 6 => new(place, 1, 0, "A pack, for the walk home."),
+        7 => new(7, 0, Coin(fee, 0.1), "Not last. Say it slowly: not last."),
+        _ => new(8, 0, Coin(fee, 0.05), "Last place, and a coin or two so that you\u2019ll come back."),
+    };
+
+    static int Coin(int fee, double part) => Math.Max(5, (int)Math.Round(fee * part / 5) * 5);
+}
