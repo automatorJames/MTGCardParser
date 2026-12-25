@@ -149,6 +149,8 @@ export interface Area {
   houses: House[]
   sites: Site[]
   start: { x: number; y: number }
+  /** The middle of a town, where what it is known for stands (towns/boasts.ts). */
+  square?: { x: number; y: number }
   /** How rare a card there is in the chest here, from 0 to 3, if there is one. */
   prize?: number
   /** What that chest is called to the game's server, which gives each only once. */

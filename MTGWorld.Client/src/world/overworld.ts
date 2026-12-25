@@ -219,6 +219,9 @@ function shape(seed: number): Area {
     sites.push({ id: sites.length, kind: 'pass', name: PASSES[g.which], region: region[k], x, y, ex: x, ey: y, v: r(), which: g.which, reach: 2.1, tall: 4.4, pass })
   }
 
+  // The towns of a land are counted, as no two of them are laid out about the same thing (town.ts).
+  for (const s of sites) if (s.kind === 'town') s.which = sites.filter(o => o.kind === 'town' && o.region === s.region && o.id < s.id).length
+
   for (let k = 0; k < w * h; k++) if (wet[k]) level[k] = 0
   smooth()
 

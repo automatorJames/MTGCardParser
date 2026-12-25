@@ -147,7 +147,7 @@ export function look(sim: Sim, aim?: number) {
       return
     }
   }
-  if (near?.kind === 'exit' && p.y > sim.area.h - 1) leave(sim)
+  if (near?.kind === 'exit' && p.y > (sim.area.square ? near.y - 0.5 : sim.area.h - 1)) leave(sim)
   else if (sim.errand && (sim.errand === sim.guard || (!sim.path.length && sim.errand === near))) { stop(sim); enter(sim) }
   else if (!sim.path.length) sim.errand = null
 }

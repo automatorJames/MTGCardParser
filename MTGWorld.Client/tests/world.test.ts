@@ -22,7 +22,8 @@ test('the player walks from the first town to the next, enters it, and walks out
     assert.ok(walk(sim, next.ex, next.ey, () => sim.near === next && !sim.encounter), `color ${color}: stuck at ${p.x.toFixed(1)}, ${p.y.toFixed(1)} on the way to ${next.name}`)
     sim.enter()
     assert.equal(sim.area.name, next.name)
-    assert.ok(walk(sim, 20, sim.area.h - 0.3, () => sim.area.kind === 'world', 20))
+    const out = sim.area.sites.find(s => s.kind === 'exit')!
+    assert.ok(walk(sim, out.x, out.y + 0.3, () => sim.area.kind === 'world', 20))
   }
 })
 

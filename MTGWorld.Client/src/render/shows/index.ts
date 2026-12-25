@@ -20,6 +20,7 @@ import { paintings } from './paintings.ts'
 import { sights } from './sights.ts'
 import { market } from './market.ts'
 import { talents } from './talents.ts'
+import { towns } from './towns.ts'
 
 // Everything to be seen beside the land and who is in it, one to a line: a new one is a file beside this one that makes it,
 // and its line here.
@@ -46,4 +47,5 @@ export const makeShows = (): Show[] => [
   sights(),
   ownShopFront(),
   market(),
+  towns(),
 ]
