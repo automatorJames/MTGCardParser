@@ -251,6 +251,8 @@ public static class LogFormatter
             // Surveil's cards put into the graveyard are public from then on, so named; what stays on top isn't.
             Scryed { Surveil: true, Bottom.Count: > 0 } s => ("zone", $"{P(s.Player)} surveilled {s.Top.Count + s.Bottom.Count}, putting {string.Join(", ", s.Bottom.Select(x => Obj(x)))} into {(s.Player == viewer ? "your" : state.Player(s.Player).Name + "'s")} graveyard", s.Bottom.Select(x => x.Value).ToList()),
             Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
+            // What the engine keeps for itself: that a pile was made or a guess taken, that something was left to chance ("You chose 13").
+            ChoiceMade { Prompt: Game.GuessedOrPiled or Game.Chance } => (null, null, null),
             // "Search chose yes" says nothing of what to: the question asked, where there was one ("Search chose yes: You may put Quash into your hand?").
             ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}" + (string.IsNullOrWhiteSpace(c.Question) ? "" : $": {c.Question}"), null),
             // A morph or manifested card turned face up: public, and named now (turned face down is told by the cast or the move).

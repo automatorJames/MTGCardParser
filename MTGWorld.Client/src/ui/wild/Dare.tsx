@@ -24,7 +24,7 @@ export function Dare({ game, onClose, say }: ScreenProps) {
       <p>{WHY[n].replace('{Foe}', dare.foe === dare.creature && k ? `The ${dare.foe}` : dare.foe)}</p>
       <div className="stakes">
         <figure><figcaption>What you just won</figcaption><div>{mine ? <PixelCard card={mine} width={230} copy={copy} /> : null}</div></figure>
-        <figure><figcaption>What it puts up</figcaption><div>{theirs ? <PixelCard card={theirs} width={230} /> : null}</div></figure>
+        <figure><figcaption>What it puts up</figcaption><div>{theirs ? <PixelCard card={theirs} width={230} offered /> : null}</div></figure>
       </div>
       <p>Win, and you have both. Lose, and it goes off with {dare.card}, very pleased with itself.</p>
       <div className="answers"><button className="go" onClick={accept}>Double</button><button onClick={refuse}>No, thank you</button></div>

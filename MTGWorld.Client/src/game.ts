@@ -89,7 +89,11 @@ export class Game {
     this.watch.observe(host)
     this.resize()
     this.raf = requestAnimationFrame(this.loop)
+    addEventListener('pagehide', this.gone)
   }
+
+  /** The page is left for good. What it had on the graphics card is given back at once, and not whenever the browser next tidies up, by when it may have been loaded several times over. */
+  private readonly gone = (e: PageTransitionEvent) => { if (!e.persisted) this.dispose() }
 
   private apply() {
     const s = settings.get()
@@ -175,10 +179,10 @@ export class Game {
 
   /** The one button for doing things. Pointed at someone or something too far off for it, it sends the player there to do it. */
   private act() {
-    const { sim } = this, at = sim.target ?? sim.guard ?? sim.near, busy = at || sim.threatened || sim.ambusher || sim.encounter || sim.scene || sim.systems.some(s => s.prompt?.(sim))
-    const far = busy ? null : this.under()
-    if (far) sim.visit(far)
-    else sim.act(this.aim())
+    const { sim } = this, pointed = this.under()
+    const busy = sim.calm || sim.target || sim.guard || sim.near || sim.threatened || sim.ambusher || sim.encounter || sim.scene || sim.systems.some(s => s.prompt?.(sim))
+    if (pointed && !busy) sim.visit(pointed)
+    else sim.act(this.aim(), sim.calm ? pointed : null)
   }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
@@ -244,6 +248,8 @@ export class Game {
     if (ambusher || speech || sim.scene) return null
     for (const s of sim.systems) { const use = s.prompt?.(sim); if (use) return use }
     if (calm) return !t ? null : isActor(t) ? `Talk to ${t.name}` : promptOf(sim, t)
+    // With something at their heels the button is for that.
+    if (sim.pressed) return null
     return guard ? `Challenge the ${guard.name}` : n ? promptOf(sim, n) : null
   }
 
@@ -262,7 +268,7 @@ export class Game {
     if (pace <= 0 || !at) return still
     const way = Math.atan2(at.y - p.y, at.x - p.x), hard = Math.max(0.25, pace)
     this.heading = { way, hard }
-    return { x: Math.cos(way) * hard, y: Math.sin(way) * hard }
+    return { x: Math.cos(way) * hard, y: Math.sin(way) * hard, to: at }
   }
 
   private resize() {
@@ -276,7 +282,8 @@ export class Game {
     this.raf = requestAnimationFrame(this.loop)
     if (this.covered) { this.last = now; return }
     if (!this.pacer.ready(now)) return
-    const dt = Math.min(0.05, (now - this.last) / 1000)
+    // A frame's time can lie a moment before the one the game began at, and nothing here is ready for a clock below nought.
+    const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000))
     this.last = now
     this.advance(dt)
     this.frames++
@@ -345,6 +352,7 @@ export class Game {
 
   dispose() {
     cancelAnimationFrame(this.raf)
+    removeEventListener('pagehide', this.gone)
     this.watch.disconnect()
     this.unheard()
     this.unmapped.abort()

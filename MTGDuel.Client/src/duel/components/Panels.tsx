@@ -1,5 +1,5 @@
 import { topOfStack } from '../pointed'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { prefetchCards } from '../cards'
 import { shown, useDuel, useDuelActions } from '../store'
 import type { DeckEntry, LogLine, ObjectView } from '../types'
@@ -241,7 +241,7 @@ export function TriggerOrderTray() {
 }
 
 /** Between games and at the end: the score, how each game ended, and sideboarding. */
-export function MatchOverlay({ seat, onExit, exitLabel }: { seat: number; onExit?: () => void; exitLabel?: string }) {
+export function MatchOverlay({ seat, onExit, exitLabel, ending }: { seat: number; onExit?: () => void; exitLabel?: string; ending?: (look: () => void) => ReactNode }) {
   const status = useDuel((s) => s.status)
   const view = useDuel((s) => s.view)
   const [dismissed, setDismissed] = useState<number | null>(null)
@@ -260,6 +260,7 @@ export function MatchOverlay({ seat, onExit, exitLabel }: { seat: number; onExit
   }
   const gameOver = view?.over || status.phase === 'over'
   if (!gameOver || !last || dismissed === status.games.length) return null
+  if (ending) return status.phase === 'over' ? <div className="modal-backdrop">{ending(() => setDismissed(status.games.length))}</div> : null
   return (
     <div className="modal-backdrop"><div className="modal match-over">
       <div className="modal-title">{last.winnerSeat === seat ? 'You won' : last.winnerSeat == null ? 'Draw' : 'You lost'}{status.bestOf > 1 || status.games.length > 1 ? ` game ${last.gameNumber}` : ''}</div>

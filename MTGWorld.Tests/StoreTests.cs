@@ -141,6 +141,15 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    public void Only_sleeves_that_are_sold_lie_by_the_till()
+    {
+        var sold = Stores.View(Begin(), 5, 0, Terms.White, 1).Sleeves;
+        Assert.Equal(Condition.Sleeves.Where(x => x.Price > 0 && x.From == Swag.Shop).Select(x => x.Name), sold.Select(x => x.Name));
+        Assert.All(sold, x => Assert.Equal(Condition.Sleeves[x.Kind].Name, x.Name));
+        Assert.True(sold.Count < Condition.Sleeves.Length - 1);
+    }
+
+    [Fact]
     public void A_store_stays_as_it_is_for_a_day_and_deals_at_its_own_prices()
     {
         var id = Begin();
@@ -219,9 +228,14 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
                 var after = Stores.Risk(id, 100 + shop, new StallDeal(x.Id, "Here"));
                 var copy = after.Player.Cards.First(c => c.Name == x.Name).Copies.First(c => c.Id == after.Cards[0].Copy);
                 Assert.Equal(after.Fake, copy.Flaw is not null);
+                // What was to be seen on the tray is what one has now.
+                Assert.Equal(x.Flaw, copy.Flaw);
+                Assert.True(x.Flaw is null || Fakes.Craft(x.Flaw) > 0);
                 if (copy.Flaw is not null) fake++; else real++;
                 // Even a real one brings less than two of them cost.
                 Assert.True(Terms.Gives(copy.Worth, true) <= x.Price * 2);
+                // And a good eye is no living: there is little in even the best of them.
+                Assert.True(Terms.Gives(copy.Worth, true) - x.Price <= Stalls.Modest / 4);
             }
             Assert.Throws<RefusedException>(() => Stores.Risk(id, 100 + shop, new StallDeal(0, "Here")));
         }

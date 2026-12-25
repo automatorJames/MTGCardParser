@@ -3346,7 +3346,12 @@ public sealed partial class Game
             var discarded = ValuesOfX(costsPaid, player, source)?.Where(v => v >= minX && v <= most).ToList();
             if (discarded is { Count: 0 })
                 return;
-            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", discarded?[0] ?? minX, discarded?[^1] ?? most, obj.Id)).Number, minX, most) : 0;
+            if (most > 0)
+            {
+                if (AskForX(new ChooseNumber(player, "Choose X", discarded?[0] ?? minX, discarded?[^1] ?? most, obj.Id)) is not { } wanted)
+                    return;
+                x = Math.Clamp(wanted, minX, most);
+            }
             if (discarded is not null)
                 x = discarded.OrderBy(v => Math.Abs(v - x)).First();
         }
@@ -3696,7 +3701,7 @@ public sealed partial class Game
     /// </summary>
     sealed class TargetingCancelled : Exception;
 
-    /// <summary>Set when the last <see cref="ChooseTargetsFor"/> was backed out of by the player.</summary>
+    /// <summary>Set when the last <see cref="ChooseTargetsFor"/> or <see cref="AskForX"/> was backed out of by the player.</summary>
     bool _targetingCancelled;
 
     /// <summary>
@@ -3704,6 +3709,16 @@ public sealed partial class Game
     /// backed out of. Not as a spell is cast by an effect (cascade, "you may cast"), whose choice isn't the player's to undo.
     /// </summary>
     bool _takingAction;
+
+    /// <summary>The X a player casts a spell or activates an ability for, as answered; null where they backed out, which they may: nothing has happened yet.</summary>
+    int? AskForX(ChooseNumber asked)
+    {
+        var response = Decide(asked with { Cancelable = _takingAction });
+        if (!_takingAction || !response.Cancel)
+            return response.Number;
+        _targetingCancelled = true;
+        return null;
+    }
 
     /// <summary>
     /// A spell's or ability's targets, slot by slot; null where there's no legal choice, or where the player backed out of

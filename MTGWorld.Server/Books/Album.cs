@@ -12,6 +12,13 @@ public sealed record Pocket(string Name, int Rarity);
 public sealed record Reward(string Key, CardSet Set, IReadOnlyList<string> Needs, int Coins, int Packs = 0, IReadOnlyList<string> Shines = null);
 
 /// <summary>
+/// The second time round: a page that has been full, and paid for, may be filled again with copies of a better sort: all of them clean, all
+/// won, or all shining. What a page pays for it is a share of its first prize, in hundredths, and packs; and once the whole set is of the
+/// sort there are packs, and a rare that shines. The key is as a page's, with the round's for "page": won/alpha/3, won/alpha/all.
+/// </summary>
+public sealed record Round(string Key, int Percent, int Packs, int AllPacks);
+
+/// <summary>
 /// The album's pages: each set in the collector's order of its time, by color and then by name, nine pockets to a page; and
 /// what is paid for filling them. What fills a pocket is a copy from that very set, and a real one.
 /// </summary>
@@ -54,9 +61,37 @@ public sealed class Album(Calendar calendar, CardPool pool, Market market)
     }
 
     /// <summary>What a key is for, or null if there is nothing of the kind yet.</summary>
-    public Reward Find(string key, int released) =>
-        key?.Split('/') is [_, var name, ..] && calendar.Out(released).FirstOrDefault(x => x.Key == name) is { } set ? Rewards(set).FirstOrDefault(x => x.Key == key) : null;
+    public Reward Find(string key, int released)
+    {
+        if (key?.Split('/') is not [var what, var name, ..] parts || calendar.Out(released).FirstOrDefault(x => x.Key == name) is not { } set)
+            return null;
+        var all = Rewards(set);
+        if (RoundOf(key) is not { } round)
+            return all.FirstOrDefault(x => x.Key == key);
+        if (First(key) is not { } first || all.FirstOrDefault(x => x.Key == first) is not { } page)
+            return null;
+        return parts[2] == All ? new(key, set, page.Needs, 0, round.AllPacks, all.First(x => x.Key.StartsWith("rares/")).Shines) : new(key, set, page.Needs, page.Coins * round.Percent / 100, round.Packs);
+    }
+
+    /// <summary>What comes after a set's key where a round is for all of it.</summary>
+    const string All = "all";
+
+    /// <summary>
+    /// The rounds. A page out of packs is clean already, so that this is next to nothing; what is won can't be bought, and pays as much
+    /// again; and shining cards cost twice as much as others, and eight of a kind can be pressed into one (<see cref="Press"/>).
+    /// </summary>
+    public static readonly Round[] Rounds = [new("clean", 25, 0, 2), new("won", 100, 1, 4), new("foil", 150, 2, 10)];
+    public static Round RoundOf(string key) => Rounds.FirstOrDefault(x => key?.StartsWith(x.Key + "/") == true);
+
+    /// <summary>The prize that has to be had before a round's: the page's own, or the whole set's.</summary>
+    public static string First(string key) => key.Split('/') is [_, var set, var n] ? n == All ? $"set/{set}" : $"page/{set}/{n}" : null;
+
+    /// <summary>Whether a copy counts in a round.</summary>
+    public static bool Counts(Round round, Copy x) => round?.Key switch { null => true, "clean" => x.Wear < Condition.Grades[2].From, "won" => x.How == "won", _ => x.Foil };
+
+    /// <summary>So many copies of one card out of one set, laid between two pages, come out as one that shines.</summary>
+    public const int Press = 8;
 
     /// <summary>Which cards of a set are in its pockets.</summary>
-    public HashSet<string> Has(CardSet set, IEnumerable<Copy> copies) => [.. copies.Where(x => calendar.IndexOf(x.Set) == set.Index).Select(x => x.Name)];
+    public HashSet<string> Has(CardSet set, IEnumerable<Copy> copies, Round round = null) => [.. copies.Where(x => calendar.IndexOf(x.Set) == set.Index && Counts(round, x)).Select(x => x.Name)];
 }

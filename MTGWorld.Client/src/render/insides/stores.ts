@@ -42,8 +42,9 @@ const tide = both(1, 1.22, { light: [255, 226, 190], sky: [120, 176, 210], brigh
     for (const [x0, y0, x1, y1] of wet) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) level[y * area.w + x] = 0
     // And all round it, or there would be foam about nothing.
     for (let y = 0; y < area.h; y++) for (let x = 0; x < area.w; x++) if (!x || !y || x === area.w - 1 || y === area.h - 1) level[y * area.w + x] = 0
-    const water = new Water(about, -0.24, PX)
-    kit.keep(water.mesh.geometry); kit.keep(water.mesh.material as THREE.Material); kit.group.add(water.mesh)
+    const water = new Water(-0.24, PX)
+    kit.keep(water.stuff)
+    for (const m of [water.over(about, 0, 0, area.w, area.h), water.sea(about)]) if (m) { kit.keep(m.geometry); kit.group.add(m) }
     const boats: THREE.Group[] = []
     if (wet.length > 1) wet.forEach(([x0, y0, x1, y1], i) => { boats.push(loose(kit, boatModel(area.seed, i), (x0 + x1 + 1) / 2, -0.12, (y0 + y1 + 1) / 2 - 0.35 + i * 0.4)) })
     else { const site = area.sites.find(s => s.piece === 'tide gondola')!; boats.push(loose(kit, gondolaModel(area.seed), site.x, -0.08, site.y, site)) }

@@ -16,13 +16,14 @@ export default function Decks({ onClose }: { onClose: () => void }) {
     key: `world.${playerId}`,
     back: 'Back to the road',
     owned: name => (FREE.has(name) ? Infinity : has.get(name) ?? 0),
+    sets: [...new Set(cards.flatMap(c => c.copies.map(x => x.set)))],
     decks,
     tools: (deck, dirty) => {
       const id = Number(deck.id)
       return id && id === carried ? <span className="carried">★ The deck you carry</span> : <button disabled={!id || dirty} title={dirty || !id ? 'Save it first' : 'Play with this deck from now on'} onClick={() => void world.carry(id)}>Carry this deck</button>
     },
     about: (card: PoolCard) => (FREE.has(card.name) ? 'Free in any card shop' : <>You have {has.get(card.name) ?? 0} · worth <Coins n={values?.get(card.name)?.price ?? 0} /></>),
-  }), [playerId, carried, has, values])
+  }), [playerId, carried, has, cards, values])
   const face = useCallback(({ card, width }: { card: PoolCard; width: number }) => <PixelCard card={card} width={width} copy={first.get(card.name)} />, [first])
   return (
     <div className="duel-ui">

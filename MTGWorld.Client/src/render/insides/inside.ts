@@ -5,6 +5,7 @@ import { type Pixels } from '../../art/pixels.ts'
 import type { Area, Site } from '../../world/area.ts'
 import type { Happening, Sim } from '../../world/sim.ts'
 import type { Skins } from '../skins.ts'
+import { fleeting } from '../three.ts'
 
 export type { Skins }
 
@@ -47,7 +48,7 @@ export class Kit {
   /** Puts a model into the room, or into something in it. With a site, it can be pointed at as that. */
   add(model: Model, to: THREE.Object3D = this.group, site?: Site) {
     for (const { skin, geometry } of model.build()) {
-      const m = new THREE.Mesh(this.keep(geometry), this.skins[skin])
+      const m = new THREE.Mesh(this.keep(fleeting(geometry, !!site)), this.skins[skin])
       m.castShadow = m.receiveShadow = skin !== 'glow'
       to.add(m)
       if (site) { m.userData.site = site; this.built.push(m) }

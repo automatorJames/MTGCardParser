@@ -1,11 +1,10 @@
-/* What sets one copy of a card apart from the next. The mark hangs in the corner of whatever the card lies in. */
+/* What sets one copy of a card apart from the next. The mark lies in the corner of the picture, where there is nothing to read: how far down that is goes by the card's width, as a margin does. */
 .pocket, .ware, .shown, .stakes figure > div, .spread > div { position: relative; }
-.grade { position: absolute; z-index: 2; left: 2px; bottom: 2px; padding: 3px 5px; background: #17131fe6; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; }
+.grade { position: absolute; z-index: 2; left: 9%; top: 0; margin-top: calc(80% - 25px); padding: 3px 5px; background: #17131fe6; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; }
 .grade.g-M, .grade.g-NM { color: #a8dcae; }
 .grade.g-LP { color: #e3d58c; }
 .grade.g-MP { color: #e9ab6b; }
 .grade.g-HP, .grade.g-D { color: #f0806c; }
-.ware .grade { bottom: 30px; left: 4px; }
 /* A foil: bands of color that lean across the card, and slide as one passes over it. */
 .foil { position: absolute; z-index: 1; inset: 6px; border-radius: 4px; pointer-events: none; mix-blend-mode: hard-light; background: linear-gradient(115deg, #ff4d7a00 0 8%, #ff4d7a48 14%, #ffb84d48 20%, #5cff9a48 26%, #4db8ff48 32%, #b45cff48 38%, #b45cff00 46% 56%, #ff4d7a48 62%, #ffb84d48 68%, #5cff9a48 74%, #4db8ff48 80%, #b45cff48 86%, #b45cff00 94%); background-size: 180% 100%; animation: foil 6s ease-in-out infinite alternate; }
 @keyframes foil { to { background-position: 100% 0 } }
@@ -13,8 +12,8 @@
 .shown { width: 284px; margin: 0 auto; }
 .shown.small { width: 262px; }
 .shown .foil { inset: 6px; border-radius: 8px; }
-.shown .grade { left: 6px; bottom: 6px; font-size: 19px; }
-.found .grade, .found .foil { bottom: 34px; }
+.shown .grade { margin-top: calc(80% - 29px); font-size: 19px; }
+.found .foil { bottom: 34px; }
 .story { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
 .story p { margin: 0 0 4px; }
 .story .ragged { color: #f0a08c; }

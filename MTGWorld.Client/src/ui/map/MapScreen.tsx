@@ -93,7 +93,7 @@ export default function MapScreen({ game, onClose }: ScreenProps) {
         </section>
         <section>
           <h3>Friends of yours</h3>
-          <p className="life" aria-label={`${Math.min(MOST_LINKS, towns.size)} of ${MOST_LINKS}`}>{Array.from({ length: MOST_LINKS }, (_, i) => <span key={i} className={i < towns.size ? 'on' : ''}>{'\u2665'}</span>)}<small>{towns.size ? `${Math.min(MOST_LINKS, towns.size)} more life in duels on the road` : 'A town you help gives you a life in duels on the road'}</small></p>
+          <p className="life" aria-label={`${Math.min(MOST_LINKS, towns.size)} of ${MOST_LINKS}`}>{Array.from({ length: MOST_LINKS }, (_, i) => <span key={i} className={i < towns.size ? 'on' : ''}>{'\u2665'}</span>)}<small>{towns.size ? `${Math.min(MOST_LINKS, towns.size)} more life in duels on the road${towns.size < 3 ? ', and a card more against guardians' : towns.size < MOST_LINKS ? ', and two cards more against guardians' : ', and two cards and a land more against guardians'}` : 'A town you help gives you a life in duels on the road, and a card more against guardians'}</small></p>
           <ul className="friends">
             {threat && <li className="trouble"><button className="plain" onClick={() => find(siteOf(threat.town))}><b>{siteOf(threat.town).name}</b> The {threat.name} is at the gate. {days === 1 ? 'One day' : fill('{n} days', { n: inWords(days!) })} left.</button></li>}
             {[...towns.keys()].filter(id => id !== threat?.town).map(id => <li key={id}><button className="plain" onClick={() => find(siteOf(id))}><b>{siteOf(id).name}</b></button></li>)}

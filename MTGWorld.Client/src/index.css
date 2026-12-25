@@ -49,7 +49,8 @@ kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; c
 .bar kbd { margin-right: 6px; }
 .bar .coins { margin: 0 8px; }
 .fps { min-width: 48px; margin-right: 6px; font: 12px ui-monospace, Consolas, monospace; color: #8d8194; text-align: right; }
-.edge .place { order: -1; font-size: 30px; line-height: 1.2; background: none; border: 0; border-radius: 0; padding: 0 0 5px; text-align: center; text-transform: capitalize; border-bottom: 3px solid var(--c); text-shadow: 0 2px 0 #1d1426, 0 0 10px #1d1426; animation: place 3.4s forwards; }
+.edge .place { order: -1; font-size: 30px; line-height: 1.2; background: none; border: 0; border-radius: 0; padding: 0 0 5px; text-align: center; border-bottom: 3px solid var(--c); text-shadow: 0 2px 0 #1d1426, 0 0 10px #1d1426; animation: place 3.4s forwards; }
+.edge .place::first-letter { text-transform: uppercase; }
 @keyframes place { 0% { opacity: 0 } 12%, 65% { opacity: 1 } 100% { opacity: 0 } }
 .map { order: 9; padding: 0; background: #1d1426; }
 .map[hidden] { display: none; }

@@ -21,6 +21,8 @@ export interface BuilderGame {
   back: string
   /** How many of a card the player has; infinitely many of those that are free. */
   owned: (name: string) => number
+  /** The codes of the sets their copies are from. */
+  sets?: string[]
   decks: {
     list: () => Promise<{ id: string; name: string; mainCount: number; sideboardCount: number; problems: string[] }[]>
     get: (id: string) => Promise<{ deck: Deck; problems: string[] }>
@@ -274,6 +276,8 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
   const shown = useMemo(() => (pool ? applyFilters(pool, filters, game && ((name) => game.owned(name) > 0)) : []), [pool, filters, game])
   // With sets chosen, each card shows its newest printing among them: a deck built from one set looks like that set.
   const printingOf = useCallback((card: PoolCard) => (filters.sets.length > 0 ? printingFor(printings?.get(card.name), filters.sets) : undefined), [filters.sets, printings])
+  // What there is to filter by among the player's own cards, and how many those are.
+  const own = useMemo(() => (pool && game && filters.mine ? pool.cards.filter((c) => game.owned(c.name) > 0) : undefined), [pool, game, filters.mine])
   const problems = useMemo(() => (pool ? deckProblems(deck, pool, game?.owned) : []), [pool, deck, game])
   const lands = useMemo(() => (pool ? planLands(deck, pool) : ''), [pool, deck])
   const exportBlocked = problems.length > 0 ? `Can't export yet:\n${problems.map((p) => `• ${p}`).join('\n')}` : null
@@ -325,7 +329,7 @@ export function DeckBuilder({ deckId, onOpen, onExit, game }: DeckBuilderProps) 
         <label className="zoom" title="Card size">🔍 <input type="range" min={90} max={260} value={view.tile} onChange={(e) => setView((v) => ({ ...v, tile: Number(e.target.value) }))} /></label>
       </div>
       <div className="builder-body">
-        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} owns={!!game} />
+        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} owns={!!game} own={own} ownSets={game?.sets} />
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
           <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} owned={game?.owned} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />

@@ -16,7 +16,7 @@ const SEATS = Array.from({ length: 7 }, (_, i) => { const a = Math.PI * (0.94 - 
 
 /** Picking: the seven across the table, the pack fanned out before one, and below it what one has. */
 export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: DraftView; pool: Pool | null; busy: boolean; onPick: (name: string) => void; onLook: Look; noise: (name: string, force?: number) => void }) {
-  const { w, h } = useWindow(), pack = useTiles(view.pack, pool), mine = useTiles(view.pool, pool), [held, setHeld] = useState<number | null>(null), [going, setGoing] = useState<number | null>(null)
+  const { w, h } = useWindow(), pack = useTiles(view.pack, pool, true), mine = useTiles(view.pool, pool), [held, setHeld] = useState<number | null>(null), [going, setGoing] = useState<number | null>(null)
   const turn = `${view.round}/${view.pick}`, last = useRef(turn)
   useEffect(() => { if (last.current !== turn) { last.current = turn; noise('cardsPass') } setHeld(null); setGoing(null); onLook(null) }, [turn, noise, onLook])
   // One that couldn't be taken after all comes back.

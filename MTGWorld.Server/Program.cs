@@ -51,6 +51,14 @@ var app = builder.Build();
 app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Duels>().Stop());
 using var tidy = new Timer(_ => app.Services.GetRequiredService<Duels>().Tidy(DateTime.UtcNow), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 app.UseResponseCompression();
+// The game itself, as "npm run build" makes it, if it lies in wwwroot (Service/publish.ps1 puts it there; or --webroot says where):
+// then this address is all there is to the game. Without it only the server is here, and vite has the page. What is in /app is named
+// after its content and never changes; everything else is asked after each time.
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = x => x.Context.Response.Headers.CacheControl = x.Context.Request.Path.StartsWithSegments("/app") ? "public, max-age=31536000, immutable" : "no-cache",
+});
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(settings.AssetsRoot),

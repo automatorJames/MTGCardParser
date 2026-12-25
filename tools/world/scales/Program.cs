@@ -22,11 +22,16 @@ using MTGWorld.Server;
 //   --seconds 60          no game is begun after so long (the decks come in a mixed order, so a part of them is a fair sample)
 //   --sets Alpha,Arabian  only creatures of these files of MTGWorld.Server/Rivals and the client's src/world/rivals
 //   --waylayers 0         instead of the creatures, the guards, ambushers and couriers (MTGWorld.Server/Waylayers.cs) with the decks they have when that many sets past Alpha are out
+//   --learned             creatures that learn (MTGWorld.Server/Rivals/Learned.cs) have their second deck and are one stronger; without the others
 //   --deck list.txt       another deck for the player, as text ("4 Craw Wurm" a line); may be given again; without the starters
 //   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
 //                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
 //   --all games.csv       instead: every creature against a spread of the others, evenly; writes who won, for tools/world/ratings.py to rate them by
 //   --write games.csv     writes every game on the road as --all does, the player's deck first
+//   --grow climb.json     instead: players who grow. Four with each starter deck duel their way to two hundred won duels, with what the game pays and
+//                         sells, and their decks on the way are written down (Climb.cs says how they live); some six minutes. --lines 2 for two with each
+//   --climb climb.json    instead: how those decks fare at every stage, near home, against each strength and against the guardian that is next (CLIMB.md);
+//                         with the word guardians, how they fare against each of them that they could walk up to
 //   --guardians a.json    instead: the guardians as GET /api/world/guardians?released=0 of a running server gives them, against the players' decks at
 //                         twenty life, with all they begin with. By name (keys) only those named; may be given again, for other times
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
@@ -40,8 +45,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 List<string> names = [], files = [], sets = [], lairs = [];
 List<Rules> ways = [];
-var (threads, seconds, real, think, apiece) = (8, 60.0, false, false, 1);
-string all = null, quick = null, write = null;
+var (threads, seconds, real, think, apiece, learned) = (8, 60.0, false, false, 1, false);
+string all = null, quick = null, write = null, grow = null, climb = null;
+var lines = 4;
 int? waylayers = null;
 for (var i = 0; i < args.Length; i++)
     switch (args[i])
@@ -53,6 +59,10 @@ for (var i = 0; i < args.Length; i++)
         case "--guardians": lairs.Add(args[++i]); break;
         case "--try": ways.Add(Rules.Read(args[++i])); break;
         case "--all": all = args[++i]; break;
+        case "--learned": learned = true; break;
+        case "--grow": grow = args[++i]; break;
+        case "--climb": climb = args[++i]; break;
+        case "--lines": lines = int.Parse(args[++i]); break;
         case "--write": write = args[++i]; break;
         case "--real": real = true; break;
         case "--each": apiece = int.Parse(args[++i]); break;
@@ -86,7 +96,12 @@ foreach (var file in Directory.GetFiles(Path.Combine(root, "MTGWorld.Client/src/
 List<Side> foes = [];
 // (Guards are as strong as four and more, ambushers and couriers as the land they are met in.)
 if (waylayers is { } released)
-    foes.AddRange(Waylayers.All.Select(x => new Side(x.Name, new Deck(x.Name, catalog.Cards(x.At(released).Deck)), Waylayers.Guards.Contains(x) ? 4 : Waylayers.Couriers.Contains(x) ? 2 : 3, Waylayers.Guards.Contains(x) ? 30 : Waylayers.Couriers.Contains(x) ? 8 : 12, Waylayers.Guards.Contains(x) ? 40 : Waylayers.Couriers.Contains(x) ? 12 : 24)));
+{
+    // Some guards have a life of their own, for a deck that is better or worse than the others'.
+    var lives = Regex.Matches(File.ReadAllText(Path.Combine(root, "MTGWorld.Client/src/world/waylayers.ts")), @"name: '([^']*)', girth: \[[^\]]*\], life: \[(\d+), (\d+)\]").ToDictionary(x => x.Groups[1].Value, x => (Least: int.Parse(x.Groups[2].Value), Most: int.Parse(x.Groups[3].Value)));
+    var hard = Regex.Matches(File.ReadAllText(Path.Combine(root, "MTGWorld.Client/src/world/waylayers.ts")), @"name: '([^']*)', girth: [^}]*strength: 5").Select(x => x.Groups[1].Value).ToHashSet();
+    foes.AddRange(Waylayers.All.Select(x => new Side(x.Name, new Deck(x.Name, catalog.Cards(x.At(released).Deck)), Waylayers.Guards.Contains(x) ? (hard.Contains(x.Name) ? 5 : 4) : Waylayers.Couriers.Contains(x) ? 2 : 3, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Least : Waylayers.Couriers.Contains(x) ? 8 : 12, Waylayers.Guards.Contains(x) ? lives.GetValueOrDefault(x.Name, (Least: 30, Most: 40)).Most : Waylayers.Couriers.Contains(x) ? 12 : 24)));
+}
 else foreach (var x in Rivals.All)
 {
     if (!traits.TryGetValue(x.Name, out var t))
@@ -94,7 +109,10 @@ else foreach (var x in Rivals.All)
     else if (x.Deck.FirstOrDefault(c => catalog.Definition(c.Name) is null) is { } unknown)
         Console.WriteLine($"{x.Name} is left out: the engine can't run {unknown.Name}");
     else if (sets.Count == 0 || sets.Contains(t.Set, StringComparer.OrdinalIgnoreCase))
-        foes.Add(new Side(x.Name, new Deck(x.Name, catalog.Cards(x.Deck)), t.Strength, t.Least, t.Most));
+        if (!learned)
+            foes.Add(new Side(x.Name, new Deck(x.Name, catalog.Cards(x.Deck)), t.Strength, t.Least, t.Most));
+        else if (Learned.All.TryGetValue(x.Name, out var later))
+            foes.Add(new Side(x.Name, new Deck(x.Name, catalog.Cards(later.Deck.Deck)), Math.Min(5, t.Strength + 1), t.Least, t.Most));
 }
 List<(string File, Side Side, Ahead Ahead)> guardians = [];
 foreach (var file in lairs)
@@ -112,6 +130,22 @@ if (players.Count == 0)
     players = [.. Starters.Names.Select((x, i) => new Side(x, new Deck("You", catalog.Cards(Starters.Deck(i)))))];
 Console.WriteLine($"{foes.Count} creatures, {players.Count} decks to play them with; read in {clock.Elapsed.TotalSeconds:F0}s");
 
+if (grow is not null || climb is not null)
+{
+    var life = new Climb(settings, catalog, traits, (yours, theirs, with, links, seed) =>
+    {
+        var (you, them) = Balance.Sides(with, links);
+        HeadStart Start(SideView x) => new(x.Lands, x.Cards, [.. x.InPlay.Select(catalog.Definition)]);
+        var house = with.House is { Count: > 0 } ? SeatAhead.House(catalog, with.House) : null;
+        var state = Sit(yours, theirs, with.Strength, (you.Life, them.Life), (Start(you), Start(them)), house, seed, real ? apiece : 0, null).State;
+        return (state.Winner is { } winner ? state.Player(winner).Name == "You" : null, state.Turn);
+    }, threads, seconds);
+    if (grow is not null)
+        life.Grow(grow, lines);
+    if (climb is not null)
+        life.Weigh(climb, names.Contains("guardians"));
+    return;
+}
 if (think)
 {
     Think();
@@ -196,7 +230,11 @@ static void Write(string path, IEnumerable<Result> played) =>
 // The cards of these decks alone: reading all there are takes most of a minute.
 DeckCatalog Read()
 {
-    var wanted = Duels.Decks.SelectMany(x => x.Main).Concat(waylayers is { } late ? Waylayers.All.SelectMany(x => x.At(late).Deck) : []).Select(x => x.Name).Concat(lairs.SelectMany(x => System.Text.Json.JsonSerializer.Deserialize<Lair[]>(File.ReadAllText(x), System.Text.Json.JsonSerializerOptions.Web)).SelectMany(x => x.Deck.Select(c => c.Name).Concat(x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest"))).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
+    // Those who grow may come by any card there is in the game.
+    var pages = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Calendar", "sets.json"));
+    var every = grow is null && climb is null ? [] : System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement[]>(pages).SelectMany(x => new[] { "common", "uncommon", "rare" }.SelectMany(r => x.GetProperty(r).EnumerateArray())).Select(x => new DeckEntry(x.GetString(), 1))
+        .Concat(Guardians.All.SelectMany(x => new[] { x.Early, x.Middle, x.Late }).SelectMany(x => new Rival("", "", x.Deck).Deck.Concat((x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest").Select(c => new DeckEntry(c, 1)))));
+    var wanted = Duels.Decks.SelectMany(x => x.Main).Concat(Learned.All.Values.SelectMany(x => x.Deck.Deck)).Concat(waylayers is { } late ? Waylayers.All.SelectMany(x => x.At(late).Deck) : []).Concat(every).Select(x => x.Name).Concat(lairs.SelectMany(x => System.Text.Json.JsonSerializer.Deserialize<Lair[]>(File.ReadAllText(x), System.Text.Json.JsonSerializerOptions.Web)).SelectMany(x => x.Deck.Select(c => c.Name).Concat(x.Ahead.Play ?? []).Append(x.Ahead.House ?? "Forest"))).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
     var folder = Directory.CreateTempSubdirectory("scales").FullName;
     try
     {
@@ -241,21 +279,25 @@ List<Result> Play(IReadOnlyList<Job> jobs)
 Game Table(Job job, int think, Func<IDecisionMaker, IDecisionMaker> watch)
 {
     var body = job.Theirs.Least + new Random(job.Seed).Next(job.Theirs.Most - job.Theirs.Least + 1);
-    BotSpec Threaded(BotSpec bot) => bot.Kind == "search" ? new BotSpec(bot.Kind, new(bot.Settings) { ["threads"] = think.ToString(), ["seconds"] = quick ?? bot.Settings.GetValueOrDefault("seconds", "0") }) : bot;
-    IDecisionMaker you = BotFactory.Create(think > 0 && watch is null ? Threaded(new BotSpec("search", new() { ["rollouts"] = "32" })) : new BotSpec("heuristic"), job.Seed, likely);
-    IDecisionMaker foe = BotFactory.Create(think > 0 ? Threaded(Duels.Player(job.Theirs.Strength)) : new BotSpec("heuristic"), job.Seed + 7919, likely);
-    if (watch is not null)
-        foe = watch(foe);
-    var (yours, theirs) = (job.Yours.Deck with { PlayerName = "You" }, job.Theirs.Deck with { PlayerName = "Foe" });
     var lives = (You: job.Rules.You, Foe: job.Rules.Foe(job.Theirs.Strength, body));
     var land = new HeadStart(job.Rules.Lands);
     var a = job.Ahead;
     var theirStart = a is null ? land : new HeadStart(a.Lands, a.Cards, a.Play is null ? null : [.. a.Play.Select(catalog.Definition)]);
     if (a is not null)
         lives.Foe += a.Life;
-    var house = a?.House is null ? null : SeatAhead.House(catalog, [a.House]);
-    var first = job.Seed % 2 == 0;
-    var game = Game.Start(first ? [yours, theirs] : [theirs, yours], first ? [you, foe] : [foe, you], job.Seed, mulligans: true, lives: first ? [lives.You, lives.Foe] : [lives.Foe, lives.You], ahead: first ? [land, theirStart] : [theirStart, land], house: house);
+    return Sit(job.Yours.Deck, job.Theirs.Deck, job.Theirs.Strength, lives, (land, theirStart), a?.House is null ? null : SeatAhead.House(catalog, [a.House]), job.Seed, think, watch);
+}
+
+Game Sit(Deck yours, Deck theirs, int strength, (int You, int Foe) lives, (HeadStart You, HeadStart Foe) ahead, IReadOnlyList<HouseRule> house, int seed, int think, Func<IDecisionMaker, IDecisionMaker> watch)
+{
+    BotSpec Threaded(BotSpec bot) => bot.Kind == "search" ? new BotSpec(bot.Kind, new(bot.Settings) { ["threads"] = think.ToString(), ["seconds"] = quick ?? bot.Settings.GetValueOrDefault("seconds", "0") }) : bot;
+    IDecisionMaker you = BotFactory.Create(think > 0 && watch is null ? Threaded(new BotSpec("search", new() { ["rollouts"] = "32" })) : new BotSpec("heuristic"), seed, likely);
+    IDecisionMaker foe = BotFactory.Create(think > 0 ? Threaded(Duels.Player(strength)) : new BotSpec("heuristic"), seed + 7919, likely);
+    if (watch is not null)
+        foe = watch(foe);
+    (yours, theirs) = (yours with { PlayerName = "You" }, theirs with { PlayerName = "Foe" });
+    var first = seed % 2 == 0;
+    var game = Game.Start(first ? [yours, theirs] : [theirs, yours], first ? [you, foe] : [foe, you], seed, mulligans: true, lives: first ? [lives.You, lives.Foe] : [lives.Foe, lives.You], ahead: first ? [ahead.You, ahead.Foe] : [ahead.Foe, ahead.You], house: house);
     game.Run(80);
     return game;
 }

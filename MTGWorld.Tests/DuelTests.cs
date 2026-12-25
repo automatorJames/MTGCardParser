@@ -152,6 +152,31 @@ public sealed class DuelTests : IDisposable
         Assert.Equal((yours, theirs, 2, 2), (you.Life, them.Life, you.Lands, them.Lands));
     }
 
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(1, 1, 0)]
+    [InlineData(2, 1, 0)]
+    [InlineData(3, 2, 0)]
+    [InlineData(5, 2, 1)]
+    public void Towns_help_whoever_goes_to_a_guardian(int links, int cards, int lands)
+    {
+        var (you, them) = Balance.Sides(new Challenge("Juggernaut", null, 5, 20, Balance.Guardian), links);
+        Assert.Equal((20, cards, lands), (you.Life, you.Cards, you.Lands));
+        Assert.Equal((20, 0, 0), (them.Life, them.Cards, them.Lands));
+    }
+
+    [Fact]
+    public void With_the_little_ones_the_ante_is_two_commons()
+    {
+        for (var color = 0; color < 5; color++)
+        {
+            var x = Begin(color);
+            var duel = _duels.Begin(x.Id, new Challenge(Young.All[color].Name, null, 1, 10));
+            Assert.All(new[] { duel.Yours, duel.Theirs }, c => Assert.Equal((0, false), (_cards.Market.Of(c).Rarity, Starters.IsFree(c))));
+            Assert.Contains(Young.All[color].Deck, c => c.Name == duel.Theirs);
+        }
+    }
+
     [Fact]
     public void Conceding_costs_the_card_staked_and_leaves_the_deck_a_land_in_its_place()
     {

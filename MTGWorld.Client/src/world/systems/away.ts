@@ -1,4 +1,5 @@
-import { ROSTER, sizeOf } from '../mobs.ts'
+import { hasLearned, ROSETTE } from '../learned.ts'
+import { ROSTER, SET_NAMES, sizeOf } from '../mobs.ts'
 import { spawn } from '../sim/people.ts'
 import { remove } from '../sim/blow.ts'
 import type { Actor, Look } from '../sim/types.ts'
@@ -21,7 +22,7 @@ export function gone(): Gone {
     if (!k) at.face ??= { look: 'drifter', name: x.foe.replace(/^the /, '') }
     const life = k ? Math.round((k.life[0] + k.life[1]) / 2) : 20
     return Object.assign(spawn(sim, 'roam', at.x, at.y, x.strength, undefined, {
-      strength: x.strength, life, size: sizeOf(life), deck: x.creature, set: at.face ? null : k!.set, look: at.face?.look ?? ((x.shiny ? `shiny/${k!.look}` : k!.look) as Look), name: at.face?.name ?? `${x.shiny ? 'Shiny ' : ''}${k!.name}`,
+      strength: x.strength, life, size: sizeOf(life), deck: x.creature, set: at.face ? null : k!.set, look: at.face?.look ?? ((x.shiny ? `shiny/${k!.look}` : hasLearned(SET_NAMES.indexOf(k!.set), sim.released) ? k!.look + ROSETTE : k!.look) as Look), name: at.face?.name ?? `${x.shiny ? 'Shiny ' : ''}${k!.name}`,
       ...(k && !at.face && { pace: (k.pace[0] + k.pace[1]) / 2, poise: k.poise, jumps: !!k.jumps, girth: k.girth, still: !!k.still }),
     }), { post: `away/${x.id}` })
   }
@@ -41,7 +42,7 @@ export function gone(): Gone {
           let spot = spotNear(sim, sim.player, NEAR, OFF)
           for (let i = 0; i < 6 && spot && [...me.at].some(([id, o]) => id !== x.id && Math.hypot(o.x - spot!.x, o.y - spot!.y) < 30); i++) spot = spotNear(sim, sim.player, NEAR, OFF + i * 8)
           if (!spot) continue
-          const face = at?.face ?? (last?.deck === x.creature && !last.look.startsWith('shiny/') && !ROSTER.some(k => k.look === last!.look) ? { look: last.look, name: last.name } : undefined)
+          const face = at?.face ?? (last?.deck === x.creature && !last.look.startsWith('shiny/') && !last.look.endsWith(ROSETTE) && !ROSTER.some(k => k.look === last!.look) ? { look: last.look, name: last.name } : undefined)
           me.at.set(x.id, (at = { ...spot, ...(face && { face }) }))
         }
         me.who.set(x.id, make(sim, x, at))

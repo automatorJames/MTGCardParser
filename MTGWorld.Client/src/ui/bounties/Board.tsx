@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useCards } from '../../cards/hooks.ts'
 import { Mark } from '../../cards/Copies.tsx'
-import { PixelCard } from '../../cards/PixelCard.tsx'
+import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import type { Bounty } from '../../world/bounties/written.ts'
 import type { Held } from '../../world/systems/bounties.ts'
@@ -9,7 +9,7 @@ import type { ScreenProps } from '../screens/screen.ts'
 import { type Board as Hanging, board, drop, hand, many, type Offer, take, useBounties } from './api.ts'
 import './bounties.css'
 import { Pic } from './Pic.tsx'
-import { Reward } from './Reward.tsx'
+import { paysFor, Reward } from './Reward.tsx'
 
 /** Where the board is that is being read; without it one only looks through what one holds. */
 export interface At { town: number; name: string; land: number }
@@ -21,7 +21,7 @@ const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.k
 export function Board({ with: at, onClose, game }: ScreenProps) {
   const town = at as At | undefined, mine = useBounties(), { day } = game.sim
   const [hanging, setHanging] = useState<Hanging | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false)
-  const [giving, setGiving] = useState<Held | null>(null), [paid, setPaid] = useState<Held | null>(null), [leaving, setLeaving] = useState<number | null>(null)
+  const [giving, setGiving] = useState<Held | null>(null), [paid, setPaid] = useState<{ held: Held; given?: number } | null>(null), [leaving, setLeaving] = useState<number | null>(null)
   const held = mine?.held ?? [], most = mine?.most ?? 3
 
   const read = useCallback(async () => { if (town) setHanging(await board(town.town, day, town.land)) }, [town, day])
@@ -31,7 +31,7 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
     try { await what() } catch (e) { setTrouble((e as Error).message) }
     setBusy(false)
   }
-  const pay = (h: Held, copies?: number[]) => go(async () => { await hand(h.id, copies); setGiving(null); setPaid(h) })
+  const pay = (h: Held, copies?: number[], given?: number) => go(async () => { await hand(h.id, copies); setGiving(null); setPaid({ held: h, given }) })
 
   return (
     <div className="sheet bounties" role="dialog" aria-label="Bounties">
@@ -41,7 +41,7 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
         <button className="close" onClick={onClose}>Close</button>
       </header>
       {trouble ? <p className="oops" role="alert">{trouble}</p> : null}
-      {paid ? <Paid held={paid} onDone={() => setPaid(null)} /> : giving ? <Hand held={giving} busy={busy} onGive={c => void pay(giving, c)} onBack={() => setGiving(null)} /> : (
+      {paid ? <Paid {...paid} onDone={() => setPaid(null)} /> : giving ? <Hand held={giving} busy={busy} onGive={(c, worth) => void pay(giving, c, worth)} onBack={() => setGiving(null)} /> : (
         <div className="bounty-body">
           {town ? (
             <div className="cork">
@@ -97,8 +97,11 @@ function Notice({ of: { bounty: b, prize }, n, children }: { of: Offer; n: numbe
   )
 }
 
+/** The most any store gives of what a card is worth (Terms.Best on the server). */
+const STORES = 0.65
+
 /** The cards that would do, of which so many are laid out to be given away. Those one would miss least are laid out already. */
-function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGive: (copies: number[]) => void; onBack: () => void }) {
+function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGive: (copies: number[], worth: number) => void; onBack: () => void }) {
   const { pool } = useCards(), player = usePlayer(), b = held.bounty as Extract<Bounty, { kind: 'collect' }>, { count } = b.wants, different = 'different' in b.wants && !!b.wants.different
   const all = useMemo(() => {
     const copies = new Map(player?.cards.flatMap(p => p.copies.map(c => [c.id, { ...c, name: p.name }] as const)))
@@ -107,6 +110,7 @@ function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGiv
   const [chosen, setChosen] = useState<number[]>(() => { const names = new Set<string>(), out: number[] = []; for (const c of all) if (out.length < count && !(different && names.has(c.name))) { names.add(c.name); out.push(c.id) } return out })
   const deck = player?.decks.find(d => d.id === player.deckId), carried = new Set(deck?.main.map(x => x.name)), nameOf = (id: number) => all.find(c => c.id === id)?.name
   const toggle = (id: number) => setChosen(was => was.includes(id) ? was.filter(x => x !== id) : [...was.filter(x => !(different && nameOf(x) === nameOf(id))), id].slice(-count))
+  const worth = all.reduce((n, c) => n + (chosen.includes(c.id) ? c.worth : 0), 0)
   return (
     <div className="handing">
       <h3>{b.name}</h3>
@@ -115,24 +119,25 @@ function Hand({ held, busy, onGive, onBack }: { held: Held; busy: boolean; onGiv
         {all.map(c => { const card = pool?.byName.get(c.name); return (
           <button key={c.id} className="pocket" aria-pressed={chosen.includes(c.id)} aria-label={`${c.name}, ${c.grade}`} onClick={() => toggle(c.id)}>
             <span>{card ? <PixelCard card={card} width={150} /> : null}<Mark of={c} /></span>
-            <small>{carried.has(c.name) ? 'In the deck you carry' : '\u00a0'}</small>
+            <small><Coins n={c.worth} />{carried.has(c.name) ? ' In the deck you carry' : ''}</small>
           </button>
         ) })}
       </div>
-      <p className="bounty-choice"><button onClick={onBack}>Keep them</button><button className="go" disabled={busy || chosen.length !== count} onClick={() => onGive(chosen)}>Give away {many(chosen.length)} of {many(count)}</button></p>
+      <p>{chosen.length ? <>Worth <Coins n={worth} />. A store would give you <Coins n={Math.floor(worth * STORES)} /> at the very best. {held.bounty.giver.split(',')[0]} pays <Coins n={paysFor(held.prize, worth)} />.</> : '\u00a0'}</p>
+      <p className="bounty-choice"><button onClick={onBack}>Keep them</button><button className="go" disabled={busy || chosen.length !== count} onClick={() => onGive(chosen, worth)}>Give away {many(chosen.length)} of {many(count)}</button></p>
     </div>
   )
 }
 
 /** The thanks, and what was paid. */
-function Paid({ held, onDone }: { held: Held; onDone: () => void }) {
+function Paid({ held, given, onDone }: { held: Held; given?: number; onDone: () => void }) {
   const b = held.bounty
   return (
     <div className="bounty-paid" role="status">
       <div className="pic"><Pic of={b} size={128} /></div>
       <h3>{b.name}{b.kind === 'hunt' ? `, ${b.title}` : ''}</h3>
       <blockquote>{b.thanks}<footer>{b.giver}</footer></blockquote>
-      <Reward of={held.prize} width={190} />
+      <Reward of={held.prize} width={190} given={given} />
       <button className="go" autoFocus onClick={onDone}>Thank you</button>
     </div>
   )

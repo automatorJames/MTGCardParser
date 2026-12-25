@@ -1,5 +1,7 @@
 // What a new game may be called: a mage's name, of the land they come from.
 
+export const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
+
 const FIRST = [
   ['Alda', 'Bram', 'Celia', 'Garrick', 'Isolde', 'Linnet', 'Perrin', 'Rosalind', 'Tobias', 'Wenna'],
   ['Amaris', 'Corin', 'Delphi', 'Finnian', 'Isla', 'Marlow', 'Nerys', 'Ondine', 'Sabine', 'Teague'],

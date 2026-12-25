@@ -1,4 +1,4 @@
-import { ask, current, type Entry, mine, world } from '../cards/world.ts'
+import { ask, current, type Entry, mine, type Player, world } from '../cards/world.ts'
 
 // Packs and drafts at the game's server: MTGWorld.Server/Draft/Shapes.cs says what each thing is.
 
@@ -7,7 +7,7 @@ export interface PackCard { name: string; set: string; rarity: number; foil: boo
 export interface PackOffer { set: string; name: string; released: string; price: number; cards: number; loosePrice: number; looseCards: number }
 export interface SealedView { id: number; set: string; name: string; count: number }
 export interface PacksView { coins: number; shelf: PackOffer[]; sealed: SealedView[] }
-export interface OpenedView { set: string; name: string; cards: PackCard[]; worth: number; new: string[]; packs: PacksView }
+export interface OpenedView { set: string; name: string; cards: PackCard[]; worth: number; new: string[]; packs: PacksView; /** What the player had before these came. */ had?: Player | null }
 export interface Prize { place: number; packs: number; coins: number; words: string; free: number }
 export interface OfferView { set: string; name: string; fee: number; packs: string[]; prizes: Prize[]; lent: { fee: number; keep: number; prizes: Prize[] } }
 export interface DrafterView { seat: number; name: string; you: boolean; habit: string | null; picks: number; mood: number }
@@ -31,11 +31,13 @@ async function changing<T>(path: string, body: unknown = {}): Promise<T> {
   return answer
 }
 
+const opening = async (path: string, body?: unknown): Promise<OpenedView> => { const had = current(); return { ...(await changing<OpenedView>(path, body)), had } }
+
 export const hall = {
   packs: () => ask<PacksView>(mine('/packs')),
   buy: (set: string, price: number) => changing<PacksView>('/packs/buy', { set, price }),
-  loose: (set: string, price: number) => changing<OpenedView>('/packs/loose', { set, price }),
-  open: (pack: number) => changing<OpenedView>(`/packs/${pack}/open`),
+  loose: (set: string, price: number) => opening('/packs/loose', { set, price }),
+  open: (pack: number) => opening(`/packs/${pack}/open`),
   offers: () => ask<OfferView[]>(mine('/draft/offers')),
   current: async () => (await ask<DraftView | undefined>(mine('/draft'))) ?? null,
   signUp: (town: string, set: string, games: number, lent: boolean) => changing<DraftView>('/draft', { town, set, games, lent }),

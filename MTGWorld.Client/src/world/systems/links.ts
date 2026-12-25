@@ -1,6 +1,7 @@
 import type { Site } from '../area.ts'
 import { fill, GOSSIP, HELD, HELPED, HURRY, LEFT, LOST, midway, NUISANCES, SAVED, SIDES, THREAT } from '../factions/words.ts'
-import { rollMob, ROSTER } from '../mobs.ts'
+import { hasLearned, ROSETTE } from '../learned.ts'
+import { rollMob, ROSTER, SET_NAMES } from '../mobs.ts'
 import { pick } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { remove } from '../sim/blow.ts'
@@ -68,7 +69,7 @@ export function links(): Links {
     const { blocked, hurdle, w } = sim.world, free = (x: number, y: number) => { const k = Math.floor(y) * w + Math.floor(x); return !blocked[k] && !hurdle[k] && !sim.world.sites.some(s => s !== town && Math.hypot(s.x - x, s.y - y) < 2) }
     const [x, y] = ([[2.9, 0.7], [-2.9, 0.7], [2.9, 1.7], [-2.9, 1.7], [2.2, 2.6], [-2.2, 2.6], [0, 3.4]] as const).map(([u, v]) => [town.ex + u, town.ey + v]).find(([x, y]) => free(x, y)) ?? [town.ex + 2.9, town.ey + 0.7]
     const kind = rollMob('roam', t.side, t.strength, sim.random, 0, sim.released)
-    const a = spawn(sim, 'guard', x, y, t.strength, t.side, { ...kind, ...likeness(t.deck), behavior: 'guard', name: t.name, deck: t.deck, strength: t.strength, life: t.life })
+    const a = spawn(sim, 'guard', x, y, t.strength, t.side, { ...kind, ...likeness(t.deck, sim.released), behavior: 'guard', name: t.name, deck: t.deck, strength: t.strength, life: t.life })
     a.post = t.key
     if (sim.banished) { remove(sim, a); sim.banished.push(a) }
   }
@@ -156,9 +157,9 @@ export function links(): Links {
 }
 
 /** What a kind of creature looks like, from its own card. */
-function likeness(deck: string) {
+function likeness(deck: string, released: number) {
   const k = ROSTER.find(r => r.name === deck)!
-  return { look: k.look, girth: k.girth, set: k.set, still: false }
+  return { look: (hasLearned(SET_NAMES.indexOf(k.set), released) ? k.look + ROSETTE : k.look), girth: k.girth, set: k.set, still: false }
 }
 
 /** What there is to say in a town of late, the most pressing first. */

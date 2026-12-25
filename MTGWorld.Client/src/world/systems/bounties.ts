@@ -10,7 +10,7 @@ import type { Actor } from '../sim/types.ts'
 import type { System } from './system.ts'
 
 /** What a bounty pays, down to the very card. */
-export interface Prize { coins: number; card?: string | null; set?: string | null; foil: boolean; pack?: string | null; packName?: string | null }
+export interface Prize { coins: number; card?: string | null; set?: string | null; foil: boolean; pack?: string | null; packName?: string | null; /** For cards sought: so many hundredths of what they are worth are paid on top. */ share?: number }
 /** A bounty the player has taken, as the game's server tells of it. Ready is all but paid; fits are the copies that would do for a collection, those least missed first. */
 export interface Held { id: number; key: string; town: number; townName: string; land: number; ready: boolean; bounty: Bounty; prize: Prize; fits?: number[] | null }
 

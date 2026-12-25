@@ -72,14 +72,14 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 
 **The calendar** (`MTGWorld.Server/Calendar`) is the thirty sets with their cards by the rarity they had in each, from `sets.json`, which `tools/world/sets.py` writes from the bulk file. Alpha stands for Beta and Unlimited too; basic lands are in no set and always out. `Calendar` is the game's `ICalendar`.
 
-**Packs** are 11 commons, 3 uncommons, 1 rare; those of Arabian Nights, Antiquities, The Dark and Fallen Empires are eights, 6 commons and 2 from the uncommon sheet, of which three in ten are rares. One card in 40 is a foil. Cards from 400 coins on turn up one sixth as often as their neighbors, as in the shops. A pack costs 12% more than it is worth on the average.
+**Packs** are 11 commons, 3 uncommons, 1 rare; those of Arabian Nights, Antiquities, The Dark and Fallen Empires are eights, 6 commons and 2 from the uncommon sheet, of which three in ten are rares. One card in 40 is a foil. Cards from 400 coins on turn up one sixth as often as their neighbors, as in the shops. What a pack costs is under What things pay.
 
-**The draft** (`MTGWorld.Server/Draft`): eight at the table, three packs of fifteen, left, right, left; small sets are drafted after their big one (Tempest, Tempest, Stronghold), the eights filled up from Alpha or Legends. The seven are townsfolk with a color and a temper. They judge cards by what is printed on them (`Ratings`), not by the market, but nobody passes a Black Lotus. Then a deck of forty, three rounds of single elimination in which everyone plays on for a place, twenty life, no ante. The others' games are played out by rule of thumb on three low-priority threads. The whole draft is one json row (`WorldDraft`), saved after every pick. The fee is the packs' worth and a quarter; selling all one drafts comes to about the same.
+**The draft** (`MTGWorld.Server/Draft`): eight at the table, three packs of fifteen, left, right, left; small sets are drafted after their big one (Tempest, Tempest, Stronghold), the eights filled up from Alpha or Legends. The seven are townsfolk with a color and a temper. They judge cards by what is printed on them (`Ratings`), not by the market, but nobody passes a Black Lotus. Then a deck of forty, three rounds of single elimination in which everyone plays on for a place, twenty life, no ante. The others' games are played out by rule of thumb on three low-priority threads. The whole draft is one json row (`WorldDraft`), saved after every pick. What it costs is under What things pay.
 
 ### Packs and drafts
 
 - **Packs** (`src/ui/packs`, `src/draft`, server `Calendar/Pack.cs` and `Draft/`): screen `packs` holds those one has, unopened (its button is there while there are any); `packrack` with `{ shop }` is the rack in a card shop. A store of another kind puts `<PackShelf packs={some of hall.packs().offers} onPacks onLoose noise />` in its own screen, and `<Opening>` tears one open. Whoever gives a pack as a reward calls `DraftStore.AddPacks(w, player, set, count, source)`; the player opens it when they like. The wrappers are drawn in `src/draft/wrapper.ts`, a line of `PACKS` for each set: a new set needs one.
-- **Drafts** (`src/ui/draft`, server `Draft/`): the poster by the door of a town's card shop (`src/world/systems/drafting.ts`) opens screen `draft` with `{ town, id, day }`; without them it is the draft one is in. The server keeps everything at every pick, and a game left in the middle of a draft opens at its table (`atOnce` in `ui/screens/screen.ts`, which any screen may use). Two ways: buy the packs (the fee is 1.45 times what they are worth, all cards kept) or play with the shop's (60 to 120 coins; three cards kept, free up to a worth that goes by place, the rest paid). `DraftHallTests` and `DraftTests` hold that neither can be done for the money without winning: run them after touching fees, prizes or card values.
+- **Drafts** (`src/ui/draft`, server `Draft/`): the poster by the door of a town's card shop (`src/world/systems/drafting.ts`) opens screen `draft` with `{ town, id, day }`; without them it is the draft one is in. The server keeps everything at every pick, and a game left in the middle of a draft opens at its table (`atOnce` in `ui/screens/screen.ts`, which any screen may use). Two ways: buy the packs (all cards kept) or play with the shop's (60 to 120 coins; three cards kept, free up to a worth that goes by place, the rest paid). `DraftHallTests` and `DraftTests` hold that neither can be done for the money without winning: run them after touching fees, prizes or card values.
 - The seven are drawn from 22 townsfolk in `src/draft/cast.ts`, with what they say as cards come round, before a match and after it. The names are the server's (`Draft/Drafts.cs`), and a test holds the two lists together.
 - `game.noise(name, force)` makes a noise of the page's own out of `sound/noises`.
 
@@ -100,6 +100,17 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 - **The field guide**: when a duel ends, what was seen of the foe's deck is read from the match's last view and log into WorldSeen (`BooksModule.Seen`); not for a duel nobody won. A creature counts as met when the foe's name has its name in it; someone else playing its deck only adds to what was seen of the deck.
 - **The records** come from the deeds (`duel`, `draft`, `bounty`, `prize`) and from WorldTrade for coins: whoever pays or takes coins must call `w.Note(player, kind, null, null, 0, coins)`, or they aren't counted. Distance (a tile is a yard), jumps, falls and towns are counted by the system `travels` (`travelsOf(sim).count`), saved with the world.
 - **The naturalist's notes** (`src/books/notes.ts`, `NOTES` by a creature's name) and **the Daily Mulligan** (`src/world/mulligan/pages.ts`) are only words. A story has the happening it is for (`when`), the least its numbers must be (`needs`), and for a guardian's whether it is told of one at a pass or in a keep (`home`). `BLANKS` says which blanks each happening must fill; `{player}` and `{town}` may stand anywhere in the paper. The letters and the chess corner follow on from week to week and are printed in order; so do some of the small ads. A new creature needs a note, and a new happening four stories: `tests/mulligan.test.ts` asks for both, and for lengths.
+
+### Collecting
+
+- **The mark on what one lacks.** `PixelCard` takes `offered` (the set the card is from, or true if nobody says), and then `cards/Lacks.tsx` hangs a slip with an empty pocket in the corner of its picture if the player has none of it, a quieter one if they have it from another set, and a gold star if it is the one wished for. Whoever puts a card up for the taking anywhere says `offered`. `but` is a copy that has only just come, `had` the player as they were before: then the slip says "new". What is lacked is decided in `cards/lacks.ts` (`need`), which has no page in it.
+- **One wish.** `MTGWorld.Server/Books/Wish.cs`: `POST /wish {name, set, day}` pins a missing card, no name takes the pin out, and any copy of that set that comes takes it out by itself (deed `wished`). From the next day on one town in four has it on the shelf for its usual price, three days at a time (the precious a sixth as often); one shiny creature and one torn map in three have it. `world/systems/wish.ts` holds what is talked about: the crier, the paper's small ads, a keeper's gossip.
+- **Going round again.** `Album.Rounds`: once a page's first prize is had it may be filled with clean, won or shining copies (keys `clean/alpha/3`, `won/…`, `foil/…`, and `/all` for a whole set after `set/alpha`). A new round is a line there, a word in `Counts`, and in the client a line in `does` (books/album.ts) and `AGAIN` (ui/book/Cards.tsx).
+- **Pressing.** `POST /books/press {name, set}`: eight real copies of one set become one mint foil. A foil is worth two, so nobody does it for money.
+- **After Exodus** a set comes out for every 25 of a stir (`GuardianModule.Stir`): a kind of creature 1, a bounty 1, a full page 2, a dungeon 5, all commons, uncommons or rares 8, a whole set or a tournament 25. The album's contents show it.
+- **The records** begin with the collection; `Guide.Hoard` counts cards by the way they came (deed `card`, `how`). A new `how` wants a word in `came` (cards/Copies.tsx) and in `WAYS` (ui/book/Records.tsx).
+- **The doubtful tray** shows the very copy: its flaw is drawn when it is laid out. Dearer than 120 nothing lies there, so a good eye is no living.
+- **The right button** does what the prompt says unless something is after the player (`pressed`, sim/blow.ts), and creatures that only stroll keep off toys, sights, stones and signs (`giveRoom`, sim/pursuit.ts).
 
 ### Who sits across (`src/foe`)
 
@@ -123,6 +134,16 @@ A new game begins with a set deck of forty Alpha and Beta cards in the player's 
 - `["seconds"]` of a searching bot (`SearchOptions.Seconds`): so much in one turn, all decisions together, each at most half of what is left. A rollout that runs on past that is given up, and with nothing left it plays by its rules of thumb. 0, the usual, changes nothing for the duel service or for matches between bots. The world's have 1.5 (`Duels.Player`).
 - `tools/world/scales -- --think` runs at normal priority, tells the longest turns and how often the creature beats a simple player; `--quick 0` is without the limit, `--quick 1` with another. `--waylayers 0` weighs those by the way with the decks of that many sets past Alpha, and `--real --each 4` gives each bot four threads.
 - Measured (a simple player, 8 threads, one game at a time), without the limit and then with 1.5 s: strength 3 wins 62% and 62%, 4 wins 74% and 73%, 5 wins 76% and 75%. Its own turns over two seconds: 70 of 2572, the longest 26 s; then none of 4206, the longest 1.8 s.
+
+### The duel's screen in the game
+
+- **What the duel client says** (both for the ordinary service and the game): `Prompts.PriorityText`/`Moment` say where the turn has got to in plain words, never a step's name. An X that is paid in mana begins at the most there is mana for (`Prompts.MostMana`) and has a Cancel (`ChooseNumber.Cancelable`, `PromptView.Cancelable`); Enter and the right button take the number shown. "No attack" and "No blocks" aren't lit.
+- **Refused blocks**: `PromptView.Refusals` (`BlockRefusal(Blocker, Attacker?, Why)`, made by `BlockWording`) says for each block that isn't offered why it can't be. The client shows it when such a creature is clicked (`ui.refused`). A new rule about blocking needs a line in `BlockWording.Why`; without one the card that says so is named.
+- **The end of a duel in the game**: `DuelView` has a prop `ending?: (look) => ReactNode` in place of its own panel; the game gives `cards/Ending.tsx` (words in `cards/ending.ts`). It settles the duel as it opens (`POST duels/{id}/leave`, which answers the same when asked again), and the rest of the game hears of it only when the player gets up, so that widgets don't tell their news behind the table. `Table`'s `onOver(told)` says whether the ante has been told of; what a sore one did is told there and then not again (`told` in ui/widgets/things.tsx). Drafts keep the duel client's own panel. A guardian who wins says one of `lines.win` there.
+- **The table is of wood** in the game (`cards.css`, `.at-table .duel .battlefield`), under the same brightness setting as everything on it; mats (`pictures.dress`) lie on it.
+- **Cards**: the text ends short of the power and toughness (`.over-pt`); on a tapped card those and the damage stand upright (`.card-slot.tapped`). The mark of a copy's condition lies at the foot of its picture, by the card's width, so nothing needs to place it any more. `wear.ts` rubs the edges softly from the corners inwards.
+- **Bots**: `Restraint` judges any filter that names permanents (subtypes, lists of kinds, enchant anything) before a harmful spell is cast, and doesn't count what has protection from it.
+- **Engine** (`MTGEngine.Core`), all of it additive: `ChooseNumber.Cancelable` and `Game.AskForX` (backing out of an X, by the way there already was for targets), and `Game.AffordableCount` (a spell that costs more for each target beyond the first, alone with its one kind of target, offers no more of them than can be paid for).
 
 ## Mobs
 
@@ -190,9 +211,31 @@ Where a hunted creature roams or a lost thing lies is for `whereLies` in `src/wo
 
 What is hunted is dueled by the key `bounty/<number>`, and what it is, how strong and with how much life, the server knows. Other modules can do as much: `IWorldModule.Meet` says who is behind a key, `Challenge.Key` comes back in the duel's deed, and `IWorldModule.With` has a part in a deed's own work. Bounties that are paid write the deed `bounty`, with the town.
 
-**Pay.** A won duel pays 6, 12, 19, 28 or 40 coins by strength (`Pay.cs`), and the first win over a kind 4 + 2 × strength more and a pick of one of three cards of its deck, which waits until it is made. Guardians don't pay by it. Every payment is a deed `paid`.
+**Pay** is settled in `Pay.cs` (see What things pay). The first win over a kind also brings a pick of one of three cards of its deck, which waits until it is made. Guardians don't pay by it. Every payment is a deed `paid`.
 
 A system can mark the map with rings (`System.marks`).
+
+### What things pay
+
+- **Drafts.** Two of the seven others are always dealers, who take what sells, and everyone has some eye for a price (`Drafters`, `Temper.Eye`). The fee is the packs' price and two fifths as much again (`Mix.Fee`). The cards are handed over once the first match is played (`Draft.Given`, `Played`, `Earned`); whoever leaves a bought draft before that keeps those of the first pack, and of a lent one nothing. `DraftTests.Nobody_gets_rich_by_drafting_the_dearest_cards` holds it for all thirty sets.
+- **Bounties for cards** pay `BountyBoards.Share` (80) hundredths of what the cards given are worth, more than any store gives (`Terms.Best`, 65) and less than any asks (`Terms.Least`, 90), and the written coins on top (`BountyPrize.For`). Those made up day after day pay few coins on top and no card.
+- **Sleeves** on a counter are only those for sale (`Swag.Shop`), as small pictures (`ui/shop/Sleeves.tsx`).
+- **The deck builder**, while it keeps to the player's own cards, offers only the types, rarities and sets among them (`FilterPanel` `own`, `BuilderGame.sets`).
+- **The sharpest trader** (`TradeRouteTests.Playing_pays_better_than_the_sharpest_trader_lives`) goes to every counter, block, tray, board and stall for forty days and must stay below what three won duels a day pay in coins. Whoever adds a way to come by coins or cards for coins adds it there.
+
+**The climb** is measured by `tools/world/scales` (`--grow`, `--climb`), and what it says is in `tools/world/scales/CLIMB.md`.
+
+**Creatures that keep up.** A creature of the first seven sets (all sixty) has learned once the sixth set after its own is out (`Learned.After` on the server, `AFTER` in `src/world/learned.ts`): it plays its second deck, written as swaps in `MTGWorld.Server/Rivals/Learned.cs` and called after the first with ", Revised", counts as one stronger (5 at most) and wears a blue rosette (`art/looks/rosette.ts`; the look is the creature's with `+rosette`, `MOVED` shifts it by hand). `Rivals.At(name, released)` gives the deck it plays now, `Rivals.Of(name)` its first. The ante screen says so (`Duel.learned`). From eleven sets on no creature of strength 1 is left.
+
+**Towns and guardians.** With one town for a friend the player has a card more in hand against guardians, with three another, with all five a land out too (`Balance.SecondCardLinks`, `LandLinks`); the map says so. A guard whose deck is better or worse than the others' has a `life` of its own in `world/waylayers.ts`.
+
+**Burn.** No deck met on the road (creatures, their second decks, waylayers, the little ones) has quick burn for the whole life of a newcomer: `Balance.QuickBurn`, at most 7 damage in the deck, held by `RivalTests`. Guardians and tables have twenty life and are free to burn.
+
+**Pay.** A won duel pays 18, 28, 40, 56 or 80 coins by strength, the first win over a kind 8 + 4 x strength more; a guardian 150 for the first to 400 for the last. One of the three cards to pick from is of the deck's four best (`PayModule.Best`).
+
+**Packs** cost nine tenths of what their cards come to (`Pack.Share`). It can't be less: at 0.85 filling the shelves of one's own shop out of packs was a living (`OwnShopTests`), and `PackTests` carries every card to whichever of twelve towns gives most.
+
+**The first ante.** Against the little ones of the first minutes (`Young`) the ante is drawn at random from the commons of both decks (`WorldGame.SmallStakes`); everywhere else from all of them.
 
 ## Towns
 
@@ -412,6 +455,25 @@ The Settings button, on the menu and in play, sets how loud the music and the ot
 - **Comeback.** One that roamed and was beaten is followed by another after 300 seconds, in the same land and at least 32 tiles from the player.
 - **Sets.** `sim.released` is the place in `SET_NAMES` of the latest set that is out (0 is Alpha), and only its and earlier creatures roam. Where the player says nothing it is 6, Ice Age.
 - `src/game.ts`: the loop that joins them to the input. `src/ui/` is the menu and the HUD, in React, as is the duel client's `DuelView`.
+
+### What it costs to draw
+
+- **Standing things in the open** (`src/render/still.ts`): the ground, what is built and what grows are kept by squares (`stage.ground`, `stage.buildings`, `stage.greenery`), and a square neither in view nor where the sun looks for shadows isn't looked at at all. Nothing in them is moved again by three: after moving something there, call `settle(it)`. Put a new kind of standing thing in with `add(square, mesh)`.
+- **The ground is made as one goes** (`src/render/terrain.ts`, `GROUND` in `diorama.ts`): squares of 48 tiles, a few milliseconds of work a frame, well before they are in view, and let go of when they are far off. `sudden` makes all that is in sight at once, for when the player is put somewhere.
+- **Shaders** are the hitch one feels: the first of a kind takes 15 to 100 ms. `rehearse` in `diorama.ts` draws one of each kind, unseen, in the second picture of the open. A new kind of material in the open (another mix of map, alphaTest, transparent, side, blending, instanced or not) wants a line there; without one it works and is felt once. **Never add or remove a light in a place that is there already**, nor hide it: every shader is made anew. Set its `intensity` to 0. How much something shines is a uniform (`shining`), so any amount is one shader.
+- **What the graphics card has, the page lets go of** (`fleeting` in `src/render/three.ts`, `Kit.add` does it): a geometry's normals, colors and so on are gone after the first drawing. Give `fleeting(g, true)`, or `Kit.add` a site, to what is pointed at, and don't read or change the arrays of others afterwards. If the card is lost, `anew` makes all of it again.
+- **Pictures of people** not seen for a minute go once there are 1,500 (`SPRITES`).
+- **The first load** is the menu alone (268 KB, before 2,660 KB): the game (`Play`) and the packs are fetched as soon as the menu stands. Keep `src/ui/App.tsx` and `src/ui/menu` from importing the world, `three` or the cards' pictures. If a file of an older build is gone (`vite:preloadError`), the page loads again.
+- **From one address**: `MTGWorld.Server` serves the built page from its `wwwroot` (`--webroot` says otherwise; what is under `/app` is kept for good by the browser, the page itself is asked for each time). `MTGWorld.Server/Service/publish.ps1 -Root C:\MTGWorld -Port 5395 -Start` builds page and server, puts them in `<Root>\app` and starts them. It installs no service and refuses the ports 5380, 5385, 5391 and 5392; matches and logs go to `%LOCALAPPDATA%\MTGDuel\world-published`.
+- **Measuring**: frame gaps in a shared Chrome say little, as a tab in the background gets one frame a second; time `game.advance` with a `readPixels` after it instead.
+- **Open**: every return to the menu and into a game again leaves about 110 nodes behind (before: about 2,300), small canvases that something still holds; the heap grows by about 0.4 MB a time.
+
+### Screens and what stands at the edge
+
+- **Styles.** Every stylesheet is on the page once it has been loaded, so each begins its selectors with a root of its own screens (`.store .slip`, not `.slip`). Shared on purpose: `index.css`, `cards/cards.css`, `cards/copies.css`, `cards/copies/worn.css`. `tests/styles.test.ts` lists each sheet's roots and fails on a selector without one, a root styled in two sheets, keyframes with one name, and an animation that isn't there.
+- **The edge of the screen** is one box (`.edge` in `index.css`) with a bar, a column left and right, news at the top, and the prompt below. Widgets put themselves into it with `<Edge side="...">` (`src/ui/Edge.tsx`) and share one look. Of the news in a column only the latest is up. It is laid out for 1280 by 720 and more, and is hidden while a screen is open.
+- **Under a screen the world stands still** (`Game.shade`): it is drawn once, and again only after a change of size or place. Screens open at once and whole, without fading in.
+- **Names** over people and places are written nearest first (`Overlay.spell`): one that would lie over another goes up, clear of it, or is left out.
 
 ## The server's parts
 

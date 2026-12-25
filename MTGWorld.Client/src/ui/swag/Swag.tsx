@@ -33,7 +33,7 @@ export default function SwagScreen({ onClose }: ScreenProps) {
       <div className="swag-body">
         <section className="laid">
           <div className={`tabletop${on.mats ? '' : ' bare'}`}>
-            {on.mats ? <Pic kind="mats" of={on.mats} width={860} /> : <p>A bare table. It has seen worse.</p>}
+            {on.mats ? <Pic kind="mats" of={on.mats} width={860} /> : <p>A bare table. It would like a mat, if anybody asks.</p>}
             <div className="hand-laid">{some.map(([name, [copy]]) => { const card = pool?.byName.get(name); return card ? <PixelCard key={name} card={card} width={128} copy={copy} /> : null })}</div>
             <div className="beside">
               {on.dice ? <Pic kind="dice" of={on.dice} width={48} /> : null}

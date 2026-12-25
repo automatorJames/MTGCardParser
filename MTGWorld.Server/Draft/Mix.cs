@@ -35,10 +35,10 @@ public sealed record Mix(CardSet Set, IReadOnlyList<IReadOnlyList<(CardSet Set, 
     public IReadOnlyList<string> Names => [.. Packs.Select(x => string.Join(" and ", x.Select(p => p.Set.Name)))];
 
     /// <summary>
-    /// What it costs to sit down: the packs at what they are worth and nearly half as much for the table, in fives. Someone who takes
-    /// nothing but the dearest card of every pack and sells them all comes to nearly as much, and mustn't come to more.
+    /// What it costs to sit down: the packs at a shop's price and two fifths as much again for the table and the prizes, in fives. Someone who takes
+    /// nothing but the dearest card of every pack, loses every match and carries each card to whoever gives most for it mustn't come to as much.
     /// </summary>
-    public int Fee(Market market) => (int)Math.Round(Packs.Sum(x => Pack.Worth(x, market)) * 1.45 / 5) * 5;
+    public int Fee(Market market) => (int)Math.Round(Packs.Sum(x => Pack.Worth(x, market)) * Pack.Share * 1.4 / 5) * 5;
 
     /// <summary>What it costs when the shop lends the cards.</summary>
     public int LentFee(Market market) => Math.Clamp((int)Math.Round(Packs.Average(x => Pack.Worth(x, market)) * 0.35 / 5) * 5, 60, 120);

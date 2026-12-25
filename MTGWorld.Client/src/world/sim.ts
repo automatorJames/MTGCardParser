@@ -9,7 +9,7 @@ import { type Grade, shopGrades } from './shop.ts'
 import { type Actor, type Encounter, GRAVITY, type Happening, type Interest, isActor, type Knack, NO_KNACK, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
 import { grounded, over } from './sim/body.ts'
 import { airborne, jump, leap, stepPlayer, stir, stop, teleport, visit, walkTo } from './sim/walk.ts'
-import { act, ambusher, sweep, swing, threatened } from './sim/blow.ts'
+import { act, ambusher, pressed, sweep, swing, threatened } from './sim/blow.ts'
 import { stepActor } from './sim/pursuit.ts'
 import { enterTown } from './places/town.ts'
 import type { Plan } from './rooms/plan.ts'
@@ -17,6 +17,7 @@ import { enter, goInside, leave, look, within } from './sim/places.ts'
 import { makeSystems } from './systems/index.ts'
 import type { System } from './systems/system.ts'
 import { dismiss, settle } from './sim/meeting.ts'
+import { noStall } from './sim/round.ts'
 import { actor, populate, release, spawn } from './sim/people.ts'
 import { recall, resume, type Snapshot, snapshot } from './sim/snapshot.ts'
 
@@ -42,6 +43,8 @@ export class Sim {
   path: Point[] = []
   errand: Interest | null = null
   stuck = 0
+  /** What holds the player up who is led by the cursor, and the way round it. */
+  readonly stall = noStall()
   /** Something to tell the player, which whoever shows it takes away. */
   notice: string | null = null
   /** What has happened since whoever draws the world last looked, which it empties. */
@@ -273,8 +276,8 @@ export class Sim {
   jump() { if (!this.scene) jump(this) }
   /** Strikes, or in town holds out a hand. */
   swing(toward?: number) { if (!this.scene) swing(this, toward) }
-  /** The one button for doing things. */
-  act(toward?: number) { if (!this.scene) act(this, toward) }
+  /** The one button for doing things. at is whoever or whatever the cursor is over, if that is known. */
+  act(toward?: number, at: Interest | null = null) { if (!this.scene) act(this, toward, at) }
   /** Challenges the guard, or enters the site, that the player stands before. */
   enter() { if (!this.scene) enter(this) }
   enterTown(site: Site) { enterTown(this, site) }
@@ -295,5 +298,7 @@ export class Sim {
   release(released: number) { release(this, released) }
   /** Whether there is a mob within reach of a blow. */
   get threatened(): boolean { return threatened(this) }
+  /** Whether one of them is after the player. */
+  get pressed(): boolean { return pressed(this) }
   grounded(a: Actor): boolean { return grounded(this, a) }
 }

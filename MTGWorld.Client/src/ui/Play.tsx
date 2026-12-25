@@ -101,14 +101,16 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   useEffect(() => { game.current?.shade(shaded) }, [shaded])
   const playing = !!dueling && !dueling.foe
   useEffect(() => { game.current?.table(playing) }, [playing])
-  const over = async () => {
+  /** Gets up from the table. Told: the player has seen there what became of the ante. */
+  const over = async (told = false) => {
     if (!dueling) return
     const { id, foe } = dueling.duel
     let won: boolean | null = null
     try {
       const o = await world.leave(id)
       won = o.won
-      if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
+      if (told) { /* nothing more to say */ }
+      else if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
       else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
     } catch (e) { game.current?.onSay((e as Error).message) }
     save('dueled', id, true)
@@ -148,7 +150,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
-      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={() => void over()} exit={way} /></Suspense>}
+      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
       {foe?.traits && !dueling && (
         <div className="meet" role="status">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Mark, setName } from '../../cards/Copies.tsx'
 import { useCards } from '../../cards/hooks.ts'
 import { PixelCard } from '../../cards/PixelCard.tsx'
@@ -20,7 +20,7 @@ const FACES = ['They look at you, and wait.', 'They\u2019re being polite about i
 
 /** Swapping with one of the townsfolk who collect: one card out of their folder, for two to four of what they are after. */
 export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
-  const { who, town, day, region } = at as Swapping, is = COLLECTORS.find(c => c.key === who)!, { pool, error } = useCards(), player = usePlayer()
+  const { who, town, day, region } = at as Swapping, is = COLLECTORS.find(c => c.key === who)!, { pool, error } = useCards(), player = usePlayer(), before = useRef(player)
   const [told, setTold] = useState<Told | null>(null), [says, setSays] = useState(''), [want, setWant] = useState<number | null>(null), [on, setOn] = useState<number[]>([]), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null), [got, setGot] = useState<Offer | null>(null), [gift, setGift] = useState<Offer | null>(null)
   useEffect(() => {
     let live = true
@@ -45,6 +45,7 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
     setOn([...on, f.copy.id])
   }
   const swap = async () => {
+    before.current = player
     setBusy(true)
     try {
       const { player: p, collector } = await ask<{ player: Player; collector: Told }>(mine(`/collectors/${who}`), 'POST', { offer: want, copies: on })
@@ -53,7 +54,7 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
       setSays(collector.gift ? is.gift : `${any(is.thanks)} ${is.tales[collector.swaps - 1] ?? ''}`)
     } catch (e) { setSays((e as Error).message) } finally { setBusy(false) }
   }
-  const show = (o: Offer, width: number) => { const card = pool?.byName.get(o.name); return card ? <><PixelCard card={card} width={width} />{o.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}</> : null }
+  const show = (o: Offer, width: number) => { const card = pool?.byName.get(o.name); return card ? <><PixelCard card={card} width={width} offered={o.set} had={got ? before.current : undefined} />{o.foil ? <Mark of={{ grade: 'Mint', foil: true }} /> : null}</> : null }
   const swaps = told?.swaps ?? 0
 
   return (
