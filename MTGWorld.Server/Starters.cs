@@ -14,6 +14,9 @@ public static class Starters
     /// <summary>How many cards of each rarity (common, uncommon, rare) come with the deck.</summary>
     public static readonly int[] Extras = [8, 4, 2];
 
+    /// <summary>The most any of them may be worth: nobody throws in a Black Lotus.</summary>
+    public const int Dearest = 150;
+
     public static readonly string[] Names = ["Order of the Lark", "Low Tide", "Things in the Fen", "Loud Neighbors", "Deep Woods"];
     public static readonly string[] Basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 

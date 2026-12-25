@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.FileProviders;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using MTGDuel.Server;
 using MTGDuel.Server.Assistant;
@@ -36,21 +37,12 @@ builder.Services.AddSingleton(_ =>
     return catalog;
 });
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
-builder.Services.AddSingleton<CardPool>();
-builder.Services.AddSingleton(new WorldStore(settings.LibraryConnectionString));
-// Only cards the engine can run are traded, or found.
-builder.Services.AddSingleton(x =>
-{
-    var pool = x.GetRequiredService<CardPool>();
-    return new Market(x.GetRequiredService<WorldStore>().Values().Where(v => pool.Card(v.Name) is not null));
-});
-builder.Services.AddSingleton<WorldGame>();
+builder.Services.AddWorld(settings.LibraryConnectionString);
 builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton(x => new MatchRegistry(x.GetRequiredService<DeckCatalog>(), settings, x.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<DuelHub>>(), x.GetRequiredService<EngineInfo>(), null));
 // The hub asks after the assistant of a debug match. There are no debug matches here.
 builder.Services.AddSingleton(new LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
 builder.Services.AddSingleton<AssistantRegistry>();
-builder.Services.AddSingleton<Duels>();
 builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
@@ -89,6 +81,9 @@ world.MapGet("/values", (Market market) => market.Values.Select(x => new object[
 world.MapGet("/players", (WorldGame game) => game.Players());
 world.MapPost("/players", (NewGame body, WorldGame game) => game.Begin(body.Color, body.Seed));
 world.MapGet("/players/{id:int}", (int id, WorldGame game, Duels duels) => game.Open(id) with { Duel = duels.Current(id) });
+world.MapPost("/players/{id:int}/release", (int id, WorldGame game) => game.Release(id));
+world.MapGet("/players/{id:int}/state/{key}", (int id, string key, WorldStore store) => store.State(id, key) is { } json ? Results.Content(json, "application/json") : Results.NoContent());
+world.MapPut("/players/{id:int}/state/{key}", (int id, string key, JsonElement body, WorldStore store) => { store.Keep(id, key, body); return Results.NoContent(); });
 world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/found", (int id, Found body, WorldGame game) => game.Find(id, body));
 world.MapPost("/players/{id:int}/duels", (int id, Challenge body, Duels duels) => duels.Begin(id, body));
@@ -97,11 +92,14 @@ world.MapPost("/players/{id:int}/coins", (int id, WorldGame game) => game.Grant(
 world.MapGet("/players/{id:int}/shops/{shop:int}", (int id, int shop, int grade, WorldGame game) => game.Shop(id, shop, grade));
 world.MapPost("/players/{id:int}/shops/{shop:int}/buy", (int id, int shop, Deal body, WorldGame game) => game.Buy(id, shop, body));
 world.MapPost("/players/{id:int}/shops/{shop:int}/sell", (int id, int shop, Deal body, WorldGame game) => game.Sell(id, shop, body));
+world.MapPost("/players/{id:int}/shops/{shop:int}/sleeves", (int id, int shop, Sleeving body, WorldGame game) => game.Sleeve(id, shop, body));
 world.MapGet("/players/{id:int}/decks", (int id, WorldGame game) => game.Decks(id));
 world.MapPost("/players/{id:int}/decks", (int id, DeckBody body, WorldGame game) => game.Save(id, null, body));
 world.MapPut("/players/{id:int}/decks/{deck:int}", (int id, int deck, DeckBody body, WorldGame game) => game.Save(id, deck, body));
 world.MapDelete("/players/{id:int}/decks/{deck:int}", (int id, int deck, WorldStore store) => store.Discard(id, deck) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/decks/{deck:int}/carry", (int id, int deck, WorldStore store) => store.Carry(id, deck) ? Results.NoContent() : Results.NotFound());
+foreach (var module in app.Services.GetRequiredService<Modules>().All)
+    module.Map(world);
 
 app.MapHub<DuelHub>("/hubs/duel");
 
@@ -124,9 +122,15 @@ namespace MTGWorld.Server
     public sealed record NewGame(int Color, int Seed);
     public sealed record DeckBody(string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes);
 
-    /// <summary>A card bought or sold, for how much as the player was told, and at which grade of shop.</summary>
-    public sealed record Deal(string Name, int Count, int Price);
+    /// <summary>
+    /// A card bought or sold, for how much in all as the player was told: which ware of the shop's, or which of the player's copies, if it
+    /// matters; and what the shop is called, for the copy to remember.
+    /// </summary>
+    public sealed record Deal(string Name, int Count, int Price, int? Ware = null, IReadOnlyList<int> Copies = null, string Where = null);
 
-    /// <summary>Something found: how rare it is, and where, if it can only be found there once.</summary>
-    public sealed record Found(int Rarity, string Place);
+    /// <summary>Sleeves for the deck one carries, by their place in <see cref="Condition.Sleeves"/>.</summary>
+    public sealed record Sleeving(int Kind);
+
+    /// <summary>Something found: how rare it is, at which place, if it can only be found there once, and what to call where it was.</summary>
+    public sealed record Found(int Rarity, string Place, string Where = null);
 }

@@ -1,17 +1,25 @@
 import { useEffect } from 'react'
+import { Mark } from './Copies.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
-import { type Duel, type Player, RARITY, usePlayer } from './world.ts'
+import { type Copy, type Duel, type Player, RARITY, usePlayer } from './world.ts'
 
-export interface Find { n: number; card: string; coins: number }
+export interface Find { n: number; card: string; coins: number; copy?: number | null }
+
+/** The player's own copy of a card: the one of that id, or the one that came last. */
+function useCopy(name: string, id?: number | null): Copy | undefined {
+  const copies = usePlayer()?.cards.find(c => c.name === name)?.copies ?? []
+  return id ? copies.find(c => c.id === id) : copies.reduce<Copy | undefined>((a, b) => (a && a.id > b.id ? a : b), undefined)
+}
 
 /** A card just found, shown for a moment at the edge of the screen while the world goes on. */
 export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
-  const { pool, values } = useCards(), card = pool?.byName.get(find.card), rarity = values?.get(find.card)?.rarity ?? 0
+  const { pool, values } = useCards(), card = pool?.byName.get(find.card), rarity = values?.get(find.card)?.rarity ?? 0, copy = useCopy(find.card, find.copy)
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, onGone])
   return card ? (
     <div className="found" role="status" key={find.n}>
       <PixelCard card={card} width={190} />
+      <Mark of={copy} />
       <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
     </div>
   ) : null
@@ -21,7 +29,7 @@ export interface Foe { strength: number; life: number }
 
 /** What the duel is for, laid on the table before it begins. */
 export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: () => void }) {
-  const { pool } = useCards()
+  const { pool } = useCards(), staked = useCopy(duel.yours, duel.copy)
   return (
     <div className="sheet ante" role="dialog" aria-label={`A duel with ${duel.foe}`}>
       <h2>{duel.foe}</h2>
@@ -30,11 +38,12 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)
-          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} /> : null}</div></figure>
+          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
         })}
       </div>
       <p>The winner keeps both.</p>
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
+      {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}
       <button className="go" autoFocus onClick={onBegin}>Duel</button>
     </div>
   )
@@ -44,11 +53,12 @@ export interface Settled { n: number; won: boolean; card: string; foe: string }
 
 /** The card that changed hands, shown for a moment at the edge of the screen while the world goes on. */
 export function Spoils({ settled: { n, won, card: name, foe }, onGone }: { settled: Settled; onGone: () => void }) {
-  const { pool } = useCards(), card = pool?.byName.get(name)
+  const { pool } = useCards(), card = pool?.byName.get(name), copy = useCopy(name)
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, n, onGone])
   return card ? (
     <div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
       <PixelCard card={card} width={190} />
+      {won ? <Mark of={copy} /> : null}
       <p>{won ? `Won from ${foe}` : `Lost to ${foe}`}</p>
     </div>
   ) : null

@@ -68,7 +68,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         Assert.Equal(first.OrderBy(c => c.Name), Game.Shop(x.Id, 5, 1).Cards.OrderBy(c => c.Name));
         Assert.NotEqual(first.Select(c => c.Name).Order(), Game.Shop(x.Id, 6, 1).Cards.Select(c => c.Name).Order());
         // After its time it has others.
-        var (later, _) = cards.Store.Shop(x.Id, 5, 1, TimeSpan.Zero, () => cards.Market.Stock(new Random(1), 1));
+        var (later, _) = cards.Store.Shop(x.Id, 5, 1, TimeSpan.Zero, () => cards.Market.Stock(new Random(1), 1, 0, cards.Store.Printings));
         Assert.NotEqual(first.Select(c => c.Name).Order(), later.Select(c => c.Name).Order());
     }
 
@@ -82,12 +82,12 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         Assert.Throws<RefusedException>(() => Game.Buy(x.Id, 4, new Deal(card.Name, 1, card.Price)));
         Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Black Lotus", 1, cards.Market.Of("Black Lotus").Price / 2)));
         // What the deck needs stays.
-        Assert.Contains("deck", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", 1, cards.Market.Of("Craw Wurm").Price / 2))).Message);
+        Assert.Contains("deck", Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", Has(x, "Craw Wurm") - 1, 5))).Message);
         // Selling below nothing, or a negative number, would make cards.
         Assert.Throws<RefusedException>(() => Game.Sell(x.Id, 3, new Deal("Craw Wurm", -1, cards.Market.Of("Craw Wurm").Price / 2)));
         var now = Game.Open(x.Id);
         Assert.Equal(x.Coins, now.Coins);
-        Assert.Equal(x.Cards.OrderBy(c => c.Name), now.Cards.OrderBy(c => c.Name));
+        Assert.Equal(x.Cards.Select(c => (c.Name, c.Count)).Order(), now.Cards.Select(c => (c.Name, c.Count)).Order());
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         var x = Begin();
         var shop = Game.Shop(x.Id, 9, 2);
         Assert.Equal((Market.Grades[2].Worth, 0), (shop.Needs, shop.Cards.Count));
-        cards.Store.Find(x.Id, null, "Black Lotus", 0);
+        cards.Store.Find(x.Id, null, new NewCopy("Black Lotus", "found"), 0);
         shop = Game.Shop(x.Id, 9, 2);
         Assert.Null(shop.Needs);
         Assert.Equal(21, shop.Cards.Count);
@@ -136,6 +136,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
         var found = Game.Find(x.Id, new Found(2, "chest/3/6"));
         Assert.Equal(2, cards.Market.Of(found.Card).Rarity);
         Assert.Equal((x.Coins + found.Coins, 1), (found.Player.Coins, Has(found.Player, found.Card) - Has(x, found.Card)));
+        Assert.Equal("found", cards.Store.Copies(x.Id).Single(c => c.Id == found.Copy).How);
         var again = Game.Find(x.Id, new Found(2, "chest/3/6"));
         Assert.Equal((null, 0, found.Player.Coins), (again.Card, again.Coins, again.Player.Coins));
         // A courier is another matter: there is always another.
@@ -147,7 +148,7 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     public void Decks_are_saved_renamed_carried_and_say_what_the_player_lacks()
     {
         var x = Begin();
-        var saved = (DeckView)Game.Save(x.Id, null, new DeckBody("Bolts", [new DeckEntry("Lightning Bolt", 4), new DeckEntry("Mountain", 16), new DeckEntry("Craw Wurm", 2)], [new DeckEntry("Craw Wurm", 1)], "for later"));
+        var saved = (DeckView)Game.Save(x.Id, null, new DeckBody("Bolts", [new DeckEntry("Lightning Bolt", 4), new DeckEntry("Mountain", 16), new DeckEntry("Craw Wurm", 3)], [new DeckEntry("Craw Wurm", 1)], "for later"));
         Assert.Equal(2, saved.Problems.Count(p => p.Contains("and you have")));
         Assert.DoesNotContain(saved.Problems, p => p.Contains("Mountain"));
         Assert.Throws<RefusedException>(() => Game.Save(x.Id, null, new DeckBody("Bolts", [], [], "")));

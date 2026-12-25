@@ -15,7 +15,7 @@ public sealed class DuelTests : IDisposable
     readonly Cards _cards;
     readonly string _folder = Path.Combine(Path.GetTempPath(), "mtgworld-duels", Guid.NewGuid().ToString("N"));
     readonly List<int> _begun = [];
-    readonly Hub _hub = new();
+    readonly NoHub _hub = new();
     MatchRegistry _matches;
     Duels _duels;
 
@@ -56,6 +56,9 @@ public sealed class DuelTests : IDisposable
         return x;
     }
 
+    /// <summary>The cards by number: each pile is a list of copies too, which are not the same objects twice.</summary>
+    static IEnumerable<(string, int)> Counts(MTGWorld.Server.PlayerView x) => x.Cards.Select(c => (c.Name, c.Count)).Order();
+
     int Has(int player, string name) => _cards.Game.Open(player).Cards.FirstOrDefault(c => c.Name == name)?.Count ?? 0;
 
     static void Until(Func<bool> so, string what)
@@ -88,7 +91,7 @@ public sealed class DuelTests : IDisposable
         Assert.Equal(20, view.Players.Single(p => p.Name == "You").Life);
         Assert.Equal(34, view.Players.Single(p => p.Name == "The Gatekeeper").Life);
         // Being asked to play costs nothing, and one duel at a time is enough.
-        Assert.Equal(x.Cards.OrderBy(c => c.Name), _cards.Game.Open(x.Id).Cards.OrderBy(c => c.Name));
+        Assert.Equal(Counts(x), Counts(_cards.Game.Open(x.Id)));
         Assert.Equal(duel.Id, _duels.Begin(x.Id, new Challenge("Serra Angel", "Serra Angel", 5, 20)).Id);
         Assert.Throws<RefusedException>(() => _duels.Begin(x.Id, new Challenge("Nobody", "Nobody", 1, 20)));
     }
@@ -109,7 +112,8 @@ public sealed class DuelTests : IDisposable
         Assert.Equal(had - 1, Has(x.Id, duel.Yours));
         Assert.Null(_duels.Current(x.Id));
         var next = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
-        Assert.Equal((1, "Forest"), (next.Lands, next.Land));
+        // Unless one of the cards thrown in at the beginning was another of it.
+        Assert.Equal(had > x.Decks[0].Main.Single(c => c.Name == duel.Yours).Count ? (0, null) : (1, "Forest"), (next.Lands, next.Land));
         Assert.Equal(40, _matches.Get(next.Match).Status().Seats[0].Main.Sum(c => c.Count));
     }
 
@@ -213,7 +217,7 @@ public sealed class DuelTests : IDisposable
         var id = _cards.Store.Stake(x.Id, "Juggernaut", "Craw Wurm", "Juggernaut", "nosuchmatch");
         Assert.Null(_duels.Current(x.Id));
         Assert.Null(_duels.Leave(x.Id, id).Won);
-        Assert.Equal(x.Cards.OrderBy(c => c.Name), _cards.Game.Open(x.Id).Cards.OrderBy(c => c.Name));
+        Assert.Equal(Counts(x), Counts(_cards.Game.Open(x.Id)));
     }
 
     [Fact]
@@ -221,7 +225,7 @@ public sealed class DuelTests : IDisposable
     {
         var x = Begin();
         _cards.Game.Save(x.Id, x.Decks[0].Id, new DeckBody("Greed", [new("Black Lotus", 4), new("Craw Wurm", 4), new("Swamp", 3), new("Forest", 9)], [], ""));
-        var deck = _cards.Game.Carried(x.Id).Value;
+        var deck = _cards.Game.Carried(x.Id);
         var wurms = Has(x.Id, "Craw Wurm");
         var lotus = Has(x.Id, "Black Lotus");
         Assert.Equal((wurms, lotus, 3, 40), (Of(deck.Main, "Craw Wurm"), Of(deck.Main, "Black Lotus"), Of(deck.Main, "Swamp"), deck.Main.Sum(c => c.Count)));
@@ -238,22 +242,5 @@ public sealed class DuelTests : IDisposable
         var likely = MTGDuel.Server.Bots.BotFactory.LikelyDecks(_cards.Decks, Duels.Format, []);
         Assert.Equal(Rivals.All.Count + 5, likely.Count);
         Assert.Equal(["heuristic", "heuristic", "search", "search", "search"], Enumerable.Range(1, 5).Select(x => Duels.Player(x).Kind));
-    }
-
-    /// <summary>A hub with nobody on it.</summary>
-    sealed class Hub : IHubContext<DuelHub>, IHubClients, IClientProxy
-    {
-        public IHubClients Clients => this;
-        public IGroupManager Groups => throw new NotSupportedException();
-        public IClientProxy All => this;
-        public IClientProxy AllExcept(IReadOnlyList<string> excluded) => this;
-        public IClientProxy Client(string id) => this;
-        IClientProxy IHubClients<IClientProxy>.Clients(IReadOnlyList<string> ids) => this;
-        public IClientProxy Group(string name) => this;
-        public IClientProxy GroupExcept(string name, IReadOnlyList<string> excluded) => this;
-        IClientProxy IHubClients<IClientProxy>.Groups(IReadOnlyList<string> names) => this;
-        public IClientProxy User(string id) => this;
-        public IClientProxy Users(IReadOnlyList<string> ids) => this;
-        public Task SendCoreAsync(string method, object[] args, CancellationToken cancel = default) => Task.CompletedTask;
     }
 }

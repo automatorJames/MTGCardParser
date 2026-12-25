@@ -1,0 +1,103 @@
+using System.Text.Json;
+using Dapper;
+
+namespace MTGWorld.Server;
+
+public sealed partial class WorldStore
+{
+    /// <summary>Writes down what a duel is for, and which match it is. Nothing changes hands until it is settled.</summary>
+    public int Stake(int player, string rival, string yours, string theirs, string match = null, Staked staked = null)
+    {
+        using var db = Open();
+        return db.ExecuteScalar<int>("insert WorldAnte (PlayerId, Rival, Yours, Theirs, At, MatchId, Detail) output inserted.AnteId values (@player, @rival, @yours, @theirs, sysutcdatetime(), @match, @detail)",
+            new { player, rival, yours, theirs, match, detail = staked is null ? null : JsonSerializer.Serialize(staked, Json) });
+    }
+
+    const string AnteColumns = "select AnteId, PlayerId, Rival, Yours, Theirs, Won, MatchId from WorldAnte";
+
+    public WorldAnte Ante(int player, int id)
+    {
+        using var db = Open();
+        return db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where AnteId = @id and PlayerId = @player", new { player, id });
+    }
+
+    /// <summary>What a match is played for, or null if it is for nothing.</summary>
+    public WorldAnte Ante(string match)
+    {
+        using var db = Open();
+        return db.QuerySingleOrDefault<WorldAnte>(AnteColumns + " where MatchId = @match", new { match });
+    }
+
+    /// <summary>The duel the player is in the middle of, if any.</summary>
+    public WorldAnte Playing(int player)
+    {
+        using var db = Open();
+        return db.QueryFirstOrDefault<WorldAnte>(AnteColumns + " where PlayerId = @player and Won is null and MatchId is not null order by AnteId desc", new { player });
+    }
+
+    /// <summary>A duel that came to nothing: both keep their cards.</summary>
+    public void Void(int ante)
+    {
+        using var db = Open();
+        db.Execute("update WorldAnte set MatchId = null where AnteId = @ante and Won is null", new { ante });
+    }
+
+    sealed record AnteRow(string Rival, string Yours, string Theirs, string Detail)
+    {
+        public Staked Staked => Detail is null ? new([], null, null, null, Rival, 0, null) : JsonSerializer.Deserialize<Staked>(Detail, Json);
+    }
+
+    /// <summary>
+    /// The duel is over: the winner takes the other's card, and every copy played has a duel more behind it. Once only; false
+    /// where it was settled before, or was never this player's.
+    /// </summary>
+    public bool Settle(int player, int ante, bool won, int? turns = null) => Together(w =>
+    {
+        var row = w.Single<AnteRow>("update WorldAnte set Won = @won output inserted.Rival, inserted.Yours, inserted.Theirs, inserted.Detail where AnteId = @ante and PlayerId = @player and Won is null", new { player, ante, won });
+        if (row is null)
+            return false;
+        var staked = row.Staked;
+        Play(w, player, staked.Copies, won);
+        string card = null;
+        // A free land is anyone's.
+        if (won && !Starters.IsFree(row.Theirs))
+        {
+            card = row.Theirs;
+            w.Gain(player, new NewCopy(card, "won", staked.Foe, printings.Of(card, w.Released(player), printings.SetOf(row.Rival)), Condition.IsFoil(Random.Shared), Condition.Worn(Random.Shared, "won")));
+        }
+        // It may have been sold since, by someone who saw it coming: then another of those played goes, or whichever is left. There is no taking what isn't there.
+        else if (!won && !Starters.IsFree(row.Yours)
+            && w.Copies(player, row.Yours).OrderByDescending(x => x.Id == staked.Copy).ThenByDescending(x => staked.Copies.Contains(x.Id)).ThenBy(x => x.Stored).FirstOrDefault() is { } lost)
+        {
+            card = lost.Name;
+            w.Take(player, lost.Id, "lost");
+        }
+        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)won, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, card });
+        return true;
+    });
+
+    /// <summary>Nobody won: both keep their cards, but it was played.</summary>
+    public void Draw(int player, int ante, int? turns) => Together(w =>
+    {
+        var row = w.Single<AnteRow>("update WorldAnte set MatchId = null output inserted.Rival, inserted.Yours, inserted.Theirs, inserted.Detail where AnteId = @ante and PlayerId = @player and Won is null and MatchId is not null", new { player, ante });
+        if (row is null)
+            return;
+        var staked = row.Staked;
+        Play(w, player, staked.Copies, false);
+        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)null, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place });
+    });
+
+    /// <summary>A duel's worth of handling for each copy that was in the deck, and for the sleeves they are in.</summary>
+    static void Play(Work w, int player, IReadOnlyList<int> played, bool won)
+    {
+        if (played.Count == 0)
+            return;
+        var copies = w.Copies(player).IntersectBy(played, x => x.Id).Select(x => new
+        {
+            player, x.Id, won = won ? 1 : 0,
+            wear = Math.Min(Condition.Ruined, x.Wear + (Random.Shared.NextDouble() < Condition.Sleeves[x.Sleeve].Wear ? 1 : 0)),
+            left = Math.Max(0, x.SleeveLeft - 1), sleeve = x.SleeveLeft > 1 ? x.Sleeve : 0,
+        });
+        w.Execute("update WorldCopy set Played += 1, Won += @won, Wear = @wear, Sleeve = @sleeve, SleeveLeft = @left where PlayerId = @player and CopyId = @Id", copies);
+    }
+}

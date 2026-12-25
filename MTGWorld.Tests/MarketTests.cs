@@ -31,7 +31,7 @@ public sealed class MarketTests(Cards cards)
     {
         for (var seed = 0; seed < 200; seed++)
         {
-            var drawn = cards.Market.Draw(new Random(seed), Starters.Extras);
+            var drawn = cards.Market.Draw(new Random(seed), Starters.Extras, 0, Starters.Dearest);
             Assert.Equal(14, drawn.Distinct().Count());
             Assert.Equal(Starters.Extras, Enumerable.Range(0, 3).Select(r => drawn.Count(x => cards.Market.Of(x).Rarity == r)));
             Assert.All(drawn, x => { Assert.False(cards.Market.Of(x).Joke); Assert.Empty(cards.Pool.Problems([new(x, 1)], [])); });
@@ -39,20 +39,27 @@ public sealed class MarketTests(Cards cards)
     }
 
     [Fact]
+    public void The_most_powerful_cards_turn_up_seldom_but_they_do()
+    {
+        var found = Enumerable.Range(0, 4000).Select(seed => cards.Market.Loot(new Random(seed), 2, 0).Card).Count(x => Price(x) >= 1500);
+        Assert.InRange(found / 4000.0, 0.005, 0.025);
+    }
+
+    [Fact]
     public void The_random_cards_come_from_every_color()
     {
-        var colors = Enumerable.Range(0, 40).SelectMany(seed => cards.Market.Draw(new Random(seed), Starters.Extras)).SelectMany(x => cards.Pool.Card(x).Colors is { Count: > 0 } c ? c : ["C"]).GroupBy(x => x).ToDictionary(x => x.Key, x => x.Count());
+        var colors = Enumerable.Range(0, 40).SelectMany(seed => cards.Market.Draw(new Random(seed), Starters.Extras, 0, Starters.Dearest)).SelectMany(x => cards.Pool.Card(x).Colors is { Count: > 0 } c ? c : ["C"]).GroupBy(x => x).ToDictionary(x => x.Key, x => x.Count());
         Assert.All(new[] { "W", "U", "B", "R", "G", "C" }, c => Assert.True(colors[c] > 30, $"{c}: {colors[c]}"));
     }
 
     [Fact]
     public void A_better_shop_has_better_cards_and_none_has_many()
     {
-        double Typical(int grade) => Enumerable.Range(0, 60).Average(seed => cards.Market.Stock(new Random(seed), grade).Average(x => Price(x.Name)));
+        double Typical(int grade) => Enumerable.Range(0, 60).Average(seed => cards.Market.Stock(new Random(seed), grade, 6, cards.Store.Printings).Average(x => Price(x.Name)));
         for (var grade = 0; grade < 3; grade++)
             for (var seed = 0; seed < 60; seed++)
             {
-                var stock = cards.Market.Stock(new Random(seed), grade);
+                var stock = cards.Market.Stock(new Random(seed), grade, 6, cards.Store.Printings);
                 Assert.Equal(Market.Grades[grade].Shelves.Sum(), stock.Count);
                 Assert.InRange(stock.Count, 15, 21);
                 Assert.All(stock, x => Assert.True(Price(x.Name) <= Market.Grades[grade].Dearest));

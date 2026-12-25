@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadPool, type Pool, type PoolCard } from '@duel/decks/pool'
-import { loadValues, usePlayer, type Value } from './world.ts'
+import { type Copy, loadValues, usePlayer, type Value } from './world.ts'
 import type { Kept } from './binder.ts'
 
 /** Every card there is and what each is worth, once they have come; or why they haven't. */
@@ -15,7 +15,7 @@ export function useCards(): { pool: Pool | null; values: Map<string, Value> | nu
 }
 
 /** A card the player has, with all that is known of it, and how many of it their decks hold: the most in any one, and in the one they carry. */
-export interface Mine extends Kept { card: PoolCard; carried: number }
+export interface Mine extends Kept { card: PoolCard; carried: number; copies: Copy[] }
 
 export function useMine(pool: Pool | null, values: Map<string, Value> | null): Mine[] {
   const player = usePlayer()

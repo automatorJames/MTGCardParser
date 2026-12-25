@@ -1,0 +1,30 @@
+/* What sets one copy of a card apart from the next. The mark hangs in the corner of whatever the card lies in. */
+.pocket, .ware, .shown, .found, .stakes figure > div, .spread > div { position: relative; }
+.grade { position: absolute; z-index: 2; left: 2px; bottom: 2px; padding: 3px 5px; background: #17131fe6; color: #cfc3b4; font: 400 15px/1 'Jersey 10', monospace; box-shadow: 0 0 0 1px #55465f; pointer-events: auto; }
+.grade.g-M, .grade.g-NM { color: #a8dcae; }
+.grade.g-LP { color: #e3d58c; }
+.grade.g-MP { color: #e9ab6b; }
+.grade.g-HP, .grade.g-D { color: #f0806c; }
+.ware .grade { bottom: 30px; left: 4px; }
+/* A foil: bands of color that lean across the card, and slide as one passes over it. */
+.foil { position: absolute; z-index: 1; inset: 6px; border-radius: 4px; pointer-events: none; mix-blend-mode: hard-light; background: linear-gradient(115deg, #ff4d7a00 0 8%, #ff4d7a48 14%, #ffb84d48 20%, #5cff9a48 26%, #4db8ff48 32%, #b45cff48 38%, #b45cff00 46% 56%, #ff4d7a48 62%, #ffb84d48 68%, #5cff9a48 74%, #4db8ff48 80%, #b45cff48 86%, #b45cff00 94%); background-size: 180% 100%; animation: foil 6s ease-in-out infinite alternate; }
+@keyframes foil { to { background-position: 100% 0 } }
+.ware .foil { inset: 4px 4px 32px; }
+.shown { width: 284px; margin: 0 auto; }
+.shown.small { width: 262px; }
+.shown .foil { inset: 6px; border-radius: 8px; }
+.shown .grade { left: 6px; bottom: 6px; font-size: 19px; }
+.found .grade, .found .foil { bottom: 34px; }
+.story { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
+.story p { margin: 0 0 4px; }
+.story .ragged { color: #f0a08c; }
+.chooser { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 10px; max-height: 92px; overflow-y: auto; }
+.sheet .chooser button { font-size: 14px; }
+.chooser small { margin-left: 5px; color: #9d92a6; text-transform: uppercase; font-size: 10px; }
+.chooser button[aria-pressed=true] { outline: 2px solid #ffd98a; outline-offset: -2px; }
+.sleeves { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sleeves h4 { margin: 0; font-weight: 400; color: #cfc3b4; }
+.sheet .sleeves button { display: flex; gap: 10px; align-items: baseline; }
+.sleeves small { color: #9d92a6; margin-right: auto; }
+
+@media (prefers-reduced-motion: reduce) { .foil { animation: none; } }
