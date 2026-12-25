@@ -1,0 +1,323 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using MTGDuel.Server;
+using MTGDuel.Server.Bots;
+using MTGDuel.Server.Decks;
+using MTGEngine.Core;
+using MTGWorld.Server;
+
+// The scales: plays decks against the creatures of the overworld by the rules of the road (MTGWorld.Server/Balance.cs), and tells how
+// often they win and how long the games are. What a deck is worth in a bot's hands isn't what it is worth in a person's, but the
+// decks compare. Not in the solution. From the repository's root:
+//
+//   dotnet run -c Release --project tools/world/scales -- [names of creatures or their decks] [options]
+//
+// With no names: the five starter decks against every creature. With names: each of those decks against the starters by the rules of the
+// road, and against every other creature's evenly (10 life each), beside what is usual for its strength.
+//
+//   --threads 8           games at a time
+//   --seconds 60          no game is begun after so long (the decks come in a mixed order, so a part of them is a fair sample)
+//   --sets Alpha,Arabian  only creatures of these files of MTGWorld.Server/Rivals and the client's src/world/rivals
+//   --deck list.txt       another deck for the player, as text ("4 Craw Wurm" a line); may be given again; without the starters
+//   --try 8,4,4,2         instead of Balance's numbers: the player's life, a creature's as 4 + its body's / 4 (0: nothing for its body), and the
+//                         lands each has in play; a fifth number is life for each step of strength above 1. May be given again, to compare
+//   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
+//   --think               instead: how long a creature of strength 3, 4 and 5 thinks in a turn, one game at a time, with --threads for it
+Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+List<string> names = [], files = [], sets = [];
+List<Rules> ways = [];
+var (threads, seconds, real, think) = (8, 60.0, false, false);
+for (var i = 0; i < args.Length; i++)
+    switch (args[i])
+    {
+        case "--threads": threads = int.Parse(args[++i]); break;
+        case "--seconds": seconds = double.Parse(args[++i]); break;
+        case "--sets": sets.AddRange(args[++i].Split(',')); break;
+        case "--deck": files.Add(args[++i]); break;
+        case "--try": ways.Add(Rules.Read(args[++i])); break;
+        case "--real": real = true; break;
+        case "--think": think = true; break;
+        default:
+            if (args[i].StartsWith("--"))
+                throw new ArgumentException($"No option {args[i]}: the head of tools/world/scales/Program.cs has them.");
+            names.Add(args[i]);
+            break;
+    }
+if (ways.Count == 0)
+    ways.Add(Rules.Balance);
+
+var root = AppContext.BaseDirectory;
+while (!File.Exists(Path.Combine(root, "MTGCardParser.sln")))
+    root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("not in the repository");
+var settings = new DuelSettings();
+settings.ResolveAgainst(Path.Combine(root, "MTGWorld.Server"));
+var clock = Stopwatch.StartNew();
+var catalog = Read();
+catalog.Add(Duels.Format, Duels.Decks);
+var likely = BotFactory.LikelyDecks(catalog, Duels.Format, []);
+
+// Strength and life are the client's.
+var traits = new Dictionary<string, (string Set, int Strength, int Least, int Most)>();
+foreach (var file in Directory.GetFiles(Path.Combine(root, "MTGWorld.Client/src/world/rivals"), "*.ts"))
+    foreach (Match x in Regex.Matches(File.ReadAllText(file), @"name: (?:'((?:[^'\\]|\\.)*)'|""([^""]*)""),.*?strength: (\d).*?life: \[(\d+), (\d+)\]"))
+        traits[(x.Groups[1].Success ? x.Groups[1].Value : x.Groups[2].Value).Replace("\\'", "'")] = (Path.GetFileNameWithoutExtension(file), int.Parse(x.Groups[3].Value), int.Parse(x.Groups[4].Value), int.Parse(x.Groups[5].Value));
+List<Side> foes = [];
+foreach (var x in Rivals.All)
+{
+    if (!traits.TryGetValue(x.Name, out var t))
+        Console.WriteLine($"{x.Name} isn't among the client's creatures: left out");
+    else if (x.Deck.FirstOrDefault(c => catalog.Definition(c.Name) is null) is { } unknown)
+        Console.WriteLine($"{x.Name} is left out: the engine can't run {unknown.Name}");
+    else if (sets.Count == 0 || sets.Contains(t.Set, StringComparer.OrdinalIgnoreCase))
+        foes.Add(new Side(x.Name, new Deck(x.Name, catalog.Cards(x.Deck)), t.Strength, t.Least, t.Most));
+}
+List<Side> players = [];
+foreach (var file in files)
+{
+    var deck = catalog.Parse(File.ReadAllText(file), $"pasted/{file}");
+    if (!deck.Playable)
+        throw new ArgumentException($"{file} can't be played: {deck.MainCount} cards; unknown: {string.Join(", ", deck.Missing)}");
+    players.Add(new Side(Path.GetFileNameWithoutExtension(file), new Deck("You", catalog.Cards(deck.Main))));
+}
+if (players.Count == 0)
+    players = [.. Starters.Names.Select((x, i) => new Side(x, new Deck("You", catalog.Cards(Starters.Deck(i)))))];
+Console.WriteLine($"{foes.Count} creatures, {players.Count} decks to play them with; read in {clock.Elapsed.TotalSeconds:F0}s");
+
+if (think)
+{
+    Think();
+    return;
+}
+if (names.Count == 0)
+{
+    var jobs = Mixed(from r in Enumerable.Range(0, real ? 1 : 40) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, foes.Count) select (r, a, b))
+        .SelectMany(x => ways.Select(w => new Job(players[x.a], foes[x.b], w, x.r * 100003 + x.a * 311 + x.b))).ToList();
+    var played = Play(jobs);
+    foreach (var way in ways)
+    {
+        var x = played.Where(y => y.Job.Rules == way).ToList();
+        Console.WriteLine();
+        Console.WriteLine($"{way}: {x.Count} games, the player wins {Share(x)}; {Length(x)}");
+        Console.WriteLine($"  strength  {string.Join("  ", Enumerable.Range(1, 5).Select(s => $"{s}: {Share(x.Where(y => y.Job.Theirs.Strength == s))}"))}");
+        foreach (var player in players)
+        {
+            var own = x.Where(y => y.Job.Yours == player).ToList();
+            Console.WriteLine($"  {player.Name,-20} {Share(own)}   by strength {string.Join(" ", Enumerable.Range(1, 5).Select(s => $"{Percent(own.Where(y => y.Job.Theirs.Strength == s)),3}"))}");
+        }
+    }
+    if (ways.Count == 1 && played.Count > foes.Count * 8)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Furthest from others of their strength (how often the player beats them):");
+        var each = played.GroupBy(x => x.Job.Theirs).Where(x => x.Count() >= 8).Select(x => (x.Key, Won: x.Average(y => y.Won), Count: x.Count())).ToList();
+        foreach (var strength in each.GroupBy(x => x.Key.Strength).OrderBy(x => x.Key))
+        {
+            var usual = strength.Average(x => x.Won);
+            var far = strength.Where(x => Math.Abs(x.Won - usual) > 2.2 * Math.Sqrt(usual * (1 - usual) / x.Count)).OrderByDescending(x => x.Won).ToList();
+            Console.WriteLine($"  {strength.Key} (usually {100 * usual:F0}%): {(far.Count == 0 ? "none" : string.Join(", ", far.Select(x => $"{x.Key.Name} {100 * x.Won:F0}%")))}");
+        }
+    }
+}
+else
+{
+    var weighed = names.Select(name => foes.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(Rivals.Of(x.Name).DeckName, name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new ArgumentException($"No creature or deck is called {name}.")).Distinct().ToList();
+    // The rest are played on the road too, a few games each, to tell what is usual.
+    var road = Mixed(from r in Enumerable.Range(0, 24) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, weighed.Count) select (r, a, b)).Select(x => new Job(players[x.a], weighed[x.b], ways[0], x.r * 100003 + x.a * 311 + x.b));
+    var usual = Mixed(from r in Enumerable.Range(0, 3) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, foes.Count) select (r, a, b)).Select(x => new Job(players[x.a], foes[x.b], ways[0], 7 + x.r * 100003 + x.a * 311 + x.b)).Take(Math.Max(300, weighed.Count * 60));
+    var even = Mixed(from r in Enumerable.Range(0, 3) from a in Enumerable.Range(0, weighed.Count) from b in Enumerable.Range(0, foes.Count) where foes[b] != weighed[a] select (r, a, b)).Select(x => new Job(weighed[x.a], foes[x.b], Rules.Even, x.r * 100003 + x.a * 311 + x.b));
+    List<Job>[] piles = [road.ToList(), usual.ToList(), even.ToList()];
+    var played = Play([.. Enumerable.Range(0, piles.Max(x => x.Count)).SelectMany(i => piles.Where(p => i < p.Count).Select(p => p[i]))]);
+    var onRoad = played.Where(x => x.Job.Rules == ways[0]).ToList();
+    Console.WriteLine();
+    Console.WriteLine($"{"",-28} {"players beat it",-18} {"beats others, 10 life each",-30} turns");
+    foreach (var x in weighed)
+    {
+        var (own, others) = (onRoad.Where(y => y.Job.Theirs == x).ToList(), played.Where(y => y.Job.Rules == Rules.Even && y.Job.Yours == x).ToList());
+        Console.WriteLine($"{x.Name,-26} {x.Strength} {Share(own),-18} {Share(others),-18} {string.Join(" ", Enumerable.Range(1, 5).Select(s => Percent(others.Where(y => y.Job.Theirs.Strength == s)))),-11} {own.Select(y => y.Turns).DefaultIfEmpty(0).Average():F0}");
+    }
+    Console.WriteLine($"(usual for strength 1 to 5: players beat it {string.Join(", ", Enumerable.Range(1, 5).Select(s => Share(onRoad.Where(y => y.Job.Theirs.Strength == s && !weighed.Contains(y.Job.Theirs)))))}. The five numbers are how often it beats those of strength 1 to 5.)");
+}
+
+// The cards of these decks alone: reading all there are takes most of a minute.
+DeckCatalog Read()
+{
+    var wanted = Duels.Decks.SelectMany(x => x.Main).Select(x => x.Name).Concat(files.SelectMany(File.ReadAllLines).Select(x => Regex.Replace(x, @"^\s*\d+x?\s+|\s*(\(.*|#.*)$", ""))).Select(DeckCatalog.Normalize).ToHashSet();
+    var folder = Directory.CreateTempSubdirectory("scales").FullName;
+    try
+    {
+        var path = Path.Combine(folder, "rules.jsonl");
+        File.WriteAllLines(path, new[] { settings.RulesPath, Path.Combine(settings.DecksFolder, "vanilla.jsonl") }.Where(File.Exists).SelectMany(File.ReadLines).Where(line =>
+            Regex.Match(line, @"^\{""Name"":(""(?:[^""\\]|\\.)*"")") is { Success: true } x && DeckCatalog.Normalize(System.Text.Json.JsonSerializer.Deserialize<string>(x.Groups[1].Value)) is var name && (wanted.Contains(name) || wanted.Contains(name.Split('/')[0]))));
+        return new DeckCatalog(path, folder);
+    }
+    finally
+    {
+        Directory.Delete(folder, true);
+    }
+}
+
+List<Result> Play(IReadOnlyList<Job> jobs)
+{
+    var played = new ConcurrentBag<Result>();
+    var failed = new ConcurrentBag<string>();
+    var (began, undecided) = (clock.Elapsed.TotalSeconds, 0);
+    Parallel.ForEach(Partitioner.Create(jobs, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = threads }, job =>
+    {
+        if (clock.Elapsed.TotalSeconds - began > seconds)
+            return;
+        try
+        {
+            if (Table(job, real ? 1 : 0, null) is { State: { Winner: { } winner } state })
+                played.Add(new Result(job, state.Player(winner).Name == "You" ? 1 : 0, state.Turn));
+            else
+                Interlocked.Increment(ref undecided);
+        }
+        catch (Exception ex)
+        {
+            failed.Add($"{job.Yours.Name} against {job.Theirs.Name}, seed {job.Seed}: {ex.Message.Split('\n')[0].Trim()}");
+        }
+    });
+    Console.WriteLine($"{played.Count} of {jobs.Count} games in {clock.Elapsed.TotalSeconds - began:F0}s; {undecided} undecided{(failed.IsEmpty ? "" : $"; {failed.Count} broken: {string.Join("; ", failed.Take(4))}")}");
+    return [.. played];
+}
+
+// One game, "You" against the creature. Bots of the game's kind with so many threads each, or the simple ones for 0.
+Game Table(Job job, int think, Func<IDecisionMaker, IDecisionMaker> watch)
+{
+    var body = job.Theirs.Least + new Random(job.Seed).Next(job.Theirs.Most - job.Theirs.Least + 1);
+    BotSpec Threaded(BotSpec bot) => bot.Kind == "search" ? new BotSpec(bot.Kind, new(bot.Settings) { ["threads"] = think.ToString() }) : bot;
+    IDecisionMaker you = BotFactory.Create(think > 0 ? Threaded(new BotSpec("search", new() { ["rollouts"] = "32" })) : new BotSpec("heuristic"), job.Seed, likely);
+    IDecisionMaker foe = BotFactory.Create(think > 0 ? Threaded(Duels.Player(job.Theirs.Strength)) : new BotSpec("heuristic"), job.Seed + 7919, likely);
+    if (watch is not null)
+        foe = watch(foe);
+    var (yours, theirs) = (job.Yours.Deck with { PlayerName = "You" }, job.Theirs.Deck with { PlayerName = "Foe" });
+    var lives = (You: job.Rules.You, Foe: job.Rules.Foe(job.Theirs.Strength, body));
+    var land = new HeadStart(job.Rules.Lands);
+    var first = job.Seed % 2 == 0;
+    var game = Game.Start(first ? [yours, theirs] : [theirs, yours], first ? [you, foe] : [foe, you], job.Seed, mulligans: true, lives: first ? [lives.You, lives.Foe] : [lives.Foe, lives.You], ahead: [land, land]);
+    game.Run(80);
+    return game;
+}
+
+void Think()
+{
+    foreach (var strength in new[] { 3, 4, 5 })
+    {
+        var (watch, own, began, games) = (new Watch(), foes.Where(x => x.Strength == strength).ToList(), clock.Elapsed.TotalSeconds, 0);
+        foreach (var job in Mixed(from r in Enumerable.Range(0, 5) from a in Enumerable.Range(0, players.Count) from b in Enumerable.Range(0, own.Count) select (r, a, b)).Select(x => new Job(players[x.a], own[x.b], ways[0], x.r * 100003 + x.a * 311 + x.b)))
+        {
+            if (clock.Elapsed.TotalSeconds - began > seconds / 3)
+                break;
+            watch.NewGame();
+            Table(job, threads, watch.Over);
+            games++;
+        }
+        watch.NewGame();
+        Console.WriteLine($"strength {strength}, {games} games on {threads} threads: in its own turn {Times(watch.Own)}; in the player's {Times(watch.Other)}; the longest single decision {watch.Longest:F1}s");
+    }
+
+    static string Times(List<double> x)
+    {
+        if (x.Count == 0)
+            return "nothing";
+        x.Sort();
+        return $"{x.Average():F1}s (half under {x[x.Count / 2]:F1}, nine in ten under {x[x.Count * 9 / 10]:F1}, longest {x[^1]:F1})";
+    }
+}
+
+// The same mixture each time.
+static IEnumerable<(int r, int a, int b)> Mixed(IEnumerable<(int r, int a, int b)> all) => all.OrderBy(x => x.r).ThenBy(x => (x.a * 7919 + x.b * 104729 + x.r * 31) % 1009);
+
+static string Percent(IEnumerable<Result> x) => x.Any() ? $"{100 * x.Average(y => y.Won):F0}" : "-";
+
+// How often won, with the 95% range (Wilson's).
+static string Share(IEnumerable<Result> results)
+{
+    var x = results.ToList();
+    if (x.Count == 0)
+        return "none played";
+    var (n, p, z) = (x.Count, x.Average(y => y.Won), 1.96);
+    var (middle, half) = ((p + z * z / (2 * n)) / (1 + z * z / n), z * Math.Sqrt(p * (1 - p) / n + z * z / (4.0 * n * n)) / (1 + z * z / n));
+    return $"{100 * p:F0}% ({100 * (middle - half):F0}-{100 * (middle + half):F0})";
+}
+
+static string Length(List<Result> x)
+{
+    if (x.Count == 0)
+        return "";
+    var turns = x.Select(y => y.Turns).Order().ToList();
+    return $"turns, both players' together: mean {turns.Average():F1}, half within {turns[turns.Count / 2]}, one in ten {turns[turns.Count * 9 / 10]} or more";
+}
+
+/// <summary>A deck, and of a creature its strength and the life of its body, from and to.</summary>
+sealed record Side(string Name, Deck Deck, int Strength = 0, int Least = 20, int Most = 20);
+
+sealed record Job(Side Yours, Side Theirs, Rules Rules, int Seed);
+
+sealed record Result(Job Job, double Won, int Turns);
+
+/// <summary>What each side begins with.</summary>
+sealed record Rules(string Name, int You, int Lands, Func<int, int, int> Foe)
+{
+    public static readonly Rules Balance = Of("the road's rules", 0), Even = new("even", 10, MTGWorld.Server.Balance.RoadLands, (_, _) => 10);
+
+    static Rules Of(string name, int links)
+    {
+        (SideView Yours, SideView Theirs) Sides(int body) => MTGWorld.Server.Balance.Sides(new Challenge(null, null, 1, body), links);
+        return new Rules(name, Sides(20).Yours.Life, Sides(20).Yours.Lands, (_, body) => Sides(body).Theirs.Life);
+    }
+
+    public static Rules Read(string text)
+    {
+        var x = text.Split(',').Select(double.Parse).ToArray();
+        var step = x.Length > 4 ? x[4] : 0;
+        return new Rules(text, (int)x[0], (int)x[3], (strength, body) => (int)Math.Round(x[1] + (x[2] == 0 ? 0 : body / x[2]) + step * (strength - 1), MidpointRounding.AwayFromZero));
+    }
+
+    public override string ToString() => Name;
+}
+
+/// <summary>Measures how long a player thinks in each turn, its own and the other's.</summary>
+sealed class Watch
+{
+    public readonly List<double> Own = [], Other = [];
+    public double Longest;
+    int _turn = -1;
+    bool _own;
+    double _spent;
+
+    public IDecisionMaker Over(IDecisionMaker player) => new Watched(this, player);
+
+    /// <summary>The turn being measured is over.</summary>
+    public void NewGame()
+    {
+        if (_turn > 0)
+            (_own ? Own : Other).Add(_spent);
+        (_turn, _spent) = (-1, 0);
+    }
+
+    T Time<T>(GameState state, PlayerId player, Func<T> decide)
+    {
+        if (state.Turn != _turn)
+        {
+            NewGame();
+            (_turn, _own) = (state.Turn, state.ActivePlayer == player);
+        }
+        var clock = Stopwatch.StartNew();
+        var answer = decide();
+        var took = clock.Elapsed.TotalSeconds;
+        (_spent, Longest) = (_spent + took, Math.Max(Longest, took));
+        return answer;
+    }
+
+    sealed class Watched(Watch watch, IDecisionMaker player) : IGameDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => watch.Time(state, decision.Player, () => player.Decide(state, decision));
+        public DecisionResponse Decide(Game game, Decision decision) => watch.Time(game.State, decision.Player, () => player is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : player.Decide(game.State, decision));
+    }
+}
