@@ -1,15 +1,18 @@
 import type { Site } from '../area.ts'
 import type { Furniture } from '../rooms/plan.ts'
 import type { Sim } from '../sim.ts'
-import { keeperOf, storeOf } from './stores.ts'
+import { landsOpen } from '../systems/links.ts'
+import { hasStore, keeperOf, storeOf } from './stores.ts'
 
 // What one does with the things in a store.
 
 type Use = NonNullable<Furniture['use']>
 /** What there is to do in a store past buying and selling: ui/shop has a screen for each. */
-export type Way = 'auction' | 'tray' | 'dice' | 'grade' | 'mystery'
+export type Way = 'auction' | 'tray' | 'dice' | 'grade' | 'mystery' | 'cabinet'
+/** What the server wants to know of where and when it is, for its prices: the day, and the towns nearby one can get to. */
+export interface When { day: number; near: { id: number; name: string }[] }
 /** What a stall's screen is told. */
-export interface Stall { way: Way; shop: number; grade: 0 | 1 | 2; land: number; name: string; keeper: string; look: string; says: string; folk: string[] }
+export interface Stall extends When { way: Way; shop: number; grade: 0 | 1 | 2; land: number; name: string; keeper: string; look: string; says: string; folk: string[] }
 
 /** The counter, where cards change hands, which is for the screens to see to. */
 export const counter = (name: string, from: [number, number], reach: number): Use => ({
@@ -17,12 +20,21 @@ export const counter = (name: string, from: [number, number], reach: number): Us
 })
 export const look = (name: string, from: [number, number], reach: number, tall: number, lines: string[]): Use => ({ name, from, reach, tall, lines })
 export const stall = (way: Way, name: string, verb: string, from: [number, number], reach: number, tall: number): Use => ({
-  name, verb, from, reach, tall, lines: [], act: sim => { sim.wants.push({ kind: 'open', screen: 'stall', with: { way, ...about(sim), folk: sim.actors.filter(a => !a.serves).map(a => a.name.split(' ')[0]) } satisfies Stall }) },
+  name, verb, from, reach, tall, lines: [], act: sim => openStall(sim, way),
 })
+export function openStall(sim: Sim, way: Way) { sim.wants.push({ kind: 'open', screen: 'stall', with: { way, ...about(sim), folk: sim.actors.filter(a => !a.serves).map(a => a.name.split(' ')[0]) } satisfies Stall }) }
+
+/** How many towns nearby a keeper hears from. */
+const HEARD = 4
+export function when(sim: Sim): When {
+  const { sites, cell, w } = sim.world, here = sim.town!, open = landsOpen(sim), far = (s: Site) => Math.hypot(s.x - here.x, s.y - here.y)
+  const near = sites.filter(s => s.kind === 'town' && s !== here && hasStore(s.region) && (!cell || open.has(cell[Math.floor(s.ey) * w + Math.floor(s.ex)]))).sort((a, b) => far(a) - far(b)).slice(0, HEARD)
+  return { day: sim.day, near: near.map(s => ({ id: s.id, name: s.name })) }
+}
 
 /** Which store the player is in, and one of its keeper's lines. */
 export function about(sim: Sim) {
   const { id, region } = sim.town!, { name, look, lines } = keeperOf(sim)
-  return { shop: id, grade: sim.shops.get(id) ?? 0, land: region, name: storeOf(sim.world, sim.town!).name, keeper: name, look, says: lines[Math.floor(sim.random() * lines.length)] }
+  return { shop: id, grade: sim.shops.get(id) ?? 0, land: region, name: storeOf(sim.world, sim.town!).name, keeper: name, look, says: lines[Math.floor(sim.random() * lines.length)], ...when(sim) }
 }
 function trade(sim: Sim, _: Site) { sim.wants.push({ kind: 'trade', ...about(sim) }) }

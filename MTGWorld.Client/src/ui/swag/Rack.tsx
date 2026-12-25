@@ -8,7 +8,7 @@ export default function Rack({ with: of, onClose }: { with?: unknown; onClose():
   const at = of as AtStore, [shop, setShop] = useState<Seller | null>(null), [says, setSays] = useState(at.says)
   useEffect(() => {
     let live = true
-    enter(at.shop, at.grade, at.land).then(s => { if (live) setShop({ id: s.id, sleeves: s.sleeves }) }, e => { if (live) setSays((e as Error).message) })
+    enter(at).then(s => { if (live) setShop({ id: s.id, sleeves: s.sleeves }) }, e => { if (live) setSays((e as Error).message) })
     return () => { live = false }
   }, [at])
   return (

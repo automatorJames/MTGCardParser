@@ -8,7 +8,7 @@ namespace MTGWorld.Tests;
 public sealed class StoreRuleTests
 {
     [Fact]
-    public void No_card_can_be_carried_from_town_to_town_for_a_living()
+    public void No_card_is_ever_sold_for_more_than_it_costs_across_the_same_counter()
     {
         for (var worth = 1; worth <= 3000; worth++)
         {
@@ -149,7 +149,7 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
         Assert.Equal(x.Cards, Stores.View(id, 4).Cards);
         var terms = Terms.Of(7, 4, Terms.Red);
         Assert.Equal((terms.Percent, terms.Taste.Words), (x.Percent, x.Taste));
-        Assert.All(x.Cards, c => Assert.Equal(terms.Asks(cards.Market.Worth(c.Name, c.Wear, c.Foil)), c.Price));
+        Assert.All(x.Cards, c => Assert.Equal(terms.Asks(cards.Market.Here(new Place(7, 4, Terms.Red, 0, 0), c.Name, c.Set, c.Wear, c.Foil)), c.Price));
         var one = x.Cards[0];
         Assert.Throws<RefusedException>(() => Stores.Buy(id, 4, Deal(one.Price + 1, one.Id)));
         var coins = cards.Game.Now(id).Coins;
@@ -178,7 +178,7 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
         Assert.DoesNotContain(after.Store.Cards, c => c.Name == four.Name);
         var sold = own.Where(c => c.How == "bought").Select(c => c.Id).ToArray();
         var price = sold.Sum(c => after.Store.Fours[c]);
-        Assert.True(price > sold.Sum(c => after.Store.Gives[c]) || four.Price < 4 || after.Store.Gives[sold[0]] == after.Store.Fours[sold[0]]);
+        Assert.True(price >= sold.Sum(c => after.Store.Gives[c]));
         Assert.True(price <= four.Price * 3);
         Assert.Equal(after.Player.Coins + price, Stores.Sell(id, 1, Deal(price, copies: sold)).Player.Coins);
     }
@@ -265,6 +265,7 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
         var coins = cards.Game.Now(id).Coins;
         var counts = Stores.View(id, 6).Gives[dear];
         Assert.True(counts >= ware.Price, $"{counts} {ware}");
+        Assert.True(x.Cards.All(c => c.Price > 0));
         var fake = Give(id, "Shivan Dragon", fake: true);
         Assert.Throws<RefusedException>(() => Stores.Swap(id, 6, Deal(0, ware.Id, copies: fake)));
         var after = Stores.Swap(id, 6, Deal(0, ware.Id, copies: dear));
@@ -316,6 +317,166 @@ public sealed class StoreTests(Cards cards, ITestOutputHelper output) : IDisposa
             Assert.Equal(1, (x.Cards.Count > 0 ? 1 : 0) + (x.Coins is null ? 0 : 1) + (x.Odd is null ? 0 : 1));
         }
         Assert.True(some > 25 && back + odd > 3, $"{some} {back} {odd}");
+    }
+
+    [Fact]
+    public void A_store_never_gives_more_for_a_card_than_it_had_for_it_whatever_the_season()
+    {
+        var id = Begin();
+        foreach (var land in new[] { Terms.White, Terms.Blue, Terms.Black, Terms.Red, Terms.Middle })
+        {
+            var shop = 20 + land;
+            var paid = new Dictionary<int, int>();
+            foreach (var x in Stores.View(id, shop, 0, land, 0).Cards.Take(6))
+                paid.Add(Stores.Buy(id, shop, Deal(x.Price, x.Id)).Player.Cards.First(c => c.Name == x.Name).Copies.MaxBy(c => c.Id).Id, x.Price);
+            // One that was found is worth what it is worth, which is something else on most days.
+            var found = Give(id, "Shivan Dragon");
+            var gave = new HashSet<int>();
+            for (var day = 0; day < 48; day += 3)
+            {
+                var now = Stores.View(id, shop, day: day);
+                Assert.All(paid, x => Assert.True(now.Gives[x.Key] <= x.Value && now.Signs.Copies[x.Key].Why == "ours"));
+                if (land == Terms.White)
+                    Assert.All(paid, x => Assert.True(!now.Fours.TryGetValue(x.Key, out var four) || four <= x.Value));
+                gave.Add(now.Gives[found]);
+            }
+            Assert.True(gave.Count > 1);
+        }
+    }
+
+    [Fact]
+    public void What_the_keeper_is_missing_is_paid_for_once_and_opens_the_cabinet()
+    {
+        var id = Begin();
+        // A day on which the shelf hasn't got it either.
+        var day = Enumerable.Range(0, 60).First(d => Stores.View(id, 3, 0, Terms.Red, d).Missing is not null);
+        var x = Stores.View(id, 3);
+        Assert.Null(x.Missing.Copy);
+        Assert.Null(x.Glass.Price);
+        Assert.NotNull(x.Glass.Name);
+        Assert.Throws<RefusedException>(() => Stores.Unlock(id, 3, Deal(1)));
+        Assert.Throws<RefusedException>(() => Stores.Favor(id, 3, new StallDeal(Give(id, x.Missing.Name == "Fog" ? "Counterspell" : "Fog"), null)));
+        var false_ = Give(id, x.Missing.Name, fake: true);
+        Assert.Throws<RefusedException>(() => Stores.Favor(id, 3, new StallDeal(false_, null)));
+        var copy = Give(id, x.Missing.Name);
+        x = Stores.View(id, 3);
+        Assert.Equal(copy, x.Missing.Copy);
+        Assert.True(x.Missing.Pays > x.Gives[copy] * 3 / 2, $"{x.Missing} {x.Gives[copy]}");
+        var coins = cards.Game.Now(id).Coins;
+        var after = Stores.Favor(id, 3, new StallDeal(copy, null));
+        Assert.Equal(coins + x.Missing.Pays, after.Player.Coins);
+        Assert.Null(after.Store.Missing);
+        Assert.Throws<RefusedException>(() => Stores.Favor(id, 3, new StallDeal(Give(id, x.Missing.Name), null)));
+        // Now the keeper relents.
+        var price = after.Store.Glass.Price.Value;
+        Assert.True(price > cards.Market.Of(x.Glass.Name).Price);
+        cards.Store.Grant(id, price);
+        var bought = Stores.Unlock(id, 3, Deal(price));
+        Assert.True(bought.Store.Glass.Sold);
+        var got = bought.Player.Cards.First(c => c.Name == x.Glass.Name).Copies.MaxBy(c => c.Id).Id;
+        Assert.True(bought.Store.Gives[got] < price);
+        Assert.Throws<RefusedException>(() => Stores.Unlock(id, 3, Deal(price)));
+        Assert.True(Stores.View(id, 3, day: day + 1).Glass.Sold);
+        Assert.False(Stores.View(id, 3, day: day + Stores.EmptyDays).Glass.Sold);
+    }
+
+    [Fact]
+    public void The_plain_card_shops_have_a_cabinet_too_and_go_by_the_book()
+    {
+        var id = Begin();
+        var x = Stores.View(id, 9, 0, 6, 11, [3, 4]);
+        Assert.NotNull(x.Glass.Name);
+        Assert.Null(x.Missing);
+        Assert.Throws<RefusedException>(() => Stores.Buy(id, 9, Deal(x.Cards[0].Price, x.Cards[0].Id)));
+        Assert.All(cards.Game.Shop(id, 9, 0).Cards, c => Assert.Equal(cards.Market.Worth(c.Name, c.Wear, c.Foil), c.Price));
+        // A friend of the town may ask.
+        cards.Store.Together(w => Links.Make(w, id, 9, "Here", "bounty"));
+        Assert.NotNull(Stores.View(id, 9).Glass.Price);
+    }
+
+    [Fact]
+    public void Towns_differ_by_land_by_set_and_by_season()
+    {
+        var market = cards.Market;
+        Place At(int land, int day = 0, int released = 0, int town = 5) => new(7, town, land, day, released);
+        // Red cards are plentiful in the mountains and scarce by the sea and in the plains; in summer it is something else.
+        Assert.Equal(("plenty", "scarce", "scarce"), (market.Lean(At(Terms.Red, 12), "Lightning Bolt", "lea").Why, market.Lean(At(Terms.Blue, 12), "Lightning Bolt", "lea").Why, market.Lean(At(Terms.White, 12), "Lightning Bolt", "lea").Why));
+        Assert.Equal(Leaning.None, market.Lean(At(Terms.Green, 12), "Lightning Bolt", "lea"));
+        Assert.Equal(new Leaning(100 + Market.Seasonal, "season"), market.Lean(At(Terms.Green, Place.SeasonDays), "Lightning Bolt", "lea"));
+        Assert.True(market.Here(At(Terms.White, Place.SeasonDays), "Lightning Bolt", "lea", 0, false) > market.Here(At(Terms.Red, 12), "Lightning Bolt", "lea", 0, false));
+        // With only one set out there is none to be tired of.
+        Assert.Equal((null, null), market.Sets(At(Terms.Green)));
+        for (var day = 0; day < 200; day++)
+        {
+            var (sought, stale) = market.Sets(At(Terms.Green, day, 4));
+            Assert.True(sought is >= 0 and <= 4 && stale is >= 0 and <= 4 && sought != stale);
+            Assert.All(new[] { "Lightning Bolt", "Black Lotus", "Serra Angel", "Juggernaut" }, x => Assert.InRange(market.Lean(At(day % 5, day, 4, day), x, "lea").Percent, 80, 130));
+        }
+        // What is missed changes, and is told alike in every town.
+        var missed = Enumerable.Range(0, 60).Select(d => market.Missing(At(Terms.Green, d))).ToList();
+        Assert.True(missed.Distinct().Count() > 12);
+        Assert.Equal(missed, Enumerable.Range(0, 60).Select(d => market.Missing(At(Terms.Blue, d))));
+        output.WriteLine(string.Join(", ", missed.Distinct()));
+    }
+
+    [Fact]
+    public void A_collector_swaps_once_a_day_and_makes_a_friend_a_present()
+    {
+        var id = Begin();
+        var them = (Collectors)cards.Services.GetService(typeof(Collectors));
+        foreach (var one in Collectors.All)
+        {
+            var n = cards.Market.Values.Count(x => x.Price > 0 && !Starters.IsFree(x.Name) && cards.Calendar.IsOut(x.Name, 0) && one.Likes(cards.Pool.Card(x.Name), new Copy(0, x.Name, "lea", false, false, 40, false, 0, 0, default, null, null, 0, 0), x.Rarity));
+            output.WriteLine($"{n,4} {one.Name}");
+            Assert.True(n >= 12, one.Name);
+        }
+        var x = them.View(id, "sprig", 30, 1);
+        Assert.Equal((0, false, Collectors.Shown), (x.Swaps, x.Done, x.Offers.Count));
+        Assert.Equal(x.Offers, them.View(id, "sprig", 30, 1).Offers);
+        for (var day = 1; day <= Collectors.Friend; day++)
+        {
+            x = them.View(id, "sprig", 30, day);
+            var offer = x.Offers.MinBy(o => o.Worth);
+            var one = Give(id, "Birds of Paradise");
+            Assert.Throws<RefusedException>(() => them.Swap(id, "sprig", new SwapDeal(offer.Id, [one])));
+            var red = Give(id, "Lightning Bolt");
+            Assert.Throws<RefusedException>(() => them.Swap(id, "sprig", new SwapDeal(offer.Id, [one, red])));
+            int[] given = [one, Give(id, "Birds of Paradise"), Give(id, "Llanowar Elves")];
+            var worth = cards.Game.Now(id).Coins;
+            var after = them.Swap(id, "sprig", new SwapDeal(offer.Id, given));
+            Assert.Equal(worth, after.Player.Coins);
+            Assert.Equal((day, true, day == Collectors.Friend), (after.Collector.Swaps, after.Collector.Done, after.Collector.Gift is not null));
+            Assert.Contains(after.Player.Cards.First(c => c.Name == offer.Name).Copies, c => c.How == "swapped" && c.From == "Granny Sprig");
+            Assert.DoesNotContain(after.Player.Cards.SelectMany(c => c.Copies), c => given.Contains(c.Id));
+            if (after.Collector.Offers.Count > 0)
+                Assert.Throws<RefusedException>(() => them.Swap(id, "sprig", new SwapDeal(after.Collector.Offers[0].Id, given)));
+        }
+        Assert.Equal(Collectors.Friend, ((Dictionary<string, int>)them.View(id))["sprig"]);
+        // The fourth copy is the one they like best.
+        for (var i = 0; i < 4; i++)
+            Give(id, "Giant Growth");
+        var counts = them.View(id, "sprig", 30, 9).Counts;
+        var four = cards.Game.Now(id).Cards.First(c => c.Name == "Giant Growth").Copies.Where(c => c.Wear == 0).Select(c => counts[c.Id]).ToList();
+        Assert.True(four.Max() > four.Min());
+    }
+
+    [Fact]
+    public void A_collector_is_no_way_round_the_keeper()
+    {
+        var id = Begin();
+        var them = (Collectors)cards.Services.GetService(typeof(Collectors));
+        var bought = Stores.View(id, 11, 0, Terms.White).Cards.OrderByDescending(c => c.Price).Take(2).ToList();
+        List<int> given = [.. bought.Select(c => Stores.Buy(id, 11, Deal(c.Price, c.Id)).Player.Cards.First(p => p.Name == c.Name).Copies.MaxBy(p => p.Id).Id)];
+        cards.Store.Together(w =>
+        {
+            var copies = w.Copies(id).Where(c => given.Contains(c.Id)).ToList();
+            var got = w.Gain(id, new NewCopy("Black Lotus", "swapped", "a test"));
+            Receipts.Pass(w, id, copies, got, _ => 9999);
+            Assert.Equal(bought.Sum(c => c.Price), Receipts.Of(w, id, 11)[got]);
+            given.Add(got);
+        });
+        Assert.Equal(bought.Sum(c => c.Price), Stores.View(id, 11).Gives[given[2]]);
+        Assert.NotNull(them.View(id, "dunk", 11, 0));
     }
 
     [Fact]
