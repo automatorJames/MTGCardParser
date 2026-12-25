@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Screen, ScreenProps } from './screen.ts'
+import { letterOf } from '../../world/factions/letter.ts'
+import { guideOf } from '../../world/systems/guide.ts'
+import './letter.css'
 import './night.css'
 
 /** How the night went: in a bed, in the stable for want of coins, or not well. */
@@ -21,9 +24,9 @@ const Dawn = () => (
   </svg>
 )
 
-const Morning = ({ with: w, onClose }: ScreenProps) => {
+const Morning = ({ with: w, onClose, open, game: { sim } }: ScreenProps) => {
   const { how, town, coins, dark } = w as Went, [says] = useState(() => SAYS[how][Math.floor(Math.random() * SAYS[how].length)])
-  const [up, setUp] = useState(false)
+  const [up, setUp] = useState(false), [post] = useState(() => { const l = letterOf(sim); return l && !guideOf(sim).has(l.key) ? l : null })
   useEffect(() => { if (!up) return; const t = setTimeout(onClose, 700); return () => clearTimeout(t) }, [up, onClose])
   return (
     <div className={`night-screen${dark ? ' already' : ''}${up ? ' over' : ''}`} role="dialog" aria-label="Morning" onClick={() => setUp(true)}>
@@ -33,6 +36,7 @@ const Morning = ({ with: w, onClose }: ScreenProps) => {
         <p>{says}</p>
         {coins > 0 && <p className="cost">{how === 'woke' ? 'For nursing and soup' : 'For the bed'}: {coins} coins</p>}
         {how === 'woke' && <p className="cost">What the robbers had, they kept. Cards have a way of turning up again.</p>}
+        {post ? <button className="under-door" onClick={e => { e.stopPropagation(); open('letter') }}>There’s a letter under the door, from {post.town}</button> : null}
         <button className="go" autoFocus>Get up</button>
       </div>
     </div>

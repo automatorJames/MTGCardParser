@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { type Player, world } from '../../cards/world.ts'
 import type { Sim } from '../../world/sim.ts'
+import { guideOf } from '../../world/systems/guide.ts'
 import { type Agreed, linksOf, MOST_LINKS } from '../../world/systems/links.ts'
 import { realm, VEIL } from '../../world/systems/territories.ts'
 import { tidingsOf } from '../../world/systems/tidings.ts'
@@ -27,9 +28,9 @@ function Tidings({ game, player }: WidgetProps) {
         </div></Edge>
       )}
       {(towns.size > 0 || threat) && (
-        <Edge side="right"><button className="links" onClick={e => { e.currentTarget.blur(); game.onWant({ kind: 'open', screen: 'map' }) }}>
+        <Edge side="right"><button className="links" onClick={e => { e.currentTarget.blur(); game.onWant({ kind: 'open', screen: threat ? 'letter' : 'map' }) }}>
           {towns.size > 0 && <span className="friends" role="img" aria-label={`${towns.size} towns are friends`}>{'\u2665'.repeat(Math.min(MOST_LINKS, towns.size))}</span>}
-          {threat && <span className="trouble">{sim.world.sites.find(s => s.id === threat.town)?.name} in trouble: {left} {left === 1 ? 'day' : 'days'}</span>}
+          {threat && <span className={`trouble${guideOf(sim).has(threat.key) ? '' : ' unread'}`}>{guideOf(sim).has(threat.key) ? '' : 'A letter! '}{sim.world.sites.find(s => s.id === threat.town)?.name} in trouble: {left} {left === 1 ? 'day' : 'days'}</span>}
         </button></Edge>
       )}
     </>

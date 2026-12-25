@@ -68,12 +68,14 @@ public sealed partial class WorldStore
             throw new RefusedException("The price has changed. Have another look.");
         if (w.Scalar<int?>("select 1 from WorldShop with (updlock) where PlayerId = @player and ShopId = @shop", new { player, shop }) is null)
             throw new RefusedException("There is no one here to sell to.");
+        List<int> wares = [];
         foreach (var x in sold)
         {
             w.Take(player, x.Id, "sold", shop, gives(x));
-            w.Execute("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) values (@player, @shop, @Name, @Set, @Foil, @Wear)", new { player, shop, x.Name, x.Set, x.Foil, x.Wear });
+            wares.Add(w.Scalar<int>("insert WorldShelf (PlayerId, ShopId, Name, [Set], Foil, Wear) output inserted.WareId values (@player, @shop, @Name, @Set, @Foil, @Wear)", new { player, shop, x.Name, x.Set, x.Foil, x.Wear }));
         }
         w.Coins(player, price);
+        RegretModule.Remember(w, player, new Sale(shop, price, sold, wares));
         w.Deed(player, "sold", name, count, new { shop, coins = price });
     });
 }

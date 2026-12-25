@@ -4,6 +4,8 @@ import { bounties, pick } from './bounties.tsx'
 import { decks } from './decks.tsx'
 import { rematch } from './rematch.tsx'
 import { map } from './map.tsx'
+import { letter } from './letter.tsx'
+import { hallGame } from './hallgame.tsx'
 import type { Player } from '../../cards/world.ts'
 import { draft, draftTable } from './draft.tsx'
 import { packRack, packs } from './packs.tsx'
@@ -45,6 +47,8 @@ const SCREENS: Screen[] = [
   bounties,
   pick,
   rematch,
+  hallGame,
+  letter,
   stall,
   collector,
   inn,

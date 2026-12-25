@@ -1,0 +1,26 @@
+import { usePlayer } from '../../cards/world.ts'
+import { seat } from '../../foe/sitters.ts'
+import { deckOf, type HallGame, REGULARS } from '../../world/rooms/regulars.ts'
+import { Portrait } from '../shop/Keeper.tsx'
+import type { Screen, ScreenProps } from './screen.ts'
+
+/** Somebody in the Duelists' Hall would leave off their game for one with the player. */
+function Asked({ with: w, onClose, game }: ScreenProps) {
+  const it = w as HallGame, r = REGULARS[it.regular], deck = deckOf(r), fared = (usePlayer()?.parts.pay as { fared: Record<string, number[]> } | undefined)?.fared[deck]
+  const play = () => {
+    onClose()
+    seat({ name: it.name, look: it.look as never, region: it.region, variant: it.variant })
+    game.sim.wants.push({ kind: 'ante', foe: it.name, deck, strength: r.strength, life: 16, place: it.place, says: r.asks })
+  }
+  return (
+    <div className="sheet ante rematch" role="dialog" aria-label={`${it.name} would play you`}>
+      <h2>{it.name}</h2>
+      <Portrait look={it.look} region={it.region} variant={it.variant} k={4} whole />
+      <p>“{r.asks}”</p>
+      <p>Each of you stakes a card, as on any road, and the winner keeps both.{fared ? ` So far you have won ${fared[0]} and lost ${fared[1]} against such a one.` : ''}</p>
+      <div className="answers"><button className="go" autoFocus onClick={play}>Sit down</button><button onClick={onClose}>Not today</button></div>
+    </div>
+  )
+}
+
+export const hallGame: Screen = { name: 'hallgame', component: Asked }
