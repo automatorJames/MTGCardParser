@@ -181,9 +181,10 @@ public sealed record SearchOptions(
 /// <param name="Also">A second judge, with the same say as the evaluation.</param>
 /// <param name="Rollouts">Rollouts a decision of the good players, who are the same search bot otherwise (<see cref="SearchAgent.Playing"/>).</param>
 /// <param name="Threads">Threads each of them searches on: one, as many of them play at once. (More for those that lag, as others end, made the wait longer, not shorter.)</param>
-public sealed record StrongChoice(int Deals, double Within = 0.02, int Plans = 3, int Turns = 2, double Weight = 1, double Seconds = 0, BoardEvaluator Also = null, int Rollouts = 8, int Threads = 1)
+/// <param name="Plain">They think no further than the good players of the first matches did, whatever the bot does itself: one turn ahead (<see cref="SearchOptions.Horizon"/>), without choices on the way of a play (<see cref="SearchOptions.Within"/>) and the order of two plays (<see cref="SearchOptions.Order"/>). Quicker.</param>
+public sealed record StrongChoice(int Deals, double Within = 0.02, int Plans = 3, int Turns = 2, double Weight = 1, double Seconds = 0, BoardEvaluator Also = null, int Rollouts = 8, int Threads = 1, bool Plain = false)
 {
-    /// <summary>As a bot's settings have it, in the arena and in the duel service: <c>closedeals</c> (0 or not given: none), <c>closewithin</c>, <c>closeplans</c>, <c>closeturns</c>, <c>closeweight</c>, <c>closeseconds</c>, <c>closerolls</c>, <c>closethreads</c>.</summary>
+    /// <summary>As a bot's settings have it, in the arena and in the duel service: <c>closedeals</c> (0 or not given: none), <c>closewithin</c>, <c>closeplans</c>, <c>closeturns</c>, <c>closeweight</c>, <c>closeseconds</c>, <c>closerolls</c>, <c>closethreads</c>, <c>closeplain</c> (1: <see cref="Plain"/>).</summary>
     /// <param name="setting">A setting's text, or null where it isn't given.</param>
     /// <param name="also">The second judge, asked for only when choices are played out.</param>
     public static StrongChoice Read(Func<string, string> setting, Func<BoardEvaluator> also = null)
@@ -192,7 +193,7 @@ public sealed record StrongChoice(int Deals, double Within = 0.02, int Plans = 3
         int Whole(string key, int fallback) => setting(key) is { } text ? int.Parse(text, numbers) : fallback;
         double Real(string key, double fallback) => setting(key) is { } text ? double.Parse(text, numbers) : fallback;
         return Whole("closedeals", 0) is > 0 and var deals
-            ? new(deals, Real("closewithin", 0.02), Whole("closeplans", 3), Whole("closeturns", 2), Real("closeweight", 1), Real("closeseconds", 0), also?.Invoke(), Whole("closerolls", 8), Whole("closethreads", 1))
+            ? new(deals, Real("closewithin", 0.02), Whole("closeplans", 3), Whole("closeturns", 2), Real("closeweight", 1), Real("closeseconds", 0), also?.Invoke(), Whole("closerolls", 8), Whole("closethreads", 1), Whole("closeplain", 0) != 0)
             : null;
     }
 }
@@ -782,7 +783,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     public static SearchAgent Playing(Func<int, IDecisionMaker> fallback, SearchOptions options, Func<int, IDecisionMaker> quick = null) => new(fallback(options.Seed), options)
     {
         StrongPlayer = options.Strong is not { } strong ? null
-            : seed => new SearchAgent(fallback(seed), options with { Seed = seed, RolloutPolicy = quick ?? options.RolloutPolicy, Rollouts = strong.Rollouts, Parallelism = strong.Threads, Explore = 0, Strong = null }),
+            : seed => new SearchAgent(fallback(seed), options with { Seed = seed, RolloutPolicy = quick ?? options.RolloutPolicy, Rollouts = strong.Rollouts, Parallelism = strong.Threads, Explore = 0, Strong = null, Horizon = strong.Plain ? 1 : options.Horizon, Within = options.Within && !strong.Plain, Order = options.Order && !strong.Plain }),
     };
 
     /// <summary>What the last choice was played out for (<see cref="SearchOptions.Strong"/>): each plan, the rollouts' word, the good players' on the deals that counted, how many of those by the word after one turn as time was up, how long it took, and each playout and its word (deal by deal; 0 and null for one never begun). Null when it wasn't close.</summary>

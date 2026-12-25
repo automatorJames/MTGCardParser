@@ -239,7 +239,7 @@ static class ArenaCommands
                 ValueWeight = Real("valueweight", 0),
                 LeafAt = Whole("leafat", 0),
                 Lines = Whole("lines", 0) != 0,
-                // (closedeals, closewithin, closeplans, closeturns, closeweight, closeseconds, closerolls, closethreads; closejudge=MODEL.json: the second judge.)
+                // (closedeals, closewithin, closeplans, closeturns, closeweight, closeseconds, closerolls, closethreads, closeplain; closejudge=MODEL.json: the second judge.)
                 Strong = StrongChoice.Read(own.GetValueOrDefault, () => own.TryGetValue("closejudge", out var also) ? Evaluator(also) : null),
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
@@ -275,7 +275,7 @@ static class ArenaCommands
                     (shown["fed"], shown["putoff"], shown["tappers"], shown["spare"], shown["order"], shown["along"], shown["opening"], shown["arriving"], shown["opens"]) = (options.Fed, options.PutOff, options.Tappers, options.Spare, options.Order, options.Along, options.Opening, options.Arriving, opens);
                     (shown["held"], shown["exiled"], shown["reveals"], shown["partial"], shown["within"], shown["hidden"], shown["doubled"], shown["unhurried"], shown["valued"], shown["through"], shown["dwindling"], shown["dear"], shown["ganged"], shown["twins"], shown["level"], shown["mirrors"], shown["spared"], shown["picks"]) = (options.Held, options.Exiled, options.Reveals, options.Partial, options.Within, options.Hidden, options.Doubled, options.Unhurried, options.Valued, options.Through, options.Dwindling, options.Dear, options.Ganged, options.Twins, options.Level, options.Mirrors, Whole("spared", 1) != 0, Whole("picks", 1) != 0);
                     shown["explore"] = options.Explore;
-                    shown["close"] = options.Strong is { } played ? $"{played.Deals} deals, within {played.Within}, {played.Plans} plans, {played.Turns} turns, weight {played.Weight}, {played.Rollouts} rollouts, {played.Seconds} s, {own.GetValueOrDefault("closejudge") ?? "no second judge"}" : "off";
+                    shown["close"] = options.Strong is { } played ? $"{played.Deals} deals, within {played.Within}, {played.Plans} plans, {played.Turns} turns, weight {played.Weight}, {played.Rollouts} rollouts{(played.Plain ? " (plain)" : "")}, {played.Seconds} s, {own.GetValueOrDefault("closejudge") ?? "no second judge"}" : "off";
                     shown["policyjudge"] = own.GetValueOrDefault("policyjudge") ?? "none";
                     (shown["leaf"], shown["leafweight"], shown["policy"], shown["policyweight"], shown["policycut"], shown["valueweight"], shown["policyrolls"], shown["lines"], shown["leafat"]) = (own.GetValueOrDefault("leaf") ?? "none", options.LeafWeight, own.GetValueOrDefault("policy") ?? "none", options.PolicyWeight, options.PolicyCut, options.ValueWeight, Whole("policyrolls", 0) != 0, options.Lines, options.LeafAt);
                     (shown["pairs"], shown["people"], shown["wards"]) = (Whole("pairs", 0) != 0, Whole("people", 0) != 0, Whole("wards", 1) != 0);
