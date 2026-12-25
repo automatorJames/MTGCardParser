@@ -29,8 +29,9 @@ import { type Hats, hatsOn } from '../world/systems/hats.ts'
 import { atHour, MoodBlend, strengths } from './mood.ts'
 import { makeShows } from './shows/index.ts'
 import { makeSkins, PX, type Skins, texture } from './skins.ts'
+import { settle, Still } from './still.ts'
 import { CHUNK, terrain } from './terrain.ts'
-import { Air, BLOOM_FROM_LIGHTS, cardShade, clear, color, pickGround, projectPoint, shining, Water } from './three.ts'
+import { Air, BLOOM_FROM_LIGHTS, cardShade, color, fleeting, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
@@ -69,6 +70,11 @@ const Lens = {
 /** What stands for one actor: its picture, its shape seen through things, and the mark beneath it while it is in the air. */
 interface Stand { landed: number; body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number; dir: number }
 
+/** One picture of somebody, with what it takes to draw it, and when it was last shown. */
+interface Sprite { at: number; body: THREE.MeshLambertMaterial; shade: THREE.Material; ghost: THREE.MeshBasicMaterial | null; ring: THREE.MeshBasicMaterial | null }
+/** How many pictures of people and beasts are kept before those are let go of that haven't been seen for so many seconds. There are tens of thousands in all. */
+const SPRITES = { most: 1500, idle: 60 }
+
 /** The views that make up a full turn, by eighths from facing right and round by the front; the second half of each side is the first mirrored. */
 const TURN: { view: View; left: boolean }[] = [
   { view: 'side', left: false }, { view: 'quarter', left: false }, { view: 'front', left: false }, { view: 'quarter', left: true },
@@ -80,9 +86,10 @@ interface Stage {
   area: Area
   /** Whether its trees were made solid. */
   solid: boolean
-  ground: THREE.Group
-  greenery: THREE.Group
-  cliffs: THREE.BufferGeometry[]
+  /** The ground in squares, called by their corners; what is built on it and what grows, by beds. */
+  ground: Still
+  buildings: Still
+  greenery: Still
   /** The buildings, by what one does there. */
   built: THREE.Mesh[]
   /** Where each tree and rock is drawn, by its tile. */
@@ -90,13 +97,19 @@ interface Stage {
   water: Water | null
   /** What bars the gates, which sinks into the ground when one is opened. */
   bars: THREE.Mesh[]
-  /** How many of the changes to its land have been taken note of, and the squares of ground that are yet to be drawn again for them. */
+  /** How many of the changes to its land have been taken note of; the squares of ground there are, whether as the land is now or as it was; and the one that is being made. */
   noted: number
-  stale: Set<string>
+  laid: Map<string, 'new' | 'old'>
+  making: { key: string; by: ReturnType<typeof terrain> } | null
 }
-/** How many tiles wide the squares are in which plants are drawn. */
+/** How many tiles wide the squares are in which plants and buildings are kept. */
 const BED = 32
-const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.length ?? 0, stale: new Set(), area, solid, ground: new THREE.Group(), greenery: new THREE.Group(), cliffs: [], built: [], planted: new Map(), water: null, bars: [] })
+const bedOf = (x: number, y: number) => `${Math.floor(x / BED)},${Math.floor(y / BED)}`
+const stageFor = (area: Area, solid: boolean): Stage => ({ noted: area.changes?.length ?? 0, laid: new Map(), making: null, area, solid, ground: new Still(), buildings: new Still(), greenery: new Still(), built: [], planted: new Map(), water: null, bars: [] })
+const layersOf = (o: Stage) => [o.ground, o.buildings, o.greenery]
+
+/** How far from the player, in tiles, there has to be ground, as it may be seen or cast a shadow on what is; from how near on it is made beforehand, a few thousandths of a second to a frame; and how far off it is let go. */
+const GROUND = { sight: 56, ahead: 104, gone: 160, share: 3 }
 
 /** The light of the cursor: how far it reaches and how high it hangs, in tiles, and how strong it is by day, when the sun drowns most of it, and by night. */
 const SPARK = { reach: 3.6, up: 0.9, day: 4, night: 2.6 }
@@ -138,7 +151,7 @@ export class Diorama {
   private readonly mood = new MoodBlend()
   private readonly skins: Skins
   private readonly models = new Map<string, { skin: Skin; geometry: THREE.BufferGeometry }[]>()
-  private readonly sprites = new Map<string, { body: THREE.Material; shade: THREE.Material; ghost: THREE.Material | null; ring: THREE.Material | null }>()
+  private readonly sprites = new Map<string, Sprite>()
   private readonly plants = new Map<string, { leaf: THREE.Material; shade: THREE.Material }>()
   /** The hero's striking arm, and its pictures by color and by which way it points. */
   private readonly arm: THREE.Mesh
@@ -184,6 +197,12 @@ export class Diorama {
   private readonly eye = new THREE.Vector3()
   /** Whether the camera is to be where the player is at once, and not to glide there. */
   fresh = true
+  /** Whether the area has only just come into view, so that there is nothing yet to go on looking at. */
+  private sudden = true
+  private readonly views = [new THREE.Frustum(), new THREE.Matrix4()] as const
+  private readonly shaders = new Set<object>()
+  /** How many pictures there have been of the open. */
+  private drawn = 0
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
@@ -218,6 +237,9 @@ export class Diorama {
     this.composer.addPass(this.bloom)
     this.composer.addPass(this.lens)
     this.composer.addPass(new OutputPass())
+    // Every shader made has been tried here, and to ask how it went holds the picture up until it is done.
+    this.renderer.debug.checkShaderErrors = false
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.anew())
   }
 
   load(area: Area) {
@@ -225,7 +247,9 @@ export class Diorama {
     this.fresh = true
     this.mood.reset()
     this.settle()
-    if (this.stage) this.scene.remove(this.stage.ground, this.stage.greenery)
+    if (this.stage) this.scene.remove(...layersOf(this.stage).map(l => l.group))
+    this.dying.length = 0
+    this.sudden = true
     this.people.clear()
     this.folk.clear()
     this.marked = null
@@ -236,9 +260,8 @@ export class Diorama {
     const known = this.stages.find(o => o.area === area)
     if (known) {
       this.stage = known
-      this.scene.add(known.ground, known.greenery)
+      this.scene.add(...layersOf(known).map(l => l.group))
       if (known.solid !== this.solid) this.plant()
-      this.renew(true)
       return
     }
     this.stage = stageFor(area, this.solid)
@@ -254,32 +277,36 @@ export class Diorama {
     const old = this.stages.findIndex(o => o.area.kind === area.kind)
     if (old >= 0) this.strike(this.stages.splice(old, 1)[0])
     this.stages.push(this.stage)
-    this.scene.add(this.stage.ground, this.stage.greenery)
-    terrain(area, this.stage.ground, this.stage.cliffs, this.skins)
+    this.scene.add(...layersOf(this.stage).map(l => l.group))
     if (area.kind === 'world') {
-      this.stage.water = new Water(area, SURFACE, PX)
-      this.stage.ground.add(this.stage.water.mesh)
+      this.stage.water = new Water(SURFACE, PX)
+      this.stage.ground.add('beyond', this.stage.water.sea(area))
     } else {
       const apron = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: color(MOODS[area.region[0]].ground[0]) }))
       apron.rotation.x = -Math.PI / 2
       apron.position.set(area.w / 2, STEP - 0.05, area.h / 2)
-      this.stage.ground.add(apron)
+      apron.userData.painted = true
+      this.stage.ground.add('beyond', apron)
     }
     for (const s of area.sites) this.raise(s)
     area.houses.forEach((h, i) => this.place(`house/${h.region}/${h.w}/${h.d}/${h.floors}/${Math.floor(h.v * 3)}`, () => houseModel(h.region, h.w, h.d, h.floors, h.v), h.x, h.y, area.sites[i]))
     this.plant()
   }
 
-  private place(key: string, make: () => Model, x: number, y: number, site: Site) {
+  /** What something is made of, made once for all that are like it. */
+  private model(key: string, make: () => Model) {
     let parts = this.models.get(key)
-    if (!parts) this.models.set(key, (parts = make().build()))
-    for (const p of parts) {
+    if (!parts) { this.models.set(key, (parts = make().build())); for (const p of parts) fleeting(p.geometry, true) }
+    return parts
+  }
+
+  private place(key: string, make: () => Model, x: number, y: number, site: Site) {
+    for (const p of this.model(key, make)) {
       const m = new THREE.Mesh(p.geometry, this.skins[p.skin])
       m.position.set(x, Math.max(1, groundAt(this.area, x, y)) * STEP, y)
       m.castShadow = m.receiveShadow = p.skin !== 'glow'
-      m.userData.shared = true
       m.userData.site = site
-      this.stage.ground.add(m)
+      this.stage.buildings.add(bedOf(x, y), m)
       this.stage.built.push(m)
     }
   }
@@ -296,61 +323,88 @@ export class Diorama {
     for (const bar of this.stage.built.slice(from)) { this.stage.bars.push(bar); if (!s.pass!.closed) bar.visible = false }
   }
 
-  /**
-   * Draws again what has changed of the land since it was drawn (Area.changes): the plants and the castle at once, and the ground a
-   * square to a frame, each of which takes about as long as a frame does, unless all of it is to be there at once.
-   */
-  private renew(atOnce: boolean) {
+  /** Takes note of what has changed of the land since it was drawn (Area.changes): the plants and the castle are drawn again at once, and the ground as lay comes to it. */
+  private renew() {
     const o = this.stage, { area } = this, changes = area.changes ?? []
-    if (o.noted < changes.length) {
-      const fresh = changes.slice(o.noted), beds = new Set<string>(), over = (c: (typeof fresh)[number], size: number, into: Set<string>) => {
-        for (let y = Math.floor(c.y / size); y * size < c.y + c.h; y++) for (let x = Math.floor(c.x / size); x * size < c.x + c.w; x++) into.add(size === CHUNK ? `${x * size},${y * size}` : `${x},${y}`)
-      }
-      o.noted = changes.length
-      for (const c of fresh) {
-        over(c, CHUNK, o.stale)
-        over(c, BED, beds)
-        o.water?.tinge(area, c)
-        const seat = area.sites[area.territories![c.id - 1].seat]
-        for (const m of o.built.filter(m => m.userData.site === seat)) o.ground.remove(m)
-        o.built = o.built.filter(m => m.userData.site !== seat)
-        this.raise(seat)
-      }
-      this.plant(beds)
+    if (o.noted === changes.length) return
+    const beds = new Set<string>()
+    for (const c of changes.slice(o.noted)) {
+      for (const key of o.laid.keys()) { const [x, y] = key.split(',').map(Number); if (x < c.x + c.w && x + CHUNK > c.x && y < c.y + c.h && y + CHUNK > c.y) o.laid.set(key, 'old') }
+      for (let y = Math.floor(c.y / BED); y * BED < c.y + c.h; y++) for (let x = Math.floor(c.x / BED); x * BED < c.x + c.w; x++) beds.add(`${x},${y}`)
+      const seat = area.sites[area.territories![c.id - 1].seat]
+      for (const m of o.built) if (m.userData.site === seat) m.removeFromParent()
+      o.built = o.built.filter(m => m.userData.site !== seat)
+      this.raise(seat)
     }
-    // The nearest first, so that what can be seen isn't kept waiting.
-    const off = (key: string) => { const [x, y] = key.split(',').map(Number); return Math.hypot(x + CHUNK / 2 - this.eye.x, y + CHUNK / 2 - this.eye.z) }
-    for (const key of [...o.stale].sort((a, b) => off(a) - off(b))) {
-      o.stale.delete(key)
-      for (const m of o.ground.children.filter(m => m.userData.square === key) as THREE.Mesh[]) {
-        o.ground.remove(m)
-        m.geometry.dispose()
-        if (m.userData.shared) o.cliffs.splice(o.cliffs.indexOf(m.geometry), 1)
-        else (m.material as THREE.Material).dispose()
-      }
-      terrain(area, o.ground, o.cliffs, this.skins, key)
-      if (!atOnce) return
-    }
+    o.noted = changes.length
+    o.making = null
+    this.plant(beds)
   }
 
-  /** Takes an area apart that won't be shown again. */
+  /** Sees to it that there is ground wherever any may be seen from these spots, makes some more of what lies ahead, and lets go of what is far behind. at once: what has changed of it is to be there now, and not when it is ready. */
+  private lay(about: readonly { x: number; y: number }[], atOnce: boolean) {
+    const o = this.stage, { area } = this, wanted: { key: string; far: number }[] = []
+    if (this.inside) return
+    for (let y = 0; y < area.h; y += CHUNK) for (let x = 0; x < area.w; x += CHUNK) {
+      const key = `${x},${y}`, is = o.laid.get(key), far = Math.min(...about.map(p => Math.hypot(Math.max(x - p.x, 0, p.x - x - CHUNK), Math.max(y - p.y, 0, p.y - y - CHUNK))))
+      if (is && far > GROUND.gone) { this.dig(o, key); continue }
+      if (is === 'new' || far > GROUND.ahead) continue
+      if (far < GROUND.sight && (!is || atOnce)) { while (!this.till(key)); continue }
+      wanted.push({ key, far })
+    }
+    if (!wanted.length) return
+    const key = o.making && wanted.some(w => w.key === o.making!.key) ? o.making.key : wanted.sort((a, b) => a.far - b.far)[0].key, from = performance.now()
+    while (!this.till(key) && performance.now() - from < GROUND.share);
+  }
+
+  /** Goes on for a moment with one square of the ground, and says whether it is done. */
+  private till(key: string): boolean {
+    const o = this.stage, [x, y] = key.split(',').map(Number)
+    if (o.making?.key !== key) o.making = { key, by: terrain(this.area, x, y, this.skins, o.water) }
+    const { done, value } = o.making.by.next()
+    if (!done) return false
+    o.making = null
+    this.dig(o, key)
+    for (const m of value) {
+      o.ground.add(key, m)
+      const { map } = m.material as THREE.MeshLambertMaterial
+      if (m.userData.painted && map) this.renderer.initTexture(map)
+    }
+    o.laid.set(key, 'new')
+    return true
+  }
+
+  /** Takes a square of the ground away. */
+  private dig(o: Stage, key: string) {
+    for (const m of o.ground.take(key)) { m.geometry.dispose(); if (m.userData.painted) (m.material as THREE.Material).dispose() }
+    o.laid.delete(key)
+  }
+
+  /** Takes an area apart that won't be shown again. What is built is of models that are kept. */
   private strike(o: Stage) {
-    clear(o.ground)
-    clear(o.greenery)
-    for (const g of o.cliffs) g.dispose()
+    for (const key of [...o.laid.keys(), 'beyond']) this.dig(o, key)
+    for (const m of o.greenery.all) uproot(m)
+    o.water?.stuff.dispose()
+    o.making = null
+  }
+
+  /** The graphics card has lost all it had. Most of it is put back by itself, but the ground and the models were kept nowhere else. */
+  private anew() {
+    for (const o of this.stages.splice(0)) this.strike(o)
+    for (const parts of this.models.values()) for (const p of parts) p.geometry.dispose()
+    this.models.clear()
+    this.shaders.clear()
+    this.drawn = 0
+    this.load(this.area)
   }
 
   /** Draws all that grows, or only what does in some of the beds, which are squares of so many tiles. */
   private plant(only?: ReadonlySet<string>) {
-    const a = this.area, bedOf = (x: number, y: number) => `${Math.floor(x / BED)},${Math.floor(y / BED)}`
+    const a = this.area, { greenery, planted } = this.stage
     this.settle()
-    if (only) {
-      for (const m of this.stage.greenery.children.filter(m => only.has(m.userData.bed as string))) { this.stage.greenery.remove(m); (m as THREE.InstancedMesh).dispose() }
-      for (const k of [...this.stage.planted.keys()]) if (only.has(bedOf(k % a.w, Math.floor(k / a.w)))) this.stage.planted.delete(k)
-    } else {
-      clear(this.stage.greenery)
-      this.stage.planted.clear()
-    }
+    for (const bed of only ?? greenery.names) for (const m of greenery.take(bed)) uproot(m)
+    if (!only) planted.clear()
+    else for (const k of [...planted.keys()]) if (only.has(bedOf(k % a.w, Math.floor(k / a.w)))) planted.delete(k)
     this.stage.solid = this.solid
     const groups = new Map<string, { bed: string; type: PropType; region: number; variant: number; at: { x: number; y: number; v: number }[] }>()
     for (const p of a.props) {
@@ -369,9 +423,7 @@ export class Diorama {
         m.computeBoundingSphere()
         this.note(m, g.at)
         m.castShadow = m.receiveShadow = true
-        m.userData.shared = true
-        m.userData.bed = g.bed
-        this.stage.greenery.add(m)
+        greenery.add(g.bed, m)
         continue
       }
       const s = plant(g.type, g.region, g.variant)
@@ -388,21 +440,20 @@ export class Diorama {
       m.computeBoundingSphere()
       this.note(m, g.at)
       m.castShadow = !['wheat', 'flowers', 'tuft', 'reeds', 'heather', 'wires'].includes(g.type) && !propArt(g.type)?.shadeless
-      if (g.type === 'lamp') this.kindle(g.at)
-      m.userData.shared = true
-      m.userData.bed = g.bed
-      this.stage.greenery.add(m)
+      if (g.type === 'lamp') this.kindle(g.at, g.bed)
+      greenery.add(g.bed, m)
     }
   }
 
   /** Puts a light in each street lamp's glass. */
-  private kindle(at: { x: number; y: number; v: number }[]) {
+  private kindle(at: { x: number; y: number; v: number }[], bed: string) {
     for (const p of at) {
       const size = 0.9 + ((p.v * 37) % 1) * 0.25, m = new Model()
       m.box(-0.16, 0, -0.03, 0.32, 0.36, 0.06, [255, 226, 150], 'glow')
       const glass = new THREE.Mesh(m.build()[0].geometry, this.skins.glow)
       glass.position.set(p.x, groundAt(this.area, p.x, p.y) * STEP + 1.42 * size * 1.15, p.y + 0.04)
-      this.stage.greenery.add(glass)
+      glass.userData.own = true
+      this.stage.greenery.add(bed, glass)
     }
   }
 
@@ -437,9 +488,11 @@ export class Diorama {
     const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}/${struck}/${hat}/${tick}`
     let m = this.sprites.get(key)
     if (!m) {
+      if (this.sprites.size >= SPRITES.most) this.unseen()
       const drawn = beast ? paintBeast(a.look as BeastLook, view as BeastView, step) : paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), topped = hat ? wear(drawn, hat, view, step, left, tick) : drawn, p = left ? topped.mirror() : topped, map = texture(p.canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
+        at: 0,
         shade: cardShade(),
         body: shining(body, hat ? (HATS[hat] as HatArt).glow ?? shine : shine, true),
         ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
@@ -449,7 +502,18 @@ export class Diorama {
       }
       this.sprites.set(key, m)
     }
+    m.at = this.clock
     return m
+  }
+
+  /** Lets go of the pictures of those who haven't been about for a while. */
+  private unseen() {
+    for (const [key, m] of this.sprites) {
+      if (this.clock - m.at < SPRITES.idle) continue
+      for (const it of [m.body, m.ghost, m.ring]) { it?.map?.dispose(); it?.dispose() }
+      m.shade.dispose()
+      this.sprites.delete(key)
+    }
   }
 
   /** The picture of a plant as a material, which the ambushers' cover shares with the rest of the greenery. */
@@ -500,9 +564,7 @@ export class Diorama {
 
   /** A tree or a rock as a solid thing, which is all of one skin. */
   private scenery(type: PropType, region: number, variant: number) {
-    const key = `solid/${type}/${region}/${variant}`
-    let parts = this.models.get(key)
-    if (!parts) this.models.set(key, (parts = solidModel(type, region, variant).build()))
+    const parts = this.model(`solid/${type}/${region}/${variant}`, () => solidModel(type, region, variant))
     if (parts.length !== 1) throw new Error(`A solid ${type} is to be of one skin, and has ${parts.length} (art/props).`)
     return parts[0]
   }
@@ -730,7 +792,9 @@ export class Diorama {
     const striking = sim.sinceSwing < SLASH.time
     const me = sim.player, a = this.area
     this.clock += dt
-    this.renew(realm(sim).veil !== null)
+    this.renew()
+    this.lay(sim.scene ? [me, sim.scene] : [me], this.sudden || realm(sim).veil !== null)
+    this.sudden = false
     const seen = new Set<number>()
     this.sooty = sim.soot > 0
     this.hat = hatsOn(sim).worn
@@ -744,7 +808,7 @@ export class Diorama {
     }
     for (const [id, f] of this.folk) if (!seen.has(id)) { this.people.remove(f.body, f.blob); if (f.ghost) this.people.remove(f.ghost); this.folk.delete(id) }
 
-    for (const bar of this.stage.bars) if (bar.visible && !(bar.userData.site as Site).pass!.closed) { bar.position.y -= dt * 1.6; bar.visible = bar.position.y > STEP - 3 }
+    for (const bar of this.stage.bars) if (bar.visible && !(bar.userData.site as Site).pass!.closed) { bar.position.y -= dt * 1.6; settle(bar); bar.visible = bar.position.y > STEP - 3 }
     this.passing()
     this.sway()
     this.markThing()
@@ -824,7 +888,83 @@ export class Diorama {
     this.lens.uniforms.tint.value.copy(color(m.sky))
     this.lens.uniforms.moonlit.value = shut ? 0 : dark
     this.stage.water?.tick(dt)
+    this.leaveOut()
+    // Not in the first picture: its shadows are drawn before the lights are counted, and would be rehearsed for none.
+    const all = !shut && this.drawn++ === 1 ? this.rehearse(at) : null
+    if (all) this.scene.add(all)
     this.composer.render(dt)
+    this.keepShaders()
+    if (all) this.dismiss(all)
+  }
+
+  /** Leaves out what stands neither in view nor where the sun looks for shadows. */
+  private leaveOut() {
+    const { sun } = this.air, views = [this.views[0].setFromProjectionMatrix(this.views[1].multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse))]
+    if (sun.castShadow) {
+      sun.updateMatrixWorld()
+      sun.target.updateMatrixWorld()
+      sun.shadow.updateMatrices(sun)
+      views.push(sun.shadow.getFrustum())
+    }
+    for (const l of layersOf(this.stage)) l.show(views)
+  }
+
+  /**
+   * Draws one of each kind of thing that may turn up on the road, too small to be seen: the first of a kind holds the picture up for as
+   * much as a tenth of a second, while its shader is made, and that is to be over before the walk begins. A kind that is missing here
+   * works just as well, and is felt once.
+   */
+  private rehearse(at: THREE.Vector3): THREE.Group {
+    const all = new THREE.Group(), { map } = this.blob, { DoubleSide, AdditiveBlending, GreaterDepth } = THREE, cut = { map, alphaTest: 0.5, side: DoubleSide }, card = this.card
+    const add = (material: THREE.Material, { many = false, shade = false, solid = false } = {}) => {
+      const m = many ? new THREE.InstancedMesh(card, material, 1) : new THREE.Mesh(card, material)
+      if (many) (m as THREE.InstancedMesh).setMatrixAt(0, new THREE.Matrix4())
+      if (shade) m.customDepthMaterial = cardShade()
+      m.castShadow = shade || solid
+      m.receiveShadow = solid
+      m.frustumCulled = false
+      all.add(m)
+    }
+    const { MeshLambertMaterial: Lit, MeshBasicMaterial: Flat } = THREE
+    for (const many of [false, true]) {
+      for (const skin of Object.values(this.skins)) add(skin, { many, solid: true })
+      add(new Lit(cut), { many, shade: true })
+      add(this.skins.glow, { many })
+    }
+    // People, who they are behind things, and the ring about them.
+    add(shining(new Lit(cut), 0, true), { shade: true })
+    add(new Flat({ map, alphaTest: 0.5, depthFunc: GreaterDepth, depthWrite: false }))
+    add(new Flat({ map, alphaTest: 0.5, clippingPlanes: [this.waterline] }))
+    add(new Flat({ map, alphaTest: 0.5, fog: false }))
+    add(this.wash)
+    // What lies on the ground or hangs in the air.
+    add(new Flat({ map, transparent: true, depthWrite: false }))
+    add(new Flat({ map, transparent: true, depthWrite: false, blending: AdditiveBlending }))
+    add(new Flat({ transparent: true, depthWrite: false }))
+    add(shining(new Flat(cut)))
+    add(new Lit({ map, transparent: true, depthWrite: false }))
+    add(new Lit())
+    add(new Lit({ transparent: true, depthWrite: false }))
+    all.position.copy(at)
+    all.scale.setScalar(1e-4)
+    return all
+  }
+
+  /** Clears the rehearsal away again; what it had of its own goes, and what everything is painted with stays. */
+  private dismiss(all: THREE.Group) {
+    const ours = new Set<unknown>([this.wash, ...Object.values(this.skins)])
+    this.scene.remove(all)
+    for (const m of all.children as THREE.Mesh[]) {
+      m.customDepthMaterial?.dispose()
+      if (m instanceof THREE.InstancedMesh) m.dispose()
+      if (!ours.has(m.material)) (m.material as THREE.Material).dispose()
+    }
+  }
+
+  /** A shader is thrown away with the last material that uses it, and to make it again for the next room takes a tenth of a second. So each is counted as used once more, for good. */
+  private keepShaders() {
+    const all = this.renderer.info.programs as unknown as { usedTimes: number }[]
+    if (all.length !== this.shaders.size) for (const p of all) if (!this.shaders.has(p)) { this.shaders.add(p); p.usedTimes++ }
   }
 
   /** The arm goes round with the slash, at the front of it, and stays out for as long as it lasts. */
@@ -902,6 +1042,9 @@ export class Diorama {
     this.renderer.domElement.remove()
   }
 }
+
+/** Frees what a plant doesn't share with others of its kind. */
+function uproot(m: THREE.Mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); if (m.userData.own) m.geometry.dispose() }
 
 const ringed = (p: Pixels) => new THREE.MeshBasicMaterial({ map: texture(p.ring([255, 232, 160]).canvas()), alphaTest: 0.5, fog: false })
 

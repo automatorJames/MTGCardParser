@@ -11,6 +11,7 @@ import { covers, type Shape } from '../../world/robbers/moves.ts'
 import { type Sim, STEP } from '../../world/sim.ts'
 import { LIT, type Night } from '../../world/systems/night.ts'
 import { texture } from '../skins.ts'
+import type { Kit } from '../insides/inside.ts'
 import { shining } from '../three.ts'
 import type { Show } from './show.ts'
 
@@ -119,6 +120,18 @@ export function night(): Show {
   /** The top of whoever it is, as it is drawn, and not of the hat it has thrown up. */
   const top = (r: Robbing) => Math.max(r.move.girth[2], heightOf(r.a.look) * 0.82) * r.a.size + r.a.z + 0.3
 
+  /** A lantern on its post, with the pool of light at its foot. All of them are copies of one. */
+  const lantern = (kit: Kit) => {
+    const it = new THREE.Group(), m = new Model(), wood = hex('#6a4a34'), pool = new THREE.Mesh(flat, picture('pool'))
+    m.box(-0.05, 0, -0.05, 0.1, 1.35, 0.1, wood); m.box(-0.05, 1.25, -0.05, 0.36, 0.08, 0.1, wood)
+    m.box(0.15, 1.17, -0.1, 0.2, 0.04, 0.2, hex('#3a3038')); m.box(0.17, 0.92, -0.08, 0.16, 0.25, 0.16, [255, 222, 140], 'glow'); m.box(0.15, 0.88, -0.1, 0.2, 0.04, 0.2, hex('#3a3038'))
+    kit.add(m, it)
+    pool.position.y = 0.04
+    pool.scale.setScalar(3)
+    it.add(pool)
+    return it
+  }
+
   return {
     name: 'night',
     load(area, kit) {
@@ -139,23 +152,15 @@ export function night(): Show {
         kit.group.add(mesh)
         blows.push({ mesh, map, pixels, draw: (map.image as HTMLCanvasElement).getContext('2d')! })
       }
+      const one = lantern(kit)
       for (const s of area.sites) {
         if (s.kind !== 'town') continue
         for (let i = 0; i < LANTERNS; i++) {
           const spot = [0, 0.12, -0.12, 0.24, -0.24].flatMap(off => [OUT, OUT - 1].map(far => { const w = (i / LANTERNS) * Math.PI * 2 + 0.3 + off; return { x: Math.floor(s.x + Math.cos(w) * far) + 0.5, y: Math.floor(s.y + Math.sin(w) * far) + 0.5 } }))
             .find(({ x, y }) => { const k = Math.floor(y) * area.w + Math.floor(x); return x > 1 && y > 1 && x < area.w - 1 && y < area.h - 1 && !area.blocked[k] && area.hurdle[k] === Hurdle.None && area.ground[k] === Ground.Natural })
           if (!spot) continue
-          const it = new THREE.Group(), m = new Model(), wood = hex('#6a4a34')
-          m.box(-0.05, 0, -0.05, 0.1, 1.35, 0.1, wood); m.box(-0.05, 1.25, -0.05, 0.36, 0.08, 0.1, wood)
-          m.box(0.15, 1.17, -0.1, 0.2, 0.04, 0.2, hex('#3a3038')); m.box(0.17, 0.92, -0.08, 0.16, 0.25, 0.16, [255, 222, 140], 'glow'); m.box(0.15, 0.88, -0.1, 0.2, 0.04, 0.2, hex('#3a3038'))
-          kit.add(m, it)
+          const it = one.clone()
           it.position.set(spot.x, groundAt(area, spot.x, spot.y) * STEP, spot.y)
-          const pool = new THREE.Mesh(flat, picture('pool'))
-          pool.position.y = 0.04
-          pool.scale.setScalar(3)
-          it.add(pool)
-          it.visible = false
-          kit.group.add(it)
           lanterns.push({ ...spot, it })
         }
       }
@@ -168,7 +173,11 @@ export function night(): Show {
       clock = now
       if (sim.area !== sim.world) return
       const n = mine(sim), p = sim.player, dark = gloom(sim.hour) > 0.1
-      for (const l of lanterns) l.it.visible = dark && Math.abs(l.x - p.x) < 34 && Math.abs(l.y - p.y) < 34
+      for (const l of lanterns) {
+        const near = dark && Math.abs(l.x - p.x) < 34 && Math.abs(l.y - p.y) < 34
+        // There are hundreds, and those that merely can't be seen would still be gone through in every frame.
+        if (near !== (l.it.parent !== null)) { if (near) kit.group.add(l.it); else l.it.removeFromParent() }
+      }
       let i = 0
       for (const b of blows) b.mesh.visible = false
       for (const r of n.robbers) if ((r.doing === 'wind' || r.doing === 'strike') && i < BLOWS) paint(blows[i++], r, sim.area)

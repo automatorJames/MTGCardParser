@@ -12,4 +12,4 @@ export const PixelCard = memo(function PixelCard({ card, width, copy }: { card: 
   return <div className="pixel-card"><Card cardName={card.name} width={width} picture={card.art ? `/assets/${pixels(card.art)}` : undefined} over={copy ? <Worn of={copy} name={card.name} /> : undefined} /></div>
 })
 
-export const Coins = ({ n }: { n: number }) => <span className="coins"><i aria-hidden="true" />{n.toLocaleString()}</span>
+export { Coins } from './Coins.tsx'
