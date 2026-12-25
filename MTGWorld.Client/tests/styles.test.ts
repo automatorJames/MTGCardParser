@@ -21,6 +21,7 @@ const ROOTS: Record<string, string[]> = {
   'ui/map/map.css': ['chart'],
   'ui/market/market.css': ['late-market'],
   'ui/menu/menu.css': ['menu'],
+  'ui/ownshop/ownshop.css': ['own-shop', 'own-sign', 'own-trouble'],
   'ui/packs/packs.css': ['packs', 'opening'],
   'ui/screens/night.css': ['night-screen', 'hearts', 'evening'],
   'ui/shop/shop.css': ['store', 'nighttime'],

@@ -25,7 +25,7 @@ export default function Desk({ with: at, onClose, say }: ScreenProps) {
   const go = async (what: Promise<unknown>) => { try { await what; setTrouble(null); return true } catch (e) { setTrouble((e as Error).message); return false } }
   const empty = async () => { const n = shop.till; if (await go(own.till())) say(`${n.toLocaleString('en-US')} ${n === 1 ? 'coin' : 'coins'} out of the box.`) }
   return (
-    <div className="sheet shop own desk" role="dialog" aria-label={shop.name}>
+    <div className="sheet shop own-shop desk" role="dialog" aria-label={shop.name}>
       <header>
         <h2>{shop.name}</h2>
         <nav>{(['shelves', 'looks'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'shelves' ? 'The shelves' : 'The place'}</button>)}</nav>

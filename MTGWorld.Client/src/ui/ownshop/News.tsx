@@ -13,7 +13,7 @@ export default function News({ onClose, open }: ScreenProps) {
   useEscape(close)
   const empty = async () => { try { await own.read(); await own.till() } finally { onClose() } }
   return (
-    <div className="sheet own own-news" role="dialog" aria-label="While you were out">
+    <div className="sheet own-shop own-news" role="dialog" aria-label="While you were out">
       <div className="paper">
         <h2>While you were out</h2>
         <ul>{newsLines(news).map((line, i) => <li key={i} className={newsTone(news[i].kind)} style={{ animationDelay: `${i * 90}ms` }}>{line}</li>)}</ul>
