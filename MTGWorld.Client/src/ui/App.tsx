@@ -14,6 +14,8 @@ const Play = lazy(() => play().then(m => ({ default: m.Play }))), Pack = lazy(()
 
 const params = new URLSearchParams(location.search)
 const asked = Number(params.get('seed')) || null
+/** A game asked for by its number in the address, which is opened at once, and only the first time. */
+let one = Number(params.get('game')) || null
 const saved = Number(params.get('color') ?? localStorage.getItem('overworld.color') ?? 4)
 
 export function App() {
@@ -22,6 +24,8 @@ export function App() {
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
   useEffect(() => { const t = setTimeout(() => { void play(); void pack() }, 300); return () => clearTimeout(t) }, [])
   const open = async (id: number) => { setColor((await world.open(id)).color); setPlaying(true) }
+  // If there is no such game, the menu stays.
+  useEffect(() => { const id = one; one = null; if (id) void open(id).catch(() => {}) }, [])
   const begin = async (name: string, on: number) => {
     setSeed(on)
     try {

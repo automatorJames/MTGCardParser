@@ -16,7 +16,7 @@ cd ..
 dotnet run --project MTGWorld.Server      # http://localhost:5392, for the cards and the duels
 ```
 
-The world can be walked without its server, but then there are no cards in it and no duels: whoever catches the player just goes. The deck builder and the duel's screen are the duel client's, read from `../MTGDuel.Client/src`. `?play&color=0..4&seed=N` skips the menu (colors are in the order white, blue, black, red, green).
+The world can be walked without its server, but then there are no cards in it and no duels: whoever catches the player just goes. The deck builder and the duel's screen are the duel client's, read from `../MTGDuel.Client/src`. `?play&color=0..4&seed=N` skips the menu (colors are in the order white, blue, black, red, green), and `?game=N` goes straight into the saved game of that number: a test or a script opens its own games so, and never by their place in the list, which changes as others play.
 
 The game is played with the mouse. Walking by keyboard or gamepad was taken out on purpose, to get the mouse right first; it is to come back.
 
@@ -439,6 +439,19 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 ## Light
 
 Only what is marked with `shining` in `src/render/three.ts` blooms: windows, lamps, runes, the fire in cracks, and couriers with rare or mythic loot.
+
+### Seeing, and being led round
+
+- **Seen by night** (`src/render/sight.ts`): out in the world the player has a faint warm light about them (`GLIM` in `diorama.ts`; less of it over pale ground, which would glare), and every figure has a rim of moonlight, one pixel of its picture wide, along the top and the side the moon is on (`moonlit`). The dark shape of the player behind a tree has it all round. A new material for people wants `moonlit(...)` round it.
+
+## For "Mobs" or "How it is put together"
+- **What stands before a fight gives way.** Trees, rocks and buildings are pierced, pixel by pixel in a pattern fixed to the screen, where they hide a robber or a creature giving chase within 9 tiles (`SIGHT` in `diorama.ts`), and also the player once one is within 5; four at a time at most. It opens in a third of a second, and closes a moment after it is over. The ground doesn't give way, nor does what lies in wait give itself away. Whatever is drawn in the open with `this.things` or `yielding(...)` does so by itself. Otherwise the player behind something is a dark shape, as before.
+
+## For "Decisions", at Controls
+- Held against something solid or a rise for a fifth of a second and getting nowhere, the player is led round it, if there is a way within reach that brings them nearer (`src/world/sim/round.ts`). Never up a rise, and not round a wall, fence or hole across the road: those are there to be jumped. As soon as the way is clear, or the hand turns, they go straight for the cursor again. In the open nothing is different, to the bit.
+- The right button walks up to somebody a few steps off in town, as the left one does.
+- **Rehearsed**: what gives way (`things`, and `yielding` leaves) and the moonlit figures have their lines in `rehearse`. Piercing is in the shader always and is switched by a uniform, so none is made as it begins. Whatever stands about in the open and could hide a fight takes `this.things[…]`; ground and cliffs take `this.skins[…]`.
+- **Opening a saved game in a test**: give it a name of its own and click that, never the nth in the list: the list is in the order last played, and changes while others play.
 
 ## Settings
 
