@@ -17,8 +17,8 @@ const Road = memo(function Road({ game, player }: { game: Game; player: Player |
     const back = was.away.filter(x => !wild.away.some(y => y.id === x.id)), cards = back.flatMap(x => x.cards)
     if (cards.length) game.onSay(cards.length === 1 ? `Your ${cards[0].name}, back where it belongs.` : `Yours again: ${cards.map(c => c.name).join(', ')}.`)
   }, [game, player, wild])
-  // It waits until one has seen what one has won.
-  const { dare } = wild, asked = dare?.id
+  // It waits until one has seen what one has won, and chosen where there is something to choose.
+  const { dare } = wild, choosing = (player?.parts?.pay as { picks?: unknown[] } | undefined)?.picks?.length, asked = choosing ? undefined : dare?.id
   useEffect(() => { if (asked === undefined) return; const t = setTimeout(() => game.sim.wants.push({ kind: 'open', screen: 'dare' }), 2600); return () => clearTimeout(t) }, [game, asked])
   return null
 })

@@ -37,7 +37,9 @@ export function gone(): Gone {
         let at = me.at.get(x.id)
         // Nobody stands over the player as they come back, nor turns up before their eyes.
         if (!at || Math.hypot(at.x - sim.player.x, at.y - sim.player.y) < 12) {
-          const spot = spotNear(sim, sim.player, NEAR, OFF)
+          // They keep out of each other's way.
+          let spot = spotNear(sim, sim.player, NEAR, OFF)
+          for (let i = 0; i < 6 && spot && [...me.at].some(([id, o]) => id !== x.id && Math.hypot(o.x - spot!.x, o.y - spot!.y) < 30); i++) spot = spotNear(sim, sim.player, NEAR, OFF + i * 8)
           if (!spot) continue
           const face = at?.face ?? (last?.deck === x.creature && !last.look.startsWith('shiny/') && !ROSTER.some(k => k.look === last!.look) ? { look: last.look, name: last.name } : undefined)
           me.at.set(x.id, (at = { ...spot, ...(face && { face }) }))
