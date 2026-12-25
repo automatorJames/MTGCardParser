@@ -3,6 +3,7 @@ import { placeOf } from '../places/index.ts'
 import { leadsTo } from '../rooms/index.ts'
 import type { Sim } from '../sim.ts'
 import { meet } from './meeting.ts'
+import { recalled } from './snapshot.ts'
 import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
 import { stop } from './walk.ts'
 
@@ -64,7 +65,7 @@ export function goInside(sim: Sim, by: Site) {
   }
   const { plan, area } = inside, fresh = !inside.actors, actors = inside.actors ?? plan.people?.(sim, area, by) ?? []
   if (plan.lasting) inside.actors = actors
-  if (fresh && sim.past[key] !== undefined) { plan.load?.(sim, area, actors, sim.past[key]); delete sim.past[key] }
+  if (fresh && sim.past[key] !== undefined) { recalled(key, () => plan.load?.(sim, area, actors, sim.past[key])); delete sim.past[key] }
   go(sim, by, area, actors)
 }
 
@@ -131,7 +132,8 @@ export function look(sim: Sim, aim?: number) {
     const before = (at: number | undefined): Interest | null => {
       if (at === undefined) return null
       let found: Interest | null = null, least = Infinity
-      for (const o of [...sim.actors.filter(a => a.lines.length), ...about]) {
+      // Whoever serves at something is dealt with there, whatever they have to say.
+      for (const o of [...sim.actors.filter(a => a.lines.length && !a.serves), ...about]) {
         const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
         if ((isActor(o) && d > TALK) || off > 1.2) continue
         if (d + off < least) { found = o; least = d + off }

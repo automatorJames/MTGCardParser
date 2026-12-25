@@ -1,8 +1,8 @@
 import { current } from './world.ts'
 
 // What the game remembers for the player between one visit and the next, a json value to a key (a to z and dashes), kept by
-// the game's server and there again in player.state when the game is opened. Without a player nothing is kept, and a server
-// that knows nothing of it is asked only once.
+// the game's server and there again in player.state when the game is opened. Without a player nothing is kept, and for one
+// the server knows nothing of it is asked only once.
 
 /** Seconds between two savings of what goes on changing, at the least. */
 const APART = 4
@@ -10,7 +10,9 @@ const APART = 4
 /** What was saved from this page, by player and key, as text: newer than anything the server said when the game was opened. */
 const here = new Map<string, string>()
 const due = new Set<string>()
-let timer: ReturnType<typeof setTimeout> | null = null, last = 0, deaf = false
+let timer: ReturnType<typeof setTimeout> | null = null, last = 0
+/** The players the server knew nothing of, as when their game was thrown out: the next game is kept all the same. */
+const gone = new Set<string>()
 
 /** Calls these just before what is due is sent as the page goes out of sight, for whoever has something newer to save. */
 export const beforeHiding = new Set<() => void>()
@@ -38,12 +40,13 @@ function send() {
   last = Date.now()
   const all = [...due]
   due.clear()
-  if (deaf) return
   // It is to get there even if the page is closed meanwhile, for which a browser takes no more than 64 kB.
   for (const at of all) {
+    const whose = at.slice(0, at.indexOf('/'))
+    if (gone.has(whose)) continue
     const body = here.get(at)!
     fetch(`/api/world/players/${at}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).then(a => {
-      if (a.status === 404 || a.status === 405) deaf = true
+      if (a.status === 404 || a.status === 405) gone.add(whose)
       else if (!a.ok) due.add(at)
     }, () => due.add(at))
   }

@@ -100,6 +100,27 @@ test('a guard once beaten stays beaten, also if the page was closed on the duel 
   assert.ok(!again(next).mobs.some(a => a.post === two.post))
 })
 
+test('a game kept by an older version, which knew less, or something else, opens and goes on all the same', t => {
+  t.mock.method(console, 'error', () => {})
+  const sim = new Sim(7, 1, worldSeven()), town = sim.world.sites.find(s => s.kind === 'town')!
+  sim.peace(true)
+  run(sim, 5)
+  sim.enterTown(town)
+  sim.leave()
+  const whole = JSON.stringify(sim.snapshot())
+  const opens = (what: string, change: (s: Record<string, unknown>) => void) => {
+    const from = JSON.parse(whole)
+    change(from)
+    assert.doesNotThrow(() => { const next = new Sim(7, 1, worldSeven(), { released: 3, from: settled(from, [], false) }); run(next, 2.1); next.time += DAY; run(next, 0.2); next.snapshot() }, what)
+  }
+  const { systems } = JSON.parse(whole) as { systems: Record<string, object> }
+  for (const key of ['beaten', 'opened', 'emptied', 'insides', 'systems']) opens(key, s => { delete s[key] })
+  for (const [name, kept] of Object.entries(systems)) {
+    opens(name, s => { (s.systems as Record<string, unknown>)[name] = Array.isArray(kept) ? [] : {} })
+    if (typeof kept === 'object' && !Array.isArray(kept)) for (const part of Object.keys(kept).slice(0, 12)) opens(`${name}.${part}`, s => { delete (s.systems as Record<string, Record<string, unknown>>)[name][part] })
+  }
+})
+
 test('for each that roamed and is beaten another turns up after a while, in the same land and out of sight', () => {
   const sim = new Sim(7, 1, worldSeven()), before = new Set(sim.mobs), foe = sim.mobs.find(a => a.traits!.behavior === 'roam')!, many = sim.mobs.length
   sim.encounter = { foe, how: 'caught', left: 1, dueling: true } as Sim['encounter']

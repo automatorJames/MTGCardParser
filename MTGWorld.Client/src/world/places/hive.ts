@@ -9,6 +9,6 @@ const SHUT = ['It hums. You hum back. It stops.', 'Something in there is countin
 export const hive: Place = {
   kind: 'hive', tall: 2.4,
   enter(sim, s) { if (sim.released >= OPENS) descend(sim, s); else { sim.happenAt('lid', s); say(sim, s, SHUT[Math.floor(sim.random() * SHUT.length)]) } },
-  prompt: (sim, s) => (sim.released >= OPENS ? `Enter ${s.name}` : 'Knock on the lid'),
+  prompt: (sim, s) => (sim.released >= OPENS ? `Enter ${s.name.replace(/^The /, 'the ')}` : 'Knock on the lid'),
   mark: { small: 3.5, large: 4, fill: '#a8552e', square: true },
 }

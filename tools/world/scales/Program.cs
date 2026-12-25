@@ -31,7 +31,8 @@ using MTGWorld.Server;
 //   --grow climb.json     instead: players who grow. Four with each starter deck duel their way to two hundred won duels, with what the game pays and
 //                         sells, and their decks on the way are written down (Climb.cs says how they live); some six minutes. --lines 2 for two with each
 //   --climb climb.json    instead: how those decks fare at every stage, near home, against each strength and against the guardian that is next (CLIMB.md);
-//                         with the word guardians, how they fare against each of them that they could walk up to
+//                         with the word guardians, how they fare against each of them that they could walk up to; with names of guardians (keys) besides,
+//                         only those, against every deck that has nine sets or more out
 //   --guardians a.json    instead: the guardians as GET /api/world/guardians?released=0 of a running server gives them, against the players' decks at
 //                         twenty life, with all they begin with. By name (keys) only those named; may be given again, for other times
 //   --real                the bots the game plays with, and for the player one that looks ahead with 32 rollouts: some hundred times slower
@@ -143,7 +144,7 @@ if (grow is not null || climb is not null)
     if (grow is not null)
         life.Grow(grow, lines);
     if (climb is not null)
-        life.Weigh(climb, names.Contains("guardians"));
+        life.Weigh(climb, names.Contains("guardians"), [.. names.Except(["guardians"])]);
     return;
 }
 if (think)
