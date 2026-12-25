@@ -36,6 +36,15 @@ public sealed class RivalTests(Cards cards)
     }
 
     [Fact]
+    public void Nobody_on_the_road_has_quick_burn_for_all_the_life_a_newcomer_has()
+    {
+        var road = Rivals.All.Select(x => (x.Name, x.Deck)).Concat(Learned.All.Select(x => ($"{x.Key}, learned", x.Value.Deck.Deck))).Concat(Young.All.Select(x => (x.Name, x.Deck)))
+            .Concat(Waylayers.All.SelectMany(x => Enumerable.Range(0, 30).Select(r => ($"{x.Name} {r}", x.At(r).Deck))));
+        var over = road.Where(x => Balance.Burns(x.Item2) > Balance.MostQuickBurn).Select(x => $"{x.Item1}: {string.Join("; ", x.Item2.Where(c => Balance.QuickBurn.ContainsKey(c.Name)).Select(c => $"{c.Count} {c.Name}"))} | {string.Join("; ", x.Item2.Where(c => cards.Pool.Card(c.Name).Types.Contains("Creature")).OrderBy(c => cards.Pool.Card(c.Name).ManaValue).Select(c => $"{c.Count} {c.Name}"))}").ToList();
+        Assert.True(over.Count == 0, string.Join("\n", over));
+    }
+
+    [Fact]
     public void Who_has_learned_plays_forty_other_cards_that_are_out_by_then_and_can_be_won()
     {
         Assert.Equal(60, Learned.All.Count);

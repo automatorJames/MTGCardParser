@@ -270,7 +270,7 @@ public sealed record Prize(int Place, int Packs, int Coins, string Words, int Fr
         2 => new(2, 2, Coin(fee, 0.35), "Second place, which is first place for the modest."),
         3 or 4 => new(place, 1, Coin(fee, 0.2), "A respectable finish. Someone nodded."),
         5 or 6 => new(place, 1, 0, "A pack, for the walk home."),
-        7 => new(7, 0, Coin(fee, 0.1), "Not last. Say it slowly: not last."),
+        7 => new(7, 0, Coin(fee, 0.07), "Not last. Say it slowly: not last."),
         _ => new(8, 0, 5, "Last place, and a coin or two so that you\u2019ll come back."),
     };
 

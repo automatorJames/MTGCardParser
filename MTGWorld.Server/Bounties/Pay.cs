@@ -19,12 +19,14 @@ public sealed record PickOne(string Name);
 public sealed class PayModule(WorldStore store, WorldGame game, Market market, ICalendar calendar, Printings printings) : IWorldModule
 {
     /// <summary>By strength, from 1 to 5.</summary>
-    static readonly int[] Coins = [6, 12, 19, 28, 40];
+    static readonly int[] Coins = [18, 28, 40, 56, 80];
     /// <summary>What a duel pays that was won over someone so strong.</summary>
-    public static int For(int strength, bool first) => Coins[Math.Clamp(strength, 1, 5) - 1] + (first ? 4 + 2 * Math.Clamp(strength, 1, 5) : 0);
+    public static int For(int strength, bool first) => Coins[Math.Clamp(strength, 1, 5) - 1] + (first ? 8 + 4 * Math.Clamp(strength, 1, 5) : 0);
 
     /// <summary>How many cards one may pick from.</summary>
     public const int Choice = 3;
+    /// <summary>One of them is of the so many best in the deck.</summary>
+    public const int Best = 4;
 
     public string Key => "pay";
 
@@ -56,7 +58,8 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
 
     /// <summary>
     /// Three different cards of a creature's deck, each as likely as there are copies of it, but the most precious only now and then, as
-    /// everywhere. Only what is out is shown, unless that is hardly anything.
+    /// everywhere. Only what is out is shown, unless that is hardly anything. One of the three is always among the best the deck has, or a hard
+    /// win could end in three goblins nobody wants.
     /// </summary>
     public IReadOnlyList<PickCard> Offer(Random chance, Rival rival, int released)
     {
@@ -64,17 +67,20 @@ public sealed class PayModule(WorldStore store, WorldGame game, Market market, I
         var bag = deck.Where(x => calendar.IsOut(x.Name, released)).ToList();
         var own = printings.SetOf(rival.Name);
         var cards = new List<PickCard>();
+        var best = bag.Where(x => market.Of(x.Name).Price < Market.Precious).OrderByDescending(x => market.Of(x.Name).Strength).ThenByDescending(x => market.Of(x.Name).Price).Take(Best).ToList();
         for (var tries = 0; tries < 200 && cards.Count < Choice && bag.Count > 0; tries++)
         {
-            var at = chance.Next(bag.Sum(x => x.Count));
-            var card = bag.First(x => (at -= x.Count) < 0);
+            var from = cards.Count == 0 && best.Count > 0 ? best : bag;
+            var at = chance.Next(from.Sum(x => x.Count));
+            var card = from.First(x => (at -= x.Count) < 0);
             if (market.Of(card.Name).Price >= Market.Precious && chance.Next(Market.Seldom) > 0)
                 continue;
             bag.Remove(card);
             var wear = Condition.Worn(chance, "won");
             cards.Add(new PickCard(card.Name, printings.Of(card.Name, released, own), Condition.IsFoil(chance), wear, Condition.Of(wear).Name));
         }
-        return cards;
+        // Which of them it is, one has to see for oneself.
+        return [.. cards.OrderBy(_ => chance.Next())];
     }
 
     sealed record Row(int PickId, string Creature, string Foe, string Cards)

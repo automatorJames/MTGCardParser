@@ -1,3 +1,4 @@
+using MTGDuel.Server.Decks;
 using MTGDuel.Server.Play;
 
 namespace MTGWorld.Server;
@@ -33,6 +34,19 @@ public static class Balance
 
     /// <summary>The life a creature duels with, by that of its body (10 to 40).</summary>
     public static int CreatureLife(int life) => 4 + (int)Math.Round(Math.Clamp(life, 1, 60) / 4.0, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Burn that can go to the face in the first turns, and for how much. Three Bolts are a newcomer's eight life, and nothing to be done about it, so
+    /// nobody met on the road has as much of it as that in the whole deck (RivalTests): two Bolts, or one and a Blast. Guardians and tables are played with twenty life, and are free to burn.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> QuickBurn = new Dictionary<string, int>
+    {
+        ["Lightning Bolt"] = 3, ["Chain Lightning"] = 3, ["Incinerate"] = 3, ["Hammer of Bogardan"] = 3, ["Carbonize"] = 3, ["Fiery Temper"] = 3, ["Urza's Rage"] = 3, ["Black Vise"] = 3,
+        ["Psionic Blast"] = 4, ["Fireblast"] = 4, ["Rhystic Lightning"] = 4, ["Goblin Grenade"] = 5, ["Shock"] = 2, ["Seal of Fire"] = 2, ["Firebolt"] = 2, ["Kindle"] = 2, ["Flame Burst"] = 2,
+        ["Scorching Lava"] = 2, ["Guerrilla Tactics"] = 2, ["Parch"] = 2, ["Tribal Flames"] = 2, ["Scent of Cinder"] = 2, ["Aeolipile"] = 2, ["Assault // Battery"] = 2,
+    };
+    public const int MostQuickBurn = RoadLife - 1;
+    public static int Burns(IEnumerable<DeckEntry> deck) => deck.Sum(x => x.Count * QuickBurn.GetValueOrDefault(x.Name));
 
     /// <summary>What the player and who they play begin with.</summary>
     /// <param name="links">With how many towns the player has a link.</param>

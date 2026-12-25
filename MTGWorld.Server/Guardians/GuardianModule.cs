@@ -56,8 +56,8 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
 
     static IReadOnlyList<Row> Beaten(Work w, int player) => w.Query<Row>("select Guardian, At, [Set], Coins, Offer, Chosen from WorldGuardian where PlayerId = @player order by At", new { player });
 
-    /// <summary>What beating the next one brings, when so many are beaten already: 60 coins for the first and 150 for the last.</summary>
-    public static int Coins(int beaten) => 60 + 90 * Math.Clamp(beaten, 0, 13) / 13;
+    /// <summary>What beating the next one brings, when so many are beaten already: 150 coins for the first and 400 for the last.</summary>
+    public static int Coins(int beaten) => 150 + 250 * Math.Clamp(beaten, 0, 13) / 13;
 
     public GuardianView Meet(int player, string key)
     {

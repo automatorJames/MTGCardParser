@@ -12,7 +12,7 @@ static class DestinyRivals
         // Five power for three mana, that comes apart wherever it is hit: let it be the first to hit.
         new("Phyrexian Negator", "Some Assembly Remaining", "4 Phyrexian Negator; 3 Dark Ritual; 2 Carnophage; 2 Ravenous Rats; 2 Foul Imp; 2 Phyrexian Debaser; 2 Bone Shredder; 1 Body Snatcher; 1 Plague Dogs; 1 Attrition; 2 Dark Banishing; 1 Eradicate; 1 Duress; 14 Swamp; 1 Spawning Pool; 1 Volrath's Stronghold"),
         // It leaves when the last of its treasures does, so there are plenty, and most of them pay for dragons.
-        new("Covetous Dragon", "Look but Don't Touch", "4 Covetous Dragon; 1 Shivan Hellkite; 1 Lightning Dragon; 1 Masticore; 1 Keldon Champion; 2 Bottle Gnomes; 3 Fire Diamond; 2 Worn Powerstone; 1 Thran Dynamo; 1 Sol Ring; 1 Dragon Blood; 1 Wildfire; 3 Lightning Bolt; 1 Fireball; 1 Scent of Cinder; 14 Mountain; 1 Shivan Gorge; 1 Ancient Tomb"),
+        new("Covetous Dragon", "Look but Don't Touch", "4 Covetous Dragon; 1 Shivan Hellkite; 2 Lightning Dragon; 2 Masticore; 1 Keldon Champion; 2 Bottle Gnomes; 3 Fire Diamond; 2 Worn Powerstone; 1 Thran Dynamo; 1 Sol Ring; 1 Dragon Blood; 1 Wildfire; 1 Lightning Bolt; 1 Fireball; 1 Scent of Cinder; 14 Mountain; 1 Shivan Gorge; 1 Ancient Tomb"),
         // It eats a card every morning; the Junk Divers bring some of them back, and Urza's lands keep it spitting.
         new("Masticore", "What's in Your Hand?", "4 Masticore; 3 Metalworker; 3 Junk Diver; 2 Brass Secretary; 2 Extruder; 2 Mantis Engine; 1 Thran War Machine; 2 Thran Dynamo; 1 Grim Monolith; 2 Mind Stone; 1 Urza's Blueprints; 4 Urza's Mine; 4 Urza's Power Plant; 4 Urza's Tower; 2 Mishra's Factory; 3 Wastes"),
     ];

@@ -275,10 +275,12 @@ public sealed class BountyTests(Cards cards) : IDisposable
         {
             var offer = Pay.Offer(new Random(3), Rivals.Of(x.Name), x.From);
             Assert.Equal(PayModule.Choice, offer.Count);
+            var best = Rivals.Of(x.Name).Deck.Where(c => !Starters.IsFree(c.Name) && cards.Calendar.IsOut(c.Name, x.From) && cards.Market.Of(c.Name) is { Price: < Market.Precious }).Select(c => cards.Market.Of(c.Name).Strength).OrderDescending().Take(PayModule.Best).ToList();
+            Assert.True(best.Count == 0 || offer.Any(c => cards.Market.Of(c.Name).Strength >= best[^1]), x.Name);
             Assert.All(offer, c => Assert.True(cards.Calendar.IsOut(c.Name, x.From) && !Starters.IsFree(c.Name)));
         }
         var strong = Enumerable.Range(1, 5).Select(x => PayModule.For(x, false)).ToList();
-        Assert.Equal((6, 40), (strong[0], strong[4]));
+        Assert.Equal((18, 80), (strong[0], strong[4]));
         Assert.Equal(strong.Order(), strong);
     }
 }

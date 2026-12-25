@@ -20,7 +20,7 @@ sealed record Stage(int Color, int Line, int Wins, int Duels, string[] Beaten, d
 
 /// <summary>
 /// The climb as a whole: players who begin with a starter deck and its fourteen odd cards, duel, win and lose antes, are paid (Pay.cs), pick
-/// one of three cards after a first win, buy and sell now and then at a shop, build the best deck they can from what they own (Build), and try a guardian every so often, with whom another set comes out. Their duels are really played, by the
+/// one of three cards after a first win, buy and sell now and then at a shop, open a pack of the latest set when they have coins for two (and the one a guardian leaves), build the best deck they can from what they own (Build), and try a guardian every so often, with whom another set comes out. Their duels are really played, by the
 /// bots of the scales. What they don't do is open chests, hunt bounties, draft, or lie awake over a deck: a person has more cards by the
 /// same number of duels, and better ideas about them.
 /// </summary>
@@ -120,6 +120,7 @@ sealed partial class Climb
     public void Grow(string path, int lines)
     {
         var (stages, failed, played) = (new ConcurrentBag<Stage>(), new ConcurrentBag<string>(), 0);
+        _hundred.Clear();
         var began = _clock.Elapsed.TotalSeconds;
         Parallel.ForEach(Partitioner.Create(Enumerable.Range(0, lines * 5), EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = _threads }, n =>
         {
@@ -134,10 +135,16 @@ sealed partial class Climb
         });
         File.WriteAllText(path, JsonSerializer.Serialize(stages.OrderBy(x => x.Wins).ThenBy(x => x.Color).ThenBy(x => x.Line), JsonSerializerOptions.Web));
         Console.WriteLine($"{lines * 5} players, {played} duels in {_clock.Elapsed.TotalSeconds - began:F0}s{(failed.IsEmpty ? "" : $"; {failed.Count} stopped: {string.Join("; ", failed)}")}");
+        if (!_hundred.IsEmpty)
+            Console.WriteLine($"after {Hundred} duels: {_hundred.Average(x => x.Wins):F0} won, {_hundred.Average(x => x.Earned):F0} coins earned by them, {_hundred.Average(x => x.Bought):F1} packs bought, {_hundred.Average(x => x.Coins):F0} coins in the purse, {_hundred.Average(x => x.Cards):F0} cards; the first pack could be had after {_hundred.Where(x => x.First > 0).Select(x => (double)x.First).DefaultIfEmpty(0).Average():F0} wins without the coins they began with");
         Console.WriteLine($"{"duels won",-10} {"players",-8} {"duels",-8} {"guardians beaten",-18} {"seeks out strength",-19} {"coins",-7} cards");
         foreach (var x in stages.GroupBy(x => x.Wins).OrderBy(x => x.Key))
             Console.WriteLine($"{x.Key,-10} {x.Count(),-8} {x.Average(y => y.Duels),-8:F0} {$"{x.Average(y => y.Beaten.Length):F1} ({x.Min(y => y.Beaten.Length)}-{x.Max(y => y.Beaten.Length)})",-18} {x.Average(y => y.Reach),-19:F1} {x.Average(y => y.Coins),-7:F0} {x.Average(y => y.Cards):F0}");
     }
+
+    /// <summary>What a player of so many duels has: how many were won, what those paid in all, packs bought, coins and cards at hand, and after how many wins the pay had come to the price of a pack.</summary>
+    const int Hundred = 100;
+    readonly ConcurrentBag<(int Wins, int Earned, int Bought, int Coins, int Cards, int First)> _hundred = [];
 
     void Live(int color, int line, Action<Stage> note, Func<bool> goOn)
     {
@@ -149,6 +156,7 @@ sealed partial class Climb
         List<string> beaten = [];
         HashSet<string> known = [];
         var (wins, duels, since, coins, reach) = (0, 0, 0, Starters.Coins, 1.0);
+        var (earned, bought, afford) = (0, 0, 0);
         Note();
         while (wins < Stages[^1])
         {
@@ -166,8 +174,10 @@ sealed partial class Climb
                 won = Guard(deck, x, released, LinksAt(wins), seed).Won;
                 if (won == true)
                 {
+                    earned += GuardianModule.Coins(beaten.Count);
                     coins += GuardianModule.Coins(beaten.Count);
                     beaten.Add(x.Key);
+                    Unpack();
                     if (Offer(foe) is { Count: > 0 } offer)
                         Get(offer.MaxBy(Wanted));
                 }
@@ -184,6 +194,7 @@ sealed partial class Climb
                 {
                     since++;
                     var first = known.Add(met.Name);
+                    earned += PayModule.For(met.Strength, first);
                     coins += PayModule.For(met.Strength, first);
                     if (first && _pay.Offer(chance, foe, released) is { Count: > 0 } offer)
                         Get(offer.Select(x => x.Name).MaxBy(Wanted));
@@ -205,12 +216,24 @@ sealed partial class Climb
                 Shop(released);
                 Rebuild();
             }
+            if (duels % Errands == 0 && Pack.Price(Latest(), _market) is var price && coins >= 2 * price)
+            {
+                coins -= price;
+                bought++;
+                Unpack();
+            }
             Rebuild();
             if (won == true && Stages.Contains(++wins))
                 Note();
+            if (afford == 0 && earned >= Pack.Price(_calendar.Sets[0], _market))
+                afford = wins;
+            if (duels == Hundred)
+                _hundred.Add((wins, earned, bought, coins, own.Values.Sum(), afford));
         }
 
         void Note() => note(new Stage(color, line, wins, duels, [.. beaten], reach, coins, own.Values.Sum(), deck));
+        CardSet Latest() => _calendar.Sets[Math.Min(beaten.Count, Guardians.Exodus)];
+        void Unpack() { foreach (var x in Pack.Open(Latest(), chance, _market)) Get(x.Name); }
         void Get(string name) => own[name] = own.GetValueOrDefault(name) + 1;
         bool Fits(DraftCard x) => x.Colors.All(c => deck.Any(d => d.Name == Starters.Basics["WUBRG".IndexOf(c)]));
         double Wanted(string name) => Judged(name) - (Fits(_ratings.Of(name)) ? 0 : 2.5);

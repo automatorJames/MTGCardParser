@@ -101,7 +101,8 @@ public sealed class Duels
             var foe = own is not null ? with.Foe : Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
             if (_game.Carried(player) is not { } deck)
                 throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
-            var (yours, theirs) = _game.Stakes(deck.Main, rival);
+            // With one of the little ones it is drawn from the commons of both: nobody's dragon goes before they know what an ante is.
+            var (yours, theirs) = Young.Of(rival.Name) is null ? _game.Stakes(deck.Main, rival) : _game.SmallStakes(deck.Main, rival);
             // Of several copies in the deck it is any of them.
             var staked = deck.Copies.Where(x => x.Name == yours).ToList() is { Count: > 0 } those ? those[Random.Shared.Next(those.Count)].Id : (int?)null;
             theirs = with.Stake ?? theirs;

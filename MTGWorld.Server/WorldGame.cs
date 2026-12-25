@@ -105,6 +105,13 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     /// </summary>
     public (string Yours, string Theirs) Stakes(IReadOnlyList<DeckEntry> deck, Rival rival) => (Ante.Draw(_chance, deck), Ante.Draw(_chance, rival.Deck));
 
+    /// <summary>The same, of the commons alone on either side where there are any.</summary>
+    public (string Yours, string Theirs) SmallStakes(IReadOnlyList<DeckEntry> deck, Rival rival)
+    {
+        IReadOnlyList<DeckEntry> Commons(IReadOnlyList<DeckEntry> x) => x.Where(c => !Starters.IsFree(c.Name) && market.Of(c.Name) is { Rarity: 0 }).ToList() is { Count: > 0 } some ? some : x;
+        return (Ante.Draw(_chance, Commons(deck)), Ante.Draw(_chance, Commons(rival.Deck)));
+    }
+
     public PlayerView Grant(int id)
     {
         Need(id);
