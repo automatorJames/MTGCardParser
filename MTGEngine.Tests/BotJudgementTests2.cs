@@ -419,12 +419,49 @@ public sealed class BotJudgementTests2
         ObjectId? Best(string source)
         {
             var from = The(game, source);
-            var slot = game.State.Object(from).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.ObjectSelector>().First(x => x.Quantifier == MTGRulesIR.Model.Quantifier.Target);
+            var slot = game.State.Object(from).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.Tap>().Select(x => x.Objects).OfType<MTGRulesIR.Model.ObjectSelector>().First();
             return HeuristicAgent.Rank(game.State, new ChooseTargets(P0, "Choose a target", [TargetRef.Of(bears), TargetRef.Of(clown)], 0, 1, from, slot))[0].Target.Object;
         }
         Assert.Equal(clown, Best("Meat Locker"));
         // Tapping alone still passes over what is tapped.
         Assert.Equal(bears, Best("Baseball Bat"));
+    }
+
+    // The user's report: Meat Locker locked down Savior of the Small, whose survival returns a creature card on each turn it's tapped.
+    [Fact]
+    public void A_creature_that_wants_to_be_tapped_is_not_locked_down()
+    {
+        var game = Board(null, null, "Island", 3, ("Savior of the Small", P1, Zone.Battlefield), ("Arabella, Abandoned Doll", P1, Zone.Battlefield),
+            ("Meat Locker // Drowned Diner", P0, Zone.Battlefield), ("Baseball Bat", P0, Zone.Battlefield));
+        var (savior, arabella, locker) = (The(game, "Savior of the Small"), The(game, "Arabella"), The(game, "Meat Locker"));
+        game.Emit(new ChoiceRecorded(locker, Game.DoorsChoice, "Front"));
+        ObjectId? Best(ObjectId source)
+        {
+            var slot = game.State.Object(source).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.Tap>().Select(x => x.Objects).OfType<MTGRulesIR.Model.ObjectSelector>().First();
+            return HeuristicAgent.Rank(game.State, new ChooseTargets(P0, "Choose a target", [TargetRef.Of(savior), TargetRef.Of(arabella)], 0, 1, source, slot))[0].Target.Object;
+        }
+        Assert.Equal(arabella, Best(locker));
+        // For the turn, as it attacks, tapping is as good against it as against another: it untaps before their second main phase.
+        Assert.Equal(savior, Best(The(game, "Baseball Bat")));
+    }
+
+    // The user's report: Toby's 4/4 Beast, which can't attack alone, stayed home, for a blocker would have eaten Toby.
+    [Fact]
+    public void One_that_cannot_attack_alone_takes_another_along()
+    {
+        var game = Board(null, null, "Plains", 5, ("Toby, Beastie Befriender", P0, Zone.Battlefield), ("Grizzly Bears", P1, Zone.Battlefield));
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
+        var (toby, beast) = (The(game, "Toby"), game.State.Battlefield.Single(x => x.IsToken).Id);
+        game.Emit(new SummoningSicknessCleared(P0));
+        var plans = CombatPlans.Attacks(game.State, P0);
+        Assert.Contains(plans, x => x.SetEquals([beast, toby]));
+        Assert.DoesNotContain(plans, x => x.SetEquals([beast]));
+        Assert.True(CombatPlans.TakenAlong(game.State, [toby, beast]));
+        Assert.False(CombatPlans.TakenAlong(game.State, [toby]));
+        // With nobody to take along there's no attack.
+        game.Emit(new Tapped(toby));
+        Assert.DoesNotContain(CombatPlans.Attacks(game.State, P0), x => x.Count > 0);
     }
 
     // The user's report: Search blocked with a Glimmer and a Gremlin and cast Jump Scare on the Glimmer Seeker that had stayed out of the fight.

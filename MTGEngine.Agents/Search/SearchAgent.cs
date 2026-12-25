@@ -500,7 +500,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // better than the best attack without it (Osseous Sticktwister, a lifelinker, into Acrobatic Cheerleader: 51.4% against 50.0%).
         // Fed: nor into one that kills it and lives, and there a point is the least that is clearly better, however the game stands: all but
         // lost, 2.4% against 2.0% sent Bashful Beastie into a 7/6.
-        if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player
+        // (Not one that goes along so that another can attack at all: without Toby the 4/4 Beast stays home too.)
+        if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player && !CombatPlans.TakenAlong(state, sent)
             && (_options.Fed ? CombatPlans.Fed(state, action.Player, sent) : []) is var fed
             && sent.Where(x => fed.Contains(x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
