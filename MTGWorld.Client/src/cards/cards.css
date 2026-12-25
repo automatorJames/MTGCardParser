@@ -6,7 +6,8 @@
 .pixel-card .card-art img { image-rendering: pixelated; }
 .coins { white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd98a; font-weight: 700; }
 .coins i { display: inline-block; width: .72em; height: .72em; margin-right: .28em; background: linear-gradient(135deg, #ffeaa6 45%, #d49a24 45%); clip-path: polygon(25% 0, 75% 0, 75% 12%, 88% 12%, 88% 25%, 100% 25%, 100% 75%, 88% 75%, 88% 88%, 75% 88%, 75% 100%, 25% 100%, 25% 88%, 12% 88%, 12% 75%, 0 75%, 0 25%, 12% 25%, 12% 12%, 25% 12%); }
-.times { position: absolute; z-index: 2; right: 2px; top: 2px; background: #17131f; color: #ffd98a; font: 400 19px/1 'Jersey 10', monospace; padding: 4px 6px; border: 2px solid #ffd98a; }
+/* How many there are stands in the corner of the picture, below the name bar: over the bar it hid what the card costs. */
+.times { position: absolute; z-index: 2; right: 5px; top: 26px; background: #17131f; color: #ffd98a; font: 400 19px/1 'Jersey 10', monospace; padding: 4px 6px; border: 2px solid #ffd98a; }
 
 /* A screen is there at once and whole: fading in, it stood half transparent for as long as a slow machine took over a frame. */
 .sheet { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: #17131ff0; }

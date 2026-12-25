@@ -120,6 +120,8 @@ function rattle(s: Synth, f: number, long: number, vol: number) {
 
 /** Someone talking: a few quick notes in a voice of their own, more of them the more they say, and never many. */
 export function mumble(s: Synth, text: string, pitch: number) {
+  // (Whoever is being spoken to and hasn't an answer yet says nothing, and nothing is no note.)
+  if (!text) return
   const n = Math.max(2, Math.min(5, Math.round(text.length / 16)))
   for (let i = 0; i < n; i++) {
     const c = text.charCodeAt(Math.floor((i / n) * text.length)), f = pitch * 2 ** (((c % 7) - 3 + (i === n - 1 ? (text.endsWith('?') ? 5 : -2) : 0)) / 12)

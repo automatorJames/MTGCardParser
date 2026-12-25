@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { faceOf, pictures, scanOf, useCard } from '../cards'
+import { spoken } from '../keywords'
 import { sameTarget, useDuel, useDuelActions, shown } from '../store'
 import { useBlockPreview } from '../useBlockPreview'
 import type { CardEntry, ClockView, ObjectView, PlayerView } from '../types'
@@ -154,7 +155,7 @@ function LiveFacts({ object }: { object: ObjectView }) {
   if (object.power != null && (object.power !== object.basePower || object.toughness !== object.baseToughness)) facts.push(`${object.power}/${object.toughness} now`)
   if (object.damage) facts.push(`${object.damage} damage`)
   for (const [kind, n] of Object.entries(object.counters ?? {})) if (n) facts.push(`${n} ${kind} counter${n === 1 ? '' : 's'}`)
-  if (object.keywords?.length) facts.push(object.keywords.join(', '))
+  if (object.keywords?.length) facts.push(object.keywords.map((k, i) => (i ? spoken(k).toLowerCase() : spoken(k))).join(', '))
   if (object.lostAbilities) facts.push('has lost all its abilities')
   for (const limit of object.limits ?? []) facts.push(limit)
   if (object.skipped?.length) facts.push(`engine skipped: ${object.skipped.join(', ')}`)

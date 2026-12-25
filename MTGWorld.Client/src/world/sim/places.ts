@@ -44,7 +44,8 @@ export function openChest(sim: Sim, chest: Site) {
   if (area.prize !== undefined) sim.wants.push({ kind: 'found', rarity: area.prize, place: area.prizeId ?? where })
 }
 
-export function say(sim: Sim, of: Interest, text: string) { sim.speech = { of, text, left: 1.8 + text.length * 0.055 } }
+/** Nothing said is no speech, and no empty balloon either: whoever is spoken to and says nothing has an answer of their own coming (Fennel). */
+export function say(sim: Sim, of: Interest, text: string) { sim.speech = text ? { of, text, left: 1.8 + text.length * 0.055 } : null }
 
 /** Takes the player into an area by a site of the one they are in, before whose entrance they will stand when they leave it. actors is who is there. */
 export function go(sim: Sim, by: Site, into: Area, actors: Actor[] = []) {
