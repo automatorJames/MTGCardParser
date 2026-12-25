@@ -12,7 +12,8 @@ namespace MTGWorld.Server;
 /// <param name="Ahead">What they openly begin with beyond what is usual for the kind.</param>
 /// <param name="House">Rules of the house, by the names of the cards that say them.</param>
 /// <param name="Place">Where it was.</param>
-public sealed record Challenge(string Rival, string Foe, int Strength, int Life, string Kind = Balance.Road, int More = 0, SeatAhead Ahead = null, IReadOnlyList<string> House = null, string Place = null);
+/// <param name="Key">By what a module knows them (<see cref="IWorldModule.Meet"/>), to be written down with how it went.</param>
+public sealed record Challenge(string Rival, string Foe, int Strength, int Life, string Kind = Balance.Road, int More = 0, SeatAhead Ahead = null, IReadOnlyList<string> House = null, string Place = null, string Key = null);
 
 /// <summary>
 /// A duel for a card out of each deck. The screen joins <see cref="Match"/> on the duel hub, as seat 0. <see cref="Lands"/>
@@ -102,7 +103,7 @@ public sealed class Duels
             try
             {
                 var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
-                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place));
+                var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key));
                 return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked);
             }
             catch

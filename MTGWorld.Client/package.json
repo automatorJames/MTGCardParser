@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\"",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "bounties": "node --experimental-strip-types --no-warnings tools/bounties.ts"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",

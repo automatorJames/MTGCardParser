@@ -27,6 +27,15 @@ public interface IWorldModule
     /// <summary>Something was done, and is written down for good: the work it belonged to is committed.</summary>
     void On(Deed deed) { }
 
+    /// <summary>
+    /// Something is being done, and what comes of it belongs to the same work: it is committed with it or not at all. If this throws, the
+    /// deed isn't done either.
+    /// </summary>
+    void With(Work w, Deed deed) { }
+
+    /// <summary>Who someone met by this key (<see cref="Challenge.Rival"/>) is, if the module knows them: what they duel with isn't for the page to say. Null for anyone else.</summary>
+    Challenge Meet(int player, Challenge with) => null;
+
     /// <summary>Whether a match is one of its own, still to be played out: such a one is put by and resumed as duels on the road are, where others without an ante are thrown out.</summary>
     bool Keeps(string match) => false;
 }
@@ -66,6 +75,16 @@ public sealed class Modules(IServiceProvider services)
         foreach (var x in All)
             Try(x, () => x.On(deed));
     }
+
+    /// <summary>Lets every module do its part of what is being done.</summary>
+    public void Join(Work w, Deed deed)
+    {
+        foreach (var x in All)
+            x.With(w, deed);
+    }
+
+    /// <summary>Whom a challenge is really with, by whichever module knows them, or as it stands.</summary>
+    public Challenge Meet(int player, Challenge with) => All.Select(x => x.Meet(player, with)).FirstOrDefault(x => x is not null) ?? with;
 
     /// <summary>Whether any module claims a match. One that falls over is taken to, as a match thrown out is lost.</summary>
     public bool Keep(string match) => All.Any(x =>
