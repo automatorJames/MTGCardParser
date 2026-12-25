@@ -38,6 +38,14 @@ test('everything in an inn and in each sort of house can be gone up to and used'
   for (let door = 1; door < 7; door++) assert.deepEqual(unreached(inside(door % 5, 1, door)), [])
 })
 
+for (const land of LANDS) test(`everything in the inn and the duelists\u2019 hall of land ${land} can be gone up to and used`, () => { for (const door of [1, 2]) assert.deepEqual(unreached(inside(land, 0, door)), []) })
+
+test('whatever a cottage has in the middle of it can be gone up to, and no two in a row have the same', () => {
+  const seen = new Set<string>()
+  for (const land of [0, 3]) { let last = ''; for (const door of [6, 7]) { const sim = inside(land, 1, door), name = sim.area.sites.find(s => s.piece?.startsWith('hobby'))!.name; assert.deepEqual(unreached(sim), []); assert.notEqual(name, last); seen.add(last = name) } }
+  assert.ok(seen.size > 1)
+})
+
 test('nobody stands in a wall, but for keepers behind their counters and those sitting down', () => {
   for (const land of LANDS) for (let door = 1; door < 7; door++) {
     const sim = inside(land, 0, door)

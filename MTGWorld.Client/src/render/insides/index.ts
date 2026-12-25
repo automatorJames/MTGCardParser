@@ -1,7 +1,7 @@
 import type { Area } from '../../world/area.ts'
 import { INDOORS, underground } from '../mood.ts'
 import { Cavern } from './cavern.ts'
-import { cottage } from './cottage.ts'
+import { cottages } from './cottage.ts'
 import { deep } from './dungeons/index.ts'
 import { FurnishedRoom } from './furnished.ts'
 import { HOMES } from './homes.ts'
@@ -17,7 +17,7 @@ import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 // unless there is more to it than that: then it is drawn as it is told.
 
 const INSIDES: InsideKind[] = [
-  cottage,
+  ...cottages,
   smithy,
   hall,
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },

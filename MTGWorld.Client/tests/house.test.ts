@@ -43,7 +43,7 @@ test('every door in a town leads into a room of its own, called after it or by a
 
 test('everything in the house can be gone up to and used, and nothing stands where the player walks in', () => {
   const sim = inHouse(6), things = sim.area.sites.filter(s => s.kind === 'thing')
-  assert.equal(things.length, 8)
+  assert.equal(things.length, 9)
   for (const t of things) {
     sim.speech = null; sim.sinceReach = 9
     sim.visit(t)

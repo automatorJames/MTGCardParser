@@ -1,7 +1,11 @@
 import * as THREE from 'three'
 import { armchairModel, catModel } from '../../art/cottage.ts'
+import { HOBBY_ART } from '../../art/stores/hobbies.ts'
 import { homeShell } from '../../art/stores/homes.ts'
 import type { Area } from '../../world/area.ts'
+import { cottageName } from '../../world/rooms/cottage.ts'
+import { HOBBIES } from '../../world/rooms/hobbies.ts'
+import { going, setUp } from '../parts.ts'
 import { burning } from './fire.ts'
 import { FurnishedRoom } from './furnished.ts'
 import { type InsideKind, type Kit, shaft } from './inside.ts'
@@ -44,16 +48,17 @@ export function fireside(kit: Kit, area: Area): (sim: unknown, clock: number) =>
   }
 }
 
-/** The cottage, with what moves in it, in the manner of its land. */
-export const cottage: InsideKind = {
-  plan: 'cottage',
+/** The cottages, with what moves in them, in the manner of their land. */
+export const cottages: InsideKind[] = HOBBIES.map((_, n) => ({
+  plan: cottageName(n),
   make: (area, skins) => new FurnishedRoom(area, skins, {
     shell: homeShell,
     without: ['cat', 'armchair'],
     more(kit) {
       // Daylight slanting in from the east, down to the chest.
       for (const d of [0, 0.3, 0.6, 0.9]) kit.group.add(kit.soft(shaft([[9.9, 2.05, 4.02 + d], [9.9, 1.25, 4.02 + d]], [[7.9, 0.03, 4.75 + d], [8.9, 0.03, 4.75 + d]], '#ffe9b8'), 0.13))
-      return fireside(kit, area)
+      const fire = fireside(kit, area), site = area.sites.find(s => s.piece === `hobby ${n}`)!, all = setUp(kit, HOBBY_ART[n].parts(), [site.x, 0, site.y], site)
+      return (sim, clock) => { fire(sim, clock); going(all, clock) }
     },
   }),
-}
+}))

@@ -59,18 +59,39 @@ export const chapel = home('chapel', [11, 11], [
   ['We\u2019re between hymns. The last one had a very long upkeep.', 'I don\u2019t judge. We have a person for that, and they\u2019ve stepped out.', 'If you must curse your draws, use the garden.'],
 ] }, { x: 7.6, y: 6.5, lines: [['I\u2019m asking for a sign. Any sign. \u201cDRAFT\u201d would do.', 'I come for the quiet, and the cushions.'], ['Shh. I\u2019m counting my blessings. And my lands. Seventeen of each.', 'I promised to be good if I drew the dragon. I drew the dragon. Now look at me.']] }])
 
-export const duelhall = home('duelists hall', [15, 10], [
-  thing('hall board', [7.5, 1.4], [5, 1, 9, 1], 'Standings', [7.5, 2.6], 2.1, 2.6, ['\u201cWins\u201d and \u201cMoral Wins\u201d have separate columns. One is much longer.', 'Your name isn\u2019t on it. Yet. There\u2019s a space, though, and somebody has drawn a small hat over it.']),
-  thing('hall table', [4, 4.8], [3, 4, 4, 4], 'Duel', [4, 5.9], 1.5, 1.3, ['They\u2019re both at two life, and both pretending not to be.', 'The whole table shakes when somebody declares an attack.']),
-  thing('hall table', [11, 4.8], [10, 4, 11, 4], 'Duel', [11, 5.9], 1.5, 1.3, ['Their graveyards are neater than their hands.', '\u201cIs that a tap or a tilt?\u201d \u201cIt\u2019s a tilt.\u201d \u201cIt\u2019s a tap.\u201d']),
-  thing('hall dummy', [2, 7.6], [1, 7, 2, 7], 'Straw Duelist', [3.3, 7.6], 1.7, 2.1, ['It never blocks. It never blinks. It\u2019s third in the standings.', 'You give it a stern look. It gives you nothing.']),
-  thing('hall rack', [12.8, 1.5], [12, 1, 13, 1], 'Deck Library', [12.7, 2.6], 1.7, 2.3, ['Decks lent out by the hour. Every one is missing a Mountain.', '\u201cReturn them shuffled. Return them AT ALL.\u201d']),
-  CHEST(2.1, 1.7, [3.4, 2.6]), { piece: 'plant', at: [13.5, 8.4], on: [13, 8, 13, 8] },
-], [{ x: 4, y: 4.8, up: 2.2, strong: 8 }, { x: 11, y: 4.8, up: 2.2, strong: 8 }, { x: 7.5, y: 3, up: 2.3, strong: 6 }], [
-  { x: 7.5, y: 4.1, facing: S, as: 'Marshal', lines: [['Swords by the door, decks on the table, excuses in the bin.', 'You want practice with nothing at stake? There\u2019s the straw one. Or a draft: ask at the poster by the card shop.', 'I\u2019ve seen every way to lose. New ones come in on Fridays.'], ['Rules are on the wall. Exceptions are on the other wall.', 'No blood on the felt, please. It never shuffles out.', 'Stand up straight when you mulligan.']] },
-  { x: 2.5, y: 4.8, facing: E, lines: [[]] }, { x: 5.5, y: 4.8, facing: W, lines: [[]] }, { x: 9.5, y: 4.8, facing: E, lines: [[]] }, { x: 12.5, y: 4.8, facing: W, lines: [[]] },
-], (sim, room, [marshal, ...players]) => {
-  seatThem(room, players)
-  const next = nextGoal(sim)
-  marshal.lines = ['Pull up a chair with any of them. A card each on the table, the winner keeps both, and once a day is plenty.', ...(next ? [`Win a few, build a better deck, and then go and see ${next.guardian.name} at ${next.site.name}. That\u2019s who the next set is stuck behind.`] : []), ...marshal.lines]
+/** What the hall of each land has going on in the middle of it (art/stores/rings.ts), in the order of the lands. */
+const RINGS: { name: string; tall: number; lines: string[] }[] = [
+  { name: 'Scales', tall: 2.9, lines: ['One card against another. They\u2019ve been at it since the hall was opened. It\u2019s very close.', 'Somebody has put a crumb on the left. For fairness, somebody has put one on the right.', '\u201cBALANCE.\u201d It\u2019s banned nearly everywhere else.'] },
+  { name: 'Sea Battle', tall: 1.7, lines: ['Two ships, one tub. The red one has been sinking since Tuesday, and is proud of it.', 'A very small voice says \u201cfire,\u201d and another says \u201cin response.\u201d', 'You put a finger in. There\u2019s an outcry.'] },
+  { name: 'Pot of Lost Games', tall: 2.3, lines: ['Every game that\u2019s lost here goes in. It\u2019s nearly soup.', 'It winks at you. You didn\u2019t know pots had a side.', 'Something in there says that it kept a one-lander.'] },
+  { name: 'Ring', tall: 1.7, lines: ['Round nine hundred and four. Neither of them has landed one. Neither of them has looked.', 'The red one says that he\u2019s winning. The blue one says that he is. The bell has gone home.', 'The prize is a sandwich. It was a sandwich.'] },
+  { name: 'Beetle Stump', tall: 1.7, lines: ['Big Bramble against the Duke. The whole village has a leaf on it.', 'They push. They rest. They push. It\u2019s mostly about respect.', 'The mushrooms are the good seats.'] },
+  { name: 'Ram Ring', tall: 1.4, lines: ['Bonk. They aren\u2019t cross. It\u2019s how they say good morning.', 'They look at each other for a long time. You could knit a sock in it. Somebody has.', '\u201cPLEASE DO NOT SAY \u2018MINT SAUCE.\u2019\u201d'] },
+  { name: 'Lizard Race', tall: 1.4, lines: ['Three lizards, one melon, no finish. They\u2019ve been told about the finish.', 'The gold one is last, or a whole lap ahead. It comes down to whom you ask.', 'You cheer. All three stop, look at you, and go on.'] },
+  { name: 'Clockwork Joust', tall: 1.9, lines: ['Wound up every morning. By teatime they only nod as they pass.', 'They\u2019ve missed each other four thousand times. It\u2019s built that way. It\u2019s kinder.', 'A little counter says 0\u20130. It has room for a lot more noughts.'] },
+  { name: 'Game of Light', tall: 2.4, lines: ['There\u2019s nobody at either side. It\u2019s still a very good game.', 'You put your hand through the dragon. It\u2019s warm, and a little offended.', '\u201cPLAYER ONE: AWAY. PLAYER TWO: AWAY.\u201d Neither has conceded.'] },
+]
+/** Where the ring stands, and the two tables: in the middle with a table on either side, or with the tables one above the other across from it. */
+const ROUNDS = [{ ring: 7.5, tables: [[3.2, 5.5], [11.8, 5.5]], marshal: [9.9, 3.5] }, { ring: 3.7, tables: [[11.2, 4.5], [11.2, 7.6]], marshal: [7.6, 4] }, { ring: 11.3, tables: [[3.8, 4.5], [3.8, 7.6]], marshal: [7.4, 4] }]
+const LAMPS = [0xffe0a0, 0x9fe0ff, 0xb8f07a, 0xff9a58, 0xe8f090, 0xf0b0e0, 0xffecc0, 0xffb860, 0x90f0f0]
+const COURTS: [string[], string[]] = [['They\u2019re both at two life, and both pretending not to be.', 'The whole table shakes when somebody declares an attack.'], ['Their graveyards are neater than their hands.', '\u201cIs that a tap or a tilt?\u201d \u201cIt\u2019s a tilt.\u201d \u201cIt\u2019s a tap.\u201d']]
+const MARSHAL = [['Swords by the door, decks on the table, excuses in the bin.', 'You want practice with nothing at stake? There\u2019s the straw one. Or a draft: ask at the poster by the card shop.', 'I\u2019ve seen every way to lose. New ones come in on Fridays.'], ['Rules are on the wall. Exceptions are on the other wall.', 'No blood on the felt, please. It never shuffles out.', 'Stand up straight when you mulligan.']]
+
+export const hallName = (region: number): string => `duelists hall ${region}`
+export const duelhalls: Furnished[] = RINGS.map(({ name, tall, lines }, region) => {
+  const { ring, tables, marshal: [mx, my] } = ROUNDS[region % 3], left = Math.floor(ring) - 1, dummy = ring < 7 ? 13 : 2
+  return home(hallName(region), [15, 11], [
+    thing('hall board', [7.5, region === 4 ? 1.62 : 1.4], [5, 1, 9, 1], 'Standings', [7.5, 2.6], 2.1, 2.6, ['\u201cWins\u201d and \u201cMoral Wins\u201d have separate columns. One is much longer.', 'Your name isn\u2019t on it. Yet. There\u2019s a space, though, and somebody has drawn a small hat over it.']),
+    thing('hall ring', [ring, 6.4], [left, 5, left + 2, 7], name, [ring, 8.6], 2.2, tall, lines),
+    ...tables.map(([x, y], i) => thing('hall table', [x, y], [Math.floor(x - 0.9), Math.floor(y), Math.floor(x + 0.6), Math.floor(y)], 'Duel', [x, y + 1.1], 1.5, 1.3, COURTS[i])),
+    thing('hall dummy', [dummy, 9.1], [dummy - 1, 9, dummy, 9], 'Straw Duelist', [dummy < 7 ? 3.3 : 11.7, 9.1], 1.7, 2.1, ['It never blocks. It never blinks. It\u2019s third in the standings.', 'You give it a stern look. It gives you nothing.']),
+    thing('hall rack', [12.8, 1.5], [12, 1, 13, 1], 'Deck Library', [12.7, 2.6], 1.7, 2.3, ['Decks lent out by the hour. Every one is missing a Mountain.', '\u201cReturn them shuffled. Return them AT ALL.\u201d']),
+    CHEST(2.1, 1.7, [3.4, 2.6]),
+  ], [{ x: ring, y: 7.4, up: 2.7, strong: 11, color: LAMPS[region], far: 7 }, ...tables.map(([x, y]) => ({ x, y, up: 2.2, strong: 7 })), { x: 7.5, y: 3, up: 2.3, strong: 5 }], [
+    { x: mx, y: my, facing: S, as: 'Marshal', lines: MARSHAL }, ...tables.flatMap(([x, y]) => [{ x: x - 1.5, y, facing: E, lines: [[]] }, { x: x + 1.5, y, facing: W, lines: [[]] }]),
+  ], (sim, room, [marshal, ...players]) => {
+    seatThem(room, players)
+    const next = nextGoal(sim)
+    marshal.lines = ['Pull up a chair with any of them. A card each on the table, the winner keeps both, and once a day is plenty.', ...(next ? [`Win a few, build a better deck, and then go and see ${next.guardian.name} at ${next.site.name}. That\u2019s who the next set is stuck behind.`] : []), ...marshal.lines]
+  })
 })

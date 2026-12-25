@@ -2,33 +2,15 @@ import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
 import { arch, CREAM, disc, FRAMES, GOLD, INK, IRON, some, type V3 } from '../stores/kit.ts'
+import { eye, hoop, type Loose, made, part, type Part, plinth, puffs, turned, wheel } from './kit.ts'
 
 // What stands in the middle of the towns (world/towns/boasts.ts): what of it keeps still, and what moves, each part of that a model with where it belongs and how it goes, told
 // from the clock alone. The middle is at the origin and the street at 0, except for what lies in the harbor, where the water is a little lower.
 
-/** As much of a thing in three dimensions as whatever moves needs. */
-export interface Loose { position: { x: number; y: number; z: number }; rotation: { x: number; y: number; z: number }; scale: { x: number; y: number; z: number; setScalar(k: number): unknown }; visible: boolean }
-export interface Part { model: Model; at: V3; move(o: Loose, t: number): void; /** To be seen through. */ clear?: number }
 interface Made { still?: (m: Model, r: () => number, region: number) => void; parts?: (r: () => number, region: number) => Part[] }
 
 const WOOD = hex('#7a4a2e'), WHITE = hex('#fbf6ea'), RED = hex('#d0463a'), STONE = hex('#b4b0a8'), STEEL = hex('#a4acb8'), BRASS = hex('#d8a34a'), BRONZE = hex('#b07a3a'), GREEN = hex('#5f9a48'), PINK = hex('#f2a0b0'), TAU = Math.PI * 2, WET = -0.2
-const made = (paint: (m: Model) => void): Model => { const m = new Model(); paint(m); return m }
-const part = (at: V3, paint: (m: Model) => void, move: Part['move'], clear?: number): Part => ({ model: made(paint), at, move, clear })
-/** A round step to stand on. */
-const plinth = (m: Model, k: number, h: number, c: RGB, sides = 16) => { m.tube([0, 0, 0], [0, h, 0], k, k * 0.97, sides, c, 'brick'); m.tube([0, h, 0], [0, h + 0.06, 0], k * 1.03, k * 1.03, sides, lit(c, 1.12)) }
-/** An eye that looks south. */
-const eye = (m: Model, x: number, y: number, z: number, k: number, iris: RGB = INK) => { disc(m, x, y, z, k, WHITE, undefined, 12); disc(m, x, y, z + k * 0.08, k * 0.62, iris, undefined, 10); disc(m, x + k * 0.22, y + k * 0.24, z + k * 0.16, k * 0.2, WHITE, 'glow', 6) }
-const hoop = (m: Model, x: number, y: number, z: number, k: number, thick: number, c: RGB, flat = false, n = 16) => { for (let i = 0; i < n; i++) { const p = (j: number): V3 => { const a = (j / n) * TAU; return flat ? [x + Math.cos(a) * k, y, z + Math.sin(a) * k] : [x + Math.cos(a) * k, y + Math.sin(a) * k, z] }; m.tube(p(i), p(i + 1), thick, thick, 5, c) } }
-/** Something hollow and round that is wider below, told as how wide at how high. */
-const turned = (m: Model, line: [number, number][], c: RGB, sides = 14, x = 0, z = 0) => { for (let i = 1; i < line.length; i++) m.tube([x, line[i - 1][1], z], [x, line[i][1], z], line[i - 1][0], line[i][0], sides, lit(c, i % 2 ? 1 : 1.03)) }
-const wheel = (m: Model, k: number, deep: number, teeth: number, c: RGB, hub: RGB) => {
-  hoop(m, 0, 0, 0, k, deep * 0.8, c, false, 20); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; m.tube([0, 0, 0], [Math.cos(a) * k, Math.sin(a) * k, 0], deep * 0.5, deep * 0.4, 5, lit(c, 0.92)) } m.tube([0, 0, -deep], [0, 0, deep * 1.5], k * 0.18, k * 0.18, 10, hub)
-  for (let i = 0; i < teeth; i++) { const a = (i / teeth) * TAU, u: V3 = [Math.cos(a), Math.sin(a), 0]; m.tube([u[0] * k, u[1] * k, 0], [u[0] * (k + deep * 1.9), u[1] * (k + deep * 1.9), 0], deep * 0.95, deep * 0.6, 4, lit(c, 1.08), 'plain', Math.PI / 4) }
-}
 const flower = (m: Model, x: number, y: number, z: number, k: number, c: RGB) => { m.box(x - 0.015, y - 0.2, z - 0.015, 0.03, 0.2, 0.03, GREEN); m.box(x - k, y, z - k, k * 2, k, k * 2, c); m.box(x - k * 0.4, y + k, z - k * 0.4, k * 0.8, k * 0.4, k * 0.8, GOLD) }
-/** Puffs that go up one after another, growing, and are gone. */
-const puffs = (n: number, at: V3, up: number, k: number, c: RGB, time = 3, drift = 0.3): Part[] => Array.from({ length: n }, (_, i) => part(at, m => m.soft(0, 0, 0, k, k * 0.85, k, c, () => 0.5), (o, t) => { const u = (t / time + i / n) % 1; o.position.y += u * up; o.position.x += Math.sin(t * 0.7 + i * 2) * drift * u; o.scale.setScalar(0.25 + Math.sin(Math.min(1, u * 1.15) * Math.PI) * 0.95) }))
-
 const horse = (c: RGB) => made(m => { const r = () => 0.5; m.soft(0, 0, 0, 0.27, 0.15, 0.12, WHITE, r); m.tube([0.17, 0.05, 0], [0.31, 0.3, 0], 0.09, 0.065, 8, WHITE); m.soft(0.37, 0.32, 0, 0.12, 0.065, 0.06, WHITE, r); for (const s of [-1, 1]) m.tri([0.28, 0.37, s * 0.03], [0.32, 0.37, s * 0.05], [0.29, 0.47, s * 0.04], WHITE); m.tube([0.12, 0.14, 0], [0.27, 0.38, 0], 0.045, 0.03, 5, c); m.tube([-0.25, 0.04, 0], [-0.42, -0.1, 0], 0.045, 0.02, 5, c); for (const [x, z, k] of [[0.16, 0.07, 0.14], [0.16, -0.07, 0.05], [-0.17, 0.07, -0.13], [-0.17, -0.07, -0.05]]) m.tube([x, -0.08, z], [x + k, -0.3, z], 0.04, 0.028, 5, WHITE); m.box(-0.1, 0.1, -0.1, 0.19, 0.06, 0.2, c); for (const s of [-1, 1]) m.box(-0.09, -0.05, s * 0.115 - 0.012, 0.17, 0.17, 0.024, c); m.tube([0, -0.55, 0], [0, 1, 0], 0.018, 0.018, 5, GOLD) })
 
 const hen = (m: Model, k: number, c: RGB) => { const r = () => 0.5; m.soft(0, 0.3 * k, 0, 0.32 * k, 0.27 * k, 0.26 * k, c, r); m.soft(0.2 * k, 0.6 * k, 0.05 * k, 0.15 * k, 0.17 * k, 0.15 * k, c, r); m.tri([-0.24 * k, 0.4 * k, 0.1 * k], [-0.24 * k, 0.4 * k, -0.1 * k], [-0.5 * k, 0.68 * k, 0], lit(c, 0.88)); m.tri([-0.24 * k, 0.4 * k, -0.1 * k], [-0.24 * k, 0.4 * k, 0.1 * k], [-0.5 * k, 0.68 * k, 0], lit(c, 0.88)); for (let i = 0; i < 3; i++) m.soft((0.12 + i * 0.08) * k, (0.78 - Math.abs(i - 1) * 0.03) * k, 0.05 * k, 0.05 * k, 0.07 * k, 0.03 * k, RED, r); eye(m, 0.16 * k, 0.63 * k, 0.2 * k, 0.045 * k); m.tri([0.27 * k, 0.62 * k, 0.17 * k], [0.29 * k, 0.55 * k, 0.17 * k], [0.45 * k, 0.56 * k, 0.12 * k], GOLD) }

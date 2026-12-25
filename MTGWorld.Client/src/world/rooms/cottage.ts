@@ -2,6 +2,7 @@ import type { Area, Site } from '../area.ts'
 import { hash2 } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { lookAt } from '../sim/places.ts'
+import { HOBBIES } from './hobbies.ts'
 import { type Furniture, furnished } from './plan.ts'
 
 // The inside of a house: a cottage, which stands in for every house in every town that has nothing better behind its door.
@@ -53,4 +54,5 @@ export function stockChest(sim: Sim, room: Area, door: Site) {
   if (room.prize === undefined) chest.lines = [EMPTY[Math.floor(door.v * EMPTY.length)], chest.lines![1]]
 }
 
-export const cottage = furnished({ name: 'cottage', furniture: FURNITURE, finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0) + door.id; stockChest(sim, room, door) } })
+export const cottageName = (n: number): string => `cottage ${n % HOBBIES.length}`
+export const cottages = HOBBIES.map(({ name, tall, lines }, n) => furnished({ name: cottageName(n), furniture: [...FURNITURE, { piece: `hobby ${n}`, at: [5.9, 5.6], on: [5, 5, 6, 5], use: { name, from: [5.9, 7], reach: 1.6, tall, lines } }], finish(sim, room, door) { room.seed = 1 + (sim.town?.id ?? 0) + door.id; stockChest(sim, room, door) } }))

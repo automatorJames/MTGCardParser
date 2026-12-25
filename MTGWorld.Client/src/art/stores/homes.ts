@@ -3,6 +3,9 @@ import { Model, type Skin } from '../models.ts'
 import { COLOR_ACCENT } from '../palette.ts'
 import type { PieceArt } from '../pieces/index.ts'
 import { hex, lit, mix, type RGB } from '../pixels.ts'
+import { HOBBY_ART, hobbyModel } from './hobbies.ts'
+import { loungeModel } from './lounge.ts'
+import { ringModel } from './rings.ts'
 import { arch, boards, candle, card, CREAM, disc, FLAME, FRAMES, front, game, GOLD, INK, IRON, letters, long, PACKS, plot, row, sides, some, tiles, type V3 } from './kit.ts'
 
 // What is behind the other doors of a town: walls in the manner of each land, and what stands in an inn, a study, a smithy, a chapel and a duelists' hall.
@@ -70,6 +73,8 @@ const barrel = (m: Model, x: number, y: number, z: number, k = 1) => { m.tube([x
 const stool = (m: Model, x: number, z: number, c: RGB) => { for (const a of [0.6, 2.7, 4.8]) m.tube([x + Math.cos(a) * 0.17, 0, z + Math.sin(a) * 0.17], [x + Math.cos(a) * 0.1, 0.36, z + Math.sin(a) * 0.1], 0.028, 0.028, 4, DARK); m.tube([x, 0.36, z], [x, 0.42, z], 0.21, 0.21, 11, c) }
 
 export const HOMES: PieceArt[] = [
+  ...HOBBY_ART.map((_, n) => ({ piece: `hobby ${n}`, model: () => hobbyModel(n) })),
+  { piece: 'hall ring', model: ringModel }, { piece: 'inn lounge', model: loungeModel },
   { piece: 'inn bar', model: (region, seed) => {
     const m = new Model(), r = rng(seed + 2), [c, ink] = cloth(region), k = 1.95
     m.box(-k, 0, -0.26, k * 2, 0.72, 0.54, WOOD); for (let i = 0; i < 6; i++) m.box(-k + 0.08 + i * 0.64, 0.12, 0.28, 0.56, 0.46, 0.02, lit(DARK, 1.15)); m.box(-k - 0.06, 0.72, -0.34, k * 2 + 0.12, 0.08, 0.7, DARK); m.tube([-k, 0.16, 0.4], [k, 0.16, 0.4], 0.03, 0.03, 6, GOLD)
