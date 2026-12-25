@@ -187,10 +187,49 @@ public static class RethinkCommand
                 return Failed(1, $"the replay stopped: {ex.Message}");
             }
         }
+        // A choice asked for while something resolves (at=443, with the turn): what the bot answers, and with within=1 what its rollouts make of each answer.
+        var onTheWay = options.GetValueOrDefault("at")?.Split(',').Select(int.Parse).ToHashSet();
+        void OnTheWay(Game game, int index, Decision decision)
+        {
+            var asked = Enumerable.Range(1, seeds).Select(seed =>
+            {
+                var agent = Bot(seed * 7919);
+                var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
+                return (Told: ComparedChoices.Told(game, decision, null, response), (agent as SearchAgent)?.LastWithin, (agent as SearchAgent)?.Stats);
+            }).ToList();
+            shown++;
+            Console.WriteLine();
+            Console.WriteLine($"decision {index}, turn {game.State.Turn} {game.State.Step}, {decision.Prompt?.Split('\n')[0]}: then {ComparedChoices.Told(game, decision, null, replay.Answers[index].Response.ToResponse())}; now {string.Join(", ", asked.GroupBy(x => x.Told).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
+            foreach (var answer in asked.SelectMany(x => x.LastWithin?.Answers ?? []).GroupBy(x => x.Answer).OrderByDescending(x => x.Average(y => y.WinChance)))
+                Console.WriteLine($"    {answer.Average(x => x.WinChance):P1}  {answer.Average(x => x.Rollouts),5:F1} rollouts  taken {asked.Count(x => x.LastWithin?.Taken == answer.Key),2}  {answer.Key}");
+            if (asked[0].Stats is { } stats)
+            {
+                // (strong=80: each answer weighed, played on that many times by the search bot on both sides, against the first of them.)
+                if (Number("strong", 0) is > 0 and var deals && game.Way is { } way && asked.SelectMany(x => x.LastWithin?.Answers ?? []).GroupBy(x => x.Answer).OrderByDescending(x => x.Average(y => y.WinChance)).ToList() is { Count: > 1 } weighed)
+                    foreach (var judged in (options.GetValueOrDefault("strongbot") ?? "search,rollouts=8").Split(';'))
+                    {
+                        var judge = Spec(judged + ",threads=1");
+                        var (ends, why) = ComparedChoices.PlayedOn((SearchAgent)Bot(7919), s => (SearchAgent)Bot(s), way.From, [.. way.Answers.Select(x => x.Answer)], decision, [.. weighed.Select(x => x.First().Response)], deals, index, Number("strongturns", 15), s => Bots.BotFactory.Create(judge, s, decks));
+                        Console.WriteLine($"    strong play ({judged}, {deals} deals): {(ends is null ? why : string.Join("; ", weighed.Select((x, i) =>
+                        {
+                            var apart = ends[i].Zip(ends[0], (y, z) => 100 * (y.Worth - z.Worth)).ToList();
+                            var mean = apart.Average();
+                            return $"{x.Key} {100 * ends[i].Average(y => y.Worth):F1}{(i == 0 ? "" : $" ({mean:+0.0;-0.0} ±{1.96 * Math.Sqrt(apart.Sum(y => (y - mean) * (y - mean)) / Math.Max(1, deals - 1) / deals):F1})")}";
+                        })))}");
+                    }
+                Console.WriteLine($"    thrown away {asked.Sum(x => x.Stats.WithinThrown)} of {asked.Sum(x => x.Stats.WithinRollouts)}, given up {asked.Sum(x => x.Stats.WithinGivenUp)}, {asked.Average(x => x.Stats.WithinSeconds):F2} s");
+            }
+        }
         try
         {
             replay.Run(catalog, (game, index, decision) =>
             {
+                game.Remember();
+                if (onTheWay?.Contains(index) == true && decision is not ChooseAction)
+                {
+                    OnTheWay(game, index, decision);
+                    return;
+                }
                 if (decision is ChooseAction { Paying: null } && decision.Player.Value == bot.Player)
                     met.Add((game.State.Turn, game.State.Step));
                 if (game.State.Turn > turn)

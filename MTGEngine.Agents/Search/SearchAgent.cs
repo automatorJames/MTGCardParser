@@ -83,6 +83,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Spare">Block plans also with a creature that is little loss: one that leaves something behind as it dies, or has nothing left to do.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
+/// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -164,7 +165,8 @@ public sealed record SearchOptions(
     bool Spare = true,
     bool Order = true,
     bool Along = false,
-    bool Opening = true);
+    bool Opening = true,
+    bool Within = false);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -226,8 +228,11 @@ public sealed class SearchStats
     public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices, Deferred;
     public double Seconds;
 
-    /// <summary>The longest it took over one decision.</summary>
+    /// <summary>The longest it took over one decision, a choice on the way (<see cref="SearchOptions.Within"/>) as well.</summary>
     public double Slowest;
+    /// <summary>Of choices on the way (<see cref="SearchOptions.Within"/>): how many were weighed, answered otherwise than by the fallback, given up because no deal came to the same question, their rollouts, those thrown away, and the time.</summary>
+    public int Within, WithinOtherwise, WithinGivenUp, WithinRollouts, WithinThrown;
+    public double WithinSeconds;
 }
 
 /// <summary>
@@ -395,6 +400,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var state = game.State;
         if (decision is ChooseAction { Paying: null })
             LastPlan = null;
+        if (_options.Within)
+            game.Remember();
         switch (decision)
         {
             case ChooseAttackers attackers when _attackPlan is { } plan && plan.Turn == state.Turn:
@@ -422,7 +429,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 _modePlan = null;
                 break;
             default:
-                return fallback.Decide(state, decision);
+                return _options.Within && Within(game, decision) is { } answered ? answered : fallback.Decide(state, decision);
         }
 
         var action = (ChooseAction)decision;
