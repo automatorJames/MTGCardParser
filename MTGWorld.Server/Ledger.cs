@@ -9,6 +9,7 @@ namespace MTGWorld.Server;
 /// <item>card: the card got; how, set, from, foil, copy</item>
 /// <item>found: the card; place, coins</item>
 /// <item>sold, bought: the card; shop, coins (what was paid for all of them)</item>
+/// <item>lost: the card; creature, foe, strength, kind, key, copy (all of it, as it was)</item>
 /// <item>release: the set's key; set (its place in the order)</item>
 /// </list>
 /// </summary>

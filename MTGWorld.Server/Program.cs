@@ -86,7 +86,7 @@ world.MapGet("/players/{id:int}/state/{key}", (int id, string key, WorldStore st
 world.MapPut("/players/{id:int}/state/{key}", (int id, string key, JsonElement body, WorldStore store) => { store.Keep(id, key, body); return Results.NoContent(); });
 world.MapDelete("/players/{id:int}", (int id, WorldStore store) => store.End(id) ? Results.NoContent() : Results.NotFound());
 world.MapPost("/players/{id:int}/found", (int id, Found body, WorldGame game) => game.Find(id, body));
-world.MapPost("/players/{id:int}/duels", (int id, Challenge body, Duels duels) => duels.Begin(id, body));
+world.MapPost("/players/{id:int}/duels", (int id, Challenge body, WorldStore store, Duels duels) => duels.Begin(id, store.Met(id, body with { Key = null })));
 world.MapPost("/players/{id:int}/duels/{duel:int}/leave", (int id, int duel, Duels duels) => duels.Leave(id, duel));
 world.MapPost("/players/{id:int}/coins", (int id, WorldGame game) => game.Grant(id));
 world.MapGet("/players/{id:int}/shops/{shop:int}", (int id, int shop, int grade, WorldGame game) => game.Shop(id, shop, grade));
