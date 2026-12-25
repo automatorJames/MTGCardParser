@@ -13,6 +13,9 @@ const due = new Set<string>()
 let timer: ReturnType<typeof setTimeout> | null = null, last = 0
 /** The players the server knew nothing of, as when their game was thrown out: the next game is kept all the same. */
 const gone = new Set<string>()
+/** What this page calls itself, and how many savings it has sent: two may be under way at once, and the server never lets the earlier take the place of the later. */
+const page = Math.random().toString(36).slice(2, 14)
+let sent = 0
 
 /** Calls these just before what is due is sent as the page goes out of sight, for whoever has something newer to save. */
 export const beforeHiding = new Set<() => void>()
@@ -44,7 +47,7 @@ function send() {
     const whose = at.slice(0, at.indexOf('/'))
     if (gone.has(whose)) continue
     const body = here.get(at)!
-    fetch(`/api/world/players/${at}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).then(a => {
+    fetch(`/api/world/players/${at}?page=${page}&nth=${++sent}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).then(a => {
       if (a.status === 404 || a.status === 405) gone.add(whose)
       else if (!a.ok) due.add(at)
     }, () => due.add(at))

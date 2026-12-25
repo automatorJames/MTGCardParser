@@ -74,6 +74,7 @@ function ride(d: Deep, sim: Sim, site: Site, way: 1 | -1) {
   park(d, sim.area, false)
   c.to = next
   c.gone = 0
+  sim.area.carried = true
   sim.happenAt('depart', site)
 }
 
@@ -129,6 +130,7 @@ export const archive: Kind = {
     if (Math.floor(c.gone / 1.4) !== Math.floor((c.gone - Math.abs(c.y - was)) / 1.4)) sim.happenAt('clack', p)
     if (far - c.gone > 0.02) return
     c.at = c.to; c.to = null
+    sim.area.carried = false
     c.y = to
     park(d, sim.area, true)
     gate(d, sim.area)

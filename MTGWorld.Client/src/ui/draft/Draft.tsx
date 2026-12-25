@@ -1,10 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useCards, useEscape } from '../../cards/hooks.ts'
+import { insist } from '../../cards/insist.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type DraftView, hall } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
 import { seat } from '../../foe/sitters.ts'
 import type { ScreenProps } from '../screens/screen.ts'
+import { Silent } from '../Silent.tsx'
 import { Build, listOf } from './Build.tsx'
 import { Hall, Keeping } from './Hall.tsx'
 import { Large, type Look, type Looked } from './parts.tsx'
@@ -39,15 +41,17 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
   useEffect(() => { if (!waiting) return; const t = setInterval(() => { hall.current().then(v => setView(v), () => {}) }, 2500); return () => clearInterval(t) }, [waiting])
   // No music over a match, and nothing to be seen of the world.
   useEffect(() => { if (!match) return; game.table(true); return () => game.table(false) }, [match, game])
+  const [silent, setSilent] = useState(false), left = useRef(false)
+  useEffect(() => { left.current = false; return () => { left.current = true } }, [])
   const placed = useRef<number | null | undefined>(undefined), place = view?.place
   useEffect(() => { if (placed.current === null && place) game.noise('prize'); if (view) placed.current = view.place }, [place, view, game])
 
   const play = () => void act(hall.play, v => { if (v?.foe) { const { region, variant } = drafter(v.foe); seat({ name: v.foe, look: 'villager', region, variant }) } setMatch(v?.match ?? null) })
-  const getUp = () => void act(hall.getUp, () => setMatch(null))
+  const getUp = () => void act(() => insist(hall.getUp, setSilent, () => left.current), () => setMatch(null))
   const home = () => void act(hall.leave, v => { if (!v) onClose() })
   useEscape(() => { if (!match) onClose() })
 
-  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit="Back to the hall" /></Suspense></div>
+  if (match) return <div className="draft-match"><Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Duel duel={{ match, foe: view?.foe ?? undefined }} onOver={getUp} exit="Back to the hall" /></Suspense>{silent ? <Silent /> : null}</div>
   const over = view?.phase === 'over', going = !!view && !over, fresh = !view || over && !view.keep && !!read && view.prize === null
   const building = !!view && (view.phase === 'building' || rebuilding && view.canPlay)
   return (

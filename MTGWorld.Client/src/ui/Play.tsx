@@ -3,6 +3,7 @@ import { COLOR_ACCENT } from '../art/palette.ts'
 import { Ante, type Find, type Foe, Found, type Settled, Spoils } from '../cards/Finds.tsx'
 import { useEscape } from '../cards/hooks.ts'
 import { Coins } from '../cards/PixelCard.tsx'
+import { insist } from '../cards/insist.ts'
 import { beforeHiding, load, save } from '../cards/state.ts'
 import { current, type Duel, usePlayer, world } from '../cards/world.ts'
 import { Game, type Hud } from '../game.ts'
@@ -12,6 +13,7 @@ import { ASKS } from './asks/index.ts'
 import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
+import { Silent } from './Silent.tsx'
 import { WIDGETS } from './widgets/index.ts'
 
 // The duel is large, and is fetched while the ante is looked at.
@@ -38,6 +40,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
   /** What they are to play with, as soon as the server has said so: only it knows with how much life anyone sits down. */
   const [facing, setFacing] = useState<Duel | null>(null)
+  const [silent, setSilent] = useState(false), leaving = useRef(false)
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
@@ -107,17 +110,18 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   useEffect(() => { game.current?.table(playing) }, [playing])
   /** Gets up from the table. Told: the player has seen there what became of the ante. */
   const over = async (told = false) => {
-    if (!dueling) return
-    const { id, foe } = dueling.duel
+    if (!dueling || leaving.current) return
+    leaving.current = true
+    const g = game.current, { id, foe } = dueling.duel
     let won: boolean | null = null
     try {
-      const o = await world.leave(id)
+      const o = await insist(() => world.leave(id), setSilent, () => game.current !== g)
       won = o.won
       if (dueling.duel.older) game.current?.onSay(`That was the duel with ${foe} that you were still in the middle of.`)
       else if (told) { /* nothing more to say */ }
       else if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
       else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
-    } catch (e) { game.current?.onSay((e as Error).message) }
+    } catch (e) { if (game.current !== g) return; g?.onSay((e as Error).message) } finally { leaving.current = false }
     save('dueled', id, true)
     // How another duel went is nothing to whoever was met meanwhile.
     game.current?.dueled(dueling.duel.older ? null : won)
@@ -157,6 +161,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
       {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
+      {dueling && silent && <Silent onLeave={onLeave} />}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
       {foe?.traits && !dueling && (
         <div className="meet" role="status">
