@@ -174,6 +174,8 @@ public sealed class DuelTests : IDisposable
             var duel = _duels.Begin(x.Id, new Challenge(Young.All[color].Name, null, 1, 10));
             Assert.All(new[] { duel.Yours, duel.Theirs }, c => Assert.Equal((0, false), (_cards.Market.Of(c).Rarity, Starters.IsFree(c))));
             Assert.Contains(Young.All[color].Deck, c => c.Name == duel.Theirs);
+            // And the player is told so, also when the page comes back to it.
+            Assert.True(duel.Small && _duels.Current(x.Id).Small);
         }
     }
 
@@ -183,6 +185,7 @@ public sealed class DuelTests : IDisposable
         var x = Begin();
         var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
         Seen(duel);
+        Assert.False(duel.Small);
         var had = Has(x.Id, duel.Yours);
         _matches.Get(duel.Match).Concede(0);
         // Settled as the match ends, with no screen to ask for it.

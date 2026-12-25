@@ -235,7 +235,7 @@ A system can mark the map with rings (`System.marks`).
 
 **Packs** cost nine tenths of what their cards come to (`Pack.Share`). It can't be less: at 0.85 filling the shelves of one's own shop out of packs was a living (`OwnShopTests`), and `PackTests` carries every card to whichever of twelve towns gives most.
 
-**The first ante.** Against the little ones of the first minutes (`Young`) the ante is drawn at random from the commons of both decks (`WorldGame.SmallStakes`); everywhere else from all of them.
+**The first ante.** Against the little ones of the first minutes (`Young`) the ante is drawn at random from the commons of both decks (`WorldGame.SmallStakes`); everywhere else from all of them. The ante says so (`Duel.small`), and that it holds against nobody else.
 
 ## Towns
 

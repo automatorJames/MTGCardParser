@@ -120,6 +120,9 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         return (Ante.Draw(_chance, Commons(deck)), Ante.Draw(_chance, Commons(rival.Deck)));
     }
 
+    /// <summary>Whether a card of the player's was staked by those: a deck without commons stakes any of its cards even so.</summary>
+    public bool Small(string rival, string yours) => Young.Of(rival) is not null && market.Of(yours) is { Rarity: 0 };
+
     public PlayerView Grant(int id)
     {
         Need(id);
