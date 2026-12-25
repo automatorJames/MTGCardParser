@@ -91,6 +91,13 @@ A modal spell becomes one candidate per mode (up to four), each with its own lik
 
 The value of X is not planned yet: the heuristic agent still chooses it.
 
+**The better of two targets** (`Better`, on by default; `better`): when the chosen play aims at one creature of the opponent's,
+and the same play at another scored within the margin of the fallback's own choice (`PriorMargin`, .02, scaled) on the same deals, it goes to the other if
+that one is the better beyond doubt (`BetterTargets`): at least as good in power, toughness, keywords, abilities, counters, being untapped and
+able to fight, with nothing harmful attached, and better in one of them, and the effect does to it what it does to the first.
+Where each is better in something, where the better one does something as it dies or has ward, or the effect isn't understood, the choice stands. A
+face-down creature is judged by what it looks like. The same goes for targets chosen as something arrives or triggers (`Within`).
+
 ### 4. Compare whole combat plans
 
 At the last choice before attackers or blockers are declared, the search replaces "pass" with "pass, then follow this

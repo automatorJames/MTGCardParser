@@ -298,7 +298,7 @@ public static class TargetIntent
         };
     }
 
-    static Effect EffectOf(GameState state, ChooseTargets decision)
+    internal static Effect EffectOf(GameState state, ChooseTargets decision)
     {
         if (decision.Slot is not { } slot || decision.Source is not { } source)
             return null;

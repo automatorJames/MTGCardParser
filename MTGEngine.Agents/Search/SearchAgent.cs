@@ -95,6 +95,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Cycled">A card isn't given up for a land (landcycling) when the lands in play pay for it and for all it holds (<see cref="SearchAgent.LandForNothing"/>).</param>
 /// <param name="Unused">An untapped land isn't preferred to one that enters tapped for a spell with nothing to do now: a trick with no creature of its own, a sorcery that removes a creature with none across.</param>
 /// <param name="Digs">With two lands or fewer, those in hand counted, and spells in hand waiting for more, a scry or surveil sends every other spell away, whatever the rollouts make of it (<see cref="Heuristics.LibraryTop.Digging"/>).</param>
+/// <param name="Better">Of the opponent's creatures the better one is aimed at when two score level (within <paramref name="PriorMargin"/>): the one at least as good in every respect that shows, and better in one (<see cref="BetterTargets"/>).</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -188,7 +189,8 @@ public sealed record SearchOptions(
     bool Landed = true,
     bool Cycled = true,
     bool Unused = true,
-    bool Digs = true);
+    bool Digs = true,
+    bool Better = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -277,6 +279,9 @@ public sealed class SearchStats
 
     /// <summary>Plans left out because they are as good once the opponent has blocked (<see cref="SearchOptions.Blocked"/>).</summary>
     public int Awaited;
+
+    /// <summary>Choices whose target was changed for a better one that scored level (<see cref="SearchOptions.Better"/>).</summary>
+    public int Bettered;
 }
 
 /// <summary>
@@ -368,6 +373,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     /// <summary>Every plan of the last search with its mean, those dropped on the way too (over fewer rollouts).</summary>
     List<(Plan Plan, double Mean)> _all = [];
+
+    /// <summary>What a plan of the last search is worth on as many deals as the winner had: one dropped early is played on for it.</summary>
+    Func<Plan, double> _playedOn;
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
@@ -707,6 +715,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         }
         if (_options.Order && state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty)
             best = FirstOfTwo(game, action, best, [.. plans, .. waits]);
+        if (_options.Better)
+            best = AtTheBetter(game, action, best, scale);
         if (_options.Strong is { Deals: > 0 } && StrongPlayer is not null)
             best = PlayedOut(game, action.Player, best);
         // (For recorded games: now and then another of the better plans.)
@@ -731,6 +741,29 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             Stats.BlockPlans++;
         }
         return Take(state, action, best);
+    }
+
+    /// <summary>
+    /// The same play at a better target, where the search tried one and it scores level with the plan chosen: no more below it than the rollouts can tell apart (<see cref="SearchOptions.PriorMargin"/>, scaled as
+    /// it is for the fallback's own choice), both on the same deals. Vengeful Possession took a face-down 2/2 for a turn, 41.4% against 41.3%, and left the 3/3 beside it to block.
+    /// </summary>
+    Plan AtTheBetter(Game game, ChooseAction action, Plan best, double scale)
+    {
+        bool Aims(Plan p) => p is { Targets: [{ Object: not null }], Attackers: null, Blocks: null };
+        if (!Aims(best) || game.State.Object(best.Targets[0].Object.Value) is not { Zone: Zone.Battlefield } aimed || aimed.Controller == action.Player || _playedOn is null || !_all.Any(x => ReferenceEquals(x.Plan, best)))
+            return best;
+        var others = _all.Select(x => x.Plan).Where(x => Aims(x) && x.Action == best.Action && x.Mode == best.Mode && !ReferenceEquals(x, best)).ToList();
+        if (others.Count == 0 || Run(game, action, best.Action, best.Mode) is not { Found: { } prompt, State: { } asked })
+            return best;
+        others.RemoveAll(x => !BetterTargets.Better(asked, prompt, x.Targets[0], best.Targets[0]));
+        if (others.Count == 0)
+            return best;
+        var least = _playedOn(best) - _options.PriorMargin * scale;
+        if (others.Select(x => (Plan: x, Mean: _playedOn(x))).Where(x => x.Mean >= least).OrderByDescending(x => x.Mean).Select(x => x.Plan).FirstOrDefault() is not { } better)
+            return best;
+        Stats.Bettered++;
+        // (Of two better ones the better.)
+        return others.FirstOrDefault(x => BetterTargets.Better(asked, prompt, x.Targets[0], better.Targets[0]) && _playedOn(x) >= least) ?? better;
     }
 
     /// <summary>How often an order of two plays was looked at, made a difference to the board, and was turned round.</summary>
@@ -1680,6 +1713,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             LastSearch = remaining.Select(c => (plans[c].Describe(game.State, actions), 0, Said(c))).ToList();
             _weighed = Enumerable.Range(0, plans.Count).Select(c => (plans[c], (double?)Said(c), 0)).ToList();
             _all = _means = remaining.Select(c => (plans[c], Said(c))).ToList();
+            _playedOn = plan => Said(plans.FindIndex(x => ReferenceEquals(x, plan)));
             return plans[remaining[0]];
         }
         if (says is not null && _options.PolicyCut > 0)
@@ -1749,6 +1783,14 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
                 _all = Enumerable.Range(0, plans.Count).Select(c => (plans[c], Mean(c))).ToList();
+                _playedOn = plan =>
+                {
+                    var c = plans.FindIndex(x => ReferenceEquals(x, plan));
+                    if (played[c] < next)
+                        Play(Enumerable.Range(played[c], next - played[c]).Select(j => (c, j)).ToArray());
+                    played[c] = Math.Max(played[c], next);
+                    return Mean(c);
+                };
                 return plans[remaining[0]];
             }
             var halved = remaining.Take((remaining.Count + 1) / 2).ToList();
