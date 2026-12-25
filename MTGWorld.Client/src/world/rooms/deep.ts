@@ -1,5 +1,5 @@
 import type { Site } from '../area.ts'
-import { openLink } from '../dungeons/deep.ts'
+import { freeLink } from '../dungeons/deep.ts'
 import { type Way, kindOf, lordOf, makeDeep, reveal, wayInto } from '../dungeons/index.ts'
 import { rollMob, ROSTER } from '../mobs.ts'
 import { rng } from '../rng.ts'
@@ -57,14 +57,14 @@ export const deep: Plan = {
   save({ deep: d }): Kept {
     return { key: d!.key, links: d!.links.map(l => l.open), boxes: d!.boxes.map(b => b.open), drunk: d!.fountain.drunk, found: d!.secret.found, trick: kindOf(d!.kind).save?.(d!) }
   },
-  load(sim, area, _, saved) {
+  load(_sim, area, _, saved) {
     const d = area.deep!, kept = saved as Kept
     // A castle that has changed hands meanwhile is another castle.
     if (kept.key !== d.key) return
     if (kept.found) reveal(area)
     d.boxes.forEach((b, i) => { b.open = !!kept.boxes[i] })
     d.fountain.drunk = kept.drunk
-    if (d.kind === 'crypt') { const n = sim.happenings.length; d.links.forEach((l, i) => { if (kept.links[i]) openLink(sim, l) }); sim.happenings.length = n }
+    if (d.kind === 'crypt') d.links.forEach((l, i) => { if (kept.links[i]) freeLink(area, l) })
     if (kept.trick !== undefined) kindOf(d.kind).load?.(d, area, kept.trick)
   },
 }

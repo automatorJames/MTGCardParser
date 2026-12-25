@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GROWTH, SOLID } from '../src/world/area.ts'
+import { GROWTH, SOLID, tileAt } from '../src/world/area.ts'
 import { type Actor, Sim } from '../src/world/sim.ts'
 import { DT, field, gap, until } from './field.ts'
 
@@ -54,8 +54,10 @@ test('no other mob, nor the player, gets through', () => {
   a.x = 110; a.y = 110; a.mood = 'idle'
   const m = sim.spawn('roam', 84.5, 80.5, 1)
   sim.grace = 99
-  until(sim, () => { m.mood = 'home'; m.hx = 95; m.hy = 80.5; m.timer = 9; return false }, 4, () => ({ x: 1, y: 0 }))
-  assert.ok(m.x < 86 && p.x < 86)
+  // The player is led round the wood, but not through it.
+  let through = false
+  until(sim, () => { m.mood = 'home'; m.hx = 95; m.hy = 80.5; m.timer = 9; through ||= sim.area.blocked[tileAt(sim.area, p.x, p.y)] === GROWTH; return false }, 4, () => ({ x: 1, y: 0 }))
+  assert.ok(m.x < 86 && !through)
 })
 
 test('in the woods of a real world, couriers under chase are never left stuck', () => {

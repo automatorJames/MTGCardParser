@@ -45,6 +45,25 @@ public sealed class WorldGameTests(Cards cards) : IDisposable
     }
 
     [Fact]
+    public void Opening_a_game_tells_how_the_latest_duel_went_and_with_whom()
+    {
+        var x = Begin();
+        Assert.Null(Game.Open(x.Id).Last);
+        int Play(string rival, string place, bool won)
+        {
+            var ante = cards.Store.Stake(x.Id, rival, "Grizzly Bears", "Air Elemental", null, new Staked([], null, null, null, "somebody", 1, place));
+            Assert.True(cards.Store.Settle(x.Id, ante, won));
+            return ante;
+        }
+        var first = Play("Air Elemental", "keep/3", true);
+        Assert.Equal(new LastDuel(first, "keep/3", true, "Air Elemental", "somebody"), Game.Open(x.Id).Last);
+        // A guardian is known by the key of theirs, whatever the place was called.
+        var second = Play(Guardians.Prefix + "oswin", null, false);
+        Assert.Equal(("guardian/oswin", false, second), (Game.Open(x.Id).Last.Post, Game.Open(x.Id).Last.Won, Game.Open(x.Id).Last.Id));
+        Assert.Null(Game.Now(x.Id).Last);
+    }
+
+    [Fact]
     public void Buying_moves_the_card_and_the_coins_and_selling_it_back_loses_half()
     {
         var x = Begin();

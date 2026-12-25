@@ -79,7 +79,7 @@ test('beaten, a guardian speaks, the gate opens before the player, the set comes
   assert.ok(Math.abs(opened - FALL.open) < 0.1 && Math.abs(out - FALL.out) < 0.1, `${opened} ${out}`)
   assert.deepEqual(kinds.filter(k => ['felled', 'rumble', 'gate', 'unveil'].includes(k)), ['felled', 'rumble', 'gate', 'unveil'])
   assert.equal(sim.scene, null)
-  assert.ok(sim.wants.some(w => w.kind === 'ask' && w.ask === 'spoils'))
+  assert.ok(sim.wants.some(w => w.kind === 'ask' && w.ask === 'guardian-spoils'))
   // Out of the way, near by, and full of small talk.
   assert.ok(until(sim, () => Math.hypot(who.x - who.tx, who.y - who.ty) < 0.2, 6) < 6)
   assert.ok(Math.abs(who.x - gate.x) > gate.pass!.half + 1 && Math.hypot(who.x - gate.x, who.y - gate.y) < 10 && sim.mobs.includes(who))
@@ -174,4 +174,22 @@ test('there is news of every set, and a crier in every town who tells the latest
   sim.leave()
   assert.equal(crier().length, 1)
   assert.match(crier()[0].lines[0], /Legends/)
+})
+
+test('a guardian beaten by a player who shut the page on the table falls when they come back', () => {
+  const back = (last: Parameters<Sim['settle']>[0]) => {
+    const sim = new Sim(7, 0, worldSeven()), gate = before(sim, 'quibble')
+    guardiansOf(sim).challenge(sim, 'quibble')
+    sim.duel()
+    const again = new Sim(7, 0, worldSeven(), { from: JSON.parse(JSON.stringify(sim.snapshot())) })
+    assert.equal(again.against, 'guardian/quibble')
+    again.settle(last)
+    return { again, gate, falls: !!guardiansOf(again).fall }
+  }
+  assert.ok(back({ post: 'guardian/quibble', won: true }).falls)
+  // Lost, or won from somebody else since, or never begun: they stand where they stood, and winning elsewhere doesn't fell them.
+  for (const last of [{ post: 'guardian/quibble', won: false }, { post: 'keep/3', won: true }, null]) {
+    const { again, falls } = back(last)
+    assert.ok(!falls && again.against === null && !guardiansOf(again).beaten(again, 'quibble'))
+  }
 })

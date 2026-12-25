@@ -4,6 +4,7 @@ import { findPath } from '../path.ts'
 import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, type Steer, WALK } from './types.ts'
 import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place } from './body.ts'
 import { TOO_BIG } from '../props.ts'
+import { round, unstall } from './round.ts'
 import type { Sim } from '../sim.ts'
 
 // The player on foot: walking, jumping and coming to grief.
@@ -133,8 +134,11 @@ export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   if (sim.coast) ({ x, y } = sim.coast)
   if (push > 0.05) stop(sim)
   else if (sim.path.length) [x, y] = alongPath(sim, dt)
+  const led = push > 0.05 && grounded(sim, p)
+  if (led) [x, y] = round(sim, sim.stall, x, y, WALK * footing(sim, p), steer.to, dt)
+  else unstall(sim.stall)
   // Following a cursor, one walks into things: where the straight way is shut and one a little to the side isn't, take that.
-  if (push > 0.05 && grounded(sim, p)) {
+  if (led && !sim.stall.round) {
     const want = Math.atan2(y, x), hard = Math.min(1, push)
     for (const off of [0, 0.45, 0.9]) {
       const side = [p.side, -p.side].find(s => open(sim, p, want + off * s, 0.42, true) && open(sim, p, want + off * s, 0.75, true))

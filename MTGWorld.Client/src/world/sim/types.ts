@@ -158,6 +158,8 @@ export interface Steer {
   y: number
   /** Whether they have let go altogether, rather than having the cursor close by. */
   released?: boolean
+  /** The spot they are led to, if it is known: how far they are meant to go, should something be in the way (sim/round.ts). */
+  to?: Point
   /** Which way they point, which is where a blow goes for as long as it lasts. */
   aim?: number
 }

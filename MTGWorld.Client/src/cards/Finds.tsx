@@ -24,7 +24,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
     <Edge side="right"><div className="found" role="status" key={find.n}>
       <PixelCard card={card} width={190} copy={copy} offered={copy?.set ?? true} but={copy?.id} />
       <Mark of={copy} />
-      <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
+      <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card{find.coins ? <>, and <Coins n={find.coins} /></> : null}</p>
     </div></Edge>
   ) : null
 }

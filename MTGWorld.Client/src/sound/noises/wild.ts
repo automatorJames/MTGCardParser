@@ -13,7 +13,7 @@ function clunk(s: Synth) { dig(s); s.tone({ type: 'triangle', from: 210, to: 150
 const SCALES = [[0, 4, 7, 9, 12], [2, 5, 7, 9, 14], [0, 3, 5, 7, 10], [0, 3, 5, 6, 10], [3, 5, 7, 10, 12], [-2, 0, 5, 7, 10], [0, 2, 7, 9, 14], [0, 2, 6, 8, 12], [0, 5, 7, 12, 14]]
 export const pitch = (region: number, stone: number) => 220 * 2 ** ((SCALES[region] ?? SCALES[0])[stone] / 12)
 /** A stone that sings: struck, then ringing on by itself like the rim of a glass. */
-function stone(s: Synth, h: Happening) {
+function resound(s: Synth, h: Happening) {
   const f = pitch(h.region, h.force)
   s.bell(f, 1.6, 0.17)
   s.tone({ type: 'triangle', from: f, long: 0.9, vol: 0.12, attack: 0.012, waver: [5, 0.004] })
@@ -27,7 +27,7 @@ const chorus = (s: Synth, h: Happening) => { [0, 1, 2, 3, 4, 2, 4].forEach((i, n
 
 export const WILD: Noises = {
   hiss: s => { s.hiss({ from: 5200, to: 3400, long: 0.28, vol: 0.09, attack: 0.02 }) },
-  stone, bonk, answered, chorus,
+  resound, bonk, answered, chorus,
   dig, clunk,
   glitter,
 }

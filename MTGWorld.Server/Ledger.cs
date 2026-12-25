@@ -5,7 +5,7 @@ namespace MTGWorld.Server;
 /// <summary>
 /// Something a player did, written down for good. What <see cref="Subject"/> and <see cref="Detail"/> are goes by the kind:
 /// <list type="bullet">
-/// <item>duel: the creature's card; won (null for a draw), turns, strength, deck, deckName, foe, place, card (what changed hands)</item>
+/// <item>duel: the creature's card; ante (its number), won (null for a draw), turns, strength, deck, deckName, foe, place, card (what changed hands)</item>
 /// <item>card: the card got; how, set, from, foil, copy</item>
 /// <item>found: the card; place, coins</item>
 /// <item>sold, bought: the card; shop, coins (what was paid for all of them)</item>

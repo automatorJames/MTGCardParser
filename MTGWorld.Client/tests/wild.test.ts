@@ -134,7 +134,7 @@ test('a ring of stones sings once its guard is beaten, takes a wrong note kindly
   sim.beaten.add(`shrine/${ring.id}`)
   s.enter(sim, ring)
   assert.ok(s.hush!(sim))
-  const heard = () => { const from = sim.happenings.length; assert.ok(until(sim, () => s.doing === 'wait', 8) < 8); return sim.happenings.slice(from).filter(h => h.kind === 'stone').map(h => h.force) }
+  const heard = () => { const from = sim.happenings.length; assert.ok(until(sim, () => s.doing === 'wait', 8) < 8); return sim.happenings.slice(from).filter(h => h.kind === 'resound').map(h => h.force) }
   assert.deepEqual(heard(), s.tune.slice(0, 3))
   strike(sim, ring, (s.tune[0] + 1) % 5)
   assert.deepEqual([s.missed, s.got, s.doing], [1, 0, 'sing'])

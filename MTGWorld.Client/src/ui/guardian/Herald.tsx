@@ -41,7 +41,7 @@ function Herald({ game, player }: WidgetProps) {
     if (asked.current) return
     asked.current = true
     const due = part.beaten.find(b => !b.chosen)
-    if (due) sim.wants.push({ kind: 'ask', ask: 'spoils', with: { key: due.key } })
+    if (due) sim.wants.push({ kind: 'ask', ask: 'guardian-spoils', with: { key: due.key } })
   })
   useEffect(() => { if (!up) return; const t = setTimeout(() => put(null), UP); return () => clearTimeout(t) }, [up])
   return up ? (

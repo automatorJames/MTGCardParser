@@ -50,5 +50,5 @@ export function closed(sim: Sim, site: Site) { sim.notice = `${site.name}: close
 /** What the right button would do at a site. */
 export function promptOf(sim: Sim, site: Site): string {
   const own = typeof site.prompt === 'function' ? site.prompt(sim, site) : site.prompt
-  return own ?? placeOf(site).prompt?.(sim, site) ?? `Enter ${site.name}`
+  return own ?? placeOf(site).prompt?.(sim, site) ?? `Enter ${site.name.replace(/^The /, 'the ')}`
 }
