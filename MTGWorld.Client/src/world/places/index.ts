@@ -5,6 +5,7 @@ import { cat } from './cat.ts'
 import { door } from './door.ts'
 import { dungeon } from './dungeon.ts'
 import { exit } from './exit.ts'
+import { hive } from './hive.ts'
 import { keep } from './keep.ts'
 import { landmark } from './landmark.ts'
 import { pass } from './pass.ts'
@@ -22,6 +23,7 @@ const PLACES = (): Place[] => [
   town,
   keep,
   dungeon,
+  hive,
   shrine,
   pass,
   castle,

@@ -23,9 +23,11 @@ import { territories } from './territories.ts'
 import { tidings } from './tidings.ts'
 import { fishing } from './fishing.ts'
 import { hats } from './hats.ts'
+import { hill } from './hive.ts'
 import { paintings } from './paintings.ts'
 import { paper } from './paper.ts'
 import { sights } from './sights.ts'
+import { talents } from './talents.ts'
 import { toys } from './toys.ts'
 import { market } from './market.ts'
 
@@ -57,6 +59,8 @@ export const makeSystems = (): System[] => [
   hats(),
   company(),
   collectors(),
+  talents(),
+  hill(),
   paper(),
   deep(),
   market(),

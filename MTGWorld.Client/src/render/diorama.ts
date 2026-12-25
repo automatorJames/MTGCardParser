@@ -5,7 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { type Area, groundAt, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
+import { type Area, groundAt, Hurdle, type PropType, type Site, wetAt, tileAt } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { realm } from '../world/systems/territories.ts'
 import { type Actor, type Happening, type Interest, isActor, REACH_TIME, type Sim, SLASH, slashFrame, STEP, SURFACE, sweptTo, TRIP, OOF } from '../world/sim.ts'
@@ -463,11 +463,19 @@ export class Diorama {
   private note(mesh: THREE.InstancedMesh, at: { x: number; y: number }[]) {
     at.forEach((p, i) => {
       const k = tileAt(this.area, p.x, p.y)
-      if (!this.area.blocked[k]) return
+      if (!this.area.blocked[k] && this.area.hurdle[k] !== Hurdle.Low) return
       const base = new THREE.Matrix4()
       mesh.getMatrixAt(i, base)
       this.stage.planted.set(k, { mesh, i, base })
     })
+  }
+
+  /** Squashes what grows on a tile, down to flat at 0, and lets it up again, at 1. */
+  press(k: number, up: number) {
+    const it = this.stage.planted.get(k)
+    if (!it || this.shaken.has(k)) return
+    it.mesh.setMatrixAt(it.i, it.base.clone().multiply(new THREE.Matrix4().makeScale(0.85 + up * 0.15, 0.07 + up * 0.93, 0.85 + up * 0.15)))
+    it.mesh.instanceMatrix.needsUpdate = true
   }
 
   /** Sets upright whatever was still swaying. */

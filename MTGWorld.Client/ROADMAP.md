@@ -15,13 +15,13 @@ Over all of it lie the books: every card of every set, every creature, and how o
 
 ## Where it stands
 
-By six in the morning of 2026-12-25 waves 0 to 5 are built and merged, but for the few in the second row; the plan below is left as it was agreed.
+By eight in the morning of 2026-12-25 waves 0 to 5 are built and merged, but for the few in the second row; the plan below is left as it was agreed.
 
 | | Units |
 |---|---|
-| **Built** | F1 to F6; G1 to G7; D1 to D4; P1 to P3; E1 to E3; M1 to M3, M5 to M9; S1, S2, S5; N1 to N7, N9, N11 to N13; of N10 the company, without its talents |
-| **Being built** | N8 a shop of one's own, P4 trade between towns and M4 swaps, S3 speed and memory, S4 one thing to run |
-| **Not begun** | E4 creatures that keep up, N10 the talents, N5's night market, a screen for the pawnshop, the Sliver Queen's dungeon |
+| **Built** | F1 to F6; G1 to G7; D1 to D4; P1 to P3; E1 to E3; M1 to M3, M5 to M9; S1, S2, S5; N1 to N7, N9 to N13; P4 and M4; the Sliver Queen's dungeon |
+| **Being built** | N8 a shop of one's own, E4 creatures that keep up, S3 speed and memory, S4 one thing to run |
+| **Not begun** | Nothing that was planned |
 | **Not known** | How any of it feels to a person: the sounds are measured and unheard, and only bots have played the duels by which it is balanced |
 
 Three facts from before the building, which the plan went by:

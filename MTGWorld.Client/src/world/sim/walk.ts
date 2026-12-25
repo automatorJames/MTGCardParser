@@ -1,7 +1,7 @@
 import { tileAt, WATER } from '../area.ts'
 import { placeOf } from '../places/index.ts'
 import { findPath } from '../path.ts'
-import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, type Steer, WADE, WALK } from './types.ts'
+import { AGAIN, GRAVITY, type Interest, isActor, LEAP, OOF, type Steer, WALK } from './types.ts'
 import { climbOut, drive, floor, footing, free, grounded, hurdleAhead, ledgeAhead, open, place } from './body.ts'
 import { TOO_BIG } from '../props.ts'
 import type { Sim } from '../sim.ts'
@@ -145,7 +145,7 @@ export function stepPlayer(sim: Sim, dt: number, steer: Steer) {
   }
   // In the air it is the leap that carries, whatever lies below; but a leap out of water carries no faster than wading.
   if (grounded(sim, p)) sim.soaked = false
-  const pace = WALK * (grounded(sim, p) ? footing(sim, p) : sim.soaked ? WADE : Math.max(sim.trick ? HOP : 1.05, footing(sim, p)))
+  const pace = WALK * (grounded(sim, p) ? footing(sim, p) : sim.soaked ? sim.knack.wade : Math.max(sim.trick ? HOP : 1.05, footing(sim, p)))
   drive(sim, p, x * pace, y * pace, dt, grounded(sim, p) ? 24 : 7)
   if (sim.bold && !grounded(sim, p) && Math.hypot(x, y) > 0.3) bump(sim, x, y)
   const under = sim.area.hurdle[tileAt(sim.area, p.x, p.y)]
@@ -208,7 +208,7 @@ export function alongPath(sim: Sim, dt: number): [number, number] {
   if (sim.stuck > 0.7) { stop(sim); return [0, 0] }
   if (d < (last ? 0.08 : 0.25)) { sim.path.shift(); return sim.path.length ? alongPath(sim, 0) : [0, 0] }
   // Caught by the shoulder on a corner, a jump is what helps too.
-  if (hurdleAhead(sim, p, dx / d, dy / d) || ledgeAhead(sim, p, dx / d, dy / d) || sim.stuck > 0.15) leap(sim)
+  if (hurdleAhead(sim, p, dx / d, dy / d) || (!sim.knack.climbs && ledgeAhead(sim, p, dx / d, dy / d)) || sim.stuck > 0.15) leap(sim)
   const pace = last && grounded(sim, p) ? Math.min(1, d * 3 + 0.2) : 1
   return [(dx / d) * pace, (dy / d) * pace]
 }

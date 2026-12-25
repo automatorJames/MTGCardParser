@@ -1,5 +1,5 @@
 import { Black, Ground, groundAt, GROWTH, Hurdle, SOLID, tileAt, WATER, wetAt } from '../area.ts'
-import { type Actor, GRAVITY, LEAP, LEDGE, SINK, STEP, SURFACE, turnTo, WADE } from './types.ts'
+import { type Actor, BRUSH, GRAVITY, LEAP, LEDGE, SINK, STEP, SURFACE, turnTo } from './types.ts'
 import { stop } from './walk.ts'
 import type { Sim } from '../sim.ts'
 
@@ -12,8 +12,10 @@ const CLEARS = 0.2
 export function over(sim: Sim, a: Actor, x = a.x, y = a.y): boolean { return a === sim.player && wetAt(sim.area, x, y) }
 
 export function footing(sim: Sim, a: Actor): number {
-  if (over(sim, a) && grounded(sim, a)) return WADE
-  return sim.area.kind !== 'dungeon' && sim.area.region[tileAt(sim.area, a.x, a.y)] === Black ? 0.85 : 1
+  const me = a === sim.player, k = tileAt(sim.area, a.x, a.y)
+  if (over(sim, a) && grounded(sim, a)) return sim.knack.wade
+  if (me && sim.area.blocked[k] === GROWTH) return BRUSH
+  return (sim.area.kind !== 'dungeon' && sim.area.region[k] === Black ? 0.85 : 1) * (me && (sim.area.ground[k] === Ground.Road || sim.area.ground[k] === Ground.Bridge) ? sim.knack.road : 1)
 }
 
 /** How high an actor's feet are, wherever it is. */
@@ -36,7 +38,7 @@ export function open(sim: Sim, a: Actor, angle: number, far: number, leaps = !!a
 }
 
 /** Whether a tile can't be gone onto at all, and whether something on it has to be jumped. For the player, water is neither. */
-export function shut(sim: Sim, a: Actor, k: number): boolean { const b = sim.area.blocked[k]; return b === SOLID || (b === WATER && a !== sim.player) || (b === GROWTH && a.mood !== 'squeeze') }
+export function shut(sim: Sim, a: Actor, k: number): boolean { const b = sim.area.blocked[k]; return b === SOLID || (b === WATER && a !== sim.player) || (b === GROWTH && a.mood !== 'squeeze' && !(a === sim.player && sim.knack.woods?.[k])) }
 
 export function barred(sim: Sim, a: Actor, k: number): boolean { return sim.area.hurdle[k] > 0 && !(a === sim.player && sim.area.hurdle[k] === Hurdle.Pit && sim.area.ground[k] === Ground.Bridge) }
 

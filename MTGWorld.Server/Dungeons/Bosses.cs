@@ -11,12 +11,15 @@ public sealed record Boss(string Kind, string Name, int Body, IReadOnlyList<Boss
 }
 
 /// <summary>
-/// The six at the end of the six kinds of dungeon, and the champions of the castles by the color of their lord. Every card in a deck is
-/// out by the time the deck is played: by Alpha, Ice Age and Tempest.
+/// The six at the end of the six kinds of dungeon, the queen of the hive, and the champions of the castles by the color of their lord. Every card in a deck is
+/// out by the time the deck is played: by Alpha, Ice Age and Tempest. The queen has none before her own set.
 /// </summary>
 public static class Bosses
 {
-    const int IceAge = 6, Tempest = 12;
+    const int IceAge = 6, Tempest = 12, Legions = 28;
+
+    /// <summary>When the hive opens: with the set its queen is in.</summary>
+    public const int Stronghold = 13;
 
     public static readonly IReadOnlyList<Boss> All =
     [
@@ -55,6 +58,11 @@ public static class Bosses
             new(0, "Filed Under Sundries", "2 Jade Statue; 2 Copper Tablet; 4 Juggernaut; 3 Clockwork Beast; 4 Obsianus Golem; 2 Living Wall; 2 Rod of Ruin; 2 Jayemdae Tome; 1 Icy Manipulator; 1 Sol Ring; 1 Mana Vault; 8 Plains; 8 Island"),
             new(IceAge, "See Also", "4 Ornithopter; 4 Yotian Soldier; 4 Juggernaut; 4 Su-Chi; 3 Triskelion; 2 Tetravus; 1 Icy Manipulator; 1 Sol Ring; 1 Jayemdae Tome; 4 Mishra's Factory; 12 Island"),
             new(Tempest, "Lost Property", "4 Yotian Soldier; 4 Juggernaut; 4 Su-Chi; 3 Triskelion; 2 Tetravus; 2 Phyrexian War Beast; 2 Cursed Scroll; 1 Icy Manipulator; 1 Sol Ring; 1 Jayemdae Tome; 4 Mishra's Factory; 12 Island"),
+        ]),
+        new("hive", "Her Majesty the Sliver Queen", 40,
+        [
+            new(Stronghold, "The Royal We", "1 Sliver Queen; 4 Muscle Sliver; 4 Winged Sliver; 4 Metallic Sliver; 3 Crystalline Sliver; 3 Talon Sliver; 2 Spined Sliver; 2 Victual Sliver; 4 City of Brass; 4 Gemstone Mine; 2 Reflecting Pool; 3 Forest; 3 Island; 1 Plains"),
+            new(Legions, "Our Whole Family", "2 Sliver Queen; 4 Muscle Sliver; 4 Winged Sliver; 4 Crystalline Sliver; 3 Blade Sliver; 2 Synapse Sliver; 2 Brood Sliver; 2 Magma Sliver; 4 City of Brass; 4 Gemstone Mine; 2 Reflecting Pool; 3 Forest; 3 Island; 1 Plains"),
         ]),
         new("castle0", "Dame Prudence Upright", 28,
         [

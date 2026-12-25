@@ -323,6 +323,14 @@ What one comes across by the way, all of it beside the point. On the server it i
 - **Paintings** (`world/paintings`, `systems/paintings`): the gallery is behind the sixth door of the first town of each land. `canvas()` makes the place inside a painting, its rule steps in `systems/paintings`, and `render/insides/painted.ts` draws it. A painting whose set isn't out hangs under a cloth.
 - **The eighteen sights** (`world/toys/sights`, `art/sights`, `render/shows/sights`): each has its words and what it does in the first, its model and its moving parts in the second, and how those move in the third, by its number. `fly` sends the player on a row of leaps.
 
+### Talents, and the hive
+
+- **The small one's talent** (N10; `world/company/talents.ts`: who has which, by what the card is, and the mirror's line for each; `systems/talents.ts`: what each does; `render/shows/talents.ts`, `sound/noises/talents.ts`): climb, swim, drift, trample, scent, coins, light, hush, gallop, awe, ping, woods, and sixteen creatures who only mean well (`MEANS_WELL`, a line each). It holds out in the land alone (`sim.area === sim.world`) and by itself, with no key. A new creature in the roster needs its look in one of the two lists, which `tests/talents.test.ts` asks for.
+- **What it does to the player's legs** is all in `sim.knack` (`Knack` in `sim/types.ts`): pace in water and on a road, a mask of trees that let one through, whether a rise is climbed, and from how much of the usual distance one is noticed. Nothing in it opens a SOLID tile, so no barrier or gate can be got round: `tests/passes.test.ts` goes at the barriers with each of the moving talents along. A tree lets the player go on until they are out of it, whoever is along by then.
+- **Where the small one has to be** for its talent is `company.lead`, which goes before its habits. The drifting jump asks `sim.airs` for its length like any jump, so it comes down on the beat; to let go of the mouse is to come down at once.
+- **Bushes bowled over** lie flat for 40 seconds (`talents.flat`, `Diorama.press`), and get up when nobody is on them; they are all up again after a town.
+- **The hive** (`world/dungeons/hive.ts`, a seventh kind, with its Style, `art/beasts/hive.ts` for the Queen, `art/hill.ts` for the hill): one to a world, raised by `map/hive.ts` when everything else is where it is, so that no other site changes its number. `wayInto` gives it the key `dungeon/hive`; a kind may name who stands in the way in it (`Kind.brood`). It is shut until `OPENS` = 13, Stronghold, on the page and on the server (`Dungeons.Open`), and `systems/hive.ts` tells the news when its lid comes off. The prize is always Sliver Queen.
+
 ## Sound
 
 Everything is made in code, with no recordings: `src/sound/synth.ts` has the voices, `effects.ts` what each thing sounds like, `sound.ts` what is heard when. The names of the effects are those of the simulation's happenings, so a new one of either needs only the other.
