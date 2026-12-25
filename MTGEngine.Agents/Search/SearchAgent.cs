@@ -226,11 +226,24 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
         string Name(ObjectId id) => state.Object(id) is not { } named ? id.ToString()
             : named.FaceDown && named.Zone == Zone.Battlefield ? $"face-down {id}"
             : viewer is { } player && named.FaceDown && named.Controller != player ? "a face-down card" : named.Card.Name;
+        static string Front(string name) => name.Split(" // ")[0];
+        // (The half or door it is: "cast Derelict Attic // Widow's Walk" was two different plans in one list. And how, for another cost.)
+        string Cast(CastSpell cast)
+        {
+            if (state.Object(cast.Card) is not { } card || (card.FrontFace ?? card.Card) is not { } printed)
+                return Name(cast.Card);
+            var name = printed.Back is not { } back || cast.Alternative == Game.FusedCast || card.Transformed ? Name(cast.Card) : Game.CastsBack(cast.Alternative) ? back.Name : Front(printed.Name);
+            return cast.Free || Game.CastsBack(cast.Alternative) ? name : (Game.AlternativeCostText(state, cast) ?? Game.AlternativeName(cast.Alternative)) is { } how ? $"{name} {how}" : name;
+        }
+        // (Of two abilities of one permanent, which.)
+        string Which(ActivateAbility ability) => ability.Text is not { Length: > 0 } words || !actions.Any(x => x is ActivateAbility beside && beside.Source == ability.Source && beside.Index != ability.Index) ? ""
+            : $" ({(words.Length > 40 ? words[..40] + "…" : words)})";
         var text = actions[Action] switch
         {
-            CastSpell cast => $"cast {Name(cast.Card)}",
+            CastSpell cast => $"cast {Cast(cast)}",
+            UnlockDoor unlock when state.Object(unlock.Room) is { } room && Game.LockedDoors(room).FirstOrDefault(x => x.Back == unlock.Back).Face is { } door => $"unlock {Front(door.Name)}",
             PlayLand land => $"play {Name(land.Card)}",
-            ActivateAbility ability => $"activate {Name(ability.Source)}",
+            ActivateAbility ability => $"activate {Name(ability.Source)}{Which(ability)}",
             var other => other.ToString(),
         };
         if (ModeText is not null)
