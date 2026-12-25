@@ -5,5 +5,15 @@ static class SagaRivals
 {
     public static readonly Rival[] All =
     [
+        // He wakes the machines standing about him, and would sooner they did the hitting.
+        new("Karn, Silver Golem", "I Would Rather Not", "3 Karn, Silver Golem; 3 Cathodion; 2 Wirecat; 2 Su-Chi; 1 Phyrexian Colossus; 1 Workhorse; 3 Worn Powerstone; 2 Chimeric Staff; 2 Cursed Scroll; 2 Serrated Arrows; 1 Metrognome; 1 Voltaic Key; 2 Ancient Tomb; 2 City of Traitors; 3 Mishra's Factory; 10 Wastes"),
+        // Others who are not who they seem, or not whose; the drakes and the whale pay for themselves.
+        new("Morphling", "Which of You Is You", "3 Morphling; 1 Clone; 1 Gilded Drake; 2 Somnophore; 2 Peregrine Drake; 1 Great Whale; 2 Spire Owl; 2 Fog Bank; 2 Horseshoe Crab; 1 Hermetic Study; 2 Mana Leak; 1 Rewind; 1 Control Magic; 1 Stroke of Genius; 1 Time Spiral; 16 Island; 1 Remote Isle"),
+        // It won't stay for another creature being cast, so its company comes by other ways: a sarcomancer's zombies, an evil that lurks, lands that get up.
+        new("Skittering Skirge", "No Room for Two", "4 Skittering Skirge; 3 Sarcomancy; 1 Lurking Evil; 1 Crazed Skirge; 1 Dark Hatchling; 2 Vampiric Embrace; 2 Corrupt; 2 Expunge; 1 Diabolic Edict; 2 Duress; 2 Dark Ritual; 1 Yawgmoth's Will; 1 Cursed Scroll; 3 Mishra's Factory; 1 Phyrexian Tower; 13 Swamp"),
+        // One blow of his, and his betters come in for nothing.
+        new("Goblin Lackey", "The Boss Is Right Behind Me", "4 Goblin Lackey; 3 Goblin Matron; 2 Goblin King; 2 Okk; 2 Goblin War Buggy; 2 Goblin Raider; 1 Goblin Cadets; 1 Goblin Mutant; 1 Goblin Wizard; 1 Goblin Offensive; 2 Arc Lightning; 2 Shower of Sparks; 1 Shiv's Embrace; 15 Mountain; 1 Shivan Gorge"),
+        // The heavy beasts of Argoth, and the cradle they came from.
+        new("Bull Hippo", "It Was Only a Yawn", "4 Bull Hippo; 2 Argothian Wurm; 2 Argothian Swine; 1 Winding Wurm; 1 Child of Gaea; 2 Cradle Guard; 2 Albino Troll; 2 Pouncing Jaguar; 2 Wall of Blossoms; 2 Fertile Ground; 1 Exploration; 1 Blanchwood Armor; 1 Gaea's Embrace; 15 Forest; 1 Slippery Karst; 1 Gaea's Cradle"),
     ];
 }
