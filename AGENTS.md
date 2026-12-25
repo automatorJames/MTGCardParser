@@ -13,7 +13,7 @@ This repository holds several projects (a generic parsing engine and its Magic: 
 | Rules IR and engine architecture | `HANDOFF.md` (its first sections) | The three layers, their projects and metrics. Long: read the top, not the whole file. |
 | Computer opponent | `BOT-SUMMARY.md`, then `BOT-HANDOFF.md` | `SEARCH.md`, `EVALUATION.md`, `LOOKAHEAD.md` and `BOT-ROADMAP.md` for detail; `BOT-MODEL.md` for the learned bot, in training since 24 December 2026 (its section "Training under way" is the current state). |
 | Duel GUI and service | `DUEL-GUI.md` | The browser duel screen and the local service it runs on. |
-| Overworld (the RPG) | `MTGWorld.Client/README.md` | Lives on the `overworld` branch, not master. Walking, mobs and places so far; no duels yet. |
+| Overworld (the RPG) | `MTGWorld.Client/README.md`, then `MTGWorld.Client/ROADMAP.md` | Lives on the `overworld` branch, not master. The README says what the game is and what is decided; the roadmap has the units to build next. |
 
 ## Rules for every workstream
 

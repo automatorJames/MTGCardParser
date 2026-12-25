@@ -1,6 +1,6 @@
 # Overworld
 
-The overworld of the Shandalar-style RPG: walking, mobs and places, cards to find, trade and build decks of, and duels for them with whoever catches the player.
+The overworld of the Shandalar-style RPG: walking, mobs and places, cards to find, trade and build decks of, and duels for them with whoever catches the player. What comes next is in `ROADMAP.md`.
 
 It is drawn as an HD-2D diorama: pixel-art sprites standing in a lit 3D scene (three.js). Two other styles were tried, a 2D pixel isometric and a low-poly isometric; they are in git at `9c966b87`.
 
@@ -108,7 +108,7 @@ What can be looked at in a town is in `THINGS`, in the same file: the well, the 
 
 ## Houses
 
-Every door in a town leads into the same cottage for now (`src/world/room.ts`: what stands in it, where, and what there is to say of it). It is drawn like a doll's house, open at the front: the models are in `src/art/cottage.ts`, and the fire, the cat, the lid of the chest and the daylight in `src/render/interior.ts`. The chest opens and closes, and stays as it was left; there is a card in it, which can't be taken until there is somewhere to keep one. Leaving puts the player back in the street as it was.
+Every door in a town leads into the same cottage for now (`src/world/room.ts`: what stands in it, where, and what there is to say of it). It is drawn like a doll's house, open at the front: the models are in `src/art/cottage.ts`, and the fire, the cat, the lid of the chest and the daylight in `src/render/interior.ts`. The chest opens and closes, and stays as it was left; in one house of each town there is a card in it. Leaving puts the player back in the street as it was.
 
 ## The map
 
@@ -177,7 +177,7 @@ Where one land gives way to another, so does the music (`src/sound/seams.ts`): o
 | Melee | Buys time to get away; it never destroys, but for a parry |
 | Controls | The mouse alone for now, holding the left button to lead or clicking where to go. So that the player answers at once, they turn sharply, and already the way the cursor is moving, by as much whether it is near or far (`src/lead.ts`); an arrow before their feet shows where they are led, and the cursor is a spark that lights the ground under it (`SPARK` in `diorama.ts`), so that it is never lost from sight. Two others were tried and dropped: a compass, where moving the mouse turned the player by so much, and the floating joystick of touch-screen games. Following the cursor with nothing held, and a switch between the two, were tried and dropped |
 | Bloom | Only from lights and special things, never from a character for being pale |
-| Meetings | While the overworld is being worked on, a dialog that closes itself after half a second (`MEETING` in `sim.ts`), after which the mob is dead as though beaten. Nothing takes its place yet |
+| Meetings | A dialog that closes itself after half a second (`MEETING` in `sim.ts`), and then the ante and the duel |
 | Ambushes | Nothing on the screen says which button to press |
 | Directions | The player has eight; everyone else has four. The painter can do eight for all but wolves |
 | Zoom | The wheel works outdoors; houses and dungeons keep to one distance |
