@@ -79,10 +79,10 @@ export function layOut(a: Area, reached: Uint8Array): Thing[] {
       if (s.hangs ? grows.get(k) !== s.by || blocked[k] !== GROWTH || !open(k + w, level[k]) || !open(k + w * 2, level[k]) : !open(k, level[k]) || ground[k] !== (s.sand ? Ground.Sand : Ground.Natural)) continue
       if (sites.some(o => Math.hypot(o.x - x, o.y - y) < CLEAR) || middles.some(o => Math.hypot(o.x - x, o.y - y) < APART)) continue
       if (s.by === 'road' ? !near(x, y, 2, o => ground[o] === Ground.Road) : s.by && !s.hangs && !near(x, y, 4, o => grows.get(o) === s.by)) continue
-      // Room for all of it, and to walk round it.
-      const tiles = s.at.map(([u, v]) => Math.floor(y + 0.5 + v) * w + Math.floor(x + 0.5 + u))
-      if (!s.hangs && (new Set(tiles).size < tiles.length || !tiles.every(t => [t, t - 1, t + 1, t - w, t + w, t - w - 1, t - w + 1, t + w - 1, t + w + 1].every(o => open(o, level[k])) && ground[t] !== Ground.Road))) continue
       const flip = s.kind === 'crate' || s.kind === 'barrel' ? (r() < 0.5 ? -1 : 1) : 1
+      // Room for all of it, and to walk round it.
+      const tiles = s.at.map(([u, v]) => Math.floor(y + 0.5 + v) * w + Math.floor(x + 0.5 + u * flip))
+      if (!s.hangs && (new Set(tiles).size < tiles.length || !tiles.every(t => [t, t - 1, t + 1, t - w, t + w, t - w - 1, t - w + 1, t + w - 1, t + w + 1].every(o => open(o, level[k])) && ground[t] !== Ground.Road && ground[t] !== Ground.Bridge))) continue
       middles.push({ x, y })
       s.at.forEach(([u, v], nth) => {
         const at = { x: x + 0.5 + u * flip, y: y + 0.5 + v }
