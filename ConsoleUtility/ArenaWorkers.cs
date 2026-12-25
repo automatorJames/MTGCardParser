@@ -775,6 +775,9 @@ static class ArenaWorkers
         if (Directory.Exists("decks"))
             foreach (var path in Directory.EnumerateFiles("decks", "*", SearchOption.AllDirectories))
                 files.Add((Path.GetRelativePath(".", path).Replace('\\', '/'), path));
+        foreach (var folder in agents.SelectMany(x => x.Split(',').Skip(1)).Where(x => x.StartsWith("build=")).Select(x => x[6..]).Distinct())
+            files.Add((OtherBuild.Bundled(folder), File.Exists(Path.Combine(folder, OtherBuild.File)) ? Path.Combine(folder, OtherBuild.File)
+                : throw new FileNotFoundException($"build={folder}: no {OtherBuild.File} there to send to the workers.")));
         foreach (var spec in agents)
             foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && (x[0] is "eval" or "leaf" or "policy" or "policyjudge" or "closejudge") && !x[1].StartsWith("long:")))
                 if (!File.Exists(setting[1]))
