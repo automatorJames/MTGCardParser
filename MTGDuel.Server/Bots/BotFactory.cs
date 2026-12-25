@@ -121,7 +121,7 @@ public static class BotFactory
             "random" => new RandomAgent(seed),
             "heuristic" => Restrained(seed),
             "search" => new SearchAgent(Restrained(seed), new SearchOptions(
-                Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
+                Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 2), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Fed: Flag("fed", true),
                 Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
