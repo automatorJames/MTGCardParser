@@ -11,6 +11,7 @@ import { night } from './night.ts'
 import { maps } from './maps.ts'
 import { shiny } from './shiny.ts'
 import { stones } from './stones.ts'
+import { first } from './first.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
 import { territories } from './territories.ts'
@@ -34,6 +35,7 @@ export const makeSystems = (): System[] => [
   drafting(),
   guardians(),
   night(),
+  first(),
   // Last, when all the others have had their say at dawn.
   tidings(),
 ]

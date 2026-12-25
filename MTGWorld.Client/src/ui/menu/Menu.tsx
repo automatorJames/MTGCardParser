@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from 'react'
+import { COLOR_ACCENT } from '../../art/palette.ts'
+import { ASLEEP, world } from '../../cards/world.ts'
+import { anotherMap, KNOWN } from '../../world/map/seeds.ts'
+import { SettingsPanel } from '../SettingsPanel.tsx'
+import { games as list, rename, type Saved } from './api.ts'
+import { dropMaps, MapPic } from './MapPic.tsx'
+import { LONGEST, suggest } from './names.ts'
+import { SavedGame } from './Saves.tsx'
+import { COLORS, Title } from './Title.tsx'
+import './menu.css'
+
+interface Props {
+  color: number
+  onColor: (color: number) => void
+  /** A map asked for in the address, or null. */
+  asked: number | null
+  onBegin: (name: string, seed: number) => Promise<void>
+  onOpen: (id: number) => Promise<void>
+}
+
+/** The title: the games there are to go on with, and a new one. */
+export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
+  const [games, setGames] = useState<Saved[] | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false), [tuning, setTuning] = useState(false)
+  const [own, setOwn] = useState<string | null>(null), [hint, setHint] = useState(() => COLORS.map((_, i) => suggest(i)))
+  const [other, setOther] = useState(asked ?? 0), [fresh, setFresh] = useState(asked !== null && asked !== KNOWN), past = useRef<number[]>([])
+  const failed = (e: unknown) => setTrouble((e as Error).message)
+  // The list is read again on coming back to the menu, and once more a little later: the game just left may still be saying where it was.
+  useEffect(() => {
+    let live = true
+    const read = () => list().then(g => { if (live) { setGames(g); setTrouble(null) } }, e => { if (live) { setGames(g => g ?? []); failed(e) } })
+    void read()
+    const again = setTimeout(read, 1200)
+    return () => { live = false; clearTimeout(again); dropMaps() }
+  }, [])
+  const during = async (act: () => Promise<void>) => { setBusy(true); try { await act() } catch (e) { failed(e) } finally { setBusy(false) } }
+  const another = () => { const n = anotherMap(Math.random(), past.current); past.current = [...past.current.slice(-40), n]; setOther(n); setFresh(true) }
+  const name = own ?? hint[color]
+  return (
+    <main className="menu">
+      <Title color={color} />
+      <h1>Overworld</h1>
+      <section className="new" aria-label="A new game">
+        <h2>{games?.length ? 'Or begin anew' : 'Begin'}</h2>
+        <div className="colors" role="radiogroup" aria-label="Your color">
+          {COLORS.map((c, i) => <button key={c} role="radio" aria-checked={i === color} style={{ '--c': COLOR_ACCENT[i] } as React.CSSProperties} onClick={() => onColor(i)}>{c}</button>)}
+        </div>
+        <label className="name">Your name
+          <span><input value={name} maxLength={LONGEST} spellCheck={false} onChange={e => setOwn(e.target.value)} onFocus={e => e.target.select()} /><button title="Another name" aria-label="Another name" onClick={() => { setOwn(null); setHint(hint.map((h, i) => (i === color ? suggest(i, [h, ...(games ?? []).map(g => g.name)]) : h))) }}>↻</button></span>
+        </label>
+        <div className="maps" role="radiogroup" aria-label="The map">
+          <button role="radio" aria-checked={!fresh} onClick={() => setFresh(false)}><MapPic seed={KNOWN} color={color} />The known world</button>
+          <button role="radio" aria-checked={fresh} onClick={() => (other ? setFresh(true) : another())}>{other ? <MapPic seed={other} color={color} /> : <span className="map-pic unknown">?</span>}{other ? `World ${other}` : 'A new world'}</button>
+        </div>
+        {fresh ? <button className="another" onClick={another}>Not this one, another</button> : null}
+        <button className="go" autoFocus={games?.length === 0} disabled={busy || games === null || !name.trim()} onClick={() => void during(() => onBegin(name.trim(), fresh && other ? other : KNOWN))}>{games?.length ? 'New game' : 'Set out'}</button>
+      </section>
+      {games?.length ? (
+        <section className="games" aria-label="Go on with">
+          <h2>Go on with</h2>
+          <ul>{games.map((g, i) => (
+            <SavedGame key={g.id} game={g} first={i === 0} busy={busy} onOpen={() => void during(() => onOpen(g.id))}
+              onName={to => void rename(g.id, to).then(() => setGames(all => all!.map(x => (x.id === g.id ? { ...x, name: to } : x))), failed)}
+              onForget={() => void world.forget(g.id).then(() => setGames(all => all!.filter(x => x.id !== g.id)), failed)} />
+          ))}</ul>
+        </section>
+      ) : null}
+      {trouble && <p className="asleep">{trouble === ASLEEP ? 'The game\u2019s server is asleep, so there are no cards or shops just now. The world can still be walked.' : trouble}</p>}
+      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
+      <footer>
+        <dl className="keys">
+          <div><dt>Move</dt><dd>Hold the left button to lead with the cursor, or click where to go</dd></div>
+          <div><dt>Attack, enter</dt><dd>Right button. The slash follows the cursor, even behind you, while you run on. Press it as an ambusher springs to parry. In town it holds out a hand, to talk to people and look at things</dd></div>
+          <div><dt>Jump</dt><dd>Space, up onto higher ground and over logs, walls and gaps. It also calls off a walk you clicked. Press it again just as you come down to go straight into another</dd></div>
+          <div><dt>Look</dt><dd>Wheel zooms, and over the little map it zooms that; V changes the camera, M opens the map</dd></div>
+        </dl>
+        <button className="tune" onClick={() => setTuning(true)}>Settings</button>
+      </footer>
+    </main>
+  )
+}

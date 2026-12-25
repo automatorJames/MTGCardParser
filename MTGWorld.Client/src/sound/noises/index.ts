@@ -1,4 +1,5 @@
 import { fetched } from './bounties.ts'
+import { snip } from './first.ts'
 import type { Happening } from '../../world/sim.ts'
 import type { Synth } from '../synth.ts'
 import { WILD } from './wild.ts'
@@ -19,4 +20,5 @@ export const NOISES: Noises = {
   ...PACKS,
   ...GUARDIANS,
   ...NIGHT,
+  snip,
 }

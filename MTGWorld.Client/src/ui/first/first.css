@@ -1,0 +1,16 @@
+/* The first minutes: sending Fennel off, and one card in and one out. */
+.wave-off { position: absolute; left: 14px; top: 60px; background: #1d1628b8; border: 1px solid #55465f; border-radius: 4px; padding: 5px 11px; font-size: 14px; color: #cfc3b4; }
+.wave-off:hover, .wave-off:focus-visible { color: #f4ead2; border-color: #a48b5f; }
+.swap-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+.swap h3 { margin: 0 0 8px; font-weight: 400; font-size: 18px; color: #cfc3b4; display: flex; gap: 16px; align-items: center; min-height: 36px; }
+.swap .pocket { position: relative; border: 0; background: none; padding: 3px; border-radius: 9px; transition: transform .12s; }
+.swap .pocket:disabled { opacity: 1; }
+.swap .pocket:hover:not(:disabled) { transform: translateY(-5px); }
+.swap .pocket.chosen { outline: 3px solid #ffd98a; transform: translateY(-5px); }
+.swap-in { display: flex; gap: 8px; overflow-x: auto; padding: 9px 4px 12px; background: #2b2833; border: 3px solid #5b3b2b; border-radius: 6px; min-height: 120px; align-items: center; }
+.swap-in .pocket { flex: none; }
+.swap-in > .quiet { margin: 0 20px; }
+.swap-out { display: flex; flex-wrap: wrap; gap: 10px 8px; padding: 12px; background: #241c2d; border-radius: 6px; opacity: .5; transition: opacity .2s; }
+.asked .swap-out { opacity: 1; outline: 2px solid #ffd98a55; }
+.swap .gone .pixel-card { filter: saturate(.2) brightness(.7); }
+.swap .pocket em { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-9deg); font: 400 24px/1 'Jersey 10', monospace; color: #ff9a7a; background: #17131fdd; padding: 5px 10px; }

@@ -55,7 +55,7 @@ public sealed class Duels
 
     /// <summary>Everyone's decks, for the catalog to have among its own.</summary>
     public static IEnumerable<(string Name, IReadOnlyList<DeckEntry> Main)> Decks =>
-        [.. Rivals.All.Select(x => (x.Name, x.Deck)), .. Starters.Names.Select((x, i) => (x, Starters.Deck(i)))];
+        [.. Rivals.All.Concat(Young.All).Select(x => (x.Name, x.Deck)), .. Starters.Names.Select((x, i) => (x, Starters.Deck(i)))];
 
     /// <summary>
     /// How well a mob plays. The weakest go by rule of thumb; from the third on they think ahead, each stronger one

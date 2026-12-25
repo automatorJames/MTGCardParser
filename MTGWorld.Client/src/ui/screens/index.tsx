@@ -13,6 +13,7 @@ import { bench, rack, swag } from './things.tsx'
 import { inn } from './inn.tsx'
 import { shop, stall } from './shop.tsx'
 import { dare, maps } from './wild.tsx'
+import { swap } from './swap.tsx'
 
 // Every screen that opens over the world, one to a line: a new one is a file beside this one, and its line here.
 
@@ -37,6 +38,7 @@ const SCREENS: Screen[] = [
   inn,
   guardian,
   prize,
+  swap,
 ]
 
 export const screenOf = (name: string): Screen | undefined => SCREENS.find(s => s.name === name)

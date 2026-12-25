@@ -8,6 +8,7 @@ import { GUARDIANS_KEEPS } from '../beasts/guardians-keeps.ts'
 import { GUARDIANS_PASSES } from '../beasts/guardians-passes.ts'
 import { hex } from '../pixels.ts'
 import { ROBBERS } from '../beasts/robbers.ts'
+import { fennel } from './fennel.ts'
 
 // The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
 // (characters.ts): robbers, followers, guardians. One to a line; a new one is a file beside this one, and its line here.
@@ -25,6 +26,7 @@ const LOOKS = (): LookArt[] => [
   ...Object.entries({ ...GUARDIANS_PASSES, ...GUARDIANS_KEEPS }).map(([look, beast]) => ({ look, beast })),
   { look: 'crier', dressed: () => dress('#e8b98f', '#e9e4da', '#b8322e', '#e5c65a', '#3a3350', 'hat', { cape: hex('#7a1f28'), wide: 1, beard: true, cut: 'sash' }) },
   ...Object.entries(ROBBERS).map(([look, beast]) => ({ look, beast })),
+  { look: 'fennel', dressed: fennel },
 ]
 
 /** Looks that are made of what is asked for, by the word before the slash: any creature's look has a shiny one, shiny/<look>. */
