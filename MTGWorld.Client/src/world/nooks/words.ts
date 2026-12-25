@@ -39,7 +39,7 @@ const pair = (sim: Sim, at: Site, kinds: readonly string[], n = 0) => {
 
 export const LINES: Record<NookKey, Lines> = {
   statues: {
-    ask: 'Read the plinth', sound: 'tap', take: 'Take what it holds out',
+    ask: 'Read the plinth', sound: 'plinth', take: 'Take what it holds out',
     say: (sim) => ['\u201cPLEASE DON\u2019T STARE AT THE GARDENERS.\u201d', '\u201cThey only work when nobody is looking. They get a great deal done.\u201d', sim.random() < 0.5 ? 'Behind you, something has been very quiet for a while.' : 'The hedge has been cut since you began to read.'],
   },
   letters: {
@@ -65,14 +65,14 @@ export const LINES: Record<NookKey, Lines> = {
     say: sim => ['It rings, a long way in. The ribs hum with it.', isNight(sim.hour) ? 'All seven ribs, one after another. It would like to hear them, and it is night, and there is nobody about.' : 'All seven ribs, one after another, make a tune. By night it might mean something to somebody.', 'Between two teeth: a very small boat, with nobody in it.'],
   },
   picnic: {
-    ask: 'Sit down for a moment', sound: 'rustle', take: 'Lift the cloth on the basket',
+    ask: 'Sit down for a moment', sound: 'sitdown', take: 'Lift the cloth on the basket',
     say(sim, site) {
       const o = pair(sim, site, ['game', 'kin', 'partners'])
       return [...(o ? [`Two of the cups have names on: ${o.me.first} and ${o.you.first}. ${o.you.first} lives in ${o.you.town.name} now, and ${o.me.first} in ${o.me.town.name}.`, `It is ${o.you.first}\u2019s turn, by the look of it. It has been for ${o.t.years} years.`] : ['It is somebody\u2019s turn. It has been for a while.']), 'The tea is cold. The cake is not as old as it should be: somebody brings a new one.', 'An ant goes by with a crumb, and looks at you as if you had come for it.']
     },
   },
   camp: {
-    ask: 'Look into the tent', sound: 'rustle', take: 'Shake out the boot',
+    ask: 'Look into the tent', sound: 'tentflap', take: 'Shake out the boot',
     say(sim, site) {
       const town = townBy(sim.world, site), all = town ? soulsIn(sim.world, town.id).filter(s => ['Hunter', 'Fisher', 'Minstrel', 'Healer'].includes(s.trade)) : [], who = all.length ? all[site.id % all.length] : null
       return [isNight(sim.hour) ? 'Nobody. The lamp is lit, the book is open, and the page is warm.' : 'Nobody. There is a book, open on its face: \u201cHow to Be Alone, With Company.\u201d', who ? `In the front of it: \u201c${who.name}, ${town!.name}. If found, I was only out for a walk.\u201d` : 'There is a dent in the pillow, and it is still filling up.', 'The soup wants salt. There is a note by the pot: \u201cI know.\u201d']

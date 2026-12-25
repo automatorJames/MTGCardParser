@@ -22,7 +22,7 @@ public sealed class CachesModule(WorldStore store, WorldGame game, Market market
     public static readonly string[] Nooks = ["statues", "letters", "crabs", "moonpool", "grotto", "hollow", "tinman", "whale", "picnic", "camp"];
 
     /// <summary>How likely there is a second card, and a third; that a card is one the player lacks, where that can be had; a foil; something to play with; and that what was hidden with a set is of it.</summary>
-    public const double Second = 0.35, Third = 0.1, Leans = 0.7, Foil = 1 / 14.0, Swagged = 0.1, Own = 0.8;
+    public const double Second = 0.3, Third = 0.08, Leans = 0.7, Foil = 1 / 14.0, Swagged = 0.1, Own = 0.8;
 
     public string Key => "caches";
     public object View(int player) => store.Together(w => new { taken = w.Query<string>("select Place from WorldFound where PlayerId = @player and Place like 'cache/%'", new { player }).Select(x => x[6..]).ToList() });
@@ -47,7 +47,7 @@ public sealed class CachesModule(WorldStore store, WorldGame game, Market market
         for (var n = 0; n < many; n++)
         {
             var roll = chance.NextDouble();
-            var rarity = n > 0 ? (roll < 0.75 ? 0 : 1) : nook ? (roll < 0.55 ? 1 : 2) : roll < 0.3 ? 0 : roll < 0.78 ? 1 : 2;
+            var rarity = n > 0 ? (roll < 0.75 ? 0 : 1) : nook ? (roll < 0.6 ? 1 : 2) : roll < 0.36 ? 0 : roll < 0.84 ? 1 : 2;
             var own = n == 0 && since > 0 && chance.NextDouble() < Own;
             var lacks = chance.NextDouble() < Leans;
             bool Fits(string name) => cards.All(c => c.Name != name) && (!own || calendar.SetsOf(name).Any(s => s.Index == since));
@@ -55,7 +55,7 @@ public sealed class CachesModule(WorldStore store, WorldGame game, Market market
             if (card is not null)
                 cards.Add(new NewCopy(card.Name, "found", from, own ? calendar.Sets[since].Code : printings.Any(chance, card.Name, released), n == 0 && chance.NextDouble() < Foil, chance.Next(5, 40)));
         }
-        return new(cards, nook ? chance.Next(8, 21) : chance.Next(3, 15), chance.NextDouble() < Swagged);
+        return new(cards, nook ? chance.Next(8, 19) : chance.Next(3, 11), chance.NextDouble() < Swagged);
     }
 
     public CacheView Open(int player, Opening body, Random chance)

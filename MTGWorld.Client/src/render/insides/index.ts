@@ -12,6 +12,7 @@ import { smithy } from './smithy.ts'
 import { STORES } from './stores.ts'
 import { ownShopInside } from './ownshop.ts'
 import { gallery } from './gallery.ts'
+import { NOOKROOMS } from './nooks.ts'
 import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 
 // How each plan (world/rooms) is drawn, by its name, one to a line. A room told by a list of furniture needs no line here
@@ -31,6 +32,7 @@ const INSIDES: InsideKind[] = [
   paintedOrb,
   deep,
   ownShopInside,
+  ...NOOKROOMS,
 ]
 
 /** How the area is to be drawn, if it is the inside of something. */

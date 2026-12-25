@@ -33,7 +33,7 @@ public sealed class CacheTests(Cards cards, ITestOutputHelper output) : IDisposa
         const string from = "the tin Alda the Baker of Thornwick hid, to tease Bram of Dale";
         var got = _caches.Open(x.Id, new("0/3", from), new Random(5));
         Assert.InRange(got.Cards.Count, 1, 3);
-        Assert.InRange(got.Coins, 3, 14);
+        Assert.InRange(got.Coins, 3, 10);
         Assert.Equal(x.Coins + got.Coins, got.Player.Coins);
         var had = cards.Store.Copies(x.Id);
         foreach (var c in got.Cards)
@@ -69,7 +69,7 @@ public sealed class CacheTests(Cards cards, ITestOutputHelper output) : IDisposa
     {
         var chance = new Random(11);
         var out_ = CachesModule.Nooks.Select(x => $"nook/{x}").Concat(Enumerable.Range(0, released + 1).SelectMany(s => Enumerable.Range(0, s == 0 ? CachesModule.First : CachesModule.More).Select(n => $"{s}/{n}"))).ToList();
-        int Worth(Hidden x) => x.Coins + x.Cards.Sum(c => Market.Worth(c.Name));
+        int Worth(Hidden x) => x.Coins + x.Cards.Sum(c => Market.Of(c.Name).Price);
         var all = Enumerable.Range(0, 40).SelectMany(_ => out_.Select(id => (id, Got: _caches.Draw(chance, id, released, null, new HashSet<string>())))).ToList();
         foreach (var (id, got) in all)
         {
