@@ -3,7 +3,7 @@ import { rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { ambusher, swing, threatened } from '../sim/blow.ts'
 import { guardOf, say } from '../sim/places.ts'
-import { turnTo } from '../sim/types.ts'
+import { SLASH, turnTo } from '../sim/types.ts'
 import { type Hears, NOTHING } from '../wild/told.ts'
 
 /** The five of a ring's nine stones that sing, as they stand round its middle (shrineModel in art/models.ts), from the lowest. */
@@ -11,7 +11,7 @@ export const SINGING = [0, 1, 2, 3, 4].map(i => { const a = Math.PI * (0.72 + (i
 /** How much of its tune a ring sings, each time it has been answered. */
 const ROUNDS = [3, 4, 5]
 /** Seconds from a note to the next, before the first, and until it sings again to someone who has forgotten it; and how far off one may wander. */
-const NOTE = 0.46, BEFORE = 0.9, PATIENCE = 7, AWAY = 5.5, REACH = 2.9
+const NOTE = 0.46, BEFORE = 0.9, PATIENCE = 7, AWAY = 5.5, REACH = 3.7
 
 /** A ring's own tune: it goes up and down by steps for the most part, never stays where it is, and is the same whenever it is sung. */
 export function tuneOf(id: number): number[] {
@@ -82,7 +82,8 @@ export function stones(): Stones {
     act(sim, toward) {
       const ring = me.ring, p = sim.player
       if (!ring || threatened(sim) || ambusher(sim)) return false
-      const off = (s: { x: number; y: number }) => { const dx = ring.x + s.x - p.x, dy = ring.y + s.y - p.y; return Math.abs(turnTo(toward ?? p.facing, Math.atan2(dy, dx))) + Math.hypot(dx, dy) * 0.15 }
+      // One points at a stone about halfway up it, and is taken to point as high up as the slash is.
+      const off = (s: { x: number; y: number }) => { const dx = ring.x + s.x - p.x, dy = ring.y + s.y - p.y + (SLASH.up - 0.4) / sim.slope; return Math.abs(turnTo(toward ?? p.facing, Math.atan2(dy, dx))) + Math.hypot(dx, dy) * 0.02 }
       const near = SINGING.map((s, i) => ({ i, far: Math.hypot(ring.x + s.x - p.x, ring.y + s.y - p.y), off: off(s) })).filter(s => s.far < REACH).sort((a, b) => a.off - b.off)[0]
       if (!near || near.off > 1.5) return false
       const s = SINGING[near.i], blows = sim.blows

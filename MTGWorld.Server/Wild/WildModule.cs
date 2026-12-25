@@ -319,8 +319,10 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
             throw new RefusedException("There is no such game.");
         var released = store.Released(player);
         var card = market.Draw(chance, chance.NextDouble() switch { < 0.6 => 1, < 0.94 => 2, _ => 3 }, released).Name;
-        var copy = store.Find(player, $"stones/{ring}", new NewCopy(card, "found", "a ring of singing stones", store.Printings.Any(chance, card, released), Condition.IsFoil(chance), Condition.Worn(chance, "found") / 2), 0);
-        return copy is null ? new(null, 0, null, game.Now(player)) : new(card, 0, copy, game.Now(player));
+        // And what others have dropped who came to listen.
+        var coins = chance.Next(4, 13);
+        var copy = store.Find(player, $"stones/{ring}", new NewCopy(card, "found", "a ring of singing stones", store.Printings.Any(chance, card, released), Condition.IsFoil(chance), Condition.Worn(chance, "found") / 2), coins);
+        return copy is null ? new(null, 0, null, game.Now(player)) : new(card, coins, copy, game.Now(player));
     }
 
     /// <summary>A cat is petted. Any cat may be, as often as it will have it; and to one who has met enough of them, one brings something.</summary>
@@ -350,7 +352,10 @@ public sealed class WildModule(WorldStore store, WorldGame game, Market market, 
                 return (null, some, 0);
             }
             var gift = cats[chance.Next(cats.Count)];
-            return (gift, 0, w.Gain(player, new NewCopy(gift, "found", $"under {name}, who was lying on it", store.Printings.Any(chance, gift, w.Released(player)), Condition.IsFoil(chance), chance.Next(3, 16))));
+            var kept = chance.Next(1, 8);
+            w.Coins(player, kept);
+            w.Note(player, "cat", null, null, 0, kept);
+            return (gift, kept, w.Gain(player, new NewCopy(gift, "found", $"under {name}, who was lying on it", store.Printings.Any(chance, gift, w.Released(player)), Condition.IsFoil(chance), chance.Next(3, 16))));
         });
         return new(card, coins, card is null ? null : copy, game.Now(player));
     }
