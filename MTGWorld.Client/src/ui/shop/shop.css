@@ -42,6 +42,9 @@
 .store .portrait canvas { display: block; image-rendering: pixelated; }
 .store .after { margin: -6px 0 0; font-size: 15px; color: #e8dcc4; }
 .store .after b { color: #fff; }
+.store .after .gossip { margin: 4px 0; }
+/* In a low window the sleeves are scrolled to. */
+.store .talk { min-height: 0; overflow-y: auto; padding: 4px; }
 /* What sleeves there are, a line for each: the name, how long they last and what they cost. */
 .store .sleeves { display: flex; flex-direction: column; gap: 4px; }
 .store .sleeves button { display: flex; align-items: baseline; gap: 10px; padding: 5px 11px; font-size: 15px; text-align: left; }

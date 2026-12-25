@@ -20,7 +20,7 @@ export default function Deed({ with: at, onClose, say, game }: ScreenProps) {
     catch (e) { setTrouble((e as Error).message); setBusy(false) }
   }
   return (
-    <div className="sheet own deed" role="dialog" aria-label="Shop for sale">
+    <div className="sheet own-shop deed" role="dialog" aria-label="Shop for sale">
       <div className="paper">
         <h2>For Sale</h2>
         <p>One shop, on the sunny side of {townName}. One shelf, one good counter, one window that doesn{'\u2019'}t quite shut. A hat stand is included and answers to Norbert.</p>
