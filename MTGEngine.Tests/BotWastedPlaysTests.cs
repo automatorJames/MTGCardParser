@@ -157,6 +157,28 @@ public sealed class BotWastedPlaysTests
         Assert.Equal("play Plains", Land(true, ["Grizzly Bears"], "Jump Scare"));
     }
 
+    // 150653 T4: on two Forests, five black cards in hand and no land, a surveil kept Monstrous Emergence, which it could cast. Good players won 37% of the games with it gone, 24% with it kept.
+    [Theory]
+    [InlineData("Surveil: cards to put into your graveyard"), InlineData("Scry: cards to put on the bottom")]
+    public void With_two_lands_and_none_to_come_a_surveil_digs_for_one(string prompt)
+    {
+        string[] Away(bool digs, string[] lands, string[] hand, params string[] top)
+        {
+            var game = Board(null, lands, [], hand);
+            var ids = top.Select(x => TargetRef.Of(Put(game, x, P0, Zone.Library))).ToImmutableList();
+            return [.. (Bot(x => x with { Digs = digs }).Decide(game, new ChooseTargets(P0, prompt, ids, 0, ids.Count)).Targets ?? []).Select(x => game.State.Object(x.Object.Value).Card.Name)];
+        }
+        string[] forests = ["Forest", "Forest"], held = ["Murder", "Innocuous Rat", "Final Vengeance"];
+        Assert.Empty(Away(false, forests, held, "Grizzly Bears"));
+        Assert.Equal(["Grizzly Bears"], Away(true, forests, held, "Grizzly Bears"));
+        Assert.Equal(["Grizzly Bears"], Away(true, ["Forest"], [.. held, "Forest"], "Grizzly Bears"));
+        // A land stays, and then a spell under it too: that is the third.
+        Assert.Empty(Away(true, forests, held, "Swamp", "Grizzly Bears"));
+        Assert.Empty(Away(true, ["Forest", "Forest", "Forest"], held, "Grizzly Bears"));
+        // Nothing waits for a land.
+        Assert.Empty(Away(true, forests, ["Grizzly Bears", "Murder"], "Grizzly Bears"));
+    }
+
     // 151452 T6: one Mountain open, Clockwork Percussionist (1/1, haste) and Scorching Dragonfire in hand, the opponent without an untapped creature: it attacked first and cast the
     // Percussionist after combat, for in the rollouts a second untapped creature frightened the opponent's three Gremlins off.
     [Fact]

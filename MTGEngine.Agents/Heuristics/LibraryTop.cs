@@ -46,6 +46,30 @@ static class LibraryTop
     }
 
     /// <summary>
+    /// What a player short of lands sends away: with two or fewer, those in hand and on top counted, and two spells or more in hand that wait for a land (too dear, or of a colour not there), every
+    /// spell on top but one that finds cards and can be cast. Null where that isn't so. On two Forests, with five black cards in hand and no land, Monstrous Emergence was kept on top, for it could be cast.
+    /// </summary>
+    public static List<TargetRef> Digging(GameState state, ChooseTargets look)
+    {
+        if (look.Prompt is not ("Scry: cards to put on the bottom" or "Surveil: cards to put into your graveyard") || look.Min > 0)
+            return null;
+        var me = look.Player;
+        var top = look.Candidates.Select(x => (Target: x, x.Object is { } id && state.Object(id) is { } shown && shown.Owner == me ? shown.Card : null)).ToList();
+        if (top.Any(x => x.Item2 is null))
+            return null;
+        var hand = state.Player(me).Hand.Select(state.Object).Where(x => x is not null).Select(x => x.Card).ToList();
+        var lands = state.Battlefield.Where(x => x.Controller == me && !x.FaceDown).Select(x => x.Card).Concat(hand).Concat(top.Select(x => x.Item2)).Where(x => x.IsLand).Select(x => HeuristicAgent.LandColors(x).Colors).ToList();
+        if (lands.Count > 2)
+            return null;
+        bool Castable(CardDefinition card) => Least(card) <= lands.Count
+            && card.ManaCost.Colored.All(x => lands.Count(l => l.Contains(x.Key)) >= x.Value) && card.ManaCost.Hybrid.All(h => lands.Any(l => h.Any(l.Contains)));
+        if (hand.Count(x => !x.IsLand && !Castable(x)) < 2)
+            return null;
+        var away = top.Where(x => !x.Item2.IsLand && !(CardRoles.Of(x.Item2) == Role.CardFlow && Castable(x.Item2))).Select(x => x.Target).ToList();
+        return away.Count == 0 ? null : away;
+    }
+
+    /// <summary>
     /// How good a card is to manifest, of the two manifest dread shows: a creature it could turn up before long best, for a land or
     /// another spell stays a 2/2 for good; then what does least in the graveyard.
     /// </summary>

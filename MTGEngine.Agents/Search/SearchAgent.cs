@@ -89,6 +89,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Landed"><paramref name="Order"/> also looks at a permanent that only the land still to be played pays for, beside the play chosen.</param>
 /// <param name="Cycled">A card isn't given up for a land (landcycling) when the lands in play pay for it and for all it holds (<see cref="SearchAgent.LandForNothing"/>).</param>
 /// <param name="Unused">An untapped land isn't preferred to one that enters tapped for a spell with nothing to do now: a trick with no creature of its own, a sorcery that removes a creature with none across.</param>
+/// <param name="Digs">With two lands or fewer, those in hand counted, and spells in hand waiting for more, a scry or surveil sends every other spell away, whatever the rollouts make of it (<see cref="Heuristics.LibraryTop.Digging"/>).</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -176,7 +177,8 @@ public sealed record SearchOptions(
     bool Worn = true,
     bool Landed = true,
     bool Cycled = true,
-    bool Unused = true);
+    bool Unused = true,
+    bool Digs = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -456,6 +458,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
                 _modePlan = null;
                 break;
             default:
+                // (Asked of the rollouts, a spell it can cast at its next turn is worth more than the land it doesn't find: 56% against 52%, where good players won 24% and 37%.)
+                if (_options.Digs && decision is ChooseTargets look && Heuristics.LibraryTop.Digging(state, look) is { } dug)
+                    return DecisionResponse.Of(dug);
                 return _options.Within && Within(game, decision) is { } answered ? answered : fallback.Decide(state, decision);
         }
 
