@@ -25,7 +25,7 @@ export const regularOf = (deck: string | undefined) => REGULARS.find(r => deckOf
 export interface HallGame { place: string; name: string; look: string; region: number; variant: number; regular: number }
 
 /** Which of them sits in a chair, the first to the fourth, of a town: never two of a sort. */
-const sitting = (town: number, chair: number) => (town * 3 + chair * 5) % REGULARS.length
+export const seatIn = (town: number, chair: number) => (town * 3 + chair * 5) % REGULARS.length
 
 /** Gives those at the tables something to be asked: each is gone up to from below their table, and offers a game. */
 export function seatThem(room: Area, players: readonly Actor[]) {
@@ -42,7 +42,7 @@ export function seatThem(room: Area, players: readonly Actor[]) {
 }
 
 function offer(sim: Sim, site: Site, a: Actor, chair: number) {
-  const town = sim.town!.id, regular = sitting(town, chair), r = REGULARS[regular]
+  const town = sim.town!.id, regular = seatIn(town, chair), r = REGULARS[regular]
   // Between the asking and the game there is a word, so that nobody finds themselves in one.
   sim.wants.push({ kind: 'ask', ask: 'hallgame', with: { place: `hall/${town}/${chair}/${sim.day}`, name: a.name, look: a.look, region: a.region, variant: a.variant ?? 0, regular } satisfies HallGame })
   say(sim, site, r.asks)

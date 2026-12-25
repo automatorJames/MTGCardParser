@@ -1,7 +1,7 @@
 import type { Game } from '../../game.ts'
 import { merged } from '../../merged.ts'
 import { WILD } from './wild.ts'
-import { pickedUp } from '../bounties/api.ts'
+import { lookUp, pickedUp } from '../bounties/api.ts'
 import { proclaim, spoils } from '../guardian/Herald.tsx'
 import { NIGHT } from './night.ts'
 import { OWN_SHOP } from './ownshop.ts'
@@ -26,7 +26,7 @@ export type Ask = (with_: unknown, page: Answering) => void | Promise<void>
 
 export const ASKS: Record<string, Ask> = merged<Ask>('asks',
   WILD,
-  { 'bounty-found': pickedUp },
+  { 'bounty-found': pickedUp, 'bounty-board': lookUp },
   { proclaim, 'guardian-spoils': spoils },
   NIGHT,
   SMALL_ASKS,

@@ -4,44 +4,57 @@ import { Mark } from '../../cards/Copies.tsx'
 import { Coins, PixelCard } from '../../cards/PixelCard.tsx'
 import { usePlayer } from '../../cards/world.ts'
 import type { Bounty } from '../../world/bounties/written.ts'
-import type { Held } from '../../world/systems/bounties.ts'
+import { sinceThen } from '../../world/bounties/causes.ts'
+import type { Bounties, Hanging as At, Held } from '../../world/systems/bounties.ts'
 import type { ScreenProps } from '../screens/screen.ts'
-import { type Board as Hanging, board, drop, hand, many, type Offer, take, useBounties } from './api.ts'
+import { type Board as Notices, board, drop, hand, many, type Offer, take, useBounties } from './api.ts'
 import './bounties.css'
 import { Pic } from './Pic.tsx'
 import { paysFor, Reward } from './Reward.tsx'
 
-/** Where the board is that is being read; without it one only looks through what one holds. */
-export interface At { town: number; name: string; land: number }
-
 const KIND: Record<Bounty['kind'], string> = { hunt: 'Wanted', fetch: 'Lost', collect: 'Cards sought' }
-const WHERE = { dungeon: 'Last seen in a dungeon', house: 'Left in somebody\u2019s cottage', wreck: 'Washed up by a wreck', courier: 'A courier has it, and runs', castle: 'Somewhere by a castle' } as const
-const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.kind === 'fetch' ? WHERE[b.where] : `Bring ${many(b.wants.count)} from your binder`
+const WHERE = { dungeon: 'Last seen in a dungeon', house: 'Left in somebody\u2019s cottage', wreck: 'Washed up by a wreck', courier: 'A courier has it, and runs', castle: 'Somewhere by a castle', open: 'Somewhere out of doors' } as const
+/** Where to go for it: those with a cause in this world say so by name. */
+const place = (b: Bounty) => b.place ?? (b.kind === 'fetch' ? WHERE[b.where] : null)
+const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.kind === 'fetch' ? place(b)! : `Bring ${many(b.wants.count)} from your binder`
 
-export function Board({ with: at, onClose, game }: ScreenProps) {
-  const town = at as At | undefined, mine = useBounties(), { day } = game.sim
-  const [hanging, setHanging] = useState<Hanging | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false)
+/** The notices of a town, or, without one, what the player holds; or the one notice that somebody in the street holds out. */
+export function Board({ with: at, onClose, say, game }: ScreenProps) {
+  const town = at as At | undefined, mine = useBounties(), { sim } = game, one = town?.only
+  const [hanging, setHanging] = useState<Notices | null>(null), [trouble, setTrouble] = useState<string | null>(null), [busy, setBusy] = useState(false)
   const [giving, setGiving] = useState<Held | null>(null), [paid, setPaid] = useState<{ held: Held; given?: number } | null>(null), [leaving, setLeaving] = useState<number | null>(null)
   const held = mine?.held ?? [], most = mine?.most ?? 3
 
-  const read = useCallback(async () => { if (town) setHanging(await board(town.town, day, town.land)) }, [town, day])
+  const read = useCallback(async () => { if (town) setHanging(await board(sim, town.town)) }, [town, sim])
   useEffect(() => { read().catch(e => setTrouble((e as Error).message)) }, [read])
   const go = async (what: () => Promise<unknown>) => {
     setBusy(true); setTrouble(null)
     try { await what() } catch (e) { setTrouble((e as Error).message) }
     setBusy(false)
   }
-  const pay = (h: Held, copies?: number[], given?: number) => go(async () => { await hand(h.id, copies); setGiving(null); setPaid({ held: h, given }) })
+  const pay = (h: Held, copies?: number[], given?: number) => go(async () => { await hand(h.id, copies); sim.system<Bounties>('bounties').settled(sim, h); setGiving(null); setPaid({ held: h, given }) })
 
   return (
     <div className="sheet bounties" role="dialog" aria-label="Bounties">
       <header>
-        <h2>{town ? `The notice board of ${town.name}` : 'Your bounties'}</h2>
-        {mine?.done ? <span className="quiet">{mine.done} done so far</span> : null}
+        <h2>{one ? town.who : town ? `The notice board of ${town.name}` : 'Your bounties'}</h2>
+        {mine?.done && !one ? <span className="quiet">{mine.done} done so far</span> : null}
         <button className="close" onClick={onClose}>Close</button>
       </header>
       {trouble ? <p className="oops" role="alert">{trouble}</p> : null}
-      {paid ? <Paid {...paid} onDone={() => setPaid(null)} /> : giving ? <Hand held={giving} busy={busy} onGive={(c, worth) => void pay(giving, c, worth)} onBack={() => setGiving(null)} /> : (
+      {one ? (
+        <div className="bounty-one">
+          <p className="asks">\u201c{town.says}\u201d</p>
+          {hanging?.offers.filter(o => o.key === one).map(o => <Notice key={o.key} of={o} n={1}>
+            <span className="bounty-choice">
+              <button className="go" autoFocus disabled={busy || held.length >= most} onClick={() => void go(async () => { await take(town.town, town.name, town.land, o.key); await read(); onClose(); say(o.bounty.kind === 'collect' ? 'They wave. Any notice board will take the cards.' : 'They wave. It\u2019s marked on your map.') })}>{held.length >= most ? 'Your hands are full' : o.bounty.kind === 'collect' ? 'I\u2019ll look out for some' : 'I\u2019ll see to it'}</button>
+              <button onClick={onClose}>Not now</button>
+            </span>
+          </Notice>)}
+          {hanging && !hanging.offers.some(o => o.key === one) ? <p>They look at it again. \u201cNo, that\u2019s all settled, as of just now. Never mind!\u201d</p> : null}
+          <p className="quiet">It hangs on the notice board too, until tonight.</p>
+        </div>
+      ) : paid ? <Paid {...paid} onDone={() => setPaid(null)} /> : giving ? <Hand held={giving} busy={busy} onGive={(c, worth) => void pay(giving, c, worth)} onBack={() => setGiving(null)} /> : (
         <div className="bounty-body">
           {town ? (
             <div className="cork">
@@ -61,6 +74,7 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
                     <b>{h.bounty.name}{h.bounty.kind === 'hunt' ? <small>, {h.bounty.title}</small> : null}</b>
                     <p>{h.ready ? h.bounty.kind === 'collect' ? 'You have what they ask for.' : 'Done!' : h.bounty.kind === 'collect' ? `${Math.min(h.fits?.length ?? 0, h.bounty.wants.count)} of ${h.bounty.wants.count} so far.` : `${task(h.bounty)}.`}</p>
                     {town ? null : <p className="words">{h.bounty.notice}</p>}
+                    {sinceThen(sim, h.bounty) ? <p>{sinceThen(sim, h.bounty)}</p> : null}
                     <p className="quiet">For {h.bounty.giver.split(',')[0]} in {h.townName}{town || !h.ready ? '' : '. Any town\u2019s board will pay you'}</p>
                   </div>
                   <Reward of={h.prize} width={62} />
@@ -90,7 +104,7 @@ function Notice({ of: { bounty: b, prize }, n, children }: { of: Offer; n: numbe
       {b.kind === 'hunt' ? <p className="strong" aria-label={`Strength ${b.strength} of 5`}>{b.creature} <i>{'\u25c6'.repeat(b.strength)}<s>{'\u25c6'.repeat(5 - b.strength)}</s></i></p> : null}
       <p className="says">{b.notice}</p>
       <p className="by">{b.giver}</p>
-      {b.kind === 'fetch' ? <p className="where">{WHERE[b.where]}.</p> : null}
+      {place(b) ? <p className="where">{place(b)}.</p> : null}
       <Reward of={prize} width={92} />
       {children}
     </article>

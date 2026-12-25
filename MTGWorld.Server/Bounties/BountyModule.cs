@@ -14,6 +14,8 @@ public sealed record BoardView(int Town, int Day, IReadOnlyList<BountyOffer> Off
 public sealed record HeldView(int Id, string Key, int Town, string TownName, int Land, bool Ready, Bounty Bounty, BountyPrize Prize, IReadOnlyList<int> Fits);
 public sealed record BountiesView(IReadOnlyList<HeldView> Held, int Most, int Done);
 
+/// <summary>The page reads a town's board: what day it is there, what could hang on it by what goes on, and the keys of those that hang there and are no longer so.</summary>
+public sealed record ReadBoard(int Day, int Land, IReadOnlyList<Notice> Drafts = null, IReadOnlyList<string> Over = null);
 public sealed record TakeBounty(int Town, string TownName, int Land, string Key);
 public sealed record HandOver(IReadOnlyList<int> Copies = null);
 
@@ -61,6 +63,7 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
     {
         var mine = world.MapGroup("/players/{id:int}/bounties");
         mine.MapGet("/board/{town:int}", (int id, int town, int day, int land) => Board(id, town, day, land));
+        mine.MapPost("/board/{town:int}", (int id, int town, ReadBoard body) => Board(id, town, body.Day, body.Land, body.Drafts ?? [], body.Over));
         mine.MapPost("/take", (int id, TakeBounty body) => Take(id, body));
         mine.MapPost("/{held:int}/found", (int id, int held) => Found(id, held));
         mine.MapPost("/{held:int}/hand", (int id, int held, HandOver body) => Hand(id, held, body));
@@ -85,21 +88,30 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
 
     void Exists(int player) => _ = store.Player(player) ?? throw new RefusedException("There is no such game.");
 
-    /// <summary>What hangs in a town on a day: put up when it is first looked at that day, and the same until the next, but for what has been taken.</summary>
-    public BoardView Board(int player, int town, int day, int land)
+    /// <summary>
+    /// What hangs in a town on a day: put up when it is first looked at that day, and the same until the next, but for what has been taken. With
+    /// <paramref name="drafts"/> it is by what goes on in the player's world, and changes with that.
+    /// </summary>
+    public BoardView Board(int player, int town, int day, int land, IReadOnlyList<Notice> drafts = null, IReadOnlyList<string> over = null)
     {
         Exists(player);
         return store.Together(w =>
         {
             var (shown, offers) = Hanging(w, player, town);
             var mine = w.Query<(string Id, string Key, string State)>("select BountyId, [Key], State from WorldBounty with (updlock, holdlock) where PlayerId = @player", new { player });
-            if (offers is null || shown < day)
+            var taken = mine.Where(x => x.State != "left").Select(x => x.Key).ToHashSet();
+            // News takes the place of what isn't, and what isn't so any more comes down, but nothing changes in a slot that was taken from.
+            var stale = drafts is not null && offers is not null && offers.Any(x => !taken.Contains(x.Key) && (over?.Contains(x.Key) == true || !x.Strong && drafts.Any(d => d?.Strong == true && d.Bounty?.Kind == x.Bounty.Kind)));
+            if (offers is null || shown < day || stale)
             {
                 var elsewhere = w.Query<string>("select Offers from WorldBountyBoard where PlayerId = @player and Town <> @town and Day >= @day", new { player, town, day }).SelectMany(Read).Select(x => x.Bounty.Id);
                 // One that was given up may turn up again, on another day.
                 var gone = mine.Where(x => x.State != "left").Select(x => x.Id).Concat(elsewhere).Concat(offers?.Select(x => x.Bounty.Id) ?? []).ToHashSet();
-                offers = Boards.Draw(Random.Shared, land, w.Released(player), gone, mine.Where(x => x.State == "done").Select(x => x.Id).ToHashSet());
-                shown = day;
+                var (released, done) = (w.Released(player), mine.Where(x => x.State == "done").Select(x => x.Id).ToHashSet());
+                // What was taken from the board today keeps its place, or there would be another at once.
+                offers = drafts is null ? Boards.Draw(Random.Shared, land, released, gone, done)
+                    : Boards.Hang(Random.Shared, land, released, drafts, shown < day || offers is null ? [] : [.. offers.Select(x => taken.Contains(x.Key) ? x with { Strong = true } : x)], gone, done, (over ?? []).Where(x => !taken.Contains(x)).ToHashSet());
+                shown = Math.Max(shown, day);
                 var json = JsonSerializer.Serialize(offers, WorldStore.Json);
                 if (w.Execute("update WorldBountyBoard set Day = @day, Offers = @json where PlayerId = @player and Town = @town", new { player, town, day, json }) == 0)
                     w.Execute("insert WorldBountyBoard (PlayerId, Town, Day, Offers) values (@player, @town, @day, @json)", new { player, town, day, json });
@@ -126,7 +138,7 @@ public sealed class BountyModule(WorldStore store, WorldGame game, Market market
             if (w.Execute("""
                 insert WorldBounty (PlayerId, BountyId, [Key], Town, TownName, Land, State, Posted, Took) select @player, @id, @Key, @Town, @name, @Land, 'held', @posted, sysutcdatetime()
                 where not exists (select 1 from WorldBounty with (updlock, holdlock) where PlayerId = @player and [Key] = @Key and State <> 'left')
-                """, new { player, id = offer.Bounty.Id, offer.Key, body.Town, name, body.Land, posted = JsonSerializer.Serialize(offer, WorldStore.Json) }) == 0)
+                """, new { player, id = BountyBoards.Short(offer.Bounty.Id), offer.Key, body.Town, name, body.Land, posted = JsonSerializer.Serialize(offer, WorldStore.Json) }) == 0)
                 throw new RefusedException("You have taken that one already.");
         });
         return game.Now(player);
