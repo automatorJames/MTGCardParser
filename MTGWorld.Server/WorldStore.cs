@@ -110,7 +110,25 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     }
 
     /// <summary>Does something all together or, if it throws, not at all.</summary>
-    public T Together<T>(Func<Work, T> work)
+    public T Together<T>(Func<Work, T> work) => Again(() => Once(work));
+
+    /// <summary>Two players' work may get in each other's way in the database, which then undoes one of the two: that one is simply done again.</summary>
+    static T Again<T>(Func<T> work)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            try
+            {
+                return work();
+            }
+            catch (SqlException x) when (x.Number == 1205 && tries < 5)
+            {
+                Thread.Sleep(Random.Shared.Next(20, 60) * tries);
+            }
+        }
+    }
+
+    T Once<T>(Func<Work, T> work)
     {
         Work w;
         T result;
@@ -174,11 +192,11 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         db.Execute("update WorldPlayer set Played = sysutcdatetime() where PlayerId = @id", new { id });
     }
 
-    public bool End(int id)
+    public bool End(int id) => Again(() =>
     {
         using var db = Open();
         return db.Execute("delete WorldPlayer where PlayerId = @id", new { id }) > 0;
-    }
+    });
 
     /// <summary>Coins from nowhere: for whoever is working on the game.</summary>
     public void Grant(int player, int coins) => Together(w =>
