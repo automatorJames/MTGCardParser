@@ -43,7 +43,7 @@ export function Creatures({ entries, all, pool, at: first, to, onAt }: { entries
             return <button key={name} className={`tab tab-${s}`} disabled={!own.length} aria-current={one && tabOf(one) === s ? true : undefined} onClick={() => go(openingOf(next.no - 1))}>{s === 6 ? 'Colorless' : name}</button>
           })}</nav>}
           below={<select aria-label="Turn to a set" value={one?.creature.set ?? ''} onChange={e => go(e.target.value ? openingOf(entries.findIndex(x => x.creature.set === e.target.value)) : 0)}><option value="">Index</option>{sets.map(s => <option key={s}>{s}</option>)}</select>} />
-        <Aside slot={slot} all={all} pool={pool} shown empty="Pick a card on its pages to have a look at it." />
+        <Aside slot={slot} all={all} pool={pool} shown empty={one ? 'Pick a card on its pages to have a look at it.' : 'Pick a shape to turn to its pages.'} />
       </div>
     </>
   )

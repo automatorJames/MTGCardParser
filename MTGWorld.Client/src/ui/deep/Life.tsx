@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import type { Deeps } from '../../world/systems/deep.ts'
 import './deep.css'
 import { Edge } from '../Edge.tsx'
 import type { WidgetProps } from '../widgets/index.ts'
@@ -7,7 +9,8 @@ export interface Run { key: string; life: number; most: number; drunk: boolean; 
 
 /** The life one has left for everyone still to come, for as long as one is down there. */
 export function Life({ player, game }: WidgetProps) {
-  const run = (player?.parts?.dungeon as { run: Run | null } | undefined)?.run
+  const run = (player?.parts?.dungeon as { run: Run | null } | undefined)?.run, well = !!run && run.life >= run.most
+  useEffect(() => { game.sim.system<Deeps>('deep').well = well }, [game.sim, well])
   if (!run || game.sim.area.deep?.key !== run.key) return null
   const full = 1 - run.life / run.most
   return (

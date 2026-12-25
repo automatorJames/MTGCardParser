@@ -118,12 +118,12 @@ export function remove(sim: Sim, a: Actor) {
 export function act(sim: Sim, toward?: number) {
   if (!sim.encounter) for (const s of sim.systems) if (s.act?.(sim, toward)) return
   if (sim.calm) { reachOut(sim, toward); return }
-  if (!threatened(sim) && !ambusher(sim) && (sim.guard || sim.near)) enter(sim)
+  if ((sim.guard || sim.near) && !pressed(sim) && !ambusher(sim)) enter(sim)
   else swing(sim, toward)
 }
 
-/** Whether there is a mob within reach of a blow, which goes before anything else the button might do. */
-export function threatened(sim: Sim): boolean {
-  const p = sim.player
-  return sim.actors.some(a => a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < SLASH.reach + a.size * 0.3)
-}
+/** Whether there is a mob within reach of a blow. */
+export const threatened = (sim: Sim): boolean => sim.actors.some(a => inReach(sim, a))
+const inReach = (sim: Sim, a: Actor) => !!a.traits && a.traits.behavior !== 'guard' && a.mood !== 'hidden' && a.stun <= 0 && Math.hypot(a.x - sim.player.x, a.y - sim.player.y) < SLASH.reach + a.size * 0.3
+/** Whether one of them has an eye on the player, which goes before anything else the button might do. One that only stands about is no reason not to talk to whoever it stands behind. */
+export const pressed = (sim: Sim): boolean => sim.actors.some(a => inReach(sim, a) && a.mood !== 'idle' && a.mood !== 'home')

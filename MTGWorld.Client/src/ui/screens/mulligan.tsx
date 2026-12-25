@@ -4,6 +4,7 @@ import { paintCharacter } from '../../art/characters.ts'
 import { engraved } from '../../art/engraving.ts'
 import { wear } from '../../art/hats.ts'
 import { small } from '../../cards/small.ts'
+import { usePlayer } from '../../cards/world.ts'
 import { KEEPS } from '../../world/guardians/keeps.ts'
 import { PASSES } from '../../world/guardians/passes.ts'
 import { lookArt } from '../../art/looks/index.ts'
@@ -39,7 +40,9 @@ function Front({ lead, game, name, n }: { lead: Piece; game: Game; name: string;
 }
 
 function Mulligan({ onClose, game }: ScreenProps) {
-  const paper = paperOn(game.sim), [issue, setIssue] = useState<Edition | null>(null), [trouble, setTrouble] = useState<string | null>(null), [name, setName] = useState(paper.called === NOBODY ? '' : paper.called), [sent, setSent] = useState(false)
+  const paper = paperOn(game.sim), player = usePlayer()
+  paper.known = (player?.parts?.save as { name: string | null } | undefined)?.name ?? null
+  const [issue, setIssue] = useState<Edition | null>(null), [trouble, setTrouble] = useState<string | null>(null), [name, setName] = useState(paper.called === NOBODY ? '' : paper.called), [sent, setSent] = useState(false)
   useEffect(() => { small.news().then(news => setIssue(paper.read(game.sim, news)), () => setTrouble('The presses have stopped. Somebody\u2019s sleeve is in them.')) }, [paper, game])
   if (trouble) return <div className="sheet"><p className="trouble">{trouble}</p></div>
   if (!issue) return <div className="sheet"><p className="trouble">The ink is still wet…</p></div>

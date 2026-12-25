@@ -28,7 +28,8 @@ const DUNGEONS = ['Sunken Vault', 'Whispering Crypt', 'Shattered Mine', 'Drowned
   'Moonless Stair', 'Gilded Tomb', 'Weeping Cave', 'Silent Foundry', 'Tangled Pit', 'Forgotten Cellar', 'Crooked Stair', 'Buried Clock', 'Lampless Hall', 'Echoing Well', 'Old King\u2019s Pantry']
 
 const SHRINES = ['The Standing Stones', 'The Oathring', 'The Moonwell Circle', 'The Old Judges', 'The Duelists\u2019 Ring', 'The Silent Nine', 'The Sundered Ring',
-  'The Patient Stones', 'The Seven and Two', 'The Leaning Court', 'The Quiet Bench', 'The Traveler\u2019s Ring', 'The Nine Aunts']
+  'The Patient Stones', 'The Seven and Two', 'The Leaning Court', 'The Quiet Bench', 'The Traveler\u2019s Ring', 'The Nine Aunts',
+  'The Waiting Room', 'The Stone Supper', 'The Held Breath', 'The Late Dancers', 'The Shy Giants', 'The Committee', 'The Broken Crown', 'The Hen and Chicks', 'The Long Pause', 'The Gray Choir', 'The Toothless Grin', 'The Unlit Candles', 'The Old Argument', 'The Sunday Hats', 'The Almost Circle']
 export const shrineName = (n: number) => SHRINES[n % SHRINES.length]
 
 export function townName(r: Rng, region: number, used: Set<string>): string {

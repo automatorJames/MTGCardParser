@@ -50,9 +50,9 @@ export function stones(): Stones {
     name: 'stones', told: NOTHING, ring: null, doing: 'sing', round: 0, got: 0, missed: 0, tune: [], rung: [-9, -9, -9, -9, -9],
     long: () => ROUNDS[me.round],
     hush: () => !!me.ring,
-    ask: (sim, s) => (!awake(sim, s) ? s.name : over(s.id) ? `Play ${s.name}` : `Listen to ${s.name}`),
+    ask: (sim, s) => (!awake(sim, s) ? `Look at ${s.name}` : over(s.id) ? `Play ${s.name}` : `Listen to ${s.name}`),
     enter(sim, s) {
-      if (!awake(sim, s)) { sim.notice = 'The stones are quiet. Something has frightened them.'; return }
+      if (!awake(sim, s)) { sim.notice = guardOf(sim, s) ? 'The stones are quiet. They don\u2019t care for the company.' : 'The stones are quiet. Something has frightened them.'; return }
       me.ring = s
       me.round = me.missed = since = 0
       me.tune = tuneOf(s.id)

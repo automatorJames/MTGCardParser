@@ -50,3 +50,5 @@
 .news-sheet .news .slip input { flex: 1; min-width: 0; font: italic 16px Georgia, serif; background: #0000; color: inherit; border: 0; border-bottom: 1px solid var(--ink); }
 .sheet.news-sheet .news .slip button { padding: 3px 10px; font-size: 13px; color: #f4ead2; }
 .news-sheet .slip p { margin: 0; }
+/* A sentence that begins with somebody begins with a capital all the same. */
+.news-sheet h2::first-letter, .news-sheet h3::first-letter { text-transform: uppercase; }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Album, filled, leaves, needed, pageOf, plain, slots, tabs, waiting } from '../src/books/album.ts'
+import { again, type Album, filled, leaves, needed, pageOf, plain, slots, tabs, toward, waiting } from '../src/books/album.ts'
 import { carriers, distance, type DuelRow, entries, gait, type Guide, summary } from '../src/books/creatures.ts'
 import type { Copy } from '../src/cards/world.ts'
 import { ROSTER } from '../src/world/mobs.ts'
@@ -15,7 +15,7 @@ const set = (key: string, code: string, n: number, also: string[] = []) => ({
   key, name: key, code, also, released: '1993-08-05', cards: Array.from({ length: n }, (_, i) => ({ name: `Card ${i}`, rarity: i % 3 })),
   prizes: [...Array.from({ length: Math.ceil(n / 9) }, (_, i) => prize(`page/${key}/${i + 1}`)), ...['commons', 'uncommons', 'rares', 'set'].map(k => prize(`${k}/${key}`))],
 })
-const album: Album = { sets: [set('alpha', 'lea', 20, ['leb']), set('arabian', 'arn', 9)], more: 28 }
+const album: Album = { sets: [set('alpha', 'lea', 20, ['leb']), set('arabian', 'arn', 9)], more: 28, rounds: [{ key: 'clean', percent: 25, packs: 0, allPacks: 2 }, { key: 'won', percent: 100, packs: 1, allPacks: 4 }, { key: 'foil', percent: 150, packs: 2, allPacks: 10 }], press: 8 }
 
 test('a copy lies in the pocket of its own set, and what fits nowhere is loose', () => {
   const { sets, loose } = slots(album, [{ name: 'Card 0', copies: [copy('lea'), copy('leb'), copy('arn')] }, { name: 'Elsewhere', copies: [copy('xyz')] }, { name: 'Card 1', copies: [copy('arn')] }])
@@ -37,15 +37,30 @@ test('each set begins on the left, its cards nine to a page, and every page is t
 })
 
 test('a prize waits as soon as all it is for is there, until it has been had', () => {
-  const some = (n: number) => slots(album, Array.from({ length: n }, (_, i) => ({ name: `Card ${i}`, copies: [copy('lea')] }))).sets, keys = (n: number, had: string[] = []) => waiting(some(n), new Set(had)).map(p => p.key)
+  const some = (n: number) => slots(album, Array.from({ length: n }, (_, i) => ({ name: `Card ${i}`, copies: [copy('lea')] }))).sets, keys = (n: number, had: string[] = []) => waiting(album, some(n), new Set(had)).map(p => p.key)
   assert.deepEqual(keys(8), [])
   assert.deepEqual(keys(9), ['page/alpha/1'])
-  assert.deepEqual(keys(9, ['page/alpha/1']), [])
+  assert.deepEqual(keys(9, ['page/alpha/1', 'clean/alpha/1']), [])
   assert.deepEqual(keys(20), ['page/alpha/1', 'page/alpha/2', 'page/alpha/3', 'commons/alpha', 'uncommons/alpha', 'rares/alpha', 'set/alpha'])
   const all = leaves(some(20), []), page = all[pageOf(all, prize('page/alpha/3'))]
   assert.ok(page.kind === 'pockets' && page.n === 3 && page.set?.key === 'alpha')
   assert.equal(all[pageOf(all, prize('rares/arabian'))].kind, 'title')
   assert.equal(needed(prize('page/alpha/3'), some(0)[0]).length, 2)
+})
+
+test('a page that has been full goes round again, with copies of a sort', () => {
+  const laid = (more: Partial<Copy>[]) => slots(album, Array.from({ length: 9 }, (_, i) => ({ name: `Card ${i}`, copies: more.map(m => copy('leb', m)) }))).sets, had = new Set(['page/alpha/1']), keys = (more: Partial<Copy>[]) => waiting(album, laid(more), had).map(p => p.key)
+  assert.deepEqual(again(album, album.sets[0], new Set(), 1), [], 'nothing before the first prize')
+  assert.deepEqual(again(album, album.sets[0], had, 1).map(p => [p.key, p.coins, p.packs]), [['clean/alpha/1', 2, 0], ['won/alpha/1', 10, 1], ['foil/alpha/1', 15, 2]])
+  assert.deepEqual(keys([{ wear: 40 }]), [])
+  assert.deepEqual(keys([{ wear: 14 }]), ['clean/alpha/1'])
+  assert.deepEqual(keys([{ wear: 40, how: 'won' }, { foil: true, wear: 60 }]), ['won/alpha/1', 'foil/alpha/1'])
+  const all = laid([{ how: 'won' }]), whole = again(album, album.sets[0], new Set(['set/alpha']))
+  assert.deepEqual(whole.map(p => [p.key, p.packs]), [['clean/alpha/all', 2], ['won/alpha/all', 4], ['foil/alpha/all', 10]])
+  assert.deepEqual(toward(whole[1], all[0]), [9, 20])
+  const pages = leaves(all, [])
+  assert.equal(pages[pageOf(pages, whole[1])].kind, 'title')
+  assert.equal(pages[pageOf(pages, again(album, album.sets[0], had, 1)[1])].kind, 'pockets')
 })
 
 test('the tabs open a set where a color begins', () => {
