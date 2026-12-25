@@ -1,8 +1,13 @@
 import type { Site } from '../area.ts'
 import type { Sim } from '../sim.ts'
+import { PAINTINGS } from '../paintings/canvas.ts'
+import { moat } from '../paintings/moat.ts'
+import { orb } from '../paintings/orb.ts'
+import { stasis } from '../paintings/stasis.ts'
 import { cardShop } from './cardshop.ts'
 import { cottage } from './cottage.ts'
 import { den } from './den.ts'
+import { gallery } from './gallery.ts'
 import type { Plan } from './plan.ts'
 
 // Every inside there is, one to a line, and which door leads to which. A new one is a file beside this one, its line in
@@ -12,6 +17,10 @@ const PLANS = (): Plan[] => [
   cottage,
   cardShop,
   den,
+  gallery,
+  moat,
+  stasis,
+  orb,
 ]
 
 /** Which plan is behind a door, or down a hole, going by its town, its land and its number: asked in this order, and the first to give a name is right. sim.town is the town the door is in, or null. */
@@ -19,6 +28,8 @@ type Lead = (door: Site, sim: Sim) => string | false
 const LEADS: Lead[] = [
   door => door.kind === 'dungeon' && 'den',
   door => door.kind === 'door' && door.id === 0 && 'card shop',
+  door => door.kind === 'door' && door.name === 'The Gallery' && 'gallery',
+  door => door.piece === 'painting' && PAINTINGS[door.which!].plan,
   () => 'cottage',
 ]
 

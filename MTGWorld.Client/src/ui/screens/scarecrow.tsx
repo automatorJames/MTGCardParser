@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { paintCharacter } from '../../art/characters.ts'
+import { paintScarecrow } from '../../art/scarecrow.ts'
 import { type Riddle, small } from '../../cards/small.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { Sprite, useClock } from '../small/Sprite.tsx'
@@ -12,16 +12,16 @@ const HELLO = ['I\u2019d shake your hand, only I\u2019d never get the arm back u
 
 function Scarecrow({ with: at, onClose, game }: ScreenProps) {
   const { name, land } = at as { name: string; land: number }, clock = useClock(2)
-  const [riddle, setRiddle] = useState<Riddle | null>(null), [says, setSays] = useState(HELLO[Math.floor(Math.random() * HELLO.length)]), [tried, setTried] = useState<number[]>([]), [won, setWon] = useState<number | null>(null), [mine, setMine] = useState<string | null>(null), [busy, setBusy] = useState(false)
-  const next = () => { setTried([]); setWon(null); setMine(null); small.riddle().then(setRiddle, e => setSays((e as Error).message)) }
+  const [riddle, setRiddle] = useState<Riddle | null>(null), [says, setSays] = useState(HELLO[Math.floor(Math.random() * HELLO.length)]), [tried, setTried] = useState<number[]>([]), [won, setWon] = useState<number | null>(null), [right, setRight] = useState(-1), [mine, setMine] = useState<string | null>(null), [busy, setBusy] = useState(false)
+  const next = () => { setTried([]); setWon(null); setRight(-1); setMine(null); small.riddle().then(setRiddle, e => setSays((e as Error).message)) }
   useEffect(next, [])
-  const of = useMemo(() => paintCharacter('scarecrow', land, 'front', Math.floor(clock * 0.7) % 5 === 0 ? 1 : 0), [land, clock])
+  const of = useMemo(() => paintScarecrow(land, [0, 0, 3, 0, 1, 1, 2, 1, 0, 3][Math.floor(clock) % 10]), [land, clock])
   const guess = async (i: number) => {
     setBusy(true)
     try {
       const g = await small.guess(riddle!.riddle, i)
       setSays(g.says)
-      if (g.right) { setWon(g.coins); game.sim.happen('caught', game.sim.player) } else { setTried([...tried, i]); game.sim.happen('junk', game.sim.player) }
+      if (g.right) { setWon(g.coins); setRight(i); game.sim.happen('caught', game.sim.player) } else { setTried([...tried, i]); game.sim.happen('junk', game.sim.player) }
     } catch (e) { setSays((e as Error).message) } finally { setBusy(false) }
   }
   const ask = () => { if (mine?.trim()) { setSays(`${GUESSES[Math.floor(Math.random() * GUESSES.length)]} ${NEVER[Math.floor(Math.random() * NEVER.length)]}`); setMine('') } }
@@ -29,7 +29,7 @@ function Scarecrow({ with: at, onClose, game }: ScreenProps) {
     <div className="sheet scarecrow" role="dialog" aria-label={name}>
       <header><h2>{name}</h2><span className="quiet">{riddle ? `You have answered ${riddle.solved + (won ? 1 : 0)} of his ${riddle.of} riddles.` : ''}</span><span className="grow" /><button className="close" onClick={onClose}>Leave him to it</button></header>
       <div className="field">
-        <div className="stood"><Sprite of={of} k={11} label={name} /></div>
+        <div className="stood"><Sprite of={of} k={6} label={name} /></div>
         <div className="asks">
           <blockquote><b>{name}</b>{says}</blockquote>
           {mine !== null ? (
@@ -41,7 +41,7 @@ function Scarecrow({ with: at, onClose, game }: ScreenProps) {
           ) : riddle ? (
             <>
               <p className="riddle">{riddle.text}</p>
-              <div className="choices">{riddle.choices.map((c, i) => <button key={c} disabled={busy || won !== null || tried.includes(i)} className={tried.includes(i) ? 'wrong' : undefined} onClick={() => void guess(i)}>{c}</button>)}</div>
+              <div className="choices">{riddle.choices.map((c, i) => <button key={c} disabled={busy || won !== null || tried.includes(i)} className={tried.includes(i) ? 'wrong' : i === right ? 'right' : undefined} onClick={() => void guess(i)}>{c}</button>)}</div>
               {won !== null ? (
                 <div className="after">{won ? <span>He shakes <Coins n={won} /> out of his sleeve.</span> : <span>You had this one before. He’s pleased all the same.</span>}<button className="go" onClick={() => { setSays('Another! Martin, they want another.'); next() }}>Another</button><button onClick={() => { setSays('Oh! Nobody ever... Go on, then. I’m very good.'); setMine('') }}>Ask him one</button></div>
               ) : null}
