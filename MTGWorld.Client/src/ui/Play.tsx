@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { COLOR_ACCENT } from '../art/palette.ts'
-import { Ante, type Find, type Foe, Found, type Settled, Spoils } from '../cards/Finds.tsx'
+import { Arrival } from '../cards/Arrival.tsx'
+import { type Coming, queue } from '../cards/arriving.ts'
+import { Ante, type Foe, type Settled } from '../cards/Finds.tsx'
 import { useEscape } from '../cards/hooks.ts'
 import { Coins } from '../cards/PixelCard.tsx'
 import { beforeHiding, load, save } from '../cards/state.ts'
@@ -35,7 +37,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
-  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Coming[]>([]), [settled, setSettled] = useState<Settled | null>(null)
   const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
   /** What they are to play with, as soon as the server has said so: only it knows with how much life anyone sits down. */
   const [facing, setFacing] = useState<Duel | null>(null)
@@ -63,7 +65,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
     g.onWant = w => {
       if (w.kind === 'open') open(w.screen, w.with)
       else if (w.kind === 'trade') open('shop', w)
-      else if (w.kind === 'ask') void Promise.resolve(ASKS[w.ask]?.(w.with, { game: g, say: g.onSay, open, found: (card, coins) => setFinds(all => [...all, { n: ++found, card, coins }]) })).catch(e => g.onSay((e as Error).message))
+      else if (w.kind === 'ask') void Promise.resolve(ASKS[w.ask]?.(w.with, { game: g, say: g.onSay, open, found: (card, coins, line) => { const one = { n: ++found, card, coins, line }; setFinds(all => queue(all, one)) } })).catch(e => g.onSay((e as Error).message))
       else if (w.kind === 'ante') {
         if (!current()) return
         // They are made to sit down together at once, but the player sees for a moment who it is.
@@ -156,7 +158,8 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       </div>
       {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
-      {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
+      {/* A card that comes is seen to come: not under a screen that is open, but after it. */}
+      {shaded || !game.current ? null : finds[0] ? <Arrival key={finds[0].n} of={finds[0]} game={game.current} onGone={gone} /> : settled && <Arrival key={settled.n} of={{ n: settled.n, card: settled.card, coins: 0 }} foe={settled.foe} lost={!settled.won} game={game.current} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
       {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
