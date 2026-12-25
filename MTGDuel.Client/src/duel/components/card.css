@@ -34,6 +34,8 @@
   position: absolute; right: 1.6cqw; bottom: 1.6cqw; background: var(--bar); color: #111; border-radius: 1.6cqw; padding: 0.4cqw 2.4cqw;
   font-family: Georgia, serif; font-weight: 700; font-size: 8cqw; box-shadow: 0 0 0 0.6cqw rgba(0, 0, 0, 0.45);
 }
+/* The text ends short of the power and toughness in the corner. */
+.card-text.over-pt > p:last-child::after { content: ''; display: inline-block; width: 21cqw; height: 7.4cqw; vertical-align: top; }
 .card-loyalty { background: #222; color: #fff; border-radius: 50% 50% 30% 30%; }
 .card-pt .up { color: #087a2a; } .card-pt .down { color: #b4161b; }
 

@@ -91,5 +91,8 @@
 .duel-ui button.on { border-color: var(--accent); color: var(--accent); }
 .duel-ui .error-text { color: var(--bad); white-space: pre-wrap; font-size: 12px; max-height: 240px; overflow: auto; }
 .at-table { z-index: 6; }
+/* The table itself, of the same wood as on the screen with one's things, and dim enough for the cards to stand out. Mats are laid on it. */
+.at-table .duel .battlefield { background: linear-gradient(var(--mat-overlay), var(--mat-overlay)), linear-gradient(#120c1494, #120c1494), repeating-linear-gradient(0deg, #0000 0 92px, #0007 92px 95px), repeating-linear-gradient(0deg, #ffffff09 0 3px, #0000 3px 11px, #00000014 11px 14px, #0000 14px 23px), linear-gradient(90deg, #6b4630, #7d5439 40%, #654029); }
+.at-table .duel .battlefield.mine { background-color: #654029; }
 
 @media (prefers-reduced-motion: reduce) { .spread > div, .found { animation-duration: 1ms; } .found { animation: none; } }

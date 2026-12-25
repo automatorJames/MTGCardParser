@@ -40,10 +40,10 @@ public static class Prompts
         ChooseAttackers attackers => new PromptView(seq, attackers.Player.Value, "attackers", attackers.Prompt,
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
         ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", BlockersPrompt(state, blockers),
-            Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList()),
+            Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList(), Refusals: BlockWording.Refusals(state, blockers)),
         ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName,
             ChoiceObjects: one.TriggerSources?.Select(x => x.Value).ToList()),
-        ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Suggested: number.Suggested),
+        ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max, Suggested: number.Suggested ?? MostMana(state, number), Source: number.Source?.Value, Cancelable: number.Cancelable),
         DivideDamage divide => new PromptView(seq, divide.Player.Value, "divide", divide.Prompt, Min: divide.Total, Max: divide.Total, Source: divide.From.Value,
             Shares: divide.Among.Select(x => new ShareView(x.Creature.Value, x.Lethal, x.Suggested)).ToList()),
         _ => new PromptView(seq, decision.Player.Value, "unknown", decision.Prompt),
@@ -52,7 +52,40 @@ public static class Prompts
     static string PriorityText(GameState state, PlayerId player) =>
         state.Stack.Count > 0 ? "Respond, or pass to let the top of the stack resolve"
         : state.ActivePlayer == player && state.IsMainPhase ? "Play a land or cast a spell, or pass"
-        : $"{state.Step}: you have priority";
+        : $"{Moment(state, player)} Cast or use something, or pass";
+
+    /// <summary>Where the turn has got to, as one would say it across a table.</summary>
+    static string Moment(GameState state, PlayerId player)
+    {
+        var mine = state.ActivePlayer == player;
+        return state.Step switch
+        {
+            Step.Upkeep => mine ? "Your upkeep." : "Their upkeep.",
+            Step.Draw => mine ? "You have drawn for the turn." : "They have drawn for the turn.",
+            Step.Main1 or Step.Main2 => "Their main phase.",
+            Step.BeginCombat => mine ? "Combat begins, before you attack." : "Combat begins, before they attack.",
+            Step.DeclareAttackers => "Attackers are declared.",
+            Step.DeclareBlockers => state.Battlefield.Any(x => x.Blocking is not null) ? "Blockers are declared." : "Nothing blocks.",
+            Step.CombatDamage => "Combat damage is dealt.",
+            Step.EndCombat => "Combat is ending.",
+            Step.End => mine ? "Your turn is ending." : "Their turn is ending.",
+            _ => mine ? "Your turn." : "Their turn.",
+        };
+    }
+
+    /// <summary>
+    /// An X paid in mana begins at the most there is mana for, which is what is wanted nearly always: from 0, OK cast a Fireball for
+    /// nothing. Null for any other number, for the most of those may be one's life or one's hand.
+    /// </summary>
+    static int? MostMana(GameState state, ChooseNumber number) =>
+        number is { Cancelable: true, Source: { } id } && state?.Object(id) is { } source
+        && (source.Zone == Zone.Battlefield
+            ? Characteristics.AbilitiesOf(state, source).OfType<ActivatedAbility>().Where(a => a.Costs.Any(NamesX)).ToList() is { Count: > 0 } those && those.All(a => a.Costs.Where(NamesX).All(c => c is PayMana))
+            : source.Card.ManaCost.X > 0)
+            ? number.Max : null;
+
+    static bool NamesX(MTGRulesIR.Model.Cost cost) =>
+        cost is PayMana mana ? mana.Symbols.Contains("{X}", StringComparer.OrdinalIgnoreCase) : MTGRulesIR.Lowering.NodeWalker.Nodes(cost).Any(n => n is Variable { Name: "X" });
 
     /// <summary>
     /// Options for a priority decision, marking mana abilities that auto-payment will spend as a last resort (Treasure,
@@ -200,6 +233,7 @@ public static class Prompts
             // "Name a nonland card": any card's name may be typed, the listed ones being those seen.
             ChooseOne { AnyName: not null } when !string.IsNullOrWhiteSpace(answer.Text) => new DecisionResponse(answer.Index, Text: answer.Text.Trim()),
             ChooseOne => DecisionResponse.Choose(answer.Index),
+            ChooseNumber { Cancelable: true } when answer.Cancel => new DecisionResponse(Cancel: true),
             ChooseNumber number => new DecisionResponse(Number: Math.Clamp(answer.Number, number.Min, number.Max)),
             // Amounts that don't divide the damage are taken for the suggested ones.
             DivideDamage divide => new DecisionResponse(Amounts: divide.Fits(answer.Amounts) ? [.. answer.Amounts] : divide.Suggested),

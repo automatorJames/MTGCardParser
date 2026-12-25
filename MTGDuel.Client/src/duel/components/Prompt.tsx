@@ -47,7 +47,6 @@ function PromptBody() {
   const status = useDuel((s) => s.status)
   const prefs = useDuel((s) => s.prefs)
   const actions = useDuelActions()
-  const [number, setNumber] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
   const remember = useDuel((s) => s.ui.remember)
 
@@ -115,7 +114,7 @@ function PromptBody() {
             <div key={id} className="prompt-hint">{objectName(Number(id))} attacks {objectName(at.object)}</div>
           ))}
           <div className="prompt-buttons">
-            <button className="primary" onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
+            <button className={ui.attackers.length ? 'primary' : undefined} onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
             <button onClick={actions.attackWithAll} title={prefs.attackAllAtOnce ? 'Attack with every creature that can' : 'Select every creature that can attack'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>
           </div>
         </div>
@@ -125,9 +124,10 @@ function PromptBody() {
         <div className="prompt-box">
           <div className="prompt-text">Declare blockers: click one of your creatures, then the attacker it blocks.</div>
           {prompt.warning ? <div className="prompt-warning" role="alert">{prompt.warning}</div> : null}
+          {ui.refused ? <div className="prompt-warning" role="alert">{ui.refused}</div> : null}
           {ui.blocker != null ? <div className="prompt-hint">{objectName(ui.blocker)} blocks…</div> : null}
           <div className="prompt-buttons">
-            <button className="primary" onClick={actions.submit}>{ui.blocks.length ? `Block (${ui.blocks.length})` : 'No blocks'}</button>
+            <button className={ui.blocks.length ? 'primary' : undefined} onClick={actions.submit}>{ui.blocks.length ? `Block (${ui.blocks.length})` : 'No blocks'}</button>
           </div>
         </div>
       )
@@ -163,16 +163,18 @@ function PromptBody() {
         </div>
       )
     case 'number': {
-      const value = number ?? prompt.suggested ?? prompt.min
+      const value = ui.number ?? prompt.suggested ?? prompt.min, source = objectName(prompt.source)
       return (
         <div className="prompt-box">
+          {source ? <div className="prompt-source">{source}</div> : null}
           <div className="prompt-text">{prompt.text}</div>
           <div className="prompt-number">
-            <input type="range" min={prompt.min} max={prompt.max} value={value} onChange={(e) => setNumber(Number(e.target.value))} />
+            <input type="range" min={prompt.min} max={prompt.max} value={value} onChange={(e) => actions.setNumber(Number(e.target.value))} />
             <span>{value}</span>
           </div>
           <div className="prompt-buttons">
-            <button className="primary" onClick={() => { actions.chooseNumber(value); setNumber(null) }}>OK</button>
+            <button className="primary" onClick={actions.submit}>OK</button>
+            {prompt.cancelable ? <button onClick={actions.cancel} title="Escape">Cancel</button> : null}
           </div>
         </div>
       )

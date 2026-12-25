@@ -24,13 +24,13 @@ function lay(p: Pixels, x: number, y: number, c: RGB, a: number) {
 const deep = (x: number, y: number) => Math.min(x, y, W - 1 - x, H - 1 - y)
 const paper = (x: number, y: number, seed: number): RGB => mix(PAPER, FIBER, hash2(x, y, seed) * 0.9)
 
-function edges(p: Pixels, r: Rng, wear: number, seed: number) {
+/** The ink rubs off along the edge, softly, and near the corners first: a line that comes and goes there would look like a fault in the drawing. */
+function edges(p: Pixels, wear: number, seed: number) {
   const round = 2 * (W + H), on = (s: number, d: number): [number, number] => (s < W ? [s, d] : s < W + H ? [W - 1 - d, s - W] : s < 2 * W + H ? [2 * W + H - 1 - s, H - 1 - d] : [d, round - 1 - s])
-  // Always as many draws, so that one more point of wear moves nothing that was there.
-  for (let i = 0; i < 100; i++) {
-    const at = r() * round, long = 2 + r() * (3 + wear * 0.13), far = 1 + (r() < wear / 110 ? 1 : 0) + (r() < (wear - 40) / 90 ? 1 : 0)
-    if (i > wear * 1.05 - 4) continue
-    for (let s = 0; s < long; s++) { const d = Math.round(far * Math.sin(((s + 0.5) / long) * Math.PI) + (hash2(i, s, seed) - 0.5)); for (let k = 0; k < Math.max(1, d); k++) { const [x, y] = on((at + s) % round, k); lay(p, x, y, paper(x, y, seed), 0.96) } }
+  for (let s = 0; s < round; s++) {
+    const [x0, y0] = on(s, 0), corner = Math.min(x0, W - 1 - x0) + Math.min(y0, H - 1 - y0)
+    const rubbed = clamp((wear - 3) / 97) * (0.2 + 0.8 * Math.exp(-corner / 20)) * (0.55 + 0.9 * fbm(s / 11, 3, seed + 21, 2))
+    for (let k = 0; k < 3; k++) { const a = rubbed * 1.15 - k * 0.24, [x, y] = on(s, k); if (a > 0.02) lay(p, x, y, paper(x, y, seed), Math.min(0.9, a)) }
   }
 }
 
@@ -127,7 +127,7 @@ export function paintWear(id: number, wear: number, marks: readonly Mark[] = [])
   const r = on(2), a = r(), b = r()
   if (wear >= 50) crease(p, r, a < 0.5 ? [0, 28 + b * 46] : [W - 1, 28 + b * 46], a < 0.5 ? [30 + b * 40, 0] : [W - 31 - b * 40, 0], clamp((wear - 40) / 40), seed)
   if (wear >= 65) crease(p, r, [0, H * (0.62 + a * 0.2)], [W - 1, H * (0.55 + b * 0.25)], clamp((wear - 45) / 50), seed + 7)
-  corners(p, on(3), wear, seed); edges(p, on(4), wear, seed)
+  corners(p, on(3), wear, seed); edges(p, wear, seed)
   if (wear >= 75) dogEar(p, on(5), seed)
   for (const [i, m] of marks.entries()) if (m === 'scorch' || m === 'bite') MARKS[m](p, on(20 + i), seed + i)
   // The card's own corners are round: nothing is laid beyond them.

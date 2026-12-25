@@ -152,7 +152,7 @@ function TextBox({ face, object }: { face: CardFace | undefined; object?: Object
   const lost = object?.lostAbilities ? ' lost-abilities' : ''
   if (pip) return <div className={`card-text card-text-pip${lost}`}><ManaSymbol symbol={pip} /></div>
   return (
-    <div className={`card-text${lost}`} ref={box} title={lost ? 'It has lost all its abilities' : undefined}>
+    <div className={`card-text${lost}${(object?.types ? object.types.includes('Creature') : face?.power != null) ? ' over-pt' : ''}`} ref={box} title={lost ? 'It has lost all its abilities' : undefined}>
       <RulesText text={text} flavor={face?.flavorText} />
     </div>
   )

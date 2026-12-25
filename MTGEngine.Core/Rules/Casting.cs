@@ -179,9 +179,16 @@ public sealed partial class Game
             return;
         if (openX is not null)
             maxX = openX[^1];
-        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", openX?[0] ?? 0, maxX, obj.Id)).Number, openX?[0] ?? 0, maxX) :
-            // A flashback cost naming X: chosen as the cost can be paid, and not 0.
-            maxX > 0 && alternative == Flashback ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 1, maxX)).Number, 1, maxX) : 0;
+        var x = 0;
+        // (A flashback cost naming X: chosen as the cost can be paid, and not 0.)
+        if (maxX > 0 && (((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) || alternative == Flashback))
+        {
+            var back = alternative == Flashback;
+            var leastX = back ? 1 : openX?[0] ?? 0;
+            if (AskForX(new ChooseNumber(player, "Choose X", leastX, maxX, back ? null : obj.Id)) is not { } wanted)
+                return;
+            x = Math.Clamp(wanted, leastX, maxX);
+        }
         if (openX is not null && !openX.Contains(x))
             x = openX.Last(n => n <= x);
         // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.
@@ -603,6 +610,8 @@ public sealed partial class Game
         CastingOptions = options.ToImmutable();
         ImmutableList<TargetRef> targets;
         var affordable = waivable is null && !options.Contains("FaceDown") ? AffordableTargets(obj, player, slots, mana, x, free) : null;
+        if (slots is [{ Count: > 1 } many] && !options.Contains("FaceDown") && AffordableCount(obj, player, many, mana, x, free) is var payable && payable < many.Count)
+            slots = [many with { Count = payable, Sized = many.Sized is Variable && x > payable ? null : many.Sized }];
         try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, allowed: affordable is null ? null : affordable.Contains, flagbearers: true, cancelable: _takingAction); }
         finally { CastingOptions = null; }
         if (targets is null)
@@ -877,6 +886,24 @@ public sealed partial class Game
             return can;
         }).ToHashSet();
         return able.Count == 0 || able.Count == candidates.Count ? null : able;
+    }
+
+    /// <summary>
+    /// How many targets a spell can be paid for that costs more "for each target beyond the first" (Fireball, strive): no more are offered
+    /// than that. One more would only be let go of again as the cost is paid, and whoever chose it would think it was hit.
+    /// </summary>
+    int AffordableCount(GameObject obj, PlayerId player, TargetSlot slot, ManaCost mana, int x, bool free)
+    {
+        if (!obj.Card.Abilities.SelectMany(CostModifications).Any(c => c.Modification.Spells is Self && MTGRulesIR.Lowering.NodeWalker.Nodes(c.Modification).Any(n => n is Qualifier { Quality: nameof(Distinction.BeyondTheFirst) })))
+            return slot.Count;
+        var candidates = TargetSlots.Candidates(slot, this, player, obj.Id, x);
+        for (var n = 2; n <= Math.Min(slot.Count, candidates.Count); n++)
+        {
+            var at = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance) { [slot.Selector] = candidates.Take(n).ToImmutableList() };
+            if (!ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana, at, manaCostUnpaid: free)), HasConvoke(obj, obj.Card, player), SpellPurpose(obj)))
+                return n - 1;
+        }
+        return slot.Count;
     }
 
     /// <summary>A mana cost paid with mana of any type: the same amount, all generic.</summary>
