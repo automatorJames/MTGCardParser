@@ -395,12 +395,12 @@ export function createDuelStore(transport: DuelTransport) {
           break
       }
     },
-    /** "Attack with all": every creature that can attack, declared at once unless the player has asked to look first. */
-    attackWithAll: () => {
+    /** "Attack with all": every creature that can attack, declared at once unless the player has asked to look first (the A key always declares). */
+    attackWithAll: (declare = get().prefs.attackAllAtOnce) => {
       const prompt = get().prompt
       if (prompt?.kind !== 'attackers') return
       ui({ attackers: [...(prompt.attackers ?? [])], attacker: null })
-      if (get().prefs.attackAllAtOnce) actions.submit()
+      if (declare) actions.submit()
     },
     fieldCardWidth: (width: number) => { if (get().fieldCardWidth !== width) set({ fieldCardWidth: width }) },
     setPrefs: (patch: Partial<Prefs>) => {

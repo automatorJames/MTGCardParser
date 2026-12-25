@@ -116,7 +116,7 @@ function PromptBody() {
           ))}
           <div className="prompt-buttons">
             <button className="primary" onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
-            <button onClick={actions.attackWithAll} title={prefs.attackAllAtOnce ? 'Attack with every creature that can' : 'Select every creature that can attack'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>
+            <button onClick={() => actions.attackWithAll()} title={prefs.attackAllAtOnce ? 'Attack with every creature that can (A)' : 'Select every creature that can attack (A attacks with them all at once)'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>
           </div>
         </div>
       )

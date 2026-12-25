@@ -309,7 +309,7 @@ function BigPreview() {
 
 /**
  * MTGO's keys: F2 pass, F4 pass until next turn, F6 pass the turn; Enter does the default thing asked (pass, keep the
- * hand, yes, done, attack or block as chosen), Escape cancels.
+ * hand, yes, done, attack or block as chosen), Escape cancels. A, while attackers are declared, attacks with every creature that can.
  */
 function useHotkeys() {
   const actions = useDuelActions()
@@ -330,6 +330,7 @@ function useHotkeys() {
           if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.passUntil('UntilNextTurn') }
           else if (!(e.target instanceof HTMLButtonElement)) actions.submit()
           break
+        case 'a': case 'A': if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actions.attackWithAll(true); break
         // Held, Shift shows the last spell or ability as it was on the stack, with what it targeted.
         case 'Shift': if (!e.repeat && !e.ctrlKey && !e.metaKey) actions.showLastPlay(true); break
         case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (e.shiftKey) actions.redoTap(); else actions.undoTap() } break
