@@ -97,7 +97,7 @@ export interface Actor {
 }
 
 /** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
-export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
+export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string; land?: number; look?: string }
   /** To open one of the screens (ui/screens), by its name, with whatever that screen wants to know. The world waits until it is closed. */
   | { kind: 'open'; screen: string; with?: unknown }
   /** To do something else that is for the page or the game's server, by its name (ui/asks). */

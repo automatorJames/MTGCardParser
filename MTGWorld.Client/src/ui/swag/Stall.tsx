@@ -11,13 +11,15 @@ import './swag.css'
 /** What a shop has of the swag that shops have: a good half of it, and not the same half everywhere. */
 const stocked = (shop: number, kind: SwagKind, n: number) => SWAG[kind][n].from === 'shop' && hash2(shop * 7 + n, SWAG[kind][n].key.length, 91) < 0.62
 
+/** All it needs of a shop. */
+export interface Seller { id: number; sleeves: Shop['sleeves'] }
 type Pick = { kind: SwagKind; key: string } | { sleeve: number }
 
 /**
  * The shelf by the till: sleeves for the deck one carries, and swag. For any shop's screen: it needs the shop as the server told of it, and
  * says what the keeper has to say. onTraded gets the shop as it is afterwards.
  */
-export function Stall({ shop, onSays, onTraded, onClose }: { shop: Shop; onSays(text: string): void; onTraded(shop: Shop): void; onClose(): void }) {
+export function Stall({ shop, onSays, onTraded, onClose }: { shop: Seller; onSays(text: string): void; onTraded(shop: Shop): void; onClose(): void }) {
   const player = usePlayer(), { pool } = useCards(), [pick, setPick] = useState<Pick | null>({ sleeve: shop.sleeves[0]?.kind ?? 1 }), [busy, setBusy] = useState(false)
   const coins = player?.coins ?? 0, deck = [...carried().entries()].filter(([, c]) => c.length).sort((a, b) => b[1][0].worth - a[1][0].worth), show = deck[0], card = show && pool?.byName.get(show[0])
   const goods = (['mats', 'backs', 'boxes', 'dice'] as SwagKind[]).flatMap(kind => SWAG[kind].map((s, n) => ({ kind, s, n }))).filter(x => stocked(shop.id, x.kind, x.n))

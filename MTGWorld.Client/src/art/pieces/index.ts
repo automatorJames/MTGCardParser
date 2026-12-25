@@ -3,6 +3,7 @@ import { bookstand } from './bookstand.ts'
 import { COTTAGE } from './cottage.ts'
 import { SHOP } from './shop.ts'
 import { SMITHY } from './smithy.ts'
+import { STORES } from './stores.ts'
 
 // Furniture, by the names that plans know it by (world/rooms). A new piece, or a file of them, is a file beside this one,
 // and its line here.
@@ -11,7 +12,8 @@ export interface PieceArt {
   piece: string
   /** The spot of the floor its model has as its middle: the origin, for whatever is made to be put anywhere. */
   at?: [number, number]
-  model(region: number): Model
+  /** seed is the room's (Area.seed): where rooms of one kind differ in color or in what lies about, they go by it. */
+  model(region: number, seed: number): Model
 }
 
 const PIECES = (): PieceArt[] => [
@@ -19,6 +21,7 @@ const PIECES = (): PieceArt[] => [
   ...SHOP,
   bookstand,
   ...SMITHY,
+  ...STORES,
 ]
 
 let known: Map<string, PieceArt> | null = null

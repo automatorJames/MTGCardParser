@@ -18,7 +18,7 @@ export class Chest {
     const all = new THREE.Group(), box = new THREE.Group(), { at, model } = pieceArt('chest')
     this.holds = holds
     box.position.set(-at![0], 0, -at![1])
-    kit.add(model(region), box, site)
+    kit.add(model(region, 0), box, site)
     this.lid.position.set(0, 0.47, -0.31)
     kit.add(lidModel(), this.lid, site)
     this.prize = new THREE.Mesh(kit.keep(new THREE.PlaneGeometry(0.3, 0.42)), kit.keep(shining(new THREE.MeshBasicMaterial({ map: kit.keep(pixelated(prize())), alphaTest: 0.5, side: THREE.DoubleSide }), 0.35)))
