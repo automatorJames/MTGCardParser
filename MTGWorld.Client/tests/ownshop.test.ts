@@ -101,6 +101,25 @@ test('whoever isn\u2019t served leaves by themselves, and creatures come as well
   sim.step(DT, { x: 0, y: 0 })
 })
 
+test('while a new set is out they come to the counter at least half as often again', () => {
+  const served = (rush: OwnShop['rush']) => {
+    const { sim, town, own } = inside(), shop = (more: Partial<OwnShop> = {}) => shopIn(town.id, { rush, ...more })
+    own.agree(sim, shop())
+    Object.assign(sim.player, { x: 9.1, y: 3.4 })
+    let n = 0, called = -99
+    until(sim, () => {
+      // The server's part: nobody new until so long after the last (OwnShop/Custom.cs).
+      if (sim.wants.some(w => w.kind === 'ask' && w.ask === 'ownshop-next') && sim.time - called >= (rush ? 8 : 20)) { called = sim.time; own.agree(sim, shop({ caller: caller({ seed: 40 + n, wants: 'talk' }) })) }
+      sim.wants = []
+      if (own.waiting(sim)) { n++; called = sim.time; own.agree(sim, shop()) }
+      return false
+    }, 240)
+    return n
+  }
+  const usual = served(null), rush = served({ set: 'arn', minutes: 40 })
+  assert.ok(rush >= usual * 1.5, `${usual} on other days and ${rush} in a rush`)
+})
+
 test('everything there is to tell is told in a line, with nothing left open in it', () => {
   const kinds = ['sold', 'above', 'rush', 'poor', 'dear', 'bare', 'fake', 'worn', 'back fake', 'back worn', 'burgled', 'burgled card', 'foiled lock', 'foiled dog', 'foiled dragon', 'others']
   for (const kind of kinds) for (let seed = 1; seed < 60; seed++) for (const creature of [null, 'Grizzly Bears', 'Tor Wauki']) {
