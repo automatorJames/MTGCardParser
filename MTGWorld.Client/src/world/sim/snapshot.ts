@@ -1,6 +1,6 @@
 import { placeOf } from '../places/index.ts'
 import type { Sim } from '../sim.ts'
-import { teleport } from './walk.ts'
+import { setFree, teleport } from './walk.ts'
 
 // What is remembered of a game between one visit and the next, as json. Who roams the world is not: they are others each time.
 
@@ -65,6 +65,7 @@ export function resume(sim: Sim, from: Snapshot) {
     const first = sim.world.sites.find(s => s.kind === steps[0] && String(s.id) === steps[1])
     if (first) teleport(sim, first.ex, first.ey + 0.8)
   }
+  setFree(sim)
   // Nobody stands over them as they come back.
   sim.mobs = sim.mobs.filter(a => a.post || Math.hypot(a.x - p.x, a.y - p.y) > 9)
   if (!sim.trail.length) sim.actors = sim.mobs

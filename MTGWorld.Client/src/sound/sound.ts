@@ -10,6 +10,7 @@ import { Player } from './music.ts'
 import { TOWN, type Track, type TrackName, TRACKS } from './score.ts'
 import { loudness, Seams } from './seams.ts'
 import { room, Synth } from './synth.ts'
+import { keepTime } from '../beat.ts'
 
 // Listens to the world and makes its noises: what happened, who is speaking, how the player walks, and the music, which
 // changes with the land and sounds as though from outside when one is within doors.
@@ -47,6 +48,7 @@ export class Sound {
   private readonly arpeggio = new Arpeggio()
   private clock = 0
   private readonly timer: number
+  private readonly untimed: () => void
   private readonly stop = new AbortController()
   private readonly last = new Map<string, number>()
   private playing = true
@@ -92,6 +94,7 @@ export class Sound {
     document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else wake() }, { signal })
     wake()
     this.timer = window.setInterval(() => this.keepPlaying(), 60)
+    this.untimed = keepTime(() => this.pulse)
   }
 
   /** How loud each is, from 0 to 1. The ear hears by ratios, so the middle of the slider is well under half. */
@@ -284,6 +287,7 @@ export class Sound {
   dispose() {
     clearInterval(this.timer)
     this.stop.abort()
+    this.untimed()
     void this.ctx.close()
   }
 }
