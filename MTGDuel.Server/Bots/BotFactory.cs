@@ -129,7 +129,7 @@ public static class BotFactory
 
         // (People: in the rollouts both sides fight as people do, two blockers on one attacker and even trades taken, by which the search judges its attacks.)
         var people = Flag("people", false);
-        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false), modes: Flag("modes", true), flow: Flag("flow", false), opens: Flag("opens", false), ambush: Flag("ambush", false));
+        HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false), modes: Flag("modes", true), flow: Flag("flow", false), opens: Flag("opens", true), ambush: Flag("ambush", false));
         // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;
@@ -146,7 +146,7 @@ public static class BotFactory
             "heuristic" => Restrained(seed),
             "search" => SearchAgent.Playing(Restrained, new SearchOptions(
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 2), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
-                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Arriving: Flag("arriving", false), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Within: Flag("within", false), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true), Along: Flag("along", false), Lurks: Flag("lurks", true), Opening: Flag("opening", true),
+                Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Arriving: Flag("arriving", true), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Within: Flag("within", true), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true), Along: Flag("along", false), Lurks: Flag("lurks", true), Opening: Flag("opening", true),
                 Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share,
                 // (closedeals=8 and the rest, as in the arena: a close choice is played out by good players first. Off until a match of this form is won.)
                 Strong: StrongChoice.Read(own.GetValueOrDefault, () => CloseJudgeFor(CloseJudge.Value, formatDecks)))),
