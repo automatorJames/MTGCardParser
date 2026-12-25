@@ -349,8 +349,9 @@ export class Sim {
   private flood(): Uint8Array {
     const { w, blocked } = this.world
     const seen = new Uint8Array(blocked.length)
-    const todo = [tileAt(this.world, this.player.x, this.player.y)]
-    seen[todo[0]] = 1
+    // With the gates shut each land is a world of its own, and all of them are lived in.
+    const todo = [this.player, ...this.world.sites.filter(s => s.kind === 'keep').map(s => ({ x: s.ex, y: s.ey }))].map(s => tileAt(this.world, s.x, s.y))
+    for (const k of todo) seen[k] = 1
     while (todo.length) {
       const k = todo.pop()!
       for (const n of [k - 1, k + 1, k - w, k + w]) if (n >= 0 && n < seen.length && !seen[n] && !blocked[n]) { seen[n] = 1; todo.push(n) }

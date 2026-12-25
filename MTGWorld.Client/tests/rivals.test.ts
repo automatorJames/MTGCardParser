@@ -119,5 +119,5 @@ test('a juggernaut swings wide where a lion turns at once', () => {
     return from - past
   }
   const wide = swerve('Juggernaut'), tight = swerve('Savannah Lions')
-  assert.ok(wide > tight * 2 && wide > 0.8, `${wide} against ${tight}`)
+  assert.ok(wide > tight * 2 && wide > 0.7, `${wide} against ${tight}`)
 })

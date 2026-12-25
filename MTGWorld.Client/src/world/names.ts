@@ -39,3 +39,16 @@ export function townName(r: Rng, region: number, used: Set<string>): string {
 }
 
 export const dungeonName = (n: number) => 'The ' + DUNGEONS[n % DUNGEONS.length]
+
+/** The castles of the patches, by the color that built them. No color has more than three. */
+const CASTLES = [
+  ['Castle Goodmorning', 'Fort Pardon', 'Bannerhall'],
+  ['Castle Ebb', 'The Soggy Turret', 'Quillwater'],
+  ['Castle Lament', 'The Crooked Crown', 'Fort Overdue'],
+  ['Castle Kaboom', 'Fort Shortfuse', 'The Scorched Teapot'],
+  ['Castle Acorn', 'Mosswick Tower', 'Fort Hedgehog'],
+]
+export const castleName = (color: number, n: number) => CASTLES[color][n % CASTLES[color].length]
+
+/** The eight gates: five in the ring, from white to blue and on round to green, and three to the middle. */
+export const PASSES = ['The Sentinels’ Gate', 'The Long Drawbridge', 'The Ribgate', 'The Broken Arch', 'The Lantern Hedge', 'The Cogwheel Door', 'The Tollhouse', 'The Humming Gate']

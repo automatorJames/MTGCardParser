@@ -50,7 +50,8 @@ export interface House {
   floors: number
 }
 
-export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'door' | 'exit' | 'thing'
+/** A pass is a gate between two cells of the world, a castle holds a patch, a landmark is a sight worth a walk, and a sign stands where roads fork. */
+export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'pass' | 'castle' | 'landmark' | 'sign' | 'door' | 'exit' | 'thing'
 
 export interface Site {
   id: number
@@ -71,6 +72,52 @@ export interface Site {
   reach?: number
   tall?: number
   verb?: string
+  /** Which of its kind it is: of the eight designs of gate, the eighteen landmarks (three to a land, in the order of LANDS), or the castles of a color. */
+  which?: number
+  /** The territory it stands in, if any. */
+  territory?: number
+  pass?: Pass
+  /** On a sign, the nearest place each way. */
+  ways?: { to: string; way: string }[]
+}
+
+/** The gate between two cells. The way through runs north to south. */
+export interface Pass {
+  /** The cells it joins, by their land: the one to the south, then the one to the north. */
+  joins: readonly [number, number]
+  closed: boolean
+  /** Where its guardian stands, before the bars on the south side and on the north. */
+  posts: readonly [{ x: number; y: number }, { x: number; y: number }]
+  /** The tiles the bars stand on, and how far the way through reaches to either side of its middle tile. */
+  bars: readonly number[]
+  half: number
+}
+
+/** The six lands that have a cell each, a keep and a heart. */
+export const LANDS = [White, Blue, Black, Red, Green, Colorless] as const
+
+/** What stands between two cells: too high, too deep or too thorny to cross. Reef is what it is where it runs through water, and Gate the masonry of a pass. */
+export const Barrier = { None: 0, Cliff: 1, Gorge: 2, Thorn: 3, Wreck: 4, Reef: 5, Gate: 6 } as const
+
+/** A stretch of land that is somebody's. */
+export interface Territory {
+  id: number
+  name: string
+  /** The land whose cell it is in. */
+  land: number
+  /** Hearts lie about the keeps and never change hands. */
+  heart: boolean
+  /** The color that has it now, and the one it had to begin with, in whose style its castle is built. */
+  owner: number
+  native: number
+  /** The id of its keep or castle. */
+  seat: number
+  /** The territories that border on it, or lie across no-man's land with nothing between. */
+  neighbors: number[]
+  /** How many tiles of land it has, and about where its middle is. */
+  size: number
+  x: number
+  y: number
 }
 
 export interface Area {
@@ -96,6 +143,23 @@ export interface Area {
   prize?: number
   /** What there is in a dungeon, and how things stand there. */
   den?: Den
+  /** In the overworld, for each tile: the land in whose cell it lies, what bars the way there (a Barrier value), and whose it is (a territory's id, or 0). */
+  cell?: Uint8Array
+  barrier?: Uint8Array
+  territory?: Uint8Array
+  /** In the order of their ids, which begin at 1. */
+  territories?: Territory[]
+}
+
+/** Whose land a point is in, if anyone's. */
+export const territoryAt = (a: Area, x: number, y: number): Territory | undefined => a.territories?.[(a.territory?.[tileAt(a, x, y)] ?? 0) - 1]
+
+/** Clears the way through a pass, for good. */
+export function openPass(a: Area, id: number) {
+  const s = a.sites.find(o => o.id === id && o.pass)
+  if (!s?.pass?.closed) return
+  s.pass.closed = false
+  for (const k of s.pass.bars) a.blocked[k] = 0
 }
 
 export const tileAt = (a: Area, x: number, y: number): number => {

@@ -71,7 +71,7 @@ export function makeTown(site: Site): Area {
         if (hash2(x, y, seed + 1) < 0.62) put(tree, x + 0.5 + (r() - 0.5) * 0.4, y + 0.5 + (r() - 0.5) * 0.4, true)
         continue
       }
-      if (area.houses.some(o => x >= o.x - 1 && x <= o.x + o.w && y >= o.y - 1 && y <= o.y + o.d)) continue
+      if (area.houses.some(o => x >= o.x - 1 && x <= o.x + o.w && y >= o.y - 1 && y <= o.y + o.d + 1)) continue
       const t = r()
       if (t < 0.05) put(tree, x + 0.5, y + 0.5, true)
       else if (t < 0.12) put(site.region === Black ? 'mushroom' : site.region === Heath ? 'heather' : site.region === Colorless ? 'wires' : 'flowers', x + 0.5, y + 0.5, false)
