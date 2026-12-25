@@ -248,7 +248,7 @@ first test: a specialist for one combo deck and one aggressive deck against the 
 
 Model training is on hold (the user's wish). In its place Opus agents play to win against the bot, a second agent reviews the games, and what holds up under strong play is mended; the user's own F8 reports come first. Live is a0ed8e633. To pick up, in this order:
 
-1. **Close choices played out** won their match (57.2%; `BOT-MODEL.md`) and are to be switched on in the service.
+1. **Close choices played out** won their match (57.2%; `BOT-MODEL.md`) and are live since the evening of 25 December. Not known: their worth with decks the trained judge doesn't know (Bloomburrow's), where the evaluation judges alone.
 2. **`hasty`** in its new form is measured harmless in 60 fresh games: on by default again (`SearchOptions`, the arena and `BotFactory`).
 3. **Done 25 December, evening:** the user's reports on Vengeful Possession (`h2-targets` merged, `better`; a borrowed creature goes along, `lent`), Baseball Bat's taps, blocks won by a pump (`pumps`), a pump on entering before the attack, and draws between the attack and the blocks. All but the last two were live by 16:53.
 4. **The match of `kills` and `ambush`** is read: 50.6% (48.9 to 52.3) of 2,000 games. Both stay off (`BOT-MODEL.md`).

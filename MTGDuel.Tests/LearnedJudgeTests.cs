@@ -65,8 +65,10 @@ public sealed class LearnedJudgeTests
         }
 
         SearchAgent Bot(params (string Key, string Value)[] settings) => (SearchAgent)BotFactory.Create(new("search", settings.ToDictionary(x => x.Key, x => x.Value)), 1, [Of("No Such Card", "Nor This One")]);
-        Assert.Null(Bot().StrongPlayer);
+        // As it won its match, unless told not to.
+        Assert.IsType<SearchAgent>(Bot().StrongPlayer(5));
         Assert.Null(Bot(("closedeals", "0"), ("closeplans", "4")).StrongPlayer);
+        Assert.IsType<SearchAgent>(Bot(("closedeals", ""), ("closeseconds", "")).StrongPlayer(5));
         var asked = Bot(("closedeals", "2"), ("closewithin", "0.04"));
         Assert.IsType<SearchAgent>(asked.StrongPlayer(5));
         Assert.Null(((SearchAgent)asked.StrongPlayer(5)).StrongPlayer);

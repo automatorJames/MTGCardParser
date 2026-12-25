@@ -30,6 +30,15 @@ public static class BotFactory
     /// <summary>How many rollouts the trained policy's word on a plan counts for in the search bot (<c>policy</c> in a bot's settings; 0 leaves it out). 0 until it has won a match; the match played it at 24.</summary>
     public const int PolicyWorth = 0;
 
+    /// <summary>
+    /// How the search bot plays its close choices out (<see cref="StrongChoice"/>) unless a setting says otherwise (<c>closedeals=0</c>: not at all): the form that won 57.2% of 600 games among the
+    /// Duskmourn draft decks (BOT-MODEL.md), and no longer than 5 seconds a choice.
+    /// </summary>
+    static readonly IReadOnlyDictionary<string, string> Close = new Dictionary<string, string>
+    {
+        ["closedeals"] = "8", ["closewithin"] = "0.04", ["closeplans"] = "4", ["closeturns"] = "2", ["closerolls"] = "8", ["closeweight"] = "0.4", ["closeplain"] = "1", ["closeseconds"] = "5",
+    };
+
     static readonly BotSetting[] Heuristic =
     [
         new("instants", "Chance to hold instants", "real", 0.25),
@@ -43,6 +52,8 @@ public static class BotFactory
         new("rollouts", "Rollouts per decision", "int", 64),
         new("horizon", "Horizon (turns)", "int", 2),
         new("threads", "Threads (0: all cores)", "int", 0),
+        new("closedeals", "Close choices played out (deals, 0: off)", "int", int.Parse(Close["closedeals"])),
+        new("closeseconds", "Seconds for a close choice at most", "real", double.Parse(Close["closeseconds"], CultureInfo.InvariantCulture)),
         .. PolicyWorth > 0 ? [new("policy", "Trained advice (worth so many rollouts, 0: none)", "int", PolicyWorth)] : Array.Empty<BotSetting>(),
     ];
 
@@ -130,6 +141,9 @@ public static class BotFactory
         // (People: in the rollouts both sides fight as people do, two blockers on one attacker and even trades taken, by which the search judges its attacks.)
         var people = Flag("people", false);
         HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), pairs: Flag("pairs", people), trades: Flag("trades", people), equips: Flag("equips", false), modes: Flag("modes", true), flow: Flag("flow", false), opens: Flag("opens", true), ambush: Flag("ambush", false), kills: Flag("kills", false));
+        // A close-choice setting as given, or its default where it isn't or is no number (a field left empty on the setup screen).
+        string CloseSetting(string key) => own.TryGetValue(key, out var given) && double.TryParse(given, NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+            ? (key is "closeseconds" or "closewithin" or "closeweight" ? x : Math.Round(x)).ToString(CultureInfo.InvariantCulture) : Close.GetValueOrDefault(key);
         // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
         HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true, kills: Flag("kills", false));
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;
@@ -148,8 +162,8 @@ public static class BotFactory
                 Rollouts: Whole("rollouts", 64), Horizon: Whole("horizon", 2), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true, Dwindling: Flag("dwindling", false), Arriving: Flag("arriving", true), Ganged: Flag("ganged", false), Partial: Flag("partial", false), Within: Flag("within", true), Fed: Flag("fed", true), PutOff: Flag("putoff", true), Tappers: Flag("tappers", true), Spare: Flag("spare", true), Order: Flag("order", true), Along: Flag("along", false), Lurks: Flag("lurks", true), Lends: Flag("lends", true), Midway: Flag("midway", true), Blocked: Flag("blocked", true), Finishes: Flag("finishes", true), Better: Flag("better", true), Lent: Flag("lent", true), Pumps: Flag("pumps", true), HeldAuras: Flag("heldauras", false), Opening: Flag("opening", true), Digs: Flag("digs", true), Unused: Flag("unused", true), Cycled: Flag("cycled", true), Landed: Flag("landed", true), Worn: Flag("worn", true), Hasty: Flag("hasty", false),
                 Policy: judge is null ? policy : new LearnedPolicy(judge), PolicyWeight: policy is null ? 0 : worth, ValueWeight: judge is null ? 0 : share,
-                // (closedeals=8 and the rest, as in the arena: a close choice is played out by good players first. Off until a match of this form is won.)
-                Strong: StrongChoice.Read(own.GetValueOrDefault, () => CloseJudgeFor(CloseJudge.Value, formatDecks)))),
+                // (closedeals=8 and the rest, as in the arena: a close choice is played out by good players first.)
+                Strong: StrongChoice.Read(CloseSetting, () => CloseJudgeFor(CloseJudge.Value, formatDecks)))),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(
                 Iterations: Whole("iterations", 48), Horizon: Whole("horizon", 1), Exploration: Real("explore", 0.5), Seed: seed, RolloutPolicy: Heuristic)),
             _ => throw new ArgumentException($"Unknown bot {spec.Kind}: {string.Join(", ", Kinds.Select(x => x.Kind))}"),

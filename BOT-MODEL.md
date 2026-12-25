@@ -476,11 +476,13 @@ The folder holds the program, the rules file, the decks and the judge. A part of
 
 **Checked before:** four games of seed 5,220,000 (not in the match), played by the start command on this machine alone, twice, with three games at once and with two: the same moves both times, 4 of 4, and none threw. The new side took 7.9 and 9.6 seconds a searched decision there, the old 0.43 and 0.49, on efficiency cores shared with other work; the longest single answer was 53 seconds against 1.6. No worker has been tried with this folder.
 
-### The result: better, and not switched on yet
+### The result: better, and live from the evening of 25 December 2026
 
 Read once on 25 December 2026, with all 600 games in and none thrown: playing close choices out won 343 and lost 257, **57.2% (95% interval by pairs 53.9% to 60.5%)**. By the rule above it goes live with `closeseconds=5`. That is still to be done: the settings of the new side as defaults of `search` in `BotFactory` (`closedeals=0` for none), then the six test groups and a publish.
 
 **What 5 seconds cut on eight cores**, reckoned from choices timed on 16 to 32 threads, not measured: 14 to 28% of 50 choices of a bot at horizon 1, and 3 to 5 of 7 in the match's form, with 6.0 to 7.6 of the 8 deals still counting. With 8 seconds it is 8 to 10%, and none to 2 of the 7. The "none of 52" above holds for 16 to 32 threads only. If the first live games show most double checks running into the limit, 8 seconds is the better value.
+
+**Switched on** as the default of `search` in `BotFactory` (`Close`; `closedeals=0` for none, both on the setup screen). On the machine the service runs on, nine turns of four saved games: 25 of 42 searched decisions were played out, 3.5 seconds on average; the limit cut 9, of which 7 kept 7 or 8 deals, one 3 and one none (the rollouts' choice stands then). One thing was added since the match: the worse of two targets for the same play isn't played out against the better one (`AtWorse`), which eight deals had preferred against a user's report. The trained judge has its say only among the Duskmourn draft decks, whose cards it knows; with other decks, the Bloomburrow ones too, the evaluation judges alone, and that form has not been matched.
 
 ## Kills and ambushes in the rollouts, fixed before its first game
 

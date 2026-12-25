@@ -736,7 +736,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (_options.Better)
             best = AtTheBetter(game, action, best, scale);
         if (_options.Strong is { Deals: > 0 } && StrongPlayer is not null)
-            best = PlayedOut(game, action.Player, best);
+            best = PlayedOut(game, action, best);
         if (_options.Hasty && HasteFirst(game, action, best, plans) is { } early)
             best = early;
         // (For recorded games: now and then another of the better plans.)
@@ -899,14 +899,26 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// <summary>What the last choice was played out for (<see cref="SearchOptions.Strong"/>): each plan, the rollouts' word, the good players' on the deals that counted, how many of those by the word after one turn as time was up, how long it took, and each playout and its word (deal by deal; 0 and null for one never begun). Null when it wasn't close.</summary>
     public (IReadOnlyList<(Plan Plan, double Mean, double? Strong)> Plans, int Deals, int Early, bool Changed, double Seconds, IReadOnlyList<double> Playouts, IReadOnlyList<double?> Words)? LastPlayedOut { get; private set; }
 
+    /// <summary>Whether a plan is the same play as <paramref name="best"/> at a target worse in some respect and better in none (<see cref="BetterTargets"/>).</summary>
+    Func<Plan, bool> AtWorse(Game game, ChooseAction action, Plan best)
+    {
+        static bool Aims(Plan p) => p is { Targets: [{ Object: not null }], Attackers: null, Blocks: null };
+        bool Same(Plan p) => Aims(p) && p.Action == best.Action && p.Mode == best.Mode && !ReferenceEquals(p, best);
+        return Aims(best) && _weighed.Any(x => Same(x.Plan)) && Run(game, action, best.Action, best.Mode) is { Found: { } prompt, State: { } asked }
+            ? p => Same(p) && BetterTargets.Better(asked, prompt, best.Targets[0], p.Targets[0]) : _ => false;
+    }
+
     /// <summary>The choice between the plans near the best one, once good players have played each on (<see cref="StrongChoice"/>).</summary>
-    Plan PlayedOut(Game game, PlayerId me, Plan best)
+    Plan PlayedOut(Game game, ChooseAction action, Plan best)
     {
         LastPlayedOut = null;
+        var me = action.Player;
         var strong = _options.Strong;
         if (_weighed.FindIndex(x => ReferenceEquals(x.Plan, best)) is not (>= 0 and var at) || _weighed[at].Mean is not { } own)
             return best;
-        var near = _weighed.Where((x, i) => i != at && x.Mean >= own - strong.Within).OrderByDescending(x => x.Mean).Take(strong.Plans - 1).Select(x => (x.Plan, Mean: x.Mean.Value)).Prepend((Plan: best, Mean: own)).ToList();
+        // (Better: the same play at a worse target isn't played out against the better one. Eight deals took Vengeful Possession back to the 2/2 beside the 3/3, as a user had reported it.)
+        var worse = _options.Better ? AtWorse(game, action, best) : _ => false;
+        var near = _weighed.Where((x, i) => i != at && x.Mean >= own - strong.Within && !worse(x.Plan)).OrderByDescending(x => x.Mean).Take(strong.Plans - 1).Select(x => (x.Plan, Mean: x.Mean.Value)).Prepend((Plan: best, Mean: own)).ToList();
         if (near.Count < 2 || !game.CanCopy)
             return best;
         var clock = Stopwatch.StartNew();

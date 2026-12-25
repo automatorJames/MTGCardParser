@@ -439,7 +439,7 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
     public void A_searching_bot_game_replays_exactly()
     {
         var sink = new ScriptedHuman(5);
-        var setup = new MatchSetup([new SeatSetup("Search", false, new BotSpec("search", new() { ["rollouts"] = "4" }), Deck("premodern/mono-black-aggro")),
+        var setup = new MatchSetup([new SeatSetup("Search", false, new BotSpec("search", new() { ["rollouts"] = "4", ["closedeals"] = "1", ["closeseconds"] = "0.5" }), Deck("premodern/mono-black-aggro")),
             new SeatSetup("Heuristic", false, new BotSpec("heuristic"), Deck("premodern/elves"))], Seed: 21);
         var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
         match.Start();

@@ -244,7 +244,7 @@ public static class RethinkCommand
                     if (seed == 1 && search is not null)
                         search.StudyPlayouts = Number("study", 0);
                     var response = agent is IGameDecisionMaker knowing ? knowing.Decide(game, decision) : agent.Decide(game.State, decision);
-                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? [], search?.Studied);
+                    return (Choice: search?.LastTaken is { } taken && taken.StartsWith(Named(response.Index), StringComparison.Ordinal) ? taken : Named(response.Index), Search: search?.LastSearch ?? [], search?.Studied, PlayedOut: search?.LastPlayedOut);
                 }).ToList();
                 if (asked.All(x => x.Search.Count == 0) && asked.All(x => x.Choice == Named(replay.Answers[index].Response.Index)))
                 {
@@ -256,6 +256,10 @@ public static class RethinkCommand
                 Console.WriteLine($"decision {index}, turn {turn} {game.State.Step}: then {Named(replay.Answers[index].Response.Index)}; now {string.Join(", ", asked.GroupBy(x => x.Choice).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
                 foreach (var plan in asked.SelectMany(x => x.Search).GroupBy(x => x.Plan).OrderByDescending(x => x.Average(y => y.WinChance)))
                     Console.WriteLine($"    {plan.Average(x => x.WinChance):P1}  {plan.Average(x => x.Rollouts),5:F1} rollouts  best {asked.Count(x => x.Search.Count > 0 && x.Search[0].Plan == plan.Key),2}  {plan.Key}");
+                // Close choices played out by good players: each plan's word, and what it took (deals that reached the end of it, and those cut short).
+                if (asked.Select(x => x.PlayedOut).Where(x => x is not null).Select(x => x.Value).ToList() is { Count: > 0 } outs)
+                    Console.WriteLine($"    played out {outs.Count} of {seeds} times, {outs.Average(x => x.Seconds):F1} s, {outs.Average(x => x.Deals):F1} deals ({outs.Average(x => x.Early):F1} cut short), changed {outs.Count(x => x.Changed)}: "
+                        + string.Join("; ", outs.SelectMany(x => x.Plans).GroupBy(x => x.Plan.Describe(game.State, choose.Options)).Select(g => (g.Key, Word: g.Average(x => x.Strong))).OrderByDescending(x => x.Word).Select(x => $"{x.Word:P1} {x.Key}")));
                 if (Number("each", 0) > 0)
                     foreach (var one in asked)
                         Console.WriteLine($"    {one.Choice} <= {string.Join(" | ", one.Search.Take(4).Select(x => $"{x.Plan} {x.WinChance:P1}/{x.Rollouts}"))}");

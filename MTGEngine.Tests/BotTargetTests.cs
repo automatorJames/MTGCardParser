@@ -183,6 +183,25 @@ public sealed class BotTargetTests
         Assert.Equal(turned, Aimed(true, out three) == three);
     }
 
+    // Played out by good players on eight deals, the choice went back to the 2/2: the worse of two targets isn't played out against the better one.
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public void A_worse_target_isnt_played_out_against_the_better_one(bool better)
+    {
+        var bot = new SearchAgent(new HeuristicAgent(1, restrain: true), new SearchOptions(Rollouts: 16, Horizon: 1, Seed: 1, Parallelism: 1, RolloutPolicy: s => new HeuristicAgent(s), HoldTricks: true, HoldInstants: true,
+            Better: better, Policy: new Says(x => x.CountersOf("+1/+1") > 0 ? 0.5 : 0.51), PolicyWeight: 1_000_000, Strong: new(2, Within: 1, Plans: 9))) { StrongPlayer = s => new HeuristicAgent(s) };
+        var first = new First(bot);
+        var game = Board(first, "Vengeful Possession");
+        var small = Creature(game, "face-down Elite Vanguard", P1);
+        var grown = Creature(game, "face-down Hill Giant with a +1/+1 counter", P1);
+        game.PlayTurn(P0);
+        var aims = first.PlayedOut.SelectMany(x => x.Targets ?? []).Select(x => x.Object).ToList();
+        if (better)
+            Assert.DoesNotContain(small, aims);
+        else
+            Assert.True(aims.Contains(small) && aims.Contains(grown));
+    }
+
     // What arrives and exiles something is aimed as it arrives, a choice of its own.
     [Fact]
     public void The_better_creature_goes_when_two_score_level_as_it_arrives()
@@ -207,11 +226,16 @@ public sealed class BotTargetTests
     {
         public ObjectId? Aimed { get; private set; }
 
+        /// <summary>The plans of every choice that was played out.</summary>
+        public List<Plan> PlayedOut { get; } = [];
+
         public DecisionResponse Decide(GameState state, Decision decision) => inner.Decide(state, decision);
 
         public DecisionResponse Decide(Game game, Decision decision)
         {
             var response = inner.Decide(game, decision);
+            if (decision is ChooseAction && inner.LastPlayedOut is { } played)
+                PlayedOut.AddRange(played.Plans.Select(x => x.Plan));
             if (decision is ChooseTargets && response.Targets is [{ Object: { } id }, ..])
                 Aimed ??= id;
             return response;
