@@ -98,6 +98,10 @@ public sealed class BotListedPlansTests
         var both = Blocks(Board(["Grizzly Bears"], ["Hill Giant", "Serra Angel"]), spare: true, "Hill Giant", "Serra Angel");
         Assert.Contains("Grizzly Bears on Hill Giant", both);
         Assert.DoesNotContain(both, x => x.Contains("Serra Angel"));
+        // What is face down may still be turned up.
+        var hidden = Board(["Grizzly Bears"], ["Hill Giant"]);
+        hidden.Emit(new TurnedFace(The(hidden, "Grizzly Bears"), FaceDown: true));
+        Assert.Equal([""], Blocks(hidden, spare: true, "Hill Giant"));
     }
 
     // Rip, Spawn Hunter and Arabella went on such blocks for a hair's difference: a creature worth keeping needs more of one than a Rat does.

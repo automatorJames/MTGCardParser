@@ -622,7 +622,7 @@ public static class CombatPlans
 
     /// <summary>
     /// Beside the good blocks, those with creatures that are little loss (one that leaves something behind as it dies, Innocuous Rat; a 0/2 with its abilities taken), each on the attacker it keeps the most damage of off;
-    /// and then, one at a time, the cheapest other blocker on each attacker. None of them survives or kills, so no other plan had them, and with nothing else to block there was no search at all.
+    /// and then, one at a time, the cheapest other blocker on each attacker, unless that is face down: the rollouts' player seldom turns one up and gave it away too lightly. None of them survives or kills, so no other plan had them, and with nothing else to block there was no search at all.
     /// </summary>
     static IEnumerable<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> SpareBlocks(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good)
     {
@@ -643,7 +643,7 @@ public static class CombatPlans
         foreach (var attacker in state.Battlefield.Where(x => x.Attacking && x.Controller != me && good.All(g => g.Attacker != x.Id)).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(x => x.Traits.IsCreature && Game.FewestBlockers(state, x.Object) <= 1).OrderByDescending(x => Dealt(x.Traits)))
             if (Blockers(state, x => x == me).Where(b => good.All(g => g.Blocker != b.Object.Id) && CanBlock(state, b, attacker) && Dealt(attacker.Traits) > Trampled(state, attacker.Traits, [b.Object]))
-                .OrderBy(b => EvaluationTerms.CreatureValue(b.Object, b.Traits)).FirstOrDefault() is { Object: { } cheapest })
+                .OrderBy(b => EvaluationTerms.CreatureValue(b.Object, b.Traits)).FirstOrDefault() is { Object: { FaceDown: false } cheapest })
                 yield return good.Add((cheapest.Id, attacker.Object.Id));
     }
 
