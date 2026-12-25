@@ -19,8 +19,8 @@ By eight in the morning of 2026-12-25 waves 0 to 5 are built and merged, but for
 
 | | Units |
 |---|---|
-| **Built** | F1 to F6; G1 to G7; D1 to D4; P1 to P3; E1 to E3; M1 to M3, M5 to M9; S1 to S5; N1 to N13; P4 and M4; the Sliver Queen's dungeon |
-| **Being built** | E4 creatures that keep up, and what the two critics found |
+| **Built** | F1 to F6; G1 to G7; D1 to D4; P1 to P3; E1 to E4; M1 to M3, M5 to M9; S1 to S5; N1 to N13; P4 and M4; the Sliver Queen's dungeon |
+| **Being built** | What the two critics found |
 | **Not begun** | Nothing that was planned |
 | **Not known** | How any of it feels to a person: the sounds are measured and unheard, and only bots have played the duels by which it is balanced |
 
