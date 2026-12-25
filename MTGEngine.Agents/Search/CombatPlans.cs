@@ -131,6 +131,9 @@ public static class CombatPlans
     static int PoisonLeft(GameState state, PlayerId me) =>
         state.OpponentsOf(me).Select(p => Math.Max(0, 10 - state.Player(p).Poison)).DefaultIfEmpty(10).Min();
 
+    /// <summary>For an audit: whether it is worth more for what it taps to do (see <see cref="TapUtility"/>).</summary>
+    internal static bool StaysForItsTap(GameState state, GameObject x) => TapUtility(Characteristics.Of(state, x));
+
     /// <summary>Whether the creature has an ability, not a mana ability, with {T} in its cost: what it does untapped.</summary>
     static bool TapUtility(Characteristics traits) =>
         traits.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).Any(n => n is AddMana));

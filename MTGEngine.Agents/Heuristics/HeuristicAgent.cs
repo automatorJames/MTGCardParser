@@ -172,7 +172,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var mainPhase = myTurn && state.IsMainPhase && state.StackIsEmpty;
         // A last card that's a land it has no use for stays in hand: an empty hand tells the opponent there's no trick.
         // (A second legendary land, lost to the legend rule, only when there's no other land to play.)
-        if (mainPhase && options.FindIndex(x => x is PlayLand && !Restraint.DuplicateLegend(state, me, x)) is var land and >= 0 && !Restraint.HoldLastLand(state, me)
+        if (mainPhase && options.FindIndex(x => x is PlayLand && !Restraint.DuplicateLegend(state, me, x)) is var land and >= 0 && !Restraint.HoldLastLand(state, me, beside: restrain)
             && (chooseLands ? BestLand(state, me, options) : land) is var playing && !Restraint.ReturnsOnlyItself(state, me, options[playing]))
             return DecisionResponse.Choose(playing);
 
@@ -563,9 +563,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// With <paramref name="scaling"/>, a land whose mana counts permanents (Gaea's Cradle: one for each creature) counts
     /// as making none while the player controls fewer than two of them, so a basic is played first.
     /// </summary>
-    internal static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands, bool scaling = false, bool wise = false)
+    internal static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands, bool scaling = false, bool wise = false, bool together = false)
     {
-        var spells = wise ? LandChoice.Scorer(state, me) : null;
+        var spells = wise ? LandChoice.Scorer(state, me, together) : null;
         var plenty = creatureLands && state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) >= 3;
         IEnumerable<Color> ColorsOf(CardDefinition land) => fetches ? LandColors(land).Colors.Concat(FetchColors(land)) : LandColors(land).Colors;
         var needed = new HashSet<Color>();

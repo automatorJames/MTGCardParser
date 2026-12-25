@@ -78,6 +78,83 @@ public sealed partial class SearchAgent
         return others;
     }
 
+    /// <summary>
+    /// The legal plays this bot wouldn't weigh at a choice, each with why (a filter by its name, a cap, a combination no rule makes), and those it would. It decides the choice for that,
+    /// so it's asked of a bot that plays no game. Mana abilities on their own aren't plays, nor is passing with a land to play. An attack or block: whose creature is in no listed one, or how it is put together.
+    /// </summary>
+    public (List<Plan> Weighed, List<(string Why, Plan Plan)> Out) LeftOut(Game game, ChooseAction choose, int most, List<string> tooMany)
+    {
+        var (state, me, options) = (game.State, choose.Player, choose.Options);
+        var listed = Plans(game, choose);
+        (_weighed, LastPlan) = ([], null);
+        var taken = Decide(game, choose);
+        var weighed = _weighed.Count > 0 ? _weighed.Select(x => x.Plan).ToList() : [LastPlan ?? new Plan(taken.Index)];
+        List<(string, Plan)> left = [];
+        var pass = options.FindIndex(x => x is PassPriority);
+        var last = state.ActivePlayer == me && state.Step == Step.Main2 && state.StackIsEmpty;
+        // What was listed and then struck out as the choice was made.
+        foreach (var p in listed.Where(p => !weighed.Any(w => w.Action == p.Action && w.Mode == p.Mode && w.Attackers == p.Attackers && w.Blocks == p.Blocks && (w.Targets ?? []).SequenceEqual(p.Targets ?? []))))
+            left.Add((_weighed.Count == 0 ? "struck: another taken unweighed"
+                : options[p.Action] is PassPriority ? "struck: passing, with something to cast"
+                : ChangesNoCombat(game, me, options, p, pass) ? "struck: a trick that changes nothing" : TapsAnAttackerForALand(game, me, options, p) ? "struck: taps an attacker with a land to play" : MovesItOnceMore(state, me, options, p) ? "struck: equipment moved again"
+                : Heuristics.Restraint.SacrificesLands(state, options[p.Action]) ? "struck: gives up lands"
+                : Heuristics.Restraint.ArrivesIdle(state, me, options[p.Action], _options.Returns) ? "struck: arrives idle"
+                : state.Step == Step.Main1 && NothingForCombat(game, me, options, p) ? "struck: nothing for this combat (Later)"
+                : ChangesNothingYet(game, me, options, p) ? "struck: as good later (Unhurried)" : "struck: other", p));
+        foreach (var (kind, plan) in Unweighed(game, choose, listed, most, tooMany))
+            left.Add((kind switch
+            {
+                "attack" => WhyNoAttack(state, me, listed, plan),
+                "block" => plan.Blocks.Count == 0 ? "block: none at all" : plan.Blocks.Any(b => !listed.Any(x => x.Blocks?.Contains(b) == true)) ? "block: this blocker on this attacker" : "block: these together",
+                "mode" or "target" => kind,
+                _ => WhyNot(state, me, options, plan.Action),
+            }, plan));
+        return (weighed, left);
+    }
+
+    string WhyNoAttack(GameState state, PlayerId me, List<Plan> listed, Plan plan)
+    {
+        if (plan.Attackers.Count == 0)
+            return "attack: none at all";
+        if (CombatPlans.DeadOnTheSwingBack(state, me, plan.Attackers))
+            return "attack: dead on the swing back";
+        var never = plan.Attackers.Where(a => !listed.Any(x => x.Attackers?.Contains(a) == true)).Select(state.Object).ToList();
+        return never.Any(x => CombatPlans.StaysForItsTap(state, x)) ? "attack: a creature that taps for something"
+            : never.Count > 0 ? "attack: a creature kept home" : "attack: these together";
+    }
+
+    /// <summary>Why an action is none of <see cref="Candidates"/>: the first of its rules that says so, asked again in their order.</summary>
+    string WhyNot(GameState state, PlayerId me, ImmutableList<LegalAction> options, int i)
+    {
+        var action = options[i];
+        var mine = state.Priority == state.ActivePlayer;
+        var bare = new SearchAgent(fallback, _options with { MaxCandidates = 1000 }) { _preferred = _preferred, _moved = _moved };
+        if (bare.Candidates(state, options).Contains(i))
+            return Candidates(state, options).Contains(i) ? "held: no target worth it" : "cap: too many actions";
+        SearchAgent With(SearchOptions o) => new(fallback, o with { MaxCandidates = 1000 }) { _preferred = _preferred, _moved = _moved };
+        foreach (var (name, freed) in new (string, SearchOptions)[] { ("pass, a land to play", _options with { LandDrop = false }), ("trick kept (HoldTricks)", _options with { HoldTricks = false }), ("instant kept in its own main phase (HoldInstants)", _options with { HoldInstants = false }),
+            ("trick for little damage (SaveTricks)", _options with { SaveTricks = false }), ("kept (Careful)", _options with { Careful = false }), ("kept (Timely)", _options with { Timely = false }), ("equipment moves once (EquipOnce)", _options with { EquipOnce = false }), ("another land better (WiseLands)", _options with { WiseLands = false }),
+            ("instant kept, a trick", _options with { HoldInstants = false, HoldTricks = false, SaveTricks = false }), ("instant kept, careful", _options with { HoldInstants = false, Careful = false }) })
+            if (With(freed).Candidates(state, options).Contains(i))
+                return "held: " + name;
+        if (action is PlayLand)
+            return Heuristics.Restraint.HoldLastLand(state, state.ActivePlayer) ? "held: the last land (HoldLastLand)" : "held: land";
+        if (action is PassPriority)
+            return "held: passing";
+        var rules = new (string Name, bool Says)[]
+        {
+            ("Pointless", action is ActivateAbility ability && Heuristics.Restraint.Pointless(state, me, ability)), ("DecksItself", Heuristics.Restraint.DecksItself(state, me, action)), ("DuplicateLegend", Heuristics.Restraint.DuplicateLegend(state, me, action)),
+            ("FogForNothing", Heuristics.Restraint.FogForNothing(state, me, action)), ("HelpsOnlyThem", Heuristics.Restraint.HelpsOnlyThem(state, me, action)), ("CountersNothing", Heuristics.Restraint.CountersNothing(state, me, action)), ("CounteredOnCast", Heuristics.Restraint.CounteredOnCast(state, me, action)),
+            ("RitualForNothing", Heuristics.Restraint.RitualForNothing(state, me, action)), ("SacrificesForLife", Heuristics.Restraint.SacrificesForLife(state, me, action)), ("FindsNothing", Heuristics.Restraint.FindsNothing(state, me, action)), ("ExpiresUnused", Heuristics.Restraint.ExpiresUnused(state, me, action)),
+            ("ReturnsOnlyItself", Heuristics.Restraint.ReturnsOnlyItself(state, me, action)), ("SpellWasted", Heuristics.Restraint.SpellWasted(state, me, action)), ("SpendsLifeSaver", Heuristics.Restraint.SpendsLifeSaver(state, me, action)), ("SpendsCombatAnswer", Heuristics.Restraint.SpendsCombatAnswer(state, me, action)),
+            ("land first, it discards", DiscardsOwnCards(state, action)), ("a land finder first", LandFinders(state, me, options) is { Count: > 0 } finders && !finders.Contains(i)),
+            ("shield, no threat", action is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, me)),
+            ("answer, nothing to answer", state.StackIsEmpty && mine && action is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card)),
+            ("own permanent on the stack", state.Stack.Count > 0 && state.Stack[^1].Controller == me && action is CastSpell),
+        };
+        return "held: " + (rules.Where(x => x.Says).Select(x => x.Name).FirstOrDefault() ?? "another rule");
+    }
+
     /// <summary>The other answers to what the rollouts' player decides on the way of <paramref name="plan"/>: X, yes or no, one of several, what is sacrificed, discarded or chosen besides the first target. Not cards nobody has seen.</summary>
     public List<(string Kind, Plan Plan)> OtherAnswers(Game game, ChooseAction choose, Plan plan)
     {
