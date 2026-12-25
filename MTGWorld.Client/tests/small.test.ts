@@ -139,3 +139,12 @@ test('a scarecrow stands by a road in every land, where one can stand before him
   sim.act()
   assert.equal((sim.wants[0] as { screen: string }).screen, 'scarecrow')
 })
+
+test('nobody in any town stands where the cart or the stand was put', () => {
+  for (let n = 0; n < 40; n++) {
+    const sim = begun(), site = sim.world.sites.filter(s => s.kind === 'town')[n]
+    if (!site) break
+    sim.enterTown(site)
+    for (const a of sim.actors) assert.ok(!sim.area.blocked[Math.floor(a.y) * sim.area.w + Math.floor(a.x)], `${site.name}: ${a.name}`)
+  }
+})
