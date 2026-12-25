@@ -20,9 +20,9 @@ public sealed class RegretModule(WorldStore store, WorldGame game) : IWorldModul
     public static void Remember(Work w, int player, Sale sale) => w.Put(player, At, JsonSerializer.Serialize(sale, WorldStore.Json));
 
     /// <summary>The last sale, if all of it is still on the shelf.</summary>
-    static Sale Last(Work w, int player) =>
+    static Sale Last(Work w, int player, bool take = false) =>
         w.State(player, At) is { } json && JsonSerializer.Deserialize<Sale>(json, WorldStore.Json) is { Wares.Count: > 0 } x
-            && w.Scalar<int>("select count(*) from WorldShelf with (updlock) where PlayerId = @player and ShopId = @Shop and WareId in @Wares", new { player, x.Shop, x.Wares }) == x.Wares.Count ? x : null;
+            && w.Scalar<int>($"select count(*) from WorldShelf {(take ? "with (updlock) " : "")}where PlayerId = @player and ShopId = @Shop and WareId in @Wares", new { player, x.Shop, x.Wares }) == x.Wares.Count ? x : null;
 
     public object View(int player) => store.Together(w => Last(w, player)) is { } x ? new BackView(x.Shop, x.Copies[0].Name, x.Copies.Count, x.Price) : null;
 
@@ -30,7 +30,7 @@ public sealed class RegretModule(WorldStore store, WorldGame game) : IWorldModul
     {
         store.Together(w =>
         {
-            if (Last(w, player) is not { } x || x.Shop != shop)
+            if (Last(w, player, true) is not { } x || x.Shop != shop)
                 throw new RefusedException("That one is gone.");
             w.Coins(player, -x.Price);
             w.Execute("delete WorldShelf where PlayerId = @player and ShopId = @shop and WareId in @Wares", new { player, shop, x.Wares });

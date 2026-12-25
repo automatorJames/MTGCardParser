@@ -23,7 +23,7 @@ const indoors = (sim: Sim, town: number, door: number) => {
 }
 
 test('in every duelists\u2019 hall four sit down for a game, no two alike, by the names the server has their decks under', () => {
-  const server = readFileSync(new URL('../../MTGWorld.Server/Rivals/HallPlayers.cs', import.meta.url), 'utf8')
+  const server = readFileSync(new URL('../../MTGWorld.Server/HallPlayers.cs', import.meta.url), 'utf8')
   for (const r of REGULARS) assert.ok(server.includes(`"${deckOf(r)}"`), r.name)
   const sim = fresh()
   for (const town of sim.world.sites.filter(s => s.kind === 'town').slice(0, 6)) {

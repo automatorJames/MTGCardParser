@@ -5,7 +5,7 @@ import type { Actor } from '../sim/types.ts'
 
 // Those who sit at the tables of a Duelists' Hall. Each will leave off their game for one with the player, once a day.
 
-/** What sort of player one is, by the name their deck goes by at the game's server (Rivals/HallPlayers.cs), and what they say: as they ask, and once they have had their game for the day. */
+/** What sort of player one is, by the name their deck goes by at the game's server (HallPlayers.cs), and what they say: as they ask, and once they have had their game for the day. */
 export interface Regular { name: string; strength: number; asks: string; done: string }
 export const REGULARS: readonly Regular[] = [
   { name: 'Goblin\u2019s Nephew', strength: 2, asks: 'You! You look like somebody with a card I\u2019d like. Uncle says always play for something.', done: 'Tomorrow! I have to tell Uncle how it went. I\u2019ll leave some of it out.' },
