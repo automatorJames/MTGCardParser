@@ -16,7 +16,7 @@ namespace MTGDuel.Server.Audit;
 /// players waste what is held for later, a counterspell above all. A line <c>strong</c> tells the wins of each and how far the play not weighed is ahead of the first and
 /// of the second weighed, with 95% intervals. A playout takes a thread five to twenty seconds, so name the choices: <c>at=113,240</c> (the number each line has)
 /// and <c>only=held back</c> (the kind); those are played on however far behind they were. <c>threads=6</c> is how many threads it takes (all of them otherwise).
-/// <c>passing=1</c> looks only at the attacks and blocks chosen where the player could do nothing but pass; <c>listed=1</c> only names the plans weighed at each choice, <c>listed=2</c> with the rollouts each got and the win chance seen.
+/// <c>passing=1</c> looks only at the attacks and blocks chosen where the player could do nothing but pass; <c>listed=1</c> only names the plans weighed at each choice, <c>listed=2</c> with the rollouts each got and the win chance seen, what an order of two plays came to (<see cref="SearchAgent.LastOrder"/>), and the time and rollouts in all.
 /// </summary>
 public static class UnweighedCommand
 {
@@ -80,8 +80,9 @@ public static class UnweighedCommand
                 choices++;
                 if (options["listed"] == "2")
                 {
+                    var (clock, before) = (System.Diagnostics.Stopwatch.StartNew(), weigher.Stats.Rollouts);
                     weigher.Decide(game, choose);
-                    Console.WriteLine($"searched\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{weigher.LastSearch.Count}\t{weigher.LastSearch.Sum(x => x.Rollouts)}\t{weigher.LastTaken}\t{string.Join(" / ", weigher.LastSearch.Select(x => $"{x.Plan} {x.WinChance:0.000} of {x.Rollouts}"))}\t{weigher.LastOrder}");
+                    Console.WriteLine($"searched\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{weigher.LastSearch.Count}\t{weigher.LastSearch.Sum(x => x.Rollouts)}\t{weigher.LastTaken}\t{string.Join(" / ", weigher.LastSearch.Select(x => $"{x.Plan} {x.WinChance:0.000} of {x.Rollouts}"))}\t{weigher.LastOrder}\t{clock.Elapsed.TotalMilliseconds:0} ms\t{weigher.Stats.Rollouts - before} rollouts");
                     return;
                 }
                 Console.WriteLine($"listed\t{name}\t{index}\tT{state.Turn}\t{state.Step}\t{plans.Count}\t{string.Join(" / ", plans.Select(x => x.Describe(state, choose.Options)))}");

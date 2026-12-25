@@ -130,7 +130,11 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
     {
         var state = now.State;
         if (decision is ChooseAction choose)
-            return Of(by, r).Describe(state, choose.Options);
+        {
+            // (Passing with no attack or no block is passing: one bot had that as its only plan, the other among several. If the declaration turns out another, that is told then.)
+            var plan = Of(by, r);
+            return (plan with { Attackers = plan.Attackers is { Count: 0 } ? null : plan.Attackers, Blocks = plan.Blocks is { Count: 0 } ? null : plan.Blocks }).Describe(state, choose.Options);
+        }
         string Name(ObjectId id)
         {
             if (state.Object(id) is not { } x)
