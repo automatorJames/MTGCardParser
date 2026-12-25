@@ -19,6 +19,8 @@ export const bountiesOf = (p: Player | null) => p?.parts?.bounties as Mine | und
 export const payOf = (p: Player | null) => p?.parts?.pay as Pay | undefined
 /** The picks that have been put off, or were there when the game was opened: they wait for the player, and nothing waits for them. */
 export const putOff = new Set<number>()
+/** Whether a table was left as the winner since the page was opened. What that paid is news even to a page that was opened in the middle of the duel. */
+export const since = { won: false }
 /** Whether there is one the player has yet to be shown. */
 export const undecided = (): boolean => !!payOf(current())?.picks.some(p => !putOff.has(p.id))
 export const useBounties = () => bountiesOf(usePlayer())

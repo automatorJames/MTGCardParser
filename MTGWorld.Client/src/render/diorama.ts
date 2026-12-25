@@ -269,7 +269,7 @@ export class Diorama {
     this.sudden = true
     this.people.clear()
     this.folk.clear()
-    this.marked = null
+    this.mark(null)
     if (this.inside) { this.scene.remove(this.inside.it.group); this.inside.it.dispose() }
     this.inside = null
     for (const k of this.kits) { this.scene.remove(k.group); k.dispose() }

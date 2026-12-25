@@ -22,8 +22,9 @@ export const beforeHiding = new Set<() => void>()
 
 /** Keeps a value under a key: soon, together with whatever else there is to keep, or at once. */
 export function save(key: string, value: unknown, atOnce = false) {
-  const player = current()
-  if (!player) return
+  const player = current() as { id: number; state?: object | null } | null
+  // Where it was never told what was kept, it knows nothing worth keeping in its place.
+  if (!player?.state) return
   const at = `${player.id}/state/${key}`, text = JSON.stringify(value)
   if (here.get(at) !== text) { here.set(at, text); due.add(at) }
   if (atOnce) send()

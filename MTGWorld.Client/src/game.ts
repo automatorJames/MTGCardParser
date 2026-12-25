@@ -156,6 +156,10 @@ export class Game {
 
   /** Makes a noise of the page's own, by its name in sound/noises. force says how much of it, however that one takes it. */
   noise(name: string, force = 1) { this.sound.noise(name, force) }
+  /** A few notes going up, out of the chord the land's music is on: for a card that comes, and more of them for a rarer one. */
+  chime(much: number) { this.sound.chime(much) }
+  /** Where a spot of the world is on the screen, so high above the ground. */
+  spot(x: number, y: number, up: number) { return this.view.project(x, y, up) }
 
   /** The two who have met are to have a duel, and the world waits for it. */
   duel() { this.sim.duel() }

@@ -57,6 +57,8 @@ export const landOut = (name: string, released: number): boolean => !name.endsWi
 export const gives = (price: number): number => Math.max(1, Math.floor(price / 2))
 
 let player: Player | null = null
+// Were this file changed under an open game, the new one would know no player, and the world would begin anew and be kept so.
+import.meta.hot?.accept(() => location.reload())
 const heard = new Set<() => void>()
 function have(p: Player | null) { player = p; for (const f of heard) f() }
 export const current = (): Player | null => player

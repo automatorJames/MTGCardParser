@@ -1,4 +1,4 @@
-import { type Area, Barrier, Ground, tileAt } from './world/area.ts'
+import { type Area, Barrier, Ground, type Site, tileAt } from './world/area.ts'
 import { COLOR_ACCENT, MOODS, SAND } from './art/palette.ts'
 import { hex, lit, mix, type RGB } from './art/pixels.ts'
 import { placeOf } from './world/places/index.ts'
@@ -91,11 +91,16 @@ export function framed(a: Area, x: number, y: number, size: number, span: number
   return { ox: from(a.w, x), oy: from(a.h, y), s }
 }
 
+/** Which things in a town are marked on its map, and in what color: the doors one looks for most stand out. */
+const DOOR = '#d9cbb4', DOORS: Record<string, string> = { 'Card Shop': '#ffc94a', 'The Inn': '#ff8f6b', 'Duelists\u2019 Hall': '#7db4ff' }
+const inTown = (t: Site): string | null => t.kind === 'door' || t.kind === 'shopfront' ? DOORS[t.name] ?? DOOR : t.name === 'Notice Board' ? '#ffffff' : t.kind === 'toy' ? '#e2a6ff' : null
+
 /** What there is at a spot of the small map, in a word: whatever is marked there, or else a place the player has seen. */
 export function wordAt(sim: Sim, size: number, span: number, u: number, v: number): string {
   const a = sim.area, { ox, oy, s } = framed(a, sim.player.x, sim.player.y, size, span)
-  if (a !== sim.world) return ''
   const off = (m: { x: number; y: number }) => Math.hypot((m.x - ox) * s - u, (m.y - oy) * s - v)
+  if (a.kind === 'town') return a.sites.filter(t => inTown(t) && off(t) < 11).sort((p, q) => off(p) - off(q))[0]?.name ?? ''
+  if (a !== sim.world) return ''
   const mark = sim.systems.flatMap(o => o.marks?.(sim) ?? []).filter(m => m.label && off(m) < Math.max(9, (m.ring ?? 0) * s + 3)).sort((p, q) => off(p) - off(q))[0]
   return mark?.label ?? a.sites.filter(t => placeOf(t).mark && chartOf(sim).has(t.x, t.y) && off(t) < 9).sort((p, q) => off(p) - off(q))[0]?.name ?? ''
 }
@@ -115,6 +120,10 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, span: number) {
     g.imageSmoothingEnabled = s < 1
   }
   g.drawImage(fog ? known(a, fog) : base(a), -ox * s, -oy * s, a.w * s, a.h * s)
+  if (a.kind === 'town') for (const h of a.houses) {
+    g.fillStyle = '#1d1426'; g.fillRect((h.x - ox) * s - 1.5, (h.y - oy) * s - 1.5, h.w * s + 3, h.d * s + 3)
+    g.fillStyle = '#a8763c'; g.fillRect((h.x - ox) * s, (h.y - oy) * s, h.w * s, h.d * s)
+  }
   // What is marked on it is drawn smaller the more there is of it to see.
   const shrink = Math.max(0.5, Math.min(1, Math.sqrt((s * SPAN.usual) / size)))
   const dot = (x: number, y: number, full: number, fill: string, square = false) => {
@@ -142,6 +151,7 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, span: number) {
     if (!closed) g.fillRect((x - ox) * s - w * 0.45, (y - oy) * s - w * 0.4, w * 0.9, w * 1.25)
     else for (const u of [-0.55, 0, 0.55]) g.fillRect((x - ox) * s + u * w - w * 0.1, (y - oy) * s - w * 0.55, w * 0.2, w * 1.3)
   }
+  if (a.kind === 'town') for (const t of a.sites) { const color = inTown(t); if (color) dot(t.x, t.y, color === DOOR ? 2.5 : 3.6, color, t.kind !== 'toy') }
   const marks = a.sites.flatMap(site => { const { mark } = placeOf(site); return mark ? [{ t: site, mark }] : [] })
   for (const { t, mark } of marks.sort((p, q) => Number(!!q.mark.under) - Number(!!p.mark.under))) {
     if (fog && !chartOf(sim).has(t.x, t.y)) continue

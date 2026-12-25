@@ -72,5 +72,5 @@ export const duelhall = home('duelists hall', [15, 10], [
 ], (sim, room, [marshal, ...players]) => {
   seatThem(room, players)
   const next = nextGoal(sim)
-  marshal.lines = ['Anybody at these tables will duel you, once a day each. You each stake a card, and the winner keeps both.', ...(next ? [`Once your deck is good, go and duel ${next.guardian.name}, the guardian at ${next.site.name}. Beat that one, and the next set of cards comes out.`] : []), ...marshal.lines]
+  marshal.lines = ['Anybody at these tables will duel you, once a day each. You each stake a card, and the winner keeps both.', ...(next ? [`Once your deck is good, go and duel ${next.guardian.name}, the guardian at ${next.site.name.replace(/^The /, 'the ')}. Beat that one, and the next set of cards comes out.`] : []), ...marshal.lines]
 })

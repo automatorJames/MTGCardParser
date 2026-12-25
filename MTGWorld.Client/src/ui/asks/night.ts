@@ -17,7 +17,8 @@ const coins = (n: number) => (n === 1 ? 'A coin' : `${n} coins`)
 async function given(path: string, body: unknown, page: Answering, tells: (got: Got) => string | null) {
   if (!current()) return
   const got = await world.post<Got>(path, body)
-  if (got.card) page.found(got.card, got.coins)
+  if (got.card) page.found(got.card, got.coins, got.again ? tells(got) ?? undefined : undefined)
+  if (got.again) return
   const told = tells(got)
   if (told) page.say(told)
 }
@@ -36,7 +37,8 @@ export const NIGHT: Record<string, Ask> = {
     held.delete(robber)
     if (!loot) return
     if (current()) await world.post(`/night/taken/${loot.id}/back`).catch(() => {})
-    page.say(loot.card ? `You have your ${loot.card} back.` : `${coins(loot.coins)}, back where ${loot.coins === 1 ? 'it belongs' : 'they belong'}.`)
+    if (loot.card) page.found(loot.card, 0, `You have your ${loot.card} back.`)
+    else page.say(`${coins(loot.coins)}, back where ${loot.coins === 1 ? 'it belongs' : 'they belong'}.`)
   },
   async robbed(with_, page) {
     const { robber, name } = with_ as { robber: number; name: string }, loot = await held.get(robber)

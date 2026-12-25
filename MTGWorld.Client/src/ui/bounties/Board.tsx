@@ -51,8 +51,8 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
               {hanging && !hanging.offers.length ? <p className="bare">There are no bounties on the board now. There will be new ones in the morning.</p> : null}
             </div>
           ) : null}
-          <section className="bounty-held" aria-label="What you hold">
-            <h3>{held.length ? `You hold ${many(held.length)} of ${many(most)}` : 'You hold no bounties'}</h3>
+          <section className={`bounty-held${town && held.some(h => h.ready) ? ' due' : ''}`} aria-label="What you hold">
+            <h3>{held.length ? `You hold ${many(held.length)} ${held.length === 1 ? 'bounty' : 'bounties'}${held.length < most ? `, and there is room for ${many(most - held.length)} more` : ''}` : 'You hold no bounties'}</h3>
             {held.length ? <ul>
               {held.map(h => (
                 <li key={h.id} className={h.ready ? 'ready' : undefined}>

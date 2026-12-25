@@ -1,5 +1,5 @@
 import { NOISES } from './noises/index.ts'
-import { Arpeggio } from './slash.ts'
+import { Arpeggio, tonesOf } from './slash.ts'
 import { Ground, landsAround, tileAt } from '../world/area.ts'
 import { type Feet, nudge, type Pulse } from '../feet.ts'
 import { WALKS } from '../gaits.ts'
@@ -185,10 +185,7 @@ export class Sound {
 
   /** What a blow of the player's sounds, in the manner of the land and over whatever the music is on by then. */
   private blow(later: number): (s: Synth) => void {
-    const t = this.ctx.currentTime + later + 0.01
-    let land: TrackName = 'glade', most = 0
-    for (const [name, level] of this.seams.levels) if (level > most) { most = level; land = name }
-    const chord = this.playing && most ? this.voice(land).player.chordAt(this.beat.beatAt(t)) : null
+    const t = this.ctx.currentTime + later + 0.01, { land, chord } = this.under(t)
     const [f, ...over] = this.arpeggio.next(chord ?? 'C', t).map(n => 440 * 2 ** ((n - 69) / 12))
     return s => slash(s, land, f, over)
   }
@@ -265,6 +262,20 @@ export class Sound {
     if (this.atTable === on) return
     this.atTable = on
     this.gate.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.12 : 0.6)
+  }
+
+  /** The land whose music is the loudest, and the chord it is on at that time. */
+  private under(t: number): { land: TrackName; chord: string | null } {
+    let land: TrackName = 'glade', most = 0
+    for (const [name, level] of this.seams.levels) if (level > most) { most = level; land = name }
+    return { land, chord: this.playing && most ? this.voice(land).player.chordAt(this.beat.beatAt(t)) : null }
+  }
+  /** A card has come: notes going up through the chord the music is on, the more of them the more the card is. */
+  chime(much: number) {
+    this.play('chime', 1, 0, 0, s => {
+      const tones = tonesOf(this.under(this.ctx.currentTime + 0.05).chord ?? 'C'), up = tones.length > 4 ? 0 : 12
+      for (let i = 0; i < 4 + much; i++) { const n = (tones[i] ?? tones[i % tones.length] + 12) + up, f = 440 * 2 ** ((n - 69) / 12); s.tone({ type: 'triangle', from: f, long: 0.18 + (i === 3 + much ? 0.3 : 0), vol: 0.12, at: i * 0.075 }) }
+    })
   }
 
   /** Something heard of the page and not of the world: a pack torn open, a card turned over. */

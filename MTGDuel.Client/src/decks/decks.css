@@ -63,9 +63,10 @@ button.small { font-size: 12px; padding: 1px 8px; }
 .deck-card:hover { outline: 2px solid var(--accent); }
 .deck-card.dim { opacity: 0.5; }
 .deck-card > .card { pointer-events: none; }
-.copies { position: absolute; top: 6%; right: 6%; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 0 7px; font-weight: 700; font-size: 13px; }
+/* Both lie on the picture, where they hide neither the cost nor the text. */
+.copies { position: absolute; top: 11%; right: 6%; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 0 7px; font-weight: 700; font-size: 13px; }
 .copies.full { border-color: var(--good); color: var(--good); }
-.owned { position: absolute; left: 6%; bottom: 4%; background: rgba(0, 0, 0, 0.82); border-radius: 8px; padding: 0 7px; font-size: 12px; color: var(--text); }
+.owned { position: absolute; left: 6%; bottom: 45%; background: rgba(0, 0, 0, 0.82); border-radius: 8px; padding: 0 7px; font-size: 12px; color: var(--text); }
 .owned.none { color: var(--muted); }
 .only-mine { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
 .copies .sb { font-size: 11px; color: var(--accent-2); margin-left: 2px; }
@@ -88,7 +89,7 @@ button.small { font-size: 12px; padding: 1px 8px; }
 
 /* Preview and list */
 .builder-preview { padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
-.builder-preview img { width: 100%; max-width: 410px; border-radius: 16px; }
+.builder-preview > img { width: 100%; max-width: 410px; border-radius: 16px; }
 .builder-preview.empty { height: 120px; justify-content: center; }
 .preview-facts { text-align: center; }
 .deck-list-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 8px 10px; gap: 8px; }
