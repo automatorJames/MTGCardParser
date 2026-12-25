@@ -212,6 +212,21 @@ Written on 24 December 2026 at 21:00, after `policy-n1` at weight 24 lost its ma
 
 **The rule from now on.** A policy goes to a match only if by this measure, at the weight the guard gives it, it is worth **at least +6 points a game with its interval above 0**, on n1's deals kept back and the later deals of seed 150,000,000 together (neither taught to it, the latter read once, for one candidate). The bar is twice what `policy-n1` had, which a match couldn't see. The match and what follows from it stay as written above.
 
+### Where the rollouts' word goes wrong against a strong turn
+
+Read on 24 December 2026 from all 22,107 decisions of n1, with the first 4,014 of n2 as a fresh check: each plan's word in the rollouts (simple players, the hand-made judge after the next turn) against the word after one strong turn, by the hand-made judge and by the learned ones. Knowing the strong word of one other deal would change 5.7 choices a player-game and be worth 10.9 points (2.1 either way): 5.0 in the own first main phase, 3.2 in the own attacks, 1.0 in the second main phase, 0.6 in blocks. A big lead in the rollouts shrinks by about 40% in strong play whatever the plan is, so a kind of plan is misjudged only where it shrinks by more than that.
+
+- **Attacks that only two blockers together stop.** The one clear misplay: the simple player never puts two blockers on one attacker. Such an attack (858 plans, taken 0.47 times a game) is worth 3.6 points less against staying home than the rollouts say by the hand-made judge (1.1 either way) and 5.7 by the learned ones (1.5), other attacks about 0.3 and 1.0; on n2 4.0 and 5.2 against 0.8 and 1.7. At most 0.6 points a game are at stake, and a flat charge gains nothing, as most of these attacks are still right: the rollouts have to play the block (`ganged`, built and off).
+- **Dead by the next turn with another plan that lives.** 0.11 choices a game, but about ten points each: 1.1 points a game (0.7 either way), and as much on n2. The simple player attacks with everything only where that is lethal past one block each. A charge on attacks that leave the player open to it loses 0.2 to 0.8 points a game, as most of them are right. Not tried: a strong playout only where the opponent's whole power reaches the player's life.
+- **Equipment** is worth 1 to 2 points more to its owner in strong hands (hand-made judge only): equipping has no role for the simple player, which does it at random, one time in twelve. Not shown to change a choice.
+- **No misplay found** behind removal (the hand-made judge likes it better cast than the learned ones do), even trades, single blocks or attacks into open mana. Rooms in the first main phase are overrated by one to two points, but making them wait gains 0.1 (0.3 either way); the land before a spell within four points gains 0.1 (0.6) on n1 and 1.2 (1.0) on n2.
+
+Most of the 10.9 points fit no pattern found. How much of it is only the luck of few rollouts isn't known; asking the same decisions again with 256 and 1,024 rollouts is to tell.
+
+### More decisions don't make a better policy
+
+Read on 24 December 2026, the last look at policies for now. Whole networks from `e-words`, taught the three judges' mean after one strong turn, three seeds each, on 8,833 decisions (half of n1), 17,707 (all of n1 but the deals kept back) and 21,437 (with n2, which ended early at 4,703 decisions). By the measure above, on the 4,400 decisions of the deals kept back, at weight 24: +2.2, +2.3 and +1.7 points a game, `e-words` itself +1.2, each with an interval from below 0 to about +6. Twice the decisions: 0.0 more (-1.4 to 1.4); 2.4 times: -0.5 (-2.2 to 1.1); at weight 16, and by the words after one turn, the same. None comes near the +6 a match asks for, and a gain of that size from more of the same recording is ruled out. What the next turn finds out has to be played, or the rollouts' players mended.
+
 ## Notes of 23 December 2026: outside data and other projects
 
 Looked up on the web; what a source says is marked where it wasn't checked at the source itself.
