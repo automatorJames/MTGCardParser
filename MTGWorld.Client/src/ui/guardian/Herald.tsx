@@ -38,7 +38,8 @@ function Herald({ game, player }: WidgetProps) {
     if (!player || !part || sim.scene || sim.encounter || sim.against) return
     guardiansOf(sim).heed(sim, part.beaten.map(b => b.key))
     if (player.released > sim.released) out(game)
-    if (asked.current) return
+    // The prize waits until the banner has been seen, which it would lie over.
+    if (asked.current || banner) return
     asked.current = true
     const due = part.beaten.find(b => !b.chosen)
     if (due) sim.wants.push({ kind: 'ask', ask: 'guardian-spoils', with: { key: due.key } })

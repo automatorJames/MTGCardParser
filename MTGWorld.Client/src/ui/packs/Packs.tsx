@@ -27,7 +27,7 @@ export default function Packs({ with: at, onClose, game }: ScreenProps) {
         <div className="packs-body">
           {packs.sealed.length ? (
             <section aria-label="Yours, unopened">
-              <h3>{shop ? 'Yours, unopened' : 'Which one first?'}</h3>
+              <h3>{shop ? 'Yours, unopened' : packs.sealed.length > 1 ? 'Which one first?' : 'Still shut'}</h3>
               <div className="pack-row">{packs.sealed.map(s => (
                 <button key={s.set} className="pack-one yours" onClick={() => setOpening({ key: `p${s.id}`, set: s.set, name: s.name, cards: cardsOf(s.set), pack: s.id })}>
                   <span className="pack-heap">{Array.from({ length: Math.min(3, s.count) }, (_, i) => <PackPicture key={i} set={s.set} name={s.name} cards={cardsOf(s.set)} />)}</span>

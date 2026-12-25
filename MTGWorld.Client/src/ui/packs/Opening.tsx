@@ -87,7 +87,7 @@ export function Opening({ set, name, cards: count, pack, loose, left, noise, onO
               {Array.from({ length: Math.min(5, cards.length - turned) }, (_, i) => <i key={i} className="back" style={{ translate: `${i * -1.5}px ${i * -2.5}px` }} />)}
             </button>
           ) : null}
-          <footer style={{ height: under - 40 }}>
+          <footer style={{ height: under - 40, '--by': `${width / 2 + 24}px` } as React.CSSProperties}>
             {!done ? (
               <><span className="count">{last ? 'The last one' : `${cards.length - turned} to turn`}</span>{!last && cards.length - turned > 2 ? <button onClick={() => setRushing(true)}>Turn all but the last</button> : null}</>
             ) : (

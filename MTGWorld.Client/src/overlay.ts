@@ -213,7 +213,8 @@ export class Overlay {
       const y = at && Math.max(set ? 42 : 24, at.y - (foe.mood === 'notice' || foe.mood === 'chase' || foe.mood === 'fume' ? 40 : 12))
       if (at) { this.name(foe.name, at.x, y! - (set ? 17 : 0), 19, 1, -1, '#ffe08a'); if (set) this.name(set, at.x, y!, 14, 1, -2, '#d8cfe8') }
     }
-    if (hover && hover !== of && hover !== foe) {
+    // Whoever sits on a seat that goes by their name is named once.
+    if (hover && hover !== of && hover !== foe && hover.name !== foe?.name) {
       const at = view.project(hover.x, hover.y, topOf(hover))
       if (at) this.name(hover.name, at.x, at.y - 4, 18, 1, -1, '#ffe08a')
     }

@@ -11,7 +11,7 @@ import './guardian.css'
 /** What a beaten guardian owes: the coins are in the purse already, and one card of three is the player's to choose. */
 function Prize({ with: w, onClose, say }: ScreenProps) {
   const g = guardianOf((w as { key: string }).key)!, { pool, values } = useCards(), part = partOf(usePlayer()), due = part?.beaten.find(b => b.key === g.key), fresh = due && due.set !== null && due.set === part!.news.set ? part!.news.name : null, [taken, setTaken] = useState<string | null>(null)
-  const take = (card: string) => { setTaken(card); choose(g.key, card).then(() => { say(`${card} is yours.`); onClose() }, e => { say((e as Error).message); onClose() }) }
+  const take = (card: string) => { setTaken(card); choose(g.key, card).then(() => { say(`${card} is yours.${fresh ? ' The pack is in your bag, under Packs.' : ''}`); onClose() }, e => { say((e as Error).message); onClose() }) }
   return (
     <div className="sheet guardian prize" role="dialog" aria-label={`What ${g.name} owes you`}>
       <Portrait look={g.look} />
