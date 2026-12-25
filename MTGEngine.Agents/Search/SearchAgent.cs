@@ -576,7 +576,8 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             && LeastIncoming(game, action, plans, best) is { } holding)
             best = holding;
         // PutOff: what waits for the second main phase was the best use of the mana. It waits, and what leaves it the mana goes first: a land, a spell beside it, or nothing.
-        if (putOff.Contains(best))
+        // (Not where it is clearly better than all of those: the mana kept for it went on turning a creature face up at the start of combat, with the game won by Shattered Yard's door.)
+        if (putOff.Contains(best) && _means.Max(x => x.Mean) - _all.Where(x => !putOff.Contains(x.Plan)).Select(x => x.Mean).DefaultIfEmpty(0).Max() < AtOnce * scale)
             best = _all.Where(x => !putOff.Contains(x.Plan) && (action.Options[x.Plan.Action] is PassPriority or PlayLand || PaysForBoth(game, action, x.Plan, best))).OrderByDescending(x => x.Mean).FirstOrDefault().Plan
                 ?? (action.Options.FindIndex(x => x is PassPriority) is var waiting and >= 0 ? new Plan(waiting) : best);
         // Its own first main phase: a permanent that does nothing for this combat (a creature without haste) waits for the
@@ -846,6 +847,9 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             _blockPlan = (state.Turn, plan.Blocks);
         return DecisionResponse.Choose(plan.Action);
     }
+
+    /// <summary>How much better than everything else what could wait for the second main phase must be to be done at once.</summary>
+    const double AtOnce = 0.05;
 
     /// <summary>Whether <paramref name="then"/> can still be done after <paramref name="first"/>: carried out on a copy, for the first may tap the one source of a colour (five lands left, and none for Shattered Yard's {R}).</summary>
     static bool PaysForBoth(Game game, ChooseAction action, Plan first, Plan then)

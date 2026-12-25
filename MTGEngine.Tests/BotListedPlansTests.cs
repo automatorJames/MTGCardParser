@@ -175,6 +175,19 @@ public sealed class BotListedPlansTests
         Assert.DoesNotContain("unlock", watched.First);
     }
 
+    // The same turn: what waits is done at once where nothing else comes near it. Left for the second main phase, its mana went on turning a creature face up at the start of combat.
+    [Fact]
+    public void What_waits_is_done_at_once_where_it_is_clearly_best()
+    {
+        // (And the land it draws.)
+        var watched = new Watched(Bot());
+        var game = Board(watched, [.. Enumerable.Repeat("Mountain", 4), "Hill Giant", "Glassworks // Shattered Yard"], ["Serra Angel", "Serra Angel", "Serra Angel"], "Raging Goblin");
+        game.Emit(new LifeChanged(P0, 3 - game.State.Player(P0).Life, "test"));
+        game.Emit(new LifeChanged(P1, 1 - game.State.Player(P1).Life, "test"));
+        game.PlayTurn(P0);
+        Assert.True(watched.First.StartsWith("unlock", StringComparison.Ordinal), $"{watched.First}: {string.Join(" / ", watched.Weighed)}");
+    }
+
     // 072604-65c3e76be6 T10: Final Vengeance manifested a creature, and Enduring Courage, which gives each creature that enters haste and +2/+0, was cast after it: four damage less
     // for the same cards. The search weighs one play at a time, and what the rollouts' player does next was seldom the other.
     [Theory]
