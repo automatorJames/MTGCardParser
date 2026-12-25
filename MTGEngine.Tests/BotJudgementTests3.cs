@@ -619,6 +619,33 @@ public sealed class BotJudgementTests3
         Assert.Equal(0, Fed(["Bashful Beastie"], ["Slavering Branchsnapper"], "Scorching Dragonfire"));
     }
 
+    // The user's report: Midnight Mayhem's three Gremlins, with menace and haste, stayed home from a lone 2/2, for it would have killed one: it couldn't
+    // block any of them. Nor does one blocker stop a creature with menace that swings back.
+    [Fact]
+    public void One_blocker_keeps_no_creature_with_menace_home()
+    {
+        Game Fight(IDecisionMaker first, int wurms, PlayerId with) => Board(first, new PassiveAgent(), "Mountain", 5, [("Boggart Brute", with, Zone.Battlefield), .. Enumerable.Repeat(("Craw Wurm", with == P0 ? P1 : P0, Zone.Battlefield), wurms)]);
+        bool Sent(int wurms) => Fight(null, wurms, P0) is var game && CombatPlans.SensibleAttack(game.State, P0, [The(game, "Boggart")]).Count > 0;
+        bool Listed(int wurms) => CombatPlans.Attacks(Fight(null, wurms, P0).State, P0).Any(x => x.Count > 0);
+        Assert.Equal((true, true, false, false), (Sent(1), Listed(1), Sent(2), Listed(2)));
+
+        bool Dead(int wurms)
+        {
+            var game = Fight(null, wurms, P1);
+            game.Emit(new LifeChanged(P0, -17, "test"));
+            return CombatPlans.DeadOnTheSwingBack(game.State, P0, []);
+        }
+        Assert.Equal((true, true, false), (Dead(0), Dead(1), Dead(2)));
+
+        Assert.Equal(12, Count(12, seed =>
+        {
+            var game = Board(Bot(seed), new HeuristicAgent(seed), "Mountain", 3, ("Plains", P0, Zone.Battlefield), ("Midnight Mayhem", P0, Zone.Hand), ("Grizzly Bears", P1, Zone.Battlefield));
+            var start = game.Log.Count;
+            game.PlayTurn(P0);
+            return game.Log.Skip(start).OfType<AttackersDeclared>().Any(x => x.Attackers.Count == 3) && game.State.Player(P1).Life == 17;
+        }));
+    }
+
     static void On(Game game, string aura, string creature) => game.Emit(new Attached(The(game, aura), The(game, creature)));
 
     // Final Vengeance ("sacrifice a creature or enchantment") at Overlord of the Mistmoors, under Unable to Scream, took the Unable to Scream

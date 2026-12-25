@@ -37,7 +37,7 @@ public static class CombatPlans
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(b => BlockDamage(b.Traits));
         bool Evasive((GameObject Object, Characteristics Traits) a) =>
             Unblockable(a.Traits)
-            || blockers.All(b => !CanBlock(state, b, a));
+            || TooFew(state, blockers, a);
         // A creature worth more for what it taps to do than for its damage (Mother of Runes, Whipcorder) stays home when a
         // blocker could kill it: attacking taps it, so it can't protect or tap anything, and it trades with a mana dork.
         // Unless the attack could win: all the attackers' power reaching the opponent's life.
@@ -117,6 +117,13 @@ public static class CombatPlans
     /// <summary>Whether the creature has an ability, not a mana ability, with {T} in its cost: what it does untapped.</summary>
     static bool TapUtility(Characteristics traits) =>
         traits.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).Any(n => n is AddMana));
+
+    /// <summary>
+    /// Whether these can't block the attacker, for none of them could or for it takes more than there are: three Gremlins with menace stayed home
+    /// from a lone 2/2.
+    /// </summary>
+    static bool TooFew(GameState state, IEnumerable<(GameObject Object, Characteristics Traits)> blockers, (GameObject Object, Characteristics Traits) attacker) =>
+        blockers.Count(b => CanBlock(state, b, attacker)) < Game.FewestBlockers(state, attacker.Object);
 
     static bool CanBlock(GameState state, (GameObject Object, Characteristics Traits) blocker, (GameObject Object, Characteristics Traits) attacker) =>
         !Unblockable(attacker.Traits)
@@ -599,7 +606,8 @@ public static class CombatPlans
             .Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits)).OrderByDescending(x => BlockDamage(x.Traits)).ToList();
         var blockers = able.Select(x => x.Traits).ToList();
         var life = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
-        bool Evasive(Characteristics a) => Unblockable(a) || a.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"));
+        bool Evasive((GameObject Object, Characteristics Traits) a) => Unblockable(a.Traits) || a.Traits.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"))
+            || Game.FewestBlockers(state, a.Object) > 1 && TooFew(state, able, a);
         int Damage(Characteristics a) => Math.Max(0, a.Power) * (a.HasKeyword("DoubleStrike") ? 2 : 1);
         // Exalted only rewards attacking alone. Keep a zero-power attacker home when another creature attacks.
         if (exalted && attackers.Count > 1)
@@ -617,25 +625,25 @@ public static class CombatPlans
             if (alone >= attackers.Sum(x => Damage(x.Traits)))
                 attackers = [best];
         }
-        var blockable = attackers.Where(x => !Evasive(x.Traits)).Select(x => Damage(x.Traits)).OrderByDescending(x => x).ToList();
-        var through = attackers.Where(x => Evasive(x.Traits)).Sum(x => Damage(x.Traits)) + blockable.Skip(blockers.Count).Sum();
+        var blockable = attackers.Where(x => !Evasive(x)).Select(x => Damage(x.Traits)).OrderByDescending(x => x).ToList();
+        var through = attackers.Where(x => Evasive(x)).Sum(x => Damage(x.Traits)) + blockable.Skip(blockers.Count).Sum();
         if (through >= life)
             return attackers.Select(x => x.Object.Id).ToImmutableHashSet();
         // Lethal in poison the same way: what's left after each blocker stops the most poisonous attacker it can.
-        var poisonThrough = attackers.Where(x => Evasive(x.Traits)).Sum(x => PoisonDealt(x.Traits))
-            + attackers.Where(x => !Evasive(x.Traits)).Select(x => PoisonDealt(x.Traits)).OrderByDescending(x => x).Skip(blockers.Count).Sum();
+        var poisonThrough = attackers.Where(x => Evasive(x)).Sum(x => PoisonDealt(x.Traits))
+            + attackers.Where(x => !Evasive(x)).Select(x => PoisonDealt(x.Traits)).OrderByDescending(x => x).Skip(blockers.Count).Sum();
         if (poisonThrough > 0 && poisonThrough >= PoisonLeft(state, me))
             return attackers.Select(x => x.Object.Id).ToImmutableHashSet();
-        var safe = attackers.Where(x => Evasive(x.Traits) || LeftToBlock(state, me, x.Object, x.Traits, able).All(b => x.Traits.Toughness > BlockDamage(b.Traits)) || trades && Trades(state, me, x)).ToList();
+        var safe = attackers.Where(x => Evasive(x) || LeftToBlock(state, me, x.Object, x.Traits, able).All(b => x.Traits.Toughness > BlockDamage(b.Traits)) || trades && Trades(state, me, x)).ToList();
         // With two blockers for each attacker they can block, one that the two biggest kill together stays home too.
         // (With trades, only what its blockers do in these rollouts keeps an attacker home: by the rougher rule below a manifested card beside
         // Cynical Loner held Arabella off, though the two never blocked her together, so making it looked better than killing her.)
         if (pairs && trades)
             safe = safe.Where(x => !OfferedToTwo(state, me, x.Object.Id)).ToList();
-        else if (pairs && blockers.Count >= 2 && blockers.Count >= 2 * safe.Count(x => !Evasive(x.Traits)))
+        else if (pairs && blockers.Count >= 2 && blockers.Count >= 2 * safe.Count(x => !Evasive(x)))
         {
             var two = blockers.Select(b => (long)BlockDamage(b)).OrderByDescending(x => x).Take(2).Sum();
-            safe = safe.Where(x => Evasive(x.Traits) || x.Traits.Toughness > two || x.Traits.HasKeyword("Indestructible")).ToList();
+            safe = safe.Where(x => Evasive(x) || x.Traits.Toughness > two || x.Traits.HasKeyword("Indestructible")).ToList();
         }
         return safe.Select(x => x.Object.Id).ToImmutableHashSet();
     }
@@ -674,9 +682,9 @@ public static class CombatPlans
         var through = 0;
         foreach (var attacker in theirs)
         {
-            var blocker = blockers.FindIndex(b => CanBlock(state, b, attacker));
-            if (blocker >= 0)
-                blockers.RemoveAt(blocker);
+            var against = blockers.Where(b => CanBlock(state, b, attacker)).Take(Game.FewestBlockers(state, attacker.Object)).ToList();
+            if (against.Count > 0 && !TooFew(state, against, attacker))
+                blockers.RemoveAll(against.Contains);
             else
                 through += attacker.Traits.Power * (attacker.Traits.HasKeyword("DoubleStrike") ? 2 : 1);
         }
