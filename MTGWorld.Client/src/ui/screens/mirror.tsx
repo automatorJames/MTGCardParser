@@ -10,7 +10,7 @@ import { Creature, HatPicture, Hero, useClock } from '../small/Sprite.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
 /** Where a hat that one hasn't got is to be looked for. */
-const hint = ({ from, name }: HatWords) => from === 'shop' ? `${name}. The hatter has one.` : from === 'bounty' ? 'Last seen on somebody with a price on their head.' : from === 'night' ? 'Last seen after dark, on somebody who was running.' : `Last seen on ${nameOf(from)}.`
+const hint = ({ from, name }: HatWords) => from === 'shop' ? `${name}. The hatter has one.` : from === 'bounty' ? 'Last seen on somebody with a price on their head.' : from === 'night' ? 'Last seen after dark, on somebody who was running.' : from === 'sundial' ? 'It takes years to grow. There are ways round that.' : `Last seen on ${nameOf(from)}.`
 
 function Mirror({ onClose, game }: ScreenProps) {
   const player = usePlayer(), clock = useClock(), hats = hatsOn(game.sim), [worn, setWorn] = useState(hats.worn), [says, setSays] = useState<string | null>(null), mine = new Set(hatsOf(player).map(h => h.key))

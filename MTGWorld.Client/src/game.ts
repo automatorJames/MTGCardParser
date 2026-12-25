@@ -8,6 +8,7 @@ import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
 import { settings } from './settings.ts'
 import { Sound } from './sound/sound.ts'
+import { leaving } from './world/leaving.ts'
 import { gloom, HELD } from './world/day.ts'
 import { promptOf } from './world/places/index.ts'
 import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Snapshot, type Steer, type Want } from './world/sim.ts'
@@ -16,15 +17,13 @@ export interface Hud {
   place: string
   region: number
   prompt: string | null
-  /** The town, house or dungeon the player is in, if they are in one, as one would say where they are leaving. */
+  /** What the button says that leaves the town, house, dungeon or painting the player is in, if they are in one. */
   town: string | null
   indoors: boolean
   encounter: Encounter | null
   fps: number
 }
 
-/** After "Exit": the Inn, the Chapel, but No Questions, which is a name. */
-const theName = (name: string, room: boolean) => (!room || /^The |(House|Hall|Smithy|Chapel|Cottage|Shop)$/.test(name) ? `the ${name.replace(/^The /, '')}` : name)
 
 /** One walk through the world: the loop that joins the simulation, the picture and the player's hands. */
 export class Game {
@@ -316,7 +315,7 @@ export class Game {
       if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.span)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name, sim.area.kind === 'room'), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
+        prompt: this.prompt(), town: leaving(sim), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
       })
     }
   }

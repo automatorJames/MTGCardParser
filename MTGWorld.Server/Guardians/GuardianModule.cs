@@ -26,6 +26,8 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
 {
     /// <summary>After Exodus a set comes out for so many different kinds of creature beaten.</summary>
     public const int Kinds = 25;
+    /// <summary>How many packs of the set that comes out there are for beating one of them.</summary>
+    public const int Packs = 1;
 
     readonly Guardians _guardians = new(pool, catalog, decks, market, calendar);
     public Guardians Guardians => _guardians;
@@ -98,6 +100,9 @@ public sealed class GuardianModule(WorldStore store, WorldGame game, Duels duels
         var offer = Offer(Random.Shared, _guardians.Fitted(x, released).Deck);
         var set = w.Release(player);
         w.Execute("insert WorldGuardian (PlayerId, Guardian, At, [Set], Coins, Offer) values (@player, @key, sysutcdatetime(), @set, @coins, @offer)", new { player, key = x.Key, set = set?.Index, coins, offer = JsonSerializer.Serialize(offer) });
+        // The first of the new set off the press.
+        if (set is not null)
+            DraftStore.AddPacks(w, player, set.Code, Packs, "guardian");
         w.Coins(player, coins);
         w.Note(player, "guardian", null, null, 0, coins);
         w.Deed(player, "guardian", x.Key, 1, new { foe = x.Name, place, home = PassesGuardians.All.Contains(x) ? "pass" : "keep", set = set?.Index, coins });

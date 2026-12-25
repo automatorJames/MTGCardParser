@@ -9,6 +9,7 @@ import { answered, appear, knock, landing, type Loot, type Robbing, struck } fro
 import { FALLS, type FindKind, type NightFind, ODD } from '../robbers/finds.ts'
 import { carriedHome } from '../robbers/inn.ts'
 import type { System } from './system.ts'
+import type { Market } from './market.ts'
 
 // The night, which is another game: nobody duels, the day's creatures are asleep, and robbers are about, who fight for what
 // one carries (robbers/fight.ts). Hearts, who comes and when, what there is to be found, and what becomes of whoever has had
@@ -123,7 +124,7 @@ export function night(): Night {
 
   const me: Night = {
     name: 'night', hearts: HEARTS, most: HEARTS, robbers: [], finds: [], words: [], nights: 0, idle: 0, over: true, letter: 'due', inn: null, rooted: null, faint: null, stung: -9,
-    safe: (sim, x, y) => sim.world.sites.some(s => s.kind === 'town' && Math.hypot(s.x - x, s.y - y) < LIT),
+    safe: (sim, x, y) => sim.world.sites.some(s => s.kind === 'town' && Math.hypot(s.x - x, s.y - y) < LIT) || sim.system<Market>('market').lights(x, y),
     sleeps: a => a.mind === doze && a.mood !== 'home',
     say(a, text) {
       me.words = me.words.filter(o => o.a !== a)

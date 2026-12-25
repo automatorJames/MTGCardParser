@@ -7,6 +7,7 @@ import { GALLERY } from './gallery.ts'
 import { SHOP } from './shop.ts'
 import { SMITHY } from './smithy.ts'
 import { STORES } from './stores.ts'
+import { KEPTSHELF } from './keptshelf.ts'
 
 // Furniture, by the names that plans know it by (world/rooms). A new piece, or a file of them, is a file beside this one,
 // and its line here.
@@ -28,6 +29,7 @@ const PIECES = (): PieceArt[] => [
   PACKRACK,
   ...HALL,
   ...GALLERY,
+  KEPTSHELF,
 ]
 
 let known: Map<string, PieceArt> | null = null
