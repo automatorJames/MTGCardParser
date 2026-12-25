@@ -1,12 +1,35 @@
 import type { Look } from './sim.ts'
 import { Colorless, COLORS, isNeutral, Works } from './area.ts'
+import { ALLIANCES } from './rivals/alliances.ts'
 import { ALPHA } from './rivals/alpha.ts'
 import { ANTIQUITIES } from './rivals/antiquities.ts'
+import { APOCALYPSE } from './rivals/apocalypse.ts'
 import { ARABIAN } from './rivals/arabian.ts'
 import { DARK } from './rivals/dark.ts'
+import { DESTINY } from './rivals/destiny.ts'
+import { EXODUS } from './rivals/exodus.ts'
 import { FALLEN } from './rivals/fallen.ts'
+import { HOMELANDS } from './rivals/homelands.ts'
 import { ICE_AGE } from './rivals/iceage.ts'
+import { INVASION } from './rivals/invasion.ts'
+import { JUDGMENT } from './rivals/judgment.ts'
+import { LEGACY } from './rivals/legacy.ts'
 import { LEGENDS } from './rivals/legends.ts'
+import { LEGIONS } from './rivals/legions.ts'
+import { MASQUES } from './rivals/masques.ts'
+import { MIRAGE } from './rivals/mirage.ts'
+import { NEMESIS } from './rivals/nemesis.ts'
+import { ODYSSEY } from './rivals/odyssey.ts'
+import { ONSLAUGHT } from './rivals/onslaught.ts'
+import { PLANESHIFT } from './rivals/planeshift.ts'
+import { PROPHECY } from './rivals/prophecy.ts'
+import { SAGA } from './rivals/saga.ts'
+import { SCOURGE } from './rivals/scourge.ts'
+import { STRONGHOLD } from './rivals/stronghold.ts'
+import { TEMPEST } from './rivals/tempest.ts'
+import { TORMENT } from './rivals/torment.ts'
+import { VISIONS } from './rivals/visions.ts'
+import { WEATHERLIGHT } from './rivals/weatherlight.ts'
 import type { Rng } from './rng.ts'
 
 // What mobs are like, as data. Nothing here moves anything: the simulation reads these numbers and acts on them, so a
@@ -94,7 +117,15 @@ function rollLoot(r: Rng): number {
  * the heart of its deck (MTGWorld.Server/Rivals). How strong each is follows from how its deck did in a round of games of
  * all of them against all, and from how much life it has.
  */
-const SETS = { 'Alpha': ALPHA, 'Arabian Nights': ARABIAN, 'Antiquities': ANTIQUITIES, 'Legends': LEGENDS, 'The Dark': DARK, 'Fallen Empires': FALLEN, 'Ice Age': ICE_AGE }
+/** In the order they came out, which is the order they come out in the game. */
+const SETS = {
+  'Alpha': ALPHA, 'Arabian Nights': ARABIAN, 'Antiquities': ANTIQUITIES, 'Legends': LEGENDS, 'The Dark': DARK,
+  'Fallen Empires': FALLEN, 'Ice Age': ICE_AGE, 'Homelands': HOMELANDS, 'Alliances': ALLIANCES, 'Mirage': MIRAGE,
+  'Visions': VISIONS, 'Weatherlight': WEATHERLIGHT, 'Tempest': TEMPEST, 'Stronghold': STRONGHOLD, 'Exodus': EXODUS,
+  "Urza's Saga": SAGA, "Urza's Legacy": LEGACY, "Urza's Destiny": DESTINY, 'Mercadian Masques': MASQUES, 'Nemesis': NEMESIS,
+  'Prophecy': PROPHECY, 'Invasion': INVASION, 'Planeshift': PLANESHIFT, 'Apocalypse': APOCALYPSE, 'Odyssey': ODYSSEY,
+  'Torment': TORMENT, 'Judgment': JUDGMENT, 'Onslaught': ONSLAUGHT, 'Legions': LEGIONS, 'Scourge': SCOURGE,
+}
 export type SetName = keyof typeof SETS
 export const ROSTER: (Rival & { set: SetName })[] = Object.entries(SETS).flatMap(([set, all]) => all.map(k => ({ ...k, set: set as SetName })))
 /** Who roams each land: a creature of several colors is at home in each of them. The three lands between have no one of their own (homeOf). */

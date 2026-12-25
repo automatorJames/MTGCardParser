@@ -17,7 +17,15 @@ public sealed class Rival(string name, string deckName, string cards)
 /// </summary>
 public static class Rivals
 {
-    public static readonly IReadOnlyList<Rival> All = [.. AlphaRivals.All, .. ArabianRivals.All, .. AntiquitiesRivals.All, .. LegendsRivals.All, .. DarkRivals.All, .. FallenRivals.All, .. IceAgeRivals.All];
+    public static readonly IReadOnlyList<Rival> All =
+    [
+        .. AlphaRivals.All, .. ArabianRivals.All, .. AntiquitiesRivals.All, .. LegendsRivals.All, .. DarkRivals.All,
+        .. FallenRivals.All, .. IceAgeRivals.All, .. HomelandsRivals.All, .. AlliancesRivals.All, .. MirageRivals.All,
+        .. VisionsRivals.All, .. WeatherlightRivals.All, .. TempestRivals.All, .. StrongholdRivals.All, .. ExodusRivals.All,
+        .. SagaRivals.All, .. LegacyRivals.All, .. DestinyRivals.All, .. MasquesRivals.All, .. NemesisRivals.All,
+        .. ProphecyRivals.All, .. InvasionRivals.All, .. PlaneshiftRivals.All, .. ApocalypseRivals.All, .. OdysseyRivals.All,
+        .. TormentRivals.All, .. JudgmentRivals.All, .. OnslaughtRivals.All, .. LegionsRivals.All, .. ScourgeRivals.All,
+    ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);
     public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "");

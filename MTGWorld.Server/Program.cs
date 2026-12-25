@@ -15,7 +15,8 @@ using MTGWorld.Server;
 var builder = WebApplication.CreateBuilder(args);
 // The matches, logs and the rest go in folders of their own: a server takes up whatever it finds in its matches folder,
 // and the duel server's are somebody's games.
-var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "world");
+// OVERWORLD_FOLDER sets a second copy of this server apart from the first.
+var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", Environment.GetEnvironmentVariable("OVERWORLD_FOLDER") ?? "world");
 var settings = new DuelSettings
 {
     MatchesFolder = Path.Combine(folder, "matches"),
