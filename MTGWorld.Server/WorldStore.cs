@@ -16,7 +16,7 @@ public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, i
 public sealed record WorldAnte(int AnteId, int PlayerId, string Rival, string Yours, string Theirs, bool? Won, string MatchId);
 
 /// <summary>What else is written down with an ante: which copies are played, which of them is staked, with which deck, against whom and where.</summary>
-public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null);
+public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null, string Kind = null, string Key = null);
 
 /// <summary>A saved deck, as the deck builder has it.</summary>
 public sealed record WorldDeck(int DeckId, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard);
@@ -153,8 +153,15 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     /// <summary>Whether a match belongs to one of the modules.</summary>
     internal bool Claimed(string match) => modules.Keep(match);
 
-    /// <summary>The modules hear of a deed once the work it belongs to is committed.</summary>
-    internal void Tell(Work w, Deed deed) => w.After(() => modules.Tell(deed));
+    /// <summary>The modules do their part in a deed's own work, and hear of it once that is committed.</summary>
+    internal void Tell(Work w, Deed deed)
+    {
+        w.After(() => modules.Tell(deed));
+        modules.Join(w, deed);
+    }
+
+    /// <summary>Whom a challenge is really with.</summary>
+    public Challenge Met(int player, Challenge with) => modules.Meet(player, with);
 
     public IReadOnlyList<CardValue> Values()
     {

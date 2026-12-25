@@ -1,3 +1,4 @@
+import { bounties } from './bounties.ts'
 import type { Show } from './show.ts'
 import { tempers } from './tempers.ts'
 
@@ -6,4 +7,5 @@ import { tempers } from './tempers.ts'
 
 export const makeShows = (): Show[] => [
   tempers(),
+  bounties(),
 ]
