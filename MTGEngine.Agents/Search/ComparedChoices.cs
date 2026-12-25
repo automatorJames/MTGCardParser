@@ -61,7 +61,7 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
     /// <param name="Others">The same by each of the other judges: points, standard error.</param>
     /// <param name="Near">See <see cref="NearLethal"/>.</param>
     public sealed record Difference(int Game, int Seat, string Deck, string Against, int Choice, int Turn, string Step, bool OwnTurn, string Kind, string Mine, string Theirs, double[] Shares, bool Lasts,
-        string[] By = null, int Deals = 0, double? Points = null, double Error = 0, string Why = null, double[] Seconds = null, int Sign = 1, double Chance = 1, double[][] Others = null, bool Near = false);
+        string[] By = null, int Deals = 0, double? Points = null, double Error = 0, string Why = null, double[] Seconds = null, int Sign = 1, double Chance = 1, double[][] Others = null, bool Near = false, string Board = null);
 
     /// <summary>A game's end: that it was compared to the end, and what that took.</summary>
     public sealed record Finished(int Done, string[] Decks, int Choices, int Turns, string Error, double Seconds, int Near = 0);
@@ -180,7 +180,7 @@ public sealed class ComparedChoices(ComparedChoices.Setup setup, ComparedChoices
         double Share(List<(string Told, DecisionResponse, Bot)> asked, string told) => asked.Count(x => x.Told == told) / (double)asked.Count;
         var kind = decision is ChooseAction ? "action" : Asked(decision);
         var difference = new Difference(game, decision.Player.Value, deck, against, Choices, state.Turn, state.Step.ToString(), state.ActivePlayer == decision.Player, kind, p, q,
-            [Share(withAll, p), Share(withAll, q), Share(withNone, p), Share(withNone, q)], lasts, Sign: lasts && one == q && two == p ? -1 : 1, Near: NearLethal(state));
+            [Share(withAll, p), Share(withAll, q), Share(withNone, p), Share(withNone, q)], lasts, Sign: lasts && one == q && two == p ? -1 : 1, Near: NearLethal(state), Board: GameText.Position(state));
         var asking = clock.Elapsed.TotalSeconds;
         if (!lasts)
             return difference with { Seconds = [Math.Round(asking, 1)] };
