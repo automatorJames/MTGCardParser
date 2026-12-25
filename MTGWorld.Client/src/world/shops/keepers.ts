@@ -106,8 +106,45 @@ const C: Keeper[] = [
     'A ten? I\u2019ve seen one ten. We all stood round it. Someone wept.', 'If it says you\u2019re a fake, take it as constructive.'] },
 ]
 
+const H: Keeper[] = [
+  { family: 'Lintwhistle', first: ['Granny Mab', 'Granny Isolde', 'Granny Wren', 'Granny Peg'], look: 'knitter', lines: [
+    'Shut the door, love. No, it does that. Shut it again.', 'Every deck leaves here in a jumper. It isn\u2019t extra. It isn\u2019t optional.', 'That\u2019s Duchess. She\u2019s stock. I\u2019ve never found the price tag.',
+    'Buy, sell, or sit. If you sit, you hold the wool.', 'The wind brings the packs, mostly. I only pay for the ones that hit the window.', 'Knit one, draw two. My mother\u2019s joke. She got forty years out of it.',
+    'I dropped a stitch in the winter of the big snow. If you find it, it\u2019s mine.', 'You\u2019ve a hole in your sleeve. No, dear, the card\u2019s.', 'Black border, white border, garter border. I do them all.',
+    'I don\u2019t do auctions. I don\u2019t do dice. I do fair, and I do mittens.', 'If the lights swing, that\u2019s weather. If the sheep swings, run.'] },
+  { family: 'Threadgold', first: ['Hamish', 'Angus', 'Murdo', 'Fergus'], look: 'winder', lines: [
+    'It\u2019s all the one thread, you know. I started it as a boy. I\u2019m nearly round.', 'Don\u2019t lean on the ball. We had a fellow lean on the ball. He\u2019s in the next valley.', 'I\u2019ll give you a good price. Then I\u2019ll give you a scarf, and you\u2019ll forget the price.',
+    'My aunt has the sheep. I have the results.', 'Cards in the front, socks in the back, and the odd surprise in the middle.', 'Quiet today. The wind took two customers. They\u2019ll be back when it turns.',
+    'You can always unpick a deck. That\u2019s the beauty of it. And the trouble.', 'We had a moth in here once. We don\u2019t say its name.', 'If you hear a click, that\u2019s the needles. If you hear two, that\u2019s my knees.',
+    'Everything here is one of a kind. I can\u2019t follow a pattern.', 'Mind the thread. It goes all the way to Lanternstone.'] },
+]
+const F: Keeper[] = [
+  { family: 'Spadeworthy', first: ['Doctor Ilse', 'Doctor Petra', 'Doctor Amara'], look: 'digger', lines: [
+    'We found the first card at four feet. We found the second in somebody\u2019s sandwich.', 'Please walk round the hole. We\u2019ve only just got the last customer dated.', 'That one\u2019s from the early shuffling period. You can tell from the corners.',
+    'I came here for a week, to dig up a lizard. It turned out to be the shop.', 'Near mint? It\u2019s been under a desert. It\u2019s near sand.', 'Don\u2019t mind the trickle. The roof is older than the floor.',
+    'I pay for cards, not for theories. I\u2019ve got theories.', 'The camel isn\u2019t staff. He just turned up, and has opinions on the stock.', 'It belongs in a museum. But the museum pays in store credit.',
+    'Brush, don\u2019t blow. Blow, and we lose a Tuesday.', 'Every layer has a set in it. We\u2019re hoping for the bottom.'] },
+  { family: 'Quillon, Late of the Dig', first: ['Old Barnabus', 'Old Hezekiah', 'Old Solomon'], look: 'waterman', lines: [
+    'I struck water. You should have heard the language.', 'It\u2019s the only shop for forty miles with a deep end. It isn\u2019t deep.', 'The packs are ripe when they rattle.',
+    'The frog came with the water. He has a lease.', 'I retired from digging. Then I found I\u2019d dug a shop.', 'Buy a card, get a cup. The cup\u2019s the bargain, out here.',
+    'Sand gets into everything. In that box it\u2019s cheaper.', 'We have two seasons here: hot, and stock-taking.', 'My colleague down the road found a card as big as a cart. I found a frog. We don\u2019t write.',
+    'Hang your hat on the rib. Any rib. We\u2019ve plenty of ribs.', 'If you see a second pool, that isn\u2019t one. Prices there are very good, too.'] },
+]
+const M: Keeper[] = [
+  { family: 'Sprocket', first: ['Winifred', 'Agatha', 'Mildred'], look: 'postmistress', lines: [
+    'Sender? Contents? Mana cost?', 'It\u2019ll be on the ten-fifteen. It\u2019s always the ten-fifteen. We only have the one time.', 'The machine sorts, I sell. We\u2019ve agreed not to swap again.',
+    'Wrapped or tapped?', 'We had a card come in with no color, once. The machine cried.', 'A parcel for you? No. A parcel at you, I\u2019d call that. Duck.',
+    'Everything has its drawer. I\u2019ve a drawer for my lunch. I\u2019ve a drawer for my temper.', 'Don\u2019t wave to the driver. He\u2019s a cat. It only encourages him.', 'Stamp here, sign there, and hold this spring. Thank you. Don\u2019t let go.',
+    'Lost property is on the left. Lost cards are on the train.', 'I weigh them. A rare is heavier. It\u2019s the self-regard.'] },
+  { family: 'Ratchet', first: ['Cornelius', 'Ignatius', 'Thaddeus'], look: 'sorterman', lines: [
+    'She runs on steam, brass and two spoons of sugar.', 'Keep your sleeves in. Your own, and the cards\u2019.', 'I oil her at six. She oils me at seven. It\u2019s tea.',
+    'I can fix anything except prices.', 'That grinding is normal. It\u2019s when it sings that you want to stand back.', 'She did it by set, once, out of spite. Took us a month.',
+    'You want it sorted? White, blue, black, red, green, and things I found in the hopper.', 'The train was meant to be a clock.', 'It isn\u2019t broken. It\u2019s got a personality now.',
+    'My sister has the other office. Hers is quieter. It lacks ambition.', 'Buying or selling? She\u2019ll know before you do.'] },
+]
+
 /** By the land's number, for each of its two sorts of store. */
-export const KEEPERS: Record<number, Keeper[]> = { 0: W, 1: U, 2: B, 3: R, 4: G, 8: C }
+export const KEEPERS: Record<number, Keeper[]> = { 0: W, 1: U, 2: B, 3: R, 4: G, 5: H, 6: F, 7: M, 8: C }
 
 /** What the stores of a land are called, one to a town. */
 export const NAMES: Record<number, string[]> = {
@@ -116,5 +153,8 @@ export const NAMES: Record<number, string[]> = {
   2: ['No Questions', 'The Second Owner', 'Moulder\u2019s', 'The Graveyard Shift', 'Slightly Foxed', 'The Back of the Cart', 'Lost & Pawned', 'The Bent Raven', 'Unclaimed', 'Three Bronze Balls'],
   3: ['Hammer & Dice', 'The Hot Table', 'Haste Makes', 'The Singed Corner', 'Burnt Commons', 'Anvil Odds', 'Double or Cinders', 'The Smoking Deck', 'Sparks & Sons', 'First to Shout'],
   4: ['The Swapping Bough', 'Leaf for Leaf', 'The Mossy Binder', 'Up & Over', 'Fair Branch', 'The Turning Leaf', 'Nest of Commons', 'Acorns Accepted', 'The Long Climb', 'Root & Trade'],
+  5: ['Knit One, Draw Two', 'The End of the Thread', 'The Warm Deck', 'Purl & Priority', 'The Woolly Mulligan', 'Dropped Stitches'],
+  6: ['The Dig', 'The Frog Has a Lease', 'Card Strata', 'Bones & Boosters', 'The Third Layer', 'Mint Under Sand'],
+  7: ['Sorting Office No. 1', 'The Ten-Fifteen', 'Cogs & Commons', 'The Right Drawer', 'Sprocket\u2019s'],
   8: ['Slot Seven', 'Insert Coin', 'The Flap', 'Vend 8', 'Push to Begin', 'Exact Change'],
 }

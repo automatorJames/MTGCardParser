@@ -1,6 +1,5 @@
 import type { Area } from '../../world/area.ts'
 import { INDOORS, underground } from '../mood.ts'
-import { cardShop } from './cardshop.ts'
 import { Cavern } from './cavern.ts'
 import { cottage } from './cottage.ts'
 import { deep } from './dungeons/index.ts'
@@ -19,7 +18,6 @@ import { paintedMoat, paintedOrb, paintedStasis } from './painted.ts'
 
 const INSIDES: InsideKind[] = [
   cottage,
-  cardShop,
   smithy,
   hall,
   { plan: 'den', make: (area, skins) => new Cavern(area, skins) },

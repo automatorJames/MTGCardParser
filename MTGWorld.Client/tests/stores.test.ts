@@ -9,7 +9,7 @@ import { keeperOf, storeOf } from '../src/world/shops/stores.ts'
 import { wordOn } from '../src/world/shops/words.ts'
 import { DT, until, worldSeven } from './field.ts'
 
-const still = { x: 0, y: 0 }, LANDS = [0, 1, 2, 3, 4, 8]
+const still = { x: 0, y: 0 }, LANDS = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 const towns = (sim: Sim, land: number) => sim.world.sites.filter(s => s.kind === 'town' && s.region === land)
 function inside(land: number, nth: number, door: number): Sim {
   const sim = new Sim(7, 4, worldSeven())

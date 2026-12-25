@@ -17,6 +17,12 @@ export const KEEPERS: LookArt[] = [
   { look: 'forester', dressed: () => dress('#c98f63', '#b8b0a0', '#6a5a34', '#9aba5a', '#4a3a24', 'folk', { locks: 'none', beard: true, hat: 'hood', hatColor: hex('#4a7a34'), cape: hex('#3a5f2a'), hold: 'staff', wide: 1 }) },
   { look: 'attendant', dressed: () => dress('#b8c0cc', '#e8edf2', '#e8edf2', '#4ad0c0', '#7a828e', 'helm', { wide: 1 }) },
   { look: 'mechanic', dressed: () => dress('#7d4f33', '#2a211f', '#d8803a', '#f0e6d0', '#d8803a', 'folk', { locks: 'bun', hat: 'cap', hatColor: hex('#4ab0a8'), cut: 'vest', wide: 1 }) },
+  { look: 'knitter', dressed: () => dress('#e8c4a8', '#e4dfe8', '#b0609c', '#f0c070', '#6a4a6a', 'folk', { robe: true, locks: 'bun', apron: hex('#f0e6d8'), cape: hex('#7a5a90'), wide: 1 }) },
+  { look: 'winder', dressed: () => dress('#d8a080', '#c8683a', '#4f8f9c', '#f0e0c0', '#5a4a44', 'folk', { locks: 'short', beard: true, cut: 'stripes', hat: 'cap', hatColor: hex('#c8563f'), wide: 1 }) },
+  { look: 'digger', dressed: () => dress('#a9714a', '#2a211f', '#d8c08a', '#3f8f8c', '#8a6a4a', 'folk', { locks: 'bun', hat: 'brim', hatColor: hex('#c8a870'), cut: 'vest', pack: true }) },
+  { look: 'waterman', dressed: () => dress('#c98f63', '#e8e4da', '#7ab0b0', '#f0e0b0', '#a88a5a', 'folk', { locks: 'none', beard: true, hat: 'brim', hatColor: hex('#e8d49a'), short: 1 }) },
+  { look: 'postmistress', dressed: () => dress('#dca77f', '#7a4a34', '#3f5f54', '#e0b050', '#2f3a38', 'folk', { robe: true, locks: 'bun', hat: 'cap', hatColor: hex('#2f4a44') }) },
+  { look: 'sorterman', dressed: () => dress('#7d4f33', '#c8c4bc', '#b8703a', '#f0d890', '#3f3a34', 'folk', { locks: 'short', beard: true, apron: hex('#5a4a3a'), hat: 'cap', hatColor: hex('#8a3f34'), wide: 1 }) },
   { look: 'host', dressed: () => dress('#e8b98f', '#a8401f', '#7a4a34', '#f0e0b0', '#4a3a30', 'folk', { locks: 'short', beard: true, apron: hex('#f0e6d0'), wide: 2 }) },
   { look: 'hostess', dressed: () => dress('#a9714a', '#2a211f', '#8a4a4f', '#f0d890', '#4a3a3a', 'folk', { locks: 'bun', apron: hex('#f3ead0'), robe: true, wide: 1 }) },
 ]

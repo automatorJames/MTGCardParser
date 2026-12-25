@@ -2,7 +2,7 @@ import type { Site } from '../area.ts'
 import type { Furniture } from '../rooms/plan.ts'
 import type { Sim } from '../sim.ts'
 import { landsOpen } from '../systems/links.ts'
-import { hasStore, keeperOf, storeOf } from './stores.ts'
+import { keeperOf, ownWays, storeOf } from './stores.ts'
 
 // What one does with the things in a store.
 
@@ -18,7 +18,7 @@ export interface Stall extends When { way: Way; shop: number; grade: 0 | 1 | 2; 
 export const counter = (name: string, from: [number, number], reach: number): Use => ({
   name, from, reach, tall: 2.35, lines: [], act: trade, prompt: (sim, s) => `${s.verb ?? 'Trade'} ${s.verb ? `the ${s.name.replace(/^The /, '').toLowerCase()}` : `with ${keeperOf(sim).name}`}`,
 })
-export const look = (name: string, from: [number, number], reach: number, tall: number, lines: string[]): Use => ({ name, from, reach, tall, lines })
+export const look = (name: string, from: [number, number], reach: number, tall: number, lines: string[], prompt?: string): Use => ({ name, from, reach, tall, lines, prompt })
 export const stall = (way: Way, name: string, verb: string, from: [number, number], reach: number, tall: number): Use => ({
   name, verb, from, reach, tall, lines: [], act: sim => openStall(sim, way),
 })
@@ -28,7 +28,7 @@ export function openStall(sim: Sim, way: Way) { sim.wants.push({ kind: 'open', s
 const HEARD = 4
 export function when(sim: Sim): When {
   const { sites, cell, w } = sim.world, here = sim.town!, open = landsOpen(sim), far = (s: Site) => Math.hypot(s.x - here.x, s.y - here.y)
-  const near = sites.filter(s => s.kind === 'town' && s !== here && hasStore(s.region) && (!cell || open.has(cell[Math.floor(s.ey) * w + Math.floor(s.ex)]))).sort((a, b) => far(a) - far(b)).slice(0, HEARD)
+  const near = sites.filter(s => s.kind === 'town' && s !== here && ownWays(s.region) && (!cell || open.has(cell[Math.floor(s.ey) * w + Math.floor(s.ex)]))).sort((a, b) => far(a) - far(b)).slice(0, HEARD)
   return { day: sim.day, near: near.map(s => ({ id: s.id, name: s.name })) }
 }
 
@@ -37,4 +37,7 @@ export function about(sim: Sim) {
   const { id, region } = sim.town!, { name, look, lines } = keeperOf(sim)
   return { shop: id, grade: sim.shops.get(id) ?? 0, land: region, name: storeOf(sim.world, sim.town!).name, keeper: name, look, says: lines[Math.floor(sim.random() * lines.length)], ...when(sim) }
 }
-function trade(sim: Sim, _: Site) { sim.wants.push({ kind: 'trade', ...about(sim) }) }
+function trade(sim: Sim, _: Site) {
+  const all = about(sim), { shop, grade, name, keeper, says } = all
+  sim.wants.push(ownWays(all.land) ? { kind: 'trade', ...all } : { kind: 'trade', shop, grade, name, keeper, says })
+}

@@ -4,7 +4,6 @@ import { COTTAGE } from './cottage.ts'
 import { PACKRACK } from './packrack.ts'
 import { HALL } from './hall.ts'
 import { GALLERY } from './gallery.ts'
-import { SHOP } from './shop.ts'
 import { SMITHY } from './smithy.ts'
 import { STORES } from './stores.ts'
 import { KEPTSHELF } from './keptshelf.ts'
@@ -22,7 +21,6 @@ export interface PieceArt {
 
 const PIECES = (): PieceArt[] => [
   ...COTTAGE,
-  ...SHOP,
   bookstand,
   ...SMITHY,
   ...STORES,

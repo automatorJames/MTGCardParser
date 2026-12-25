@@ -184,5 +184,65 @@ const globe: Layout = {
   seats: [at(1.7, 8.2, E), at(4.7, 8.2, W)], about: [{ x: 6, y: 9 }, { x: 4.5, y: 6.3 }],
 }
 
+/** The same room as in a mirror, for a land whose towns are few: with something else in the middle of it, if wanted. */
+function mirrored(l: Layout, swap: (f: Furniture) => Furniture = f => f): Layout {
+  const [w] = l.size, turned = (s: Spot): Spot => at(w - s.x, s.y, W - s.facing)
+  return {
+    ...l, keeper: turned(l.keeper), seats: l.seats.map(turned), about: l.about.map(({ x, y }) => ({ x: w - x, y })), lamps: l.lamps.map(o => ({ ...o, x: w - o.x })), shut: l.shut.map(([a, b, c, d]) => [w - 1 - c, b, w - 1 - a, d]),
+    furniture: l.furniture.map(swap).map(f => ({ ...f, at: [w - f.at[0], f.at[1]], on: [w - 1 - f.on[2], f.on[1], w - 1 - f.on[0], f.on[3]], turn: f.turn && -f.turn, use: f.use && { ...f.use, from: [w - f.use.from[0], f.use.from[1]] } })),
+  }
+}
+
+// The heath: a woolshop, with somebody asleep in the middle of it; or with what became of her last coat.
+const fold: Layout = {
+  size: [13, 11], shut: [[4, 1, 8, 2]], keeper: at(6.5, 2.35, S),
+  furniture: [
+    { piece: 'wool counter', at: [6.5, 3.45], on: [4, 3, 8, 3], use: counter('Woolly Counter', [6.5, 4.6], 2) },
+    { piece: 'wool shelf', at: [6.5, 1.25], on: [4, 1, 8, 1] },
+    { piece: 'wool sheep', at: [6.3, 6.9], on: [5, 6, 7, 7], use: look('Duchess', [6.5, 8.6], 2.3, 1.9, ['She is asleep. She has been asleep since the shop was built. They built it round her.', 'You lean on her. It\u2019s the best chair in the land.', 'She snores in threes. Regulars pass the turn on the third.', 'She opens one eye, sees your deck, and closes it again.'], 'Lean on Duchess') },
+    { piece: 'wool loom', at: [10.9, 1.9], on: [10, 1, 11, 2], use: look('Loom', [10.8, 3.4], 1.7, 2.3, ['A card, six feet high, in wool. It\u2019s legal, but nobody can shuffle it.', 'The shuttle goes to and fro by itself. The draft does it. The other sort of draft.', 'The rules text has been unpicked four times. Errata.']) },
+    { piece: 'wool basket', at: [1.7, 1.9], on: [1, 1, 2, 2], use: look('Basket of Wool', [3.4, 2.4], 2, 1.4, ['\u201cODD BALLS: ONE COPPER.\u201d It means the wool. It might mean the wool.', 'You pull at an end. Something at the bottom pulls back.']) },
+    { piece: 'wool table', at: [2.9, 6.5], on: [2, 6, 3, 6], use: look('Table with a Cozy', [2.9, 7.7], 1.6, 1.2, ['The dice have little hats on. You can\u2019t read them, but they\u2019re warm.', 'A game in mittens. It takes four turns to draw a card.']) },
+    { piece: 'wool table', at: [10.1, 6.5], on: [9, 6, 10, 6], use: look('Table with a Cozy', [10.1, 7.7], 1.6, 1.2, ['The cloth is a scarf. The scarf is longer than the table. It goes out by the window.', 'They sleeve in wool here. Double sleeving is a second scarf.']) },
+    slot('packs', [1.6, 4.3], [2.6, 4.5], Math.PI / 2), slot('cabinet', [11.4, 4.4], [10.4, 4.7], -0.5), slot('album', [11.2, 8.8], [10.2, 8.8], -0.5),
+  ],
+  lamps: [{ x: 4, y: 4.6, up: 2.2, strong: 8, color: 0xffd0a0, far: 7 }, { x: 9, y: 4.6, up: 2.2, strong: 8, color: 0xffd0a0, far: 7 }, { x: 6.5, y: 8, up: 2.6, strong: 7, color: 0xf0c0ff, far: 8 }],
+  seats: [at(1.45, 6.5, E), at(4.35, 6.5, W), at(8.65, 6.5, E), at(11.55, 6.5, W)], about: [{ x: 3.2, y: 4.7 }],
+}
+const ball: Furniture = { piece: 'wool ball', at: [6.5, 6.9], on: [5, 6, 7, 7], use: look('Ball', [6.5, 8.6], 2.2, 2.9, ['All the wool of one sheep. She was a large sheep. She\u2019s fine. She\u2019s in the sea.', 'It turns, very slowly, and gets no smaller.', 'There is a deck somewhere in the middle. They will get to it by autumn.', 'You walk round it, looking for the end. So has everybody.']) }
+
+// The flats: the dig, and whoever looks in at its window; or what they came upon the second time.
+const dig: Layout = {
+  size: [13, 11], shut: [[4, 1, 8, 2]], keeper: at(6.5, 2.35, S),
+  furniture: [
+    { piece: 'dig counter', at: [6.5, 3.45], on: [4, 3, 8, 3], use: counter('Crates', [6.5, 4.6], 2) },
+    { piece: 'dig pit', at: [6.5, 6.9], on: [5, 6, 7, 7], use: look('Dig', [6.5, 8.6], 2.3, 1.5, ['Every find is numbered. This one is number one. It has been number one for eleven years.', 'A card as long as a cart. The rules text is one word. Nobody will read it aloud.', '\u201cBRUSHES ONLY.\u201d Somebody has used a spoon.', 'They think it\u2019s a common. That\u2019s what worries them.']) },
+    { piece: 'dig window', at: [10.9, 1.02], on: [10, 1, 11, 1], use: look('Window', [10.8, 2.6], 1.7, 2.4, ['The camel is called Upkeep. You have to pay him every turn.', 'He is eating a Forest. It\u2019s all right. He always is.', 'He looks at you as if you had asked for change.']) },
+    { piece: 'dig shelf', at: [2.3, 1.35], on: [1, 1, 3, 1], use: look('Finds', [2.4, 2.6], 1.7, 2.2, ['\u201cJUG. JUG. SKULL. JUG. SKULL (JUG?)\u201d', 'Boxes of cards, by depth. The deep ones have different borders.']) },
+    { piece: 'dig table', at: [2.9, 6.5], on: [2, 6, 3, 6], use: look('Bone Table', [2.9, 7.7], 1.6, 1.2, ['They blow the sand off after every draw. It\u2019s become a tell.', 'The table is a hip. Please don\u2019t ask whose.']) },
+    { piece: 'dig table', at: [10.1, 6.5], on: [9, 6, 10, 6], use: look('Bone Table', [10.1, 7.7], 1.6, 1.2, ['There\u2019s sand in the graveyard. Well. There would be.', 'Turn nine, and nobody has a land. \u201cLook about you,\u201d says the other one.']) },
+    slot('packs', [1.6, 4.2], [2.6, 4.4], Math.PI / 2), slot('cabinet', [11.4, 4.4], [10.4, 4.7], -0.5), slot('album', [11.2, 8.8], [10.2, 8.8], -0.5),
+  ],
+  lamps: [{ x: 6.5, y: 5.2, up: 2.8, strong: 10, color: 0xfff0c8, far: 9 }, { x: 2.6, y: 4, up: 2, strong: 6, color: 0xc8fff0, far: 6 }, { x: 10.6, y: 3.4, up: 2, strong: 7, color: 0xe0f4ff, far: 6 }],
+  seats: [at(1.45, 6.5, E), at(4.35, 6.5, W), at(8.65, 6.5, E), at(11.55, 6.5, W)], about: [{ x: 3.4, y: 4.8 }],
+}
+const pool: Furniture = { piece: 'dig pool', at: [6.5, 6.9], on: [5, 6, 7, 7], use: look('Pool', [6.5, 8.6], 2.3, 2.6, ['They were digging for cards. The water has never been forgiven.', 'The packs are hung in the palm to keep them from the frog. The frog has a stick.', 'The frog looks at you, and pulls its snorkel up. The audience is over.', '\u201cNO DIVING.\u201d It comes up to your ankle.']) }
+
+// The works: a machine that sorts, and a train that is never late, as nobody has written down when it should come.
+const sorter: Layout = {
+  size: [15, 11], shut: [[5, 1, 9, 2]], keeper: at(7.5, 2.4, S),
+  furniture: [
+    { piece: 'cog counter', at: [7.5, 3.45], on: [5, 3, 9, 3], use: counter('Parcels Counter', [7.5, 4.6], 2) },
+    { piece: 'cog sorter', at: [7.5, 6.6], on: [6, 6, 8, 7], use: look('Sorter', [7.5, 8.7], 2.6, 2.9, ['It puts each card with its color. For the gold ones it stops, and thinks, and hums.', 'It has never made a mistake. It once made a face.', 'You hold your hand out. It sorts your glove under red.', '\u201cDO NOT PUT IN: SANDWICHES. AGAIN.\u201d']) },
+    { piece: 'cog drawers', at: [12.6, 1.55], on: [11, 1, 13, 1], use: look('Drawers', [12.4, 2.8], 1.7, 2.2, ['A drawer for every card there is, and one for the cards there aren\u2019t.', 'You open one. A small bell rings, somewhere, for somebody.']) },
+    { piece: 'cog boiler', at: [1.95, 1.75], on: [1, 1, 2, 2], use: look('Boiler', [3.4, 2.4], 2, 2.6, ['The tea is on it. The needle says \u201ctea.\u201d', 'It says \u201cthup.\u201d Everybody waits. It says \u201cthup\u201d again. Everybody goes on.']) },
+    { piece: 'cog table', at: [3, 6.6], on: [2, 6, 3, 6], use: look('Bolted Table', [3, 7.8], 1.6, 1.2, ['The table shuffles for you. It\u2019s only the sorter, going by underneath.', 'A game played by the whistle. Both of them are waiting for the whistle.']) },
+    { piece: 'cog table', at: [12, 6.6], on: [11, 6, 12, 6], use: look('Bolted Table', [12, 7.8], 1.6, 1.2, ['Somebody has tapped a cogwheel for mana, and it turned.', '\u201cBest of three\u201d is stamped into the edge, and under it: \u201cOF SEVEN.\u201d']) },
+    slot('packs', [1.6, 4.6], [2.6, 4.8], Math.PI / 2), slot('cabinet', [13.4, 4.4], [12.4, 4.7], -0.5), slot('album', [13.2, 8.9], [12.2, 8.9], -0.5),
+  ],
+  lamps: [{ x: 4.4, y: 4.4, up: 2.3, strong: 8, color: 0xffc070, far: 7 }, { x: 10.6, y: 4.4, up: 2.3, strong: 8, color: 0xffc070, far: 7 }, { x: 7.5, y: 7.6, up: 2.7, strong: 9, color: 0xffe0b0, far: 7 }],
+  seats: [at(1.55, 6.6, E), at(4.45, 6.6, W), at(10.55, 6.6, E), at(13.45, 6.6, W)], about: [{ x: 4.6, y: 4.8 }],
+}
+
 /** By the land's number, each with its two ways. */
-export const LAYOUTS: Record<number, [Layout, Layout]> = { 0: [hall, arena], 1: [pier, basin], 2: [cellar, crypt], 3: [forge, channel], 4: [crown, twins], 8: [wall, globe] }
+export const LAYOUTS: Record<number, [Layout, Layout]> = { 0: [hall, arena], 1: [pier, basin], 2: [cellar, crypt], 3: [forge, channel], 4: [crown, twins], 5: [fold, mirrored(fold, f => (f.piece === 'wool sheep' ? ball : f))], 6: [dig, mirrored(dig, f => (f.piece === 'dig pit' ? pool : f))], 7: [sorter, mirrored(sorter)], 8: [wall, globe] }

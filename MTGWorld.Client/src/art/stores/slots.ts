@@ -13,9 +13,12 @@ const MAKE: Record<number, Make> = {
   2: { wood: hex('#5a4452'), dark: hex('#2a2030'), metal: hex('#9a8a5a'), cloth: hex('#5a2f6a') },
   3: { wood: hex('#6a4638'), dark: hex('#352a2e'), metal: hex('#8a8a92'), cloth: hex('#c8452a') },
   4: { wood: hex('#9a7442'), dark: hex('#5a4028'), metal: hex('#8a9a4a'), cloth: hex('#4f8a3a') },
+  5: { wood: hex('#8a6448'), dark: hex('#4a3640'), metal: hex('#c9a765'), cloth: hex('#b0609c') },
+  6: { wood: hex('#c09a68'), dark: hex('#6a5040'), metal: hex('#f1e6cc'), cloth: hex('#3f8f8c') },
+  7: { wood: hex('#7a5638'), dark: hex('#3f3a34'), metal: hex('#d8a34a'), cloth: hex('#4f7a6a') },
   8: { wood: hex('#b4bcc6'), dark: hex('#5a6270'), metal: hex('#e0b040'), cloth: hex('#4ab0a8') },
 }
-const made = (region: number): Make => MAKE[region] ?? MAKE[0]
+const made = (region: number): Make => MAKE[region]
 
 export const SLOTS: PieceArt[] = [
   // An open book on a slanting stand, nine pockets to a page.
