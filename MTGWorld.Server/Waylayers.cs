@@ -118,7 +118,7 @@ public static class Waylayers
             (IceAge, "2 Balduvian Barbarians for 2 Dragon Whelp"), (Saga, "2 Pegasus Charger for 2 Mesa Pegasus"), (Apocalypse, "2 Goblin Legionnaire for 2 Goblin Balloon Brigade")),
     ];
 
-    public static readonly IReadOnlyList<Waylayer> All = [.. Guards, .. Ambushers, .. Couriers];
+    public static readonly IReadOnlyList<Waylayer> All = [.. Guards, .. Ambushers, .. Couriers, .. HallPlayers.All];
 
     static readonly Dictionary<string, Waylayer> ByName = All.ToDictionary(x => x.Name);
     public static Waylayer Of(string name) => ByName.GetValueOrDefault(name ?? "");

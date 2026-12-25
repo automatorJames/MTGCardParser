@@ -15,7 +15,7 @@ const groan = (s: Synth, from: number, to: number, long: number, vol: number, at
 export const deep: Noises = {
   ...Object.fromEntries(BELLS.map((n, i) => [`bell${i}`, (s: Synth) => toll(s, n, 1.9, 0.16)])),
   // The wrong one: all the wind goes out of it.
-  clunk: s => { s.tone({ type: 'triangle', from: 210, to: 150, long: 0.12, vol: 0.24 }); s.hiss({ from: 900, q: 1.5, long: 0.05, vol: 0.16 }) },
+  thunk: s => { s.tone({ type: 'triangle', from: 210, to: 150, long: 0.12, vol: 0.24 }); s.hiss({ from: 900, q: 1.5, long: 0.05, vol: 0.16 }) },
   peal: s => { for (let i = 0; i < 12; i++) toll(s, BELLS[(i * 5) % 6] + (i > 5 ? 12 : 0), 1.3, 0.085, i * 0.105) },
   // The water comes up in bubbles, and goes down as in a bath.
   flood: s => { s.hiss({ from: 300, to: 1300, q: 0.6, long: 1.7, vol: 0.32, attack: 0.5 }); for (let i = 0; i < 13; i++) s.tone({ from: any(260, 420) + i * 26, to: any(520, 760) + i * 34, long: 0.08, vol: 0.085, at: 0.12 + i * 0.12 }) },
@@ -28,8 +28,8 @@ export const deep: Noises = {
   stampdown: s => { thud(s, 0.3); s.tone({ type: 'triangle', from: 640, to: 610, long: 0.35, vol: 0.06, at: 0.01 }); s.hiss({ from: 4200, to: 1500, q: 0.6, long: 0.45, vol: 0.12, attack: 0.03, at: 0.09 }) },
   singe: s => { s.hiss({ from: 5200, to: 1800, q: 0.7, long: 0.5, vol: 0.24 }); [[7, 0], [12, 0.07], [9, 0.17]].forEach(([n, at]) => s.tone({ type: 'triangle', from: note(n), to: note(n + 3), long: 0.08, vol: 0.12, at })) },
   yawn: s => { s.voice({ from: 82, to: 58, long: 1.7, vol: 0.5, bands: [[320, 780, 5, 1], [820, 1180, 7, 0.5]] }); s.hiss({ from: 300, to: 900, q: 1, long: 1.4, vol: 0.12, attack: 0.6 }) },
-  knock: s => { for (const at of [0, 0.13]) { s.tone({ type: 'triangle', from: 260, to: 170, long: 0.075, vol: 0.32, at }); s.hiss({ from: 1100, q: 1.4, long: 0.03, vol: 0.14, at }) } },
-  creak: s => { groan(s, 110, 250, 0.7, 0.13); groan(s, 190, 140, 0.55, 0.1, 0.62); s.hiss({ from: 700, q: 0.8, long: 0.2, vol: 0.1, at: 0.7 }) },
+  rap: s => { for (const at of [0, 0.13]) { s.tone({ type: 'triangle', from: 260, to: 170, long: 0.075, vol: 0.32, at }); s.hiss({ from: 1100, q: 1.4, long: 0.03, vol: 0.14, at }) } },
+  unbar: s => { groan(s, 110, 250, 0.7, 0.13); groan(s, 190, 140, 0.55, 0.1, 0.62); s.hiss({ from: 700, q: 0.8, long: 0.2, vol: 0.1, at: 0.7 }) },
   gulp: s => { s.tone({ from: 330, to: 92, long: 0.15, vol: 0.32 }); s.tone({ from: 140, to: 230, long: 0.09, vol: 0.16, at: 0.17 }) },
   depart: s => { s.bell(note(12), 0.5, 0.08); s.tone({ type: 'triangle', from: 62, to: 150, long: 0.95, vol: 0.24, attack: 0.2, at: 0.1 }); s.hiss({ from: 240, to: 800, q: 0.7, long: 0.9, vol: 0.13, attack: 0.3, at: 0.1 }) },
   halt: s => { s.tone({ type: 'triangle', from: 150, to: 60, long: 0.35, vol: 0.24 }); thud(s, 0.3, 0.3); s.bell(note(12), 0.6, 0.08, 0.34); s.bell(note(7), 0.8, 0.08, 0.5) },

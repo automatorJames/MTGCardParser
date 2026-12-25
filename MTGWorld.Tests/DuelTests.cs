@@ -174,6 +174,8 @@ public sealed class DuelTests : IDisposable
             var duel = _duels.Begin(x.Id, new Challenge(Young.All[color].Name, null, 1, 10));
             Assert.All(new[] { duel.Yours, duel.Theirs }, c => Assert.Equal((0, false), (_cards.Market.Of(c).Rarity, Starters.IsFree(c))));
             Assert.Contains(Young.All[color].Deck, c => c.Name == duel.Theirs);
+            // And the player is told so, also when the page comes back to it.
+            Assert.True(duel.Small && _duels.Current(x.Id).Small);
         }
     }
 
@@ -183,6 +185,7 @@ public sealed class DuelTests : IDisposable
         var x = Begin();
         var duel = _duels.Begin(x.Id, new Challenge("Juggernaut", null, 1, 20));
         Seen(duel);
+        Assert.False(duel.Small);
         var had = Has(x.Id, duel.Yours);
         _matches.Get(duel.Match).Concede(0);
         // Settled as the match ends, with no screen to ask for it.
@@ -299,6 +302,54 @@ public sealed class DuelTests : IDisposable
         Assert.Null(_duels.Current(x.Id));
         Assert.Null(_duels.Leave(x.Id, id).Won);
         Assert.Equal(Counts(x), Counts(_cards.Game.Open(x.Id)));
+    }
+
+    [Fact]
+    public void One_who_is_one_of_a_kind_is_beaten_and_paid_for_once_though_the_page_was_closed_on_the_victory()
+    {
+        var x = Begin();
+        var guard = new Challenge("Juggernaut", "Gatekeeper", 4, 34, Place: "keep/3");
+        // The match ends and is settled by itself; the page never hears of it, and asks for the same duel again.
+        var duel = _duels.Begin(x.Id, _cards.Store.Met(x.Id, guard));
+        Assert.True(_cards.Store.Settle(x.Id, duel.Id, true, 5));
+        var coins = _cards.Game.Open(x.Id).Coins;
+        Assert.True(coins > x.Coins);
+        Assert.Null(_duels.Current(x.Id));
+        Assert.Equal(["keep/3"], (IReadOnlyList<string>)_cards.Game.Open(x.Id).Parts["once"]);
+        Assert.Contains("already", Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, guard)).Message);
+        Assert.Equal(coins, _cards.Game.Open(x.Id).Coins);
+        // One who won stands there still, and so does the next guard.
+        var other = _duels.Begin(x.Id, _cards.Store.Met(x.Id, guard with { Place = "keep/4" }));
+        _cards.Store.Settle(x.Id, other.Id, false);
+        Assert.Equal("keep/4", _cards.Store.Met(x.Id, guard with { Place = "keep/4" }).Place);
+        // On the road anyone may come by twice.
+        var road = _duels.Begin(x.Id, _cards.Store.Met(x.Id, guard with { Place = null }));
+        _cards.Store.Settle(x.Id, road.Id, true);
+        Assert.Null(_cards.Store.Met(x.Id, guard with { Place = null }).Place);
+    }
+
+    [Fact]
+    public void Someone_in_the_duelists_hall_plays_a_deck_of_their_own_for_the_ante_and_once_a_day()
+    {
+        var x = Begin();
+        var chair = new Challenge("Patient Angler", "Odo the Baker", 5, 40, Place: "hall/3/2/17");
+        var met = _cards.Store.Met(x.Id, chair);
+        // How strong they are isn't for the page to say.
+        Assert.Equal((2, 16, "hall/3/2/17", "Odo the Baker"), (met.Strength, met.Life, met.Key, met.Foe));
+        var duel = _duels.Begin(x.Id, met);
+        Assert.Equal(("Odo the Baker", "It Was This Big", 8, 8), (duel.Foe, duel.DeckName, duel.You.Life, duel.Them.Life));
+        Assert.Contains(duel.Theirs, HallPlayers.All.Single(p => p.Name == "Patient Angler").At(0).Deck.Select(c => c.Name));
+        Assert.Equal("It Was This Big", _duels.Current(x.Id).DeckName);
+        _cards.Store.Settle(x.Id, duel.Id, true);
+        var after = _cards.Game.Open(x.Id);
+        Assert.True(after.Coins > x.Coins);
+        Assert.Equal(["hall/3/2/17"], (IReadOnlyList<string>)after.Parts["hall"]);
+        // The hall is no guard, who is beaten for good.
+        Assert.False(after.Parts.ContainsKey("once"));
+        Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair));
+        Assert.Equal("hall/3/2/18", _cards.Store.Met(x.Id, chair with { Place = "hall/3/2/18" }).Key);
+        Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair with { Place = "hall/3/9/18" }));
+        Assert.Throws<RefusedException>(() => _cards.Store.Met(x.Id, chair with { Rival = "Juggernaut", Place = "hall/3/2/19" }));
     }
 
     [Fact]

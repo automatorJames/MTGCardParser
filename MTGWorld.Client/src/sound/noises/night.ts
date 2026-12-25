@@ -12,7 +12,7 @@ export const NIGHT: Noises = {
   ouch: s => { s.tone({ from: 190, to: 70, long: 0.14, vol: 0.3 }); s.tone({ type: 'triangle', from: 880, to: 1500, long: 0.08, vol: 0.13, at: 0.03 }); s.tone({ type: 'triangle', from: 1400, to: 640, long: 0.2, vol: 0.13, at: 0.11 }) },
   snatch: s => { [19, 16, 12, 7].forEach((n, i) => s.bell(note(n), 0.18, 0.07, 0.08 + i * 0.05)) },
   back: s => { [0, 4, 7, 12, 16].forEach((n, i) => s.bell(note(n + 7), 0.3, 0.09, i * 0.055)) },
-  caught: s => { s.tone({ from: 520, to: 190, long: 0.16, vol: 0.24 }) },
+  nabbed: s => { s.tone({ from: 520, to: 190, long: 0.16, vol: 0.24 }) },
   // Down a little slide.
   dizzy: s => { s.tone({ from: 760, to: 300, long: 0.5, vol: 0.11, attack: 0.02, waver: [9, 0.06] }) },
   flung: s => { s.tone({ type: 'triangle', from: 300, to: 1100, long: 0.28, vol: 0.16 }) },

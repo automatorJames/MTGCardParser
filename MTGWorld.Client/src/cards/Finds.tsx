@@ -24,7 +24,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
     <Edge side="right"><div className="found" role="status" key={find.n}>
       <PixelCard card={card} width={190} copy={copy} offered={copy?.set ?? true} but={copy?.id} />
       <Mark of={copy} />
-      <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
+      <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card{find.coins ? <>, and <Coins n={find.coins} /></> : null}</p>
     </div></Edge>
   ) : null
 }
@@ -47,6 +47,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
         })}
       </div>
       <p>The winner keeps both.</p>
+      {duel.small ? <p className="gentle">{duel.foe} is only little, so just commons were drawn from. Against anybody else, the ante can be any card in your deck.</p> : null}
       <Lot duel={duel} />
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
       {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}

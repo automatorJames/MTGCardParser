@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { Screen, ScreenProps } from './screen.ts'
+import { letterOf } from '../../world/factions/letter.ts'
+import { guideOf } from '../../world/systems/guide.ts'
+import './letter.css'
 import './night.css'
 
 /** How the night went: in a bed, in the stable for want of coins, or not well. */
-interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number }
+interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number; /** It is dark already as this opens. */ dark?: boolean }
 
 const SAYS = {
   slept: ['You sleep like a log. The log is a little offended.', 'You dream of a card with no name and wake up knowing its cost.', 'The bed is short, so you sleep in installments.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept like a tapped land.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You count sheep. One of them is a 0/1 and blocks all night.'],
@@ -21,18 +24,19 @@ const Dawn = () => (
   </svg>
 )
 
-const Morning = ({ with: w, onClose }: ScreenProps) => {
-  const { how, town, coins } = w as Went, [says] = useState(() => SAYS[how][Math.floor(Math.random() * SAYS[how].length)])
-  const [up, setUp] = useState(false)
+const Morning = ({ with: w, onClose, open, game: { sim } }: ScreenProps) => {
+  const { how, town, coins, dark } = w as Went, [says] = useState(() => SAYS[how][Math.floor(Math.random() * SAYS[how].length)])
+  const [up, setUp] = useState(false), [post] = useState(() => { const l = letterOf(sim); return l && !guideOf(sim).has(l.key) ? l : null })
   useEffect(() => { if (!up) return; const t = setTimeout(onClose, 700); return () => clearTimeout(t) }, [up, onClose])
   return (
-    <div className={`night-screen${up ? ' over' : ''}`} role="dialog" aria-label="Morning" onClick={() => setUp(true)}>
+    <div className={`night-screen${dark ? ' already' : ''}${up ? ' over' : ''}`} role="dialog" aria-label="Morning" onClick={() => setUp(true)}>
       <Dawn />
       <div>
         <h2>Morning in {town}</h2>
         <p>{says}</p>
         {coins > 0 && <p className="cost">{how === 'woke' ? 'For nursing and soup' : 'For the bed'}: {coins} coins</p>}
         {how === 'woke' && <p className="cost">What the robbers had, they kept. Cards have a way of turning up again.</p>}
+        {post ? <button className="under-door" onClick={e => { e.stopPropagation(); open('letter') }}>There’s a letter under the door, from {post.town}</button> : null}
         <button className="go" autoFocus>Get up</button>
       </div>
     </div>

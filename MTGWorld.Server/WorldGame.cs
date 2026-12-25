@@ -10,11 +10,15 @@ public sealed record PlayerSummary(int Id, int Color, int Seed, int Coins, int C
 /// <summary>
 /// A game as it is opened: everything the player has. <see cref="Released"/> is the latest set that is out, by its place in the
 /// order. <see cref="Parts"/> is what the modules have to say, by their keys. <see cref="State"/> is what the client keeps here, by
-/// its keys, and <see cref="Duel"/> the duel they were in the middle of when they left: both only as a game is opened.
+/// its keys, <see cref="Duel"/> the duel they were in the middle of when they left, and <see cref="Last"/> how the latest one that is over went, which
+/// they may not have been there to see: all three only as a game is opened.
 /// <see cref="Extras"/> are the cards that came with the deck, for a new game only.
 /// </summary>
 public sealed record PlayerView(int Id, int Color, int Seed, int Coins, int Worth, int? DeckId, int Released, IReadOnlyList<Pile> Cards, IReadOnlyList<DeckView> Decks, Dictionary<string, object> Parts,
-    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null);
+    IReadOnlyList<string> Extras = null, DuelView Duel = null, Dictionary<string, JsonElement> State = null, LastDuel Last = null);
+
+/// <summary>A duel that is over: whom it was with by what the world knows them by (Actor.post there), if they are one of a kind, and the card that changed hands.</summary>
+public sealed record LastDuel(int Id, string Post, bool? Won, string Card, string Foe);
 
 /// <summary>All copies the player has of a card, the best first.</summary>
 public sealed record Pile(string Name, int Count, IReadOnlyList<CopyView> Copies);
@@ -72,8 +76,12 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
     public PlayerView Open(int id)
     {
         store.Touch(id);
-        return View(Need(id)) with { State = store.State(id) };
+        return View(Need(id)) with { State = store.State(id), Last = Last(id) };
     }
+
+    LastDuel Last(int id) => new Ledger(store).Latest(id, "duel", 1).FirstOrDefault() is { } x && x.Get<int?>("ante") is { } ante
+        ? new(ante, Guardians.Named(x.Subject) is { } guardian ? $"guardian/{guardian.Key}" : x.Get<string>("place"), x.Get<bool?>("won"), x.Get<string>("card"), x.Get<string>("foe"))
+        : null;
 
     PlayerView View(WorldPlayer x)
     {
@@ -111,6 +119,9 @@ public sealed partial class WorldGame(WorldStore store, Market market, CardPool 
         IReadOnlyList<DeckEntry> Commons(IReadOnlyList<DeckEntry> x) => x.Where(c => !Starters.IsFree(c.Name) && market.Of(c.Name) is { Rarity: 0 }).ToList() is { Count: > 0 } some ? some : x;
         return (Ante.Draw(_chance, Commons(deck)), Ante.Draw(_chance, Commons(rival.Deck)));
     }
+
+    /// <summary>Whether a card of the player's was staked by those: a deck without commons stakes any of its cards even so.</summary>
+    public bool Small(string rival, string yours) => Young.Of(rival) is not null && market.Of(yours) is { Rarity: 0 };
 
     public PlayerView Grant(int id)
     {

@@ -1,4 +1,6 @@
 import { type Duel, usePlayer } from '../../cards/world.ts'
+import { guardianOf } from '../../world/guardians/index.ts'
+import { regularOf } from '../../world/rooms/regulars.ts'
 import { bountiesOf, many, payOf } from './api.ts'
 import { ROSTER } from '../../world/mobs.ts'
 import './bounties.css'
@@ -23,7 +25,7 @@ export function Against({ duel, foe }: { duel: Duel & Sides; foe: { strength: nu
       {hunt ? <p className="greet">{hunt.greet}</p> : null}
       <p>{duel.you && duel.them ? `You have ${duel.you.life} life, and they have ${duel.them.life}. They play` : `${foe.life} life, and plays`} “{duel.deckName}”</p>
       {duel.learned ? <p className="learned"><Rosette /> It has learned from later sets than its own.</p> : null}
-      <p className="record">{won + lost + drawn === 0 ? `You have never played ${isKind(kind) ? 'one of these' : 'them'}.` : [won && `won ${times(won)}`, lost && `lost ${times(lost)}`, drawn && `drawn ${times(drawn)}`].filter(Boolean).join(', ').replace(/^/, `Against ${!isKind(kind) ? duel.foe : `${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}`} you have `).replace(/, ([^,]*)$/, ' and $1') + '.'}{won === 0 && kind ? ' Win, and you may pick one of three of its cards.' : ''}</p>
+      <p className="record">{won + lost + drawn === 0 ? guardianOf(kind) ? 'You have never played them. Win, and the next set comes out.' : `You have never played ${isKind(kind) ? 'one of these' : 'them'}.` : [won && `won ${times(won)}`, lost && `lost ${times(lost)}`, drawn && `drawn ${times(drawn)}`].filter(Boolean).join(', ').replace(/^/, `Against ${!isKind(kind) ? duel.foe : `${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}`} you have `).replace(/, ([^,]*)$/, ' and $1') + '.'}{won === 0 && kind ? ` Win, and you may pick one of three of ${regularOf(kind) ? 'their' : 'its'} cards.` : ''}</p>
     </>
   )
 }

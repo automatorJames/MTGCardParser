@@ -20,6 +20,8 @@ export interface Player { id: number; color: number; seed: number; coins: number
   parts: Record<string, unknown>
   /** What was kept for this game with world.save, by key. */
   state?: Record<string, unknown> | null
+  /** How the latest duel that is over went, as a game is opened: with whom (Actor.post, if they are one of a kind), and the card that changed hands. */
+  last?: { id: number; post: string | null; won: boolean | null; card: string | null; foe: string | null } | null
 }
 export interface Summary { id: number; color: number; seed: number; coins: number; cards: number; worth: number; played: string }
 export interface Ware { id: number; name: string; count: number; price: number; set: string; foil: boolean; wear: number; grade: string; flaw?: string | null }
@@ -36,7 +38,9 @@ export interface SideView { life: number; lands: number; cards: number; inPlay: 
 /** By what a part of the game knows whom it is with (Actor.post), where one does. */
 export interface Duel { key?: string | null
   /** Whether a creature plays its second deck, with cards of later sets than its own (world/learned.ts). */
-  learned?: boolean }
+  learned?: boolean
+  /** Whether only commons were at stake, as against the little ones of the first minutes. */
+  small?: boolean }
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
@@ -45,6 +49,8 @@ export interface Value { rarity: number; price: number }
 export const RARITY = ['common', 'uncommon', 'rare', 'mythic'] as const
 /** The basic lands, which every shop gives away. */
 export const FREE = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'].flatMap(x => [x, `Snow-Covered ${x}`]))
+/** Whether a basic land is to be had yet, by how many sets are out: there is no snow before Ice Age, and no Wastes in any of these sets. */
+export const landOut = (name: string, released: number): boolean => !name.endsWith('Wastes') && (released >= 6 || !name.startsWith('Snow-Covered'))
 /** What a shop gives for a card, of what it asks. The server holds to the same (Market.Gives). */
 export const gives = (price: number): number => Math.max(1, Math.floor(price / 2))
 

@@ -7,7 +7,7 @@ import type { Copy } from './world.ts'
 
 // Each card is a thing of its own: what shape it is in, whether it shines, and what it has been through.
 
-const SHORT: Record<string, string> = { Mint: 'M', 'Near Mint': 'NM', 'Lightly Played': 'LP', 'Moderately Played': 'MP', 'Heavily Played': 'HP', Damaged: 'D' }
+const SHORT: Record<string, string> = { Mint: 'MT', 'Near Mint': 'NM', 'Lightly Played': 'LP', 'Moderately Played': 'MP', 'Heavily Played': 'HP', Damaged: 'D' }
 type Shape = Pick<Copy, 'grade' | 'foil'>
 
 /** The copy one shows people: the one worth most. */

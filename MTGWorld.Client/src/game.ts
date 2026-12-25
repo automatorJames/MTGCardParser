@@ -2,7 +2,7 @@ import { heightOf } from './art/bestiary.ts'
 import { Feet, fit, type Pulse, STRETCH } from './feet.ts'
 import { Input } from './input.ts'
 import { Lead } from './lead.ts'
-import { drawMinimap, framed, SPAN } from './minimap.ts'
+import { drawMinimap, framed, SPAN, wordAt } from './minimap.ts'
 import { Overlay } from './overlay.ts'
 import { Diorama } from './render/diorama.ts'
 import { Pacer } from './pacer.ts'
@@ -12,6 +12,7 @@ import { leaving } from './world/leaving.ts'
 import { gloom, HELD } from './world/day.ts'
 import { promptOf } from './world/places/index.ts'
 import { type Actor, type Encounter, type Interest, isActor, Sim, SLASH, type Snapshot, type Steer, type Want } from './world/sim.ts'
+import type { Night } from './world/systems/night.ts'
 
 export interface Hud {
   place: string
@@ -117,6 +118,7 @@ export class Game {
       this.spans[area.kind === 'town' ? 'town' : 'world'] = Math.max(SPAN.least, Math.min(whole, Math.min(whole, this.span) * (e.deltaY < 0 ? 0.8 : 1.25)))
       drawMinimap(c, this.sim, this.span)
     }, { signal, passive: false })
+    c.addEventListener('pointermove', e => { const k = c.width / c.clientWidth; c.title = wordAt(this.sim, c.width, this.span, e.offsetX * k, e.offsetY * k) }, { signal })
     c.addEventListener('click', e => {
       if (!settings.get().teleport || this.held) return
       const { area, player } = this.sim, { ox, oy, s } = framed(area, player.x, player.y, c.width, this.span), k = c.width / c.clientWidth
@@ -176,8 +178,12 @@ export class Game {
     this.onKey(code)
   }
 
+  /** The one button for doing things. Pointed at someone or something too far off for it, it sends the player there to do it. */
   private act() {
-    this.sim.act(this.aim())
+    const { sim } = this, pointed = this.under()
+    const busy = sim.calm || sim.target || sim.guard || sim.near || sim.threatened || sim.ambusher || sim.encounter || sim.scene || sim.systems.some(s => s.prompt?.(sim))
+    if (pointed && !busy) sim.visit(pointed)
+    else sim.act(this.aim(), sim.calm ? pointed : null)
   }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
@@ -263,7 +269,7 @@ export class Game {
     if (pace <= 0 || !at) return still
     const way = Math.atan2(at.y - p.y, at.x - p.x), hard = Math.max(0.25, pace)
     this.heading = { way, hard }
-    return { x: Math.cos(way) * hard, y: Math.sin(way) * hard }
+    return { x: Math.cos(way) * hard, y: Math.sin(way) * hard, to: at }
   }
 
   private resize() {
@@ -338,7 +344,9 @@ export class Game {
     this.overlay.canvas.style.cursor = hover ? 'pointer' : ''
     view.light(this.input.pointer && !sim.encounter && !this.held ? view.pick(this.input.pointer.x, this.input.pointer.y) : null, dt, hour)
     view.frame(sim, dt, this.feet.pose, hour)
-    this.overlay.frame(sim, view, dt, hover, this.foe(), this.feet)
+    // Whoever is saying something has their name over that already.
+    const foe = this.foe(), says = sim.system<Night>('night').words.some(w => w.a === foe)
+    this.overlay.frame(sim, view, dt, hover, says ? null : foe, this.feet)
     for (const s of view.shows) s.overlay?.(sim, this.overlay, view, dt)
     if (this.heading && !sim.encounter && !this.held) this.overlay.arrow(sim.player, this.heading.way, this.heading.hard, view)
   }

@@ -38,7 +38,8 @@ const DID: Record<string, (card: string) => [beaten: string, won: string]> = {
 }
 type Salt = NonNullable<Things['salt']>
 export const wronged = (s: Salt): string => `${s.foe[0].toUpperCase()}${s.foe.slice(1)} ${(DID[s.mark] ?? DID.crease)(s.card)[s.won ? 0 : 1]}`
-export const mended = (s: Salt): string => (s.sleeved ? 'The sleeve split from end to end. The card hasn’t a mark on it.' : 'It had no sleeve. A smith could press it flat again, for something.')
+const MARKED: Record<string, string> = { crease: 'It has a crease in it now', ring: 'It has a ring on it now', scorch: 'It’s singed now', bite: 'There’s a corner gone' }
+export const mended = (s: Salt): string => (s.sleeved ? 'The sleeve split from end to end. The card hasn’t a mark on it.' : `${MARKED[s.mark] ?? MARKED.crease}, as it had no sleeve. You still have it, and a smith could put it right, for something.`)
 /** What has been told of already, at the table (cards/Ending.tsx), by when it was done. */
 export const told = new Set<string>()
 const Grudge = memo(function Grudge({ player }: { player: Player | null }) {

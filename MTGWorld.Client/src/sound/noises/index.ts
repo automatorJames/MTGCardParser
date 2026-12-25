@@ -1,3 +1,4 @@
+import { merged } from '../../merged.ts'
 import { fetched } from './bounties.ts'
 import { snip } from './first.ts'
 import type { Happening } from '../../world/sim.ts'
@@ -15,22 +16,22 @@ import { deep } from './deep.ts'
 import { MARKET } from './market.ts'
 
 // What is heard of a happening, by its kind, past the first of them (effects.ts). A new one, or a file of them, is a file
-// beside this one, and its line here. It fades with how far off it happened.
+// beside this one, and its line here. It fades with how far off it happened. One with the name of an effect would never be heard.
 
 export type Noises = Record<string, (s: Synth, h: Happening) => void>
 
-export const NOISES: Noises = {
-  ...WILD,
-  fetched,
-  ...living,
-  ...PACKS,
-  ...GUARDIANS,
-  ...NIGHT,
-  snip,
-  ...SMALL,
-  ...TALENTS,
-  ...HIVE,
-  ...deep,
-  ...ownshop,
-  ...MARKET,
-}
+export const NOISES: Noises = merged<Noises[string]>('noises',
+  WILD,
+  { fetched },
+  living,
+  PACKS,
+  GUARDIANS,
+  NIGHT,
+  { snip },
+  SMALL,
+  TALENTS,
+  HIVE,
+  deep,
+  ownshop,
+  MARKET,
+)

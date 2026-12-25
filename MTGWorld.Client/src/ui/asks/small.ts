@@ -1,9 +1,19 @@
 import { served, small } from '../../cards/small.ts'
+import { current } from '../../cards/world.ts'
+import { type HallGame, REGULARS } from '../../world/rooms/regulars.ts'
+import { say } from '../../world/sim/places.ts'
 import { fishingOn } from '../../world/systems/fishing.ts'
 import type { Ask } from './index.ts'
 
 /** What the small things have to ask of the game's server. */
 export const SMALL_ASKS: Record<string, Ask> = {
+  /** Somebody in the Duelists' Hall is asked for a game, and has had it for today or hasn't. */
+  hallgame(with_, { game: { sim }, open }) {
+    const it = with_ as HallGame, played = current()?.parts?.hall as string[] | undefined
+    if (!current()) return
+    sim.speech = null
+    if (played?.includes(it.place)) { const at = sim.area.sites.find(s => s.name === it.name); if (at) say(sim, at, REGULARS[it.regular].done) } else open('hallgame', it)
+  },
   /** One of the eighteen sights has been walked to. */
   async sight(which, { say, found }) {
     if (!served()) return

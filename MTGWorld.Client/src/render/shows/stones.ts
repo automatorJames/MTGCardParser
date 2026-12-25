@@ -10,7 +10,7 @@ const COLORS = ['#7fa8ff', '#6fe3d0', '#a6ee7a', '#ffe066', '#ff9ac2']
 export const stones = (): Show => ({
   name: 'stones',
   happened(h, over) {
-    if (h.kind === 'stone') over.burst(h.x, h.y, 6, hex(COLORS[h.force]), 0.9, 2.8, 4, 1.1)
+    if (h.kind === 'resound') over.burst(h.x, h.y, 6, hex(COLORS[h.force]), 0.9, 2.8, 4, 1.1)
     else if (h.kind === 'bonk') over.cry('bonk', h.x, h.y, { up: 1.7, size: 22 })
     else if (h.kind === 'chorus') for (let i = 0; i < 5; i++) over.burst(h.x + SINGING[i].x, h.y + SINGING[i].y, 16, hex(COLORS[i]), 1.6, 6, 6, 1)
   },

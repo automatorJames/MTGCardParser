@@ -7,7 +7,7 @@ import { beforeHiding, load, save } from '../cards/state.ts'
 import { current, type Duel, usePlayer, world } from '../cards/world.ts'
 import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
-import { MEETING, type Snapshot } from '../world/sim.ts'
+import { MEETING, settled as setRight, type Snapshot } from '../world/sim.ts'
 import { ASKS } from './asks/index.ts'
 import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
@@ -36,10 +36,12 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
   const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
   const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
+  /** What they are to play with, as soon as the server has said so: only it knows with how much life anyone sits down. */
+  const [facing, setFacing] = useState<Duel | null>(null)
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
   useEffect(() => {
-    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: load<Snapshot>('world') })
+    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: setRight(load<Snapshot>('world'), (current()?.parts?.once as string[] | undefined) ?? [], !!current()?.duel) })
     game.current = g
     ;(window as unknown as { game: Game }).game = g
     g.mapOn(map.current!)
@@ -66,14 +68,26 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         // They are made to sit down together at once, but the player sees for a moment who it is.
         g.duel()
         void table()
-        Promise.all([world.duel(w), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
+        setFacing(null)
+        Promise.all([world.duel(w).then(d => { setFacing(d); return d }), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
       }
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
     g.onKey = code => {
       if (code === 'KeyM') open('map')
       else if (code === 'KeyH') setHelp(v => !v)
-      else if (code === 'Escape') onLeave()
+      // Someone who is speaking is let off first.
+      else if (code === 'Escape') { if (g.sim.speech) g.sim.speech = null; else onLeave() }
+    }
+    // A duel that was over before its table was left, as when the page was closed on it, is told of now.
+    const p = current()
+    if (p && !p.duel) {
+      const last = p.last ?? null
+      g.sim.settle(last)
+      if (last && last.id !== load<number>('dueled')) {
+        save('dueled', last.id)
+        if (last.won !== null && last.card) setSettled({ n: Date.now(), won: last.won, card: last.card, foe: last.foe ?? 'somebody' })
+      }
     }
     return () => { beforeHiding.delete(keep); keep(); g.dispose(); game.current = null }
     // The walk lasts as long as this screen does.
@@ -103,10 +117,12 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
       else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
     } catch (e) { game.current?.onSay((e as Error).message) }
+    save('dueled', id, true)
     game.current?.dueled(won)
     setDueling(null)
   }
-  const foe = hud?.encounter?.foe
+  const foe = hud?.encounter?.foe, inside = game.current?.sim.area
+  const way = inside?.deep ? `Back to the ${inside.name.replace(/^The /, '')}` : undefined
   return (
     <div className="play" onContextMenu={e => e.preventDefault()}>
       <div ref={host} className="host" />
@@ -138,13 +154,13 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
       {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
-      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} /></Suspense>}
+      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={told => void over(told)} exit={way} /></Suspense>}
       {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
       {foe?.traits && !dueling && (
         <div className="meet" role="status">
           <h2>{foe.name}</h2>
           <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
-          <p className="life">{foe.traits.life} life</p>
+          <p className="life">{facing?.them ? `${facing.them.life} life` : '\u00a0'}</p>
           <p>{hud?.encounter?.how === 'challenge' ? 'So be it!' : 'Caught you, tee hee'}</p>
         </div>
       )}

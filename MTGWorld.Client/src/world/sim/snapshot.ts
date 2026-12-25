@@ -30,6 +30,16 @@ export function snapshot(sim: Sim): Snapshot {
 }
 const round = (n: number) => Math.round(n * 100) / 100
 
+/**
+ * What was kept, set right by what the server knows: whoever is one of a kind and was beaten is beaten, though the page was closed before
+ * it had heard. With no duel to be gone on with nobody is up against anyone, but in a dungeon, which sees to that itself (systems/deep.ts).
+ */
+export function settled(from: Snapshot | undefined, once: readonly string[], dueling: boolean): Snapshot | undefined {
+  if (!from) return undefined
+  const deep = !!from.against && /^(dungeon|castle)\//.test(from.against) && !once.includes(from.against)
+  return { ...from, beaten: [...new Set([...from.beaten ?? [], ...once])], against: dueling || deep ? from.against : undefined }
+}
+
 /** The first half of taking up a game again, before there is anyone in the world. */
 export function recall(sim: Sim, from: Snapshot) {
   sim.time = from.time

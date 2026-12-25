@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Sim, type Snapshot } from '../src/world/sim.ts'
+import { settled, Sim, type Snapshot } from '../src/world/sim.ts'
 import { chartOf } from '../src/world/systems/chart.ts'
 import { DAY } from '../src/world/day.ts'
 import { AFTER } from '../src/world/systems/comeback.ts'
@@ -25,6 +25,18 @@ test('a game is gone on with in the same spot of the world, at the same hour, wi
   assert.ok(chartOf(next).has(x, y) && chartOf(next).has(sim.home.x, sim.home.y))
   assert.ok(chartOf(sim).seen.some(v => !v), 'not all of it has been seen')
   assert.ok(next.mobs.every(a => a.post || Math.hypot(a.x - next.player.x, a.y - next.player.y) > 9), 'no one stands over them')
+})
+
+test('a guard beaten in a duel whose page was closed on the victory is gone when the game is gone on with', () => {
+  const sim = new Sim(7, 1, worldSeven()), guard = sim.mobs.find(a => a.traits?.behavior === 'guard' && /^\w+\/\d+$/.test(a.post ?? ''))!, post = guard.post!
+  const from = { ...sim.snapshot(), against: post }, open = (s: Snapshot | undefined) => new Sim(7, 1, worldSeven(), { from: s })
+  assert.ok(open(settled(from, [], true)).mobs.some(a => a.post === post), 'while the duel goes on it stands there')
+  assert.equal(settled(from, [], true)!.against, post)
+  const next = open(settled(from, [post], false))
+  assert.ok(!next.mobs.some(a => a.post === post))
+  assert.ok(next.beaten.has(post))
+  assert.equal(next.against, null)
+  assert.equal(settled({ ...from, against: 'dungeon/3/1' }, [], false)!.against, 'dungeon/3/1', 'a dungeon sees to it itself')
 })
 
 test('one is found again in the town and the house one was in, with the chest as it was left, and can walk out of both', () => {

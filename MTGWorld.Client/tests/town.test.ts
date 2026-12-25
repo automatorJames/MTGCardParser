@@ -141,3 +141,15 @@ test('a jump while leading by the cursor changes nothing about the walk', () => 
   until(sim, () => false, 1.2, on)
   assert.ok(p.vx > 3)
 })
+
+test('the right button walks up to somebody a few steps off, and they talk; and it talks to whoever is within reach as before', () => {
+  const sim = inTown(), p = sim.player, who = sim.actors.filter(a => a.look === 'villager' && a.lines.length && !a.serves).sort((a, b) => gap(sim, a) - gap(sim, b)).find(a => gap(sim, a) > 2.5)!
+  sim.act(Math.atan2(who.y - p.y, who.x - p.x), who)
+  assert.equal(sim.errand, who)
+  until(sim, () => sim.speech?.of === who, 20)
+  assert.equal(sim.speech?.of, who)
+  sim.speech = null
+  sim.sinceReach = 9
+  sim.act(Math.atan2(who.y - p.y, who.x - p.x), who)
+  assert.equal(sim.speech!.of as Actor, who)
+})
