@@ -1,0 +1,18 @@
+import type { Game } from '../../game.ts'
+
+// What the simulation may ask of the page or the game's server, past a duel, a card found and a screen: it says
+// sim.wants.push({ kind: 'ask', ask: name, with }), and this is who answers. One to a line; a new one, or a file of them, is
+// a file beside this one, and its line here.
+
+export interface Answering {
+  game: Game
+  say(text: string): void
+  /** Opens a screen (ui/screens). */
+  open(screen: string, with_?: unknown): void
+  /** Shows a card that has come to the player, at the edge of the screen. */
+  found(card: string, coins: number): void
+}
+export type Ask = (with_: unknown, page: Answering) => void | Promise<void>
+
+export const ASKS: Record<string, Ask> = {
+}

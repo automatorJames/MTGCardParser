@@ -3,15 +3,23 @@ import { rng } from '../world/rng.ts'
 import { Model } from './models.ts'
 import { MOODS } from './palette.ts'
 import { hex, lit, mix, type RGB } from './pixels.ts'
+import { propArt } from './props/index.ts'
 
 // The trees, rocks and mountains that mark each land, as solid things: the same colors and about the same sizes as the
 // cutouts in plants.ts, which they stand in for. A tile is one unit, and each stands on the ground at the origin.
 
 type V3 = [number, number, number]
 const SOLID: ReadonlySet<PropType> = new Set<PropType>(['oak', 'pine', 'palm', 'dead', 'rock', 'peak', 'birch', 'bones', 'cog', 'pillar', 'stone', 'stump', 'bush', 'grave', 'mast', 'crystal', 'husk', 'nut'])
-export const isSolid = (type: PropType): boolean => SOLID.has(type)
+/** Whether a prop is drawn as a solid thing: all of these can be cutouts instead, for whoever would rather have it so, but not every one that came later. */
+export function isSolid(type: PropType, wanted: boolean): boolean {
+  if (SOLID.has(type)) return wanted
+  const more = propArt(type)
+  return !!more?.solid && (wanted || !more.flat)
+}
 
 export function solidModel(type: PropType, region: number, variant: number): Model {
+  const more = propArt(type)?.solid
+  if (more) return more(region, variant)
   const m = new Model(), mood = MOODS[region], r = rng(variant * 71 + region * 19 + type.charCodeAt(0) * 5)
   for (let i = 0; i < 3; i++) r()
   const bark = hex(region === 2 ? '#4a3f48' : '#6b4a30')

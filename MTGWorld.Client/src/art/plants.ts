@@ -1,3 +1,4 @@
+import { propArt } from './props/index.ts'
 import type { PropType } from '../world/area.ts'
 import { rng } from '../world/rng.ts'
 import { hex, lit, mix, Pixels, type RGB } from './pixels.ts'
@@ -248,6 +249,11 @@ function paint(type: PropType, region: number, variant: number): Sprite {
       const p = make(12, 30)
       p.rect(5, 9, 2, 19, hex('#3f3a45')); p.rect(3, 27, 6, 1, hex('#3f3a45')); p.rect(3, 3, 6, 6, hex('#ffe08a')); p.rect(4, 4, 3, 3, hex('#fffbe0')); p.rect(2, 2, 8, 1, hex('#3f3a45'))
       return done(p)
+    }
+    default: {
+      const more = propArt(type)?.flat?.(region, variant)
+      if (!more) throw new Error(`There is no picture of a ${type} (art/props).`)
+      return more
     }
   }
 }

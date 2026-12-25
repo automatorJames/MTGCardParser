@@ -6,6 +6,8 @@ export const DAY = 600
 const START = 8.5, RISES = 6, SETS = 20
 
 export const hourAt = (time: number): number => (START + (time / DAY) * 24) % 24
+/** How many times the sun has come up since the game began. */
+export const dawnsBy = (time: number): number => Math.floor((START - RISES + (time / DAY) * 24) / 24)
 /** The hours at which the day can be held, to look at it. */
 export const HELD = { morning: 7.4, noon: 13, evening: 18.8, night: 22.6 } as const
 export const isNight = (hour: number): boolean => hour < RISES || hour >= SETS

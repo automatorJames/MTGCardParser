@@ -1,11 +1,12 @@
-import type { Piece } from '../world/room.ts'
 import { rng } from '../world/rng.ts'
 import { Model } from './models.ts'
 import { BUILD, COLOR_ACCENT, MOODS } from './palette.ts'
 import { hex, lit, mix, type RGB } from './pixels.ts'
 
 // The inside of a cottage, open at the front like a doll's house. Everything is where it stands in the room: x east, z
-// south, the floor at 0. Where each piece belongs is in world/room.ts.
+// south, the floor at 0. Where each piece belongs is in world/rooms/cottage.ts.
+
+type Piece = 'hearth' | 'bed' | 'shelf' | 'kitchen' | 'table' | 'chest' | 'plant' | 'barrel'
 
 const WOOD = hex('#9a6a42'), DARK = hex('#5d3d28'), PALE = hex('#c99a63'), CREAM = hex('#f3e8cd'), IRON = hex('#3b3640'), GOLD = hex('#f0c040')
 const CLAY = hex('#b8653f'), GREEN = hex('#5f9a48'), BRICK = hex('#a09488')
@@ -177,8 +178,6 @@ export function pieceModel(piece: Piece, region: number): Model {
       break
     }
     // These two are placed apart, as they don't stand square to the walls.
-    case 'armchair':
-    case 'cat': break
     case 'chest': {
       const wood = hex('#8a5530')
       m.box(8.48, 0.06, 5.2, 1.04, 0.05, 0.62, DARK)

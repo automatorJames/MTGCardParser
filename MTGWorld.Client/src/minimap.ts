@@ -1,7 +1,9 @@
 import { type Area, Barrier, Ground, tileAt } from './world/area.ts'
 import { COLOR_ACCENT, MOODS, SAND } from './art/palette.ts'
 import { hex, lit, mix, type RGB } from './art/pixels.ts'
+import { placeOf } from './world/places/index.ts'
 import type { Sim } from './world/sim.ts'
+import { chartOf, SQUARE } from './world/systems/chart.ts'
 
 /** What bars the way is dark on the map, each kind in a color of its own. */
 const BARS: Record<number, RGB> = { [Barrier.Cliff]: hex('#5d5348'), [Barrier.Gorge]: hex('#1a1630'), [Barrier.Thorn]: hex('#3b2136'), [Barrier.Wreck]: hex('#4d3526'), [Barrier.Reef]: hex('#39425a'), [Barrier.Gate]: hex('#2a1f30') }
@@ -49,26 +51,29 @@ function guess(a: Area): HTMLCanvasElement {
   return c
 }
 
-/** The land as far as it has been seen, which is looked over again twice a second and painted where there is more of it. */
-const views = new WeakMap<Area, { of: Uint8Array; shown: Uint8Array; canvas: HTMLCanvasElement; at: number }>()
+/** The land as far as it has been seen, fading out at the edges. It is made again when there is more of it. */
+const views = new WeakMap<Area, { canvas: HTMLCanvasElement; mask: HTMLCanvasElement; shown: number }>()
 function known(a: Area, seen: Uint8Array): HTMLCanvasElement {
   let v = views.get(a)
-  if (!v || v.of !== seen) {
-    const canvas = document.createElement('canvas')
+  if (!v) {
+    const canvas = document.createElement('canvas'), mask = document.createElement('canvas')
     canvas.width = a.w
     canvas.height = a.h
-    views.set(a, (v = { of: seen, shown: new Uint8Array(a.w * a.h), canvas, at: -1e9 }))
+    mask.width = Math.ceil(a.w / SQUARE)
+    mask.height = Math.ceil(a.h / SQUARE)
+    views.set(a, (v = { canvas, mask, shown: -1 }))
   }
-  const now = performance.now()
-  if (now - v.at < 500) return v.canvas
-  v.at = now
-  const g = v.canvas.getContext('2d')!, from = base(a)
-  for (let y = 0; y < a.h; y++)
-    for (let x = 0; x < a.w; x++) {
-      let n = x
-      while (n < a.w && seen[y * a.w + n] && !v.shown[y * a.w + n]) v.shown[y * a.w + n++] = 1
-      if (n > x) { g.drawImage(from, x, y, n - x, 1, x, y, n - x, 1); x = n }
-    }
+  const shown = seen.reduce((n, k) => n + k, 0)
+  if (shown === v.shown) return v.canvas
+  v.shown = shown
+  const m = v.mask.getContext('2d')!, img = m.createImageData(v.mask.width, v.mask.height)
+  seen.forEach((k, i) => { img.data[i * 4 + 3] = k ? 255 : 0 })
+  m.putImageData(img, 0, 0)
+  const g = v.canvas.getContext('2d')!
+  g.globalCompositeOperation = 'copy'
+  g.drawImage(base(a), 0, 0)
+  g.globalCompositeOperation = 'destination-in'
+  g.drawImage(v.mask, 0, 0, v.mask.width * SQUARE, v.mask.height * SQUARE)
   return v.canvas
 }
 
@@ -82,18 +87,15 @@ export function framed(a: Area, x: number, y: number, size: number, span: number
   return { ox: from(a.w, x), oy: from(a.h, y), s }
 }
 
-/**
- * span is how many tiles across it shows, where that isn't the whole of the land. seen has a byte for each tile of the
- * overworld, other than 0 where the player has been near enough to see it; with it, the rest is only guessed at.
- */
-export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean, span: number, seen?: Uint8Array) {
+/** span is how many tiles across it shows, where that isn't the whole of the land. Of the overworld, what the player hasn't seen is only guessed at. */
+export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean, span: number) {
   const g = canvas.getContext('2d')!, a = sim.area, size = canvas.width
   const { ox, oy, s } = framed(a, sim.player.x, sim.player.y, size, large ? Infinity : span)
   // Shrunk, it has to be smoothed, or roads come and go.
   g.imageSmoothingEnabled = s < 1
   g.fillStyle = '#1b2430'
   g.fillRect(0, 0, size, size)
-  const fog = a.kind === 'world' && seen?.length === a.w * a.h ? seen : null
+  const fog = a === sim.world ? chartOf(sim).seen : null
   if (fog) {
     g.imageSmoothingEnabled = true
     g.drawImage(guess(a), -ox * s, -oy * s, a.w * s, a.h * s)
@@ -128,18 +130,16 @@ export function drawMinimap(canvas: HTMLCanvasElement, sim: Sim, large: boolean,
     else for (const u of [-0.55, 0, 0.55]) g.fillRect((x - ox) * s + u * w - w * 0.1, (y - oy) * s - w * 0.55, w * 0.2, w * 1.3)
   }
   const named: [number, number, number][] = []
-  for (const t of [...a.sites].sort((p, q) => Number(q.kind === 'keep') - Number(p.kind === 'keep'))) {
-    if (fog && !fog[tileAt(a, t.x, t.y)]) continue
-    if (t.kind === 'keep') dot(t.x, t.y, large ? 8 : 7, COLOR_ACCENT[t.region], true)
-    else if (t.kind === 'town') dot(t.x, t.y, large ? 5 : 4, '#fff3cf', true)
-    else if (t.kind === 'dungeon') dot(t.x, t.y, large ? 4 : 3.5, '#3a2b48', true)
-    else if (t.kind === 'shrine') dot(t.x, t.y, large ? 4 : 3.5, '#c8c2d8')
-    else if (t.kind === 'castle') tower(t.x, t.y, large ? 6 : 5, COLOR_ACCENT[a.territories![t.territory! - 1].owner])
-    else if (t.kind === 'landmark') dot(t.x, t.y, large ? 3 : 2.5, '#7fe0d0')
-    else if (t.pass) gate(t.x, t.y, large ? 7 : 6, t.pass.closed)
-    if (large && (t.kind === 'keep' || t.kind === 'town') && a.kind === 'world') {
+  const marks = a.sites.flatMap(site => { const { mark } = placeOf(site); return mark ? [{ t: site, mark }] : [] })
+  for (const { t, mark } of marks.sort((p, q) => Number(!!q.mark.under) - Number(!!p.mark.under))) {
+    if (fog && !chartOf(sim).has(t.x, t.y)) continue
+    const r = large ? mark.large : mark.small
+    if (mark.shape === 'gate') gate(t.x, t.y, r, t.pass!.closed)
+    else if (mark.shape === 'tower') tower(t.x, t.y, r, COLOR_ACCENT[a.territories?.[t.territory! - 1]?.owner ?? t.region])
+    else dot(t.x, t.y, r, mark.fill ?? COLOR_ACCENT[t.region], mark.square)
+    if (large && mark.name && a.kind === 'world') {
       const u = (t.x - ox) * s, v = (t.y - oy) * s
-      g.font = `600 ${t.kind === 'keep' ? 19 : 16}px Georgia, serif`
+      g.font = `600 ${mark.name}px Georgia, serif`
       const half = g.measureText(t.name).width / 2 + 3
       if (named.some(([x, y, o]) => Math.abs(x - u) < half + o && Math.abs(y - v) < 20)) continue
       named.push([u, v, half])

@@ -1,0 +1,150 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { COLOR_ACCENT } from '../art/palette.ts'
+import { Ante, type Find, type Foe, Found, type Settled, Spoils } from '../cards/Finds.tsx'
+import { useEscape } from '../cards/hooks.ts'
+import { Coins } from '../cards/PixelCard.tsx'
+import { beforeHiding, load, save } from '../cards/state.ts'
+import { current, type Duel, usePlayer, world } from '../cards/world.ts'
+import { Game, type Hud } from '../game.ts'
+import { settings } from '../settings.ts'
+import { MEETING, type Snapshot } from '../world/sim.ts'
+import { ASKS } from './asks/index.ts'
+import { buttons, screenOf } from './screens/index.tsx'
+import type { Screen, ScreenProps } from './screens/screen.ts'
+import { SettingsPanel } from './SettingsPanel.tsx'
+import { WIDGETS } from './widgets/index.ts'
+
+// The duel is large, and is fetched while the ante is looked at.
+const table = () => import('../cards/Table.tsx'), Table = lazy(table)
+/** How many sets were out in games from before they came out one at a time, by the place of the latest: up to Ice Age. */
+const BEFORE = 6
+
+/** The screen that is open, and what it was opened with. */
+interface Panel { screen: Screen; with?: unknown }
+/** A duel, from the laying down of the ante on. Without a foe it is one that was left, and is gone on with. */
+interface Dueling { duel: Duel; foe: Foe | null }
+
+/** The walk through the world, with whatever is over it. */
+export function Play({ color, world: seed, onLeave }: { color: number; world: number; onLeave: () => void }) {
+  const host = useRef<HTMLDivElement>(null)
+  const map = useRef<HTMLCanvasElement>(null)
+  const game = useRef<Game | null>(null), opens = useRef<(screen: string, with_?: unknown) => void>(() => {})
+  const [hud, setHud] = useState<Hud | null>(null)
+  const [large, setLarge] = useState(false)
+  const { teleport } = useSyncExternalStore(settings.subscribe, settings.get)
+  const [help, setHelp] = useState(true)
+  const [tuning, setTuning] = useState(false)
+  const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
+  const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
+  const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
+
+  useEffect(() => {
+    const g = new Game(host.current!, color, seed, { released: (current() as { released?: number } | null)?.released ?? BEFORE, from: load<Snapshot>('world') })
+    game.current = g
+    ;(window as unknown as { game: Game }).game = g
+    g.mapOn(map.current!)
+    g.onHud = setHud
+    let n = 0
+    g.onSay = text => setSaid({ text, n: ++n })
+    let found = 0
+    const open = (name: string, with_?: unknown) => {
+      const screen = screenOf(name)
+      if (!screen) throw new Error(`There is no screen called ${name} (ui/screens).`)
+      if (screen.show ? screen.show(current()) : current()) setPanel({ screen, with: with_ })
+      else g.onSay('There are no cards in this game. They need the game\u2019s server, and a game begun from the menu.')
+    }
+    opens.current = open
+    const keep = () => save('world', g.sim.snapshot(), true)
+    g.onKeep = atOnce => save('world', g.sim.snapshot(), atOnce)
+    beforeHiding.add(keep)
+    g.onWant = w => {
+      if (w.kind === 'open') open(w.screen, w.with)
+      else if (w.kind === 'trade') open('shop', w)
+      else if (w.kind === 'ask') void Promise.resolve(ASKS[w.ask]?.(w.with, { game: g, say: g.onSay, open, found: (card, coins) => setFinds(all => [...all, { n: ++found, card, coins }]) })).catch(e => g.onSay((e as Error).message))
+      else if (w.kind === 'ante') {
+        if (!current()) return
+        // They are made to sit down together at once, but the player sees for a moment who it is.
+        g.duel()
+        void table()
+        Promise.all([world.duel(w), new Promise(f => setTimeout(f, MEETING * 1000))]).then(([duel]) => setDueling({ duel, foe: w }), e => { g.onSay((e as Error).message); g.dueled(null) })
+      }
+      else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
+    }
+    g.onKey = code => {
+      if (code === 'KeyM') setLarge(v => !v)
+      else if (code === 'KeyH') setHelp(v => !v)
+      else if (code === 'Escape') onLeave()
+    }
+    return () => { beforeHiding.delete(keep); keep(); g.dispose(); game.current = null }
+    // The walk lasts as long as this screen does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => { if (game.current) game.current.largeMap = large }, [large])
+  useEffect(() => {
+    if (!said) return
+    const t = setTimeout(() => setSaid(null), 2600)
+    return () => clearTimeout(t)
+  }, [said])
+
+  // The world waits while one looks at the settings, and shows each change as it is made.
+  useEffect(() => { game.current?.hold(tuning || !!panel || !!dueling) }, [tuning, panel, dueling])
+  const playing = !!dueling && !dueling.foe
+  useEffect(() => { game.current?.table(playing) }, [playing])
+  const over = async () => {
+    if (!dueling) return
+    const { id, foe } = dueling.duel
+    let won: boolean | null = null
+    try {
+      const o = await world.leave(id)
+      won = o.won
+      if (won !== null && o.card) setSettled({ n: Date.now(), won, card: o.card, foe })
+      else game.current?.onSay(won === null ? 'Nobody won. You both keep your cards.' : won ? 'You won.' : 'You lost.')
+    } catch (e) { game.current?.onSay((e as Error).message) }
+    game.current?.dueled(won)
+    setDueling(null)
+  }
+  const foe = hud?.encounter?.foe
+  return (
+    <div className="play" onContextMenu={e => e.preventDefault()}>
+      <div ref={host} className="host" />
+      {hud && <div className="place" key={hud.place} style={{ '--c': COLOR_ACCENT[hud.region] } as React.CSSProperties}>{hud.place}</div>}
+      <nav className="bar">
+        <button onClick={onLeave}><kbd>Esc</kbd>Menu</button>
+        <button onClick={e => { e.currentTarget.blur(); setTuning(v => !v) }}>Settings</button>
+        {buttons.filter(s => (s.show ? s.show(player) : player)).map(s => <button key={s.name} onClick={() => setPanel({ screen: s })}>{s.button!.label}</button>)}
+        {player && <Coins n={player.coins} />}
+        <span className="fps">{hud?.fps ?? 0} fps</span>
+      </nav>
+      {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
+      <canvas ref={map} hidden={hud?.indoors} className={`map${large ? ' large' : ''}${teleport ? ' there' : ''}`} width={large ? 1000 : 200} height={large ? 1000 : 200} />
+      {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
+      {help && (
+        <div className="help">
+          <b>Hold left</b> or <b>click</b> to walk · <b>Right</b> attack or enter, and point the slash with the cursor · in town, <b>right</b> talks and looks · <b>Space</b> jump · <b>M</b> map · <b>V</b> camera · <b>H</b> hide this
+        </div>
+      )}
+      {hud?.town && <button className="exit" onClick={e => { e.currentTarget.blur(); game.current?.leave() }}>Exit {hud.town}</button>}
+      {hud?.prompt && !foe && <div className="prompt"><kbd>Right-click</kbd>{hud.prompt}</div>}
+      {finds[0] ? <Found find={finds[0]} onGone={gone} /> : settled && <Spoils settled={settled} onGone={unsettle} />}
+      {dueling?.foe && <Ante duel={dueling.duel} foe={dueling.foe} onBegin={() => setDueling({ duel: dueling.duel, foe: null })} />}
+      {dueling && !dueling.foe && <Suspense fallback={<div className="sheet"><p className="trouble">Shuffling…</p></div>}><Table duel={dueling.duel} onOver={() => void over()} /></Suspense>}
+      {panel && game.current && <Opened key={panel.screen.name} {...panel} game={game.current} onClose={shut} open={opens.current} say={game.current.onSay} />}
+      {said && <div className="said" key={said.n}>{said.text}</div>}
+      {foe?.traits && !dueling && (
+        <div className="meet" role="status">
+          <h2>{foe.name}</h2>
+          <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
+          <p className="life">{foe.traits.life} life</p>
+          <p>Caught you, tee hee</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Opened({ screen, ...props }: { screen: Screen } & ScreenProps) {
+  const { onClose } = props, C = screen.component
+  useEscape(screen.ownEscape ? () => {} : onClose)
+  return <Suspense fallback={<div className="sheet"><p className="trouble">{screen.waiting ?? 'One moment\u2026'}</p></div>}><C {...props} /></Suspense>
+}

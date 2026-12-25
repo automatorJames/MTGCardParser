@@ -1,0 +1,153 @@
+import type { Area, Site } from '../area.ts'
+import { placeOf } from '../places/index.ts'
+import { leadsTo } from '../rooms/index.ts'
+import type { Sim } from '../sim.ts'
+import { meet } from './meeting.ts'
+import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
+import { stop } from './walk.ts'
+
+// Going into places and coming out of them, and doing things with what is there.
+
+/** How near one must be to talk to someone. */
+const TALK = 1.3
+
+/** Holds out a hand, and does what there is to do with whatever is in front of the player. */
+export function reachOut(sim: Sim, toward?: number, to: Interest | null = sim.target) {
+  const p = sim.player
+  if (sim.sinceReach < REACH_TIME) return
+  sim.sinceReach = 0
+  sim.reachedTo = to ? Math.atan2(to.y - p.y, to.x - p.x) : (toward ?? p.facing)
+  if (!to) return
+  if (isActor(to)) {
+    to.waits = 0
+    say(sim, to, to.lines[to.said++ % to.lines.length])
+  } else placeOf(to).enter(sim, to)
+}
+
+/** Reads the next of a thing's lines. */
+export function lookAt(sim: Sim, to: Site) {
+  if (!to.lines?.length) return
+  const n = sim.told.get(to) ?? 0
+  sim.told.set(to, n + 1)
+  say(sim, to, to.lines[n % to.lines.length])
+}
+
+/** Opens a chest or shuts it, which stays as it was left. The first of its lines is for the one and the second for the other. If its area has a prize, it is in there once. */
+export function openChest(sim: Sim, chest: Site) {
+  const open = !sim.chestOpen, { where, area } = sim
+  if (open) sim.opened.add(where)
+  else sim.opened.delete(where)
+  sim.happenAt(open ? 'chest' : 'shut', chest)
+  say(sim, chest, chest.lines![open ? 0 : 1])
+  if (!open || sim.emptied.has(where)) return
+  sim.emptied.add(where)
+  if (area.prize !== undefined) sim.wants.push({ kind: 'found', rarity: area.prize, place: area.prizeId ?? where })
+}
+
+export function say(sim: Sim, of: Interest, text: string) { sim.speech = { of, text, left: 1.8 + text.length * 0.055 } }
+
+/** Takes the player into an area by a site of the one they are in, before whose entrance they will stand when they leave it. actors is who is there. */
+export function go(sim: Sim, by: Site, into: Area, actors: Actor[] = []) {
+  sim.trail.push({ area: sim.area, actors: sim.actors, by })
+  arrive(sim, into, actors)
+}
+
+/** Takes the player into what lies behind a door or down a hole, which is as they left it if they have been there. */
+export function goInside(sim: Sim, by: Site) {
+  const key = within(sim.where, by)
+  let inside = sim.insides.get(key)
+  if (!inside) {
+    const plan = leadsTo(sim, by), area = plan.make(sim, by)
+    area.plan = plan.name
+    sim.insides.set(key, (inside = { plan, area, actors: null }))
+  }
+  const { plan, area } = inside, fresh = !inside.actors, actors = inside.actors ?? plan.people?.(sim, area, by) ?? []
+  if (plan.lasting) inside.actors = actors
+  if (fresh && sim.past[key] !== undefined) { plan.load?.(sim, area, actors, sim.past[key]); delete sim.past[key] }
+  go(sim, by, area, actors)
+}
+
+/** What a place within another is called in what is remembered: the way to it, by the kinds and numbers of its doors. */
+export const within = (where: string, by: Site): string => `${where && `${where}/`}${by.kind}/${by.id}`
+
+/** Goes out of the house, the town or the dungeon the player is in, from wherever in it they are, to where they came in from, which is just as it was. */
+export function leave(sim: Sim) {
+  if (sim.encounter) return
+  const out = sim.trail.pop()
+  if (out) arrive(sim, out.area, out.area === sim.world ? sim.mobs : out.actors, out.by.ex, out.by.ey + (out.area === sim.world ? 0.8 : 0.35), Math.PI / 2)
+}
+
+function arrive(sim: Sim, area: Area, actors: Actor[], x?: number, y?: number, facing?: number) {
+  move(sim, area, x, y, facing)
+  sim.actors = actors
+  if (!sim.calm) sim.grace = 2
+  for (const s of sim.systems) s.entered?.(sim, area)
+}
+
+/** Challenges the guard, or enters the site, that the player stands before. */
+export function enter(sim: Sim) {
+  if (sim.calm) { reachOut(sim); return }
+  const s = sim.near, place = s && placeOf(s), guard = sim.guard ?? (place?.held ? guardOf(sim, s!) : null)
+  if (guard) meet(sim, guard, 'challenge')
+  else if (s) place!.enter(sim, s)
+}
+
+/** Whoever stands guard over a site, unless they have been beaten. */
+export const guardOf = (sim: Sim, site: Site): Actor | null => { const post = within('', site); return sim.actors.find(a => a.post === post) ?? null }
+
+export function move(sim: Sim, area: Area, x = area.start.x, y = area.start.y, facing = area.kind === 'world' ? Math.PI / 2 : -Math.PI / 2) {
+  sim.area = area
+  const p = sim.player
+  p.x = p.safeX = x
+  p.y = p.safeY = y
+  p.vx = p.vy = p.vz = p.kx = p.ky = p.z = 0
+  sim.blown = sim.oof = null
+  p.facing = facing
+  sim.near = sim.guard = sim.target = sim.speech = sim.coast = null
+  stop(sim)
+  sim.course = { x: 0, y: 0 }
+  // A moment to see where one has come out, as the cursor is still wherever it was.
+  sim.freeze = 0.3
+  sim.version++
+}
+
+/** What is within reach, doing what the player was sent to do there, and walking out of a town across its edge. */
+export function look(sim: Sim, aim?: number) {
+  const p = sim.player
+  const about: Site[] = []
+  let near: Site | null = null, best = Infinity
+  for (const s of sim.area.sites) {
+    // A thing can be reached from all round it, and anywhere else only from in front.
+    const { around, reach = 1 } = placeOf(s), d = Math.hypot((around ? s.x : s.ex) - p.x, (around ? s.y : s.ey) - p.y), far = s.reach ?? reach
+    if (d < far) about.push(s)
+    if (d < far && d < best) { near = s; best = d }
+  }
+  sim.near = near
+  sim.guard = sim.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + a.size * 0.3) ?? null
+  sim.target = null
+  if (sim.calm) {
+    // In front is where the player points, or failing that where they face.
+    const before = (at: number | undefined): Interest | null => {
+      if (at === undefined) return null
+      let found: Interest | null = null, least = Infinity
+      for (const o of [...sim.actors.filter(a => a.lines.length), ...about]) {
+        const d = Math.hypot(o.x - p.x, o.y - p.y), off = Math.abs(turnTo(at, Math.atan2(o.y - p.y, o.x - p.x)))
+        if ((isActor(o) && d > TALK) || off > 1.2) continue
+        if (d + off < least) { found = o; least = d + off }
+      }
+      return found
+    }
+    sim.target = before(aim) ?? before(p.facing)
+    const to = sim.errand
+    if (to && (isActor(to) ? Math.hypot(to.x - p.x, to.y - p.y) < TALK : !sim.path.length && about.includes(to))) {
+      stop(sim)
+      reachOut(sim, undefined, to)
+      // They stay turned to it, so that it is what is in front from then on.
+      p.facing = sim.reachedTo
+      return
+    }
+  }
+  if (near?.kind === 'exit' && p.y > sim.area.h - 1) leave(sim)
+  else if (sim.errand && (sim.errand === sim.guard || (!sim.path.length && sim.errand === near))) { stop(sim); enter(sim) }
+  else if (!sim.path.length) sim.errand = null
+}

@@ -1,5 +1,5 @@
 import type { Look } from '../world/sim.ts'
-import type { BeastLook } from './bestiary.ts'
+import { lookArt } from './looks/index.ts'
 import { type Hat, tradeOf } from '../world/people.ts'
 import { pick, rng } from '../world/rng.ts'
 import { hex, lit, Pixels, type RGB } from './pixels.ts'
@@ -12,7 +12,7 @@ export type View = 'front' | 'quarter' | 'side' | 'away' | 'back'
 export const SPRITE_W = 20
 export const SPRITE_H = 27
 
-interface Build {
+export interface Build {
   skin: RGB
   hair: RGB
   body: RGB
@@ -37,10 +37,13 @@ interface Build {
 
 type Locks = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'tail'
 
-const b = (skin: string, hair: string, body: string, trim: string, legs: string, head: Build['head'], more: Partial<Build> = {}): Build =>
-  ({ skin: hex(skin), hair: hex(hair), body: hex(body), trim: hex(trim), legs: hex(legs), head, ...more })
+/** Dresses someone: their skin, their hair, their clothes, what trims those, their legs, what is on their head, and whatever else. */
+export function dress(skin: string, hair: string, body: string, trim: string, legs: string, head: Build['head'], more: Partial<Build> = {}): Build {
+  return { skin: hex(skin), hair: hex(hair), body: hex(body), trim: hex(trim), legs: hex(legs), head, ...more }
+}
+const b = dress
 
-const BUILDS: Record<Exclude<Look, BeastLook | 'wolf' | 'hero' | 'villager'>, Build> = {
+const BUILDS: Record<string, Build> = {
   knight: b('#e8b98f', '#c9ced8', '#c9ced8', '#e5c65a', '#8d94a3', 'helm', { hold: 'sword', cape: hex('#e8e2cf') }),
   merfolk: b('#6fc3b2', '#2f8f9e', '#2a6f9c', '#8fe3d0', '#4aa89a', 'fin', { hold: 'trident' }),
   wizard: b('#e8b98f', '#2f56a8', '#2f56a8', '#9fd0ff', '#24407d', 'hat', { hold: 'staff', robe: true }),
@@ -90,6 +93,18 @@ function villager(region: number, variant: number): Build {
   return made
 }
 
+const made = new Map<string, Build>()
+/** One of those that came later (looks/). */
+function later(look: string): Build {
+  let c = made.get(look)
+  if (!c) {
+    const dressed = lookArt(look)?.dressed
+    if (!dressed) throw new Error(`There are no looks for a ${look} (art/looks).`)
+    made.set(look, (c = dressed()))
+  }
+  return c
+}
+
 /** Beyond the four steps of the walk: heels kicked up behind, legs flung apart, heels clicked together to one side, and knees bent on landing. */
 export const TUCK = 4, SPLIT = 5, CLICK = 6, CROUCH = 7
 
@@ -97,7 +112,7 @@ export const TUCK = 4, SPLIT = 5, CLICK = 6, CROUCH = 7
 export function paintCharacter(look: Look, region: number, view: View, step: number, far = false, reach = false, variant = 0, struck = false): Pixels {
   const p = new Pixels(SPRITE_W, SPRITE_H)
   if (look === 'wolf') return paintWolf(p, view, step).outline()
-  const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look as keyof typeof BUILDS]
+  const c = look === 'hero' ? HEROES[region] : look === 'villager' ? villager(region, variant) : BUILDS[look] ?? later(look)
   const knee = step === KNEE[0] || step === KNEE[1], bound = step === BOUND[0] || step === BOUND[1], drag = step === DRAG
   const glide = step === GLIDE[0] || step === GLIDE[1], tip = step === TIPTOE[0] || step === TIPTOE[1], slump = step === SLUMP, low = drag || slump
   // With the arms doing something of their own.

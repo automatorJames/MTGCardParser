@@ -1,4 +1,5 @@
 import type { Den } from './dungeon.ts'
+import type { Sim } from './sim.ts'
 
 // The data every renderer draws: an overworld or a town is the same kind of Area, a grid of tiles with things on it.
 // x runs east and y runs south, one unit to a tile; tile (i, j) covers i..i+1, j..j+1.
@@ -29,6 +30,8 @@ export type PropType =
   | 'heather' | 'birch' | 'bones' | 'cog' | 'pillar' | 'stone' | 'stump'
   | 'mast' | 'crystal' | 'husk' | 'nut' | 'wires'
   | 'well' | 'stall' | 'lamp' | 'board'
+  /** Any other, which is seen to in art/props. */
+  | (string & {})
 
 export interface Prop {
   type: PropType
@@ -50,8 +53,11 @@ export interface House {
   floors: number
 }
 
-/** A pass is a gate between two cells of the world, a castle holds a patch, a landmark is a sight worth a walk, and a sign stands where roads fork. */
-export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'pass' | 'castle' | 'landmark' | 'sign' | 'door' | 'exit' | 'thing'
+/**
+ * A pass is a gate between two cells of the world, a castle holds a patch, a landmark is a sight worth a walk, and a sign stands where roads fork.
+ * What each is to the player is in places/. Others may be added there without being named here.
+ */
+export type SiteKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'pass' | 'castle' | 'landmark' | 'sign' | 'door' | 'exit' | 'thing' | (string & {})
 
 export interface Site {
   id: number
@@ -77,6 +83,9 @@ export interface Site {
   /** The territory it stands in, if any. */
   territory?: number
   pass?: Pass
+  /** What one does with a thing, if not read the next of its lines, and what that is called: see lookAt and openChest in sim/places.ts. */
+  act?: (sim: Sim, site: Site) => void
+  prompt?: string | ((sim: Sim, site: Site) => string | undefined)
   /** On a sign, the nearest place each way. */
   ways?: { to: string; way: string }[]
 }
@@ -141,6 +150,10 @@ export interface Area {
   start: { x: number; y: number }
   /** How rare a card there is in the chest here, from 0 to 3, if there is one. */
   prize?: number
+  /** What that chest is called to the game's server, which gives each only once. */
+  prizeId?: string
+  /** For the inside of something, the name of its plan (rooms/), by which it is drawn (render/insides). One without a plan is drawn as open land. */
+  plan?: string
   /** What there is in a dungeon, and how things stand there. */
   den?: Den
   /** In the overworld, for each tile: the land in whose cell it lies, what bars the way there (a Barrier value), and whose it is (a territory's id, or 0). */
