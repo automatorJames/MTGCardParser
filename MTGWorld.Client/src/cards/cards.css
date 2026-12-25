@@ -63,7 +63,7 @@
 .ante .greet { max-width: 34em; padding: 9px 18px; background: #f3e8cc; color: #33241c; border-radius: 4px; }
 .ante .learned { display: flex; align-items: center; gap: 8px; color: #bcd2ff; font-size: 17px; }
 .ante .record { color: #cfc3b4; font-size: 17px; }
-.ante .short { color: #ffd98a; }
+.ante .short { color: #ffd98a; } .ante .gentle { max-width: 34em; color: #bfe6a8; font-size: 17px; }
 .stakes { display: flex; gap: 46px; margin: 8px 0 4px; }
 .stakes figure { margin: 0; width: 230px; }
 .stakes figure > div { min-height: 321px; }
