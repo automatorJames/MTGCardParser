@@ -7,7 +7,14 @@
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
     <!-- The engine recurses deeply while resolving; games run on threads of their own with a large stack (see Match). -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
+    <!-- Left to itself, .NET keeps the server GC's budget down to a small heap's size, and a bot searching on every core stood still for collections most of the time. With 0 each heap has its whole budget. -->
+    <GarbageCollectionAdaptationMode>0</GarbageCollectionAdaptationMode>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 16 heaps rather than one a core (32 on the machine it runs on): shorter pauses and less memory held. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="16" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MTGEngine.Core\MTGEngine.Core.csproj" />

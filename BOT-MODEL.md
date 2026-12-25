@@ -350,6 +350,8 @@ The folder holds the program, the rules file and the decks, so nothing built or 
 
 On the four machines, eight games of new against old (seed 971,000,000, not in the match) came out move for move as here, 8 of 8 on each, beside matches A and B: a batch took 60 seconds on FROST, 78 on OMEN, 153 on SURFACE and 176 on BAMBU. OMEN played them with the match's own program, the other three with a copy that only asks a busy worker again after a second in place of a minute. The whole match should take an hour to an hour and a half on all four; the last ordinary one of 2,000 games took 158 minutes on FROST and BAMBU.
 
+**The result,** read once on 25 December 2026 at 07:03. The match was played with a later new side, bfa6730f (with the blocks against a lethal attack and the good blocks shared out), against fe3b22db, seed 1,080,000,000: 1,040 won, 959 lost, 1 drawn of 2,000 games, 52.0% (50.4 to 53.6 by pairs). Better, by the rule; it is live from this day.
+
 ## Two turns ahead against one, fixed before its first game
 
 Written on 25 December 2026, before any game of the match. It asks whether the live bot plays better when its rollouts go on through the end of the turn after the next one (`horizon=2`) instead of the next (`horizon=1`).
