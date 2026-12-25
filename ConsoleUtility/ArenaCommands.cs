@@ -128,6 +128,10 @@ static class ArenaCommands
             settings, votes, deals, turns, share, each, [.. strong.Skip(1).Select(x => (Func<int, IDecisionMaker>)(s => make(x, s)))], near);
     }
 
+    /// <summary>The first line of a comparison's file. (On its own, as <see cref="Comparing"/> is: a build whose setup lacks one of these couldn't make its agents else.)</summary>
+    static string Heading(ComparedChoices.Setup asked, string a, string b, int seed, string decks, string strongbot) =>
+        JsonSerializer.Serialize(new { run = 1, a, b, seed, decks, votes = asked.Votes, strong = asked.Deals, strongturns = asked.Turns, share = asked.Share, near = asked.Near, strongbot });
+
     public static void Run(string rulesPath, IEnumerable<string> settings) => Run(rulesPath, settings, null);
 
     /// <param name="making">Given, no game is played: it's told what makes the agents (<see cref="Maker"/>).</param>
@@ -520,7 +524,7 @@ static class ArenaCommands
             for (var g = 1; g < pairs * 2; g += 2)
                 queue.Skip(g);
             var file = Text("compare", null);
-            var head = JsonSerializer.Serialize(new { run = 1, a, b, seed, decks = Text("decks", ""), votes = asked.Votes, strong = asked.Deals, strongturns = asked.Turns, share = asked.Share, near = asked.Near, strongbot = Text("strongbot", "") });
+            var head = Heading(asked, a, b, seed, Text("decks", ""), Text("strongbot", ""));
             var before = File.Exists(file) ? File.ReadAllLines(file) : [];
             if (before.Length > 0 && before[0] != head)
                 throw new ArgumentException($"{file} is another run's: {before[0]}. Give this one a file of its own.");
