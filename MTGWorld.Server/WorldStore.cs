@@ -16,7 +16,7 @@ public sealed record WorldPlayer(int PlayerId, int Color, int Seed, int Coins, i
 public sealed record WorldAnte(int AnteId, int PlayerId, string Rival, string Yours, string Theirs, bool? Won, string MatchId);
 
 /// <summary>What else is written down with an ante: which copies are played, which of them is staked, with which deck, against whom and where.</summary>
-public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null);
+public sealed record Staked(IReadOnlyList<int> Copies, int? Copy, int? DeckId, string DeckName, string Foe, int Strength, string Place, IReadOnlyList<string> Worn = null, string Kind = null, string Key = null);
 
 /// <summary>A saved deck, as the deck builder has it.</summary>
 public sealed record WorldDeck(int DeckId, string Name, string Notes, DateTime Modified, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard);
@@ -47,6 +47,7 @@ public sealed partial class WorldStore(string connectionString, Printings printi
             Stored bit not null constraint DF_WorldCopy_Stored default 0, Sleeve tinyint not null constraint DF_WorldCopy_Sleeve default 0, SleeveLeft int not null constraint DF_WorldCopy_SleeveLeft default 0,
             Got datetime2 not null, How varchar(16) not null, [From] nvarchar(100) null, Played int not null constraint DF_WorldCopy_Played default 0, Won int not null constraint DF_WorldCopy_Won default 0,
             constraint PK_WorldCopy primary key (PlayerId, CopyId));
+        if col_length('WorldCopy', 'Flaw') is null alter table WorldCopy add Flaw varchar(24) null;
         if object_id('WorldDeck') is null create table WorldDeck (
             DeckId int identity not null constraint PK_WorldDeck primary key, PlayerId int not null constraint FK_WorldDeck_Player references WorldPlayer on delete cascade,
             Name nvarchar(200) not null, Notes nvarchar(max) not null, Modified datetime2 not null, constraint UX_WorldDeck_Name unique (PlayerId, Name));
@@ -152,8 +153,15 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     /// <summary>Whether a match belongs to one of the modules.</summary>
     internal bool Claimed(string match) => modules.Keep(match);
 
-    /// <summary>The modules hear of a deed once the work it belongs to is committed.</summary>
-    internal void Tell(Work w, Deed deed) => w.After(() => modules.Tell(deed));
+    /// <summary>The modules do their part in a deed's own work, and hear of it once that is committed.</summary>
+    internal void Tell(Work w, Deed deed)
+    {
+        w.After(() => modules.Tell(deed));
+        modules.Join(w, deed);
+    }
+
+    /// <summary>Whom a challenge is really with.</summary>
+    public Challenge Met(int player, Challenge with) => modules.Meet(player, with);
 
     public IReadOnlyList<CardValue> Values()
     {

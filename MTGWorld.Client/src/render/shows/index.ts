@@ -1,7 +1,11 @@
+import { bounties } from './bounties.ts'
 import type { Show } from './show.ts'
+import { tempers } from './tempers.ts'
 
 // Everything to be seen beside the land and who is in it, one to a line: a new one is a file beside this one that makes it,
 // and its line here.
 
 export const makeShows = (): Show[] => [
+  tempers(),
+  bounties(),
 ]

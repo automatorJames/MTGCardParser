@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Stall } from '../ui/swag/Stall.tsx'
 import type { Want } from '../world/sim.ts'
 import { sought } from './binder.ts'
 import { Chooser, Mark, setName } from './Copies.tsx'
@@ -15,7 +16,7 @@ const least = (copies: Copy[]) => copies.filter(c => !c.stored).sort((a, b) => a
 export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => void }) {
   const { pool, values, error } = useCards(), mine = useMine(pool, values), player = usePlayer(), { w, h } = useWindow()
   const [shop, setShop] = useState<Shop | null>(null), [says, setSays] = useState(at.says), [pick, setPick] = useState<Pick | null>(null)
-  const [words, setWords] = useState(''), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null)
+  const [words, setWords] = useState(''), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null), [stall, setStall] = useState(false)
   useEscape(onClose)
   useEffect(() => {
     let live = true
@@ -34,13 +35,13 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
   // The one talked about is the one picked, or else the one that is missed least.
   const one = pick?.from === 'mine' ? hand.find(c => c.id === pick.copy) ?? hand[0] : undefined, sum = (some: Copy[]) => some.reduce((n, c) => n + gives(c.worth), 0)
 
-  const deal = async (way: 'buy' | 'sell' | 'sleeves', what: Parameters<typeof world.trade>[2]) => {
+  const deal = async (way: 'buy' | 'sell', what: Parameters<typeof world.trade>[2]) => {
     const { price = 0, count = 1 } = 'kind' in what ? {} : what
     if (busy) return
     setBusy(true)
     try {
       setShop(await world.trade(at.shop, way, what))
-      setSays(way === 'sleeves' ? 'There. Shuffle away. Not the corners, though.' : way === 'buy' ? (price >= 100 ? 'Look after that one.' : 'Good choice. They\u2019re all good choices.') : count > 1 ? 'I\u2019ll take the lot.' : price >= 60 ? 'Oh, that\u2019s going straight in the case.' : 'I can find a home for it.')
+      setSays(way === 'buy' ? (price >= 100 ? 'Look after that one.' : 'Good choice. They\u2019re all good choices.') : count > 1 ? 'I\u2019ll take the lot.' : price >= 60 ? 'Oh, that\u2019s going straight in the case.' : 'I can find a home for it.')
       // What is left to talk about once it has changed hands is the next copy, if there is one.
       setTrouble(null)
     } catch (e) { setSays((e as Error).message) } finally { setBusy(false) }
@@ -56,14 +57,14 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
         <Coins n={coins} />
         <button className="close" onClick={onClose}>Leave the counter</button>
       </header>
-      {error || trouble ? <p className="trouble">{trouble ?? error}</p> : !pool || !shop ? <p className="trouble">{at.keeper} unlocks the case…</p> : (
+      {error || trouble ? <p className="trouble">{trouble ?? error}</p> : !pool || !shop ? <p className="trouble">{at.keeper} unlocks the case…</p> : stall ? <><blockquote className="till-says"><b>{at.keeper}</b>{says}</blockquote><Stall shop={shop} onSays={setSays} onTraded={setShop} onClose={() => setStall(false)} /></> : (
         <div className="shop-body" style={{ height: h - 74 }}>
           <section aria-label="For sale">
             <h3>In the case</h3>
             <div className="wares felt">
               {wares.map(c => (
                 <button key={c.id} className={`ware${ware === c ? ' out' : ''}`} onClick={() => setPick({ from: 'case', ware: c.id })} onDoubleClick={() => void deal('buy', { name: c.name, price: c.price, ware: c.id, where: at.name })}>
-                  <PixelCard card={c.card} width={width} />
+                  <PixelCard card={c.card} width={width} copy={c} />
                   <Mark of={c} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
                   <span className={`price${c.price > coins ? ' dear' : ''}`}><Coins n={c.price} /></span>
@@ -76,13 +77,13 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
             <blockquote><b>{at.keeper}</b>{says}</blockquote>
             {ware ? (
               <>
-                <div className="shown small"><PixelCard card={ware.card} width={262} /><Mark of={ware} /></div>
+                <div className="shown small"><PixelCard card={ware.card} width={262} copy={ware} /><Mark of={ware} /></div>
                 <p className="quiet">{ware.grade}{ware.foil ? ' foil' : ''}, {setName(pool, ware.set)}. You have {mine.find(c => c.name === ware.name)?.count ?? 0}.</p>
                 <button className="go" disabled={busy || ware.price > coins} onClick={() => void deal('buy', { name: ware.name, price: ware.price, ware: ware.id, where: at.name })}>Buy for <Coins n={ware.price} /></button>
               </>
             ) : held && one ? (
               <>
-                <div className="shown small"><PixelCard card={held.card} width={262} /><Mark of={one} /></div>
+                <div className="shown small"><PixelCard card={held.card} width={262} copy={one} /><Mark of={one} /></div>
                 <Chooser copies={hand} chosen={one.id} onChoose={copy => setPick({ from: 'mine', name: held.name, copy })} />
                 <p className="quiet">You have {held.count}{held.carried ? `, and your deck uses ${held.carried}` : ''}.</p>
                 <button className="go" disabled={busy || spare < 1} onClick={() => void deal('sell', { name: held.name, price: gives(one.worth), copies: [one.id] })}>{spare < 1 ? 'Your deck needs it' : <>Sell for <Coins n={gives(one.worth)} /></>}</button>
@@ -91,10 +92,7 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
             ) : (
               <>
                 <p className="quiet">Pick a card on either side to talk about it.</p>
-                <div className="sleeves">
-                  <h4>Sleeves for the deck you carry</h4>
-                  {shop.sleeves.map(s => <button key={s.kind} disabled={busy || s.price > coins} onClick={() => void deal('sleeves', { kind: s.kind })}>{s.name.replace(' sleeves', '')}<small>last {s.duels} duels</small><Coins n={s.price} /></button>)}
-                </div>
+                <button onClick={() => { setStall(true); setSays('Sleeves for the whole deck, and a few things nobody needs. Those go first.') }}>Sleeves and swag</button>
               </>
             )}
           </section>
@@ -103,7 +101,7 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
             <div className="wares">
               {own.map(c => (
                 <button key={c.name} className={`ware${held === c ? ' out' : ''}${c.count <= c.carried ? ' used' : ''}`} onClick={() => setPick({ from: 'mine', name: c.name })}>
-                  <PixelCard card={c.card} width={width} />
+                  <PixelCard card={c.card} width={width} copy={least(c.copies)[0]} />
                   {c.count > 1 ? <span className="times">×{c.count}</span> : null}
                   <Mark of={least(c.copies)[0]} />
                   <span className="price"><Coins n={gives(least(c.copies)[0].worth)} /></span>

@@ -6,10 +6,10 @@ import type { BuilderGame } from '@duel/decks/DeckBuilder'
 
 /**
  * One copy of a card. Wear goes from 0 to 100, and grade says it in words; worth is what a shop would ask for it. Sleeve is
- * 0 for none, then penny, good and fine, and sleeveLeft how many duels it lasts yet. A stored one was left at an inn. How it was got is
- * starter, won, found, bought or drafted, and from says from whom or where.
+ * 0 for none, then penny, good and fine and the painted ones in their order, and sleeveLeft how many duels it lasts yet. A stored one was left at an inn. How it was got is
+ * starter, won, found, bought, drafted or forged, and from says from whom or where. A flaw is something wrong with its picture (copies/flaws.ts).
  */
-export interface Copy { id: number; set: string; foil: boolean; fake: boolean; wear: number; grade: string; worth: number; stored: boolean; sleeve: number; sleeveLeft: number; how: string; from: string | null; got: string; played: number; won: number }
+export interface Copy { id: number; set: string; foil: boolean; flaw: string | null; wear: number; grade: string; worth: number; stored: boolean; sleeve: number; sleeveLeft: number; how: string; from: string | null; got: string; played: number; won: number }
 export interface Pile { name: string; count: number; copies: Copy[] }
 export interface Entry { name: string; count: number }
 export interface SavedDeck { id: number; name: string; notes: string; modified: string; main: Entry[]; sideboard: Entry[]; problems: string[] }
@@ -22,7 +22,7 @@ export interface Player { id: number; color: number; seed: number; coins: number
   state?: Record<string, unknown> | null
 }
 export interface Summary { id: number; color: number; seed: number; coins: number; cards: number; worth: number; played: string }
-export interface Ware { id: number; name: string; count: number; price: number; set: string; foil: boolean; wear: number; grade: string }
+export interface Ware { id: number; name: string; count: number; price: number; set: string; foil: boolean; wear: number; grade: string; flaw?: string | null }
 /** Sleeves for a whole deck. */
 export interface Sleeves { kind: number; name: string; price: number; duels: number }
 export interface Shop { id: number; grade: number; kind: string; cards: Ware[]; minutesLeft: number; needs: number | null; sleeves: Sleeves[] }
@@ -90,6 +90,10 @@ export const world = {
     keep(t.player)
     return t.shop
   },
+  /** Asks one of the parts of the game that stand on their own for something: under this player's address, and what comes back. */
+  ask: <T,>(path: string, body?: unknown) => ask<T>(mine(path), body === undefined ? 'GET' : 'POST', body),
+  /** What the player has now, as a part of the game has answered. */
+  has: (p: Player) => { keep(p) },
   /** Brings the next set out. */
   release: async () => keep(await ask<Player>(mine('/release'), 'POST')),
   /** Keeps something for this game on the server, in place of what was under that key (a to z and dashes): it is in the player's state when the game is opened again. */

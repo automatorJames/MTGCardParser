@@ -72,7 +72,7 @@ public sealed partial class WorldStore
             card = lost.Name;
             w.Take(player, lost.Id, "lost");
         }
-        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)won, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, card });
+        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)won, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, card, kind = staked.Kind, key = staked.Key });
         return true;
     });
 
@@ -84,7 +84,7 @@ public sealed partial class WorldStore
             return;
         var staked = row.Staked;
         Play(w, player, staked.Copies, false);
-        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)null, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place });
+        w.Deed(player, "duel", row.Rival, 1, new { won = (bool?)null, turns, strength = staked.Strength, deck = staked.DeckId, deckName = staked.DeckName, foe = staked.Foe, place = staked.Place, kind = staked.Kind, key = staked.Key });
     });
 
     /// <summary>A duel's worth of handling for each copy that was in the deck, and for the sleeves they are in.</summary>

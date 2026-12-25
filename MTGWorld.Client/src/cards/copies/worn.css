@@ -1,0 +1,23 @@
+/* What a copy has been through, over the card it is of (Worn.tsx). It is the last thing in .card, and as large as that. */
+.worn, .flaw { position: absolute; inset: 0; pointer-events: none; }
+.worn.sleeve { inset: -1.4%; }
+.worn { background-size: 100% 100%; image-rendering: pixelated; border-radius: inherit; }
+/* What is wrong with a picture: nothing is laid over it if the picture itself can be got to. */
+.card:has(> .f-mirror.c0) .card-art img { transform: scaleY(-1); }
+.card:has(> .f-mirror.c1) .card-art img { transform: scaleX(-1) translateX(5%); }
+.card:has(> .f-mirror.c2) .card-art img { transform: scaleX(-1); }
+.card:has(> .f-hue.c0) .card-art img { filter: hue-rotate(150deg) saturate(1.5); }
+.card:has(> .f-hue.c1) .card-art img { filter: hue-rotate(60deg); }
+.card:has(> .f-hue.c2) .card-art img { filter: hue-rotate(24deg) saturate(.75); }
+.card:has(> .f-tilt) .card-art { background: #efe6d2; }
+.card:has(> .f-tilt.c0) .card-art img { transform: rotate(9deg) scale(.86); }
+.card:has(> .f-tilt.c1) .card-art img { transform: rotate(4deg) scale(.97); }
+.card:has(> .f-tilt.c2) .card-art img { transform: rotate(1.8deg); }
+.card:has(> .f-typo) .card-name, .card:has(> .f-font) .card-name { visibility: hidden; }
+.flaw b { position: absolute; left: calc(var(--w) * .032 + 3.6cqw); top: calc(var(--w) * .032 + 1.6cqw); padding-top: .6cqw; max-width: 78cqw; overflow: hidden; white-space: nowrap; color: #111; font: 700 7cqw/normal Georgia, 'Times New Roman', serif; }
+.f-font.c0 b { font-family: 'Comic Sans MS', 'Comic Neue', cursive; font-size: 6.4cqw; }
+.f-font.c1 b { font-family: Arial, Helvetica, sans-serif; font-size: 6.4cqw; }
+.f-font.c2 b { font-weight: 400; letter-spacing: .2cqw; }
+.f-mustache i { filter: drop-shadow(0 0 .3cqw #f6ead0) drop-shadow(0 0 .5cqw #f6ead0); position: absolute; left: 50%; top: 27%; width: 46%; aspect-ratio: 44 / 16; background-size: 100% 100%; image-rendering: pixelated; transform: translateX(-50%) rotate(-5deg); }
+.f-mustache.c1 i { width: 25%; left: 46%; }
+.f-mustache.c2 i { filter: none; width: 11%; left: 44%; opacity: .85; }

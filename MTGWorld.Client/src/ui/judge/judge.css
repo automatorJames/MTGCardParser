@@ -1,0 +1,17 @@
+/* The Universal Judge's visit (Judge.tsx), over a duel that is no longer going on. */
+.judge { position: fixed; inset: 0; z-index: 60; overflow: hidden; cursor: pointer; color: #fff6dc; }
+.judge > canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.judge blockquote { position: absolute; left: 50%; bottom: 26px; translate: -50% 0; width: min(760px, 90vw); min-height: 84px; box-sizing: border-box; margin: 0; padding: 14px 20px 16px; background: #fff6dc; color: #2a1f33; box-shadow: 0 0 0 4px #1d1426, 0 0 0 7px #e8bc58; font-size: 21px; line-height: 1.3; }
+.judge blockquote b { display: block; color: #6a4690; font-size: 16px; } .judge.j-call blockquote b { color: #a8344a; }
+.judge blockquote i { opacity: 0; font-style: inherit; } .judge blockquote em { font-style: normal; margin-left: 10px; color: #a8344a; } .judge blockquote .coins { color: #8a5a10; } .judge blockquote small { position: absolute; right: 14px; bottom: 6px; color: #8a7a90; font-size: 13px; }
+.judge .enough { position: absolute; right: 18px; top: 14px; opacity: .55; } .judge .enough:hover { opacity: 1; }
+.coming { position: absolute; left: 0; right: 0; bottom: 60px; margin: 0; text-align: center; font-size: 24px; } .coming span { position: absolute; left: 0; right: 0; opacity: 0; animation: coming 2.6s 1.2s both; } .coming span + span { animation-delay: 4.1s; }
+@keyframes coming { 15%, 80% { opacity: .9; } 100% { opacity: 0; } }
+.evidence { position: absolute; animation: evidence .8s cubic-bezier(.2, .8, .3, 1) both; filter: drop-shadow(0 8px 14px #000a); }
+@keyframes evidence { from { transform: translateY(70vh) rotate(14deg); } }
+.evidence .half + .half { position: absolute; inset: 0; } .evidence .half { transition: transform 1s .5s cubic-bezier(.3, .1, .4, 1); transform-origin: 50% 0; }
+.evidence .one { clip-path: polygon(-6% -6%, 50% -6%, 47% 9%, 53% 21%, 46% 34%, 54% 48%, 48% 61%, 55% 74%, 47% 88%, 51% 106%, -6% 106%); }
+.evidence .two { clip-path: polygon(106% -6%, 50% -6%, 47% 9%, 53% 21%, 46% 34%, 54% 48%, 48% 61%, 55% 74%, 47% 88%, 51% 106%, 106% 106%); }
+.evidence.torn .one { transform: translate(-9%, 3%) rotate(5deg); } .evidence.torn .two { transform: translate(13%, 9%) rotate(-8deg); }
+.stamp { position: absolute; left: 50%; top: 42%; translate: -50% -50%; rotate: -14deg; padding: 4px 18px; border: 6px double #c0243c; color: #c0243c; background: #fff6dcd9; font-size: 40px; text-transform: uppercase; letter-spacing: 2px; animation: stamp .28s .1s cubic-bezier(.6, 0, 1, 1) both; }
+@keyframes stamp { from { scale: 2.6; opacity: 0; } }

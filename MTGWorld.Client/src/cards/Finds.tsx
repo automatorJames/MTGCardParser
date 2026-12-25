@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
+import { Against } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
+import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
 import { type Copy, type Duel, type Player, RARITY, usePlayer } from './world.ts'
@@ -18,14 +20,14 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, onGone])
   return card ? (
     <div className="found" role="status" key={find.n}>
-      <PixelCard card={card} width={190} />
+      <PixelCard card={card} width={190} copy={copy} />
       <Mark of={copy} />
       <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
     </div>
   ) : null
 }
 
-export interface Foe { strength: number; life: number }
+export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string }
 
 /** What the duel is for, laid on the table before it begins. */
 export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: () => void }) {
@@ -33,12 +35,12 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
   return (
     <div className="sheet ante" role="dialog" aria-label={`A duel with ${duel.foe}`}>
       <h2>{duel.foe}</h2>
-      <p className="pips" aria-label={`Strength ${foe.strength} of 5`}>{'\u25c6'.repeat(foe.strength)}{'\u25c7'.repeat(5 - foe.strength)}</p>
-      <p>{foe.life} life, and plays “{duel.deckName}”</p>
+      <Against duel={duel} foe={foe} />
+      <Temper of={foe.deck} said />
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)
-          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
+          return <figure key={whose}><figcaption>{whose}</figcaption><div>{card ? <PixelCard card={card} width={230} copy={whose === 'Your ante' ? staked : undefined} /> : null}{name === duel.yours && whose === 'Your ante' && duel.copy ? <Mark of={staked} /> : null}</div></figure>
         })}
       </div>
       <p>The winner keeps both.</p>
@@ -57,7 +59,7 @@ export function Spoils({ settled: { n, won, card: name, foe }, onGone }: { settl
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, n, onGone])
   return card ? (
     <div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
-      <PixelCard card={card} width={190} />
+      <PixelCard card={card} width={190} copy={won ? copy : undefined} />
       {won ? <Mark of={copy} /> : null}
       <p>{won ? `Won from ${foe}` : `Lost to ${foe}`}</p>
     </div>

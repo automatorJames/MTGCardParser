@@ -110,7 +110,7 @@ function Front({ laid, due, all, onPrize }: { laid: Slot[][]; due: Promised[]; a
         </div>
       ) : null}
       {due.length < 4 && latest.length ? (
-        <div className="latest"><h3>The latest</h3><div>{latest.map(c => <figure key={c.name}><PixelCard card={c.card} width={104} /></figure>)}</div></div>
+        <div className="latest"><h3>The latest</h3><div>{latest.map(c => <figure key={c.name}><PixelCard card={c.card} width={104} copy={best(c.copies)} /></figure>)}</div></div>
       ) : null}
     </div>
   )
@@ -177,7 +177,7 @@ const Pockets = memo(function Pockets({ leaf, heading, width, chosen, card, priz
           return s.copies.length && c ? (
             <button key={s.name} className={`pocket${out}`} onClick={() => onLook(s)} title={s.name}>
               {s.copies.length > 1 ? <><span className="under" /><span className="times">×{s.copies.length}</span></> : null}
-              <PixelCard card={c} width={width} />
+              <PixelCard card={c} width={width} copy={best(s.copies)} />
               <Mark of={best(s.copies)} />
             </button>
           ) : (

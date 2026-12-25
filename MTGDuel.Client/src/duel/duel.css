@@ -21,6 +21,17 @@
 /* Playmats: two dark shades, under an overlay the settings' brightness slider sets (black to dim, white to lighten). */
 .battlefield.opponent { background: linear-gradient(var(--mat-overlay), var(--mat-overlay)), radial-gradient(ellipse at center, #4a5462 0%, #363e4a 100%); }
 .battlefield.mine { background: linear-gradient(var(--mat-overlay), var(--mat-overlay)), radial-gradient(ellipse at center, #2c3642 0%, #1e252e 100%); }
+/* What a player brought, where the larger game says so (pictures.dress): under the cards, and dimmed as the table is. */
+.battlefield.dressed { isolation: isolate; }
+.bf-mat { position: absolute; inset: 0; z-index: -1; background: center / cover; image-rendering: pixelated; }
+.bf-mat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--mat-overlay), var(--mat-overlay)), radial-gradient(ellipse at center, #0c0a1299 0%, #0c0a1240 100%); }
+.bf-spread { position: absolute; right: 12px; z-index: -1; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.battlefield.mine .bf-spread { bottom: 10px; } .battlefield.opponent .bf-spread { top: 20px; }
+.bf-spread i { background: center / 100% 100%; image-rendering: pixelated; }
+.bf-die { width: 36px; height: 36px; } .bf-box { width: 64px; height: 64px; }
+.bf-library { position: relative; width: 63px; height: 88px; }
+.bf-library i { position: absolute; width: 63px; height: 88px; border-radius: 3px; box-shadow: 1px 1px 2px #000a; }
+.bf-library b { position: absolute; right: -4px; bottom: -4px; padding: 0 6px; background: #111; border: 1px solid #555; border-radius: 9px; font-size: 11px; font-weight: 400; color: #ddd; }
 /* The half whose player has priority: a quiet frame. */
 .battlefield.has-priority { box-shadow: inset 0 0 0 2px rgba(120, 190, 255, 0.45); }
 /* The half's middle edge leaves room for a card stepping forward to attack or block (14px), with its outline and glow. */

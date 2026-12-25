@@ -1,4 +1,6 @@
 import type { Pool } from '@duel/decks/pool'
+import { SWAG } from '../art/swag/index.ts'
+import { scarsOf } from './copies/Worn.tsx'
 import './copies.css'
 import { Coins } from './PixelCard.tsx'
 import type { Copy } from './world.ts'
@@ -27,11 +29,15 @@ function came({ how, from }: Copy): string {
   if (how === 'won') return `Won${from ? ` from ${from}` : ' in a duel'}`
   if (how === 'bought') return `Bought${from ? ` at ${from}` : ' in a shop'}`
   if (how === 'prize') return `A prize from ${from}`
+  if (how === 'forged') return 'Made by you, by candlelight,'
   if (how === 'drafted') return `Drafted${from ? ` at ${from}` : ''}`
+  if (how === 'bounty') return `For a bounty${from ? ` of ${from.split(',')[0]}\u2019s` : ''}`
   return `${how[0].toUpperCase()}${how.slice(1)}${from ? `, ${from}` : ''}`
 }
 
-const SLEEVES = ['', 'penny sleeve', 'good sleeve', 'fine sleeve']
+/** What a sleeve is called, by its kind. */
+export const sleeveName = (kind: number): string => (kind > 3 ? `sleeve of “${SWAG.sleeves[kind - 4]?.name}”` : ['', 'penny sleeve', 'good sleeve', 'fine sleeve'][kind])
+const DONE: Record<string, string> = { crease: 'Folded in half', ring: 'Used as a coaster', scorch: 'Breathed on', bite: 'Bitten' }
 
 /** What a copy would tell if it could. */
 export function Story({ of, pool }: { of: Copy; pool: Pool | null }) {
@@ -40,7 +46,8 @@ export function Story({ of, pool }: { of: Copy; pool: Pool | null }) {
     <div className="story">
       <p><b>{of.grade}{of.foil ? ' foil' : ''}</b> · {setName(pool, of.set)} · <Coins n={of.worth} /></p>
       <p>{came(of)} on {new Date(of.got).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. {of.played ? `Played in ${duels(of.played)}, ${of.won || 'none'} won.` : 'Never played.'}</p>
-      {of.sleeve ? <p>In a {SLEEVES[of.sleeve]}, good for {duels(of.sleeveLeft)} more.</p> : of.wear >= 50 ? <p className="ragged">Too worn to play without a sleeve.</p> : null}
+      {of.sleeve ? <p>In a {sleeveName(of.sleeve)}, good for {duels(of.sleeveLeft)} more.</p> : of.wear >= 50 ? <p className="ragged">Too worn to play without a sleeve.</p> : null}
+      {scarsOf(of.id).map((s, i) => <p key={i} className="ragged">{DONE[s.kind] ?? 'Hurt'}{s.by ? ` by ${s.by[0].toLowerCase()}${s.by.slice(1)}` : ''}.</p>)}
       {of.stored ? <p>Left at an inn.</p> : null}
     </div>
   )
