@@ -10,10 +10,10 @@ import { STEP } from '../world/sim.ts'
 import { PX, type Skins, texture } from './skins.ts'
 
 /** The ground is made in squares this many tiles wide, so that only those in view need be drawn. */
-const CHUNK = 48
+export const CHUNK = 48
 
-/** The ground as pictures, sixteen pixels to a tile, laid over stepped blocks. */
-export function terrain(a: Area, ground: THREE.Group, cliffs: THREE.BufferGeometry[], skins: Skins) {
+/** The ground as pictures, sixteen pixels to a tile, laid over stepped blocks. With only, just the square with that corner. Each mesh knows by userData.square of which it is. */
+export function terrain(a: Area, ground: THREE.Group, cliffs: THREE.BufferGeometry[], skins: Skins, only?: string) {
   const done = new Map<string, HTMLCanvasElement>()
   const tile = (t: Tile) => {
     const key = `${t.region}/${t.kind}/${t.mask}/${t.variant}`
@@ -25,7 +25,7 @@ export function terrain(a: Area, ground: THREE.Group, cliffs: THREE.BufferGeomet
     }
     return c
   }
-  for (let y = 0; y < a.h; y += CHUNK) for (let x = 0; x < a.w; x += CHUNK) chunk(x, y, Math.min(CHUNK, a.w - x), Math.min(CHUNK, a.h - y))
+  for (let y = 0; y < a.h; y += CHUNK) for (let x = 0; x < a.w; x += CHUNK) if (!only || only === `${x},${y}`) chunk(x, y, Math.min(CHUNK, a.w - x), Math.min(CHUNK, a.h - y))
 
   function chunk(x0: number, y0: number, w: number, h: number) {
     const canvas = document.createElement('canvas')
@@ -73,12 +73,14 @@ export function terrain(a: Area, ground: THREE.Group, cliffs: THREE.BufferGeomet
     material.addEventListener('dispose', () => map.dispose())
     const top = new THREE.Mesh(geo, material)
     top.receiveShadow = true
+    top.userData.square = `${x0},${y0}`
     ground.add(top)
     for (const p of cliff.build()) {
       const m = new THREE.Mesh(p.geometry, skins[p.skin])
       m.receiveShadow = m.castShadow = true
       ground.add(m)
       m.userData.shared = true
+      m.userData.square = `${x0},${y0}`
       cliffs.push(p.geometry)
     }
   }

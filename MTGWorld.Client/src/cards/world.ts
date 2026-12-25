@@ -91,6 +91,8 @@ export const world = {
   ask: <T,>(path: string, body?: unknown) => ask<T>(mine(path), body === undefined ? 'GET' : 'POST', body),
   /** What the player has now, as a part of the game has answered. */
   has: (p: Player) => { keep(p) },
+  /** Asks something of a part of the game that stands on its own (the server's IWorldModule), which answers with all the player has now. */
+  change: async (path: string, method = 'POST', body?: unknown) => keep(await ask<Player>(mine(path), method, body)),
   /** Brings the next set out. */
   release: async () => keep(await ask<Player>(mine('/release'), 'POST')),
   /** Keeps something for this game on the server, in place of what was under that key (a to z and dashes): it is in the player's state when the game is opened again. */

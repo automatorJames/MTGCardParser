@@ -103,6 +103,18 @@ public sealed class DuelTests : IDisposable
     }
 
     [Fact]
+    public void Each_town_that_is_a_friend_gives_a_life_on_the_road_up_to_five()
+    {
+        var (two, many) = (Begin(), Begin());
+        _cards.Store.Together(w => { for (var i = 0; i < 7; i++) Links.Make(w, i < 2 ? two.Id : many.Id, i, $"Town {i}", "bounty"); });
+        var duel = _duels.Begin(two.Id, new Challenge("Juggernaut", "Juggernaut", 4, 34));
+        Assert.Equal(10, duel.You.Life);
+        Assert.Equal(10, Seen(duel).Players.Single(p => p.Name == "You").Life);
+        _cards.Store.Together(w => Links.Make(w, many.Id, 9, "Town 9", "bounty"));
+        Assert.Equal(13, _duels.Begin(many.Id, new Challenge("Juggernaut", "Juggernaut", 4, 34)).You.Life);
+    }
+
+    [Fact]
     public void A_guardian_plays_a_whole_game_and_cheats_openly()
     {
         var x = Begin();

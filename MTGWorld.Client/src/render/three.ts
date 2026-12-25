@@ -54,6 +54,14 @@ export const BLOOM_FROM_LIGHTS = `
     gl_FragColor = vec4(c.rgb * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
   }`
 
+/** The color of water at a corner of four tiles, which is that of the lands it lies in. */
+function tinge(a: Area, x: number, y: number): THREE.Color {
+  const c = new THREE.Color(0, 0, 0)
+  let count = 0
+  for (const [u, v] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (inside(a, x + u, y + v)) { c.add(color(MOODS[a.region[(y + v) * a.w + x + u]].water)); count++ }
+  return c.multiplyScalar(1 / Math.max(1, count))
+}
+
 export class Water {
   readonly mesh: THREE.Mesh
   private readonly time = { value: 0 }
@@ -71,14 +79,7 @@ export class Water {
         const sides = [wet(i + 1, j), wet(i, j + 1), wet(i - 1, j), wet(i, j - 1)].map(w => (w ? 0 : 1))
         for (const [x, y] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
           pos.push(x, height, y)
-          const c = new THREE.Color(0, 0, 0)
-          let count = 0
-          for (const [u, v] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
-            if (!inside(a, x + u, y + v)) continue
-            const k = (y + v) * a.w + x + u
-            c.add(color(MOODS[a.region[k]].water)); count++
-          }
-          c.multiplyScalar(1 / Math.max(1, count))
+          const c = tinge(a, x, y)
           col.push(c.r, c.g, c.b)
           local.push(x - i, y - j)
           land.push(...sides)
@@ -119,6 +120,18 @@ export class Water {
     this.mesh.receiveShadow = true
   }
   tick(dt: number) { this.time.value += dt }
+
+  /** Colors the water in a box of tiles anew, whose land has come into other hands. */
+  tinge(a: Area, { x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+    const { position: p, color: c } = this.mesh.geometry.attributes as Record<string, THREE.BufferAttribute>
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i), v = p.getZ(i)
+      if (u < x || v < y || u > x + w || v > y + h) continue
+      const { r, g, b } = tinge(a, u, v)
+      c.setXYZ(i, r, g, b)
+    }
+    c.needsUpdate = true
+  }
 }
 
 /** The sun, the sky's own light, and motes in the air, all following the player and the mood of the land. */

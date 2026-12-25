@@ -1,6 +1,7 @@
 import { book } from './book.tsx'
 import { bounties, pick } from './bounties.tsx'
 import { decks } from './decks.tsx'
+import { map } from './map.tsx'
 import type { Screen } from './screen.ts'
 import { shop } from './shop.tsx'
 import { bench, swag } from './things.tsx'
@@ -10,6 +11,7 @@ import { bench, swag } from './things.tsx'
 const SCREENS: Screen[] = [
   book,
   decks,
+  map,
   shop,
   swag,
   bench,

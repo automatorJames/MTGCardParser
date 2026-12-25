@@ -60,7 +60,7 @@ public sealed class Duels
         : new BotSpec("search", new() { ["rollouts"] = strength switch { 3 => "16", 4 => "32", _ => "64" } });
 
     /// <summary>With how many towns the player has a link, each of which gives them a life on the road.</summary>
-    static int Links(int player) => 0;
+    int Links(int player) => MTGWorld.Server.Links.Count(_store, player);
 
     static readonly HashSet<string> Named = ["Ali from Cairo", "Uncle Istvan", "Nicol Bolas", "Dakkon Blackblade", "Jedit Ojanen", "Sol'kanar the Swamp King",
         "Baron Sengir", "Autumn Willow", "Phelddagrif", "Teferi's Imp", "Gallowbraid", "Maraxus of Keld", "Crovax the Cursed", "Volrath the Fallen", "Tsabo Tavoc", "Draco",

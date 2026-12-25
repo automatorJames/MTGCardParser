@@ -1,7 +1,7 @@
 import { type Area, Barrier, Black, Blue, Colorless, Flats, Green, Ground, Heath, Hurdle, isNeutral, LANDS, type Pass, type Prop, type PropType, Red, type Site, White, Works, SOLID, WATER, GROWTH } from './area.ts'
 import { castleName, dungeonName, KEEPS, PASSES, shrineName, townName } from './names.ts'
 import { divide } from './map/cells.ts'
-import { painted } from './map/paint.ts'
+import { painted, repaint } from './map/paint.ts'
 import { signs } from './map/signs.ts'
 import { patches, territories } from './map/territory.ts'
 import { findTiles } from './path.ts'
@@ -56,6 +56,9 @@ export function makeOverworld(seed: number, owners: Readonly<Record<number, numb
   if (last?.seed !== seed) last = shape(seed)
   return painted(last, owners)
 }
+
+/** The same in a world that is lived in: its ground, its castles and its open gates stay as they are, and a.changes says what has to be drawn again. Says which territories have changed. */
+export const changeHands = (a: Area, owners: Readonly<Record<number, number>>): number[] => repaint(a, makeOverworld(a.seed, owners))
 
 function shape(seed: number): Area {
   const r = rng(seed)
