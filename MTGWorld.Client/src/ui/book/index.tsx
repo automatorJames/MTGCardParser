@@ -10,11 +10,12 @@ import './book.css'
 import { bare, Cards } from './Cards.tsx'
 import { Cats } from './Cats.tsx'
 import { Creatures } from './Creatures.tsx'
+import { Marvels } from './Marvels.tsx'
 import { leather, paper } from './paint.ts'
 import { Records } from './Records.tsx'
 import { stamped } from './rustle.ts'
 
-const PARTS = [['cards', 'Cards'], ['creatures', 'Creatures'], ['records', 'Records'], ['cats', 'Cats']] as const
+const PARTS = [['cards', 'Cards'], ['creatures', 'Creatures'], ['records', 'Records'], ['cats', 'Cats'], ['marvels', 'By the way']] as const
 export type Part = (typeof PARTS)[number][0]
 /** What the book may be asked to open at: a part, and there a set by its key or a creature by its name. */
 export interface OpenAt { part?: Part; to?: string }
@@ -57,6 +58,7 @@ export default function Book({ with: with_, onClose, game }: ScreenProps) {
         : part === 'cards' ? <Cards key="cards" {...common} album={album} all={all} pool={pool} values={values} carriers={who} creatures={known} day={game.sim.day} onHanded={give} />
         : part === 'creatures' ? <Creatures key="creatures" {...common} entries={known} all={all} pool={pool} />
         : part === 'cats' ? <Cats player={player} at={common.at} onAt={keep} />
+        : part === 'marvels' ? <Marvels game={game} at={common.at} onAt={keep} />
         : <Records guide={guide} all={all} album={album} entries={known} game={game} player={player} onCreature={n => open('creatures', n)} />}
       {handed ? <Prize handed={handed} card={handed.card ? pool?.byName.get(handed.card) : undefined} onDone={took} /> : null}
     </div>
