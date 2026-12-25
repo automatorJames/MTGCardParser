@@ -209,7 +209,7 @@ public sealed class TradeRouteTests(Cards cards, ITestOutputHelper output)
             // It doesn't run away with one: the second half brings about what the first did.
             Assert.True(trader.Worth - half < (half - coins) * 2.5 + 400, $"{coins}, {half}, {trader.Worth}");
         }
-        // The least of duels pays six, and a card with it. Whoever has more to begin with makes no more of it, as there is only so much to be had.
+        // The least of duels pays eighteen, and a card with it. Whoever has more to begin with makes no more of it, as there is only so much to be had.
         Assert.InRange(made.Average(), 2, 9);
         Assert.True(made.Min() > 0, $"{made.Min()}");
     }

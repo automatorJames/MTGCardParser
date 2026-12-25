@@ -122,10 +122,13 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
                 select Creature, Card, Count from WorldSeen where PlayerId = @player
                 union all select Rival, Theirs, 1 from WorldAnte where PlayerId = @player) x group by Creature, Card
             """, new { player }).ToLookup(x => x.Creature);
+        var released = w.Released(player);
+        // One that has learned is known by both its decks: what was seen of the old one was seen.
+        int Kinds(Rival x) => x.Deck.Concat(Rivals.At(x.Name, released).Deck).DistinctBy(c => c.Name).Count();
         return new GuideView(
             DateTime.SpecifyKind(w.Scalar<DateTime>("select Created from WorldPlayer where PlayerId = @player", new { player }), DateTimeKind.Utc),
             [.. duels.Select(x => x with { At = DateTime.SpecifyKind(x.At, DateTimeKind.Utc) })],
-            [.. seen.Select(x => (Rival: Rivals.Of(x.Key), Cards: x)).Where(x => x.Rival is not null).Select(x => new SeenDeck(x.Rival.Name, x.Rival.DeckName, x.Rival.Deck.Count, [.. x.Cards.Select(c => new SeenCard(c.Card, c.Count))]))],
+            [.. seen.Select(x => (Rival: Rivals.Of(x.Key), Cards: x)).Where(x => x.Rival is not null).Select(x => new SeenDeck(x.Rival.Name, Rivals.At(x.Rival.Name, released).DeckName, Kinds(x.Rival), [.. x.Cards.Select(c => new SeenCard(c.Card, c.Count))]))],
             w.Query<Purse>("select Kind, sum(iif(Coins > 0, Coins, 0)) Came, -sum(iif(Coins < 0, Coins, 0)) Went from WorldTrade where PlayerId = @player and Coins <> 0 and Kind <> 'granted' group by Kind", new { player }),
             w.Query<CountOf>("select Kind, count(*) Times from WorldDeed where PlayerId = @player group by Kind", new { player }),
             w.Query<DraftRow>("select Subject [Set], isnull(convert(int, json_value(Detail, '$.place')), 0) Place from WorldDeed where PlayerId = @player and Kind = 'draft' order by DeedId", new { player }));
@@ -134,7 +137,7 @@ public sealed class BooksModule(WorldStore store, WorldGame game, Calendar calen
     /// <summary>A duel is over, and its match is still there to be looked at: what the player saw of the other's deck is written down.</summary>
     public void On(Deed deed)
     {
-        if (deed.Kind != "duel" || Rivals.Of(deed.Subject) is not { } rival)
+        if (deed.Kind != "duel" || Rivals.At(deed.Subject, store.Released(deed.Player)) is not { } rival)
             return;
         var id = store.Together(w => w.Single<string>("select top 1 MatchId from WorldAnte where PlayerId = @Player and Rival = @Subject and Won is not null order by AnteId desc", new { deed.Player, deed.Subject }));
         if (id is null)

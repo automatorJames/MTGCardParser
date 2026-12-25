@@ -65,7 +65,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
                 if (k.Buys || k.Forges || k.Packs)
                 {
                     var name = Any();
-                    coins -= k.Forges ? Fakes.Costs(cards.Market.Of(name).Price) : k.Packs ? cards.Market.Of(name).Price * 1.12 : Math.Max(2, (cards.Market.Of(name).Price * Terms.Least + 99) / 100);
+                    coins -= k.Forges ? Fakes.Costs(cards.Market.Of(name).Price) : k.Packs ? cards.Market.Of(name).Price * Pack.Share : Math.Max(2, (cards.Market.Of(name).Price * Terms.Least + 99) / 100);
                     shelf.Add(Make(name, 0, k.Buys, k.Forges, now));
                 }
                 else if (drawer.Count > 0)
@@ -151,7 +151,7 @@ public sealed class OwnShopTests(Cards cards, ITestOutputHelper output) : IDispo
     [Fact]
     public void Opening_packs_to_fill_the_shelves_is_no_living()
     {
-        // A pack costs an eighth more than what is in it. Not even waiting behind the counter for whoever wants a card most gets that back.
+        // A pack costs less than what is in it (Pack.Share), but not even waiting behind the counter for whoever wants a card most gets that back.
         foreach (var asks in new[] { 1, 1.15, 1.3 })
             Assert.True(Mean(new(Asks: asks, Packs: true, Serves: 8, LooksIn: 1, Guards: ["lock"])).Made < 0, $"{asks}");
     }

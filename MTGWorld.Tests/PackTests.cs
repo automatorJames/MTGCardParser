@@ -37,7 +37,7 @@ public sealed class PackTests(Cards cards, ITestOutputHelper output)
     }
 
     [Fact]
-    public void A_pack_costs_a_little_more_than_it_is_worth_on_the_average()
+    public void A_pack_costs_less_than_its_cards_and_more_than_they_bring()
     {
         foreach (var set in _calendar.Sets)
         {
@@ -46,12 +46,21 @@ public sealed class PackTests(Cards cards, ITestOutputHelper output)
             var sums = Enumerable.Range(0, 3000).Select(_ => Pack.Open(set, chance, cards.Market).Sum(x => cards.Market.Of(x.Name).Price)).Order().ToList();
             output.WriteLine($"{set.Name,-18} worth {worth:F0}, opened {sums.Average():F0}, half of them under {sums[1500]}, a tenth over {sums[2700]}; price {price}; draft {Mix.Of(set, _calendar).Fee(cards.Market)}");
             Assert.InRange(sums.Average() / worth, 0.9, 1.1);
-            Assert.InRange(price, worth * 1.1, worth * 1.12 + 5);
-            // Sold again at once, it is a loss, and so are loose cards.
-            Assert.True(worth / 2 < price);
+            Assert.InRange(price, worth * Pack.Share, worth * Pack.Share + 5);
+            // Every card carried to whichever of twelve towns gives most for it that day, in six worlds: still a loss, and so are loose cards.
+            var released = _calendar.Sets.ToList().IndexOf(set);
+            double Brings(Func<Random, IEnumerable<PackCard>> open) => Enumerable.Range(1, 6).Average(seed =>
+            {
+                var towns = Enumerable.Range(0, 12).Select(i => (Place: new Place(seed, 18 + i, i % 6 == 5 ? 8 : i % 6, 3 * seed, released), Terms: Terms.Of(seed, 18 + i, i % 6 == 5 ? 8 : i % 6))).ToList();
+                return Enumerable.Range(0, 60).Average(n => open(new Random(seed * 1000 + n)).Sum(x => towns.Max(t => Terms.Gives(cards.Market.Here(t.Place, x.Name, x.Set, 0, x.Foil), t.Terms.Taste.Likes(cards.Pool.Card(x.Name))))));
+            });
+            var brings = Brings(x => Pack.Open(set, x, cards.Market));
+            output.WriteLine($"{set.Name,-18} brings {brings:F0}, {100 * brings / price:F0}% of the price");
+            Assert.True(brings < price, $"{set.Name}: {brings} {price}");
             var (loose, asked) = (Pack.Worth([(set, Pack.Loose)], cards.Market), Pack.LoosePrice(set, cards.Market));
             output.WriteLine($"{set.Name,-18} three loose cards worth {loose:F0}, price {asked}");
-            Assert.InRange(asked, loose, price / 2.0);
+            Assert.InRange(asked, loose * Pack.Share, price / 2.0);
+            Assert.True(Brings(x => Pack.Open([(set, Pack.Loose)], x, cards.Market)) < asked, set.Name);
         }
     }
 }

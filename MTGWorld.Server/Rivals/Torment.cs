@@ -12,7 +12,7 @@ static class TormentRivals
         // Whatever is poured away here comes back in another shape.
         new("Aquamoeba", "There's a Fish in It", "4 Aquamoeba; 2 Skywing Aven; 2 Cephalid Looter; 2 Hydromorph Guardian; 2 Hydromorph Gull; 1 Water Elemental; 1 Pulsating Illusion; 2 Aven Fisher; 1 Llawan, Cephalid Empress; 2 Circular Logic; 2 Deep Analysis; 1 Aether Burst; 1 Persuasion; 16 Island; 1 Cephalid Coliseum"),
         // Every spell burns twice: once as it is cast, and again out of the graveyard from the wizard's hand.
-        new("Grim Lavamancer", "The Floor Is Lava", "4 Grim Lavamancer; 2 Hell-Bent Raider; 2 Longhorn Firebeast; 2 Pitchstone Wall; 2 Chainflinger; 2 Pardic Firecat; 1 Savage Firecat; 1 Crazed Firecat; 2 Firebolt; 2 Flame Burst; 2 Fiery Temper; 1 Lightning Bolt; 1 Violent Eruption; 15 Mountain; 1 Barbarian Ring"),
+        new("Grim Lavamancer", "The Floor Is Lava", "4 Grim Lavamancer; 3 Hell-Bent Raider; 3 Longhorn Firebeast; 3 Pitchstone Wall; 3 Chainflinger; 2 Pardic Firecat; 1 Savage Firecat; 1 Crazed Firecat; 1 Firebolt; 1 Flame Burst; 1 Lightning Bolt; 1 Violent Eruption; 15 Mountain; 1 Barbarian Ring"),
         // Lizards that would sooner lie in the sun, and are at their best when thrown away.
         new("Basking Rootwalla", "Five More Minutes", "4 Basking Rootwalla; 2 Rootwalla; 2 Plated Rootwalla; 1 Leaping Lizard; 3 Wild Mongrel; 2 Werebear; 1 Krosan Archer; 1 Nantuko Cultivator; 2 Arrogant Wurm; 1 Gurzigost; 1 Centaur Veteran; 1 Narcissism; 1 Muscle Burst; 1 Call of the Herd; 1 Roar of the Wurm; 15 Forest; 1 Centaur Garden"),
     ];

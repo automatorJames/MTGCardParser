@@ -150,7 +150,7 @@
   {"name":"Sengir Vampire","from":0,"home":[2],"strength":3,"life":30},
   {"name":"Nightmare","from":0,"home":[2],"strength":4,"life":30},
   {"name":"Hypnotic Specter","from":0,"home":[2],"strength":4,"life":26},
-  {"name":"Lord of the Pit","from":0,"home":[2],"strength":5,"life":40},
+  {"name":"Lord of the Pit","from":0,"home":[2],"strength":5,"life":30},
   {"name":"Goblin Balloon Brigade","from":0,"home":[3],"strength":2,"life":16},
   {"name":"Hurloon Minotaur","from":0,"home":[3],"strength":2,"life":28},
   {"name":"Goblin King","from":0,"home":[3],"strength":4,"life":20},
