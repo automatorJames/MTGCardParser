@@ -30,6 +30,7 @@ import { TEMPEST } from './rivals/tempest.ts'
 import { TORMENT } from './rivals/torment.ts'
 import { VISIONS } from './rivals/visions.ts'
 import { WEATHERLIGHT } from './rivals/weatherlight.ts'
+import { grown, hasLearned } from './learned.ts'
 import type { Rng } from './rng.ts'
 import { AMBUSHERS, COURIERS, GUARDS } from './waylayers.ts'
 
@@ -134,9 +135,9 @@ export const ROSTER: (Rival & { set: SetName })[] = Object.entries(SETS).flatMap
 /** Who roams each land: a creature of several colors is at home in each of them. The three lands between have no one of their own (homeOf). */
 export const RIVALS = Array.from({ length: Colorless + 1 }, (_, region) => ROSTER.filter(k => k.home.includes(region)))
 const out: (typeof RIVALS)[] = []
-/** The same, of the sets that are out, up to the one at that place in their order. */
+/** The same, of the sets that are out, up to the one at that place in their order. Those of old sets have learned from later ones by then. */
 export const rivalsOut = (released: number): typeof RIVALS =>
-  (out[Math.max(0, Math.min(SET_NAMES.length - 1, released))] ??= RIVALS.map(land => land.filter(k => SET_NAMES.indexOf(k.set) <= released)))
+  (out[Math.max(0, Math.min(SET_NAMES.length - 1, released))] ??= RIVALS.map(land => land.filter(k => SET_NAMES.indexOf(k.set) <= released).map(k => (hasLearned(SET_NAMES.indexOf(k.set), released) ? grown(k) : k))))
 
 /** The land whose creatures roam here: its own, or on ground of no one's any color's, and at the works mostly those of no color. */
 const homeOf = (region: number, r: Rng): number => (!isNeutral(region) ? region : r() < (region === Works ? 0.65 : 0.12) ? Colorless : Math.floor(r() * COLORS))

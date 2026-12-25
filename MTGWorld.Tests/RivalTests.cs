@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MTGDuel.Server.Decks;
 using MTGWorld.Server;
 using Xunit;
@@ -32,6 +33,35 @@ public sealed class RivalTests(Cards cards)
             foreach (var card in x.Deck)
                 Assert.True(cards.Pool.Card(card.Name).Colors.All(c => own.Contains(c)), $"{x.Name}: {card.Name}");
         }
+    }
+
+    [Fact]
+    public void Who_has_learned_plays_forty_other_cards_that_are_out_by_then_and_can_be_won()
+    {
+        Assert.Equal(60, Learned.All.Count);
+        List<string> wrong = [];
+        foreach (var (name, (from, deck)) in Learned.All)
+        {
+            // The client goes by the set alone: the sixth after its own, and all that long of the first seven.
+            if (from != cards.Services.GetRequiredService<Printings>().SetOf(name).Index + Learned.After)
+                wrong.Add($"{name} learns at {from}");
+            wrong.AddRange(cards.Pool.Problems(deck.Deck, []).Select(p => $"{name}: {p}"));
+            if (deck.Deck.Sum(c => c.Count) != 40)
+                wrong.Add($"{name}: {deck.Deck.Sum(c => c.Count)} cards");
+            if (deck.Deck.FirstOrDefault(c => c.Name == name) is not { Count: >= 2 })
+                wrong.Add($"{name} doesn\u2019t play itself");
+            var own = cards.Pool.Card(name).Identity;
+            wrong.AddRange(deck.Deck.Where(c => cards.Pool.Card(c.Name) is not { } card || !card.Colors.All(own.Contains)).Select(c => $"{name}: {c.Name} is of another color"));
+            wrong.AddRange(deck.Deck.Where(c => !Starters.IsFree(c.Name) && !(cards.Calendar.IsOut(c.Name, from) && cards.Market.Of(c.Name) is { Price: > 0, Joke: false })).Select(c => $"{name} at {from}: {c.Name}"));
+            var was = Rivals.Of(name).Deck.Select(c => c.Name).ToHashSet();
+            if (deck.Deck.Where(c => !was.Contains(c.Name) && cards.Calendar.FirstSet(c.Name) is { } set && set.Index > from - Learned.After).Sum(c => c.Count) < 1)
+                wrong.Add($"{name} has nothing of a later set");
+            Assert.Same(deck, Rivals.At(name, from));
+            Assert.Same(Rivals.Of(name), Rivals.At(name, from - 1));
+        }
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        Assert.Equal("Too Many Bears, Revised", Rivals.At("Grizzly Bears", 29).DeckName);
+        Assert.Null(Rivals.At("Nobody", 29));
     }
 
     [Fact]

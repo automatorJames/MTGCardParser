@@ -30,8 +30,9 @@ public sealed record Challenge(string Rival, string Foe, int Strength, int Life,
 /// is how many of <see cref="Land"/> the player's deck had to be made up with, and <see cref="Worn"/> the cards that stayed out of it
 /// because they are too ragged to play without sleeves. <see cref="Copy"/> is the player's own copy that is staked. <see cref="You"/> and
 /// <see cref="Them"/> are what each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards. <see cref="Key"/> is by what a module knows them.
+/// <see cref="Learned"/> says that theirs is a creature's second deck, with cards of later sets than its own (<see cref="MTGWorld.Server.Learned"/>).
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null, IReadOnlyList<string> Worn = null, int? Copy = null, string Key = null, bool Learned = false);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -90,10 +91,11 @@ public sealed class Duels
         lock (_beginning)
         {
             own ??= with.Own;
+            var released = _store.Released(player);
             // Guards, ambushers and couriers have theirs from here too.
             if (own is null && Waylayers.Of(with.Rival) is { } met)
-                (own, with) = (met.At(_store.Released(player)), with with { Foe = met.Called });
-            var rival = own ?? Rivals.Of(with.Rival) ?? throw new RefusedException("No one of that name plays.");
+                (own, with) = (met.At(released), with with { Foe = met.Called });
+            var rival = own ?? Rivals.At(with.Rival, released) ?? throw new RefusedException("No one of that name plays.");
             if (Current(player) is { } already)
                 return already;
             var foe = own is not null ? with.Foe : Called(with.Foe?.Trim() is { Length: > 0 } called ? called[..Math.Min(called.Length, 60)] : rival.Name);
@@ -107,12 +109,13 @@ public sealed class Duels
                 (yours, staked) = (risk.Name, risk.Id);
             var (you, them) = Balance.Sides(with, Links(player));
             var house = with.House ?? [];
+            var learned = own is null && Learned.Has(with.Rival, released);
             Match match;
             try
             {
                 match = _matches.Create(new MatchSetup([
                     new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead()),
-                    new SeatSetup(foe, false, Player(with.Strength), own is null ? $"{Format}/{rival.Name}" : null, own is null ? null : Text(own.Deck, []), them.Life, them.Ahead()),
+                    new SeatSetup(foe, false, Player(with.Strength), own is null && !learned ? $"{Format}/{rival.Name}" : null, own is null && !learned ? null : Text(rival.Deck, []), them.Life, them.Ahead()),
                 ], House: house.Count > 0 ? house : null, Among: Format));
             }
             catch (HubException ex)
@@ -123,7 +126,7 @@ public sealed class Duels
             {
                 var place = with.Place is { Length: > 100 } far ? far[..100] : with.Place;
                 var ante = _store.Stake(player, rival.Name, yours, theirs, match.Id, new Staked([.. deck.Copies.Select(x => x.Id)], staked, deck.DeckId, deck.Name, InWords(foe), with.Strength, place, Kind: with.Kind, Key: with.Key));
-                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key);
+                return new DuelView(ante, match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null, deck.Worn, staked, with.Key, learned);
             }
             catch
             {
@@ -147,7 +150,7 @@ public sealed class Duels
         if (Find(ante.MatchId) is { } match)
         {
             var (setup, usual) = (match.Setup, match.Setup.StartingLife);
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.At(ante.Rival, _store.Released(player))?.DeckName ?? Waylayers.Of(ante.Rival)?.DeckName ?? (Guardians.Named(ante.Rival) is { } guardian ? Guardians.At(guardian, _store.Released(player)).DeckName : Bosses.Named(ante.Rival)?.At(_store.Released(player)).DeckName), ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
         }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);

@@ -26,23 +26,9 @@ public sealed class Waylayer(string name, string deckName, string cards, params 
     {
         List<Rival> decks = [new(name, deckName, cards)];
         foreach (var (_, swaps) in later)
-        {
-            var deck = decks[^1].Deck.ToDictionary(x => x.Name, x => x.Count);
-            foreach (var swap in swaps.Split("; "))
-            {
-                var (put, taken) = swap.Split(" for ") is [var a, var b] ? (Counted(a), Counted(b)) : throw new FormatException($"{name}: {swap}");
-                if (put.Count != taken.Count || deck.GetValueOrDefault(taken.Name) < taken.Count)
-                    throw new FormatException($"{name} has no {swap}");
-                if ((deck[taken.Name] -= taken.Count) == 0)
-                    deck.Remove(taken.Name);
-                deck[put.Name] = deck.GetValueOrDefault(put.Name) + put.Count;
-            }
-            decks.Add(new(name, deckName, string.Join("; ", deck.Select(x => $"{x.Value} {x.Key}"))));
-        }
+            decks.Add(decks[^1].With(deckName, swaps));
         return [.. decks];
     }
-
-    static DeckEntry Counted(string x) => new(x[(x.IndexOf(' ') + 1)..], int.Parse(x[..x.IndexOf(' ')]));
 }
 
 /// <summary>
