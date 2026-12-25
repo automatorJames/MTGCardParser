@@ -5,6 +5,7 @@ import { type DraftView, hall } from '../../draft/api.ts'
 import { drafter } from '../../draft/cast.ts'
 import { seat } from '../../foe/sitters.ts'
 import type { ScreenProps } from '../screens/screen.ts'
+import { ClicksToggle, MusicToggle } from '../Toggles.tsx'
 import { Build, listOf } from './Build.tsx'
 import { Hall, Keeping } from './Hall.tsx'
 import { Large, type Look, type Looked } from './parts.tsx'
@@ -57,6 +58,8 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
         <h2>{fresh ? 'The poster by the door' : `Draft at ${view.town}`}</h2>
         {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : played(view) ? 'What you picked is yours' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
         <span className="grow" />
+        {view?.phase === 'picking' ? <ClicksToggle /> : null}
+        <MusicToggle />
         {!fresh ? <Coins n={view.coins} /> : null}
         {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really go? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what the first pack gave you') : 'Drop out'}</button> : null}
         <button className="close" onClick={onClose}>{fresh ? 'Walk on' : going ? 'Step outside' : 'Close'}</button>

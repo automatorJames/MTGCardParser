@@ -4,9 +4,11 @@
 /** One note: how many beats into the part it starts, how many it lasts, and its pitch as a MIDI number. */
 export interface Note { at: number; beats: number; pitch: number }
 
-export type Voice = 'musicbox' | 'ocarina' | 'pluck' | 'bells' | 'flute' | 'horn' | 'bassoon' | 'marimba' | 'harp' | 'whistle' | 'glass'
+export type Voice = 'musicbox' | 'ocarina' | 'pluck' | 'bells' | 'flute' | 'horn' | 'bassoon' | 'marimba' | 'harp' | 'whistle' | 'glass' | 'felt' | 'chip'
 /** What goes on under the tune: see BACKINGS and KITS in music.ts. */
 export type Backing = 'stroll' | 'march' | 'waltz' | 'tiptoe' | 'dance' | 'folk' | 'hush' | 'glass' | 'clock' | 'lull' | 'watch' | 'ebb' | 'creep' | 'embers' | 'unwound' | 'engine' | 'idle'
+  /** The quiet ones (quiet.ts), and the showdowns from the least to the greatest (showdown.ts). */
+  | 'lamp' | 'cave' | 'sneak' | 'stalk' | 'square' | 'brace' | 'clash' | 'stairs'
 
 export interface Part {
   bars: number
@@ -64,11 +66,12 @@ export function readTune(line: string, meter = 4): Note[] {
 
 const CHORDS: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], m6: [0, 3, 7, 9] }
 
-/** The root of a chord such as "Am7", from 0 for C, and the notes over it. */
-export function readChord(name: string): { root: number; over: number[] } {
-  const m = /^([A-G])([#b]?)(.*)$/.exec(name)
+/** The root of a chord such as "Am7", from 0 for C, the notes over it, and what lies in the bass, which is the root unless the name says otherwise, as "A7/C#" does. */
+export function readChord(name: string): { root: number; over: number[]; bass: number } {
+  const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(name)
   if (!m || !(m[3] in CHORDS)) throw new Error(`no such chord: ${name}`)
-  return { root: (pitchOf(`${m[1]}${m[2]}4`) + 12) % 12, over: CHORDS[m[3]] }
+  const at = (note: string) => (pitchOf(`${note}4`) + 12) % 12, root = at(m[1] + m[2])
+  return { root, over: CHORDS[m[3]], bass: m[4] ? at(m[4]) : root }
 }
 
 /** Out for a stroll with a sandwich: a skipping tune that keeps nearly tripping over its own feet. */

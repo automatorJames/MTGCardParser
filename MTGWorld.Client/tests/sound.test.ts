@@ -2,15 +2,28 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { REGIONS } from '../src/world/area.ts'
 import { loudness, Seams } from '../src/sound/seams.ts'
-import { swing } from '../src/sound/clock.ts'
+import { Clock, swing } from '../src/sound/clock.ts'
+import { isKnown, kindOf } from '../src/sound/kinds.ts'
+import { arrange, lows } from '../src/sound/music.ts'
+import { pieceOf } from '../src/sound/pieces.ts'
+import { QUIET } from '../src/sound/quiet.ts'
 import { beatsOf, LANDS, pitchOf, readChord, readTune, type Track, TRACKS } from '../src/sound/score.ts'
+import { GRADES, homeOf, showdown } from '../src/sound/showdown.ts'
+import { GUARDS, AMBUSHERS, COURIERS } from '../src/world/waylayers.ts'
+import { ROSTER } from '../src/world/mobs.ts'
+import { KEEPS } from '../src/world/guardians/keeps.ts'
+import { PASSES } from '../src/world/guardians/passes.ts'
+
+/** Everything that is played round and round: the lands' music, the quiet, and the showdowns of three keys. */
+const LOOPS: Record<string, Track> = { ...TRACKS, ...QUIET }
+const DUELS = Object.fromEntries([...LANDS, 'wander' as const].flatMap(l => GRADES.map(g => [`showdown/${l}/${g}`, showdown(l, g)])))
 
 test('every track can be read: bars are whole, chords are known, and long notes belong to their chord', () => {
   assert.equal(pitchOf('A4'), 69); assert.equal(pitchOf('Ab5'), 80)
   assert.throws(() => readTune('C5 D5'))
-  const all = Object.entries(TRACKS as Record<string, Track>).flatMap(([n, t]) => [[n, { ...t }], [`${n} by night`, { ...t, ...t.night }]] as [string, Track][])
+  const all = Object.entries({ ...LOOPS, ...DUELS }).flatMap(([n, t]) => [[n, { ...t }], [`${n} by night`, { ...t, ...t.night }]] as [string, Track][])
   for (const [name, t] of all) {
-    assert.ok((beatsOf(t, t.meter) * 60) / t.tempo > 60, `${name} is over too soon`)
+    assert.ok((beatsOf(t, t.meter) * 60) / t.tempo > (name.startsWith('showdown') ? 28 : 60), `${name} is over too soon`)
     for (const f of t.form) assert.ok(t.parts[f.part], `${name}: ${f.part}`)
     for (const [key, p] of Object.entries(t.parts)) {
       const span = (p.bars * t.meter) / p.chords.length
@@ -33,13 +46,21 @@ test('every track can be read: bars are whole, chords are known, and long notes 
   }
 })
 
+test('a clock struck anew has a beat fall just then, and goes on counting', () => {
+  const c = new Clock()
+  c.turn(3, 90)
+  const was = c.beatAt(10.3), n = c.strike(10.3, 132)
+  assert.ok(Number.isInteger(n) && n >= was && n < was + 1)
+  assert.equal(c.beatAt(10.3), n); assert.ok(Math.abs(c.when(n + 2) - 10.3 - 120 / 132) < 1e-9)
+})
+
 test('swing moves what falls between the beats and never the beats', () => {
   for (let b = 0; b < 8; b++) assert.ok(Math.abs(swing(b, 0.6) - b) < 1e-9)
   for (let b = 0; b < 8; b += 0.25) assert.ok(swing(b + 0.25, 0.6) > swing(b, 0.6))
 })
 
 test('by night every tune is slower, has fewer notes to the bar, and is as many sections long', () => {
-  for (const [name, t] of Object.entries(TRACKS as Record<string, Track>)) {
+  for (const [name, t] of Object.entries(LOOPS)) {
     const busy = (v: Track | Track['night']) => v.form.reduce((n, f) => n + readTune(v.parts[f.part].tune, t.meter).length, 0) / beatsOf(v, t.meter)
     assert.ok(t.night.tempo < t.tempo, name)
     assert.ok(busy(t.night) < busy(t) * 0.95, `${name}: ${busy(t.night)} notes a beat beside ${busy(t)}`)
@@ -81,7 +102,70 @@ test('neither walking along a seam nor cutting a corner changes the music, and a
   s.step(DT, only(1))
   assert.deepEqual([...s.levels], [[LANDS[1], 1]])
   s.step(DT, only(1), 'wander')
-  assert.ok(s.levels.get(LANDS[1])! < 1)
-  for (let t = 0; t < 9; t += DT) s.step(DT, only(1), 'wander')
+  assert.ok(s.cut)
   assert.deepEqual([...s.levels], [['wander', 1]])
+  // Out again it is the land's at once, and from there to the next land it is slow.
+  s.step(DT, only(1))
+  assert.ok(s.cut)
+  assert.deepEqual([...s.levels], [[LANDS[1], 1]])
+  for (let t = 0; t < 1.5; t += DT) s.step(DT, only(2))
+  assert.ok(!s.cut && s.piece === LANDS[2] && s.levels.get(LANDS[1])! > 0.7)
+})
+
+test('the quiet has much more silence than notes, no drums, and nothing over nothing under', () => {
+  for (const [name, t] of Object.entries(QUIET as Record<string, Track>)) for (const v of [t, t.night]) {
+    assert.ok(v.tempo <= 66 && v.form.every(f => !f.drums && !f.second), name)
+    for (const p of Object.values(v.parts)) {
+      const notes = readTune(p.tune)
+      assert.ok(notes.length <= p.bars * 1.3, `${name}: ${notes.length} notes in ${p.bars} bars`)
+      assert.ok(p.tune.split('|').filter(b => b.trim() === '_/4').length >= 3, `${name}: it never rests`)
+      for (let i = 1; i < notes.length; i++) assert.ok(Math.abs(notes[i].pitch - notes[i - 1].pitch) <= 12, `${name}: a leap at beat ${notes[i].at}`)
+    }
+  }
+})
+
+test('a showdown is in the minor of its land, never far from where it was written, and grows with who sits down', () => {
+  for (const land of [...LANDS, 'wander' as const]) {
+    const home = homeOf(land)
+    const all = GRADES.map(g => pieceOf(`showdown/${land}/${g}`))
+    for (const t of all) {
+      const first = readChord(t.parts.A.chords[0]), last = readChord(t.parts.A.chords.at(-1)!)
+      assert.equal(first.root, home); assert.equal(first.over[1], 3)
+      assert.equal(last.root, (home + 7) % 12, 'it comes round by the dominant')
+      for (const p of Object.values(t.parts)) for (const n of readTune(p.tune)) assert.ok(n.pitch >= 62 && n.pitch <= 88, `${land}: ${n.pitch}`)
+    }
+    const busy = (t: Track) => { const v = arrange(t, 4); return (v.reduce((n, s) => n + s.events.length, 0) / v.reduce((n, s) => n + s.beats, 0)) * t.tempo }
+    for (let g = 1; g < 5; g++) { assert.ok(all[g].tempo > all[g - 1].tempo); assert.ok(busy(all[g]) > busy(all[g - 1]) * 1.15, `${g + 1} is hardly more than ${g}: ${all.map(busy)}`) }
+  }
+})
+
+test('no two lines of a showdown go from beat one to beat one in fifths or octaves, and no leading note is doubled', () => {
+  for (const [name, t] of Object.entries(DUELS)) for (const f of t.form) {
+    const p = t.parts[f.part], next = t.parts[t.form[(t.form.indexOf(f) + 1) % t.form.length].part]
+    const at = (q: typeof p, bar: number, line: 'tune' | 'second') => readTune(q[line]!).find(n => n.at === bar * 4)?.pitch
+    const voices = Array.from({ length: p.bars + 1 }, (_, b) => { const q = b < p.bars ? p : next, bar = b % p.bars, c = readChord(q.chords[bar]); return { bass: c.bass + 36, tune: at(q, bar, 'tune')!, second: at(q, bar, 'second')!, leading: q.chords[bar].includes('7') && c.over[1] === 4 ? (c.root + 4) % 12 : -1 } })
+    for (const [a, b] of [['bass', 'tune'], ['bass', 'second'], ['second', 'tune']] as const) for (let i = 0; i < voices.length; i++) {
+      const v = voices[i], gap = (((v[b] - v[a]) % 12) + 12) % 12
+      if (v.leading >= 0) assert.ok(gap !== 0 || v[b] % 12 !== v.leading, `${name} ${f.part}, bar ${i + 1}: ${a} and ${b} both have the leading note`)
+      const w = voices[i + 1]
+      if (!w || (gap !== 0 && gap !== 7)) continue
+      const then = (((w[b] - w[a]) % 12) + 12) % 12
+      assert.ok(then !== gap || w[b] === v[b] || (w[a] - v[a]) % 12 === 0, `${name} ${f.part}, bar ${i + 1}: ${a} and ${b} in ${gap ? 'fifths' : 'octaves'}`)
+    }
+  }
+})
+
+test('the bass under one who holds a place goes down by half steps, in every key', () => {
+  for (const land of [...LANDS, 'wander' as const]) {
+    const bass = lows(showdown(land, 6)).slice(0, 8)
+    assert.deepEqual(bass.map(p => p - bass[0]), [0, -1, -2, -3, -4, -5, -7, -5], land)
+    assert.ok(Math.min(...bass) >= 36)
+  }
+})
+
+test('everybody one can meet has a flourish of a kind that somebody chose', () => {
+  for (const { name } of [...ROSTER, ...GUARDS, ...AMBUSHERS, ...COURIERS]) assert.ok(isKnown(name), name)
+  for (const { key } of [...PASSES, ...KEEPS]) assert.ok(isKnown(key), key)
+  assert.equal(kindOf('bounty/3', 'shivanDragon'), 'dragon')
+  assert.equal(kindOf('nobody', undefined), 'beast')
 })

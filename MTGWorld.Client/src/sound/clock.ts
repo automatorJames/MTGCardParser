@@ -12,6 +12,14 @@ export class Clock {
   /** When a beat falls. */
   when(beat: number): number { return this.since + ((beat - this.at) * 60) / this.tempo }
 
+  /** Begins afresh: a beat falls at that moment, at that tempo, and says which one it is. */
+  strike(t: number, tempo: number): number {
+    this.at = Math.ceil(this.beatAt(t))
+    this.since = t
+    this.tempo = tempo
+    return this.at
+  }
+
   /** Keeps another tempo from some moment on, without skipping or repeating anything. */
   turn(t: number, tempo: number) {
     this.at = this.beatAt(t)

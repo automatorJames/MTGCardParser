@@ -11,6 +11,8 @@ test('settings kept from another time are read without trusting them', () => {
   assert.deepEqual(parse('{"day":"night","beat":false}'), { ...FINEST, day: 'night', beat: false })
   assert.deepEqual(parse('{"day":"teatime"}'), FINEST)
   assert.ok(!FINEST.teleport && parse('{"teleport":true}').teleport)
+  assert.ok(FINEST.tunes && !FINEST.oneClick)
+  assert.deepEqual(parse('{"tunes":false,"oneClick":true}'), { ...FINEST, tunes: false, oneClick: true })
   assert.deepEqual(parse('{"bloom":false,"resolution":7,"cap":30,"shadows":"no"}'), { ...FINEST, bloom: false, cap: 30 })
 })
 

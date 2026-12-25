@@ -48,6 +48,9 @@ kbd { font: 700 12px/1 ui-monospace, Consolas, monospace; background: #f4ead2; c
 .bar button:hover { color: #fff3cf; background: #ffffff14; }
 .bar kbd { margin-right: 6px; }
 .bar .coins { margin: 0 8px; }
+/* A switch at the top of a screen (ui/Toggles.tsx): a lamp that is lit, and a word. */
+.toggle > i { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #2a2134; box-shadow: 0 0 0 1px #8d8194; }
+.toggle.on > i { background: #ffd98a; box-shadow: 0 0 0 1px #ffd98a, 0 0 7px #ffd98aaa; }
 .fps { min-width: 48px; margin-right: 6px; font: 12px ui-monospace, Consolas, monospace; color: #8d8194; text-align: right; }
 .edge .place { order: -1; font-size: 30px; line-height: 1.2; background: none; border: 0; border-radius: 0; padding: 0 0 5px; text-align: center; border-bottom: 3px solid var(--c); text-shadow: 0 2px 0 #1d1426, 0 0 10px #1d1426; animation: place 3.4s forwards; }
 .edge .place::first-letter { text-transform: uppercase; }
