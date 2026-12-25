@@ -156,6 +156,22 @@ public sealed class BotJudgementTests5
         Assert.Equal("Grizzly Bears", Manifested(1, "Grizzly Bears", "Craw Wurm"));
     }
 
+    // Two mulligans, and of Island, Island, Swamp, Swamp, Twist Reality, Unable to Scream and Kaito it kept two lands of five cards.
+    [Fact]
+    public void A_five_card_hand_with_a_three_drop_keeps_three_lands()
+    {
+        string[] Kept(int bottom, params string[] hand)
+        {
+            var game = Board(null, 0, hand);
+            var ids = game.State.Player(P0).Hand.Select(TargetRef.Of).ToImmutableList();
+            var away = Mulligans.Bottom(game.State, new ChooseTargets(P0, Game.BottomPrompt, ids, bottom, bottom)).ToList();
+            return ids.Where(x => !away.Contains(x)).Select(x => game.State.Object(x.Object.Value).Card.Name).Order().ToArray();
+        }
+        Assert.Equal(["Island", "Island", "Swamp", "Twist Reality", "Unable to Scream"], Kept(2, "Island", "Swamp", "Swamp", "Twist Reality", "Kaito, Bane of Nightmares", "Unable to Scream", "Island"));
+        // Cheap spells ask for no third land.
+        Assert.Equal(2, Kept(2, "Island", "Island", "Island", "Unable to Scream", "Unable to Scream", "Unable to Scream", "Final Vengeance").Count(x => x == "Island"));
+    }
+
     /// <summary>A search bot, and every plan it had to choose from.</summary>
     sealed class Listing(SearchAgent bot) : IGameDecisionMaker
     {

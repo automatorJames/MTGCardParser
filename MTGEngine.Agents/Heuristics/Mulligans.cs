@@ -56,8 +56,9 @@ public static class Mulligans
             var left = cards.Where(x => !bottom.Contains(x.Target)).ToList();
             var keptSize = cards.Count - choice.Max;
             var lands = left.Count(x => x.Card.IsLand);
-            // Lands are kept at about three in seven of the final hand, at least two.
-            var wantLands = Math.Max(2, (int)Math.Round(keptSize * 3 / 7.0));
+            // Lands are kept at about three in seven of the final hand, at least two; three of five with a spell that asks for a third
+            // (Twist Reality and Kaito, Bane of Nightmares kept with an Island and a Swamp, the second Island on the bottom).
+            var wantLands = Math.Max(keptSize == 5 && left.Any(x => !x.Card.IsLand && x.Card.ManaCost.ManaValue >= 3) ? 3 : 2, (int)Math.Round(keptSize * 3 / 7.0));
             // The coloured mana the spells left ask for, and how many of the lands left make each colour.
             var need = new Dictionary<Color, int>();
             foreach (var spell in left.Where(x => !x.Card.IsLand))
