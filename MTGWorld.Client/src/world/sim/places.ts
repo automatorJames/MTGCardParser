@@ -6,7 +6,7 @@ import type { Sim } from '../sim.ts'
 import { meet } from './meeting.ts'
 import { recalled } from './snapshot.ts'
 import { type Actor, type Interest, isActor, REACH_TIME, turnTo } from './types.ts'
-import { stop } from './walk.ts'
+import { setFree, stop } from './walk.ts'
 
 // Going into places and coming out of them, and doing things with what is there.
 
@@ -85,6 +85,8 @@ function arrive(sim: Sim, area: Area, actors: Actor[], x?: number, y?: number, f
   sim.actors = actors
   if (!sim.calm) sim.grace = 2
   for (const s of sim.systems) s.entered?.(sim, area)
+  // What they have put there may stand where the player does.
+  setFree(sim)
 }
 
 /** Challenges the guard, or enters the site, that the player stands before. */
