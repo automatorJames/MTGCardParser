@@ -155,6 +155,9 @@ public sealed partial class WorldStore(string connectionString, Printings printi
     /// <summary>The modules hear of a deed once the work it belongs to is committed.</summary>
     internal void Tell(Work w, Deed deed) => w.After(() => modules.Tell(deed));
 
+    /// <summary>Whom a challenge is really with.</summary>
+    public Challenge Met(int player, Challenge with) => modules.Meet(player, with);
+
     public IReadOnlyList<CardValue> Values()
     {
         using var db = Open();
