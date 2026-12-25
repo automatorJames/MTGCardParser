@@ -457,7 +457,7 @@ The folder holds the program, the rules file, the decks and the judge. A part of
 | Rules, `match-c/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
 | Judge, `match-c/close-judge.json` | `d2a8c9ee7be8424de5f230da762e16b099a088137e1c30f6d9396eeecca55382` |
 
-**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs. 600 games show it to about 2.7 points either way, so a gain of 5 or more will nearly always show as one, and a gain of 2 or 3 most likely won't.
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs. 600 games show it to about 2.7 points either way, so a gain of 5 or more will nearly always show as one, a gain of 3 a little more often than not, and a gain of 2 about three times in ten.
 - **Better:** the interval lies wholly above 50%. The form goes live, with `closeseconds=5`.
 - **Worse:** wholly below 50%. It stays off.
 - **Otherwise open:** it stays off, being the slower. It is told as it is, not made up for with more pairs of the same match; a longer match would be a new one, from another seed.
