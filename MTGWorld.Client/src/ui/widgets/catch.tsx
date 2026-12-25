@@ -3,6 +3,7 @@ import { catchArt } from '../../art/catch.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type Caught, fishingOn } from '../../world/systems/fishing.ts'
 import { Sprite } from '../small/Sprite.tsx'
+import { Edge } from '../Edge.tsx'
 import type { Widget, WidgetProps } from './index.ts'
 
 /** So many feet and inches, as anglers say them. */
@@ -14,13 +15,13 @@ function Catch({ game }: WidgetProps) {
   const of = useMemo(() => (shown && !shown.card ? catchArt(shown.name, shown.kind, shown.inches) : null), [shown])
   if (!shown) return null
   return (
-    <div className="caught" role="status" key={shown.name + shown.inches}>
-      {of ? <Sprite of={of} k={4} /> : null}
+    <Edge side="right"><div className="caught news" role="status" key={shown.name + shown.inches}>
+      {of ? <Sprite of={of} k={3} /> : null}
       <b>{shown.card ? 'A card!' : shown.name}</b>
       {shown.inches ? <span className={shown.record ? 'record' : undefined}>{long(shown.inches)}{shown.record ? ', your longest yet' : ''}</span> : null}
       {shown.coins ? <span><Coins n={shown.coins} /></span> : null}
       <p>{shown.says}</p>
-    </div>
+    </div></Edge>
   )
 }
 

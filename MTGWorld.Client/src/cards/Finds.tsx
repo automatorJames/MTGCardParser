@@ -5,6 +5,7 @@ import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
+import { Edge } from '../ui/Edge.tsx'
 import { type Copy, type Duel, type Player, RARITY, usePlayer } from './world.ts'
 
 export interface Find { n: number; card: string; coins: number; copy?: number | null }
@@ -20,11 +21,11 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   const { pool, values } = useCards(), card = pool?.byName.get(find.card), rarity = values?.get(find.card)?.rarity ?? 0, copy = useCopy(find.card, find.copy)
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, onGone])
   return card ? (
-    <div className="found" role="status" key={find.n}>
+    <Edge side="right"><div className="found" role="status" key={find.n}>
       <PixelCard card={card} width={190} copy={copy} />
       <Mark of={copy} />
       <p>{RARITY[rarity] === 'uncommon' ? 'An' : 'A'} {RARITY[rarity]} card, and <Coins n={find.coins} /></p>
-    </div>
+    </div></Edge>
   ) : null
 }
 
@@ -61,11 +62,11 @@ export function Spoils({ settled: { n, won, card: name, foe }, onGone }: { settl
   const { pool } = useCards(), card = pool?.byName.get(name), copy = useCopy(name)
   useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, n, onGone])
   return card ? (
-    <div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
+    <Edge side="right"><div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
       <PixelCard card={card} width={190} copy={won ? copy : undefined} />
       {won ? <Mark of={copy} /> : null}
       <p>{won ? `Won from ${foe}` : `Lost to ${foe}`}</p>
-    </div>
+    </div></Edge>
   ) : null
 }
 

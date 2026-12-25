@@ -3,6 +3,7 @@ import { hatsOf } from '../../cards/small.ts'
 import { HAT_WORDS, type HatWords } from '../../world/hats/words.ts'
 import { hatsOn } from '../../world/systems/hats.ts'
 import { HatPicture, useClock } from '../small/Sprite.tsx'
+import { Edge } from '../Edge.tsx'
 import type { Widget, WidgetProps } from './index.ts'
 
 /** How many seconds it is shown for. */
@@ -25,12 +26,12 @@ function NewHat({ game, player }: WidgetProps) {
   useEffect(() => { if (!hat) return; const t = setTimeout(() => setHat(null), SHOWN * 1000); return () => clearTimeout(t) }, [hat])
   if (!hat) return null
   return (
-    <div className="new-hat" role="status">
-      <HatPicture hat={hat.words.key} k={5} clock={clock} />
+    <Edge side="right"><div className="new-hat news" role="status">
+      <HatPicture hat={hat.words.key} k={3} clock={clock} />
       <b>{hat.words.name}</b>
       <p>{hat.from ? `${hat.from} left without it.` : 'It was left behind.'} {hat.words.blurb}</p>
       <div className="row"><button className="go" onClick={() => { hatsOn(game.sim).wear(game.sim, hat.words.key); setHat(null) }}>Put it on</button><button onClick={() => setHat(null)}>Later</button></div>
-    </div>
+    </div></Edge>
   )
 }
 
