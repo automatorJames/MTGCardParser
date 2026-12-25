@@ -371,19 +371,7 @@ public static class Restraint
     /// The damage the opponent's creatures would deal <paramref name="me"/> attacking now: their power, less the biggest
     /// each of its untapped creatures could block (a flier only by a flier or one with reach).
     /// </summary>
-    public static int Incoming(GameState state, PlayerId me)
-    {
-        var attackers = state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } t && !t.Cant("Attack") && t.Power > 0)
-            .Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).OrderByDescending(x => x.Traits.Power).ToList();
-        foreach (var blocker in state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block")))
-        {
-            var blocks = Characteristics.Of(state, blocker);
-            var stopped = attackers.FirstOrDefault(a => !a.Traits.HasKeyword("Flying") || blocks.HasKeyword("Flying") || blocks.HasKeyword("Reach"));
-            if (stopped.Obj is not null)
-                attackers.Remove(stopped);
-        }
-        return attackers.Sum(a => a.Traits.Power);
-    }
+    public static int Incoming(GameState state, PlayerId me) => Search.CombatPlans.SwingBack(state, me, []);
 
     /// <summary>
     /// A spell cast at sorcery speed that leaves no mana for an instant in hand whose life gain would survive the opponent's

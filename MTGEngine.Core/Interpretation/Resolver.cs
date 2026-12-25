@@ -1462,6 +1462,9 @@ public static class TargetSlots
         return false;
     }
 
+    /// <summary>Whether nothing about the permanent (hexproof, shroud, protection, "can't be the target of") keeps a card of the player's from aiming at it. For the bots, which weigh cards still in hand.</summary>
+    public static bool CouldTarget(GameState state, GameObject obj, PlayerId by, ObjectId? source) => !Protected(state, obj, by, source);
+
     static bool Protected(GameState state, GameObject obj, PlayerId by, ObjectId? source, bool triggered = false)
     {
         var traits = Characteristics.Of(state, obj);

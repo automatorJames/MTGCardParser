@@ -40,6 +40,7 @@ static class GivingUp
     {
         if (paying?.Targets.Contains(TargetRef.Of(obj.Id)) == true)
             return 50;
+        worth += ForOthers(state, me, obj);
         var returned = paying?.Action is ChangeZone { To.Zone: "Hand" };
         if (obj.Controller != obj.Owner && state.ControlEffectList.Any(x => x.Object == obj.Id && x.Player == me && x.ExpiresAfterTurn is { } last && last <= state.Turn))
             return state.ActivePlayer == me && state.Step < Step.DeclareAttackers && !obj.Tapped ? 0.3 * Math.Max(0, Characteristics.Of(state, obj).Power) : -0.5;
@@ -62,6 +63,19 @@ static class GivingUp
         // (With lands enough one more or less is little: a Swamp of seven, another in hand, before a 1/1.)
         var spare = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) > 6;
         return (again && !waiting ? 0 : spare ? 0.3 : waiting ? 1 : 0.4) + (obj.Tapped ? 0 : 0.4);
+    }
+
+    /// <summary>
+    /// What its other creatures lose with it: The Swarmweaver, whose Insects were 2/2 with deathtouch for it, was sacrificed to Sporogenic Infection before one of the four, for a 2/2
+    /// that flies and kills what it touches is worth more than a 2/3 by itself.
+    /// </summary>
+    static double ForOthers(GameState state, PlayerId me, GameObject obj)
+    {
+        if (!Characteristics.AbilitiesOf(state, obj).Any(a => NodeWalker.Nodes(a).Any(n => n is StaticAbility) && NodeWalker.Nodes(a).Any(n => n is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each })))
+            return 0;
+        double Others(GameState now) => now.Battlefield.Where(x => x.Controller == me && x.Id != obj.Id).Select(x => (Object: x, Traits: Characteristics.Of(now, x))).Where(x => x.Traits.IsCreature)
+            .Sum(x => EvaluationTerms.CreatureValue(x.Object, x.Traits));
+        return Math.Max(0, Others(state) - Others(state with { Objects = state.Objects.SetItem(obj.Id, obj with { Zone = Core.Zone.Exile }) }));
     }
 
     /// <summary>

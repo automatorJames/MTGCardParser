@@ -24,6 +24,11 @@ if (args is ["rethink", ..])
     Environment.ExitCode = MTGDuel.Server.Audit.RethinkCommand.Run(args[1..]);
     return;
 }
+if (args is ["shorthand", ..])
+{
+    Environment.ExitCode = MTGDuel.Server.Audit.ShorthandCommand.Run(args[1..]);
+    return;
+}
 if (args is ["unweighed", ..])
 {
     Environment.ExitCode = MTGDuel.Server.Audit.UnweighedCommand.Run(args[1..]);

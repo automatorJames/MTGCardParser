@@ -516,7 +516,7 @@ public sealed class BotJudgementTests3
             game.PlayTurn(P0);
             return game.Log.Skip(start).SkipWhile(x => x is not StepBegan { Step: Step.Main1 }).Select(x => x switch
             {
-                Sacrificed gone => names[gone.Object],
+                Sacrificed gone => names.GetValueOrDefault(gone.Object, "a token"),
                 ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } back => names[back.Object],
                 _ => null,
             }).FirstOrDefault(x => x is not null) ?? "nothing";
@@ -700,6 +700,16 @@ public sealed class BotJudgementTests3
             ("Dissection Tools", P0, Zone.Battlefield), ("Grizzly Bears", P0, Zone.Battlefield), ("Craw Wurm", P0, Zone.Battlefield));
         Assert.Equal(["Craw Wurm"], Given(true));
         Assert.Equal(["Grizzly Bears"], Given(false));
+    }
+
+    // The Swarmweaver was sacrificed before one of the Insects it made 2/2 with deathtouch, and they were 1/1 again.
+    [Fact]
+    public void What_strengthens_the_others_isnt_given_up()
+    {
+        List<string> Given(params string[] graveyard) => GivenUp("Final Vengeance", "Hill Giant", true, "Swamp", 1, _ => { }, Step.Main1, [("Final Vengeance", P0, Zone.Hand), ("Hill Giant", P1, Zone.Battlefield),
+            ("The Swarmweaver", P0, Zone.Battlefield), .. graveyard.Select(x => (x, P0, Zone.Graveyard))]);
+        Assert.Equal(["a token"], Given("Craw Wurm", "Pacifism", "Lightning Bolt", "Plains"));
+        Assert.Equal(["a token"], Given());
     }
 
     // Fear of Isolation ("return a permanent you control to its owner's hand") took a Glimmer token, twice, with a tapped land there to play again.
