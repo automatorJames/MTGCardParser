@@ -723,7 +723,7 @@ public static class CombatPlans
     /// <param name="both">Even for both of them, where they're worth little more than it together (Overlord of the Hauntwoods, a 7/6, for a 4/2 and a 4/4).</param>
     /// <param name="trades">A creature is worth its body: what it did as it came in (Spineseeker Centipede's land) no longer keeps it from a trade.</param>
     public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me, bool pairs = false, bool both = false, bool trades = false) =>
-        NamedBlocks(state, me, trades) is not { } named ? [] : named.Saved ?? named.Chump ?? (pairs ? Paired(state, me, named.Good, both) : named.Good);
+        NamedBlocks(state, me, trades) is not { } named ? [] : named.Saved ?? named.Chump ?? (pairs ? Paired(state, me, named.Best, both) : named.Best);
 
     static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Paired(GameState state, PlayerId me, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> good, bool both)
     {
@@ -756,7 +756,7 @@ public static class CombatPlans
         return good.AddRange(alone.Where(x => good.All(g => g.Attacker != x.Attacker && g.Blocker != x.Blocker)));
     }
 
-    static (ImmutableList<(ObjectId, ObjectId)> Good, ImmutableList<(ObjectId, ObjectId)> Kill, ImmutableList<(ObjectId, ObjectId)> Chump, ImmutableList<(ObjectId, ObjectId)> Saved)? NamedBlocks(GameState state, PlayerId me, bool trades = false)
+    static (ImmutableList<(ObjectId, ObjectId)> Good, ImmutableList<(ObjectId, ObjectId)> Kill, ImmutableList<(ObjectId, ObjectId)> Chump, ImmutableList<(ObjectId, ObjectId)> Saved, ImmutableList<(ObjectId, ObjectId)> Best)? NamedBlocks(GameState state, PlayerId me, bool trades = false)
     {
         var attackers = state.Battlefield.Where(x => x.Attacking && x.Controller != me)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature)
@@ -824,24 +824,39 @@ public static class CombatPlans
             var taken = good.SelectMany(x => new[] { x.Item1, x.Item2 }).ToHashSet();
             good = good.AddRange(guard.Where(x => !taken.Contains(x.Item1) && !taken.Contains(x.Item2)));
         }
-        // The good blocks first, and a chump block, the cheapest left on the biggest left, only while the rest would still kill: with the weakest on the biggest from the start, two Insects with
-        // deathtouch went on a 3/3 and a 2/2, an Innocuous Rat and The Swarmweaver on a 6/5 and a 5/4, and all four of the attackers would have died the other way round.
-        var saved = chump is null ? null : good;
-        if (saved is not null)
+        // Of the good blocks and those that kill and survive the better: a Glimmer Seeker (3/3) was kept for a trade with Screaming Nemesis, the biggest attacker, and the 2/2 beside it, which
+        // it kills for nothing, was sent along as if unblocked. Counted: the creatures killed and lost, and the life, dearer the less there is.
+        double Net(ImmutableList<(ObjectId Blocker, ObjectId Attacker)> blocks)
         {
-            foreach (var attacker in attackers.Where(a => good.All(x => x.Item2 != a.Object.Id)))
+            var life = state.Player(me).Life;
+            var sum = EvaluationTerms.LifeValue(life - Math.Min(life, Through(state, me, blocks) + growth)) - EvaluationTerms.LifeValue(life);
+            foreach (var attacker in attackers)
             {
-                if (Through(state, me, saved) + growth < state.Player(me).Life)
+                var own = blockers.Where(b => blocks.Contains((b.Object.Id, attacker.Object.Id))).ToList();
+                if (own.Any(b => Kills(state, (b.Object, b.Traits), attacker)))
+                    sum += attackerValue[attacker.Object.Id];
+                sum -= own.Where(b => !Survives(state, (b.Object, b.Traits), attacker)).Sum(b => b.Value);
+            }
+            return sum;
+        }
+        List<ImmutableList<(ObjectId, ObjectId)>> bases = [good, .. CleanBlocks(state, me, good)];
+        // Where the attack is lethal, a chump block beside them, the cheapest left on the biggest left, only while the rest would still kill: with the weakest on the biggest from the start, two
+        // Insects with deathtouch went on a 3/3 and a 2/2, an Innocuous Rat and The Swarmweaver on a 6/5 and a 5/4, and all four of the attackers would have died the other way round.
+        ImmutableList<(ObjectId, ObjectId)> Beside(ImmutableList<(ObjectId, ObjectId)> blocks)
+        {
+            foreach (var attacker in attackers.Where(a => blocks.All(x => x.Item2 != a.Object.Id)))
+            {
+                if (Through(state, me, blocks) + growth < state.Player(me).Life)
                     break;
                 var need = Game.FewestBlockers(state, attacker.Object);
-                var picks = blockers.Where(b => saved.All(x => x.Item1 != b.Object.Id) && CanBlock(state, (b.Object, b.Traits), attacker)).OrderBy(b => b.Value).Take(need).ToList();
+                var picks = blockers.Where(b => blocks.All(x => x.Item1 != b.Object.Id) && CanBlock(state, (b.Object, b.Traits), attacker)).OrderBy(b => b.Value).Take(need).ToList();
                 if (picks.Count == need)
-                    saved = saved.AddRange(picks.Select(b => (b.Object.Id, attacker.Object.Id)));
+                    blocks = blocks.AddRange(picks.Select(b => (b.Object.Id, attacker.Object.Id)));
             }
-            if (Through(state, me, saved) + growth >= state.Player(me).Life)
-                saved = null;
+            return Through(state, me, blocks) + growth >= state.Player(me).Life ? null : blocks;
         }
-        return (good, kill, chump, saved);
+        var saved = chump is null ? null : bases.Select(Beside).Where(x => x is not null).MaxBy(Net);
+        return (good, kill, chump, saved, bases.MaxBy(Net));
     }
 
     /// <summary>

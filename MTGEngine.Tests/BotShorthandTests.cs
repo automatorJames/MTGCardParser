@@ -342,6 +342,15 @@ public sealed class BotShorthandTests
         Assert.Equal(blocks, string.Join(", ", game.Log.OfType<BlockersDeclared>().Last().Blocks.Select(x => $"{Name(x.Blocker)} blocks {Name(x.Attacker)}").Order()));
     }
 
+    // Of a 3/3 and a 2/2 attacking, the simple player's one 3/3 blocked the other 3/3 for a trade, never the 2/2 it kills for nothing.
+    [Fact]
+    public void It_kills_for_nothing_rather_than_trade()
+    {
+        var game = Board(["Hill Giant"], ["Hill Giant", "Grizzly Bears"], new HeuristicAgent(1), new AllIn());
+        game.PlayTurn(P1);
+        Assert.Equal(["Hill Giant", "Hill Giant"], game.State.Battlefield.Where(x => !x.Card.IsLand).Select(x => x.Card.Name));
+    }
+
     // Winter's Intervention (2 damage) was cast at an attacking Arabella, a 1/3, every time, and nothing died.
     [Fact]
     public void Removal_waits_for_a_creature_it_kills()
