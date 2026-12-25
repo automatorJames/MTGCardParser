@@ -88,6 +88,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Worn">Mana isn't paid to put an equipment on a creature it gives nothing now (<see cref="SearchAgent.WornForNothing"/>): before combat never, after it only when no spell in hand is left unpaid by it.</param>
 /// <param name="Landed"><paramref name="Order"/> also looks at a permanent that only the land still to be played pays for, beside the play chosen.</param>
 /// <param name="Cycled">A card isn't given up for a land (landcycling) when the lands in play pay for it and for all it holds (<see cref="SearchAgent.LandForNothing"/>).</param>
+/// <param name="Unused">An untapped land isn't preferred to one that enters tapped for a spell with nothing to do now: a trick with no creature of its own, a sorcery that removes a creature with none across.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -174,7 +175,8 @@ public sealed record SearchOptions(
     bool Hasty = true,
     bool Worn = true,
     bool Landed = true,
-    bool Cycled = true);
+    bool Cycled = true,
+    bool Unused = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -1661,12 +1663,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     }
 
     /// <summary>Takes out every land that only makes mana (<see cref="Heuristics.LandChoice.Plain"/>) but the best of them (see <see cref="SearchOptions.WiseLands"/>).</summary>
-    static void BestLandOnly(GameState state, ImmutableList<LegalAction> options, List<int> candidates)
+    void BestLandOnly(GameState state, ImmutableList<LegalAction> options, List<int> candidates)
     {
         var lands = candidates.Where(i => options[i] is PlayLand play && state.Object(play.Card) is { } land && Heuristics.LandChoice.Plain(land.Card)).ToList();
         if (lands.Count < 2)
             return;
-        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true);
+        var score = Heuristics.HeuristicAgent.LandScorer(state, state.Priority, true, true, true, true, together: true, unused: _options.Unused);
         var best = lands.MaxBy(i => score(state.Object(((PlayLand)options[i]).Card).Card));
         candidates.RemoveAll(i => i != best && lands.Contains(i));
     }

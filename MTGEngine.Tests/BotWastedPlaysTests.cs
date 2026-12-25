@@ -145,6 +145,18 @@ public sealed class BotWastedPlaysTests
         Assert.False(Cycles(true, 4, 4, ["Murder"]));
     }
 
+    // 152615 T2: with Jump Scare ({W}, a trick) in hand and no creature, the Plains went down on the first turn and Raucous Carnival, which enters tapped, stayed for a later one.
+    [Fact]
+    public void An_untapped_land_is_not_played_for_a_trick_without_a_creature()
+    {
+        string Land(bool unused, string[] mine, params string[] hand) => Weighed(Board(null, mine, [], [.. hand, "Raucous Carnival", "Plains", "Mountain"]), Step.Main1, x => x with { Unused = unused }).Single(x => x.StartsWith("play", StringComparison.Ordinal));
+        Assert.Equal("play Plains", Land(false, [], "Jump Scare", "Glimmer Seeker"));
+        Assert.Equal("play Raucous Carnival", Land(true, [], "Jump Scare", "Glimmer Seeker"));
+        // With a creature to cast, or one there for the trick, the mana has a use.
+        Assert.Equal("play Plains", Land(true, [], "Savannah Lions", "Jump Scare"));
+        Assert.Equal("play Plains", Land(true, ["Grizzly Bears"], "Jump Scare"));
+    }
+
     // 151452 T6: one Mountain open, Clockwork Percussionist (1/1, haste) and Scorching Dragonfire in hand, the opponent without an untapped creature: it attacked first and cast the
     // Percussionist after combat, for in the rollouts a second untapped creature frightened the opponent's three Gremlins off.
     [Fact]
