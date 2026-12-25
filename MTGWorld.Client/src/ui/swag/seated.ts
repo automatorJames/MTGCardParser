@@ -10,8 +10,8 @@ export function seated(duel: Duel, transport: SignalRTransport): () => void {
   let viewer = -1
   const connect = transport.connect.bind(transport)
   transport.connect = events => connect({ ...events, view: v => { viewer = v.viewer; events.view?.(v) } })
-  // An object is the same card for as long as the game lasts; which of several alike it is, nobody can say, so the best is seen first.
-  const left = new Map([...carried()].map(([name, copies]) => [name, [...copies]])), known = new Map<number, Copy>()
+  // An object is the same card for as long as the game lasts; which of several alike it is, nobody can say. One that somebody might call the judge for is seen first, as that is the one they have seen.
+  const left = new Map([...carried()].map(([name, copies]) => [name, [...copies].sort((a, b) => Number(!!b.flaw) - Number(!!a.flaw))])), known = new Map<number, Copy>()
   const mine = myDress(), theirs = theirDress(duel.foe), dressed = Object.values(mine).some(Boolean) || Object.values(theirs).some(Boolean)
   pictures.dress = side => (dressed ? (side ? mine : theirs) : undefined)
   pictures.over = o => {
