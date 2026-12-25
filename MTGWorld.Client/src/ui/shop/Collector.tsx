@@ -59,7 +59,7 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
   return (
     <div className="sheet store collector" role="dialog" aria-label={is.name}>
       <header><h2>{is.name}</h2><span className="quiet">collects {is.collects}</span><span className="grow" />
-        <span className="hearts" title={swaps ? `You have swapped ${swaps === 1 ? 'once' : `${swaps} times`}` : 'You have never swapped'} aria-label={`${swaps} swaps`}>{Array.from({ length: FRIEND }, (_, i) => <i key={i} className={i < swaps ? 'on' : ''}>{'\u2665'}</i>)}</span>
+        <span className="fondness" title={swaps ? `You have swapped ${swaps === 1 ? 'once' : `${swaps} times`}` : 'You have never swapped'} aria-label={`${swaps} swaps`}>{Array.from({ length: FRIEND }, (_, i) => <i key={i} className={i < swaps ? 'on' : ''}>{'\u2665'}</i>)}</span>
         <button className="close" onClick={onClose}>Say goodbye</button></header>
       {error || trouble ? <p className="trouble">{trouble ?? error}</p> : !pool || !told ? <p className="trouble">{is.name} opens the folder…</p> : (
         <div className="swapping">
@@ -76,7 +76,7 @@ export function CollectorScreen({ with: at, onClose, game }: ScreenProps) {
               </section>
               <section className="between">
                 <p aria-live="polite">{offer ? <><b>{offer.name}</b> for two to four of yours. {on.length === 1 && share >= 1 ? 'One would be lonely. Two at the least.' : FACES[face]}</> : 'Pick one out of the folder. It goes for two or more of what they collect.'}</p>
-                {offer ? <div className="mood" aria-hidden="true"><i style={{ width: `${Math.min(100, share * 74)}%` }} className={fair ? 'fair' : ''} /><b /></div> : null}
+                {offer ? <div className="balance" aria-hidden="true"><i style={{ width: `${Math.min(100, share * 74)}%` }} className={fair ? 'fair' : ''} /><b /></div> : null}
                 <button className="go" disabled={busy || !fair} onClick={() => void swap()}>Swap</button>
               </section>
               <section className="yours" aria-label="Yours">

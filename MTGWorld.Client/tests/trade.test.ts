@@ -72,7 +72,7 @@ test('a keeper has something to say of every price that stands out, and leaves n
         assert.match(told[2], /mill end/i)
       }
     }
-    assert.ok(missingWords(land, { name: 'Fog', pays: 20, copy: null }).length > 20 && thanksWords(land).length > 20)
+    assert.ok(!/\ba Icy/i.test(missingWords(land, { name: 'Icy Manipulator', pays: 20, copy: null }))); assert.ok(missingWords(land, { name: 'Fog', pays: 20, copy: null }).length > 20 && thanksWords(land).length > 20)
   }
 })
 

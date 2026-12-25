@@ -61,7 +61,7 @@ const COPY: Record<string, string[]> = {
 
 /** The machines don't know how to talk quietly. */
 const inVoice = (land: number, s: string) => (land === 8 ? s.toUpperCase() : s)
-const fill = (s: string, of: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(of[k] ?? '')).replace(/^\p{Ll}/u, c => c.toUpperCase())
+const fill = (s: string, of: Record<string, string | number>) => s.replace(/(?:\b(a ))?\{(\w+)\}/gi, (_, a: string | undefined, k: string) => { const w = String(of[k] ?? ''); return (a ? (/^[aeiou]/i.test(w) ? a.trim() + 'n ' : a) : '') + w }).replace(/^\p{Ll}/u, c => c.toUpperCase())
 const pick = (of: string[], n: number) => of[Math.abs(n) % of.length]
 
 export const missingWords = (land: number, m: Missing): string => fill((m.copy ? HAVE : MISSING)[land], { card: inVoice(land, m.name), pays: m.pays })

@@ -108,9 +108,9 @@ export function StoreScreen({ with: at, onClose }: { with: AtStore; onClose: () 
           </section>
           <section className="talk" style={{ width: middle }}>
             <Keeper look={at.look} land={land} name={at.keeper} says={says} />
-            <p className="after">Pays well for <b>{store.taste}</b>{land === 0 ? ' and for four of a kind' : land === 8 ? ' and for any card graded nine or better' : ''}. <button className="news" onClick={ask}>What sells here?</button></p>
+            <p className="after"><span>Pays well for <b>{store.taste}</b>{land === 0 ? ' and for four of a kind' : land === 8 ? ' and for any card graded nine or better' : ''}.</span> <button className="gossip" onClick={ask}>What sells here?</button></p>
             {wanted && wantedCard && !ware && !held && !offer.length ? (
-              <div className={`wanted${wanted.copy ? ' have' : ''}`}>
+              <div className={`lacking${wanted.copy ? ' have' : ''}`}>
                 <PixelCard card={wantedCard} width={84} />
                 <div>
                   <b>Missing: {wanted.name}</b>

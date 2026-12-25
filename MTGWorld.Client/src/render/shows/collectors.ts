@@ -16,7 +16,7 @@ export const collectors = (): Show => {
       // The one behind first.
       const cards = [0, 1].map(i => ({ x: Math.round(Math.cos(turn * 2.2 + i * Math.PI) * 4), z: Math.sin(turn * 2.2 + i * Math.PI), c: ['#e0b040', '#3f86c8'][i] })).sort((a, b) => a.z - b.z)
       for (const { x, z, c } of cards) {
-        const u = Math.round(p.x) + (x - 3) * k, v = Math.round(p.y) + Math.round(z * 1.5 - 5) * k
+        const u = Math.round(p.x) + (x - 3) * k, v = Math.round(p.y) + Math.round(z * 1.5 - 14) * k
         g.fillStyle = '#2a2030'; g.fillRect(u - k, v - k, 8 * k, 10 * k)
         g.fillStyle = '#fff6dc'; g.fillRect(u, v, 6 * k, 8 * k)
         g.fillStyle = c; g.fillRect(u + k, v + k, 4 * k, 3 * k)
