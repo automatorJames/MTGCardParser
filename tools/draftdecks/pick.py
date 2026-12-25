@@ -1,5 +1,6 @@
 import os
 W=os.environ.get('DRAFT_WORK','C:/tmp/draftdecks')  # the work folder: see README.md
+SET=os.environ.get('DRAFT_SET','dsk').lower()
 import pandas as pd,numpy as np,json,collections
 m=pd.read_pickle(W+'/meta.pkl'); z=np.load(W+'/decks.npz'); D=z['D'];G=z['G'];names=[str(n) for n in z['names']]
 pool={}
@@ -11,10 +12,10 @@ C=[pool.get(n) for n in names]; land=np.array(['Land' in c['types'] if c else Fa
 import gzip
 rar={}
 for l in gzip.open(os.environ['LOCALAPPDATA']+'/MTGDuel/assets/bulk/default-cards.jsonl.gz','rt',encoding='utf-8'):
-    if '"set":"dsk"' in l.replace(' ','') or '"set":"spg"' in l.replace(' ',''):
+    if f'"set":"{SET}"' in l.replace(' ','') or '"set":"spg"' in l.replace(' ',''):
         c=json.loads(l.strip().rstrip(','))
         for n in [c['name']]+c['name'].split(' // '):
-            if c['set']=='dsk' or n not in rar: rar[n]=c['rarity']
+            if c['set']==SET or n not in rar: rar[n]=c['rarity']
 R=[rar.get(n,'?') for n in names]; print('no rarity',[n for n,r in zip(names,R) if r=='?'][:9])
 rare=np.array([r in('rare','mythic') for r in R]); unc=np.array([r=='uncommon' for r in R]); creat=np.array(['Creature' in c['types'] if c else False for c in C])
 wr=m.user_game_win_rate_bucket.fillna(0).to_numpy(); n=m.user_n_games_bucket.to_numpy(); won=m.won.to_numpy().astype(bool)
