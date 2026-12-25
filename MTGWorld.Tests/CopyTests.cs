@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using MTGDuel.Server.Decks;
 using MTGWorld.Server;
 using Xunit;
@@ -150,6 +151,40 @@ public sealed class CopyTests(Cards cards) : IDisposable
         Store.Settle(x.Id, Store.Stake(x.Id, "Juggernaut", "Craw Wurm", "Juggernaut", "none2", new Staked([], null, null, null, "the Juggernaut", 1, null)), true);
         var won = Store.Copies(x.Id)[0];
         Assert.Equal(("Juggernaut", "won", "the Juggernaut", "lea"), (won.Name, won.How, won.From, won.Set));
+    }
+
+    [Fact]
+    public void The_last_thing_sold_can_be_bought_back_just_as_it_was_for_just_what_was_paid()
+    {
+        var x = Begin();
+        var regret = cards.Services.GetRequiredService<RegretModule>();
+        Game.Shop(x.Id, 3, 0);
+        var (worn, foil, other) = (Give(x.Id, "Shivan Dragon", 40), Give(x.Id, "Shivan Dragon", 0, true), Give(x.Id, "Fog"));
+        Set(worn, "Sleeve = 1, SleeveLeft = 7, Played = 12, Won = 5");
+        int Fetches(string name, params int[] ids) => Of(Game.Now(x.Id), name).Copies.Where(c => ids.Contains(c.Id)).Sum(c => Market.Gives(c.Worth));
+        Copy[] Had() => [.. Store.Copies(x.Id).OrderBy(c => c.Id)];
+        var (coins, had) = (Game.Now(x.Id).Coins, Had());
+        Assert.Null(regret.View(x.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
+        var price = Fetches("Shivan Dragon", worn, foil);
+        Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 2, price, Copies: [worn, foil]));
+        Assert.Equal(new BackView(3, "Shivan Dragon", 2, price), regret.View(x.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 4));
+        // The very same copies, story, sleeves and all, and not a coin more or less.
+        Assert.Equal(coins, regret.Back(x.Id, 3).Coins);
+        Assert.Equal(had, Had());
+        Assert.DoesNotContain(Game.Shop(x.Id, 3, 0).Cards, c => c.Name == "Shivan Dragon" && c.Wear == 40);
+        Assert.Null(regret.View(x.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
+        // Only the last, and only while it lies there.
+        Game.Sell(x.Id, 3, new Deal("Shivan Dragon", 1, Fetches("Shivan Dragon", worn), Copies: [worn]));
+        Game.Sell(x.Id, 3, new Deal("Fog", 1, Fetches("Fog", other), Copies: [other]));
+        Assert.Equal("Fog", ((BackView)regret.View(x.Id)).Name);
+        Store.Together(w => w.Execute("delete WorldShop where PlayerId = @Id", new { x.Id }));
+        Assert.Null(regret.View(x.Id));
+        Assert.Throws<RefusedException>(() => regret.Back(x.Id, 3));
+        // What was sold isn't for the page to write.
+        Assert.Throws<RefusedException>(() => { Store.Keep(x.Id, RegretModule.At, System.Text.Json.JsonDocument.Parse("{}").RootElement); });
     }
 
     [Fact]

@@ -13,7 +13,8 @@ public sealed record BackView(int Shop, string Name, int Count, int Price);
 /// </summary>
 public sealed class RegretModule(WorldStore store, WorldGame game) : IWorldModule
 {
-    const string At = "sale";
+    /// <summary>Under what it is kept (<see cref="Work.State"/>).</summary>
+    public const string At = "sale";
     public string Key => "back";
 
     public static void Remember(Work w, int player, Sale sale) => w.Put(player, At, JsonSerializer.Serialize(sale, WorldStore.Json));
@@ -37,9 +38,9 @@ public sealed class RegretModule(WorldStore store, WorldGame game) : IWorldModul
                 w.Execute("""
                     set identity_insert WorldCopy on;
                     insert WorldCopy (CopyId, PlayerId, Name, [Set], Foil, Fake, Flaw, Wear, Stored, Sleeve, SleeveLeft, Got, How, [From], Played, Won)
-                    values (@Id, @player, @Name, @Set, @Foil, @Fake, @Flaw, @Wear, @Stored, @Sleeve, @SleeveLeft, @Got, @How, @From, @Played, @Won);
+                    values (@Id, @player, @Name, @Set, @Foil, @Fake, @Flaw, @Wear, @Stored, @Sleeve, @SleeveLeft, cast(@Got as datetime2), @How, @From, @Played, @Won);
                     set identity_insert WorldCopy off;
-                    """, new { player, c.Id, c.Name, c.Set, c.Foil, c.Fake, c.Flaw, c.Wear, c.Stored, c.Sleeve, c.SleeveLeft, c.Got, c.How, c.From, c.Played, c.Won });
+                    """, new { player, c.Id, c.Name, c.Set, c.Foil, c.Fake, c.Flaw, c.Wear, c.Stored, c.Sleeve, c.SleeveLeft, Got = c.Got.ToString("yyyy-MM-ddTHH:mm:ss.fffffff"), c.How, c.From, c.Played, c.Won });
             w.Note(player, "back", shop, x.Copies[0].Name, x.Copies.Count, -x.Price);
             w.Put(player, At, "null");
         });

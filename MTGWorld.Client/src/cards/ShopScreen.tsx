@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Stall } from '../ui/swag/Stall.tsx'
-import type { Want } from '../world/sim.ts'
+import type { Sim, Want } from '../world/sim.ts'
 import { sought } from './binder.ts'
 import { Chooser, Mark, setName } from './Copies.tsx'
 import { useCards, useEscape, useMine, useWindow } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
-import { type Copy, gives, RARITY, type Shop, usePlayer, world } from './world.ts'
+import { draftWord } from '../ui/shop/draftword.ts'
+import { Regret } from '../ui/shop/Regret.tsx'
+import { type Copy, current, gives, RARITY, type Shop, usePlayer, world } from './world.ts'
 
 type Trade = Extract<Want, { kind: 'trade' }>
 type Pick = { from: 'case'; ware: number } | { from: 'mine'; name: string; copy?: number }
@@ -13,7 +15,7 @@ type Pick = { from: 'case'; ware: number } | { from: 'mine'; name: string; copy?
 const least = (copies: Copy[]) => copies.filter(c => !c.stored).sort((a, b) => a.worth - b.worth || b.wear - a.wear)
 
 /** Across the counter: the shop's case on the left, the player's own cards on the right, and between them the one being talked about. */
-export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => void }) {
+export function ShopScreen({ with: at, onClose, sim }: { with: Trade; onClose: () => void; sim: Sim }) {
   const { pool, values, error } = useCards(), mine = useMine(pool, values), player = usePlayer(), { w, h } = useWindow()
   const [shop, setShop] = useState<Shop | null>(null), [says, setSays] = useState(at.says), [pick, setPick] = useState<Pick | null>(null)
   const [words, setWords] = useState(''), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<string | null>(null), [stall, setStall] = useState(false)
@@ -24,9 +26,10 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
       if (!live) return
       setShop(s)
       if (s.needs) setSays(`The good case stays locked, friend. Come back when your own cards are worth ${s.needs.toLocaleString()} or so, and we\u2019ll talk. I\u2019ll buy, though.`)
+      void draftWord(sim, current()?.coins ?? 0).then(word => { if (live && word) setSays(word) })
     }, e => { if (live) setTrouble((e as Error).message) })
     return () => { live = false }
-  }, [at])
+  }, [at, sim])
 
   const wares = useMemo(() => (shop && pool && values ? shop.cards.flatMap(c => { const card = pool.byName.get(c.name); return card ? [{ ...c, card, rarity: values.get(c.name)?.rarity ?? 0 }] : [] }).sort((a, b) => b.price - a.price || (a.name < b.name ? -1 : 1)) : []), [shop, pool, values])
   const own = useMemo(() => mine.filter(c => c.price && least(c.copies).length && sought(words, c.name, c.card.typeLine, RARITY[c.rarity])).sort((a, b) => b.price - a.price || (a.name < b.name ? -1 : 1)), [mine, words])
@@ -75,6 +78,7 @@ export function ShopScreen({ with: at, onClose }: { with: Trade; onClose: () => 
           </section>
           <section className="talk" style={{ width: middle }}>
             <blockquote><b>{at.keeper}</b>{says}</blockquote>
+            <Regret shop={at.shop} onBack={async word => { setShop(await world.shop(at.shop, at.grade)); setSays(word) }} />
             {ware ? (
               <>
                 <div className="shown small"><PixelCard card={ware.card} width={262} copy={ware} /><Mark of={ware} /></div>

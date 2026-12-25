@@ -13,6 +13,7 @@ import { links } from './links.ts'
 import { drafting } from './drafting.ts'
 import { guardians } from './guardians.ts'
 import { guide } from './guide.ts'
+import { fans } from './fans.ts'
 import { night } from './night.ts'
 import { maps } from './maps.ts'
 import { shiny } from './shiny.ts'
@@ -47,6 +48,7 @@ export const makeSystems = (): System[] => [
   stones(),
   cats(),
   bounties(),
+  fans(),
   rematch(),
   territories(),
   links(),

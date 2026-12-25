@@ -9,6 +9,7 @@ import type { When } from '../../world/shops/uses.ts'
 import { PATTER, wordOn } from '../../world/shops/words.ts'
 import { missingWords, news, type Sign, signTitle, signWords, thanksWords } from '../../world/trade/words.ts'
 import { draftWord } from './draftword.ts'
+import { Regret } from './Regret.tsx'
 import { Keeper } from './Keeper.tsx'
 import { act, type Deed, enter, slips, type Store } from './stores.ts'
 import './shop.css'
@@ -111,6 +112,7 @@ export function StoreScreen({ with: at, onClose, sim }: { with: AtStore; onClose
           <section className="talk" style={{ width: middle }}>
             <Keeper look={at.look} land={land} name={at.keeper} says={says} />
             <p className="after"><span>Pays well for <b>{store.taste}</b>{land === 0 ? ' and for four of a kind' : land === 8 ? ' and for any card graded nine or better' : ''}.</span> <button className="gossip" onClick={ask}>What sells here?</button></p>
+            <Regret shop={at.shop} onBack={async word => { setStore(await enter(at)); setSays(word) }} />
             {wanted && wantedCard && !ware && !held && !offer.length ? (
               <div className={`lacking${wanted.copy ? ' have' : ''}`}>
                 <PixelCard card={wantedCard} width={84} />
