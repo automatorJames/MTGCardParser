@@ -27,7 +27,7 @@ function Tidings({ game, player }: WidgetProps) {
       )}
       {(towns.size > 0 || threat) && (
         <button className="links" onClick={e => { e.currentTarget.blur(); game.onWant({ kind: 'open', screen: 'map' }) }}>
-          {towns.size > 0 && <span className="hearts" role="img" aria-label={`${towns.size} towns are friends`}>{'\u2665'.repeat(Math.min(MOST_LINKS, towns.size))}</span>}
+          {towns.size > 0 && <span className="friends" role="img" aria-label={`${towns.size} towns are friends`}>{'\u2665'.repeat(Math.min(MOST_LINKS, towns.size))}</span>}
           {threat && <span className="trouble">{sim.world.sites.find(s => s.id === threat.town)?.name} in trouble: {left} {left === 1 ? 'day' : 'days'}</span>}
         </button>
       )}

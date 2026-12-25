@@ -7,6 +7,6 @@
 .tidings p { margin: 0; padding: 1px 0 1px 11px; border-left: 4px solid var(--c); font-size: 17px; line-height: 1.35; }
 .tidings p + p { margin-top: 8px; }
 .links { position: absolute; right: 14px; bottom: 226px; display: flex; gap: 10px; align-items: center; background: #1d1628d9; border: 1px solid #55465f; border-radius: 4px; padding: 5px 11px; font-size: 14px; max-width: 280px; }
-.links .hearts { color: #ff7d92; letter-spacing: 2px; font-size: 17px; line-height: 1; }
+.links .friends { color: #ff7d92; letter-spacing: 2px; font-size: 17px; line-height: 1; }
 .links .trouble { color: #ffb48a; }
 @media (prefers-reduced-motion: reduce) { .tidings { animation: none; } }
