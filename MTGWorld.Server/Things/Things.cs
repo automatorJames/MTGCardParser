@@ -109,11 +109,11 @@ public sealed class Things(WorldStore store, WorldGame game, Market market, Ledg
         if (store.Grade(player, shop) is null)
             throw new RefusedException("There is no one here to trade with.");
         if (Swag.Of(key) is not { From: Swag.Shop } item)
-            throw new RefusedException("That isn\u2019t for sale. It never is.");
+            throw new RefusedException("That isn\u2019t for sale. It can only be won.");
         store.Together(w =>
         {
             if (item.Kind != "sleeves" && Has(w, player, key))
-                throw new RefusedException("You have that already, and it was made to last.");
+                throw new RefusedException("You have that already.");
             w.Coins(player, -item.Price);
             w.Note(player, "swag", shop, key, 1, -item.Price);
             Give(w, player, key);
@@ -266,8 +266,8 @@ public sealed class Things(WorldStore store, WorldGame game, Market market, Ledg
     {
         store.Together(w =>
         {
-            var x = w.Copies(player).FirstOrDefault(c => c.Id == copy && !c.Stored) ?? throw new RefusedException("You haven\u2019t that one by you.");
-            var mend = MendOf(x) ?? throw new RefusedException("There\u2019s nothing wrong with it. Nothing I can fix, anyway.");
+            var x = w.Copies(player).FirstOrDefault(c => c.Id == copy && !c.Stored) ?? throw new RefusedException("You aren\u2019t carrying that card.");
+            var mend = MendOf(x) ?? throw new RefusedException("That card doesn\u2019t need pressing. It\u2019s as flat as I can make it.");
             w.Coins(player, -mend.Coins);
             w.Execute("update WorldCopy set Wear = @wear where PlayerId = @player and CopyId = @copy", new { player, copy, wear = Condition.Grades.First(g => g.Name == mend.Grade).From });
             w.Execute("delete WorldScar where PlayerId = @player and CopyId = @copy", new { player, copy });
@@ -280,7 +280,7 @@ public sealed class Things(WorldStore store, WorldGame game, Market market, Ledg
     /// <summary>An hour at the bench with one of the player's own cards to copy from. What comes of it is as good as their hand is practiced, or it is spoiled.</summary>
     public ForgedView Forge(int player, string card, Random chance)
     {
-        var from = store.Copies(player).Where(x => x.Name == card && !x.Fake && !x.Stored).OrderBy(x => x.Wear).FirstOrDefault() ?? throw new RefusedException("One needs a real one to copy from.");
+        var from = store.Copies(player).Where(x => x.Name == card && !x.Fake && !x.Stored).OrderBy(x => x.Wear).FirstOrDefault() ?? throw new RefusedException("You need a real card to copy from. That one is a fake.");
         var craft = Fakes.Practiced(Made(player));
         var id = store.Together<int?>(w =>
         {

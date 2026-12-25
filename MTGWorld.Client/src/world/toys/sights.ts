@@ -33,26 +33,26 @@ export const SIGHTS: readonly Sight[] = [
   // The White lands.
   { name: 'The Problem', prompt: 'Make a move', tall: 3.4, act: d => {
     d.noise('chess')
-    d.say('White to play and mate in two. It has been White\u2019s move since Alpha.', 'You push a pawn. Somewhere, a grandmaster winces.', 'Nine white pawns. You count again. Nine.', 'You think for a long time. The pawn thinks for longer.', 'Black offers a draw. White looks at its hand, and draws.')
+    d.say('A giant game of chess. It is White\u2019s move, and has been for years.', 'You push a pawn. It was the wrong pawn.', 'White has nine pawns, and there should be eight. You count again. Nine.', 'You think for a long time, and move the pawn back where it was.', 'You move a black knight. Nobody was looking.')
   } },
   { name: 'An Angel\u2019s Feather', prompt: 'Take a wisp of it', tall: 5.4, act: d => {
     d.noise('feather')
     d.light(45)
-    d.say('You feel lighter. Try jumping.', 'It tickles all the way down to your boots. Try jumping.', 'Whoever lost this has not come back for it. They may be larger than you had thought.')
+    d.say('You feel lighter. Try jumping.', 'It tickles all the way down to your boots. Try jumping.', 'The feather is as long as a boat. The angel who lost it must be enormous.')
   } },
   { name: 'The Hasty Sundial', prompt: 'Lean on the hand', tall: 3.6, act: leanOn },
   // The Blue lands.
   { name: 'The Ship in the Bottle', prompt: 'Tap on the glass', tall: 4.2, act: d => {
     d.noise('glass')
-    d.say('A very small voice shouts, \u201cLand!\u201d', 'A very small voice shouts, \u201cIt\u2019s the finger again!\u201d', 'Someone in there is writing a message. They look about for something to put it in.', 'The crew has mutinied, and mutinied back. There isn\u2019t much else to do.')
+    d.say('A very small voice shouts, \u201cLand!\u201d', 'A very small voice shouts, \u201cIt\u2019s the finger again!\u201d', 'A sailor in the bottle is writing a message. The sailor looks about for a bottle to put it in.', 'The crew has mutinied against the captain again. There isn\u2019t much else to do in a bottle.')
   } },
   { name: 'The Lighthouse on the Turtle', prompt: 'Knock on the shell', tall: 7, act: d => {
     d.noise('shell')
-    d.say('It has been on its way for two hundred years. It is nearly there.', 'One eye opens. It looks at you, at the sea, and at you again. The eye closes. That took a minute.', 'The keeper leans out. \u201cDon\u2019t wake her! We\u2019d have to change all the maps!\u201d')
+    d.say('The turtle has been walking to the sea for two hundred years. It is nearly there.', 'One eye opens. It looks at you, at the sea, and at you again. The eye closes. That took a minute.', 'The keeper leans out. \u201cDon\u2019t wake her! We\u2019d have to change all the maps!\u201d')
   } },
   { name: 'The Wave', prompt: 'Touch it', tall: 5.6, act: d => {
     d.noise('drip')
-    d.say('Quite solid. It was about to break when somebody said \u201cwait.\u201d', 'A single drop falls. You both hold your breath.', 'It is due any century now.', 'There is a surfer in there, right at the top. He is still having the time of his life.')
+    d.say('The wave is quite solid. It was about to break, and then it stopped.', 'A single drop falls off the wave. You hold your breath. Nothing else moves.', 'It will break one day. Not today.', 'There is a surfer right at the top of the wave, quite still, and smiling.')
   } },
   // The Black lands.
   { name: 'The Civil Skull', prompt: 'Say good evening', tall: 4.4, act: d => {
@@ -62,11 +62,11 @@ export const SIGHTS: readonly Sight[] = [
   { name: 'The Stubborn Candle', prompt: 'Blow it out', tall: 5.4, act: d => {
     d.noise('puff')
     d.later(1.5, () => d.noise('relit'))
-    d.say('Out! ...No.', 'You take a very deep breath. It leans, and waits for you to finish.', 'It went out, and came back in.', 'You have now blown harder than anyone since a dragon in the year of the drought. It flickers politely.', 'You could swear it stuck out its tongue.')
+    d.say('The candle goes out! ...No, it doesn\u2019t.', 'You blow as hard as you can. The flame leans over, waits for you to finish, and stands up again.', 'The candle went out. Then it lit itself again.', 'Nobody has ever blown this candle out. A dragon tried once, which was the wrong way to go about it.', 'The flame sticks out its tongue at you.')
   } },
   { name: 'The Bone Organ', prompt: 'Play a little', tall: 5, act: d => {
     d.noise('organ', 1 + (d.n % 5))
-    d.say('A chord goes out over the marsh. Something out there hums along.', 'You find the pedal. It is a foot.', 'The next part goes up. You can feel it in your ribs, and in several other ribs.', 'You take the sad bit slowly. A ghost blows its nose.', 'And the ending! Applause, from under the ground.')
+    d.say('A chord goes out over the marsh. Something out there hums along.', 'You find the pedal. It is a foot.', 'You play a high part. You can feel it in your ribs. The organ is mostly ribs too.', 'You play a sad tune, slowly. A ghost behind you blows its nose.', 'You play a grand finish. Somebody under the ground claps.')
   } },
   // The Red lands.
   { name: 'Goblin Rocket Number One', prompt: 'Light the fuse', tall: 5.6, act: d => {
@@ -81,38 +81,38 @@ export const SIGHTS: readonly Sight[] = [
   { name: 'The Dragon\u2019s Egg', prompt: 'Knock on it', tall: 4.2, act: d => {
     const k = 1 + (d.n % 5)
     d.noise('knock', k)
-    d.later(0.5 + k * 0.24, () => { d.noise('knockback', k + 1); if (k === 5) d.say('Six. It can count further than you had meant to go.') })
-    d.say('You knock. ...It knocks back. Twice.', 'You knock twice. Three knocks. It\u2019s warm.', 'Three. ...Four. Somebody is enjoying this.', 'Four! ...Five! A crack, or a smile.', 'You knock five times.')
+    d.later(0.5 + k * 0.24, () => { d.noise('knockback', k + 1); if (k === 5) d.say('Something in the egg knocks six times, and sounds pleased with itself.') })
+    d.say('You knock once. Something in the egg knocks back. Twice.', 'You knock twice. From inside come three knocks. The egg is warm.', 'You knock three times. Four knocks come back. Somebody in there is enjoying this.', 'You knock four times. Five knocks come back, and a giggle.', 'You knock five times.')
   } },
   { name: 'The Rock That Is About to Fall', prompt: 'Push it with one finger', tall: 5.2, act: d => {
     d.noise('creak')
-    d.say('It tips. It tips further. It thinks better of it.', 'It has been about to fall for ten thousand years. You have not hurried it.', 'You step back very, very slowly.', 'A lizard on top of it gives you a look.')
+    d.say('The rock tips. It tips further. Then it rocks back to where it was.', 'The rock has been about to fall for ten thousand years. Your finger made no difference.', 'You step back very, very slowly.', 'A lizard on top of it gives you a look.')
   } },
   // The Green lands.
   { name: 'The Swing', prompt: 'Have a go on the swing', tall: 6.6, act: d => {
     d.noise('swinging')
     const a = { x: d.x, y: d.y + 2.1 }
     d.fly({ x: a.x, y: d.y + 1.3, high: 0.5, long: 0.55, end: 1.3 }, { x: a.x, y: d.y + 3.4, high: 0.2, long: 0.75, end: 1.9 }, { x: a.x, y: d.y + 0.6, high: 0.2, long: 0.85, end: 2.2 }, { ...d.land(Math.PI / 2, 11), high: 2.6, long: 1.5 })
-    d.later(3.7, () => d.say('Higher!', 'The tree seems to have done that on purpose.', 'You let go at the top, as one does.'))
+    d.later(3.7, () => d.say('Higher!', 'The swing throws you right off! The tree seems to have done it on purpose.', 'You let go at the top, and fly!'))
   } },
   { name: 'The Springy Toadstool', prompt: 'Climb on and bounce', tall: 4, act: d => {
     const top = 2.3, on = (high: number, long: number): Hop => ({ x: d.x, y: d.y, high, long, end: top })
     d.noise('boing', 1)
     ;[0.75, 1.75, 2.95, 4.35].forEach((t, i) => d.later(t, () => d.noise('boing', i + 2)))
     d.fly(on(1, 0.75), on(1.3, 1), on(2, 1.2), on(3, 1.4), { ...d.land(Math.PI / 2, 5), high: 3, long: 1.3 })
-    d.later(5.7, () => d.say('Again?', 'A small sign: MUST BE THIS TALL. The arrow points at the moon.', 'You feel an inch shorter.'))
+    d.later(5.7, () => d.say('Again?', 'A small sign: MUST BE THIS TALL. The arrow points at the moon.', 'That was a hard landing. You feel an inch shorter.'))
   } },
   { name: 'The Sleeper\u2019s Nose', prompt: 'Tickle it', tall: 3.8, act: d => {
     const n = d.n % 3
     d.noise(n === 2 ? 'ahchoo' : 'snuffle', n + 1)
-    d.say('The hill twitches.', 'A long breath in. A longer one. ...No, it\u2019s gone.', 'AAH...')
+    d.say('The hill twitches its nose. It isn\u2019t a hill. It\u2019s a sleeping giant.', 'The giant breathes in, and in, and nearly sneezes. ...No, it\u2019s gone.', 'AAH...')
     if (n === 2) d.later(0.9, () => { d.noise('sneeze'); d.fly({ ...d.land(Math.atan2(d.sim.player.y - d.y, d.sim.player.x - d.x), 12), high: 4, long: 1.6 }) })
     if (n === 2) d.later(3.2, () => d.say('\u201cBless me,\u201d says the hill, and sleeps on.', '\u201cBless me,\u201d says the hill, and sleeps on.', '\u201cBless me,\u201d says the hill, and sleeps on.'))
   } },
   // The Colorless lands.
   { name: 'The Big Red Button', prompt: 'Don\u2019t press it', tall: 3.7, act: d => {
     d.noise('button')
-    d.say('Nothing happens.', 'Nothing happens again.', 'Far away, a duck is informed.', 'A light comes on in a room you will never see.', 'Every coin you have turns over in your purse. Now they\u2019re the other way up.', 'You have been added to a list. It\u2019s a nice list.', 'The sign says DAYS SINCE LAST PRESSED. It said 0 before, too.')
+    d.say('Nothing happens.', 'Nothing happens again.', 'Far away, a duck quacks. It may not be connected.', 'Something hums under your feet, and stops again.', 'All your coins turn over in your purse. That\u2019s all it does.', 'You have been added to a list. It\u2019s a nice list.', 'The sign says DAYS SINCE LAST PRESSED. It said 0 before, too.')
     if (d.n % 7 === 3) d.later(0.4, () => d.noise('fanfare'))
   } },
   { name: 'The Monolith', prompt: 'Plug it in', tall: 6.2, act: d => {
@@ -122,7 +122,7 @@ export const SIGHTS: readonly Sight[] = [
   } },
   { name: 'The Clockwork Heavens', prompt: 'Wind it up', tall: 5, act: d => {
     d.noise('wind')
-    d.say('Round they go. The smallest is labeled YOU ARE HERE. The others are labeled THERE.', 'Two of the worlds pass, and nod.', 'It tells the time on nine planes at once. On one of them it is always lunch.')
+    d.say('Round they go. The smallest is labeled YOU ARE HERE. The others are labeled THERE.', 'Two of the little worlds pass each other, and nod.', 'It tells the time on nine planes at once. On one of them it is always lunch.')
   } },
 ]
 

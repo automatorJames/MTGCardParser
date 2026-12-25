@@ -31,7 +31,7 @@ function Inn({ with: at, onClose, open, game }: ScreenProps) {
       <div className="stall-body">
         <Keeper look={look} land={region} name={keeper} says={says} />
         <div className="calls">
-          <p>{poor ? 'A room is more than you have. There is always the hay.' : 'A bed, a bowl of soup, and nobody to wake you before the sun does.'}</p>
+          <p>{poor ? 'You can\u2019t pay for a bed. You can sleep in the hay for nothing.' : 'Sleep here, and it is morning at once. No robbers, no walking in the dark.'}</p>
           <div className="moves">
             <button className="go" onClick={sleep}>{poor ? 'Sleep in the hay' : <>Sleep till morning for <Coins n={ROOM_COSTS} /></>}</button>
             <button onClick={() => setSays(s => any(HOST_SAYS.filter(o => o !== s)))}>Talk</button>

@@ -37,10 +37,10 @@ function Held({ slot, all, pool, values, carriers, shown, press, day }: Omit<Asi
     <>
       <div className="shown"><PixelCard card={card} width={284} copy={copy} /><Mark of={copy} /></div>
       <Chooser copies={copies} chosen={copy?.id} onChoose={choose} />
-      {copy ? <Story of={copy} pool={pool} /> : <p>{all.some(c => c.name === slot.name) ? '' : 'You haven\u2019t got one.'}</p>}
+      {copy ? <Story of={copy} pool={pool} /> : <p>{all.some(c => c.name === slot.name) ? '' : 'You don\u2019t have this card.'}</p>}
       {inDecks.length ? <p>In {inDecks.map(d => d.name).join(', ')}</p> : null}
       {copy ? null : seen}
-      {press && set && plain >= press ? <div className="wish"><button disabled={busy} onClick={() => doing(async () => { choose(await pressed(slot.name, set.code)); stamped() })}>Press {COUNT[press] ?? press} of them flat</button><p className="hand">They go between two pages with a heavy book on top. In the morning there is one, and it shines.</p></div> : null}
+      {press && set && plain >= press ? <div className="wish"><button disabled={busy} onClick={() => doing(async () => { choose(await pressed(slot.name, set.code)); stamped() })}>Press {COUNT[press] ?? press} of them flat</button><p className="hand">Your {COUNT[press] ?? press} spare copies become a single one, and that one is a foil.</p></div> : null}
       {trouble}
     </>
   )
@@ -50,7 +50,7 @@ function Held({ slot, all, pool, values, carriers, shown, press, day }: Omit<Asi
       <p className="hand">{pinned ? 'This is the one you wish for. Shops will hear of it, and so will others.' : 'Still missing.'}</p>
       {price ? <p>Shops ask about <Coins n={price} />.</p> : null}
       {seen}
-      {set && day !== undefined ? <div className="wish"><button className={pinned ? '' : 'go'} disabled={busy} title={pinned ? undefined : 'One wish at a time. From tomorrow on it turns up a little more often: in shops, in the paper, and with the ones that shine.'} onClick={() => doing(() => wish(pinned ? null : { name: slot.name, set: set.code }, day))}><i className="pin" />{pinned ? 'Take out the pin' : 'Wish for this one'}</button></div> : null}
+      {set && day !== undefined ? <div className="wish"><button className={pinned ? '' : 'go'} disabled={busy} title={pinned ? undefined : 'You can wish for one card at a time. From tomorrow on, that card turns up in shops a little more often.'} onClick={() => doing(() => wish(pinned ? null : { name: slot.name, set: set.code }, day))}><i className="pin" />{pinned ? 'Take out the pin' : 'Wish for this one'}</button></div> : null}
       {trouble}
       {slot.other.length ? <p>Yours is from {some([...new Set(slot.other.map(c => setName(pool, c.set)))])}, and has its pocket there.</p> : null}
     </>

@@ -16,7 +16,7 @@ export default function Deed({ with: at, onClose, say, game }: ScreenProps) {
   const friend = !!(player?.parts?.links as { towns: { town: number }[] } | undefined)?.towns.some(t => t.town === town), price = part?.price ?? 0, coins = player?.coins ?? 0
   const sign = async () => {
     setBusy(true)
-    try { await own.open(town, townName, land, name, game.sim.day); say(`${name.trim()} is yours. It comes with one shelf, one counter and one hat stand, whose name is Norbert.`); onClose() }
+    try { await own.open(town, townName, land, name, game.sim.day); say(`${name.trim()} is yours. It has one shelf and one counter. The hat stand is called Norbert, and minds the shop while you\u2019re out.`); onClose() }
     catch (e) { setTrouble((e as Error).message); setBusy(false) }
   }
   return (
@@ -25,7 +25,7 @@ export default function Deed({ with: at, onClose, say, game }: ScreenProps) {
         <h2>For Sale</h2>
         <p>One shop, on the sunny side of {townName}. One shelf, one good counter, one window that doesn{'\u2019'}t quite shut. A hat stand is included and answers to Norbert.</p>
         {part?.shop ? <p className="no">You have a shop, in {part.shop.townName}. Nobody can stand behind two counters.</p>
-          : !friend ? <p className="no">To friends of the town only. Do {townName} a good turn, and come back.</p>
+          : !friend ? <p className="no">For sale to friends of the town only. Do {townName} a good turn first: a bounty, or beat a creature at its gate.</p>
           : (
             <>
               <Sign name={name} emblem={0} paint={0} />

@@ -26,17 +26,17 @@ function hostOf(sim: Sim) { const id = sim.town?.id ?? 0; return { name: `${HOST
 
 /** Said over the bar, one after another. */
 export const HOST_SAYS = [
-  'Room\u2019s five coins. Soup\u2019s included. The soup includes most things.', 'If you hear knocking, it\u2019s the pipes. We haven\u2019t any pipes. Best not to answer.', 'No shuffling after midnight. People are trying to mulligan their dreams.', 'Boots off the bed, blades off the table, elbows wherever you like.',
-  'We had a dragon stay once. Lovely manners. We don\u2019t have that wing anymore.', 'Breakfast is when you smell it.', 'If you can\u2019t pay, there\u2019s hay. It\u2019s good hay. It\u2019s had guests before.', 'You look like somebody who needs an early night and a second land.',
-  'The cat was here before the inn was.', 'I don\u2019t gamble. I run an inn next to a road next to a forest. That\u2019s plenty.',
+  'A bed is five coins, and soup\u2019s included. You sleep till morning, and no robber can get at you.', 'Robbers are about after dark. They take coins, and cards that aren\u2019t in your deck. In here you\u2019re safe.', 'No shuffling after midnight, please. The walls are thin.', 'Boots off the bed and blades off the table, please. Otherwise make yourself at home.',
+  'We had a dragon stay once. Lovely manners. The west wing burned down when it sneezed.', 'Breakfast is at sunrise. You\u2019ll smell it.', 'If you can\u2019t pay for a bed, you can sleep in the hay for nothing. It\u2019s good hay.', 'You look tired. Go to bed now, and it\u2019ll be morning before you know it.',
+  'The cat was here before the inn was.', 'See the shelf by the wall? If a robber sells a card of yours, it turns up there, and you can buy it back.',
 ]
 /** What the guests have heard: about the stores, the roads, and each other. */
 const GOSSIP = [
-  'The guild halls out in the white lands pay best for four of a kind. I had three. Three!', 'In the blue lands they put cards on the block, three a day. Don\u2019t sneeze.', 'There\u2019s a cellar in the black lands with a tray of beauties for next to nothing. Half of them are next to nothing.',
-  'Up in the red lands you can throw dice for a pack. My brother won one. He\u2019s been insufferable.', 'The tree people won\u2019t take coins. I offered twelve. They offered me an acorn.', 'There\u2019s a machine in the middle that tells you what your card is. It told me what I am, too.',
-  'Every keeper\u2019s after something. Walls, or red cards, or things that start with S. Ask, and bring it to them.', 'What costs a fortune in one town is a bargain two towns on. My feet are how I know.', 'The shelves are new every morning. So am I, if the soup was all right.',
-  'Somebody hides a card in a chest in every town. One house, one chest. I\u2019ve been slapped nine times.', 'They say the gates only open for whoever beats the guard. I tried asking nicely.', 'I met a goblin on the road who wanted to play for keeps. I kept walking.', 'I snore. I\u2019m telling you now, so that it\u2019s not a surprise.',
-  'You want to walk by day. The road\u2019s the same at night, but it\u2019s less honest.', 'I\u2019ve been drawing the same land every game for a year. I\u2019ve named it.', 'That one by the fire hasn\u2019t moved since spring. The mug has, though.',
+  'The guild halls in the white lands pay extra for four copies of a card. I had three. Three!', 'In the blue lands they auction three cards a day. Don\u2019t scratch your nose, or you\u2019ve bought one.', 'The cellars in the black lands sell rares very cheap from a tray. About half of them are fakes.',
+  'In the red lands you can throw dice against the keeper for a pack. My brother won one. He never stops telling us.', 'The shops in the green lands don\u2019t take coins. They only swap cards for cards.', 'In the colorless lands there\u2019s a machine that grades your cards. It pays well for a very clean one.',
+  'Every shopkeeper pays extra for some kind of card. Ask them what sells, and bring them that.', 'What costs a fortune in one town is a bargain two towns on. My feet are how I know.', 'The shops have new cards every morning. It\u2019s worth a look before you set out.',
+  'In every town there\u2019s one house with a card in its chest. I\u2019ve looked in so many chests that people hide theirs when I come.', 'A gate only opens when you beat its guardian in a duel. I tried asking nicely. It doesn\u2019t work.', 'If a creature chases you and you don\u2019t want a duel, keep running. I\u2019ve outrun a goblin. They tire quickly.', 'I snore. I\u2019m telling you now, so that it\u2019s not a surprise.',
+  'Walk by day, that\u2019s my advice. After dark there are robbers on the roads. In town you\u2019re safe.', 'I\u2019ve had the same Forest in my first hand for a week. I\u2019ve given it a name.', 'Buy sleeves for your deck. Cards wear out as you play them, and a worn card is worth half as much.',
 ]
 
 export const inn = furnished({
@@ -45,7 +45,7 @@ export const inn = furnished({
     { piece: 'inn bar', at: [3.2, 3.4], on: [1, 3, 5, 3], use: { name: 'Bar', from: [3.2, 4.4], reach: 1.9, tall: 2, lines: [], act: sim => takeRoom(sim), prompt: sim => `Ask ${hostOf(sim).name} for a room` } },
     FIRE(7.5),
     { piece: 'inn nook', at: [11, 2.1], on: [10, 1, 11, 2], use: { name: 'Room One', from: [11, 3.6], reach: 1.7, tall: 2.6, lines: [], act: sim => takeRoom(sim), prompt: () => 'Take the room' } },
-    { piece: 'inn nook', at: [13, 2.1], on: [12, 1, 13, 2], use: { name: 'Room Two', from: [13, 3.6], reach: 1.6, tall: 2.6, lines: ['Taken. Somebody has hung a boot on the curtain, and the boot says so.', 'Snoring, in two voices.', 'A hand comes out, feels about for the candle, and goes back in.'] } },
+    { piece: 'inn nook', at: [13, 2.1], on: [12, 1, 13, 2], use: { name: 'Room Two', from: [13, 3.6], reach: 1.6, tall: 2.6, lines: ['This room is taken. Somebody has hung a boot on the curtain to say so.', 'You can hear two people snoring in there.', 'A hand comes out, feels about for the candle, and goes back in.'] } },
     { piece: 'inn table', at: [4, 7.4], on: [3, 7, 4, 7], use: { name: 'Table', from: [4, 6.2], reach: 1.5, tall: 1.3, lines: ['A game with no rules that anyone will admit to.', 'The rings on the wood overlap like a very long argument.'] } },
     { piece: 'inn table', at: [10.8, 7], on: [10, 6, 11, 7], use: { name: 'Table', from: [9.3, 6.4], reach: 1.9, tall: 1.3, lines: ['Soup of the day. It doesn\u2019t say which day.', 'Someone has built a house of cards. It has a better roof than the inn.'] } },
     CAT(9.35, 2.7),

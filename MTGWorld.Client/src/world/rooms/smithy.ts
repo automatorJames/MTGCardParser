@@ -18,14 +18,14 @@ const FURNITURE: Furniture[] = [
   { piece: 'anvil', at: [5, 3.75], on: [5, 3, 5, 3], use: { name: 'Anvil', from: [5, 4.8], reach: 1.4, tall: 1.4, lines: [
     'It says \u201cNOT A SEAT,\u201d in letters worn smooth by people sitting on it.', 'You give it a tap with one knuckle. It gives you one back.'] } },
   { piece: 'mail', at: [1.55, 6.2], on: [1, 6, 1, 6], use: { name: 'Suit of Mail', from: [2.7, 6.2], reach: 1.4, tall: 2.2, lines: [
-    'Made for a knight who never came back for it. They\u2019re well. They just got a coat.', 'You could swear the helmet was looking the other way before.'] } },
+    'Made for a knight who never came back for it. The knight is fine. The knight bought a warm coat instead.', 'You could swear the helmet was looking the other way before.'] } },
   { piece: 'chest', at: [9, 5.5], on: [8, 5, 9, 5], use: { name: 'Strongbox', from: [7.5, 5.6], reach: 1.8, tall: 1.3, lines: [
-    'Nails, by size. Then nails by color. Somebody has had a slow winter.', 'You lower the lid, gently. It will keep.'] } },
+    'Nails, sorted by size and then by color. The smith has had a slow winter.', 'You shut the lid again.'] } },
   { piece: 'barrel', at: [9.4, 7.4], on: [9, 7, 9, 7] },
 ]
 const SAYS = [
-  'I straighten things. Swords, gates, cards. People have to do it themselves.', 'Half this town\u2019s cards have been under my iron. The other half should have been.',
-  'Bring me one that\u2019s creased and I\u2019ll press it flat. It won\u2019t forget, but it\u2019ll stop talking about it.', 'You didn\u2019t hear about the other end of the bench from me.',
+  'I flatten bent cards. Swords and gates too, but mostly cards these days. Step up to the bench.', 'A worn card is worth less, and in the end you can\u2019t play it at all. I can press it flat again, for a few coins.',
+  'If a card of yours gets creased, bring it here and I\u2019ll press it flat. Better still, buy sleeves.', 'The other end of the bench is for making fakes. You didn\u2019t hear that from me.',
 ]
 
 export const smithy = furnished({

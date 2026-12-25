@@ -15,7 +15,7 @@ function Prize({ with: w, onClose, say }: ScreenProps) {
   return (
     <div className="sheet guardian prize" role="dialog" aria-label={`What ${g.name} owes you`}>
       <Portrait look={g.look} />
-      <h2>Pick a card. Any card.</h2>
+      <h2>Pick one of these cards to keep.</h2>
       <p>{g.name} hands over {due ? <Coins n={due.coins} /> : 'a purse'}{fresh ? `, and a pack of ${fresh}, still warm` : ''}, and lays three cards on the ground. One of them is yours.</p>
       <div className="spread">
         {(due?.offer ?? []).map((name, i) => {

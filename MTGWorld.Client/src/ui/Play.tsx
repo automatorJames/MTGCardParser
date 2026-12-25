@@ -168,7 +168,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
           <h2>{foe.name}</h2>
           <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
           <p className="life">{facing?.them ? `${facing.them.life} life` : '\u00a0'}</p>
-          <p>{hud?.encounter?.how === 'challenge' ? 'So be it!' : 'Caught you, tee hee'}</p>
+          <p>{hud?.encounter?.how === 'challenge' ? 'A duel? So be it!' : 'Caught you! Now we duel!'}</p>
         </div>
       )}
     </div>

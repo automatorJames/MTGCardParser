@@ -157,7 +157,7 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
             var x = owned.Find(x => x.Id == copy) ?? throw new RefusedException("You haven\u2019t got it on you.");
             var fetches = Fetches(x);
             if (fetches == 0)
-                throw new RefusedException("Too clean. What would people say?");
+                throw new RefusedException("I don\u2019t buy good cards. Bring me fakes and ruined ones, the ones no shop will take.");
             Receipts.Spared(w, player, owned, [x]);
             w.Take(player, x.Id, "fenced", null, fetches);
             w.Coins(player, fetches);
@@ -173,7 +173,7 @@ public sealed class MarketModule(WorldStore store, WorldGame game, Market market
         {
             var (now, stock) = Laid(w, player, on);
             if (!stock.Odd.Contains(key) || Swag.Of(key) is not { } item)
-                throw new RefusedException("It has gone. It was never sure about staying.");
+                throw new RefusedException("That one has been sold already.");
             w.Coins(player, -item.Price);
             w.Note(player, "swag", null, key, 1, -item.Price);
             Things.Give(w, player, key);

@@ -19,7 +19,7 @@ export const SMALL_ASKS: Record<string, Ask> = {
     if (!served()) return
     const c = await small.sight(which as number)
     if (!c.first) return
-    say(c.card ? `All eighteen sights! The Society of Eighteen Sights sends ${c.coins} coins, and its only member shakes your hand.` : `${c.seen} of the eighteen sights. There were ${c.coins} coins behind it.`)
+    say(c.card ? `You have seen all eighteen sights of the world! The Society of Eighteen Sights sends you ${c.coins} coins and a card.` : `${c.seen} of the world\u2019s eighteen sights seen. You find ${c.coins} coins behind this one.`)
     if (c.card) found(c.card, 0)
   },
   /** Something is on the hook: what? */

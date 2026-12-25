@@ -42,7 +42,7 @@ export function Poster({ town, id, day, onIn }: { town: string; id: number; day:
             </div>
             <div className="ways short" role="radiogroup" aria-label="How long the matches are">
               <button role="radio" aria-checked={games === 3} onClick={() => setGames(3)}><b>Best of three</b><small>Change cards between games.</small></button>
-              <button role="radio" aria-checked={games === 1} onClick={() => setGames(1)}><b>Single games</b><small>For those with bread in the oven.</small></button>
+              <button role="radio" aria-checked={games === 1} onClick={() => setGames(1)}><b>Single games</b><small>One game decides each match. Quicker.</small></button>
             </div>
             <PrizeList prizes={prizes} lent={lent} />
             {lent ? <p className="dearer">Fancy a dearer card? Keep it, and pay the difference.</p> : null}

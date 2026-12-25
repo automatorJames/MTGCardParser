@@ -3,7 +3,7 @@ import { OPENS } from '../dungeons/hive.ts'
 import { say } from '../sim/places.ts'
 import type { Place } from './place.ts'
 
-const SHUT = ['It hums. You hum back. It stops.', 'Something in there is counting to one, over and over.', 'There is a lid on it, and the lid is breathing. Another time.', 'You knock once. A thousand of them knock once.']
+const SHUT = ['A hill with a lid on it. Something inside hums. The lid won\u2019t open yet.', 'You can\u2019t get in. Something under the lid is counting to one, over and over.', 'The lid is shut tight, and it\u2019s breathing. Come back when more sets are out.', 'You knock once. A thousand of them knock once.']
 
 /** The way down into the hive (dungeons/hive.ts), under a lid that opens once Stronghold is out. */
 export const hive: Place = {

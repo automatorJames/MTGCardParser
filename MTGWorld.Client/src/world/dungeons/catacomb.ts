@@ -66,7 +66,7 @@ export function footpath(area: Area, from: number, to: number): [number, number]
 }
 
 export const catacomb: Kind = {
-  name: 'catacomb', land: Black, title: 'a catacomb with one candle', rumor: 'There is a light that knows the way. Do not hurry it, and do not let it out of your sight.',
+  name: 'catacomb', land: Black, title: 'a catacomb with one candle', rumor: 'A small flame knows the way through. Follow it, don\u2019t hurry it, and don\u2019t lose sight of it.',
   boss: {
     name: 'Old Tallow', look: 'oldTallow', life: 36, size: 1.3, girth: [0.75, 0.7, 2.2],
     about: 'Old Tallow, king of the candles, who has been burning at both ends and is getting shorter about it.',

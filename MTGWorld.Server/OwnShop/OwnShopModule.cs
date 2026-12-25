@@ -140,7 +140,7 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
             if (Find(w, player) is { } had)
                 throw new RefusedException($"You have a shop, in {had.Row.TownName}. Nobody can be in two shops.");
             if (w.Single<string>("select Name from WorldLink where PlayerId = @player and Town = @Town", new { player, body.Town }) is not { } town)
-                throw new RefusedException("They only sell it to a friend of the town.");
+                throw new RefusedException("The town only sells this shop to a friend. Help the town out, and come back.");
             w.Coins(player, -Custom.Price);
             w.Note(player, "ownshop", null, null, 0, -Custom.Price);
             w.Execute("insert WorldOwnShop (PlayerId, Town, TownName, Land, Name, Json, Since, Seen) values (@player, @Town, @named, @land, @name, @json, sysutcdatetime(), sysutcdatetime())",
@@ -230,17 +230,17 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
         {
             var copy = copies.FirstOrDefault(c => c.Id == x.Copy) ?? throw new RefusedException("You haven\u2019t got that.");
             if (x.Price is < 1 or > Dearest)
-                throw new RefusedException("Nobody can read a price like that.");
+                throw new RefusedException("That price won\u2019t do. Pick another.");
             var (grade, label) = (GradeOf(copy.Wear), x.Label ?? GradeOf(copy.Wear));
             if (label < 0 || label > grade)
-                throw new RefusedException("It is in better shape than that.");
+                throw new RefusedException("This card is in better condition than your label says.");
             if (shop.Shelf.Find(o => o.Copy == x.Copy) is { } there)
             {
                 w.Execute("update WorldOwnWare set Price = @Price, Label = @label, Since = iif(@less = 1, sysutcdatetime(), Since) where PlayerId = @player and CopyId = @Copy", new { player, x.Price, label, x.Copy, less = x.Price * 20 <= there.Price * 19 });
                 continue;
             }
             if (market.Of(copy.Name) is null || Starters.IsFree(copy.Name))
-                throw new RefusedException("Nobody pays for one of those.");
+                throw new RefusedException("Nobody buys basic lands. They are free everywhere.");
             if (copy.Stored)
                 throw new RefusedException("You haven\u2019t got that at hand.");
             if (shop.Shelf.Count >= shop.Books.Cases * Custom.Spots)
@@ -305,7 +305,7 @@ public sealed class OwnShopModule(WorldStore store, WorldGame game, Market marke
         {
             cost = Custom.Guarding.TryGetValue(what ?? "", out var coins) ? coins : throw new RefusedException("There is no such thing in the catalog.");
             if (b.Guards.Contains(what))
-                throw new RefusedException("One is enough.");
+                throw new RefusedException("You have that already.");
             b.Guards.Add(what);
         }
         w.Coins(player, -cost);

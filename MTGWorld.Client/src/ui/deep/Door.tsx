@@ -68,7 +68,7 @@ export function Door({ with: at, game, onClose }: ScreenProps) {
           <dt>Who is at the end</dt><dd>{lord.about}</dd>
           {view && <><dt>What they guard</dt><dd className="prize">{view.done ? 'Nothing any more. You have it.' : card ? <><PixelCard card={card} width={92} offered /><span>{view.prize.card}</span></> : view.prize.card ?? (view.prize.pack ? <span className="said-large">{packs(view.prize.packs, view.packName)}</span> : <Coins n={view.prize.coins} />)}</dd></>}
           <dt>How deep</dt><dd className="depth" aria-label={`${way.depth} of 5`}>{'\u25bc'.repeat(way.depth)}{'\u25bd'.repeat(5 - way.depth)}</dd>
-          <dt>Mind</dt><dd>{player ? `You go down with ${view?.life ?? 20} life for everyone in there together. There is a fountain halfway. Lose, and you wake up out here.` : 'There are no duels in this game, so whoever is in the way can be sent packing.'}</dd>
+          <dt>Mind</dt><dd>{player ? `You have ${view?.life ?? 20} life for all the duels in there together, and it isn\u2019t restored between them. A fountain halfway gives some back. If you lose, you wake up out here.` : 'There are no duels in this game, so you can simply walk past whoever is in the way.'}</dd>
           {error && <><dt>And</dt><dd>{error}</dd></>}
         </dl>
         <footer><button onClick={onClose}>Not today</button><button className="go" autoFocus onClick={go}>Go in</button></footer>

@@ -25,8 +25,8 @@ export function wish(): Wishing {
   return me
 }
 
-const SOUGHT = ['Wanted! One {card}! For somebody in this very town! They\u2019re trying to look as if it wasn\u2019t them!', 'Hear ye! Does anybody have a {card}? Look under the bed! Look under the dog!', 'One {card}, sorely missed by a pocket of the same size! No news yet! That\u2019s the news!']
-const SEEN = ['Hear ye! A {card}, seen in the case at {town}! In good health! It won\u2019t be there long!', 'You\u2019re the one with the wish? {town}. In the shop. I never said a thing. I SAID, I NEVER SAID A THING!', 'A {card} has turned up in {town}! Whoever wished for it had better run! No running in the square!']
+const SOUGHT = ['Wanted! One {card}! A duelist in this town is looking for it! Shops, take note!', 'Hear ye! Does anybody have a {card}? Look under the bed! Look under the dog!', 'Still wanted: one {card}, for an empty pocket in somebody\u2019s album! No shop has one yet!']
+const SEEN = ['Hear ye! A {card}, seen in the case at {town}! In good health! It won\u2019t be there long!', 'You there! You wished for {card}, didn\u2019t you? There\u2019s one in the shop at {town}!', 'A {card} has turned up in {town}! Whoever wished for it had better run! No running in the square!']
 /** What the crier makes of it, or nothing where there is no wish. n is which of the ways of saying it. */
 export function cried(w: Wishing | undefined, n: number): string[] {
   if (!w?.card) return []

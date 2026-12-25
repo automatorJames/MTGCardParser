@@ -46,7 +46,7 @@ type Go = (what: Promise<unknown>) => Promise<boolean>
 const gradeOf = (c: Copy) => Math.max(0, (LABELS as readonly string[]).indexOf(c.grade))
 const seen = (c: Copy) => c.how === 'bought' || c.how === 'swapped'
 /** How a price sits beside the going rate, in the words of the street. */
-const feel = (price: number, most: number) => { const k = price / Math.max(1, most); return k <= 0.7 ? 'It will be gone by lunch.' : k <= 0.9 ? 'Somebody will feel clever.' : k <= 1.06 ? 'About what it goes for.' : k <= 1.2 ? 'It needs somebody who really wants it.' : k <= 1.4 ? 'People will come to look at the price.' : 'It is part of the furniture.' }
+const feel = (price: number, most: number) => { const k = price / Math.max(1, most); return k <= 0.7 ? 'Very cheap. It will be gone by lunch.' : k <= 0.9 ? 'Cheap. It will sell quickly.' : k <= 1.06 ? 'About what it goes for.' : k <= 1.2 ? 'Rather dear. It may take a while to sell.' : k <= 1.4 ? 'Very dear. People will look, and few will buy.' : 'Far too dear. Nobody will buy it.' }
 
 /** The shelves to the left, the album to the right, and between them one card with its price on a slider beside the going rate. */
 function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }) {
@@ -78,13 +78,13 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
           {shop.shelf.map(x => {
             const card = pool.byName.get(x.name), c = mine.find(m => m.name === x.name)?.copies.find(o => o.id === x.copy)
             return card ? (
-              <button key={x.copy} className={`ware${pick?.copy === x.copy ? ' out' : ''}${x.days >= 4 ? ' dusty' : ''}`} title={x.days >= 4 ? `Here for ${x.days} days. People have stopped seeing it.` : undefined} onClick={() => { setPick({ name: x.name, copy: x.copy }); setAsks(null) }}>
+              <button key={x.copy} className={`ware${pick?.copy === x.copy ? ' out' : ''}${x.days >= 4 ? ' dusty' : ''}`} title={x.days >= 4 ? `On the shelf for ${x.days} days. Nobody wants it at this price.` : undefined} onClick={() => { setPick({ name: x.name, copy: x.copy }); setAsks(null) }}>
                 <PixelCard card={card} width={width} copy={c} /><Mark of={{ grade: LABELS[x.label], foil: !!c?.foil }} />
                 <span className="tag">{x.price}</span>
               </button>
             ) : null
           })}
-          {!shop.shelf.length ? <p className="quiet">Bare boards. Norbert has nothing to stand guard over. Pick something from your album.</p> : null}
+          {!shop.shelf.length ? <p className="quiet">The shelves are empty. Pick a card from your album to sell.</p> : null}
         </div>
       </section>
       <section className="talk" style={{ width: middle }}>
@@ -101,7 +101,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
               <p>{feel(own_.price, most)}</p>
               {rates[copy.id]?.why ? <p className={`own-lean ${rates[copy.id].percent > 100 ? 'more' : 'less'}`}>{LEANS[rates[copy.id].why!]}</p> : null}
             </div>
-            {seen(copy) ? <p className="quiet">You had this one in a store, and everybody saw the price tag.</p> : null}
+            {seen(copy) ? <p className="quiet">You bought this one in a shop, and people know what it cost there.</p> : null}
             {grade ? (
               <label className="label">The label says <select value={own_.label} onChange={e => { const label = Number(e.target.value); set({ label, price: Math.max(1, Math.round((own_.price / Math.max(1, rate)) * rateAt(goes(copy), grade, label))) }) }}>{LABELS.slice(0, grade + 1).map((l, i) => <option key={l} value={i}>{l}</option>)}</select></label>
             ) : null}
@@ -114,7 +114,7 @@ function Shelves({ shop, resale, go }: { shop: OwnShop; resale: number; go: Go }
           <div className="ledger">
             <Emblem n={shop.emblem} k={9} />
             <p>{shop.sales ? <>{shop.sales.toLocaleString('en-US')} {shop.sales === 1 ? 'card' : 'cards'} sold, for <Coins n={shop.earned} /> in all.</> : 'Nothing sold yet. The first one is the hardest.'}</p>
-            <p className="quiet">Pick a card on either side to put a price on it. While you are out, Norbert minds the honesty box. Stand behind the counter yourself, and people will haggle.</p>
+            <p className="quiet">Pick a card on either side to put a price on it. While you are out, customers pay the asking price into the box. Stand behind the counter yourself, and they will haggle with you.</p>
           </div>
         )}
       </section>

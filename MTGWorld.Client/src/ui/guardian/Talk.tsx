@@ -34,8 +34,8 @@ function Talk({ with: w, onClose, game }: ScreenProps) {
               </tbody>
             </table>
             <ul>
-              <li>At stake is a card out of each deck, drawn blind. Lose, and that is all it costs you.</li>
-              <li>Win, and {g.home === 'pass' ? 'the gate opens' : 'the court is yours to walk'}, {it.coming ? <><b>{it.coming}</b> comes out</> : 'the whole land hears of it'}, and there are <Coins n={it.coins} /> for you and a card of your choice out of three.</li>
+              <li>You each stake a card, drawn at random from your decks. The winner keeps both. If you lose, you lose only that card, and you can try again.</li>
+              <li>Win, and {g.home === 'pass' ? 'the gate opens' : 'you may walk about the keep as you like'}, {it.coming ? <><b>{it.coming}</b> comes out</> : 'word of it goes round the whole land'}, and there are <Coins n={it.coins} /> for you and a card of your choice out of three.</li>
             </ul>
           </div>
         )}

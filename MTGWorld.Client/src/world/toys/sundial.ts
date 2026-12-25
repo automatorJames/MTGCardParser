@@ -13,12 +13,12 @@ export function leanOn(d: Doing) {
     me.hurry = 0
     d.noise('dialback')
     d.fly({ ...d.land(Math.PI / 2, 4.6), high: 2.6, long: 1.1 })
-    d.say('The hand comes round the other way, and all of that time lands on you at once.', 'It was waiting for that. It has had time to practice.', 'The sundial says, in Latin, that it is not a door.')
+    d.say('You pushed the hand once too often. It swings back, and all those hours land on you at once.', 'The sundial has had enough of being pushed. It pushes you.', 'The sundial throws you off, and says something rude in Latin.')
     d.later(1.2, () => d.sim.wants.push({ kind: 'ask', ask: 'beard' }))
     return
   }
   d.noise('dial')
   d.sim.time += DAY / 8
-  if (me.hurry > PATIENCE - 1) d.say('The hand has begun to push back.', 'The stone hums. It isn\u2019t a happy hum.', 'It goes round, but it looks at you first.')
-  else d.say('Three hours go by. The sun looks embarrassed.', 'It is suddenly later. You have missed something, probably lunch.', 'The day goes round a notch. Somewhere, bread burns.')
+  if (me.hurry > PATIENCE - 1) d.say('The hand of the sundial has begun to push back. Perhaps you should stop.', 'The sundial hums. It doesn\u2019t sound happy with you.', 'The hand goes round, but slowly. It has had nearly enough of you.')
+  else d.say('Three hours go by. The sun looks embarrassed.', 'It is suddenly three hours later. You have probably missed lunch.', 'Three hours go by at once. Somewhere, somebody\u2019s bread burns.')
 }

@@ -36,16 +36,16 @@ const PLACES = {
 
 /** What those at the tables have to say, whoever they are. */
 const TABLE_TALK = [
-  'Shh. I\u2019m thinking. I\u2019ve been thinking for ten minutes.', 'It\u2019s my turn. No, it\u2019s your turn. Whose turn is it?', 'I had it. One more land and I had it.',
-  'Don\u2019t tell them, but I\u2019m holding four lands.', 'Best of three? Best of five. Best of seven?', 'You can watch. Just don\u2019t gasp when I draw.',
-  'I\u2019ve won twice today. Well, once. Well, they had to go home.', 'Never attack into two open islands. I keep telling myself that.', 'Is that your deck? It has a nice weight to it.',
-  'I traded my good hat for this card. It isn\u2019t a good card.', 'The shuffling is the best part. Listen to it.', 'If they had blocked, we\u2019d still be playing.',
-  'My grandmother built this deck. It\u2019s all goblins. She\u2019s a complicated woman.', 'They say there\u2019s a shop far off that keeps its best case locked.', 'Everybody needs more lands than they think.', 'You only lose if you write it down.',
+  'Shh. I\u2019m thinking. I\u2019ve been thinking for ten minutes.', 'We\u2019ve forgotten whose turn it is. We\u2019ve both been waiting politely for a while.', 'I\u2019d have won that one. I only needed one more land.',
+  'Don\u2019t tell anyone, but my whole hand is lands.', 'Best of three? Best of five. Best of seven?', 'You can watch. Just don\u2019t gasp when I draw.',
+  'I\u2019ve won once today. Well, the other player had to go home.', 'Never attack into two open islands. I keep telling myself that.', 'Is that your deck? It has a nice weight to it.',
+  'I traded my good hat for this card. It isn\u2019t a good card.', 'The shuffling is the best part. Listen to it.', 'I won by attacking with everything. One block and I\u2019d have lost.',
+  'My grandmother built this deck for me. It\u2019s all goblins. She\u2019s a fierce woman.', 'There are better shops far from here. They keep their best case locked until you own good cards yourself.', 'Seventeen lands in a deck of forty. Everybody thinks they can do with fewer. They can\u2019t.', 'When you lose a duel, you lose the card you staked. So keep a few good ones spare.',
 ]
 const KEEPER_SAYS = [
-  ['Come in, come in. Mind the step, and the opinions.', 'New stock every couple of days. Old jokes every day.', 'If it\u2019s in the case, it\u2019s for sale. If it\u2019s asleep on the case, that\u2019s the cat.'],
-  ['You\u2019ve come a way. Let\u2019s make it worth your while.', 'I keep the better ones on the left. Now you know.', 'Hold them by the edges, there\u2019s a dear.'],
-  ['So you found the place. Most people don\u2019t.', 'There isn\u2019t another case like this one. I\u2019ve looked.', 'We don\u2019t haggle here. We sigh, and then we pay.'],
+  ['Come in, come in. I buy cards, and I sell them. Mind the step.', 'There\u2019s new stock every couple of days. The jokes stay the same.', 'If it\u2019s in the case, it\u2019s for sale. If it\u2019s asleep on the case, that\u2019s the cat.'],
+  ['You\u2019ve come a way. Let\u2019s make it worth your while.', 'The rare ones cost more, but the common ones win duels too.', 'Hold them by the edges, there\u2019s a dear.'],
+  ['So you found the place. Most people don\u2019t.', 'There isn\u2019t another case like this one. I\u2019ve been to all the other shops to check.', 'We don\u2019t haggle here. The price is the price. You may sigh at it.'],
 ]
 const keeperSays = (r: Rng, grade: Grade): string => KEEPER_SAYS[grade][Math.floor(r() * 3)]
 /** Two things for someone at a table to say; no two of them say the same. */

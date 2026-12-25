@@ -16,7 +16,7 @@ export interface At { town: number; name: string; land: number }
 
 const KIND: Record<Bounty['kind'], string> = { hunt: 'Wanted', fetch: 'Lost', collect: 'Cards sought' }
 const WHERE = { dungeon: 'Last seen in a dungeon', house: 'Left in somebody\u2019s cottage', wreck: 'Washed up by a wreck', courier: 'A courier has it, and runs', castle: 'Somewhere by a castle' } as const
-const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.kind === 'fetch' ? WHERE[b.where] : `Bring ${many(b.wants.count)} from your binder`
+const task = (b: Bounty) => b.kind === 'hunt' ? `Beat ${b.name} in a duel` : b.kind === 'fetch' ? WHERE[b.where] : `Bring ${many(b.wants.count)} from your album`
 
 export function Board({ with: at, onClose, game }: ScreenProps) {
   const town = at as At | undefined, mine = useBounties(), { day } = game.sim
@@ -48,7 +48,7 @@ export function Board({ with: at, onClose, game }: ScreenProps) {
               {hanging?.offers.map((o, i) => <Notice key={o.key} of={o} n={i}>
                 <button className="go" disabled={busy || held.length >= most} title={held.length >= most ? `You hold ${many(most)} already` : undefined} onClick={() => void go(async () => { await take(town.town, town.name, town.land, o.key); await read() })}>{held.length >= most ? 'Your hands are full' : 'Take it'}</button>
               </Notice>)}
-              {hanging && !hanging.offers.length ? <p className="bare">Nothing but pins and pale squares. There will be new notices in the morning.</p> : null}
+              {hanging && !hanging.offers.length ? <p className="bare">There are no bounties on the board now. There will be new ones in the morning.</p> : null}
             </div>
           ) : null}
           <section className="bounty-held" aria-label="What you hold">

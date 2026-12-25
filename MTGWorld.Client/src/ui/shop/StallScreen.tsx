@@ -80,13 +80,13 @@ function Tray({ store, pool, coins, busy, say, go }: Bench) {
   return (
     <div className="tray">
       <div className="spill">
-        {store.tray.map((t, i) => { const c = pool.byName.get(t.name); return c ? <button key={t.id} className={`ware${on === t.id ? ' out' : ''}`} style={{ rotate: `${((i * 37) % 13) - 6}deg` }} onClick={() => { setOn(t.id); setGot(null); say(['I\u2019m told it\u2019s genuine. I\u2019m told a lot of things.', 'The gentleman who left it was running at the time.', 'Hold it to the light if you like. We haven\u2019t any.', 'Fine card. Fine card. Don\u2019t bend it.'][i % 4]) }}><PixelCard card={c} width={150} copy={t} offered={t.set} /><span className="price"><Coins n={t.price} /></span></button> : null })}
-        {!store.tray.length ? <p className="quiet">Only the velvet is left. That’s for sale too.</p> : null}
+        {store.tray.map((t, i) => { const c = pool.byName.get(t.name); return c ? <button key={t.id} className={`ware${on === t.id ? ' out' : ''}`} style={{ rotate: `${((i * 37) % 13) - 6}deg` }} onClick={() => { setOn(t.id); setGot(null); say(['Is that one real? I was told so. I didn\u2019t like to ask twice.', 'The gentleman who left it was running at the time.', 'Have a good look at the picture and the lettering. That\u2019s where the fakes go wrong.', 'It\u2019s a fine card, if it\u2019s real. I can\u2019t promise that it is.'][i % 4]) }}><PixelCard card={c} width={150} copy={t} offered={t.set} /><span className="price"><Coins n={t.price} /></span></button> : null })}
+        {!store.tray.length ? <p className="quiet">The tray is empty. There will be more cards in it tomorrow.</p> : null}
       </div>
       <div className="verdict">
-        {card ? <div className={`shown small${got ? (got.fake ? ' fake' : ' real') : ''}`}><PixelCard card={card} width={300} copy={seen} offered={got || !one ? undefined : one.set} />{got ? <span className="stamp">{got.fake ? 'Fake' : 'Real'}</span> : null}</div> : <p className="quiet">About every other one is what it says it is. Nobody here will tell you which, but nobody minds if you look closely.</p>}
-        {got ? <p>{got.fake ? 'Out in the daylight, the back is the wrong brown. No store will take it.' : 'Out in the daylight it\u2019s as real as rain.'}</p>
-          : one ? <button className="go" disabled={busy || one.price > coins} onClick={async () => { const a = await go('tray', { id: one.id }); if (a?.cards) { setGot({ card: a.cards[0], fake: !!a.fake, of: one }); say(a.fake ? 'No refunds. It\u2019s on the sign.' : 'See? Would I lie? Don\u2019t answer that.') } }}>Take it for <Coins n={one.price} /></button> : null}
+        {card ? <div className={`shown small${got ? (got.fake ? ' fake' : ' real') : ''}`}><PixelCard card={card} width={300} copy={seen} offered={got || !one ? undefined : one.set} />{got ? <span className="stamp">{got.fake ? 'Fake' : 'Real'}</span> : null}</div> : <p className="quiet">About half of these cards are fakes. Nobody here will tell you which, so look closely at each before you buy.</p>}
+        {got ? <p>{got.fake ? 'It\u2019s a fake: in the daylight the back is the wrong brown. No shop will buy it from you.' : 'You look at it in the daylight, and it\u2019s real!'}</p>
+          : one ? <button className="go" disabled={busy || one.price > coins} onClick={async () => { const a = await go('tray', { id: one.id }); if (a?.cards) { setGot({ card: a.cards[0], fake: !!a.fake, of: one }); say(a.fake ? 'No refunds. It\u2019s on the sign.' : 'See? I told you that one was real. Well, I told you nothing. But it is.') } }}>Take it for <Coins n={one.price} /></button> : null}
       </div>
     </div>
   )
@@ -105,8 +105,8 @@ function Dice({ at, store, pool, coins, busy, say, go }: Bench) {
     const [a] = await Promise.all([go('dice', what), wait(650)])
     setRolling(false)
     if (!a) return
-    if (a.theirs) { setEnd(a); setAgain(null); const [y, t] = [a.yours!, a.theirs].map(d => d[0] + d[1]); say(a.won ? `${y} to my ${t}! Take it! TAKE IT! Best out of three?` : y === t ? `${y} and ${t}! Ties go to the anvil! Always have!` : `${t} to your ${y}! HA! The anvil giveth and the anvil keepeth!`) }
-    else { const y = a.yours![0] + a.yours![1]; say(y >= 10 ? `${y}! Don\u2019t you touch those! Or do! Do!` : `${y}! One of them again? Or do I throw?`) }
+    if (a.theirs) { setEnd(a); setAgain(null); const [y, t] = [a.yours!, a.theirs].map(d => d[0] + d[1]); say(a.won ? `${y} to my ${t}! Take it! TAKE IT! Best out of three?` : y === t ? `You threw ${y}, I threw ${t}! On a tie, I win! House rule!` : `My ${t} beats your ${y}! HA! I keep your coins!`) }
+    else { const y = a.yours![0] + a.yours![1]; say(y >= 10 ? `${y}! Good throw! Leave them, or throw one again?` : `${y}! Want to throw one of them again? Or is it my turn?`) }
   }
   return (
     <div className="anvil">
@@ -119,7 +119,7 @@ function Dice({ at, store, pool, coins, busy, say, go }: Bench) {
           <div className="moves"><button className="go" disabled={busy || rolling} onClick={() => void roll({ again })}>{again === null ? 'Let them lie' : 'Throw it again'}</button></div></div>
       ) : (
         <div className="calls">
-          {end?.cards?.length ? <Cards of={end.cards} pool={pool} width={end.cards.length > 5 ? 112 : 160} /> : <p>Two dice each, and the higher sum has it. You may throw one of yours again. {at.keeper.split(' ')[0]} wins ties.</p>}
+          {end?.cards?.length ? <Cards of={end.cards} pool={pool} width={end.cards.length > 5 ? 112 : 160} /> : <p>Pick a prize and stake coins on it. You both throw two dice, and the higher total wins. You may throw one of yours again. {at.keeper.split(' ')[0]} wins ties.</p>}
           <div className="moves">{store.dice!.prizes.map(p => <button key={p.key} className={p.key === 'pack' ? 'go' : ''} disabled={busy || rolling || p.stake > coins} onClick={() => void roll({ prize: p.key })}>Stake <Coins n={p.stake} /> for {p.name}</button>)}</div>
         </div>
       )}
@@ -139,10 +139,10 @@ function Grade({ store, pool, coins, busy, say, go }: Bench) {
       <div className="verdict">
         {one ? <div className={`slab${looking ? ' looking' : ''}`}><header>{score ? <><b>{score}</b><span>{score >= 9 ? 'Pristine' : score >= 7 ? 'Presentable' : score >= 4 ? 'Beloved' : 'Survived'}</span></> : told?.fake ? <><b>?</b><span>Not a card</span></> : <><b>–</b><span>Ungraded</span></>}</header><PixelCard card={one.c.card} width={214} /></div> : <p className="quiet">Lay a card under the lens. For one graded nine or better the machine pays well.</p>}
         {one && !score && !told ? <button className="go" disabled={busy || looking || store.slip > coins} onClick={async () => {
-          setLooking(true); say('SCANNING. DO NOT BREATHE. YOU MAY BREATHE. LESS THAN THAT.')
+          setLooking(true); say('SCANNING. PLEASE HOLD YOUR BREATH. THANK YOU. YOU MAY BREATHE NOW.')
           const [a] = await Promise.all([go('grade', { id: one.x.id }), wait(1300)])
           setLooking(false)
-          if (a) { setTold(a); say(a.fake ? 'THIS IS A DRAWING OF A CARD. IT IS A GOOD DRAWING. FIVE COINS.' : a.score! >= 9 ? `${a.score}. I HAVE RUN OUT OF FAULTS TO LIST.` : a.score! >= 6 ? `${a.score}. IT HAS LIVED. I ENVY IT.` : `${a.score}. IT HAS BEEN THROUGH A DOG.`) }
+          if (a) { setTold(a); say(a.fake ? 'THIS IS A DRAWING OF A CARD. IT IS A GOOD DRAWING. FIVE COINS.' : a.score! >= 9 ? `${a.score}. I HAVE RUN OUT OF FAULTS TO LIST.` : a.score! >= 6 ? `${a.score}. THIS CARD HAS BEEN PLAYED A GOOD DEAL. IT SHOWS.` : `${a.score}. THIS CARD IS IN A BAD WAY. DID A DOG HAVE IT?`) }
         }}>Grade it for <Coins n={store.slip} /></button> : null}
       </div>
     </div>
@@ -158,12 +158,12 @@ function Mystery({ store, pool, coins, busy, say, go }: Bench) {
         <div className="mark">?</div>
         <div className="flap" key={n}>{got && !pulling ? got.cards?.length ? <Cards of={got.cards} pool={pool} width={190} /> : got.coins ? <p className="odd"><Coins n={got.coins} /></p> : <p className="odd">{got.odd}</p> : null}</div>
       </div>
-      <div className="calls"><p>A card, some of your coins back, or something else.</p>
+      <div className="calls"><p>You get a card, or some of your coins back, or something else. There’s no telling which.</p>
         <div className="moves"><button className="go" disabled={busy || pulling || store.mystery > coins} onClick={async () => {
           setPulling(true); setGot(null)
           const [a] = await Promise.all([go('mystery', {}), wait(900)])
           setPulling(false)
-          if (a) { setGot(a); setN(n + 1); say(a.cards?.length ? 'CONGRATULATIONS. IT IS A CARD. THEY ARE ALL CARDS. EXCEPT WHEN THEY ARE NOT.' : a.coins ? 'THE SLOT HAS CHANGED ITS MIND ABOUT SOME OF IT.' : `YOU HAVE WON ${a.odd!.toUpperCase()}.`) }
+          if (a) { setGot(a); setN(n + 1); say(a.cards?.length ? 'CONGRATULATIONS. IT IS A CARD. THEY ARE ALL CARDS. EXCEPT WHEN THEY ARE NOT.' : a.coins ? 'NO CARD THIS TIME. THE SLOT GIVES YOU SOME OF YOUR COINS BACK.' : `YOU HAVE WON ${a.odd!.toUpperCase()}.`) }
         }}>Pull for <Coins n={store.mystery} /></button></div></div>
     </div>
   )
@@ -190,8 +190,8 @@ function Cabinet({ at, store, pool, coins, busy, say, go }: Bench) {
 
 const WAYS: Record<Stall['way'], { title: string; bench: (b: Bench) => ReactNode; says: string }> = {
   auction: { title: 'The auction', bench: Auction, says: 'Welcome, welcome, mind the wet patch! Three lots today. Paddles up when you mean it.' },
-  tray: { title: 'The doubtful tray', bench: Tray, says: 'As it is, as it lies. A third of what they\u2019d ask upstairs, and I don\u2019t know a thing about them.' },
-  dice: { title: 'The dice anvil', bench: Dice, says: 'Two dice, one anvil, no crying! What are we throwing for?' },
+  tray: { title: 'The doubtful tray', bench: Tray, says: 'These cards are a third of the usual price, because some of them are fakes. I couldn\u2019t say which.' },
+  dice: { title: 'The dice anvil', bench: Dice, says: 'Throw dice with me! Beat my total, and you win a pack! Which one are we throwing for?' },
   grade: { title: 'The grading booth', bench: Grade, says: 'PLACE CARD UNDER LENS. REMOVE THUMB. THAT IS YOUR THUMB.' },
   cabinet: { title: 'The glass cabinet', bench: Cabinet, says: '\u2026' },
   mystery: { title: 'The mystery slot', bench: Mystery, says: 'IT IS A MYSTERY. I STOCKED IT AND I DO NOT KNOW.' },

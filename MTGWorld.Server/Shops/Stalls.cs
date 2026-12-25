@@ -43,7 +43,7 @@ public static class Stalls
         if (lot.Won is not null)
             throw new RefusedException("That one is gone.");
         if (lot.Leader == Lot.You)
-            throw new RefusedException("The high bid is yours. Keep your hand down.");
+            throw new RefusedException("The highest bid is yours already. Don\u2019t bid against yourself!");
         if (bid < lot.Next)
             throw new RefusedException($"The bid is at {lot.Next}.");
         lot = lot with { Bid = bid, Leader = Lot.You };

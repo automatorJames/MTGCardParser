@@ -79,7 +79,7 @@ function ride(d: Deep, sim: Sim, site: Site, way: 1 | -1) {
 }
 
 export const archive: Kind = {
-  name: 'archive', land: Colorless, title: 'an archive that files itself', rumor: 'The rooms are kept in order. Get in, pull the handle, and be filed. Look for the drawer that sticks out.',
+  name: 'archive', land: Colorless, title: 'an archive that files itself', rumor: 'The rooms here run on rails. Pull a handle, and the room you stand in rides along. Look for the drawer that sticks out.',
   boss: {
     name: 'Miscellaneous', look: 'miscellaneous', life: 38, size: 1.35, girth: [0.8, 0.7, 2.2],
     about: 'Miscellaneous, the cabinet into which everything was put that didn\u2019t belong anywhere. It has opinions now.',
