@@ -100,6 +100,8 @@ export interface ObjectView {
   buffs?: BuffView[] | null
   /** An emblem's ability as printed (it has no card to look up). */
   text?: string | null
+  /** A rule of the house: an emblem that is for both players, and named as the card it is. */
+  house?: boolean | null
 }
 
 /** Power and toughness something gives a creature: "turn" ends, "attached" comes of an aura or equipment on it, "static" stands as long as its source does. */

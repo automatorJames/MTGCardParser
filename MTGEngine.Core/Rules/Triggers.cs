@@ -98,7 +98,7 @@ public static class Triggers
     /// </summary>
     internal static bool Unheard(GameEvent evt) =>
         evt is PriorityGiven or Passed or ManaPaid or ResolutionBegan or TurnBegan or TurnBeganWith or TemporaryEffectsExpired or TemporaryEffectAdded
-            or SummoningSicknessCleared or DamageRemoved or CombatEnded or AttackersAvailable;
+            or SummoningSicknessCleared or DamageRemoved or CombatEnded or AttackersAvailable or BeganAhead or HouseRuled;
 
     static IEnumerable<PendingTrigger> Heard(GameEvent evt, GameState after, GameState before, IReadOnlyList<(GameObject Object, GameState Before)> lookBack)
     {

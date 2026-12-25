@@ -6,14 +6,19 @@ using MTGDuel.Server.Play;
 
 namespace MTGWorld.Server;
 
-/// <summary>Someone met on the road who will play: what they are called, whose deck they have, how strong they are (1 to 5) and with how much life.</summary>
-public sealed record Challenge(string Rival, string Foe, int Strength, int Life);
+/// <summary>Someone met who will play: what they are called, whose deck they have, how strong they are (1 to 5) and the life of their body (10 to 40), from which comes what they duel with.</summary>
+/// <param name="Kind">How it is played (<see cref="Balance.Sides"/>): on the road, with a guardian, by night.</param>
+/// <param name="More">Life they have beyond what is usual for the kind.</param>
+/// <param name="Ahead">What they openly begin with beyond what is usual for the kind.</param>
+/// <param name="House">Rules of the house, by the names of the cards that say them.</param>
+public sealed record Challenge(string Rival, string Foe, int Strength, int Life, string Kind = Balance.Road, int More = 0, SeatAhead Ahead = null, IReadOnlyList<string> House = null);
 
 /// <summary>
 /// A duel for a card out of each deck. The screen joins <see cref="Match"/> on the duel hub, as seat 0. <see cref="Lands"/>
-/// is how many of <see cref="Land"/> the player's deck had to be made up with.
+/// is how many of <see cref="Land"/> the player's deck had to be made up with. <see cref="You"/> and <see cref="Them"/> are what
+/// each side begins with, and <see cref="House"/> the rules of the house, by the names of their cards.
 /// </summary>
-public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, int Lands = 0, string Land = null);
+public sealed record DuelView(int Id, string Match, string Foe, string DeckName, string Yours, string Theirs, SideView You, SideView Them, IReadOnlyList<string> House, int Lands = 0, string Land = null);
 
 /// <summary>How a duel went, or null if neither won, the card that changed hands (none for a basic land), and what the player has now.</summary>
 public sealed record OutcomeView(bool? Won, string Card, PlayerView Player);
@@ -51,6 +56,9 @@ public sealed class Duels
         ? new BotSpec("heuristic")
         : new BotSpec("search", new() { ["rollouts"] = strength switch { 3 => "16", 4 => "32", _ => "64" } });
 
+    /// <summary>With how many towns the player has a link, each of which gives them a life on the road.</summary>
+    static int Links(int player) => 0;
+
     static readonly HashSet<string> Named = ["Ali from Cairo", "Uncle Istvan", "Nicol Bolas", "Dakkon Blackblade", "Jedit Ojanen", "Sol'kanar the Swamp King"];
 
     /// <summary>What one calls a mob to its face: "the Sengir Vampire", so as to tell it from the cards of that name in its deck.</summary>
@@ -68,13 +76,15 @@ public sealed class Duels
             if (_game.Carried(player) is not { } deck)
                 throw new RefusedException($"You carry no deck, so there is nothing to play. {foe} is very disappointed.");
             var (yours, theirs) = _game.Stakes(deck.Main, rival);
+            var (you, them) = Balance.Sides(with, Links(player));
+            var house = with.House ?? [];
             Match match;
             try
             {
                 match = _matches.Create(new MatchSetup([
-                    new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard)),
-                    new SeatSetup(foe, false, Player(with.Strength), $"{Format}/{rival.Name}", Life: Math.Clamp(with.Life, 1, 60)),
-                ]));
+                    new SeatSetup("You", true, null, null, Text(deck.Main, deck.Sideboard), you.Life, you.Ahead),
+                    new SeatSetup(foe, false, Player(with.Strength), $"{Format}/{rival.Name}", Life: them.Life, Ahead: them.Ahead),
+                ], House: house.Count > 0 ? house : null));
             }
             catch (HubException ex)
             {
@@ -82,7 +92,7 @@ public sealed class Duels
             }
             try
             {
-                return new DuelView(_store.Stake(player, rival.Name, yours, theirs, match.Id), match.Id, foe, rival.DeckName, yours, theirs, deck.Short, deck.Short > 0 ? deck.Land : null);
+                return new DuelView(_store.Stake(player, rival.Name, yours, theirs, match.Id), match.Id, foe, rival.DeckName, yours, theirs, you, them, house, deck.Short, deck.Short > 0 ? deck.Land : null);
             }
             catch
             {
@@ -104,7 +114,10 @@ public sealed class Duels
         if (_store.Playing(player) is not { } ante)
             return null;
         if (Find(ante.MatchId) is { } match)
-            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName, ante.Yours, ante.Theirs);
+        {
+            var (setup, usual) = (match.Setup, match.Setup.StartingLife);
+            return new DuelView(ante.AnteId, match.Id, match.Seats[1].Name, Rivals.Of(ante.Rival)?.DeckName, ante.Yours, ante.Theirs, SideView.Of(setup.Seats[0], usual), SideView.Of(setup.Seats[1], usual), setup.House ?? []);
+        }
         // Lost with the server it was played on: nobody won it.
         _store.Void(ante.AnteId);
         return null;

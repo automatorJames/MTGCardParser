@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Play;
 using MTGDuel.Server.Views;
 using MTGEngine.Core;
 
@@ -15,7 +17,12 @@ public sealed record GameHeader(int Version, string MatchId, int GameNumber, int
     // Players who were offered tapping for mana by hand (Game.TapsForManaByHand): their action lists are longer, so a replay needs the same.
     IReadOnlyList<int> TapsForManaByHand = null,
     // What each player started at, in the order of Players, where they didn't all start at StartingLife.
-    IReadOnlyList<int> Lives = null);
+    IReadOnlyList<int> Lives = null,
+    // What each player began with beyond the usual, in the same order (null for one who had nothing), and the rules of the house.
+    IReadOnlyList<SeatAhead> Ahead = null, IReadOnlyList<string> House = null)
+{
+    public IReadOnlyList<HeadStart> HeadStarts(DeckCatalog catalog) => Ahead?.Select(x => x?.Start(catalog)).ToList();
+}
 
 /// <summary>An engine response exactly as given, so a replay can give it again.</summary>
 public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null,

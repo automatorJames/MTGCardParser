@@ -36,6 +36,9 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
   const picked = selected.some((x) => sameTarget(x, { player: player.id }))
   const active = view?.activePlayer === player.id
   const priority = view?.priorityPlayer === player.id && !view?.over
+  // A rule of the house holds for both players: shown with each, once, whoever has it.
+  const emblems = (view?.objects ?? []).filter((o) => o.zone === 'Command' && (o.house || o.controller === player.id))
+    .filter((o, i, all) => !o.house || all.findIndex((x) => x.house && x.name === o.name) === i)
   return (
     <div className={`player-panel ${me ? 'me' : 'opponent'} ${candidate ? 'hl-candidate' : ''} ${picked ? 'hl-selected' : ''}`} data-pid={player.id} onClick={() => actions.clickPlayer(player)}>
       <div className="player-top">
@@ -63,10 +66,10 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
         </div>
       ) : null}
       {/* Emblems the player has: in the command zone, with no card to show, so named with their text on hover. */}
-      {view?.objects.some((o) => o.zone === 'Command' && o.controller === player.id) ? (
+      {emblems.length > 0 ? (
         <div className="player-emblems">
-          {view.objects.filter((o) => o.zone === 'Command' && o.controller === player.id).map((o) => (
-            <span key={o.id} className="emblem" title={o.text ?? o.name ?? 'Emblem'}>✦ {o.name ?? 'Emblem'}</span>
+          {emblems.map((o) => (
+            <span key={o.id} className="emblem" title={o.house ? `The rule of the house: ${o.text ?? o.name}` : o.text ?? o.name ?? 'Emblem'}>{o.house ? '⌂' : '✦'} {o.name ?? 'Emblem'}</span>
           ))}
         </div>
       ) : null}

@@ -26,15 +26,17 @@ public static class Mulligans
             return true;
         // A modal double-faced card with a land back face (Sea Gate Restoration // Sea Gate, Reborn) can be played as that land.
         var landFaces = hand.Select(x => x.Card.IsLand ? x.Card : LandBack(x.Card)).Where(x => x is not null).ToList();
-        var lands = landFaces.Count;
+        // (Lands in play already, where a game begins with some, count as the hand's; but one must be in hand.)
+        var ahead = state.Battlefield.Where(x => x.Controller == question.Player && x.Card.IsLand).Select(x => x.Card).ToList();
+        var lands = landFaces.Count == 0 ? 0 : landFaces.Count + ahead.Count;
         // Lands beyond what the kept hand can hold go to the bottom, so count them as they'll be.
         var have = new HashSet<Color>();
-        foreach (var land in landFaces)
+        foreach (var land in landFaces.Concat(ahead))
             have.UnionWith(HeuristicAgent.LandColors(land).Colors.Concat(HeuristicAgent.FetchColors(land)));
         bool Payable(ManaCost cost) => !colors || cost.Colored.Keys.All(have.Contains) && cost.Hybrid.All(h => h.Any(have.Contains));
         var cheap = hand.Count(x => !x.Card.IsLand && LandBack(x.Card) is null && x.Card.ManaCost.ManaValue <= Math.Max(2, lands) && Payable(x.Card.ManaCost));
         // Seven cards are seen either way (London): with a mulligan taken, an extra land can go to the bottom.
-        return lands is >= 2 and <= 5 && (kept < 7 || cheap > 0);
+        return lands >= 2 && lands <= 5 + ahead.Count && (kept < 7 || cheap > 0);
     }
 
     /// <summary>

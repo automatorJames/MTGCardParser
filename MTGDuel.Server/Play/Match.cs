@@ -36,7 +36,8 @@ public sealed record MatchStatus(string Id, string Phase, int GameNumber, int Be
 
 /// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck, a saved deck ("my/&lt;id&gt;") or a pasted list.</summary>
 /// <param name="Life">What this seat starts at, where it isn't the match's starting life.</param>
-public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null, int? Life = null);
+/// <param name="Ahead">What this seat begins each game with beyond the usual.</param>
+public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null, int? Life = null, SeatAhead Ahead = null);
 
 /// <summary><see cref="Debug"/>: playtesting — the log keeps the whole game state at each human decision, and the screen offers bug reports.</summary>
 /// <summary>A decision a bot made: the decision's number in the game's log, the prompt, the answer in words, and the plans a searching bot weighed (best first).</summary>
@@ -45,7 +46,8 @@ public sealed record BotDecision(int Game, int Decision, int Turn, string Step, 
 // PlaytestSeats: the seats played by an external playtester, kept with the match so a resumed one is still played fairly
 // (after a restart its tools showed the whole game, the bot's hand and library by name).
 public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false,
-    IReadOnlyList<int> PlaytestSeats = null);
+    // House: rules of the house, by the names of the cards that say them (SeatAhead.House).
+    IReadOnlyList<int> PlaytestSeats = null, IReadOnlyList<string> House = null);
 
 /// <summary>
 /// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
@@ -58,6 +60,9 @@ public sealed class Match
     readonly DuelSettings _settings;
     readonly IMatchSink _sink;
     MatchSetup _setup;
+
+    /// <summary>What the match was set up as.</summary>
+    public MatchSetup Setup => _setup;
 
     /// <summary>Whether an external playtester plays this seat (kept across a restart).</summary>
     public bool Playtested(int seat) => _setup.PlaytestSeats?.Contains(seat) == true;
@@ -145,6 +150,10 @@ public sealed class Match
         foreach (var deck in _decks)
             if (!deck.Playable)
                 throw new ArgumentException($"{deck.Archetype} can't be played: {(deck.MainCount < deck.MinimumCards ? $"{deck.MainCount} cards" : string.Join(", ", deck.Missing.Select(x => x.Contains("copies") ? x : $"the engine can't run {x}")))}");
+        // A card nobody knows is found out now, and not as the game begins.
+        foreach (var seat in setup.Seats)
+            seat.Ahead?.Start(catalog);
+        SeatAhead.House(catalog, setup.House);
         _main = resume?.Main is { Count: 2 } main ? main.Select(x => x.ToList()).ToArray() : _decks.Select(x => x.Main.ToList()).ToArray();
         // The art each deck chose, by card: shown on its cards wherever they go.
         _printings = _decks.Select(x => x.Main.Concat(x.Sideboard).Where(e => e.Printing is not null).GroupBy(e => e.Name)
@@ -376,7 +385,8 @@ public sealed class Match
         var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, started, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
             order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList(), decks[p].Sideboard?.Select(c => c.Name).ToList())).ToList(),
             order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList(),
-            _setup.Seats.Any(x => x.Life is not null) ? order.Select(s => _setup.Seats[s.Index].Life ?? _setup.StartingLife).ToList() : null);
+            _setup.Seats.Any(x => x.Life is not null) ? order.Select(s => _setup.Seats[s.Index].Life ?? _setup.StartingLife).ToList() : null,
+            _setup.Seats.Any(x => x.Ahead is not null) ? order.Select(s => _setup.Seats[s.Index].Ahead).ToList() : null, _setup.House is { Count: > 0 } ? _setup.House : null);
         lock (_writerLock)
         {
             _writer = new GameLogWriter(_settings.LogsFolder, header);
@@ -395,7 +405,7 @@ public sealed class Match
                 try
                 {
                     // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
-                    _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans, lives: header.Lives);
+                    _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans, lives: header.Lives, ahead: header.HeadStarts(_catalog), house: SeatAhead.House(_catalog, header.House));
                     // "Name a nonland card": any card the server knows may be named, not only those seen.
                     _game.CardNamed = _catalog.Definition;
                     _game.TapsForManaByHand = header.TapsForManaByHand.Select(p => new PlayerId(p)).ToImmutableHashSet();

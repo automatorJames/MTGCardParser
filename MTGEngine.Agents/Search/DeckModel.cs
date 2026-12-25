@@ -38,7 +38,7 @@ public sealed class DeckModel
         var seen = new Dictionary<string, int>();
         foreach (var obj in state.Objects.Values)
         {
-            if (obj.Owner != opponent || obj.IsToken || obj.FaceDown)
+            if (obj.Owner != opponent || obj.IsToken || obj.FaceDown || obj.Zone == Zone.Command && obj.Chosen(Game.OfTheHouse) is not null)
                 continue;
             if (obj.Zone is Zone.Hand or Zone.Library && !obj.IsKnownTo(viewer))
                 continue;
