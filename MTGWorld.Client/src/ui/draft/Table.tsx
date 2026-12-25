@@ -23,20 +23,20 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
   useEffect(() => { if (!busy) setGoing(null) }, [busy])
   const take = (t: Tile) => { if (busy || going !== null) return; setGoing(t.at); onLook(null); noise('cardSlide'); onPick(t.name) }
 
-  const said = useSaying(view), folk = Math.min(176, Math.round(h * 0.19)), scale = folk > 150 ? 4 : 3
+  const said = useSaying(view), folk = Math.min(264, Math.round(h * 0.19)), scale = Math.max(3, Math.min(6, Math.floor(folk / 43)))
   const below = Math.round(h * 0.285), mid = h - 56 - folk - below - 40, n = pack.length
   // As large as they will go: in one row if that shows them larger, else in two.
-  const fit = (rows: number) => Math.min(224, (w - 70) / Math.ceil(n / rows) - 12, ((mid - 26) / rows - 8) * 63 / 88), rows = n && fit(1) >= fit(2) ? 1 : 2, width = Math.floor(fit(rows)), across = Math.ceil(n / rows)
+  const fit = (rows: number) => Math.min(270, (w - 70) / Math.ceil(n / rows) - 12, ((mid - 26) / rows - 8) * 63 / 88), rows = n && fit(1) >= fit(2) ? 1 : 2, width = Math.floor(fit(rows)), across = Math.ceil(n / rows)
   const piles = useMemo(() => byColor(mine).map(p => ({ key: p.section, cards: p.cards })), [mine])
   return (
     <div className="at-draft">
       <div className="folk" style={{ height: folk }}>
         {view.table.slice(1).map((d, i) => <Seat key={d.seat} who={d} at={SEATS[i]} scale={scale} high={folk} say={said?.seat === d.seat ? said.text : null} />)}
       </div>
-      <div className="wood" style={{ top: 56 + folk * 0.6 }} />
+      <div className="wood" style={{ top: 56 + folk * 0.6, borderRadius: `50% 50% 0 0 / ${Math.round(folk * 1.08)}px ${Math.round(folk * 1.08)}px 0 0` }} />
       {/* What each has before them: the pack that has just come round, and what they have taken. */}
       <div className="before-them" style={{ height: folk }} aria-hidden="true">
-        {SEATS.map((s, i) => <span key={i} style={{ left: `${s.x * 100}%`, top: folk * (0.68 + s.y * 0.42) }}><i key={turn} className={view.left ? 'left' : 'right'} /><b style={{ height: 4 + view.table[i + 1].picks * 0.8 }} /></span>)}
+        {SEATS.map((s, i) => <span key={i} style={{ left: `${s.x * 100}%`, top: folk * (0.68 + s.y * 0.42) }}><i key={turn} className={view.left ? 'left' : 'right'} />{view.table[i + 1].picks ? <b style={{ height: 4 + view.table[i + 1].picks * 0.8 }} /> : null}</span>)}
       </div>
       <p className="which">{view.name}, pack {view.round} of 3 <b>pick {view.pick}</b> <span>{view.left ? '\u2190 passing left' : 'passing right \u2192'}</span></p>
       <div key={turn} className={`fan ${view.left ? 'from-right' : 'from-left'}`} style={{ height: mid }}>
@@ -55,7 +55,7 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
         ))}
       </div>
       <div className="pool" style={{ height: below }}>
-        {mine.length ? <Piles piles={piles} width={Math.min(112, Math.floor(below * 0.44))} high={below - 14} across={w - 40} gap={16} onLook={onLook} heads={(k, c) => <><span>{SECTIONS[k as number]}</span><b>{c.length}</b></>} />
+        {mine.length ? <Piles piles={piles} width={Math.min(160, Math.floor(below * 0.44))} high={below - 14} across={w - 40} gap={16} onLook={onLook} heads={(k, c) => <><span>{SECTIONS[k as number]}</span><b>{c.length}</b></>} />
           : <p className="quiet">What you pick is laid here, by color and cost. Click a card to lift it, and again to take it. Nobody’s in a hurry.</p>}
       </div>
     </div>
@@ -65,7 +65,7 @@ export function DraftTable({ view, pool, busy, onPick, onLook, noise }: { view: 
 function Seat({ who, at, scale, high, say }: { who: DrafterView; at: { x: number; y: number }; scale: number; high: number; say: string | null }) {
   const side = at.x < 0.3 ? 'quarter' : at.x > 0.7 ? 'quarter' : 'front'
   return (
-    <figure className={`seat mood-${who.mood}`} style={{ left: `${at.x * 100}%`, top: at.y * high * 0.42 }} title={`${who.name}. ${who.habit} ${MOODS[who.mood]}.`}>
+    <figure className={`seat mood-${who.mood}`} style={{ left: `${at.x * 100}%`, top: at.y * high * 0.42, '--by': `${scale * 9}px` } as CSSProperties} title={`${who.name}. ${who.habit} ${MOODS[who.mood]}.`}>
       <figcaption>{who.name}</figcaption>
       <Face name={who.name} view={side} flip={at.x > 0.7} scale={scale} />
       <span className="mood" aria-label={MOODS[who.mood]} />

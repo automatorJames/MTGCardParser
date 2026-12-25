@@ -17,10 +17,11 @@ export function Build({ view, pool, busy, onDeck, onBack, onLook, noise }: { vie
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!making) void suggest() }, [])
   const m = making ?? { chosen: new Set<number>(), lands: [0, 0, 0, 0, 0] }, n = size(m)
-  const deck = useMemo(() => byCost(mine.filter(t => m.chosen.has(t.at))).map((cards, key) => ({ key, cards })), [mine, m.chosen]), out = useMemo(() => byColor(mine.filter(t => !m.chosen.has(t.at))).map(p => ({ key: p.section, cards: p.cards })), [mine, m.chosen])
+  const deck = useMemo(() => byCost(mine.filter(t => m.chosen.has(t.at))).map((cards, key) => ({ key, cards })).filter(p => p.key < 6 || p.cards.length), [mine, m.chosen]), out = useMemo(() => byColor(mine.filter(t => !m.chosen.has(t.at))).map(p => ({ key: p.section, cards: p.cards })), [mine, m.chosen])
   const flip = (t: Tile) => { const chosen = new Set(m.chosen); if (!chosen.delete(t.at)) chosen.add(t.at); setMaking({ ...m, chosen }); noise('cardSlide'); onLook(null) }
   const land = (i: number, by: number) => { setMaking({ ...m, lands: m.lands.map((x, k) => (k === i ? Math.max(0, Math.min(30, x + by)) : x)) }); noise('cardTurn', i) }
-  const creatures = mine.filter(t => m.chosen.has(t.at) && t.types.includes('Creature')).length, upper = Math.round((h - 190) * 0.55), lower = h - 190 - upper
+  const creatures = mine.filter(t => m.chosen.has(t.at) && t.types.includes('Creature')).length, upper = Math.round((h - 190) * 0.55), lower = h - 190 - upper, tight = upper < 430
+  const felt = w - (tight ? 380 : 280)
   return (
     <div className="building">
       <div className="build-bar">
@@ -33,8 +34,8 @@ export function Build({ view, pool, busy, onDeck, onBack, onLook, noise }: { vie
         <button className="go" disabled={busy || n < DECK} onClick={() => onDeck(m)}>{n < DECK ? `${DECK - n} to go` : view.rounds.length ? 'Play with this' : 'Hand in the deck'}</button>
       </div>
       <div className="felt build-deck" style={{ height: upper }}>
-        <Piles piles={deck} width={Math.min(150, Math.floor(upper * 0.42))} high={upper - 32} across={w - 280} gap={14} onClick={flip} onLook={onLook} heads={(k, c) => <><span>{COSTS[k as number]}</span><b>{c.length || ''}</b></>} />
-        <div className="basics" role="group" aria-label="Basic lands, which are free">
+        <Piles piles={deck} width={Math.floor(Math.min(150, upper * 0.42, felt / COSTS.length - 14))} high={upper - 32} across={felt} gap={14} onClick={flip} onLook={onLook} heads={(k, c) => <><span>{COSTS[k as number]}</span><b>{c.length || ''}</b></>} />
+        <div className={`basics${tight ? ' tight' : ''}`} role="group" aria-label="Basic lands, which are free">
           {BASICS.map((b, i) => {
             const card = pool?.byName.get(b)
             return <div key={b}>{card ? <PixelCard card={card} width={64} /> : null}<span><button aria-label={`One ${b} less`} disabled={!m.lands[i]} onClick={() => land(i, -1)}>−</button><b>{m.lands[i]}</b><button aria-label={`One ${b} more`} onClick={() => land(i, 1)}>+</button></span></div>

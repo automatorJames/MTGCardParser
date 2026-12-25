@@ -68,7 +68,7 @@ function PrizeList({ prizes, lent }: { prizes: Prize[]; lent: boolean }) {
   return (
     <table className="prizes">
       <thead><tr><th>Place</th><th>Packs</th><th>Coins</th>{lent ? <th title="A card worth more than this may be kept too: you pay the difference.">Cards kept are free up to</th> : null}</tr></thead>
-      <tbody>{lines.map(({ from, to }) => <tr key={from.place}><td>{ORDINALS[from.place]}{to !== from ? ` and ${ORDINALS[to.place].toLowerCase()}` : ''}</td><td>{from.packs || '\u2013'}</td><td><Coins n={from.coins} /></td>{lent ? <td><Coins n={from.free} /></td> : null}</tr>)}</tbody>
+      <tbody>{lines.map(({ from, to }) => <tr key={from.place}><td>{ORDINALS[from.place]}{to !== from ? ` and ${ORDINALS[to.place].toLowerCase()}` : ''}</td><td>{from.packs || '\u2013'}</td><td>{from.coins ? <Coins n={from.coins} /> : '\u2013'}</td>{lent ? <td><Coins n={from.free} /></td> : null}</tr>)}</tbody>
     </table>
   )
 }

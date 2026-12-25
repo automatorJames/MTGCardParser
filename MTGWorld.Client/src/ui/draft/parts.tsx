@@ -49,7 +49,8 @@ export function Piles({ piles, width, high, across, gap = 10, onClick, onLook, m
   const tall = width * 88 / 63, head = heads ? 24 : 0, room = high - head - tall
   let step = width * 0.142 + 3
   const fits = () => 1 + Math.max(0, Math.floor(room / step))
-  while (step > 3 && piles.reduce((n, p) => n + Math.max(1, Math.ceil(p.cards.length / fits())), 0) * (width + gap) > across) step--
+  const wide = () => piles.reduce((n, p) => n + Math.max(1, Math.ceil(p.cards.length / fits())), 0)
+  while (step > 3 && wide() > piles.length && wide() * (width + gap) > across) step--
   const most = fits(), columns = piles.flatMap(p => Array.from({ length: Math.max(1, Math.ceil(p.cards.length / most)) }, (_, i) => ({ key: `${p.key}/${i}`, of: i ? null : p, cards: p.cards.slice(i * most, (i + 1) * most) })))
   return (
     <div className="piles" style={{ height: high, gap }}>
