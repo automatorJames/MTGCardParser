@@ -204,3 +204,19 @@ test('to lose is to be put outside, with all of them up again, and doors, chests
   assert.ok((later.area.deep as Deep).boxes.find(b => b.n === 3)!.open)
   assert.ok(!later.wants.some(w => w.kind === 'ask' && w.ask === 'deep-in'))
 })
+
+test('a duel that was over before the player came back to it goes as it went', () => {
+  const back = (how: 'won' | 'lost' | 'neither') => {
+    const sim = below('crypt', false), key = sim.area.deep!.key, saved = JSON.parse(JSON.stringify(sim.snapshot()))
+    const again = new Sim(7, 4, worldSeven(), { from: { ...saved, against: `${key}/0` } })
+    assert.ok(again.wants.some(w => w.kind === 'ask' && w.ask === 'deep-resumed'))
+    again.system<Deeps>('deep').resumed(again, how)
+    until(again, () => false, 2)
+    return { sim: again, foe: again.actors.some(a => a.post === `${key}/0`), beaten: again.beaten.has(`${key}/0`) }
+  }
+  const won = back('won'), lost = back('lost'), neither = back('neither')
+  assert.ok(won.sim.area.deep && won.beaten && !won.foe)
+  assert.equal(lost.sim.area.kind, 'world')
+  assert.ok(neither.sim.area.deep && !neither.beaten && neither.foe)
+  assert.equal(neither.sim.snapshot().against, undefined)
+})

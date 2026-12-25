@@ -12,6 +12,8 @@ export interface Deeps extends System {
   under: boolean
   /** Seconds since the player was last put out of one, for whoever wants to make something of it. */
   out: number
+  /** A game taken up again in one of them, where no duel is waiting any more: how the one that was on has gone, as the server has it (ui/asks/deep.ts). */
+  resumed(sim: Sim, how: 'won' | 'lost' | 'neither'): void
 }
 
 const WAKES = ['You wake up outside. Somebody has put your hat on straight.', 'You wake up on the doorstep, with a note: \u201cBetter luck next time.\u201d', 'You are carried out, quite gently, and set down by the door.']
@@ -23,7 +25,16 @@ export function deep(): Deeps {
   const lose = (sim: Sim) => { leave(sim); sim.notice = WAKES[Math.floor(sim.random() * WAKES.length)]; me.out = 0 }
   const me: Deeps = {
     name: 'deep', under: false, out: 99,
-    begin(sim) { me.under = true; was = sim.area.deep ? sim.area : null; if (sim.against && here(sim) && sim.against.startsWith(here(sim)!.key)) against = sim.against },
+    begin(sim) { me.under = true; was = sim.area.deep ? sim.area : null; if (sim.against && here(sim) && sim.against.startsWith(here(sim)!.key)) against = sim.against; if (was) sim.wants.push({ kind: 'ask', ask: 'deep-resumed', with: { key: was.deep!.key } }) },
+    resumed(sim, how) {
+      if (!here(sim)) return
+      if (how === 'won' && sim.against) sim.beaten.add(sim.against)
+      if (how === 'neither' || !against) against = null
+      // The next step sees to whoever it was, or to the player.
+      const was = against
+      sim.against = null
+      if (how === 'lost' && !was) lose(sim)
+    },
     entered(sim, area) {
       if (was?.deep && was !== area) over(sim, was)
       was = area.deep ? area : null

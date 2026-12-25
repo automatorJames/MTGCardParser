@@ -2,7 +2,7 @@ import './deep.css'
 import type { WidgetProps } from '../widgets/index.ts'
 
 /** The dungeon the player is in the middle of, as the server has it (DungeonRunView). */
-export interface Run { key: string; life: number; most: number; drunk: boolean }
+export interface Run { key: string; life: number; most: number; drunk: boolean; dueling: boolean }
 
 /** The life one has left for everyone still to come, for as long as one is down there. */
 export function Life({ player, game }: WidgetProps) {

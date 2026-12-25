@@ -175,5 +175,5 @@ public sealed class DungeonModule : IWorldModule
         });
     }
 
-    public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player)) is { } x ? new(x.Key, x.Life, x.Most, x.Drunk) : null);
+    public object View(int player) => new DungeonPart(_store.Together(w => Running(w, player)) is { } x ? new(x.Key, x.Life, x.Most, x.Drunk, x.Dueling) : null);
 }
