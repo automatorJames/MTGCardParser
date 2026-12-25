@@ -15,13 +15,13 @@ Over all of it lie the books: every card of every set, every creature, and how o
 
 ## Where it stands
 
-By eight in the morning of 2026-12-25 waves 0 to 5 are built and merged, but for the few in the second row; the plan below is left as it was agreed.
+By a quarter to three in the afternoon of 2026-12-25 waves 0 to 5 are built and merged, and so is what playing it brought up; the plan below is left as it was agreed.
 
 | | Units |
 |---|---|
 | **Built** | F1 to F6; G1 to G7; D1 to D4; P1 to P3; E1 to E4; M1 to M3, M5 to M9; S1 to S5; N1 to N13; P4 and M4; the Sliver Queen's dungeon |
-| **Being built** | What the two critics found |
-| **Not begun** | Nothing that was planned |
+| **Built after playing** | Towns, stores, halls, inns and cottages all unlike; hidden places with caches, things to smash, those who pass by; talk and bounties that answer to this very world, in plain words; showdown music and quick changes; undo, auto-play, bug reports, paying to walk away; endings that tell all in one place; chases one can get away from |
+| **Known to be weak** | Chapels and keeps have one plan each; attackers with banding always make one band, unasked; the wisp is pale; quiet towns repeat a few notices |
 | **Not known** | How any of it feels to a person: the sounds are measured and unheard, and only bots have played the duels by which it is balanced |
 
 Three facts from before the building, which the plan went by:
