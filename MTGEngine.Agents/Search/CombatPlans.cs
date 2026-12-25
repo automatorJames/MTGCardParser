@@ -18,8 +18,9 @@ public static class CombatPlans
     /// <summary>Attack plans for <paramref name="me"/>: none, all, those safe from the blockers, the evasive ones, and every subset of up to three attackers.</summary>
     /// <param name="subsets">Off, as it was while each subset was read only after the loop had ended, every one of them empty.</param>
     /// <param name="partial">With four attackers or more, some of them too (<see cref="Partial"/>).</param>
-    public static List<ImmutableHashSet<ObjectId>> Attacks(GameState state, PlayerId me, bool subsets = true, bool partial = false)
+    public static List<ImmutableHashSet<ObjectId>> Attacks(GameState state, PlayerId me, bool subsets = true, bool partial = false, bool tappers = false)
     {
+        List<(GameObject Object, Characteristics Traits)> kept = [];
         var exalted = state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).HasKeyword("Exalted"));
         var attackers = state.Battlefield
             .Where(x => x.Controller == me)
@@ -46,10 +47,10 @@ public static class CombatPlans
         {
             // A tap-utility creature (Mother of Runes, Whipcorder, Giant Killer) stays home whenever one or more blockers
             // together can kill it (e.g. a 1/2 Giant Killer facing two 1/1 tokens), not just a single blocker.
-            attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x) && !x.Traits.HasKeyword("Indestructible")
-                && (blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x))
-                    || blockers.Where(b => CanBlock(state, b, x) && !Keywords.ProtectedFrom(state, x.Object, x.Traits, b.Object))
-                        .Sum(b => (long)BlockDamage(b.Traits)) >= Lethal(x)))).ToList();
+            // (Tappers: weighed all the same, alone and with the others, where no one blocker eats it: Twitching Doll, a 4/3 lifelinker whose
+            // Baseball Bat taps a blocker as it attacks, stayed home from a 2/2 and a 1/1 turn after turn.)
+            kept = !tappers ? [] : attackers.Where(x => AtRisk(state, blockers, x) && !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x))).OrderByDescending(x => x.Traits.Power).Take(2).ToList();
+            attackers = attackers.Where(x => !AtRisk(state, blockers, x)).ToList();
             // Don't feed a non-evasive creature with no dies trigger into a blocker that kills it and survives
             // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5, or
             // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless a card in hand
@@ -63,7 +64,7 @@ public static class CombatPlans
                 attackers = attackers.Where(x => needy.All(n => n.Attacker.Object.Id != x.Object.Id) || Saved(state, me, [.. needy.Where(n => n.Attacker.Object.Id == x.Object.Id)]).Count > 0).ToList();
             }
         }
-        if (attackers.Count == 0)
+        if (attackers.Count == 0 && kept.Count == 0)
             return [];
 
         List<IEnumerable<ObjectId>> plans =
@@ -81,6 +82,8 @@ public static class CombatPlans
             }
         else if (partial && attackers.Count > 3)
             plans.AddRange(Partial(state, me, attackers.Select(x => x.Object).ToList()));
+        foreach (var x in kept)
+            plans.AddRange([[x.Object.Id], attackers.Select(a => a.Object.Id).Append(x.Object.Id)]);
         // One that can't attack alone takes along the creature least missed, where the others are kept home: Toby's 4/4 Beast never attacked, for a
         // blocker would have eaten Toby, and the only attack weighed was the Beast's alone, which is none.
         if (attackers is [var lone] && NotAlone(lone.Traits, "Attack") && able.Where(x => x.Object.Id != lone.Object.Id).ToList() is { Count: > 0 } company)
@@ -137,6 +140,16 @@ public static class CombatPlans
     /// <summary>Whether the creature has an ability, not a mana ability, with {T} in its cost: what it does untapped.</summary>
     static bool TapUtility(Characteristics traits) =>
         traits.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).Any(n => n is AddMana));
+
+    /// <summary>Whether it is worth more for what it taps to do than for its damage, and the blockers together could kill it.</summary>
+    static bool AtRisk(GameState state, List<(GameObject Object, Characteristics Traits)> blockers, (GameObject Object, Characteristics Traits) x) =>
+        TapUtility(x.Traits) && !TooFew(state, blockers, x) && !x.Traits.HasKeyword("Indestructible")
+        && (blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x))
+            || blockers.Where(b => CanBlock(state, b, x) && !Keywords.ProtectedFrom(state, x.Object, x.Traits, b.Object)).Sum(b => (long)BlockDamage(b.Traits)) >= Lethal(x));
+
+    /// <summary>Whether <paramref name="attacker"/> is one the attacks to weigh had left home for what it taps to do (see <see cref="Attacks"/>).</summary>
+    public static bool RisksItsTap(GameState state, PlayerId me, ObjectId attacker) =>
+        state.Object(attacker) is { } x && AtRisk(state, Blockers(state, y => y != me), (x, AsItAttacks(state, x, Characteristics.Of(state, x), alone: true)));
 
     /// <summary>
     /// Whether these can't block the attacker, for none of them could or for it takes more than there are: three Gremlins with menace stayed home

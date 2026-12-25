@@ -77,6 +77,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
 /// <param name="PutOff">What <paramref name="Later"/> keeps for the second main phase is weighed all the same where another play now would take its mana, and if it is best the mana is kept for it.</param>
+/// <param name="Tappers">A creature that taps for something, kept home for that where blockers could kill it, is among the attacks to weigh, and goes when that is clearly better.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -152,7 +153,8 @@ public sealed record SearchOptions(
     bool Lines = false,
     StrongChoice Strong = null,
     bool Fed = true,
-    bool PutOff = true);
+    bool PutOff = true,
+    bool Tappers = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -537,7 +539,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         // (Not one that goes along so that another can attack at all: without Toby the 4/4 Beast stays home too.)
         if ((_options.Trades || _options.Doubled || _options.Fed) && best.Attackers is { Count: > 0 } sent && state.ActivePlayer == action.Player && !CombatPlans.TakenAlong(state, sent)
             && (_options.Fed ? CombatPlans.Fed(state, action.Player, sent) : []) is var fed
-            && sent.Where(x => fed.Contains(x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
+            && sent.Where(x => fed.Contains(x) || _options.Tappers && CombatPlans.RisksItsTap(state, action.Player, x) || _options.Trades && CombatPlans.OfferedForLess(state, action.Player, x) || _options.Doubled && CombatPlans.OfferedToTwo(state, action.Player, x)).ToList() is { Count: > 0 } offered
             && (_options.Safer ? _all : _means).Where(x => x.Plan.Attackers is { } others && !others.Any(offered.Contains)).OrderByDescending(x => x.Mean).FirstOrDefault() is { Plan: { } safer } without
             && without.Mean >= _means.Max(x => x.Mean) - Math.Max(TradeMargin * scale, fed.Count > 0 ? 0.01 : 0))
             best = safer;
@@ -808,7 +810,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
 
     List<ImmutableHashSet<ObjectId>> AttackPlans(GameState state, PlayerId me)
     {
-        var attacks = CombatPlans.Attacks(state, me, _options.Subsets, _options.Partial);
+        var attacks = CombatPlans.Attacks(state, me, _options.Subsets, _options.Partial, _options.Tappers);
         if (_options.Mirrors)
             attacks = attacks.DistinctBy(x => string.Join(" | ", x.Select(id => Alike(state, TargetRef.Of(id))).Order(StringComparer.Ordinal))).ToList();
         return _options.Declare && attacks.Count > 1 && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature)

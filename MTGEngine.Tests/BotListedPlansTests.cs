@@ -43,6 +43,24 @@ public sealed class BotListedPlansTests
 
     static ObjectId The(Game game, string name) => game.State.Objects.Values.First(x => x.Card.Name.StartsWith(name, StringComparison.Ordinal)).Id;
 
+    /// <summary>The names of what each attack plan sends.</summary>
+    static List<string> Attacks(Game game, bool tappers) =>
+        CombatPlans.Attacks(game.State, P0, tappers: tappers).Select(x => string.Join(" + ", x.Select(id => game.State.Object(id).Card.Name).Order(StringComparer.Ordinal))).ToList();
+
+    // Twitching Doll, a 2/2 that taps for a mana and once for tokens, stayed home turn after turn, though its power had grown: neither it nor it with another was weighed.
+    // 072437-68b7b45bc6 T9: only the face-down 2/2, or nothing.
+    [Fact]
+    public void A_creature_that_taps_for_something_is_among_the_attacks_where_two_blockers_could_kill_it()
+    {
+        var game = Board(["Prodigal Sorcerer", "Hill Giant"], ["Raging Goblin", "Raging Goblin"]);
+        Assert.DoesNotContain(Attacks(game, tappers: false), x => x.Contains("Prodigal Sorcerer"));
+        Assert.Contains("Prodigal Sorcerer", Attacks(game, tappers: true));
+        Assert.Contains("Hill Giant + Prodigal Sorcerer", Attacks(game, tappers: true));
+        Assert.True(CombatPlans.RisksItsTap(game.State, P0, The(game, "Prodigal Sorcerer")));
+        // Not where one blocker eats it.
+        Assert.DoesNotContain(Attacks(Board(["Prodigal Sorcerer", "Hill Giant"], ["Hill Giant"]), tappers: true), x => x.Contains("Prodigal Sorcerer"));
+    }
+
     // 073508-d7f0806df0 T17: eight lands, Shattered Yard to unlock for five, and an Island kept in hand as the last card.
     [Fact]
     public void The_last_land_is_played_where_the_mana_has_a_use_beside_the_next_draw()
