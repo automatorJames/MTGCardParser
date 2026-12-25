@@ -1,5 +1,4 @@
 import { SOLID } from '../area.ts'
-import { DAY, hourAt } from '../day.ts'
 import { townsfolk } from '../people.ts'
 import { rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
@@ -10,12 +9,8 @@ import { furnished } from './plan.ts'
 
 // The inn behind a town's second door: a fire, a bar, guests with something to tell, and two beds, one of them free.
 
-/** The hour at which one is woken. */
-export const WAKES = 7.2
 /** What a room is, in coins, as the server has it (InnModule.Room). */
 export const ROOM_COSTS = 5
-/** Moves the clock on to the next morning. The sun comes up on the way, and whoever listens for the dawn hears it. */
-export function sleepTillMorning(sim: Sim) { sim.time += (((WAKES - hourAt(sim.time) + 24) % 24 || 24) / 24) * DAY }
 /** Asks for a room in the inn of the town one is in: the screen `inn` (ui/screens/inn.tsx) sees to the coins, and to the night. */
 export function takeRoom(sim: Sim) { sim.wants.push({ kind: 'open', screen: 'inn', with: { town: sim.town?.name ?? 'the road', inn: innName(sim), region: sim.town?.region ?? 4, look: hostOf(sim).look, keeper: hostOf(sim).name } satisfies Room }) }
 export interface Room { town: string; inn: string; region: number; look: string; keeper: string }

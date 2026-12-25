@@ -11,6 +11,8 @@ export interface Show {
   load?(area: Area, kit: Kit): void
   /** Each time the world is drawn, before it is; clock is in seconds. */
   frame?(sim: Sim, kit: Kit, clock: number, dt: number): void
+  /** Where it has lamps lit out in the world after dark: the nearest three of all there are light the ground. */
+  lamps?(sim: Sim): { x: number; y: number }[]
   /** Something has happened: throw up bits of it, or a word (Overlay.burst, cry and ripple). */
   happened?(h: Happening, over: Overlay, sim: Sim): void
   /** Draws flat over the finished picture: view.project says where on the screen a spot in the world is. */

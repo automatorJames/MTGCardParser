@@ -7,6 +7,7 @@ import { draft, draftTable } from './draft.tsx'
 import { packRack, packs } from './packs.tsx'
 import { prize } from '../guardian/Prize.tsx'
 import { guardian } from '../guardian/Talk.tsx'
+import { morning } from './morning.tsx'
 import type { Screen } from './screen.ts'
 import { bench, rack, swag } from './things.tsx'
 import { inn } from './inn.tsx'
@@ -22,6 +23,7 @@ const SCREENS: Screen[] = [
   draftTable,
   packs,
   packRack,
+  morning,
   shop,
   swag,
   bench,

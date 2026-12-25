@@ -172,15 +172,21 @@ export function bump(sim: Sim, x: number, y: number) {
   const tx = i + 0.5 - p.x, ty = j + 0.5 - p.y
   if ((tx * dx + ty * dy) / (Math.hypot(tx, ty) || 1) < 0.75) return
   if (!sim.area.props.some(o => TOO_BIG.has(o.type) && Math.abs(o.x - i - 0.5) < 0.75 && Math.abs(o.y - j - 0.5) < 0.75)) return
+  sprawl(sim, -dx, -dy)
+}
+
+/** Throws the player back that way, to sit down hard and get up again. */
+export function sprawl(sim: Sim, x: number, y: number) {
+  const p = sim.player
   stop(sim)
   sim.bold = sim.passed = false
   sim.coast = null
   sim.trick = sim.oof = 0
-  sim.bounced = { x: -dx, y: -dy }
+  sim.bounced = { x, y }
   sim.heft = GRAVITY
   p.vz = 2.4
-  p.vx = -dx * 2.6
-  p.vy = -dy * 2.6
+  p.vx = x * 2.6
+  p.vy = y * 2.6
   sim.happen('oof', p)
 }
 

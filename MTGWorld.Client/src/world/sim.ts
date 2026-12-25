@@ -49,7 +49,9 @@ export class Sim {
   /** And what they have come by or asked for, likewise. */
   wants: Want[] = []
   time = 0
-  get hour(): number { return hourAt(this.time) }
+  get hour(): number { return this.held ?? hourAt(this.time) }
+  /** The hour at which the day is held, if it is, by whoever is looking at the game: time goes by all the same. */
+  held: number | null = null
   /** Changes whenever the player steps into another area, so a renderer knows to load it. */
   version = 0
   /** Seconds since the player last swung. */

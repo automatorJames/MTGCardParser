@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { tileAt } from '../src/world/area.ts'
 import { hourAt } from '../src/world/day.ts'
-import { HOST_SAYS, sleepTillMorning, WAKES } from '../src/world/rooms/inn.ts'
+import { slept, UP } from '../src/world/robbers/inn.ts'
+import { HOST_SAYS } from '../src/world/rooms/inn.ts'
 import { Sim } from '../src/world/sim.ts'
 import { keeperOf, storeOf } from '../src/world/shops/stores.ts'
 import { wordOn } from '../src/world/shops/words.ts'
@@ -71,9 +72,9 @@ test('one asks for a room at the bar, and sleeps till the next morning, whenever
   for (const late of [0, 200, 300, 400, 100]) {
     sim.time += late
     const before = sim.time, day = sim.day
-    sleepTillMorning(sim); sim.step(DT, still)
+    slept(sim); sim.step(DT, still)
     assert.ok(sim.time > before && sim.time - before <= 601)
-    assert.ok(Math.abs(hourAt(sim.time) - WAKES) < 0.1)
+    assert.ok(Math.abs(hourAt(sim.time) - UP) < 0.1)
     assert.equal(sim.day, day + 1)
   }
   assert.equal(dawns.length, 5)

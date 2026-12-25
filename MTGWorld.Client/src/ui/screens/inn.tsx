@@ -2,16 +2,15 @@ import { useState } from 'react'
 import { useEscape } from '../../cards/hooks.ts'
 import { Coins } from '../../cards/PixelCard.tsx'
 import { type Player, ask, keep, mine, usePlayer } from '../../cards/world.ts'
-import { HOST_SAYS, ROOM_COSTS, type Room, sleepTillMorning } from '../../world/rooms/inn.ts'
+import { HOST_SAYS, ROOM_COSTS, type Room } from '../../world/rooms/inn.ts'
+import { slept as restAtInn } from '../../world/robbers/inn.ts'
 import { Keeper } from '../shop/Keeper.tsx'
 import type { Screen, ScreenProps } from './screen.ts'
 
-const WOKE = ['You wake to the smell of breakfast, and somebody singing at it.', 'You slept like a tapped land.', 'Morning. The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.']
-const HAY = ['You wake with straw in your sleeves. All of your sleeves.', 'The hay was warm. The goat was warmer.']
 const any = (of: string[]) => of[Math.floor(Math.random() * of.length)]
 
 /** A room for the night: five coins, or the hay for nothing. The night passes in the dark, and it is morning. */
-function Inn({ with: at, onClose, say, game }: ScreenProps) {
+function Inn({ with: at, onClose, game }: ScreenProps) {
   const { town, inn: name, region, look, keeper } = at as Room, player = usePlayer(), poor = !!player && player.coins < ROOM_COSTS
   const [says, setSays] = useState(() => any(HOST_SAYS)), [dark, setDark] = useState(false)
   useEscape(() => { if (!dark) onClose() })
@@ -20,8 +19,9 @@ function Inn({ with: at, onClose, say, game }: ScreenProps) {
     try {
       const [slept] = await Promise.all([player ? ask<{ player: Player; hay: boolean }>(mine('/inn'), 'POST', { where: `${name}, ${town}` }) : null, new Promise(f => setTimeout(f, 1700))])
       if (slept) keep(slept.player)
-      sleepTillMorning(game.sim)
-      onClose(); say(any(slept?.hay ? HAY : WOKE))
+      restAtInn(game.sim)
+      onClose()
+      game.sim.wants.push({ kind: 'open', screen: 'morning', with: { how: slept?.hay ? 'stable' : 'slept', town, coins: slept && !slept.hay ? ROOM_COSTS : 0 } })
     } catch (e) { setDark(false); setSays((e as Error).message) }
   }
   if (dark) return <div className="nighttime" aria-live="polite">Z z z</div>

@@ -5,6 +5,7 @@ import { grudge, swagWon } from './things.tsx'
 import { Tracker } from '../bounties/Tracker.tsx'
 import { tidings } from './tidings.tsx'
 import { herald } from '../guardian/Herald.tsx'
+import { evening, hearts } from './night.tsx'
 
 // Whatever stands at the edge of the screen while the player walks, past the bar, the map and the prompt: one to a line. A
 // new one is a file beside this one, and its line here. They are drawn anew some ten times a second, with the hud; where
@@ -19,4 +20,6 @@ export const WIDGETS: Widget[] = [
   { name: 'bounties', component: Tracker },
   tidings,
   herald,
+  { name: 'hearts', component: hearts },
+  { name: 'evening', component: evening },
 ]

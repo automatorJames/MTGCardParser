@@ -5,6 +5,7 @@ import { type Build, dress } from '../characters.ts'
 import { GUARDIANS_KEEPS } from '../beasts/guardians-keeps.ts'
 import { GUARDIANS_PASSES } from '../beasts/guardians-passes.ts'
 import { hex } from '../pixels.ts'
+import { ROBBERS } from '../beasts/robbers.ts'
 
 // The looks of whoever isn't a card's creature (those are in beasts/, a set to a file) nor one of the first people
 // (characters.ts): robbers, followers, guardians. One to a line; a new one is a file beside this one, and its line here.
@@ -21,6 +22,7 @@ const LOOKS = (): LookArt[] => [
   ...KEEPERS,
   ...Object.entries({ ...GUARDIANS_PASSES, ...GUARDIANS_KEEPS }).map(([look, beast]) => ({ look, beast })),
   { look: 'crier', dressed: () => dress('#e8b98f', '#e9e4da', '#b8322e', '#e5c65a', '#3a3350', 'hat', { cape: hex('#7a1f28'), wide: 1, beard: true, cut: 'sash' }) },
+  ...Object.entries(ROBBERS).map(([look, beast]) => ({ look, beast })),
 ]
 
 let known: Map<string, LookArt> | null = null

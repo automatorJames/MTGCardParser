@@ -92,6 +92,8 @@ export interface Actor {
   serves?: Site
   /** What it is remembered by, if it is one of a kind and not one of many: once beaten, it is never there again (Sim.beaten). A site's guard goes by its kind and number, as in keep/12. */
   post?: string
+  /** Which step of its picture to draw, if not one of its walk: a pose of its own (art/beasts/robbers.ts, POSE). */
+  pose?: number
   /** Does its thinking and moving, at every step, in place of what the simulation would have it do (sim/pursuit.ts). */
   mind?: (sim: Sim, me: Actor, dt: number) => void
 }

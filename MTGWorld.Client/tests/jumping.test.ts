@@ -30,6 +30,8 @@ test('worlds have barriers of both sorts, each with clear road before and after'
 test('every barrier stops a walker, lets a jumper over, and is crossed unaided by one sent with a click', () => {
   const sim = new Sim(7, 0, worldSeven()), p = sim.player, { w } = sim.world
   sim.actors.length = 0
+  // This takes longer than a day, and robbers would come.
+  sim.held = 12
   for (const { k, dx, dy } of barriers(sim)) for (const way of [1, -1]) {
     const cx = (k % w) + 0.5, cy = ((k / w) | 0) + 0.5, ux = dx * way, uy = dy * way
     const past = () => (p.x - cx) * ux + (p.y - cy) * uy

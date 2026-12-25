@@ -46,7 +46,7 @@ public sealed class GuardianTests : IDisposable
     /// <summary>A duel won, as the ledger is told of it.</summary>
     void Won(int player, string rival, string place = null) => _cards.Store.Together(w =>
     {
-        w.Deed(player, "duel", rival, 1, new { won = true, turns = 9, strength = 5, foe = rival, place });
+        w.Deed(player, "duel", rival, 1, new { won = true, turns = 9, strength = 5, foe = rival, place, kind = Balance.Guardian });
         return true;
     });
 

@@ -1,6 +1,7 @@
 import { bounties } from './bounties.ts'
 import { draftPoster } from './draftposter.ts'
 import { guardians } from './guardians.ts'
+import { night } from './night.ts'
 import type { Show } from './show.ts'
 import { tempers } from './tempers.ts'
 import { territories } from './territories.ts'
@@ -14,4 +15,5 @@ export const makeShows = (): Show[] => [
   territories(),
   draftPoster(),
   guardians(),
+  night(),
 ]
