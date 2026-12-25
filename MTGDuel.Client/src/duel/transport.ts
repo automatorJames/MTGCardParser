@@ -62,10 +62,11 @@ export class SignalRTransport implements DuelTransport {
   async connect(events: DuelEvents) {
     const names = ['view', 'prompt', 'log', 'status', 'stops', 'assistant'] as const
     for (const name of names) if (events[name]) this.connection.on(name, events[name] as (...args: unknown[]) => void)
-    const rejoin = () => this.connection.invoke('JoinSeat', this.matchId, this.seat)
-    this.connection.onreconnected(rejoin)
+    const rejoin = () => this.connection.invoke('JoinSeat', this.matchId, this.seat), again = reconnections(this.connection)
+    again.add(rejoin)
     await rejoin()
     return () => {
+      again.delete(rejoin)
       for (const name of names) this.connection.off(name)
       void this.connection.invoke('LeaveSeat', this.matchId, this.seat).catch(() => {})
     }
@@ -108,6 +109,18 @@ export class WatchTransport extends SignalRTransport {
   override submitDeck() { return Promise.resolve(null) }
   override leave() { return Promise.resolve() }
   override reportBug(): Promise<never> { return Promise.reject(new Error('Watching only.')) }
+}
+
+const waiting = new WeakMap<signalR.HubConnection, Set<() => unknown>>()
+/** What is to be done when a connection has come back, for as long as it is in here: the connection itself never lets go of anyone it is to tell, and would sit down again at every table there has been. */
+function reconnections(connection: signalR.HubConnection): Set<() => unknown> {
+  let all = waiting.get(connection)
+  if (!all) {
+    const those = all = new Set()
+    waiting.set(connection, those)
+    connection.onreconnected(() => { for (const f of those) f() })
+  }
+  return all
 }
 
 let shared: Promise<signalR.HubConnection> | null = null

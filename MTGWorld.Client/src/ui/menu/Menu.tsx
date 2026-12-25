@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { COLOR_ACCENT } from '../../art/palette.ts'
 import { ASLEEP, world } from '../../cards/world.ts'
 import { anotherMap, KNOWN } from '../../world/map/seeds.ts'
 import { SettingsPanel } from '../SettingsPanel.tsx'
 import { games as list, rename, type Saved } from './api.ts'
 import { dropMaps, MapPic } from './MapPic.tsx'
-import { LONGEST, suggest } from './names.ts'
+import { COLORS, LONGEST, suggest } from './names.ts'
 import { SavedGame } from './Saves.tsx'
-import { COLORS, Title } from './Title.tsx'
 import './menu.css'
+
+const Title = lazy(() => import('./Title.tsx').then(m => ({ default: m.Title })))
 
 /** How each color plays, in a breath, for whoever hasn't met them. */
 const PLAYS = [
@@ -47,7 +48,11 @@ export function Menu({ color, onColor, asked, onBegin, onOpen }: Props) {
   const name = own ?? hint[color]
   return (
     <main className="menu">
-      <Title color={color} />
+      <div className="title" aria-hidden="true">
+        {/* All five are there from the start, so that changing color fades from one to the next with nothing to wait for. */}
+        {COLORS.map((name, i) => <img key={name} src={`/title/${name.toLowerCase()}.jpg`} alt="" className={i === color ? 'shown' : undefined} />)}
+        <Suspense fallback={null}><Title color={color} /></Suspense>
+      </div>
       <h1>Overworld</h1>
       <section className="new" aria-label="A new game">
         <h2>{games?.length ? 'Or begin anew' : 'Begin'}</h2>

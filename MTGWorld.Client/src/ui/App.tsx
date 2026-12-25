@@ -1,23 +1,26 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import '@fontsource/jersey-10/latin-400.css'
 import '../cards/cards.css'
-import { Pack } from '../cards/Finds.tsx'
 import { save } from '../cards/state.ts'
 import { ASLEEP, current, type Player, world } from '../cards/world.ts'
 import { FRESH } from '../world/first/cast.ts'
 import { KNOWN } from '../world/map/seeds.ts'
 import { rename } from './menu/api.ts'
 import { Menu } from './menu/Menu.tsx'
-import { Play } from './Play.tsx'
+
+// The world is by far the most of the page, and is fetched while the menu is looked at.
+const play = () => import('./Play.tsx'), pack = () => import('../cards/Finds.tsx')
+const Play = lazy(() => play().then(m => ({ default: m.Play }))), Pack = lazy(() => pack().then(m => ({ default: m.Pack })))
 
 const params = new URLSearchParams(location.search)
 const asked = Number(params.get('seed')) || null
 const saved = Number(params.get('color') ?? localStorage.getItem('overworld.color') ?? 4)
 
 export function App() {
-  const [playing, setPlaying] = useState(params.has('play')), [pack, setPack] = useState<Player | null>(null), [seed, setSeed] = useState(asked ?? KNOWN)
+  const [playing, setPlaying] = useState(params.has('play')), [dealt, setDealt] = useState<Player | null>(null), [seed, setSeed] = useState(asked ?? KNOWN)
   const [color, setColor] = useState(saved >= 0 && saved < 5 ? saved : 4)
   useEffect(() => localStorage.setItem('overworld.color', String(color)), [color])
+  useEffect(() => { const t = setTimeout(() => { void play(); void pack() }, 300); return () => clearTimeout(t) }, [])
   const open = async (id: number) => { setColor((await world.open(id)).color); setPlaying(true) }
   const begin = async (name: string, on: number) => {
     setSeed(on)
@@ -26,14 +29,14 @@ export function App() {
       // The first minutes are for a game that is marked as new, and only for that.
       save('world', FRESH, true)
       await rename(player.id, name).catch(() => {})
-      setPack(player)
+      setDealt(player)
     } catch (e) {
       // Without its server the world can still be walked in, with no cards.
       if ((e as Error).message !== ASLEEP) throw e
       world.close(); setPlaying(true)
     }
   }
-  if (playing) return <Play color={current()?.color ?? color} world={current()?.seed ?? seed} onLeave={() => setPlaying(false)} />
-  if (pack) return <Pack player={pack} onDone={() => { setPack(null); setPlaying(true) }} />
+  if (playing) return <Suspense fallback={null}><Play color={current()?.color ?? color} world={current()?.seed ?? seed} onLeave={() => setPlaying(false)} /></Suspense>
+  if (dealt) return <Suspense fallback={null}><Pack player={dealt} onDone={() => { setDealt(null); setPlaying(true) }} /></Suspense>
   return <Menu color={color} onColor={setColor} asked={asked} onBegin={begin} onOpen={open} />
 }

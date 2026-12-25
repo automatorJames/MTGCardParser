@@ -1,103 +1,106 @@
 import * as THREE from 'three'
 import { addBarrier } from '../art/barrier.ts'
-import { groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
+import { GROUND_VARIANTS, groundColor, type Tile, tileOf, WATER } from '../art/ground.ts'
 import { addHurdle, Model } from '../art/models.ts'
 import { MOODS } from '../art/palette.ts'
 import { lit, Pixels, type RGB } from '../art/pixels.ts'
 import { type Area, floorAt, Ground, Hurdle, inside } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { STEP } from '../world/sim.ts'
-import { PX, type Skins, texture } from './skins.ts'
+import { PX, type Skins } from './skins.ts'
+import { fleeting, upright, type Water } from './three.ts'
 
-/** The ground is made in squares this many tiles wide, so that only those in view need be drawn. */
+/** The ground is made in squares this many tiles wide, so that only those about the player need be made, and only those in view drawn. */
 export const CHUNK = 48
 
-/** The ground as pictures, sixteen pixels to a tile, laid over stepped blocks. With only, just the square with that corner. Each mesh knows by userData.square of which it is. */
-export function terrain(a: Area, ground: THREE.Group, cliffs: THREE.BufferGeometry[], skins: Skins, only?: string) {
-  const done = new Map<string, HTMLCanvasElement>()
-  const tile = (t: Tile) => {
-    const key = `${t.region}/${t.kind}/${t.mask}/${t.variant}`
-    let c = done.get(key)
-    if (!c) {
-      const p = new Pixels(PX, PX)
-      p.rect(0, 0, PX, PX, (x, y) => groundColor(t, (x + 0.5) / PX, (y + 0.5) / PX, x * 2, y * 2))
-      done.set(key, (c = p.canvas()))
-    }
-    return c
+/** The pictures of single tiles, by what they are of, each as its pixels in one number apiece. */
+const tiles = new Map<number, Uint32Array>()
+function tile(t: Tile): Uint32Array {
+  const key = ((t.region * 16 + t.kind) * 16 + t.mask) * GROUND_VARIANTS + t.variant
+  let c = tiles.get(key)
+  if (!c) {
+    const p = new Pixels(PX, PX)
+    p.rect(0, 0, PX, PX, (x, y) => groundColor(t, (x + 0.5) / PX, (y + 0.5) / PX, x * 2, y * 2))
+    tiles.set(key, (c = new Uint32Array(p.data.buffer)))
   }
-  for (let y = 0; y < a.h; y += CHUNK) for (let x = 0; x < a.w; x += CHUNK) if (!only || only === `${x},${y}`) chunk(x, y, Math.min(CHUNK, a.w - x), Math.min(CHUNK, a.h - y))
+  return c
+}
 
-  function chunk(x0: number, y0: number, w: number, h: number) {
-    const canvas = document.createElement('canvas')
-    canvas.width = w * PX
-    canvas.height = h * PX
-    const g = canvas.getContext('2d')!
-    g.translate(-x0 * PX, -y0 * PX)
-    const pos: number[] = [], nor: number[] = [], uv: number[] = []
-    const cliff = new Model()
-    for (let j = y0; j < y0 + h; j++)
-      for (let i = x0; i < x0 + w; i++) {
-        const t = tileOf(a, i, j)
-        g.drawImage(tile(t), i * PX, j * PX)
-        if (a.barrier && addBarrier(cliff, a, i, j)) continue
-        if (t.kind === WATER) continue
-        edges(g, i, j)
-        const hurdle = a.hurdle[j * a.w + i], bridge = t.kind === Ground.Bridge
-        if (hurdle === Hurdle.Pit) { pit(cliff, i, j, bridge); continue }
-        if (hurdle && hurdle !== Hurdle.Low) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
-        const lv = bridge ? 1 : a.level[j * a.w + i], y = lv * STEP
-        for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
-          pos.push(i + u, y, j + v); nor.push(0, 1, 0); uv.push((i + u - x0) / w, 1 - (j + v - y0) / h)
-        }
-        const mood = MOODS[t.region], earth = bridge ? ([140, 100, 62] as RGB) : lit(mood.earth, 0.95 + hash2(i, j) * 0.12)
-        const side = (di: number, dj: number, p: [number, number], q: [number, number]) => {
-          const n = inside(a, i + di, j + dj) ? a.level[(j + dj) * a.w + i + di] : 0
-          if (n >= lv) return
-          const low = bridge ? y - 0.16 : n * STEP - (n === 0 ? 0.1 : 0)
-          const lip = bridge ? y : y - 0.12
-          cliff.quad([p[0], low, p[1]], [q[0], low, q[1]], [q[0], lip, q[1]], [p[0], lip, p[1]], earth, bridge ? 'plain' : 'brick')
-          if (!bridge) cliff.quad([p[0], lip, p[1]], [q[0], lip, q[1]], [q[0], y, q[1]], [p[0], y, p[1]], lit(mood.ground[0], 0.9), 'plain')
-        }
-        side(0, 1, [i, j + 1], [i + 1, j + 1])
-        side(1, 0, [i + 1, j + 1], [i + 1, j])
-        side(-1, 0, [i, j], [i, j + 1])
-        side(0, -1, [i + 1, j], [i, j])
+/**
+ * One square of the ground, by its corner: a picture, sixteen pixels to a tile, laid over stepped blocks, with the water in it. It is
+ * made a row of tiles at a time, and yields after each, as all of it takes longer than a frame does.
+ */
+export function* terrain(a: Area, x0: number, y0: number, skins: Skins, water: Water | null): Generator<void, THREE.Mesh[]> {
+  const w = Math.min(CHUNK, a.w - x0), h = Math.min(CHUNK, a.h - y0), wide = w * PX, made: THREE.Mesh[] = []
+  const paint = new Uint32Array(wide * h * PX), bytes = new Uint8Array(paint.buffer)
+  const pos = new Float32Array(w * h * 18), uv = new Float32Array(w * h * 12)
+  let n = 0
+  const cliff = new Model()
+  for (let j = y0; j < y0 + h; j++) {
+    for (let i = x0; i < x0 + w; i++) {
+      const t = tileOf(a, i, j), from = tile(t), corner = (j - y0) * PX * wide + (i - x0) * PX
+      for (let r = 0; r < PX; r++) for (let c = 0; c < PX; c++) paint[corner + r * wide + c] = from[r * PX + c]
+      if (a.barrier && addBarrier(cliff, a, i, j)) continue
+      if (t.kind === WATER) continue
+      edges(corner, i, j)
+      const hurdle = a.hurdle[j * a.w + i], bridge = t.kind === Ground.Bridge
+      if (hurdle === Hurdle.Pit) { pit(cliff, i, j, bridge); continue }
+      if (hurdle && hurdle !== Hurdle.Low) addHurdle(cliff, t.region, i, a.level[j * a.w + i] * STEP, j, hurdle === Hurdle.AlongX, hash2(i, j, 11))
+      const lv = bridge ? 1 : a.level[j * a.w + i], y = lv * STEP
+      for (const [u, v] of CORNERS) {
+        pos[n * 3] = i + u; pos[n * 3 + 1] = y; pos[n * 3 + 2] = j + v
+        uv[n * 2] = (i + u - x0) / w; uv[n * 2 + 1] = (j + v - y0) / h
+        n++
       }
-    if (!pos.length) return
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-    const map = texture(canvas)
-    const material = new THREE.MeshLambertMaterial({ map })
-    material.addEventListener('dispose', () => map.dispose())
-    const top = new THREE.Mesh(geo, material)
-    top.receiveShadow = true
-    top.userData.square = `${x0},${y0}`
-    ground.add(top)
-    for (const p of cliff.build()) {
-      const m = new THREE.Mesh(p.geometry, skins[p.skin])
-      m.receiveShadow = m.castShadow = true
-      ground.add(m)
-      m.userData.shared = true
-      m.userData.square = `${x0},${y0}`
-      cliffs.push(p.geometry)
+      const mood = MOODS[t.region], earth = bridge ? ([140, 100, 62] as RGB) : lit(mood.earth, 0.95 + hash2(i, j) * 0.12)
+      const side = (di: number, dj: number, p: [number, number], q: [number, number]) => {
+        const n = inside(a, i + di, j + dj) ? a.level[(j + dj) * a.w + i + di] : 0
+        if (n >= lv) return
+        const low = bridge ? y - 0.16 : n * STEP - (n === 0 ? 0.1 : 0)
+        const lip = bridge ? y : y - 0.12
+        cliff.quad([p[0], low, p[1]], [q[0], low, q[1]], [q[0], lip, q[1]], [p[0], lip, p[1]], earth, bridge ? 'plain' : 'brick')
+        if (!bridge) cliff.quad([p[0], lip, p[1]], [q[0], lip, q[1]], [q[0], y, q[1]], [p[0], y, p[1]], lit(mood.ground[0], 0.9), 'plain')
+      }
+      side(0, 1, [i, j + 1], [i + 1, j + 1])
+      side(1, 0, [i + 1, j + 1], [i + 1, j])
+      side(-1, 0, [i, j], [i, j + 1])
+      side(0, -1, [i + 1, j], [i, j])
     }
+    yield
   }
+  const pond = water?.over(a, x0, y0, w, h)
+  if (pond) { fleeting(pond.geometry); made.push(pond) }
+  if (!n) return made
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n * 3), 3))
+  geo.setAttribute('normal', upright(n))
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv.slice(0, n * 2), 2))
+  const top = new THREE.Mesh(fleeting(geo), ground(bytes, wide, h * PX))
+  top.receiveShadow = true
+  top.userData.painted = true
+  made.push(top)
+  yield
+  for (const p of cliff.build()) {
+    const m = new THREE.Mesh(fleeting(p.geometry), skins[p.skin])
+    m.receiveShadow = m.castShadow = true
+    made.push(m)
+  }
+  return made
 
   /** Marks where the ground rises, which must be plain to see from every side, as the face itself is hidden from most: a dark rim with light behind it along the top, and shade at the foot. */
-  function edges(g: CanvasRenderingContext2D, i: number, j: number) {
+  function edges(corner: number, i: number, j: number) {
     const here = floorAt(a, i, j)
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const there = floorAt(a, i + di, j + dj)
       if (there === here || there === 0) continue
-      const strip = (from: number, wide: number, ink: string) => {
-        g.fillStyle = ink
-        const at = (d: number) => (d > 0 ? PX - from - wide : from)
-        g.fillRect(i * PX + (di ? at(di) : 0), j * PX + (dj ? at(dj) : 0), di ? wide : PX, dj ? wide : PX)
+      const strip = (from: number, thick: number, ink: RGB, alpha: number) => {
+        for (let d = from; d < from + thick; d++) for (let s = 0; s < PX; s++) {
+          const x = di > 0 ? PX - 1 - d : di ? d : s, y = dj > 0 ? PX - 1 - d : dj ? d : s, k = (corner + y * wide + x) * 4
+          for (let c = 0; c < 3; c++) bytes[k + c] = Math.round(ink[c] * alpha + bytes[k + c] * (1 - alpha))
+        }
       }
-      if (there < here) { strip(0, 1, 'rgba(24,14,30,.75)'); strip(1, 1, 'rgba(255,250,215,.45)') }
-      else { strip(0, 2, 'rgba(18,10,28,.5)'); strip(2, 2, 'rgba(18,10,28,.22)') }
+      if (there < here) { strip(0, 1, [24, 14, 30], 0.75); strip(1, 1, [255, 250, 215], 0.45) }
+      else { strip(0, 2, [18, 10, 28], 0.5); strip(2, 2, [18, 10, 28], 0.22) }
     }
   }
 
@@ -125,4 +128,19 @@ export function terrain(a: Area, ground: THREE.Group, cliffs: THREE.BufferGeomet
     if (!open(1, 0)) wall([i + 1, j], [i + 1, j + 1])
     m.quad([i, low, j + 1], [i + 1, low, j + 1], [i + 1, low, j], [i, low, j], a.region[k] === 3 ? [214, 84, 30] : [18, 12, 24], a.region[k] === 3 ? 'glow' : 'plain')
   }
+}
+
+const CORNERS = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]
+
+/** The painted ground, whose pixels go once they are on the graphics card. It is made out here so that nothing in it holds on to what it was made from. */
+function ground(bytes: Uint8Array<ArrayBuffer>, w: number, h: number): THREE.Material {
+  const map = new THREE.DataTexture(bytes, w, h), stuff = new THREE.MeshLambertMaterial({ map })
+  map.colorSpace = THREE.SRGBColorSpace
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 8
+  map.needsUpdate = true
+  map.onUpdate = () => { (map.image as { data: unknown }).data = null }
+  stuff.addEventListener('dispose', () => map.dispose())
+  return stuff
 }

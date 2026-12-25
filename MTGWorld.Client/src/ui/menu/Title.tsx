@@ -3,11 +3,10 @@ import { frameOf, paintBeast } from '../../art/bestiary.ts'
 import { CLICK, CROUCH, paintCharacter, TUCK, type View } from '../../art/characters.ts'
 import type { Pixels, RGB } from '../../art/pixels.ts'
 
-// The picture behind the menu: the castle of the color one picks, out of the game itself (public/title, 1920 by 1080, with
-// nobody in it), and on it, drawn by the page, someone in that color who looks to where the cursor is, a creature going to
-// and fro, and whatever drifts in the air there. It costs next to nothing, as the world itself isn't running yet.
+// What is alive in the picture behind the menu (Menu.tsx, 1920 by 1080, with nobody in it): drawn on it by the page, someone in
+// that color who looks to where the cursor is, a creature going to and fro, and whatever drifts in the air there. It costs next to
+// nothing, as the world itself isn't running yet; but it knows every creature there is, so the menu doesn't wait for it.
 
-export const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green']
 const WIDE = 1920, HIGH = 1080, FPS = 30
 /** How large a pixel of someone standing before the castle is, in the picture's own. */
 const W = 3.5, H = 3.65
@@ -115,11 +114,5 @@ export function Title({ color }: { color: number }) {
     asked = requestAnimationFrame(frame)
     return () => { cancelAnimationFrame(asked); removeEventListener('pointermove', point) }
   }, [])
-  return (
-    <div className="title" aria-hidden="true">
-      {/* All five are there from the start, so that changing color fades from one to the next with nothing to wait for. */}
-      {COLORS.map((name, i) => <img key={name} src={`/title/${name.toLowerCase()}.jpg`} alt="" className={i === color ? 'shown' : undefined} />)}
-      <canvas ref={canvas} />
-    </div>
-  )
+  return <canvas ref={canvas} />
 }
