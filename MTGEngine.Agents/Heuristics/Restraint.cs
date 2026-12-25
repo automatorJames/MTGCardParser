@@ -784,17 +784,34 @@ public static class Restraint
             if (state.Object(use.Source) is not { } from || Characteristics.AbilitiesOf(state, from).ElementAtOrDefault(use.Index) is not ActivatedAbility ability)
                 return false;
             (id, does) = (use.Source, [ability.Effect]);
+            if (ability.Costs.Any(c => CostsAnAttacker(state, me, from, c)))
+                return false;
         }
         else
         {
             (id, var face) = Arriving(state, action);
-            if (face is null)
+            if (face is null || face.Abilities.OfType<AdditionalCost>().Any(c => CostsAnAttacker(state, me, null, c.Cost)))
                 return false;
             does = face.IsInstant || face.IsSorcery ? face.Abilities.OfType<SpellAbility>() : face.IsAura ? face.Abilities.OfType<EnchantAbility>() : Arrivals(face);
         }
         return does.Where(x => x is not null).SelectMany(x => x is EnchantAbility { Target: ObjectSelector worn } ? [worn] : NodeWalker.Nodes(x).OfType<ObjectSelector>().Where(y => y.Quantifier == Quantifier.Target && OnBattlefield(y.Filter)))
             .Any(slot => openers.Select(state.Object).Any(x => Filters.Matches(state, slot.Filter, x, me, id)
                 && TargetIntent.TakesOut(state, new ChooseTargets(me, "Choose a target", [TargetRef.Of(x.Id)], 1, 1, id, slot), x)));
+    }
+
+    /// <summary>Whether the cost takes one of the creatures that would attack out of the attack: tapped or given up, with nothing else to give up (Final Vengeance).</summary>
+    static bool CostsAnAttacker(GameState state, PlayerId me, GameObject source, Cost cost)
+    {
+        bool Attacks(GameObject x) => Search.CombatPlans.CanAttack(state, x, Characteristics.Of(state, x));
+        return cost switch
+        {
+            CompoundCost { Parts: var parts } => parts.Any(c => CostsAnAttacker(state, me, source, c)),
+            CostChoice { Options: var choice } => choice.All(c => CostsAnAttacker(state, me, source, c)),
+            TapSelf or ActionCost { Action: Sacrifice { Objects: Self } } => source is not null && Attacks(source),
+            ActionCost { Action: Sacrifice { Objects: ObjectSelector { Filter: var filter } } } =>
+                !state.Battlefield.Any(x => x.Controller == me && !Attacks(x) && Filters.Matches(state, filter, x, me, source?.Id ?? default)),
+            _ => false,
+        };
     }
 
     /// <summary>What a card does as it enters, or as the door is unlocked.</summary>

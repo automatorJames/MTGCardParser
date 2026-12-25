@@ -77,6 +77,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="LeafAt">With 1 or more, the learned judges' shares are of the position this many turns after the current one, which the rollout passes on its way to the <paramref name="Horizon"/>, where the evaluation judges the rest: two looks at one rollout. 0: all judge where it ends.</param>
 /// <param name="Fed">Nor into a blocker that kills it and lives (<see cref="CombatPlans.Fed"/>), as with <paramref name="Trades"/>, and by a point at least.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
+/// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Lines">In its first main phase, each plan is judged with the best attack to follow it (<see cref="SearchAgent.AttackLines"/>), not the simple bot's: removal, then the attack it opens.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -152,7 +153,8 @@ public sealed record SearchOptions(
     bool Lines = false,
     StrongChoice Strong = null,
     bool Fed = true,
-    bool Along = false);
+    bool Along = false,
+    bool Opening = true);
 
 /// <summary>
 /// How a close choice is played out by good players before it is made (<see cref="SearchOptions.Strong"/>, off by default; <see cref="SearchAgent.StrongPlayer"/> says who they are): the plans near the one chosen are each
@@ -948,6 +950,13 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (_options.Careful && NoKill(probe.State, prompt, ranked))
             return [];
         ranked = FarBehind(probe.State, prompt, ranked);
+        // What opens the way for an attack that wins is tried first of all.
+        if (_options.Opening && prompt.Max == 1 && probe.State.ActivePlayer == prompt.Player && probe.State.Step <= Step.BeginCombat && CombatPlans.Openers(probe.State, prompt.Player) is { Count: > 0 } openers
+            && openers.Select(TargetRef.Of).Where(x => prompt.Candidates.Contains(x) && Heuristics.TargetIntent.TakesOut(probe.State, prompt, probe.State.Object(x.Object.Value))).ToList() is { Count: > 0 } clears)
+        {
+            var way = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards).First(x => clears.Contains(x.Target));
+            ranked = [way, .. ranked.Where(x => !x.Target.Equals(way.Target))];
+        }
         return (_options.Twins ? ranked.DistinctBy(x => Alike(probe.State, x.Target)) : ranked).Take(_options.TargetOptions).Select(first =>
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
@@ -1881,6 +1890,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
         // A pump spell that makes this turn's attack lethal, before combat: not held as a trick, and passing isn't a candidate.
         var lethalMainPump = LethalMainPump(state, state.Priority, options);
+        // Nor is what takes the one blocker away that stands between its attack and the win: held for combat, Live or Die wasn't among its choices, and the
+        // mana for it turned a creature face up (the opponent at 5, tapped out, with Piggy Bank before a 2/2 and a 3/2 flier).
+        var opening = _options.Opening && state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer && options.Any(x => x is CastSpell) && CombatPlans.Openers(state, state.Priority) is { Count: > 0 } openers
+            ? Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell && Heuristics.Restraint.Opens(state, state.Priority, options[i], openers)).ToHashSet() : [];
         // Short of lands with none in hand, what finds one (Expedition Map, cast and then cracked) comes first; its worth too
         // shows only past the horizon.
         var landFinders = LandFinders(state, state.Priority, options);
@@ -1944,7 +1957,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
             // (Nor a pump that wins now, for which passing was dropped: with neither left there was nothing to choose from, and the
             // search divided by zero.)
-            if (holdInstants && !lethalMainPump.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
+            if (holdInstants && !lethalMainPump.Contains(i) && !opening.Contains(i) && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held)
                 && !Heuristics.Restraint.KillsOnlyNow(state, state.Priority, instant))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
