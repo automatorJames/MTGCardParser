@@ -60,13 +60,19 @@ public sealed class GameText(TextWriter writer, bool alone = false)
         return text.ToString();
     }
 
-    void State(Game game)
+    /// <summary>The position as text: each player's life, hand, permanents and graveyard, and the stack. Everything shows, the opponent's hand too: for reading, not for a bot.</summary>
+    internal static string Position(GameState s)
     {
-        var s = game.State;
         string Yard(PlayerState p) => $"graveyard {p.Graveyard.Count} ({p.Graveyard.Select(s.Object).Where(x => x is not null).SelectMany(x => x.Card.Types).Distinct().Count()} types): {string.Join(", ", p.Graveyard.Select(x => s.Object(x)?.Card.Name))}";
         var text = string.Join("\n", s.Players.Select(p => $"    P{p.Id.Value} life {p.Life} library {p.Library.Count} hand [{Names(s, p.Hand)}]\n       {Board(s, p.Id)}\n       {Yard(p)}"));
         if (s.Stack.Count > 0)
             text += $"\n    stack: {string.Join(" / ", s.Stack.Select(x => $"P{x.Controller.Value} {(x.Spell is { } spell ? Name(s, spell) : $"{Name(s, x.Source)}'s {x.Description}")}{(x.Targets is { Count: > 0 } ? $" at {string.Join(", ", x.Targets.Select(t => Name(s, t)))}" : "")}"))}";
+        return text;
+    }
+
+    void State(Game game)
+    {
+        var text = Position(game.State);
         if (text == _shown)
             return;
         _shown = text;

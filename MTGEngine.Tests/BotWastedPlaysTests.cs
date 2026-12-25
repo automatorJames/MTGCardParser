@@ -195,6 +195,8 @@ public sealed class BotWastedPlaysTests
         Assert.Equal(["cast Raging Goblin"], Weighed(manifested, Step.Main1, x => x));
         // Three lands pay for Murder, and not for both: there is something to weigh.
         Assert.Contains(At(true, "Swamp", "Swamp", "Mountain"), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
+        // So it is with a cheaper instant beside it, which could be cast after the creature: a Mountain and a Plains, Lightning Bolt and Lightning Helix.
+        Assert.Contains(Weighed(Board(null, ["Mountain", "Plains"], [], "Raging Goblin", "Lightning Bolt", "Lightning Helix"), Step.Main1, x => x), x => x.Contains("Pass", StringComparison.OrdinalIgnoreCase));
         // Four pay for both.
         Assert.Equal(["cast Raging Goblin"], At(true, "Swamp", "Swamp", "Mountain", "Swamp"));
     }
