@@ -1,5 +1,6 @@
 import type { Sim } from '../sim.ts'
-import { tileAt } from '../area.ts'
+import type { Area } from '../area.ts'
+import { spotsNear } from '../town.ts'
 import { actor } from '../sim/people.ts'
 import type { Actor } from '../sim/types.ts'
 import { type Collector, collectorOf } from '../trade/collectors.ts'
@@ -15,7 +16,7 @@ export interface Collectors extends System {
 export const collectorsOf = (sim: Sim): Collectors => sim.system<Collectors>('collectors')
 
 /** Where they stand, by the square: the first of these that is free. */
-const SPOTS = [[24.2, 16.6], [15.6, 16.6], [20.9, 12.6], [18.6, 19.6], [25.4, 14.6], [14.4, 14.6]]
+const spots = (area: Area) => spotsNear(area, area.square!.x + 3.6, area.square!.y + 1.2, 7, (x, y) => Math.abs(x - area.square!.x) > 2.5 && !area.sites.some(s => Math.hypot(s.ex - x, s.ey - y) < 1.4))
 
 /** Those of the townsfolk who collect, out in the square with their folder. */
 export function collectors(): Collectors {
@@ -28,7 +29,7 @@ export function collectors(): Collectors {
       const is = collectorOf(sim.world, sim.home, town), there = is && sim.actors.find(a => a.name === is.name)
       if (!is) return
       if (there) { me.here = { who: there, is }; return }
-      const [x, y] = SPOTS.find(([x, y]) => !area.blocked[tileAt(area, x, y)] && sim.actors.every(a => Math.hypot(a.x - x, a.y - y) > 1.3)) ?? SPOTS[0]
+      const [x, y] = spots(area).find(([x, y]) => sim.actors.every(a => Math.hypot(a.x - x, a.y - y) > 1.3)) ?? [area.start.x, area.start.y - 3]
       const who = Object.assign(actor(sim, 'villager', town.region, is.name, null, x, y), { variant: is.variant, size: is.size ?? 1, facing: Math.PI / 2, stays: Math.PI / 2, lines: is.hello[0] })
       sim.actors.push(who)
       me.here = { who, is }

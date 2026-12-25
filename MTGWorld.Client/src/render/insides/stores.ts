@@ -7,7 +7,10 @@ import { hex, lit, mix, Pixels } from '../../art/pixels.ts'
 import { boatModel, duckModel, fishModel, gondolaModel, pools, tideShell } from '../../art/stores/tide.ts'
 import { leaves, treeShell, winged } from '../../art/stores/tree.ts'
 import { card, FRAMES } from '../../art/stores/kit.ts'
+import { armModel, binsModel, carModel, cogModel, cogShell, heldModel, RAIL, WHEELS } from '../../art/stores/cog.ts'
+import { camelModel, digShell, grain, jawModel } from '../../art/stores/dig.ts'
 import { vendShell } from '../../art/stores/vend.ts'
+import { fleeceModel, kiteModel, wools, woolShell, yarn } from '../../art/stores/wool.ts'
 import type { Area } from '../../world/area.ts'
 import { hash2 } from '../../world/rng.ts'
 import { planName } from '../../world/shops/stores.ts'
@@ -134,4 +137,54 @@ const vend = both(8, 1.12, { light: [214, 236, 255], sky: [156, 172, 206], brigh
   },
 }))
 
-export const STORES: InsideKind[] = [...guild, ...tide, ...cellar, ...forge, ...tree, ...vend]
+/** Kites that pull at their strings under the roof, and Duchess, who breathes; or the ball, that turns. */
+const wool = both(5, 1.1, { light: [255, 226, 214], sky: [176, 152, 206], bright: 0.72, fog: [40, 28, 50], mote: [255, 232, 240], moteFall: 0.08, motes: 0.7 }, area => ({
+  shell: woolShell,
+  more(kit) {
+    const kites = [0, 1, 2, 3].map(i => loose(kit, kiteModel(i, area.seed), 0, 0, 0)), sheep = area.sites.find(s => s.piece === 'wool sheep'), ball = area.sites.find(s => s.piece === 'wool ball'), loom = area.sites.find(s => s.piece === 'wool loom')!
+    const m = new Model(); if (ball) yarn(m, 0, 0, 0, 1.28, wools(area.seed)[0], 34)
+    const big = sheep ? loose(kit, fleeceModel(), sheep.x, 0, sheep.y, sheep) : loose(kit, m, ball!.x, 1.22, ball!.y, ball)
+    const s = new Model(); s.tube([-0.14, 0, 0], [0.14, 0, 0], 0.045, 0.045, 6, hex('#f0c040')); const shuttle = loose(kit, s, loom.x, 1.72, loom.y + 0.04)
+    return (_, clock) => {
+      kites.forEach((k, i) => { k.position.set(1.8 + (i * (area.w - 3.6)) / 3 + Math.sin(clock * 0.7 + i * 2) * 0.22, 2.5 + Math.sin(clock * 1.1 + i * 1.7) * 0.1, 2.0 + (i % 2) * 0.35); k.rotation.set(-0.35 + Math.sin(clock * 0.9 + i) * 0.15, 0, Math.sin(clock * 1.3 + i * 2.1) * 0.32) })
+      if (sheep) { const u = (clock * 0.24) % 1, up = u < 0.4 ? Math.sin((u / 0.4) * (Math.PI / 2)) : Math.cos(((u - 0.4) / 0.6) * (Math.PI / 2)); big.scale.set(1 + up * 0.018, 1 + up * 0.065, 1 + up * 0.018) } else big.rotation.y = clock * 0.16
+      const t = (clock * 0.55) % 2; shuttle.position.x = loom.x - 0.72 + Math.min(1, Math.max(0, (t < 1 ? t : 2 - t) * 1.4 - 0.2)) * 1.44
+    }
+  },
+}))
+
+/** Hot light through the cloth, a little of the roof coming down, and somebody at the window who is always chewing. */
+const digging = both(6, 1.1, { light: [255, 242, 212], sky: [190, 214, 206], bright: 0.92, fog: [74, 58, 42], mote: [255, 236, 180], moteFall: 0.2, motes: 0.9 }, area => ({
+  shell: digShell,
+  more(kit) {
+    const at = area.sites.find(s => s.piece === 'dig window')!, camel = loose(kit, camelModel(), at.x, 1.05, at.y + 0.28, at), jaw = loose(kit, jawModel(), 0, 0, 0, at), pit = area.sites.find(s => s.piece === 'dig pit' || s.piece === 'dig pool')!
+    const falls = Array.from({ length: 9 }, (_, i) => loose(kit, grain(0.018 + (i % 3) * 0.008), 0, 0, 0)), heap = new Model(); heap.tube([0, 0, 0], [0, 0.26, 0], 0.42, 0.03, 12, hex('#e8d8b0')); loose(kit, heap, pit.x - 3.1, 0, 2.1)
+    for (const [x, k] of [[3.4, 1], [area.w - 3.6, 0.8]]) kit.group.add(kit.soft(shaft([[x - 0.5 * k, 3.2, 1.6], [x + 0.5 * k, 3.2, 1.6]], [[x + 0.1, 0.03, 6.8], [x + 1.6 * k, 0.03, 6.8]], '#fff0c0'), 0.17))
+    return (_, clock) => {
+      camel.position.y = 1.05 + Math.sin(clock * 0.8) * 0.04; camel.rotation.y = Math.sin(clock * 0.31) * 0.4
+      const chew = clock * 3.1; jaw.position.set(at.x + Math.cos(chew) * 0.045, camel.position.y - 0.03 - Math.max(0, Math.sin(chew)) * 0.07, at.y + 0.28); jaw.rotation.y = camel.rotation.y
+      falls.forEach((g, i) => { const u = (clock * 1.3 + i / 9) % 1; g.visible = clock % 11 < 7; g.position.set(pit.x - 3.1 + Math.sin(i * 2.4) * 0.05, 3 * (1 - u * u) + 0.2, 2.1 + Math.cos(i * 2.4) * 0.05) })
+    }
+  },
+}))
+
+/** Lamplight and steam: the wheels go round, the machine sorts, and the train comes by. */
+const works = both(7, 1.14, { light: [255, 226, 184], sky: [160, 168, 160], bright: 0.68, fog: [32, 28, 24], mote: [255, 216, 160], moteFall: -0.25, motes: 0.5 }, area => ({
+  shell: cogShell,
+  more(kit) {
+    const wheels = WHEELS.map(([x, y, k, n], i) => loose(kit, cogModel(k, n, i % 2 ? hex('#b8703a') : hex('#d8a34a')), 1 + x * (area.w - 2) , y, 1.14 + (i % 2) * 0.03)), train = [0, 1, 2, 3, 4].map(n => loose(kit, carModel(n, area.seed), 0, RAIL.y + 0.035, RAIL.z))
+    const at = area.sites.find(s => s.piece === 'cog sorter')!, bins = loose(kit, binsModel(), at.x, 0.38, at.y, at), arm = loose(kit, armModel(), at.x, 0.46, at.y, at), held = FRAMES.map((_, i) => loose(kit, heldModel(i), 0, 0, 0)), long = area.w + 3
+    return (_, clock) => {
+      wheels.forEach((w, i) => { w.rotation.z = (clock * 0.5 * (i % 2 ? -1 : 1) * 0.62) / WHEELS[i][2] })
+      train.forEach((c, i) => { const x = (clock * 0.95) % (long + 5) - i * 0.62; c.position.x = 0.4 + x; c.visible = c.position.x > 1.15 && c.position.x < area.w - 1.15; c.position.y = RAIL.y + 0.035 + Math.abs(Math.sin(clock * 9 + i)) * 0.012 })
+      // It takes one from the hopper at the back, and has the right box come round to it by the time it has turned to the front.
+      const every = 2.4, n = Math.floor(clock / every), u = (clock % every) / every, turn = (a: number) => a * a * (3 - 2 * a), box = (n * 5) % 6, was = ((n - 1) * 5 + 600) % 6, angle = (i: number) => Math.PI / 2 - (i / 6) * Math.PI * 2, from = angle(was), by = (((angle(box) - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI
+      bins.rotation.y = -(from + by * turn(Math.min(1, u * 1.6)))
+      const a = u < 0.25 ? 1 : u < 0.6 ? 1 - turn((u - 0.25) / 0.35) : u < 0.75 ? 0 : turn((u - 0.75) / 0.25)
+      arm.rotation.y = -Math.PI / 2 + a * Math.PI; arm.position.y = 0.46 - (u > 0.6 && u < 0.72 ? Math.sin(((u - 0.6) / 0.12) * Math.PI) * 0.12 : 0) + (a > 0.9 ? 0.12 : 0)
+      held.forEach((c, i) => { c.visible = i === box && u > 0.12 && u < 0.72; if (!c.visible) return; const fall = u > 0.62 ? (u - 0.62) / 0.1 : 0; c.position.set(at.x + Math.cos(arm.rotation.y) * 0.76, arm.position.y + 0.68 - fall * 0.62, at.y - Math.sin(arm.rotation.y) * 0.76); c.rotation.y = arm.rotation.y })
+    }
+  },
+}))
+
+export const STORES: InsideKind[] = [...guild, ...tide, ...cellar, ...forge, ...tree, ...wool, ...digging, ...works, ...vend]

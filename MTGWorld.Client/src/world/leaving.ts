@@ -1,7 +1,7 @@
 import type { Sim } from './sim.ts'
 
 /** The Inn, the Chapel, but No Questions, which is a name. */
-const the = (name: string) => (/^The |(House|Hall|Smithy|Chapel|Cottage|Shop)$/.test(name) ? `the ${name.replace(/^The /, '')}` : name)
+const the = (name: string) => (name === 'Your Shop' ? 'your shop' : /^The |(House|Hall|Smithy|Chapel|Cottage|Shop)$/.test(name) ? `the ${name.replace(/^The /, '')}` : name)
 
 /** What the button that leaves a place says, or null out in the world: one leaves a town or a house, and climbs out of a hole in the ground, or of a painting, which goes by its bare name. */
 export function leaving(sim: Sim): string | null {

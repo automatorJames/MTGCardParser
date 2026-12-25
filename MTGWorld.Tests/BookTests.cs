@@ -76,7 +76,7 @@ public sealed class BookTests(Cards cards) : IDisposable
         // A fake lies in its pocket as if nothing were the matter, but it doesn't count.
         Give(x.Id, page.Take(1), fake: true);
         if (x.Cards.All(c => c.Name != page[0]))
-            Assert.Contains("isn\u2019t right", Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "page/alpha/1")).Message);
+            Assert.Contains("is a fake", Assert.Throws<RefusedException>(() => _books.Fetch(x.Id, "page/alpha/1")).Message);
         Give(x.Id, page.Take(1), "leb");
         var got = _books.Fetch(x.Id, "page/alpha/1");
         Assert.True(got.Coins >= 9 * 4);

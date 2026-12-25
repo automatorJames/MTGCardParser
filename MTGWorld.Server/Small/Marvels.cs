@@ -14,7 +14,7 @@ public sealed record FeatherView(string Card, PlayerView Player);
 public sealed class Marvels(WorldStore store, WorldGame game, Market market, ICalendar calendar, Printings printings) : IWorldModule
 {
     /// <summary>A day of the game is ten minutes of playing. The most purses in one, the least time between two cards, and between two splendid ones.</summary>
-    public const int DayMinutes = 10, Purses = 4, MostCoins = 4, CardMinutes = 45, SplendidMinutes = 360;
+    public const int DayMinutes = 10, Purses = 4, MostCoins = 3, CardMinutes = 90, SplendidMinutes = 360;
     public const string Bird = "Birds of Paradise";
 
     public string Key => "marvels";

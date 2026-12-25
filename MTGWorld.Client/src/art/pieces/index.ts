@@ -1,10 +1,10 @@
 import type { Model } from '../models.ts'
 import { bookstand } from './bookstand.ts'
+import { DWELLINGS_ART } from '../stores/dwellings.ts'
 import { COTTAGE } from './cottage.ts'
 import { PACKRACK } from './packrack.ts'
 import { HALL } from './hall.ts'
 import { GALLERY } from './gallery.ts'
-import { SHOP } from './shop.ts'
 import { SMITHY } from './smithy.ts'
 import { STORES } from './stores.ts'
 import { KEPTSHELF } from './keptshelf.ts'
@@ -23,7 +23,7 @@ export interface PieceArt {
 
 const PIECES = (): PieceArt[] => [
   ...COTTAGE,
-  ...SHOP,
+  ...DWELLINGS_ART,
   bookstand,
   ...SMITHY,
   ...STORES,

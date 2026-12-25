@@ -3,12 +3,13 @@ import { test } from 'node:test'
 import { tileAt } from '../src/world/area.ts'
 import { hourAt } from '../src/world/day.ts'
 import { slept, UP } from '../src/world/robbers/inn.ts'
+import { DWELLINGS } from '../src/world/rooms/dwellings.ts'
 import { Sim } from '../src/world/sim.ts'
 import { keeperOf, storeOf } from '../src/world/shops/stores.ts'
 import { wordOn } from '../src/world/shops/words.ts'
 import { DT, until, worldSeven } from './field.ts'
 
-const still = { x: 0, y: 0 }, LANDS = [0, 1, 2, 3, 4, 8]
+const still = { x: 0, y: 0 }, LANDS = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 const towns = (sim: Sim, land: number) => sim.world.sites.filter(s => s.kind === 'town' && s.region === land)
 function inside(land: number, nth: number, door: number): Sim {
   const sim = new Sim(7, 4, worldSeven())
@@ -35,6 +36,21 @@ for (const land of LANDS) test(`everything in the stores of land ${land} can be 
 test('everything in an inn and in each sort of house can be gone up to and used', () => {
   // Not in the first town, which has a gallery for a chapel.
   for (let door = 1; door < 7; door++) assert.deepEqual(unreached(inside(door % 5, 1, door)), [])
+})
+
+for (const land of LANDS) test(`everything in the inn, the duelists\u2019 hall, the elder\u2019s house and the smithy of land ${land} can be gone up to and used`, () => { for (const door of [1, 2, 3, 4]) assert.deepEqual(unreached(inside(land, 0, door)), []) })
+
+test('no two cottages of a town are alike, nor of a land but for one with more than there are kinds, and everything in each kind can be gone up to and used', () => {
+  const seen = new Set<string>()
+  for (const land of LANDS) {
+    const count = towns(new Sim(7, 4, worldSeven()), land).length, here: string[] = []
+    for (let nth = 0; nth < count; nth++) for (const door of [6, 7]) {
+      const sim = inside(land, nth, door); here.push(sim.area.plan!)
+      if (!seen.has(sim.area.plan!)) { seen.add(sim.area.plan!); assert.deepEqual(unreached(sim), []); assert.equal(sim.actors.length, 1) }
+    }
+    assert.equal(new Set(here).size, Math.min(here.length, DWELLINGS.length), here.join())
+  }
+  assert.equal(seen.size, DWELLINGS.length)
 })
 
 test('nobody stands in a wall, but for keepers behind their counters and those sitting down', () => {

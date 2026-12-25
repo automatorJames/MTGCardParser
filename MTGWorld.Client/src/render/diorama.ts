@@ -34,7 +34,7 @@ import { CLEARINGS, Clearings, moonlight, moonlit, type Seen, yielding } from '.
 import { makeSkins, PX, type Skins, texture } from './skins.ts'
 import { settle, Still } from './still.ts'
 import { CHUNK, terrain } from './terrain.ts'
-import { Air, BLOOM_FROM_LIGHTS, cardShade, color, fleeting, pickGround, projectPoint, shining, Water } from './three.ts'
+import { Air, around, BLOOM_FROM_LIGHTS, cardShade, color, fleeting, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
@@ -302,9 +302,10 @@ export class Diorama {
       this.stage.water = new Water(SURFACE, PX)
       this.stage.ground.add('beyond', this.stage.water.sea(area))
     } else {
-      const apron = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: color(MOODS[area.region[0]].ground[0]) }))
-      apron.rotation.x = -Math.PI / 2
-      apron.position.set(area.w / 2, STEP - 0.05, area.h / 2)
+      // The land goes on all round it, but not beneath it, where there may be water or a hole.
+      if (area.level.includes(0)) this.stage.water = new Water(SURFACE, PX)
+      const apron = new THREE.Mesh(around(area.w, area.h, 150), new THREE.MeshLambertMaterial({ color: color(MOODS[area.region[0]].ground[0]) }))
+      apron.position.y = STEP - 0.05
       apron.userData.painted = true
       this.stage.ground.add('beyond', apron)
     }

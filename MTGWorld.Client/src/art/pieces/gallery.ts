@@ -1,3 +1,4 @@
+import { rng } from '../../world/rng.ts'
 import { Model } from '../models.ts'
 import { hex, lit } from '../pixels.ts'
 import type { PieceArt } from './index.ts'
@@ -15,6 +16,10 @@ export function frameOn(m: Model, w: number, h: number, up: number, z = 0) {
 }
 
 export const GALLERY: PieceArt[] = [
+  { piece: 'fern', model: () => {
+    const m = new Model(), r = rng(129), green = hex('#5f9a48'); m.box(-0.26, 0, -0.26, 0.52, 0.36, 0.52, hex('#9a6a42')); m.box(-0.22, 0.36, -0.22, 0.44, 0.02, 0.44, hex('#4a3226'))
+    for (let i = 0; i < 12; i++) { const a = i * 2.4, d = 0.24 + (i % 3) * 0.05, y = 0.72 + (i % 4) * 0.12; m.tube([0, 0.36, 0], [Math.cos(a) * d, y + 0.02, Math.sin(a) * d], 0.03, 0.005, 4, lit(green, 0.8 + r() * 0.4)); m.soft(Math.cos(a) * d, y, Math.sin(a) * d, 0.1, 0.05, 0.1, lit(green, 0.85 + r() * 0.35), r, 0.1) }
+    return m } },
   { piece: 'painting', model: () => {
     const m = new Model(), { w, h, up } = PICTURE
     frameOn(m, w, h, up, 0.05)
