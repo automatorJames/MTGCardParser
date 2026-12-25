@@ -981,16 +981,18 @@ public static class CombatPlans
     /// player's creatures still untapped (not attacking, or vigilant), each blocking the biggest attacker it can, reaches the
     /// player's life. Search at 7 life sent both its Baleful Strix, its only fliers, at a Jace, and Griselbrand swung back for 7.
     /// </summary>
-    public static bool DeadOnTheSwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack) => SwingBack(state, me, attack) is > 0 and var damage && damage >= state.Player(me).Life;
+    /// <param name="held">As in <see cref="SwingBack"/>.</param>
+    public static bool DeadOnTheSwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack, bool held = false) => SwingBack(state, me, attack, held) is > 0 and var damage && damage >= state.Player(me).Life;
 
     /// <summary>The damage the opponent's creatures would deal the player attacking next, each blocker stopping the biggest attacker it can, by itself or with others where one isn't enough.</summary>
     /// <param name="attack">The player's creatures that attack first, and so don't block unless they have vigilance.</param>
-    public static int SwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack)
+    /// <param name="held">What is tapped and won't untap in their untap step, held down or stunned, doesn't attack: a 16/6 under Stay Hidden kept a creature at home from an attack that won the game.</param>
+    public static int SwingBack(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack, bool held = false)
     {
         if (state.OpponentsOf(me).FirstOrDefault(me) is var opponent && opponent == me)
             return 0;
         var theirs = state.Battlefield.Where(x => x.Controller == opponent).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
-            .Where(x => CanAttack(state, x.Object, x.Traits, later: true)).Select(x => (x.Object, Traits: AsItAttacks(state, x.Object, x.Traits, chosen: false)))
+            .Where(x => CanAttack(state, x.Object, x.Traits, later: true) && !(held && x.Object.Tapped && (x.Object.CountersOf("stun") > 0 || Game.StaysTapped(state, x.Object)))).Select(x => (x.Object, Traits: AsItAttacks(state, x.Object, x.Traits, chosen: false)))
             .Where(x => Dealt(x.Traits) > 0).OrderByDescending(x => Dealt(x.Traits)).ToList();
         var blockers = Blockers(state, x => x == me).Where(x => !attack.Contains(x.Object.Id) || x.Traits.HasKeyword("Vigilance")).ToList();
         var through = 0;

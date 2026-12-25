@@ -61,6 +61,22 @@ public sealed class BotListedPlansTests
         Assert.DoesNotContain(Attacks(Board(["Prodigal Sorcerer", "Hill Giant"], ["Hill Giant"]), tappers: true), x => x.Contains("Prodigal Sorcerer"));
     }
 
+    // The same turn again: with the opponent's one creature held down by Stay Hidden, Stay Silent, the attack of all three wasn't listed, as it would have left nothing to block that creature with.
+    [Fact]
+    public void A_creature_that_stays_tapped_doesnt_swing_back()
+    {
+        var game = Board(["Grizzly Bears"], ["Serra Angel"]);
+        var (bears, angel) = (The(game, "Grizzly Bears"), The(game, "Serra Angel"));
+        ImmutableHashSet<ObjectId> all = [bears];
+        game.Emit(new LifeChanged(P0, 4 - game.State.Player(P0).Life, "test"));
+        Assert.True(CombatPlans.DeadOnTheSwingBack(game.State, P0, all, held: true));
+        game.Emit(new Tapped(angel));
+        // Tapped only: it untaps before it attacks.
+        Assert.True(CombatPlans.DeadOnTheSwingBack(game.State, P0, all, held: true));
+        game.Emit(new CountersChanged(angel, "stun", 1));
+        Assert.False(CombatPlans.DeadOnTheSwingBack(game.State, P0, all, held: true));
+    }
+
     static List<string> Blocks(Game game, bool spare, params string[] attackers)
     {
         game.Emit(new TurnBegan(4, P1));
@@ -134,8 +150,9 @@ public sealed class BotListedPlansTests
             var response = bot.Decide(game, decision);
             if (game.State.Step == Step.Main1 && decision is ChooseAction { Paying: null } choose)
             {
-                Weighed.AddRange(bot.LastSearch.Select(x => x.Plan));
-                First ??= choose.Options[response.Index].ToString();
+                Weighed.AddRange(bot.LastSearch.Select(x => $"{x.Plan} {x.WinChance:0.00}"));
+                if (choose.Options[response.Index] is not PlayLand)
+                    First ??= choose.Options[response.Index].ToString();
             }
             return response;
         }
@@ -155,7 +172,7 @@ public sealed class BotListedPlansTests
         game.PlayTurn(P0);
         Assert.Contains(watched.Weighed, x => x.Contains("Raging Goblin"));
         Assert.True(weighed == watched.Weighed.Any(x => x.Contains("Shattered Yard")), string.Join(" / ", watched.Weighed));
-        Assert.DoesNotContain("Unlock", watched.First);
+        Assert.DoesNotContain("unlock", watched.First);
     }
 
     // 072604-65c3e76be6 T10: Final Vengeance manifested a creature, and Enduring Courage, which gives each creature that enters haste and +2/+0, was cast after it: four damage less

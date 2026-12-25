@@ -936,7 +936,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             // Not an attack that taps the blockers needed against a lethal swing back, while another plan keeps them, unless
             // it could win now (Search sent both Baleful Strix at a Jace at 7 life against Griselbrand).
             var theirLife = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
-            var safe = attacks.Where(a => !CombatPlans.DeadOnTheSwingBack(state, me, a)
+            var safe = attacks.Where(a => !CombatPlans.DeadOnTheSwingBack(state, me, a, held: true)
                 || a.Sum(x => state.Object(x) is { } o ? Math.Max(0, Characteristics.Of(state, o).Power) : 0) >= theirLife).ToList();
             if (safe.Count > 0)
                 attacks = safe;

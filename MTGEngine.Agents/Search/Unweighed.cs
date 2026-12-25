@@ -116,7 +116,7 @@ public sealed partial class SearchAgent
     {
         if (plan.Attackers.Count == 0)
             return "attack: none at all";
-        if (CombatPlans.DeadOnTheSwingBack(state, me, plan.Attackers))
+        if (CombatPlans.DeadOnTheSwingBack(state, me, plan.Attackers, held: true))
             return "attack: dead on the swing back";
         var never = plan.Attackers.Where(a => !listed.Any(x => x.Attackers?.Contains(a) == true)).Select(state.Object).ToList();
         return never.Any(x => CombatPlans.StaysForItsTap(state, x)) ? "attack: a creature that taps for something"
