@@ -712,6 +712,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : TargetIntent.GivesNothing(state, targets, x) ? 0.5 : bearers(x);
         }
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
+        // "With different powers": the best of those alike.
+        if (targets.Unlike is { } unlike)
+            ranked = Filters.DistinctBy(ranked, unlike, state, x => state.Object(x.Target.Object.Value) ?? state.LastKnownOf(x.Target.Object.Value)).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
     }

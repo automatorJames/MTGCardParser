@@ -68,6 +68,31 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void Picks_that_must_differ_say_so_and_two_alike_are_refused()
+    {
+        var plains = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(plains, 30).ToImmutableList());
+        var me = new Recorder();
+        var game = Game.Start([deck, deck], [me, new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        foreach (var _ in Enumerable.Range(0, 6))
+            Put(game, corpus.Catalog.Definition("Forest"), P0, Zone.Battlefield);
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Graveyard);
+        var brute = Put(game, corpus.Catalog.Definition("Runeclaw Bear"), P0, Zone.Graveyard);
+        var big = Put(game, corpus.Catalog.Definition("Hill Giant"), P0, Zone.Graveyard);
+        var past = Put(game, corpus.Catalog.Definition("Seasons Past"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == past), P0);
+        var before = game.State;
+        while (game.State.Stack.Count > 0)
+            game.ResolveStack();
+        var asked = me.Asked.Single(x => x.Unlike is not null);
+        Assert.Equal((3, 2), (asked.Candidates.Count, asked.Max));
+        Assert.EndsWith(", no two with the same mana value", TargetWording.Text(before, asked));
+        Assert.Equal("Runeclaw Bear has the same mana value as another you picked", TargetWording.Refused(before, asked, [TargetRef.Of(bears), TargetRef.Of(brute)]));
+        Assert.Null(TargetWording.Refused(before, asked, [TargetRef.Of(brute), TargetRef.Of(big)]));
+    }
+
+    [Fact]
     public void The_one_creature_an_aura_may_enchant_is_picked_where_the_card_says_whose()
     {
         var (_, me, _, mine, _) = ShelteredByGhosts();

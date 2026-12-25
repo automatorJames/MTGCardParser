@@ -219,6 +219,14 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                     Match.SendPrompt(this, prompt);
                     continue;
                 }
+                if (decision is ChooseTargets several && TargetWording.Refused(state, several, response.Targets) is { } alike)
+                {
+                    prompt = Prompts.ToPrompt(Interlocked.Increment(ref _seq), state, decision);
+                    prompt = prompt with { Text = $"{prompt.Text}. Not allowed: {alike}", Warning = alike };
+                    Pending = prompt;
+                    Match.SendPrompt(this, prompt);
+                    continue;
+                }
                 if (decision is ChooseAction choose)
                     Stops.Answered(state, choose.Options[response.Index]);
                 return (response, false);

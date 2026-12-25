@@ -14,7 +14,27 @@ public static class TargetWording
     /// <summary>The engine's plain prompt for a target, which <see cref="Text"/> words out where it can.</summary>
     public const string Plain = "Choose a target";
 
-    public static string Text(GameState state, ChooseTargets targets)
+    public static string Text(GameState state, ChooseTargets targets) =>
+        Apart(targets) is { } apart ? $"{Asked(state, targets)}, no two with the same {apart}" : Asked(state, targets);
+
+    /// <summary>What no two of the picks may share, in words ("power", "mana value"); null where any may go together.</summary>
+    public static string Apart(ChooseTargets targets) => targets.Unlike?.With?.OfType<Distinct>().FirstOrDefault()?.Characteristic switch
+    {
+        null => null,
+        "EachCardType" => "card type",
+        var other => string.Concat(other.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString())),
+    };
+
+    /// <summary>Why these can't be picked together, null when they can: the engine would keep the first of two alike without a word.</summary>
+    public static string Refused(GameState state, ChooseTargets targets, IReadOnlyList<TargetRef> picked)
+    {
+        if (Apart(targets) is not { } apart || picked is not { Count: > 1 })
+            return null;
+        var kept = Filters.DistinctBy(picked, targets.Unlike, state, x => x.Object is { } id ? state.Object(id) : null).ToList();
+        return picked.FirstOrDefault(x => !kept.Contains(x)) is { Object: { } alike } ? $"{state.Object(alike)?.Card.Name ?? "a card"} has the same {apart} as another you picked" : null;
+    }
+
+    static string Asked(GameState state, ChooseTargets targets)
     {
         if (targets.Prompt != Plain || targets.Slot is not Selector slot)
             return targets.Prompt;

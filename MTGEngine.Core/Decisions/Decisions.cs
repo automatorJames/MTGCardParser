@@ -31,6 +31,12 @@ public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList
 
     /// <summary>For what is given up as a cost: what is done to it, and what the spell or ability being paid for is and aims at (chosen by then). Null otherwise.</summary>
     public CostPayment Paying { get; init; }
+
+    /// <summary>
+    /// The filter whose "with different powers" ("different mana values") holds for what's picked together: every candidate is
+    /// offered, and of two alike only the one picked first counts (Game.Decide). Null: any may go together.
+    /// </summary>
+    public ObjectFilter Unlike { get; init; }
 }
 
 /// <summary>A cost being paid by choosing objects: what happens to them, the spell or the ability's source, and its targets.</summary>
