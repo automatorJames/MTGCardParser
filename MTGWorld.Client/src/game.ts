@@ -177,7 +177,7 @@ export class Game {
   }
 
   private act() {
-    this.sim.act(this.aim())
+    this.sim.act(this.aim(), this.sim.calm ? this.under() : null)
   }
 
   /** Which way a blow goes: towards the cursor as seen from where the slash is drawn, which is above the ground. */
@@ -263,7 +263,7 @@ export class Game {
     if (pace <= 0 || !at) return still
     const way = Math.atan2(at.y - p.y, at.x - p.x), hard = Math.max(0.25, pace)
     this.heading = { way, hard }
-    return { x: Math.cos(way) * hard, y: Math.sin(way) * hard }
+    return { x: Math.cos(way) * hard, y: Math.sin(way) * hard, to: at }
   }
 
   private resize() {

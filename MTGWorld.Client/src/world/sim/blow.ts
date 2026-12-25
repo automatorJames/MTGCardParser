@@ -1,8 +1,8 @@
 import { GRIT, PERSON } from '../mobs.ts'
-import { type Actor, SLASH, slashFrame, sweptTo, turnTo } from './types.ts'
+import { type Actor, type Interest, isActor, SLASH, slashFrame, sweptTo, turnTo } from './types.ts'
 import { lift } from './body.ts'
 import { enter, reachOut } from './places.ts'
-import { stir, stop } from './walk.ts'
+import { stir, stop, visit } from './walk.ts'
 import type { Sim } from '../sim.ts'
 
 // The player's blow, and what it does to whoever it touches.
@@ -115,8 +115,10 @@ export function remove(sim: Sim, a: Actor) {
 }
 
 /** The one button for doing things: it strikes at a mob within reach, or else enters or challenges what is near, or else strikes. */
-export function act(sim: Sim, toward?: number) {
-  if (!sim.encounter) for (const s of sim.systems) if (s.act?.(sim, toward)) return
+export function act(sim: Sim, toward?: number, at: Interest | null = null) {
+  if (!sim.encounter) for (const s of sim.systems) if (s.act?.(sim, toward, at)) return
+  // In town it walks up to whoever is pointed at, as a click on them does, if they are out of reach, or somebody else is within it.
+  if (sim.calm && at && at !== sim.target && (!sim.target || isActor(at))) { visit(sim, at); return }
   if (sim.calm) { reachOut(sim, toward); return }
   if ((sim.guard || sim.near) && !pressed(sim) && !ambusher(sim)) enter(sim)
   else swing(sim, toward)
