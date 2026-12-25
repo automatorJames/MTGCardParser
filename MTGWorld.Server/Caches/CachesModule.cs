@@ -55,7 +55,7 @@ public sealed class CachesModule(WorldStore store, WorldGame game, Market market
             if (card is not null)
                 cards.Add(new NewCopy(card.Name, "found", from, own ? calendar.Sets[since].Code : printings.Any(chance, card.Name, released), n == 0 && chance.NextDouble() < Foil, chance.Next(5, 40)));
         }
-        return new(cards, nook ? chance.Next(6, 13) : chance.Next(2, 7), chance.NextDouble() < Swagged);
+        return new(cards, nook ? chance.Next(7, 15) : chance.Next(2, 8), chance.NextDouble() < Swagged);
     }
 
     public CacheView Open(int player, Opening body, Random chance)
