@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false, bool saveTricks = true, bool doors = true, bool wiseDiscards = true, bool pairs = false, bool trades = false, bool cardWards = true, bool picks = true, bool wiseLands = true, bool wiseCosts = true, bool spared = true, bool equips = false, bool modes = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -106,6 +106,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // "Choose a creature type" (Distant Melody, a lord, Cavern of Souls): its own most common, not one at random (Zombie
             // named with ten Elves out, drawing nothing).
             ChooseOne kind when kind.Prompt == Choices.Prompt("CreatureType") && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
+            // A counterspell cast in answer counters: with the mode left to chance Twist Reality manifested dread every other time while
+            // the spell it was held for resolved, and holding it looked worth half of what it is.
+            ChooseOne { Modes: { Count: > 0 } } answering when modes && Restraint.CounterMode(state, answering) is { } countering => DecisionResponse.Choose(countering),
             // A mode that does nothing isn't picked while another would do something.
             ChooseOne { Modes: { Count: > 0 } modes } moded when Enumerable.Range(0, modes.Count).Where(m => !Restraint.DeadMode(state, decision.Player, modes[m], moded.ModeSource)).ToList() is { Count: > 0 } live
                 && live.Count < moded.Options.Count => DecisionResponse.Choose(live[_rng.Next(live.Count)]),
@@ -449,6 +452,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             {
                 Role.CardFlow or Role.Permanent or Role.Other => true,
                 Role.Removal => WorthRemoving(state, me, CardRoles.Reach(x.Card), CardRoles.Burns(x.Card)),
+                // Nothing came to be countered: its other mode, before the mana is gone.
+                Role.Counter => modes && CardRoles.CountersOrElse(x.Card),
                 _ => false,
             });
 

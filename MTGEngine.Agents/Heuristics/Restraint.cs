@@ -915,6 +915,29 @@ public static class Restraint
         }
     }
 
+    /// <summary>The mode that counters, for certain, an opponent's spell on the stack of at least that mana value (one that lets its controller pay only when they can't), or null.</summary>
+    public static int? CounterMode(GameState state, ChooseOne modes, int leastWorth = 0)
+    {
+        if (modes.Modes is not { Count: > 0 } effects
+            || state.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Controller != modes.Player) is not { Spell: { } spellId } item
+            || state.Object(spellId) is not { Card: var spell } || spell.ManaCost.ManaValue < leastWorth)
+            return null;
+        var opponentMana = ManaPayment.Sources(state, item.Controller).Sum(x => x.Total) + state.Player(item.Controller).Pool.Total;
+        for (var mode = 0; mode < effects.Count; mode++)
+        {
+            var (counter, tax) = effects[mode] switch
+            {
+                CounterSpell plain => (plain, 0),
+                UnlessPaid { Effect: CounterSpell inner, Payment.Cost: PayMana { Symbols: var symbols } } => (inner, ManaCost.Parse(string.Concat(symbols)).ManaValue),
+                _ => (null, 0),
+            };
+            if (counter is null || tax > 0 && opponentMana >= tax || DeadMode(state, modes.Player, effects[mode], modes.ModeSource))
+                continue;
+            return mode;
+        }
+        return null;
+    }
+
     /// <summary>
     /// Whether "target creature can't attack or block this turn" can't change this turn's combat: on its own turn, no creature
     /// of its own can still attack (so no block to stop); on the opponent's, their attack is declared already, or no creature

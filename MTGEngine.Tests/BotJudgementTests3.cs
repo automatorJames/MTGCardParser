@@ -896,4 +896,31 @@ public sealed class BotJudgementTests3
         Assert.Contains(casting.State.Battlefield, x => x.Card.Name == "Craw Wurm");
         Assert.Null(casting.State.Object(The(casting, "Glimmerlight")).AttachedTo);
     }
+
+    // Twist Reality ("counter target spell, or manifest dread"), held through the opponent's turn in the bot's look ahead, manifested dread every
+    // other time a spell came and did nothing when none did: Glimmerburst was cast before the opponent's second main phase instead.
+    [Fact]
+    public void The_simple_player_counters_with_a_modal_counterspell_and_uses_its_other_mode_when_nothing_comes()
+    {
+        // Of ten turns of the opponent's with three Islands open: how often its creature was countered, how often dread was manifested.
+        (int Countered, int Manifested) Held(bool modes, bool comes)
+        {
+            var (countered, manifested) = (0, 0);
+            for (var seed = 1; seed <= 10; seed++)
+            {
+                var game = Board(new HeuristicAgent(seed), new HeuristicAgent(seed + 100, instantChance: 0, modes: modes), "Forest", 2, [("Island", P1, Zone.Battlefield), ("Island", P1, Zone.Battlefield), ("Island", P1, Zone.Battlefield),
+                    ("Twist Reality", P1, Zone.Hand), .. comes ? new[] { ("Grizzly Bears", P0, Zone.Hand) } : []]);
+                game.PlayTurn(P0);
+                if (comes && game.State.Player(P0).Graveyard.Any(x => game.State.Object(x).Card.Name == "Grizzly Bears"))
+                    countered++;
+                if (game.State.Battlefield.Any(x => x.Controller == P1 && x.FaceDown))
+                    manifested++;
+            }
+            return (countered, manifested);
+        }
+        Assert.Equal((10, 0), Held(true, comes: true));
+        Assert.InRange(Held(false, comes: true).Countered, 1, 9);
+        Assert.Equal((0, 10), Held(true, comes: false));
+        Assert.Equal((0, 0), Held(false, comes: false));
+    }
 }

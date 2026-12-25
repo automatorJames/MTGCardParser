@@ -841,24 +841,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
     /// </summary>
     public static int? HardCounter(GameState state, ChooseOne modes)
     {
-        if (modes.Modes is not { Count: > 0 } effects
-            || state.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Controller != modes.Player) is not { Spell: { } spellId } item
-            || state.Object(spellId) is not { Card: var spell } || spell.ManaCost.ManaValue < 4)
-            return null;
-        var opponentMana = ManaPayment.Sources(state, item.Controller).Sum(x => x.Total) + state.Player(item.Controller).Pool.Total;
-        for (var mode = 0; mode < effects.Count; mode++)
-        {
-            var (counter, tax) = effects[mode] switch
-            {
-                MTGRulesIR.Model.CounterSpell plain => (plain, 0),
-                MTGRulesIR.Model.UnlessPaid { Effect: MTGRulesIR.Model.CounterSpell inner, Payment.Cost: MTGRulesIR.Model.PayMana { Symbols: var symbols } } => (inner, ManaCost.Parse(string.Concat(symbols)).ManaValue),
-                _ => (null, 0),
-            };
-            if (counter is null || tax > 0 && opponentMana >= tax || Heuristics.Restraint.DeadMode(state, modes.Player, effects[mode], modes.ModeSource))
-                continue;
-            return mode;
-        }
-        return null;
+        return Heuristics.Restraint.CounterMode(state, modes, leastWorth: 4);
     }
 
     /// <summary>A mode worth trying: one that would do something, or any while none would.</summary>
