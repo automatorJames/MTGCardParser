@@ -83,7 +83,7 @@ export const duelhalls: Furnished[] = RINGS.map(({ name, tall, lines }, region) 
   return home(hallName(region), [15, 11], [
     thing('hall board', [7.5, region === 4 ? 1.62 : 1.4], [5, 1, 9, 1], 'Standings', [7.5, 2.6], 2.1, 2.6, ['\u201cWins\u201d and \u201cMoral Wins\u201d have separate columns. One is much longer.', 'Your name isn\u2019t on it. Yet. There\u2019s a space, though, and somebody has drawn a small hat over it.']),
     thing('hall ring', [ring, 6.4], [left, 5, left + 2, 7], name, [ring, 8.6], 2.2, tall, lines),
-    ...tables.map(([x, y], i): Furniture => ({ piece: 'hall table', at: [x, y], on: [Math.floor(x - 0.9), Math.floor(y), Math.floor(x + 0.6), Math.floor(y)], use: { name: 'A game going on', from: [x, y + 1.1], reach: 1.5, tall: 1.3, lines: COURTS[i], prompt: () => 'Watch the game' } })),
+    ...tables.map(([x, y], i): Furniture => ({ piece: 'hall table', at: [x, y], on: [Math.floor(x - 0.9), Math.floor(y), Math.floor(x + 0.6), Math.floor(y)], use: { name: 'A game going on', from: [x, y + 1.1], reach: 1.5, tall: 1.3, lines: COURTS[i], prompt: 'Watch the game' } })),
     thing('hall dummy', [dummy, 9.1], [dummy - 1, 9, dummy, 9], 'Straw Duelist', [dummy < 7 ? 3.3 : 11.7, 9.1], 1.7, 2.1, ['It never blocks. It never blinks. It\u2019s third in the standings.', 'You give it a stern look. It gives you nothing.']),
     thing('hall rack', [12.8, 1.5], [12, 1, 13, 1], 'Deck Library', [12.7, 2.6], 1.7, 2.3, ['Decks lent out by the hour. Every one is missing a Mountain.', '\u201cReturn them shuffled. Return them AT ALL.\u201d']),
     CHEST(2.1, 1.7, [3.4, 2.6]),
