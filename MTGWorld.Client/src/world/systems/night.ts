@@ -67,7 +67,7 @@ const MUTTERS = ['Five more minutes.', 'Mmf.', 'Is it Tuesday?', 'I pass the tur
 const EVENINGS = ['The light is going. They will be putting out the lanterns in town.', 'Dusk. Somewhere a raccoon is putting on a coat.', 'It is getting dark. An inn would have a bed for you.', 'Evening. The honest folk go in, and the others come out.']
 
 export function night(): Night {
-  let dark = false, next = 9, star = 25, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1, was = false
+  let dark = false, next = 9, star = 14, odd = 14, flower = 4, scan = 0, ids = 0, last = '', told = -1, was = false
   const asleep = new Set<Actor>()
 
   /** What a creature of the day does at night. Struck, it turns over. */
@@ -83,7 +83,7 @@ export function night(): Night {
   const hush = (sim: Sim) => {
     for (const a of sim.mobs) {
       const b = a.traits?.behavior
-      if ((b !== 'roam' && b !== 'ambush') || a.mind || a.post || (b === 'ambush' && a.mood === 'chase')) continue
+      if ((b !== 'roam' && b !== 'ambush' && b !== 'flee') || a.mind || a.post || (b === 'ambush' && a.mood === 'chase')) continue
       a.mind = doze
       a.vain = 0
       a.fedUp = false
@@ -172,7 +172,7 @@ export function night(): Night {
       sim.happen('beaten', r.a)
       if (me.hearts < me.most && sim.random() < 0.5) leaveOut(sim, 'heart', { x: r.a.x, y: r.a.y })
       // A breather, and the longer the harder it was.
-      next = Math.max(next, 9 + r.kind.hearts)
+      next = Math.max(next, 6 + r.kind.hearts)
     },
     clear(sim) {
       for (const r of me.robbers) { me.gone(sim, r); const i = sim.mobs.indexOf(r.a); if (i >= 0) sim.mobs.splice(i, 1) }
@@ -186,7 +186,7 @@ export function night(): Night {
       me.words = me.words.filter(o => o.left > 0)
       me.robbers = me.robbers.filter(r => sim.mobs.includes(r.a))
       const now = hour >= DUSK || hour < ENDS
-      if (now !== dark) { dark = now; if (now) { next = me.nights ? 6 : 9; returned(sim) } else wake(sim) }
+      if (now !== dark) { dark = now; if (now) { next = me.nights ? 5 : 8; returned(sim) } else wake(sim) }
       me.over = !now
       if (hour >= WARNS && hour < DUSK && told !== sim.day) { told = sim.day; if (me.letter === 'due') me.letter = 'shown'; else sim.notice = EVENINGS[Math.floor(sim.random() * EVENINGS.length)] }
       if (sim.area.kind === 'town') { if (bedtime(sim)) innkeeper(sim); else innkeeperGone(sim) }
@@ -210,13 +210,13 @@ export function night(): Night {
       // Nobody comes for someone who isn't there, nor into the light.
       if (me.idle > 3 || me.safe(sim, p.x, p.y)) return
       star -= dt; odd -= dt; flower -= dt
-      if (star < 0) { star = 55 + sim.random() * 35; const at = spot(sim, 7, 10); if (at) leaveOut(sim, 'star', at) }
+      if (star < 0) { star = 38 + sim.random() * 24; const at = spot(sim, 7, 10); if (at) leaveOut(sim, 'star', at) }
       if (odd < 0) { odd = 45 + sim.random() * 35; const at = spot(sim, 9, 13); if (at) leaveOut(sim, 'odd', at, ODD[Math.floor(sim.random() * ODD.length)].what) }
       if (flower < 0) { flower = 12 + sim.random() * 8; const at = me.finds.filter(f => f.kind === 'flower').length < 4 && spot(sim, 9, 14, (x, y) => sim.world.ground[y * sim.world.w + x] === Ground.Natural); if (at) leaveOut(sim, 'flower', at) }
       const about = me.robbers.filter(r => r.doing !== 'thief' && r.doing !== 'leave').length, most = Math.min(3, 1 + (me.nights >= 1 ? 1 : 0) + (me.nights >= 4 ? 1 : 0))
       if ((next -= dt) > 0 || about >= most || me.robbers.length > 3) return
       const key = whom(sim), at = spot(sim, 10.5, 13.5, key === 'dennis' ? byRoad(sim) : undefined)
-      next = at ? 13 + sim.random() * 10 : 1
+      next = at ? 9 + sim.random() * 8 : 1
       if (!at) return
       last = key
       const r = appear(sim, me, key, at.x, at.y)

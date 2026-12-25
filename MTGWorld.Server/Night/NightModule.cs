@@ -59,14 +59,14 @@ public sealed class NightModule(WorldStore store, WorldGame game, Market market)
         var night = world.MapGroup("/players/{id:int}/night");
         night.MapPost("/open", (int id) => Open(id));
         night.MapPost("/rob", (int id, RobBody body) => Rob(id, body.Robber, body.Takes));
-        night.MapPost("/taken/{taken:int}/back", (int id, int taken) => Back(id, taken));
-        night.MapPost("/taken/{taken:int}/gone", (int id, int taken) => Gone(id, taken));
+        night.MapPost("/taken/{taken:int}/back", (int id, int taken) => new { Player = Back(id, taken) });
+        night.MapPost("/taken/{taken:int}/gone", (int id, int taken) => new { Player = Gone(id, taken) });
         night.MapPost("/spoils", (int id, SpoilsBody body) => Spoils(id, body.Robber, body.Night));
         night.MapPost("/find", (int id, NightFindBody body) => Find(id, body.Kind, body.Night));
         night.MapPost("/bed", (int id) => Sleep(id));
         night.MapPost("/faint", (int id) => Faint(id));
         night.MapGet("/pawned", (int id) => AllPawned(id));
-        night.MapPost("/pawned/{taken:int}/buy", (int id, int taken) => Redeem(id, taken));
+        night.MapPost("/pawned/{taken:int}/buy", (int id, int taken) => new { Player = Redeem(id, taken) });
     }
 
     public object View(int player) => new { bed = Bed, pawned = store.Together(w => w.Scalar<int>("select count(*) from WorldTaken where PlayerId = @player and State = 2 and Name is not null", new { player })) };
