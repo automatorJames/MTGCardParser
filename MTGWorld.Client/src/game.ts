@@ -86,7 +86,11 @@ export class Game {
     this.watch.observe(host)
     this.resize()
     this.raf = requestAnimationFrame(this.loop)
+    addEventListener('pagehide', this.gone)
   }
+
+  /** The page is left for good. What it had on the graphics card is given back at once, and not whenever the browser next tidies up, by when it may have been loaded several times over. */
+  private readonly gone = (e: PageTransitionEvent) => { if (!e.persisted) this.dispose() }
 
   private apply() {
     const s = settings.get()
@@ -323,6 +327,7 @@ export class Game {
 
   dispose() {
     cancelAnimationFrame(this.raf)
+    removeEventListener('pagehide', this.gone)
     this.watch.disconnect()
     this.unheard()
     this.unmapped.abort()

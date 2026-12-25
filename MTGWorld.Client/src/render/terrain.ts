@@ -8,7 +8,7 @@ import { type Area, floorAt, Ground, Hurdle, inside } from '../world/area.ts'
 import { hash2 } from '../world/rng.ts'
 import { STEP } from '../world/sim.ts'
 import { PX, type Skins } from './skins.ts'
-import { upright, type Water } from './three.ts'
+import { fleeting, upright, type Water } from './three.ts'
 
 /** The ground is made in squares this many tiles wide, so that only those about the player need be made, and only those in view drawn. */
 export const CHUNK = 48
@@ -25,14 +25,6 @@ function tile(t: Tile): Uint32Array {
   }
   return c
 }
-
-/** Lets go of what a shape is made of once the graphics card has it, but for the places of its corners if it is to be pointed at. Should the card lose it, it has to be made anew (Diorama.anew). */
-export function fleeting(g: THREE.BufferGeometry, pointed = false): THREE.BufferGeometry {
-  g.computeBoundingSphere()
-  for (const [name, a] of [...Object.entries(g.attributes), ...(g.index ? [['index', g.index]] : [])] as [string, THREE.BufferAttribute][]) if (!pointed || name !== 'position') a.onUpload(forget)
-  return g
-}
-function forget(this: THREE.BufferAttribute) { this.array = this.array.slice(0, 0) }
 
 /**
  * One square of the ground, by its corner: a picture, sixteen pixels to a tile, laid over stepped blocks, with the water in it. It is

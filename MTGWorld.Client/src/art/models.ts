@@ -9,9 +9,26 @@ export type Skin = 'plain' | 'brick' | 'roof' | 'glow'
 type V3 = [number, number, number]
 
 const scratch = new THREE.Color()
+/** The last color asked for, as most faces are of the same one as the face before. */
+let was: RGB = [-1, 0, 0], is: V3 = [0, 0, 0]
 const linear = (c: RGB): V3 => {
+  if (c[0] === was[0] && c[1] === was[1] && c[2] === was[2]) return is
   scratch.setRGB(Math.min(1, c[0] / 255), Math.min(1, c[1] / 255), Math.min(1, c[2] / 255), THREE.SRGBColorSpace)
-  return [scratch.r, scratch.g, scratch.b]
+  was = [c[0], c[1], c[2]]
+  return (is = [scratch.r, scratch.g, scratch.b])
+}
+
+/** A ball of so many faces: the corners of each, and for each of them which are at the same place, by a number. */
+const balls: { at: THREE.Vector3[]; same: number[]; places: number }[] = []
+function ball(detail: number) {
+  if (balls[detail]) return balls[detail]
+  const g = new THREE.IcosahedronGeometry(1, detail).getAttribute('position'), places = new Map<string, number>(), at: THREE.Vector3[] = [], same: number[] = []
+  for (let i = 0; i < g.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(g, i), key = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`
+    if (!places.has(key)) places.set(key, places.size)
+    at.push(v); same.push(places.get(key)!)
+  }
+  return (balls[detail] = { at, same, places: places.size })
 }
 
 export class Model {
@@ -65,15 +82,12 @@ export class Model {
   }
 
   blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, rough = 0.18) {
-    const g = new THREE.IcosahedronGeometry(1, 1).getAttribute('position')
-    const push = new Map<string, number>()
+    const { at: g, same } = ball(1), push: number[] = []
     const at = (i: number): V3 => {
-      const key = `${g.getX(i).toFixed(3)},${g.getY(i).toFixed(3)},${g.getZ(i).toFixed(3)}`
-      let k = push.get(key)
-      if (k === undefined) push.set(key, (k = 1 + (r() - 0.5) * rough * 2))
-      return [x + g.getX(i) * rx * k, y + g.getY(i) * ry * k, z + g.getZ(i) * rz * k]
+      const k = (push[same[i]] ??= 1 + (r() - 0.5) * rough * 2), v = g[i]
+      return [x + v.x * rx * k, y + v.y * ry * k, z + v.z * rz * k]
     }
-    for (let i = 0; i < g.count; i += 3) this.tri(at(i), at(i + 1), at(i + 2), lit(c, 0.94 + r() * 0.14))
+    for (let i = 0; i < g.length; i += 3) this.tri(at(i), at(i + 1), at(i + 2), lit(c, 0.94 + r() * 0.14))
   }
 
   /**
@@ -81,29 +95,32 @@ export class Model {
    * keener, the narrower the edge between one face and the next.
    */
   soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, r: () => number, worn = 0, moss?: RGB, keen = 14) {
-    const g = new THREE.IcosahedronGeometry(1, worn > 0.15 ? 3 : 2).getAttribute('position'), n = g.count
+    const { at: g, same, places } = ball(worn > 0.15 ? 3 : 2), n = g.length
     // A keen one is cut on every side, so that no part of it is left a ball.
     const cuts = keen > 14 ? Array.from({ length: 13 }, (_, i) => {
       const up = 1 - ((i + 0.5) / 13) * 2, a = i * 2.4 + r() * 0.7, w = Math.sqrt(1 - up * up)
       return { d: new THREE.Vector3(Math.cos(a) * w + (r() - 0.5) * 0.4, up + (r() - 0.5) * 0.4, Math.sin(a) * w + (r() - 0.5) * 0.4).normalize(), at: 1 - worn * (0.4 + r() * 0.6) }
     }) : worn > 0 ? Array.from({ length: 9 }, () => { const d = new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).normalize(); return { d, at: 1 - worn * (0.35 + r() * 0.65) } }) : []
-    const pts: THREE.Vector3[] = [], cut: number[] = [], key: string[] = [], turned = new Map<string, THREE.Vector3>()
+    const pts: THREE.Vector3[] = [], cut: number[] = [], turned = Array.from({ length: places }, () => new THREE.Vector3()), u = new THREE.Vector3(), w = new THREE.Vector3()
+    // The same place is cut the same way in every face it is a corner of.
+    const known: number[] = []
     for (let i = 0; i < n; i++) {
-      const v = new THREE.Vector3().fromBufferAttribute(g, i)
+      const v = g[i], before = known[same[i]]
+      if (before !== undefined) { cut.push(cut[before]); pts.push(pts[before]); continue }
+      known[same[i]] = i
       // The nearest cut decides how far out the surface lies, and two that meet are blended.
       let sum = Math.exp(-keen), least = 1, on = 0
       cuts.forEach(({ d, at }, c) => { const f = v.dot(d); if (f <= 0.05) return; sum += Math.exp((-keen * at) / f); if (at / f < least) { least = at / f; on = c + 1 } })
       const far = -Math.log(sum) / keen
       cut.push(on)
-      key.push(`${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`)
       pts.push(new THREE.Vector3(v.x * rx * far, v.y * ry * far, v.z * rz * far))
     }
     for (let i = 0; i < n; i += 3) {
-      const f = new THREE.Vector3().subVectors(pts[i + 1], pts[i]).cross(new THREE.Vector3().subVectors(pts[i + 2], pts[i]))
-      for (let k = i; k < i + 3; k++) { const t = turned.get(key[k]); if (t) t.add(f); else turned.set(key[k], f.clone()) }
+      const f = u.subVectors(pts[i + 1], pts[i]).cross(w.subVectors(pts[i + 2], pts[i]))
+      for (let k = i; k < i + 3; k++) turned[same[k]].add(f)
     }
-    for (const t of turned.values()) t.normalize()
-    const at = (k: number): V3 => [x + pts[k].x, y + pts[k].y, z + pts[k].z], nor = (k: number): V3 => { const t = turned.get(key[k])!; return [t.x, t.y, t.z] }
+    for (const t of turned) t.normalize()
+    const at = (k: number): V3 => [x + pts[k].x, y + pts[k].y, z + pts[k].z], nor = (k: number): V3 => { const t = turned[same[k]]; return [t.x, t.y, t.z] }
     for (let i = 0; i < n; i += 3) {
       const up = (nor(i)[1] + nor(i + 1)[1] + nor(i + 2)[1]) / 3
       // Each face of a keen one has a shade of its own, as cut stone does.
@@ -127,6 +144,21 @@ export class Model {
     x -= o; z -= o
     this.tri([x, y, Z], [X, y, Z], tip, c, 'roof'); this.tri([X, y, Z], [X, y, z], tip, c, 'roof')
     this.tri([X, y, z], [x, y, z], tip, c, 'roof'); this.tri([x, y, z], [x, y, Z], tip, c, 'roof')
+  }
+
+  /** The same in pieces, by squares so many tiles wide, so that of something large only what is in view need be drawn. */
+  split(size: number): Model[] {
+    const all = new Map<string, Model>()
+    for (const [skin, p] of this.parts) for (let t = 0; t < p.pos.length; t += 9) {
+      const key = `${Math.floor(p.pos[t] / size)},${Math.floor(p.pos[t + 2] / size)}`
+      let m = all.get(key)
+      if (!m) all.set(key, (m = new Model()))
+      let to = m.parts.get(skin)
+      if (!to) m.parts.set(skin, (to = { pos: [], nor: [], col: [], uv: [] }))
+      for (let k = t; k < t + 9; k++) { to.pos.push(p.pos[k]); to.nor.push(p.nor[k]); to.col.push(p.col[k]) }
+      for (let k = (t / 9) * 6; k < (t / 9) * 6 + 6; k++) to.uv.push(p.uv[k])
+    }
+    return [...all.values()]
   }
 
   /** One geometry per skin. */

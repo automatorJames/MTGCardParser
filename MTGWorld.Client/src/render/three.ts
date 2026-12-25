@@ -56,6 +56,14 @@ export const BLOOM_FROM_LIGHTS = `
     gl_FragColor = vec4(c.rgb * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
   }`
 
+/** Lets go of what a shape is made of once the graphics card has it, but for the places of its corners if it is to be pointed at. Should the card lose it, it has to be made anew (Diorama.anew). */
+export function fleeting(g: THREE.BufferGeometry, pointed = false): THREE.BufferGeometry {
+  g.computeBoundingSphere()
+  for (const [name, a] of [...Object.entries(g.attributes), ...(g.index ? [['index', g.index]] : [])] as [string, THREE.BufferAttribute][]) if (!pointed || name !== 'position') a.onUpload(forget)
+  return g
+}
+function forget(this: THREE.BufferAttribute) { this.array = this.array.slice(0, 0) }
+
 /** Normals that all point up, for so many corners. */
 export const upright = (n: number): THREE.BufferAttribute => { const a = new Int8Array(n * 4); for (let i = 0; i < n; i++) a[i * 4 + 1] = 127; return new THREE.BufferAttribute(a, 4, true) }
 

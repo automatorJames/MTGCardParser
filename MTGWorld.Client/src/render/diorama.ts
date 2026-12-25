@@ -30,8 +30,8 @@ import { atHour, MoodBlend, strengths } from './mood.ts'
 import { makeShows } from './shows/index.ts'
 import { makeSkins, PX, type Skins, texture } from './skins.ts'
 import { settle, Still } from './still.ts'
-import { CHUNK, fleeting, terrain } from './terrain.ts'
-import { Air, BLOOM_FROM_LIGHTS, cardShade, color, pickGround, projectPoint, shining, Water } from './three.ts'
+import { CHUNK, terrain } from './terrain.ts'
+import { Air, BLOOM_FROM_LIGHTS, cardShade, color, fleeting, pickGround, projectPoint, shining, Water } from './three.ts'
 
 // The look of the game: flat pixel-art people and trees standing up in a lit 3D diorama, seen through a lens with a shallow focus.
 
@@ -69,6 +69,11 @@ const Lens = {
 
 /** What stands for one actor: its picture, its shape seen through things, and the mark beneath it while it is in the air. */
 interface Stand { landed: number; body: THREE.Mesh; ghost: THREE.Mesh | null; blob: THREE.Mesh; born: number; dir: number }
+
+/** One picture of somebody, with what it takes to draw it, and when it was last shown. */
+interface Sprite { at: number; body: THREE.MeshLambertMaterial; shade: THREE.Material; ghost: THREE.MeshBasicMaterial | null; ring: THREE.MeshBasicMaterial | null }
+/** How many pictures of people and beasts are kept before those are let go of that haven't been seen for so many seconds. There are tens of thousands in all. */
+const SPRITES = { most: 1500, idle: 60 }
 
 /** The views that make up a full turn, by eighths from facing right and round by the front; the second half of each side is the first mirrored. */
 const TURN: { view: View; left: boolean }[] = [
@@ -146,7 +151,7 @@ export class Diorama {
   private readonly mood = new MoodBlend()
   private readonly skins: Skins
   private readonly models = new Map<string, { skin: Skin; geometry: THREE.BufferGeometry }[]>()
-  private readonly sprites = new Map<string, { body: THREE.Material; shade: THREE.Material; ghost: THREE.Material | null; ring: THREE.Material | null }>()
+  private readonly sprites = new Map<string, Sprite>()
   private readonly plants = new Map<string, { leaf: THREE.Material; shade: THREE.Material }>()
   /** The hero's striking arm, and its pictures by color and by which way it points. */
   private readonly arm: THREE.Mesh
@@ -196,6 +201,8 @@ export class Diorama {
   private sudden = true
   private readonly views = [new THREE.Frustum(), new THREE.Matrix4()] as const
   private readonly shaders = new Set<object>()
+  /** How many pictures there have been of the open. */
+  private drawn = 0
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
@@ -386,6 +393,8 @@ export class Diorama {
     for (const o of this.stages.splice(0)) this.strike(o)
     for (const parts of this.models.values()) for (const p of parts) p.geometry.dispose()
     this.models.clear()
+    this.shaders.clear()
+    this.drawn = 0
     this.load(this.area)
   }
 
@@ -479,9 +488,11 @@ export class Diorama {
     const key = `${a.look}/${a.region}/${a.variant}/${view}/${left}/${step}/${reach}/${shine}/${sooty}/${struck}/${hat}/${tick}`
     let m = this.sprites.get(key)
     if (!m) {
+      if (this.sprites.size >= SPRITES.most) this.unseen()
       const drawn = beast ? paintBeast(a.look as BeastLook, view as BeastView, step) : paintCharacter(a.look, a.region, view, step, eight && left, reach, a.variant, struck), topped = hat ? wear(drawn, hat, view, step, left, tick) : drawn, p = left ? topped.mirror() : topped, map = texture(p.canvas())
       const body = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: sooty ? 0x5e5560 : 0xffffff })
       m = {
+        at: 0,
         shade: cardShade(),
         body: shining(body, hat ? (HATS[hat] as HatArt).glow ?? shine : shine, true),
         ghost: eight ? new THREE.MeshBasicMaterial({ map: texture(p.shadow().canvas()), alphaTest: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: [this.waterline] })
@@ -491,7 +502,18 @@ export class Diorama {
       }
       this.sprites.set(key, m)
     }
+    m.at = this.clock
     return m
+  }
+
+  /** Lets go of the pictures of those who haven't been about for a while. */
+  private unseen() {
+    for (const [key, m] of this.sprites) {
+      if (this.clock - m.at < SPRITES.idle) continue
+      for (const it of [m.body, m.ghost, m.ring]) { it?.map?.dispose(); it?.dispose() }
+      m.shade.dispose()
+      this.sprites.delete(key)
+    }
   }
 
   /** The picture of a plant as a material, which the ambushers' cover shares with the rest of the greenery. */
@@ -859,8 +881,12 @@ export class Diorama {
     this.lens.uniforms.moonlit.value = shut ? 0 : dark
     this.stage.water?.tick(dt)
     this.leaveOut()
+    // Not in the first picture: its shadows are drawn before the lights are counted, and would be rehearsed for none.
+    const all = !shut && this.drawn++ === 1 ? this.rehearse(at) : null
+    if (all) this.scene.add(all)
     this.composer.render(dt)
     this.keepShaders()
+    if (all) this.dismiss(all)
   }
 
   /** Leaves out what stands neither in view nor where the sun looks for shadows. */
@@ -873,6 +899,57 @@ export class Diorama {
       views.push(sun.shadow.getFrustum())
     }
     for (const l of layersOf(this.stage)) l.show(views)
+  }
+
+  /**
+   * Draws one of each kind of thing that may turn up on the road, too small to be seen: the first of a kind holds the picture up for as
+   * much as a tenth of a second, while its shader is made, and that is to be over before the walk begins. A kind that is missing here
+   * works just as well, and is felt once.
+   */
+  private rehearse(at: THREE.Vector3): THREE.Group {
+    const all = new THREE.Group(), { map } = this.blob, { DoubleSide, AdditiveBlending, GreaterDepth } = THREE, cut = { map, alphaTest: 0.5, side: DoubleSide }, card = this.card
+    const add = (material: THREE.Material, { many = false, shade = false, solid = false } = {}) => {
+      const m = many ? new THREE.InstancedMesh(card, material, 1) : new THREE.Mesh(card, material)
+      if (many) (m as THREE.InstancedMesh).setMatrixAt(0, new THREE.Matrix4())
+      if (shade) m.customDepthMaterial = cardShade()
+      m.castShadow = shade || solid
+      m.receiveShadow = solid
+      m.frustumCulled = false
+      all.add(m)
+    }
+    const { MeshLambertMaterial: Lit, MeshBasicMaterial: Flat } = THREE
+    for (const many of [false, true]) {
+      for (const skin of Object.values(this.skins)) add(skin, { many, solid: true })
+      add(new Lit(cut), { many, shade: true })
+      add(this.skins.glow, { many })
+    }
+    // People, who they are behind things, and the ring about them.
+    add(shining(new Lit(cut), 0, true), { shade: true })
+    add(new Flat({ map, alphaTest: 0.5, depthFunc: GreaterDepth, depthWrite: false }))
+    add(new Flat({ map, alphaTest: 0.5, clippingPlanes: [this.waterline] }))
+    add(new Flat({ map, alphaTest: 0.5, fog: false }))
+    add(this.wash)
+    // What lies on the ground or hangs in the air.
+    add(new Flat({ map, transparent: true, depthWrite: false }))
+    add(new Flat({ map, transparent: true, depthWrite: false, blending: AdditiveBlending }))
+    add(new Flat({ transparent: true, depthWrite: false }))
+    add(shining(new Flat(cut)))
+    add(new Lit({ map, transparent: true, depthWrite: false }))
+    add(new Lit())
+    all.position.copy(at)
+    all.scale.setScalar(1e-4)
+    return all
+  }
+
+  /** Clears the rehearsal away again; what it had of its own goes, and what everything is painted with stays. */
+  private dismiss(all: THREE.Group) {
+    const ours = new Set<unknown>([this.wash, ...Object.values(this.skins)])
+    this.scene.remove(all)
+    for (const m of all.children as THREE.Mesh[]) {
+      m.customDepthMaterial?.dispose()
+      if (m instanceof THREE.InstancedMesh) m.dispose()
+      if (!ours.has(m.material)) (m.material as THREE.Material).dispose()
+    }
   }
 
   /** A shader is thrown away with the last material that uses it, and to make it again for the next room takes a tenth of a second. So each is counted as used once more, for good. */

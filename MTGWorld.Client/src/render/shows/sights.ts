@@ -69,8 +69,10 @@ export function sights(): Show {
           const { pictures, sheet } = burning(kit), mesh = new THREE.Mesh(sheet, pictures[0])
           mesh.position.set(0.05, 3.95, 0.05)
           glow = new THREE.PointLight(0xffa050, 14, 9, 1.4)
-          glow.position.set(0, 4.7, 0.9)
-          group.add(mesh, glow)
+          // It is always among the lights, though dark when it is far off: with every change in how many there are, all the shaders are made anew.
+          glow.position.set(site.x, group.position.y + 4.7, site.y + 0.9)
+          group.add(mesh)
+          kit.group.add(glow)
           flames = { pictures, mesh }
         }
         kit.group.add(group)
@@ -83,7 +85,7 @@ export function sights(): Show {
         o.age += dt
         if (last && last !== seen && last.which === o.which) { seen = last; o.age = last.age; o.n = last.n }
         o.group.visible = Math.abs(o.site.x - sim.player.x) < 34 && Math.abs(o.site.y - sim.player.y) < 34
-        if (!o.group.visible) continue
+        if (!o.group.visible) { if (o.which === 7 && glow) glow.intensity = 0; continue }
         o.parts.forEach((p, i) => p.position.copy(o.at[i]))
         MOVES[o.which](o.parts, clock, o.age, o.n, dark)
         if (o.which === 4 && beam) { beam.rotation.y = clock * 0.9; beam.visible = dark > 0.15; for (const m of beam.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = dark * 0.5 }
