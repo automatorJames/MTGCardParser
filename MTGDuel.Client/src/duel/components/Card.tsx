@@ -179,7 +179,7 @@ function Stats({ object, face }: { object?: ObjectView; face: CardFace | undefin
 }
 
 function Badges({ object }: { object: ObjectView }) {
-  const counters = Object.entries(object.counters ?? {}).filter(([kind, n]) => n !== 0 && kind !== 'Loyalty')
+  const counters = Object.entries(object.counters ?? {}).filter(([kind, n]) => n !== 0 && kind.toLowerCase() !== 'loyalty')
   const buffs = object.buffs ?? []
   return (
     <>

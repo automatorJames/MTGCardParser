@@ -80,6 +80,8 @@ export interface ObjectView {
   sick?: boolean
   attacking?: boolean
   blocking?: number[] | null
+  /** What an attacking creature attacks: a player, or a planeswalker or battle. */
+  attackTarget?: TargetView | null
   attachedTo?: number | null
   attachedToPlayer?: number | null
   phasedOut?: boolean

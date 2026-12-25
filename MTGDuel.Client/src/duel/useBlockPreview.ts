@@ -1,15 +1,16 @@
 import { useMemo } from 'react'
-import { previewBlocks, type BlockPreview } from './combat'
+import { previewAttacked, previewBlocks, type BlockPreview } from './combat'
 import { useDuel } from './store'
 
-/** While the player is declaring blockers: what the blocks so far would do (null otherwise). */
+/** While the player is declaring blockers: what the blocks so far would do. Else in combat: what the planeswalkers attacked would lose (null otherwise). */
 export function useBlockPreview(): BlockPreview | null {
   const prompt = useDuel((s) => s.prompt)
   const view = useDuel((s) => s.view)
   const blocks = useDuel((s) => s.ui.blocks)
   return useMemo(() => {
-    if (prompt?.kind !== 'blockers' || !view || prompt.player !== view.viewer) return null
-    const me = view.players.find((p) => p.id === view.viewer)
-    return me ? previewBlocks(view.objects, blocks, me.life) : null
+    const me = view?.players.find((p) => p.id === view.viewer)
+    if (!view || !me) return null
+    if (prompt?.kind !== 'blockers' || prompt.player !== view.viewer) return previewAttacked(view.objects, view.step, me.life)
+    return previewBlocks(view.objects, blocks, me.life)
   }, [prompt, view, blocks])
 }
