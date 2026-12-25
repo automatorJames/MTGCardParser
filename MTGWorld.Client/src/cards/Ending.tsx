@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDuel } from '@duel/duel'
 import type { Things } from './copies/Worn.tsx'
-import { guardianOf } from '../world/guardians/index.ts'
+import { GUARDIANS } from '../world/guardians/index.ts'
 import { mended, told, wronged } from '../ui/widgets/things.tsx'
 import { useCards } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
@@ -18,7 +18,8 @@ const saltOf = (p: Player | null) => (p?.parts?.things as Things | undefined)?.s
  * it, and what a sore one did besides. Everything is there at once, and Enter gets up.
  */
 export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; exit: string; onTold: () => void; onLook: () => void; onLeave: () => void }) {
-  const view = useDuel(s => s.view), winner = useDuel(s => s.status?.games.at(-1)?.winnerSeat ?? null), turns = useDuel(s => s.status?.games.at(-1)?.turns ?? 0)
+  const view = useDuel(s => s.view), winner = useDuel(s => s.status?.games.at(-1)?.winnerSeat ?? null), turns = useDuel(s => s.status?.games.at(-1)?.turns ?? 0), // (Whoever loses has a line in the log that says to what. Giving up leaves none.)
+    gaveUp = useDuel(s => !s.log.some(l => /^You lost \(/.test(l.text)))
   const won = winner === null ? null : winner === 0, [came, setCame] = useState<Came | null>(null), [failed, setFailed] = useState(false), { pool } = useCards()
   // The duel is settled as it ends; asked again as one gets up, it answers the same.
   useEffect(() => {
@@ -27,7 +28,7 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
     return () => { here = false }
   }, [duel.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const foe = `${duel.foe[0].toUpperCase()}${duel.foe.slice(1)}`, guardian = won === false && duel.key ? guardianOf(duel.key) : undefined
+  const foe = `${duel.foe[0].toUpperCase()}${duel.foe.slice(1)}`, guardian = won === false ? GUARDIANS.find(g => g.name === duel.foe) : undefined
   const [line] = useState(() => guardian?.lines.win[Math.floor(Math.random() * guardian.lines.win.length)])
   const card = (name: string, copy?: Copy) => { const c = pool?.byName.get(name); return c ? <PixelCard card={c} width={150} copy={copy} /> : null }
   const before = current(), copyOf = (p: Player | null, name: string, id?: number | null) => p?.cards.find(c => c.name === name)?.copies.find(c => c.id === id)
@@ -38,7 +39,7 @@ export function Ending({ duel, exit, onTold, onLook, onLeave }: { duel: Duel; ex
   return (
     <div className={`modal settled${won === null ? '' : won ? ' won' : ' lost'}`} role="dialog" aria-label="The end of the duel">
       <h2>{won === null ? 'Nobody won' : won ? 'You won' : `${foe} won`}</h2>
-      <p className="how">{how(won, foe, turns, view)}</p>
+      <p className="how">{gaveUp && won === false ? `You gave up${turns ? ` on turn ${turns}` : ''}.` : how(won, foe, turns, view)}</p>
       {line && <blockquote>“{line}”</blockquote>}
       <div className={`ante-pile${goes}`}>
         <figure className="theirs"><div>{card(duel.theirs, fresh)}</div></figure>
