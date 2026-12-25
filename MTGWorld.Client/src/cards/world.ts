@@ -113,3 +113,5 @@ export const decks: BuilderGame['decks'] = {
   },
   async remove(id) { await ask<void>(mine(`/decks/${id}`), 'DELETE'); await refresh() },
 }
+/** For the parts of the game that have addresses of their own: asks the server, says where the open game's things are, and keeps what it now says the player has. */
+export { ask as call, keep, mine }
