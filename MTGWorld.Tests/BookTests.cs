@@ -132,7 +132,10 @@ public sealed class BookTests(Cards cards) : IDisposable
     [Fact]
     public void Eight_of_a_kind_are_pressed_into_one_that_shines()
     {
+        // What one begins with is drawn by chance, and it is not to have one of them already.
         var x = Begin();
+        while (x.Cards.Any(c => c.Name == "Air Elemental"))
+            x = Begin();
         Give(x.Id, Enumerable.Repeat("Air Elemental", 7));
         Give(x.Id, ["Air Elemental"], "2ed", fake: true);
         Assert.Contains("lie flat", Assert.Throws<RefusedException>(() => _books.Press(x.Id, new("Air Elemental", "lea"))).Message);
