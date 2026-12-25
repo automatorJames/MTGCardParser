@@ -8,7 +8,7 @@ static class MasquesRivals
         // Nothing can hurt him, so with Pariah he takes his people's wounds, and with Worship nobody dies while he stands.
         new("Cho-Manno, Revolutionary", "Water off His Back", "3 Cho-Manno, Revolutionary; 3 Ramosian Sergeant; 2 Ramosian Lieutenant; 1 Ramosian Captain; 2 Steadfast Guard; 2 Fresh Volunteers; 2 Nightwind Glider; 1 Thermal Glider; 1 Rappelling Scouts; 1 Ramosian Sky Marshal; 1 Jhovall Queen; 1 Pariah; 1 Worship; 2 Last Breath; 16 Plains; 1 High Market"),
         // She draws from whoever stands in her way, and the pirates of Rishada see to it that few can.
-        new("Chambered Nautilus", "Shell with a View", "4 Chambered Nautilus; 2 Saprazzan Heir; 2 Waterfront Bouncer; 2 Rishadan Cutpurse; 2 Rishadan Airship; 2 Drake Hatchling; 1 Rishadan Brigand; 2 Indentured Djinn; 1 Tidal Kraken; 1 Coastal Piracy; 1 Bribery; 2 Counterspell; 1 Gush; 15 Island; 2 Rishadan Port"),
+        new("Chambered Nautilus", "Shell with a View", "4 Chambered Nautilus; 2 Saprazzan Heir; 2 Waterfront Bouncer; 2 Rishadan Cutpurse; 1 Rishadan Airship; 3 Drake Hatchling; 2 Rishadan Brigand; 1 Indentured Djinn; 1 Tidal Kraken; 1 Coastal Piracy; 1 Bribery; 1 Counterspell; 1 Gush; 1 Darting Merfolk; 15 Island; 2 Rishadan Port"),
         // Every hireling knows one better.
         new("Cateran Overlord", "The Guild Sends Another", "3 Cateran Overlord; 2 Cateran Slaver; 3 Cateran Enforcer; 3 Cateran Kidnappers; 2 Skulking Fugitive; 2 Cateran Persuader; 2 Silent Assassin; 2 Highway Robber; 1 Nekrataal; 2 Terror; 1 Snuff Out; 17 Swamp"),
         // Thrown from the Bombardment, sold by the Arms Dealer, discarded by the Mage: he is back by morning.

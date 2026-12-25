@@ -10,7 +10,7 @@ static class LegacyRivals
         // Nobody can stop a beeble where there is an artifact to play with, so they bring one as a present.
         new("Bouncing Beebles", "They Get In Everywhere", "4 Bouncing Beebles; 3 Cloud of Faeries; 1 Weatherseed Faeries; 1 Thornwind Faeries; 1 Walking Sponge; 2 Raven Familiar; 2 Fleeting Image; 2 Vigilant Drake; 1 King Crab; 1 Palinchron; 2 Snap; 1 Boomerang; 1 Levitation; 1 Jinxed Idol; 16 Island; 1 Faerie Conclave"),
         // Everyone in it is of more use sick than well, the Autocrat's serfs first.
-        new("Phyrexian Plaguelord", "Give Till It Hurts", "3 Phyrexian Plaguelord; 2 Phyrexian Debaser; 2 Phyrexian War Beast; 3 Bone Shredder; 2 Phyrexian Defiler; 1 Phyrexian Broodlings; 2 Hypnotic Specter; 2 Sengir Vampire; 1 Abyssal Horror; 2 Nekrataal; 2 Diabolic Edict; 1 Terror; 16 Swamp; 1 Spawning Pool"),
+        new("Phyrexian Plaguelord", "Give Till It Hurts", "3 Phyrexian Plaguelord; 2 Phyrexian Debaser; 2 Phyrexian War Beast; 2 Bone Shredder; 1 Phyrexian Defiler; 2 Dauthi Marauder; 2 Hypnotic Specter; 2 Skyshroud Vampire; 1 Sengir Vampire; 2 Nekrataal; 1 Abyssal Horror; 2 Diabolic Edict; 1 Corrupt; 16 Swamp; 1 Spawning Pool"),
         // What breaks comes back as something else.
         new("Goblin Welder", "It Was Like That Before", "4 Goblin Welder; 3 Thran War Machine; 2 Ticking Gnomes; 1 Jhoira's Toolbox; 2 Juggernaut; 1 Triskelion; 1 Tetravus; 1 Beast of Burden; 1 Avalanche Riders; 1 Ghitu Slinger; 2 Lightning Bolt; 1 Parch; 1 Memory Jar; 1 Grim Monolith; 1 Fire Diamond; 15 Mountain; 1 Ghitu Encampment; 1 Smoldering Crater"),
         // The hermit and four squirrels, and under a Coat of Arms every squirrel is a bear.

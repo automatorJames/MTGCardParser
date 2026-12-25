@@ -10,6 +10,6 @@ static class AntiquitiesRivals
         new("Colossus of Sardia", "Do Not Wake It", "3 Colossus of Sardia; 2 Jandor's Saddlebags; 3 Wall of Spears; 1 Living Wall; 2 Primal Clay; 2 Obsianus Golem; 2 Shapeshifter; 1 Mishra's War Machine; 1 The Hive; 3 Basalt Monolith; 1 Mana Vault; 1 Candelabra of Tawnos; 4 Urza's Mine; 4 Urza's Power Plant; 4 Urza's Tower; 6 Wastes"),
         new("Ornithopter", "It Flew on Paper", "4 Ornithopter; 3 Dancing Scimitar; 2 Clockwork Avian; 1 Tetravus; 2 Battering Ram; 2 Dragon Engine; 1 Grapeshot Catapult; 2 Tawnos's Weaponry; 2 Mightstone; 1 Coral Helm; 1 Amulet of Kroog; 1 Flying Carpet; 1 The Hive; 17 Wastes"),
         // Red
-        new("Atog", "Everything Is Food", "4 Atog; 3 Orcish Mechanics; 2 Dwarven Weaponsmith; 3 Ornithopter; 2 Brass Man; 2 Onulet; 1 Su-Chi; 1 Tablet of Epityr; 1 Black Vise; 1 The Rack; 2 Lightning Bolt; 1 Fireball; 17 Mountain"),
+        new("Atog", "Everything Is Food", "4 Atog; 3 Orcish Mechanics; 2 Dwarven Weaponsmith; 3 Ornithopter; 3 Brass Man; 2 Onulet; 1 Su-Chi; 1 Goblin Artisans; 1 Tablet of Epityr; 1 Black Vise; 1 The Rack; 1 Lightning Bolt; 17 Mountain"),
     ];
 }
