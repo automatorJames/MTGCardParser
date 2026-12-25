@@ -240,24 +240,23 @@ public sealed class BotShorthandTests
         Assert.NotEmpty(Weighed("Jump Scare", "Plains", "Arabella, Abandoned Doll", "Bashful Beastie", defends: false, "Rip, Spawn Hunter", "Pacifism"));
     }
 
-    // Llanowar Elves, a Forest and another in hand, and Grizzly Bears: the land is played first, and the Elves can attack. With two Forests in play they pay, whichever comes first.
+    // Llanowar Elves, a Forest and another in hand, and Grizzly Bears: the land is played first, and the Elves can attack. Rancor, which the Forest pays for, is weighed.
     [Fact]
     public void A_land_is_played_before_an_attacker_is_tapped_for_mana()
     {
-        List<string> Offered(int forests)
+        List<string> Offered(string spell)
         {
             var bot = new First(Bot(1));
             var game = Board(["Llanowar Elves"], [], bot);
             game.Emit(new SummoningSicknessCleared(P0));
-            for (var i = 0; i < forests; i++)
-                Put(game, Cards.Basic("Forest"), P0);
+            Put(game, Cards.Basic("Forest"), P0);
             Put(game, Cards.Basic("Forest"), P0, Zone.Hand);
-            Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Hand);
+            Put(game, Cards.Named(spell), P0, Zone.Hand);
             game.PlayTurn(P0);
             return bot.Plans;
         }
-        Assert.DoesNotContain("cast Grizzly Bears", Offered(1));
-        Assert.Contains("cast Grizzly Bears", Offered(2));
+        Assert.DoesNotContain("cast Grizzly Bears", Offered("Grizzly Bears"));
+        Assert.Contains("cast Rancor", Offered("Rancor"));
     }
 
     /// <summary>Notes what the bot weighs at its first choice of an action in the first main phase, and does nothing.</summary>
@@ -274,6 +273,83 @@ public sealed class BotShorthandTests
                 Plans = [.. bot.LastSearch.Select(x => x.Plan), bot.LastTaken];
             }
             return _otherwise.Decide(game.State, decision);
+        }
+    }
+
+    /// <summary>
+    /// The opponent attacks with its creatures, and the simple player, with one spell in hand and three lands, has its first creature (if any) block the first of them:
+    /// over some seeds, how often the spell is cast, and at what.
+    /// </summary>
+    static List<string> Answered(string card, string land, string[] mine, params string[] attackers) => [.. Enumerable.Range(0, 12).Select(seed =>
+    {
+        var game = Board(mine, attackers, new Simple(seed), new AllIn());
+        game.Emit(new SummoningSicknessCleared(P1));
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, Cards.Basic(land), P0);
+        Put(game, Cards.Named(card), P0, Zone.Hand);
+        game.PlayTurn(P1);
+        return game.Log.OfType<SpellCast>().FirstOrDefault() is { Item.Targets: [var at, ..] } ? at.IsPlayer ? "player" : game.State.Object(at.Object.Value).Card.Name : "kept";
+    }).Distinct().Order()];
+
+    /// <summary>The rollouts' player, but for its blocks: its first creature blocks the first attacker it can.</summary>
+    sealed class Simple(int seed) : IDecisionMaker
+    {
+        readonly HeuristicAgent _bot = new(seed);
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseBlockers { LegalBlocks: [var first, ..] } ? new DecisionResponse(Blocks: [first]) : _bot.Decide(state, decision);
+    }
+
+    sealed class AllIn : IDecisionMaker
+    {
+        readonly PassiveAgent _otherwise = new();
+        public DecisionResponse Decide(GameState state, Decision decision) => decision is ChooseAttackers attackers ? DecisionResponse.Of(attackers.Candidates) : _otherwise.Decide(state, decision);
+    }
+
+    // Winter's Intervention (2 damage) was cast at an attacking Arabella, a 1/3, every time, and nothing died.
+    [Fact]
+    public void Removal_waits_for_a_creature_it_kills()
+    {
+        Assert.Equal(["kept"], Answered("Winter's Intervention", "Swamp", [], "Arabella, Abandoned Doll"));
+        Assert.Equal(["Grizzly Bears"], Answered("Winter's Intervention", "Swamp", [], "Arabella, Abandoned Doll", "Grizzly Bears"));
+        // With the damage of the fight it does: blocked by a 1/1, 1 and 2 are 3.
+        Assert.Equal(["Arabella, Abandoned Doll"], Answered("Winter's Intervention", "Swamp", ["Raging Goblin"], "Arabella, Abandoned Doll"));
+        // Toughness taken is told alike: -2/-2 at the 2/2, not at the bigger creature it doesn't kill.
+        Assert.Equal(["Grizzly Bears"], Answered("Disfigure", "Swamp", [], "Hill Giant", "Grizzly Bears"));
+        Assert.Equal(["kept"], Answered("Disfigure", "Swamp", [], "Hill Giant"));
+        // What can go to a player still does.
+        Assert.Equal(["player"], Answered("Lightning Bolt", "Mountain", [], "Craw Wurm"));
+    }
+
+    // A creature that dies in the fight it's in, and takes no one with it, is let die there.
+    [Fact]
+    public void Removal_isnt_spent_on_what_dies_anyway()
+    {
+        // (At the declaring of attackers there's no telling: so with a creature it can kill only then.)
+        Assert.Equal(["kept"], Answered("Winter's Intervention", "Swamp", ["Craw Wurm"], "Hill Giant"));
+        Assert.True(CombatPlans.DiesAnyway(Fought("Craw Wurm", "Hill Giant", out var giant), giant, Characteristics.Of(Fought("Craw Wurm", "Hill Giant", out _), giant)));
+        Assert.False(CombatPlans.DiesAnyway(Fought("Grizzly Bears", "Hill Giant", out giant), giant, Characteristics.Of(Fought("Grizzly Bears", "Hill Giant", out _), giant)));
+        Assert.False(CombatPlans.DiesAnyway(Fought("Hill Giant", "Hill Giant", out giant), giant, Characteristics.Of(Fought("Hill Giant", "Hill Giant", out _), giant)));
+    }
+
+    /// <summary>The position with the attacker blocked, before damage.</summary>
+    static GameState Fought(string mine, string attacker, out GameObject fighting)
+    {
+        var stop = new Stopping();
+        var game = Board([mine], [attacker], stop, new AllIn());
+        game.Emit(new SummoningSicknessCleared(P1));
+        game.PlayTurn(P1);
+        fighting = stop.State.Battlefield.Single(x => x.Attacking);
+        return stop.State;
+    }
+
+    sealed class Stopping : IDecisionMaker
+    {
+        readonly Simple _bot = new(0);
+        public GameState State { get; private set; }
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (state.Step == Step.DeclareBlockers && decision is ChooseAction)
+                State ??= state;
+            return _bot.Decide(state, decision);
         }
     }
 }

@@ -185,6 +185,33 @@ public static class CombatPlans
     static bool First(Characteristics c) => c.HasKeyword("FirstStrike") || c.HasKeyword("DoubleStrike");
     static bool Survives(GameState state, (GameObject Object, Characteristics Traits) creature, (GameObject Object, Characteristics Traits) other) => !Kills(state, other, creature);
 
+    /// <summary>
+    /// The creatures fighting this one now, the blocks declared and no damage dealt yet: those blocking it, or the attacker it blocks (with <paramref name="alone"/>,
+    /// only where no other blocks that one too, for its damage may go to the other).
+    /// </summary>
+    static List<(GameObject Object, Characteristics Traits)> Foes(GameState state, GameObject it, bool alone = false) => state.Step != Step.DeclareBlockers ? []
+        : [.. state.Battlefield.Where(x => it.Attacking ? x.Blocks(it.Id) : it.Blocks(x.Id) && !(alone && state.Battlefield.Any(y => y.Id != it.Id && y.Blocks(x.Id)))).Select(x => (x, Characteristics.Of(state, x)))];
+
+    /// <summary>
+    /// Whether that much damage (or toughness taken) kills it: what's marked on it counts, and what the fight it's in will deal it (2 damage at Arabella, a 1/3, do nothing, but
+    /// at Arabella blocked by a 1/1 they kill her).
+    /// </summary>
+    public static bool Finishes(GameState state, GameObject it, Characteristics traits, int amount)
+    {
+        var left = Lethal((it, traits));
+        if (left <= amount || amount <= 0)
+            return left <= amount;
+        // (Not from one it kills first.)
+        return left <= amount + Foes(state, it, alone: true)
+            .Where(x => !Keywords.ProtectedFrom(state, it, traits, x.Object) && !(First(traits) && !First(x.Traits) && Strikes(state, (it, traits), x, Game.CombatDamageOf(traits))))
+            .Sum(x => x.Traits.HasKeyword("Deathtouch") && Dealt(x.Traits) > 0 ? left : Dealt(x.Traits));
+    }
+
+    /// <summary>Whether it dies in the fight it's in and takes no one with it: nothing is gained by removing it first.</summary>
+    public static bool DiesAnyway(GameState state, GameObject it, Characteristics traits) =>
+        Foes(state, it, alone: true) is { Count: > 0 } foes && foes.Any(x => Kills(state, x, (it, traits)))
+        && !Foes(state, it).Any(x => Kills(state, (it, traits), x)) && !(it.Attacking && Trampled(state, traits, foes.Select(x => x.Object)) > 0);
+
     /// <summary>What a card taps as a creature attacks: itself, or the creature it is attached to (Baseball Bat: "whenever equipped creature attacks, tap up to one target creature").</summary>
     sealed class AttackTaps(CardDefinition card)
     {

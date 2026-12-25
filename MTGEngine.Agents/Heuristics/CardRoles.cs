@@ -62,6 +62,15 @@ public static class CardRoles
     /// <summary>The same for an activated ability (a pinger: its damage).</summary>
     public static int Reach(IrNode ability) => _reach.GetValue(ability, x => new StrongBox<int>(Reach(NodeWalker.Nodes(x)))).Value;
 
+    static readonly ConditionalWeakTable<IrNode, StrongBox<bool>> _burns = new();
+
+    /// <summary>Whether its damage can go to a player ("any target").</summary>
+    public static bool Burns(CardDefinition card) => card.Abilities.OfType<SpellAbility>().Any(Burns);
+
+    public static bool Burns(IrNode ability) => _burns.GetValue(ability, x => new StrongBox<bool>(NodeWalker.Nodes(x).OfType<DealDamage>().SelectMany(d => d.Portions)
+        .Any(p => p.To is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }
+            || p.To is ObjectSelector { Quantifier: Quantifier.Target, Filter.Kinds: { } kinds } && kinds.Any(k => k.Value is "Any" or "Player" or "Opponent")))).Value;
+
     static int Reach(IEnumerable<IrNode> nodes)
     {
         var all = nodes.ToList();
