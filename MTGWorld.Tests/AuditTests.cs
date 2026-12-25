@@ -256,6 +256,21 @@ public sealed class AuditTests : IDisposable
     }
 
     [Fact]
+    public void The_fence_doesnt_take_a_card_that_the_deck_needs()
+    {
+        var x = Begin();
+        var market = _cards.Services.GetRequiredService<MarketModule>();
+        var needed = _cards.Game.Open(x).Decks[0].Main.First(c => !Starters.IsFree(c.Name));
+        Store.Together(w => w.Execute("update WorldCopy set Wear = 90 where PlayerId = @x and Name = @Name", new { x, needed.Name }));
+        // One more than the deck needs may go, and then no other.
+        Store.Together(w => w.Gain(x, new NewCopy(needed.Name, "found", null, "lea", Wear: 90)));
+        for (var spare = Store.Copies(x).Count(c => c.Name == needed.Name) - needed.Count; spare > 0; spare--)
+            market.Sell(x, 1, Store.Copies(x).First(c => c.Name == needed.Name).Id);
+        Assert.Contains("deck needs", Assert.Throws<RefusedException>(() => market.Sell(x, 1, Store.Copies(x).First(c => c.Name == needed.Name).Id)).Message);
+        Assert.Equal(needed.Count, Store.Copies(x).Count(c => c.Name == needed.Name));
+    }
+
+    [Fact]
     public void The_smith_is_paid_once_for_one_mending_asked_for_twice()
     {
         var x = Begin(100_000);
