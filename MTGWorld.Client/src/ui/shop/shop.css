@@ -46,12 +46,13 @@
 /* In a low window the sleeves are scrolled to. */
 .store .talk { min-height: 0; overflow-y: auto; padding: 4px; }
 /* What sleeves there are, small, and what there is to say of the one picked up. */
-.store .sleeves > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.store .sleeves > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 250px; margin: 0 auto; }
 .store .sleeves > div button { padding: 3px; background: none; border: 0; border-radius: 5px; line-height: 0; opacity: .8; }
 .store .sleeves > div button:is(:hover, [aria-pressed='true']) { opacity: 1; box-shadow: 0 0 0 2px #ffd98a; }
-.store .sleeves i { display: block; background-size: 100% 100%; image-rendering: pixelated; }
-.store .sleeves .clear { width: 30px; height: 41px; border-radius: 3px; background: linear-gradient(115deg, #fff0 36%, #ffffff55 42%, #ffffff1c 50%, #fff0 51%), #ffffff18; box-shadow: inset 0 0 0 1px #e8f2faaa; }
+.store .sleeves > div i { display: block; background-size: 100% 100%; image-rendering: pixelated; }
+.store .sleeves .clear { width: 36px; height: 49px; border-radius: 3px; background: linear-gradient(115deg, #fff0 36%, #ffffff55 42%, #ffffff1c 50%, #fff0 51%), #ffffff18; box-shadow: inset 0 0 0 1px #e8f2faaa; }
 .store .sleeves .k2 { box-shadow: inset 0 0 0 3px #23283a, inset 0 0 0 4px #56607c; } .store .sleeves .k3 { box-shadow: inset 0 0 0 2px #2a1538, inset 0 0 0 4px #e0b048; }
+.store .sleeves .go { flex: none; white-space: nowrap; }
 .store .sleeves p { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: 16px; text-align: left; }
 .store .sleeves small { display: block; color: #cfc3b4; }
 .store .slip, .store .slab header b { font: 400 26px/1 'Jersey 10', monospace; }

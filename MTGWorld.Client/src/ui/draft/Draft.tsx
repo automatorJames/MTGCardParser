@@ -55,7 +55,7 @@ export default function Draft({ with: at, onClose, open, say, game }: ScreenProp
       {trouble && view ? <p className="draft-says" role="alert">{trouble}</p> : null}
       <header>
         <h2>{fresh ? 'The poster by the door' : `Draft at ${view.town}`}</h2>
-        {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
+        {!fresh ? <span className="quiet">{view.lent ? 'The cards are the shop\u2019s; you keep three' : played(view) ? 'What you picked is yours' : 'What you pick is yours once you have played a match'}. {view.games === 3 ? 'Best of three' : 'Single games'}.</span> : null}
         <span className="grow" />
         {!fresh ? <Coins n={view.coins} /> : null}
         {going && !view.keep ? <button className="quit" disabled={busy} onClick={() => (sure ? home() : setSure(true))}>{sure ? (played(view) ? 'Really go? You take the last place still open' : view.lent ? 'Really? You keep nothing' : 'Really? You keep only what the first pack gave you') : 'Drop out'}</button> : null}
