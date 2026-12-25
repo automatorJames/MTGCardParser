@@ -40,6 +40,5 @@ static class Equipping
 
     /// <summary>Its creatures that can attack this turn.</summary>
     public static List<ObjectId> Able(GameState state, PlayerId me) =>
-        [.. state.Battlefield.Where(x => x.Controller == me && !x.Tapped && Characteristics.Of(state, x) is { IsCreature: true } traits && !traits.HasKeyword("Defender")
-            && (!x.EnteredThisTurn || traits.HasKeyword("Haste")) && CombatPlans.May(state, x, traits, "Attack")).Select(x => x.Id)];
+        [.. state.Battlefield.Where(x => x.Controller == me && CombatPlans.CanAttack(state, x, Characteristics.Of(state, x))).Select(x => x.Id)];
 }

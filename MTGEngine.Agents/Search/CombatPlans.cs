@@ -49,11 +49,11 @@ public static class CombatPlans
                         .Sum(b => (long)BlockDamage(b.Traits)) >= Lethal(x)))).ToList();
             // Don't feed a non-evasive creature with no dies trigger into a blocker that kills it and survives
             // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5, or
-            // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless we have an
-            // instant-speed trick/removal in hand or the attack is lethal.
-            if (blockers.Count > 0 && !HasTrick(state, me))
+            // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless a card in hand
+            // helps against that blocker or the attack is lethal.
+            if (blockers.Count > 0)
                 attackers = attackers.Where(x => Evasive(x) || HasDiesTrigger(x.Traits) || AttacksForEffect(x.Traits, riskingCreature: true) || x.Traits.HasKeyword("Indestructible")
-                    || !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x))).ToList();
+                    || !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x) && !Helped(state, me, x, b))).ToList();
         }
         if (attackers.Count == 0)
             return [];
@@ -338,25 +338,67 @@ public static class CombatPlans
     }
 
     /// <summary>
-    /// Whether the player has a trick to cast now: a pump or removal spell at instant speed its untapped mana pays for. Not any instant in
-    /// hand: Search attacked Skymarch Bloodletter and Immersturm Predator into bigger flying blockers with cards it never cast.
+    /// Whether the player has a card to cast that helps this attacker against this blocker, which would kill it and live: a pump or removal spell at instant speed its untapped mana
+    /// pays for. Not any instant in hand: Search attacked Skymarch Bloodletter and Immersturm Predator into bigger flying blockers with cards it never cast, and Murmuring Mystic, a
+    /// 1/5, into an indestructible 9/9 with Ephemerate.
     /// </summary>
-    static bool HasTrick(GameState state, PlayerId me) =>
+    static bool Helped(GameState state, PlayerId me, (GameObject Object, Characteristics Traits) attacker, (GameObject Object, Characteristics Traits) blocker) =>
         state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash"))
-            && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal && Pays(state, me, c.Card));
+            && Heuristics.CardRoles.Of(c.Card) is Heuristics.Role.Trick or Heuristics.Role.Removal && Helps(state, me, c, attacker, blocker) && Pays(state, me, c.Card));
+
+    /// <summary>
+    /// Whether the card does something in that fight: removal that can be aimed at the blocker and takes it away or, with what the attacker deals it, kills it; a pump, by its numbers and
+    /// keywords, with which the attacker lives or kills. A card that says anything else (modes, amounts that aren't fixed, damage prevented) is taken to help.
+    /// </summary>
+    public static bool Helps(GameState state, PlayerId me, GameObject card, (GameObject Object, Characteristics Traits) attacker, (GameObject Object, Characteristics Traits) blocker)
+    {
+        var nodes = card.Card.Abilities.OfType<SpellAbility>().SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList();
+        if (nodes.Any(x => x is ChooseModes or Mode))
+            return true;
+        // (An attacker and its blocker, as they will be: they aren't yet.)
+        bool Aims(ObjectSelector at, GameObject it, string role) => at.Filter is null || at.Filter.Qualifiers?.Any(q => q.Vocabulary == "CombatState" && (q.Quality == role) == q.Negated) != true
+            && Filters.Matches(state, at.Filter with { Qualifiers = at.Filter.Qualifiers?.Where(q => q.Vocabulary != "CombatState").ToList() }, it, me, card.Id);
+        var targets = nodes.OfType<ObjectSelector>().Where(x => x.Quantifier == Quantifier.Target).ToList();
+        if (Heuristics.CardRoles.Of(card.Card) == Heuristics.Role.Removal)
+        {
+            if (targets.Count > 0 && !targets.Any(x => Aims(x, blocker.Object, "Blocking"))
+                || !TargetSlots.CouldTarget(state, blocker.Object, me, card.Id) || Heuristics.Restraint.WardUnaffordable(state, me, TargetRef.Of(blocker.Object.Id), card.Id))
+                return false;
+            var (reach, solid) = (Heuristics.CardRoles.Reach(card.Card), blocker.Traits.HasKeyword("Indestructible"));
+            if (reach == int.MaxValue)
+                return !solid || nodes.OfType<Effect>().Any(x => x is Exile or ChangeZone or GainControl or Pump or PutCounters);
+            if (solid)
+                return nodes.OfType<Pump>().Any() && blocker.Traits.Toughness <= reach;
+            var dealt = Keywords.ProtectedFrom(state, blocker.Object, blocker.Traits, attacker.Object) ? 0 : BlockDamage(attacker.Traits);
+            return Lethal(blocker) <= reach + dealt;
+        }
+        var pumped = attacker.Traits;
+        foreach (var effect in nodes.OfType<Effect>())
+            switch (effect)
+            {
+                case Sequence or Draw or GainLife:
+                    break;
+                case Pump { Power: null or Fixed, Toughness: null or Fixed, BaseStats: null, Remove: false, PerEach: null, ChoiceOf: null } pump when (pump.Keywords ?? []).All(k => k.Parameter is null && !k.Keyword.StartsWith("Protection", StringComparison.Ordinal)):
+                    if (pump.Objects is not ObjectSelector to || Aims(to, attacker.Object, "Attacking"))
+                        pumped = pumped with { Power = pumped.Power + ((pump.Power as Fixed)?.Value ?? 0), Toughness = pumped.Toughness + ((pump.Toughness as Fixed)?.Value ?? 0),
+                            Keywords = pumped.Keywords.Union(pump.Keywords?.Select(x => CardDefinition.Normalize(x.Keyword)) ?? []) };
+                    break;
+                default:
+                    return true;
+            }
+        return Kills(state, (attacker.Object, pumped), blocker) || Survives(state, (attacker.Object, pumped), blocker);
+    }
 
     /// <summary>Whether the player's untapped mana pays for the card, its colours too (four Swamps cast no Scorching Dragonfire).</summary>
     public static bool Pays(GameState state, PlayerId me, CardDefinition card) => ManaPayment.CanPay(state, me, card.ManaCost);
 
     /// <summary>
-    /// The attackers that untapped blockers kill and survive, with no trick in hand to make them fear it: <see cref="Attacks"/> keeps such a creature
+    /// The attackers that untapped blockers kill and survive, with no card in hand that helps against them (<see cref="Helps"/>): <see cref="Attacks"/> keeps such a creature
     /// home, except one that does something as it dies (Bashful Beastie, a 5/4, went into Slavering Branchsnapper, a 7/6, for a 2/2). None when there
     /// are more of them than such blockers, for then some get through, nor one whose attack does something by itself.
     /// </summary>
     public static IReadOnlyList<ObjectId> Fed(GameState state, PlayerId me, IEnumerable<ObjectId> attack)
     {
-        if (HasTrick(state, me))
-            return [];
         var blockers = Blockers(state, x => x != me);
         var (fed, eaters) = (new List<ObjectId>(), new HashSet<ObjectId>());
         foreach (var obj in attack.Select(state.Object).Where(x => x is not null))
@@ -365,7 +407,7 @@ public static class CombatPlans
             if (AttacksForEffect(attacker.Traits, riskingCreature: true) || Fewest(state, attacker) > 1)
                 continue;
             var eating = LeftToBlock(state, me, obj, attacker.Traits, blockers.Where(b => CanBlock(state, b, attacker)).OrderByDescending(b => Kills(state, b, attacker) && Survives(state, b, attacker)))
-                .Where(b => Kills(state, b, attacker) && Survives(state, b, attacker)).Select(b => b.Object.Id).ToList();
+                .Where(b => Kills(state, b, attacker) && Survives(state, b, attacker) && !Helped(state, me, attacker, b)).Select(b => b.Object.Id).ToList();
             if (eating.Count == 0)
                 continue;
             fed.Add(obj.Id);

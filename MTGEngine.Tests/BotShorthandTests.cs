@@ -352,4 +352,28 @@ public sealed class BotShorthandTests
             return _bot.Decide(state, decision);
         }
     }
+
+    // Any castable trick or removal in hand let every creature attack: Murmuring Mystic, a 1/5, went into an indestructible 9/9 with Ephemerate in hand. Now only a card that helps
+    // against that blocker does.
+    [Theory]
+    [InlineData("Winter's Intervention", "Swamp", "Grizzly Bears", "Craw Wurm", true)] // 2 and 2 are 4
+    [InlineData("Winter's Intervention", "Swamp", "Grizzly Bears", "Slavering Branchsnapper", false)] // a 7/6
+    [InlineData("Murder", "Swamp", "Grizzly Bears", "Slavering Branchsnapper", true)]
+    [InlineData("Murder", "Swamp", "Hill Giant", "Darksteel Colossus", false)] // indestructible
+    [InlineData("Cloudshift", "Plains", "Hill Giant", "Darksteel Colossus", false)] // exiles its own creature only
+    [InlineData("Giant Growth", "Forest", "Grizzly Bears", "Craw Wurm", true)] // a 5/5 kills it
+    [InlineData("Giant Growth", "Forest", "Grizzly Bears", "Slavering Branchsnapper", false)]
+    [InlineData("Giant Growth", "Swamp", "Grizzly Bears", "Craw Wurm", false)] // not to be paid for
+    [InlineData("Gods Willing", "Plains", "Grizzly Bears", "Craw Wurm", true)] // protection from a colour: not told, so it counts
+    public void A_card_in_hand_counts_where_it_helps(string card, string land, string attacker, string blocker, bool attacks)
+    {
+        var game = Board([attacker], [blocker]);
+        game.Emit(new SummoningSicknessCleared(P0));
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, Cards.Basic(land), P0);
+        Put(game, Cards.Named(card), P0, Zone.Hand);
+        var id = game.State.Battlefield.Single(x => x.Card.Name == attacker).Id;
+        Assert.Equal(attacks, CombatPlans.Attacks(game.State, P0).Any(x => x.Contains(id)));
+        Assert.Equal(attacks, CombatPlans.Fed(game.State, P0, [id]).Count == 0);
+    }
 }

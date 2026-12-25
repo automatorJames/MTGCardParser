@@ -52,12 +52,14 @@ public static class TargetIntent
 
     /// <summary>
     /// A tap whose target "doesn't untap during its controller's next untap step" too (Frost Titan): one tapped already is
-    /// kept tapped, no waste (Search tapped a Karn over the tapped The One Ring).
+    /// kept tapped, no waste (Search tapped a Karn over the tapped The One Ring). So with stun counters put on it (Meat Locker went on a
+    /// 0/2 that Unable to Scream had left with nothing, the 11/5 beside it being tapped).
     /// </summary>
     static bool Locked(GameState state, ChooseTargets decision) =>
         decision.Slot is ObjectSelector { Binding: { } binding } && decision.Source is { } source && (state.Object(source) ?? state.LastKnownOf(source)) is { } obj
         && Characteristics.AbilitiesOf(state, obj).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
-            .Any(n => n is DoesntUntap { Objects: Reference { Binding: var locked } } && locked == binding);
+            .Any(n => n is DoesntUntap { Objects: Reference { Binding: var locked } } && locked == binding
+                || n is PutCounters { Objects: Reference { Binding: var stunned }, Counters.Kind: { } kind } && stunned == binding && kind.Equals("stun", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// A target player the spell's later sentences make discard or lose cards, by its binding ("target player reveals their

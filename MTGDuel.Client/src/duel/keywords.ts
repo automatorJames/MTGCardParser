@@ -1,5 +1,12 @@
 // What a card shows of its keywords beside its printed text (kept free of imports, so `npm test` can load it).
 
+/** Power and toughness given, as a card prints them. */
+export function buffLabel({ power, toughness }: { power: number; toughness: number }) {
+  // (A nothing takes the other's sign, as cards print it: -2/-0, +5/+0.)
+  const sign = (n: number, other: number) => (n < 0 || (n === 0 && other < 0) ? '-' : '+')
+  return `${sign(power, toughness)}${Math.abs(power)}/${sign(toughness, power)}${Math.abs(toughness)}`
+}
+
 /** The live keywords the printed text has no line for ("Flying", "Ward {2}", "Flying, vigilance" are lines of their own). */
 export function gainedKeywords(keywords: string[] | undefined, oracleText: string | undefined, zone: string) {
   // Without printed text (a token, a card the catalog lacks) the text box lists the keywords already.

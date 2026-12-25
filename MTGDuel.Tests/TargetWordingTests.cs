@@ -221,6 +221,32 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.True(MTGDuel.Server.Assistant.PlaytestText.Answer(targets, null, null, null, null, true).Cancel);
     }
 
+    // The user's report: an 11/5 Vicious Clown showed its two counters, and not that five came of Chainsaw and two of its own trigger.
+    [Fact]
+    public void A_creatures_view_says_what_adds_to_its_power_and_toughness()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var context = new ViewProjector.Context("m", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+        var clown = Put(game, corpus.Catalog.Definition("Vicious Clown"), P0, Zone.Battlefield);
+        ObjectView View() => ViewProjector.Project(game.State, P1, context).Objects.Single(x => x.Id == clown.Value);
+        Assert.Null(View().Buffs);
+        var saw = Put(game, corpus.Catalog.Definition("Chainsaw"), P0, Zone.Battlefield);
+        game.Emit(new Attached(saw, clown));
+        game.Emit(new CountersChanged(saw, "rev", 4));
+        game.Emit(new CountersChanged(clown, "+1/+1", 2));
+        foreach (var _ in Enumerable.Range(0, 2))
+            game.Emit(new TemporaryEffectAdded(new TemporaryEffect(clown, 2, 0, [], game.State.Turn) { From = clown }));
+        var shown = View();
+        Assert.Equal([new BuffView("attached", "Chainsaw", 4, 0), new BuffView("turn", "own ability", 4, 0)], shown.Buffs.OrderBy(x => x.Kind, StringComparer.Ordinal));
+        Assert.Equal(shown.Power, shown.BasePower + 2 + shown.Buffs.Sum(x => x.Power));
+        Assert.Equal(shown.Toughness, shown.BaseToughness + 2 + shown.Buffs.Sum(x => x.Toughness));
+        // What another permanent says of all of them, and a creature that nothing is said of.
+        var anthem = Put(game, corpus.Catalog.Definition("Glorious Anthem"), P0, Zone.Battlefield);
+        Assert.Contains(new BuffView("static", "Glorious Anthem", 1, 1), View().Buffs);
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Battlefield);
+        Assert.Null(ViewProjector.Project(game.State, P1, context).Objects.Single(x => x.Id == bears.Value).Buffs);
+    }
+
     [Fact]
     public void A_rooms_view_says_which_doors_are_unlocked()
     {
