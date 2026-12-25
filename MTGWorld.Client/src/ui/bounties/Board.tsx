@@ -44,14 +44,14 @@ export function Board({ with: at, onClose, say, game }: ScreenProps) {
       {trouble ? <p className="oops" role="alert">{trouble}</p> : null}
       {one ? (
         <div className="bounty-one">
-          <p className="asks">\u201c{town.says}\u201d</p>
+          <p className="asks">“{town.says}”</p>
           {hanging?.offers.filter(o => o.key === one).map(o => <Notice key={o.key} of={o} n={1}>
             <span className="bounty-choice">
               <button className="go" autoFocus disabled={busy || held.length >= most} onClick={() => void go(async () => { await take(town.town, town.name, town.land, o.key); await read(); onClose(); say(o.bounty.kind === 'collect' ? 'They wave. Any notice board will take the cards.' : 'They wave. It\u2019s marked on your map.') })}>{held.length >= most ? 'Your hands are full' : o.bounty.kind === 'collect' ? 'I\u2019ll look out for some' : 'I\u2019ll see to it'}</button>
               <button onClick={onClose}>Not now</button>
             </span>
           </Notice>)}
-          {hanging && !hanging.offers.some(o => o.key === one) ? <p>They look at it again. \u201cNo, that\u2019s all settled, as of just now. Never mind!\u201d</p> : null}
+          {hanging && !hanging.offers.some(o => o.key === one) ? <p>They look at it again. “No, that\u2019s all settled, as of just now. Never mind!”</p> : null}
           <p className="quiet">It hangs on the notice board too, until tonight.</p>
         </div>
       ) : paid ? <Paid {...paid} onDone={() => setPaid(null)} /> : giving ? <Hand held={giving} busy={busy} onGive={(c, worth) => void pay(giving, c, worth)} onBack={() => setGiving(null)} /> : (
