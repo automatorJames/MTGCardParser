@@ -376,3 +376,36 @@ The folder holds the program, the rules file and the decks. A part of the games:
 - **Time:** twice the time a decision is bearable; a single wait beyond ten seconds, at 64 rollouts on two threads, isn't. That is judged on games of their own on one machine, not on the workers, which play many games at once.
 - **Time, measured before the match:** 24 games of seed 978,000,000 (not in the match) on an i9-13900K half busy with other work: 650 ms a searched decision with horizon 2 (655 decisions), 405 ms with horizon 1 (692), so 1.6 times; the longest single one 2.05 seconds against 1.31. Both are within the bounds there; a slower machine has not been timed.
 - A look through the bot's own next turn only (two turns on its own turn, one on the opponent's) is another bot and wants a match of its own. This one says nothing sure about it.
+
+## The night's mends against the bot before them, fixed before its first game
+
+Written on 25 December 2026, before any game of the match. Opus agents played to win against the bot in the night to the 25th, and what they found was mended on four branches. It asks whether the bot with all of it plays at least as well as `bfa6730f`, the one those agents played against.
+
+**The new side** is 1c25c4f8d with three switches on that are off by default: `arriving=1` (an impending creature counts as part of the creature it will be), `opens=1` (the rollouts' player takes the one blocker before a win out of the way by any means) and `within=1` (choices on the way of a play are weighed too). The rest is on by default, the changes to what every rollout does included: creatures held down don't count for the swing back, what wins now comes first, surveil and scry send away what can't be cast for want of land. **The old side** is `bfa6730f` as it is, with none of these switches.
+
+**The match.** 1,000 pairs of games with the ten Duskmourn decks, seed 1,140,000,000 (no run used it before), both sides the live settings: 64 rollouts, two threads, `holdtricks=1,holdinstants=1,restrain=1`. The old bot comes through the loader (`build=`), made by its own program, and both play on the engine of 1c25c4f8d. That engine is itself mended in one thing for both: of cards "with different powers" every one is offered, two alike as well. No early stop and no look at the score on the way.
+
+`bash C:/tmp/ag/m1/match3/start.sh FROST,BAMBU,SURFACE,OMEN`
+
+The folder holds the program, the rules file and the decks; the old side is in `C:/tmp/ag/m1/b3/old`. A part of the games: a second word such as `only=0-499`. `python C:/tmp/ag/m1/pairs.py 1000 1140000000` puts the runs together and tells only how many games are in until all 2,000 are.
+
+| File | sha256 |
+|---|---|
+| New side, `match3/MTGEngine.Agents.dll`, clean checkout of 1c25c4f8d | `7a39d0f8bedf8133c2882dfb67326ffa7cca4fe6699e9444eb5a99f2fa72ea8a` |
+| Old side, `b3/old/MTGEngine.Agents.dll`, clean checkout of bfa6730f | `ee42cb726c57ba3fe09c443208bd437b0f46bd37491a729e276d9a49178e8ed6` |
+| What makes the old side, `b3/old/ConsoleUtility.dll`, bfa6730f | `e7ce2bc45f75eef1059cf527736c25c0930797fd6d07534148cd2477d60c5fd9` |
+| Engine, `match3/MTGEngine.Core.dll` | `853df20e324b2fea94c2574b15181571273a2545448c0c468cefc53f66106d90` |
+| Program, `match3/ConsoleUtility.dll` | `47029dd1b68112c309be4fa6a63f6655c88a28a11e35c6a68ede0e2516afdfe3` |
+| Rules, `match3/fast.jsonl` | `87b287e3d93b3e70c63678fb8b399505dcc0af09b39b2fb2e9b62ec6aff553c2` |
+
+**The reading,** once, when all games are in: the new side's score and its 95% interval by pairs, about 2 points either way.
+- **Better:** the interval lies wholly above 50%. It ships.
+- **Worse:** wholly below 50%. It doesn't ship as it is, and the parts want measuring one by one, the switches and the changes to every rollout first.
+- **No harm:** 50% is inside and the lower end is above 48%. It ships then too, since each mend cures a mistake that was seen.
+- **Otherwise open:** told as it is, not made up for with more pairs of the same match, and not shipped on this match's word.
+- It weighs all the changes together, and only against the bot itself with these decks: a misplay that a person makes use of and a bot doesn't shows little here.
+- **Time:** the run's log has each side's searched decisions and seconds, and the longest answer of each in every game (`slowestOfA` for the new side, `slowestOfB` for the old, both timed from outside). `python C:/tmp/ag/m1/b3/times.py 1140000000` tells them without the score. The workers play many games at once, so those are no measure of what a person waits; for that, the games below.
+
+**Checked before,** by each game's `moves`, on 12 games of seed 979,500,000, one thread a game: old loaded into the new program plays the same moves as by its own program and engine, 12 of 12; new loaded the same as not loaded, 12 of 12; with the sides swapped the same games mirrored, 12 of 12; old against new differs from new against new in 11. A tip built before the last merge played those twelve games as this one does. Two games of seed 979,000,003, not in the match, came out move for move on FROST as here, beside the match running there; the other three machines haven't been tried with this folder. No game threw. A switch the new side doesn't know stops the run before its first game.
+
+**Time, measured before the match:** 24 games of seed 978,500,000 (not in the match) on an i9-13900K shared with other work, three games at once, two threads each: 295 ms a searched decision for the new side (761 decisions), 302 for the old (729); the longest single answer 1.6 seconds against 1.3. Those games were played by the build before the last merge, which changes no play.
