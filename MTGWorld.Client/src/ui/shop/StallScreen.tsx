@@ -79,7 +79,7 @@ function Tray({ store, pool, coins, busy, say, go }: Bench) {
     <div className="tray">
       <div className="spill">
         {store.tray.map((t, i) => { const c = pool.byName.get(t.name); return c ? <button key={t.id} className={`ware${on === t.id ? ' out' : ''}`} style={{ rotate: `${((i * 37) % 13) - 6}deg` }} onClick={() => { setOn(t.id); setGot(null); say(['I\u2019m told it\u2019s genuine. I\u2019m told a lot of things.', 'The gentleman who left it was running at the time.', 'Hold it to the light if you like. We haven\u2019t any.', 'Fine card. Fine card. Don\u2019t bend it.'][i % 4]) }}><PixelCard card={c} width={150} /><span className="price"><Coins n={t.price} /></span></button> : null })}
-        {!store.tray.length ? <p className="quiet">Only the velvet is left. That\u2019s for sale too.</p> : null}
+        {!store.tray.length ? <p className="quiet">Only the velvet is left. That’s for sale too.</p> : null}
       </div>
       <div className="verdict">
         {card ? <div className={`shown small${got ? (got.fake ? ' fake' : ' real') : ''}`}><PixelCard card={card} width={234} />{got ? <span className="stamp">{got.fake ? 'Fake' : 'Real'}</span> : null}</div> : <p className="quiet">About every other one is what it says it is. Nobody here will tell you which.</p>}
