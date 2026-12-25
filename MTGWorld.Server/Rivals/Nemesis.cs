@@ -12,7 +12,7 @@ static class NemesisRivals
         // His old servant and his successor are both here, and any of them may be thrown away to make him larger.
         new("Volrath the Fallen", "Which of Me Said That?", "3 Volrath the Fallen; 1 Ascendant Evincar; 1 Commander Greven il-Vec; 2 Rathi Assassin; 1 Rathi Intimidator; 2 Phyrexian Prowler; 1 Bone Shredder; 1 Stronghold Assassin; 1 Body Snatcher; 2 Spineless Thug; 2 Dark Ritual; 2 Vicious Hunger; 2 Seal of Doom; 1 Diabolic Edict; 1 Worn Powerstone; 15 Swamp; 1 Volrath's Stronghold; 1 Rath's Edge"),
         // All the hydras there have been, behind a wall until they are awake.
-        new("Ancient Hydra", "Whose Turn to Bite?", "4 Ancient Hydra; 2 Spitting Hydra; 2 Molten Hydra; 1 Rock Hydra; 1 Balduvian Hydra; 1 Two-Headed Dragon; 1 Laccolith Titan; 2 Laccolith Warrior; 1 Arc Mage; 2 Flowstone Wall; 2 Seal of Fire; 1 Arc Lightning; 1 Earthquake; 2 Fire Diamond; 17 Mountain"),
+        new("Ancient Hydra", "Whose Turn to Bite?", "4 Ancient Hydra; 1 Spitting Hydra; 2 Molten Hydra; 1 Rock Hydra; 2 Balduvian Hydra; 1 Laccolith Titan; 2 Laccolith Warrior; 1 Arc Mage; 3 Flowstone Wall; 1 Seal of Fire; 1 Flowstone Surge; 1 Earthquake; 3 Fire Diamond; 17 Mountain"),
         // Nothing here means to stay long, and nothing needs to.
         new("Blastoderm", "Gone by Thursday", "4 Blastoderm; 2 Skyshroud Ridgeback; 2 Woodripper; 2 Skyshroud Cutter; 1 Skyshroud Behemoth; 1 Rhox; 2 Pouncing Jaguar; 2 Albino Troll; 1 Skyshroud Troll; 1 Stampede Driver; 2 Skyshroud Elf; 1 Saproling Burst; 1 Seal of Strength; 1 Skyshroud Claim; 16 Forest; 1 Treetop Village"),
     ];

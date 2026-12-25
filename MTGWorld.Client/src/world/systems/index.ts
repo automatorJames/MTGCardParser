@@ -1,11 +1,23 @@
 import { rematch } from '../../foe/rematch.ts'
 import { across } from '../../foe/sitters.ts'
+import { gone } from './away.ts'
 import { bounties } from './bounties.ts'
+import { cats } from './cats.ts'
 import { chart } from './chart.ts'
 import { comeback } from './comeback.ts'
 import { den } from './den.ts'
+import { links } from './links.ts'
+import { drafting } from './drafting.ts'
+import { guardians } from './guardians.ts'
+import { night } from './night.ts'
+import { maps } from './maps.ts'
+import { shiny } from './shiny.ts'
+import { stones } from './stones.ts'
+import { first } from './first.ts'
 import type { System } from './system.ts'
 import { travels } from './travels.ts'
+import { territories } from './territories.ts'
+import { tidings } from './tidings.ts'
 
 // Everything that goes on in the world, one to a line: a new one is a file beside this one that makes it, and its line here.
 
@@ -15,6 +27,19 @@ export const makeSystems = (): System[] => [
   chart(),
   comeback(),
   travels(),
+  shiny(),
+  gone(),
+  maps(),
+  stones(),
+  cats(),
   bounties(),
   rematch(),
+  territories(),
+  links(),
+  drafting(),
+  guardians(),
+  night(),
+  first(),
+  // Last, when all the others have had their say at dawn.
+  tidings(),
 ]

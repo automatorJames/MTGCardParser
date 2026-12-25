@@ -10,6 +10,8 @@ public sealed class DraftSeat
     public string Name { get; set; }
     public List<PackCard> Pool { get; set; } = [];
     public List<DeckEntry> Deck { get; set; }
+    /// <summary>How they liked the pack they last picked from, 0 to 3.</summary>
+    public int Mood { get; set; } = 2;
 
     [JsonIgnore] public Townsperson Who => Drafters.Person(Name);
 }
@@ -63,6 +65,9 @@ public sealed class Draft
     /// <summary>What it cost to sit down, and whether the prize for the place has been handed over.</summary>
     public int Fee { get; set; }
     public bool Paid { get; set; }
+    /// <summary>Whether the cards are the shop's, and whether the player has chosen those they keep.</summary>
+    public bool Lent { get; set; }
+    public bool Kept { get; set; }
     /// <summary>The match the player is playing now, on the duel server's matches.</summary>
     public string Match { get; set; }
     /// <summary>The round that match is of. One that is over stays until the player gets up from it, and the next round may have been called by then.</summary>
@@ -105,6 +110,8 @@ public sealed class Draft
             var who = Table[seat];
             // Each pick has a chance of its own, so that a draft put away goes on as it would have.
             var index = seat == 0 ? at : Drafters.Choose(hand, who.Pool, who.Who, ratings, new Random(HashOf(Seed, Round, Pick, seat)));
+            // Late in a pack nobody hopes for much.
+            who.Mood = (ratings.Of(hand[index].Name).Score + 0.14 * Pick) switch { >= 6.4 => 3, >= 5 => 2, >= 3.6 => 1, _ => 0 };
             who.Pool.Add(hand[index]);
             Hands[seat] = [.. hand.Where((_, i) => i != index)];
         }
@@ -143,14 +150,14 @@ public sealed class Draft
         return null;
     }
 
-    /// <summary>What the player drafted and leaves out of the deck.</summary>
+    /// <summary>What the player drafted and leaves out of the deck, and basic lands, to be changed for others between games: those cost nothing here.</summary>
     public IReadOnlyList<DeckEntry> Side()
     {
         var pool = Table[0].Pool.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.Count());
         foreach (var x in Table[0].Deck ?? [])
             if (pool.ContainsKey(x.Name))
                 pool[x.Name] -= x.Count;
-        return [.. pool.Where(x => x.Value > 0).Select(x => new DeckEntry(x.Key, x.Value))];
+        return [.. pool.Where(x => x.Value > 0).Select(x => new DeckEntry(x.Key, x.Value)), .. Starters.Basics.Select(x => new DeckEntry(x, 9))];
     }
 
     /// <summary>The player's deck is in: the first round is called, everyone against whoever sat across.</summary>
@@ -197,7 +204,7 @@ public sealed class Draft
     /// <summary>The player goes home: during the tournament with the worst place they could still have had.</summary>
     public void Leave()
     {
-        if (Phase == "playing")
+        if (Phase == "playing" || Phase == "building" && Lent)
             Place ??= Standings().Single(x => x.Seat == 0).Worst;
         Phase = "over";
         (Hands, Sealed) = ([], []);
@@ -224,13 +231,37 @@ public sealed class Draft
         return [.. rows.OrderBy(x => x.Best + x.Worst).ThenByDescending(x => x.Won - x.Lost).ThenBy(x => x.Seat)];
     }
 
+    /// <summary>How many cards one keeps of a pool that was lent.</summary>
+    public const int Keeps = 3;
+
+    /// <summary>What the player gets for a place in this draft.</summary>
+    public Prize PrizeFor(int place) => Lent ? Prize.Lent(place, Fee) : Prize.For(place, Fee);
+
+    /// <summary>Whether the player has cards of a lent pool still to choose.</summary>
+    [JsonIgnore] public bool Choosing => Lent && !Kept && Place is not null;
+
+    /// <summary>What they owe for the cards they would keep, by their places in the pool: for each what it is worth beyond what their place is good for.</summary>
+    public int Owed(IReadOnlyList<int> cards, Market market)
+    {
+        if (!Choosing)
+            throw new RefusedException("There is nothing to choose just now.");
+        if (cards is null || cards.Count > Keeps || cards.Distinct().Count() < cards.Count || cards.Any(x => x < 0 || x >= Table[0].Pool.Count))
+            throw new RefusedException($"{Keeps} cards of your own pool, no more.");
+        return cards.Sum(x => Math.Max(0, Worth(Table[0].Pool[x], market) - PrizeFor(Place.Value).Free));
+    }
+
+    public static int Worth(PackCard card, Market market) => market.Worth(card.Name, 0, card.Foil);
+
     static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     public string Save() => JsonSerializer.Serialize(this, Options);
     public static Draft Load(string text) => JsonSerializer.Deserialize<Draft>(text, Options);
 }
 
-/// <summary>What a place is worth: packs of the set that was drafted, and coins.</summary>
-public sealed record Prize(int Place, int Packs, int Coins, string Words)
+/// <summary>
+/// What a place is worth: packs of the set that was drafted, and coins. Where the cards were lent, <see cref="Free"/> is what each
+/// of those one keeps may be worth to cost nothing.
+/// </summary>
+public sealed record Prize(int Place, int Packs, int Coins, string Words, int Free = 0)
 {
     /// <param name="fee">What it cost to sit down, which the coins go by.</param>
     public static Prize For(int place, int fee) => place switch
@@ -240,7 +271,19 @@ public sealed record Prize(int Place, int Packs, int Coins, string Words)
         3 or 4 => new(place, 1, Coin(fee, 0.2), "A respectable finish. Someone nodded."),
         5 or 6 => new(place, 1, 0, "A pack, for the walk home."),
         7 => new(7, 0, Coin(fee, 0.1), "Not last. Say it slowly: not last."),
-        _ => new(8, 0, Coin(fee, 0.05), "Last place, and a coin or two so that you\u2019ll come back."),
+        _ => new(8, 0, 5, "Last place, and a coin or two so that you\u2019ll come back."),
+    };
+
+    /// <summary>
+    /// The prizes of a draft with lent cards. Whoever wins nothing gets less for the cards they keep, at a shop's half price, than
+    /// they paid to sit down: three times half of three fifths.
+    /// </summary>
+    public static Prize Lent(int place, int fee) => For(place, fee) with
+    {
+        Packs = place switch { 1 => 2, 2 => 1, _ => 0 },
+        Coins = place switch { 1 => 200, 2 => 100, 3 or 4 => 60, 5 or 6 => 30, 7 => 15, _ => 5 },
+        Free = place switch { 1 => 400, 2 => 250, 3 or 4 => 150, 5 or 6 => 100, _ => fee * 3 / 5 },
+        Words = place is 5 or 6 ? "Somewhere in the middle, where the biscuits are." : For(place, fee).Words,
     };
 
     static int Coin(int fee, double part) => Math.Max(5, (int)Math.Round(fee * part / 5) * 5);

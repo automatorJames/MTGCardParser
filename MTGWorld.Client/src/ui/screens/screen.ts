@@ -20,6 +20,8 @@ export interface Screen {
   button?: { label: string; order: number }
   /** Whether there is any use for it now; if this isn't said, whenever the game has cards. */
   show?(player: Player | null): boolean
+  /** Whether it is open as a game is gone on with, because the player was in the middle of what it shows. */
+  atOnce?(player: Player | null): boolean
   /** A large one is best fetched only when it is opened: lazy(() => import(...)). waiting is what stands there meanwhile. */
   component: ComponentType<ScreenProps>
   waiting?: string

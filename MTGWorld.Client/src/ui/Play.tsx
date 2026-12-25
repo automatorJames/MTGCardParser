@@ -9,7 +9,7 @@ import { Game, type Hud } from '../game.ts'
 import { settings } from '../settings.ts'
 import { MEETING, type Snapshot } from '../world/sim.ts'
 import { ASKS } from './asks/index.ts'
-import { buttons, screenOf } from './screens/index.tsx'
+import { buttons, openAtOnce, screenOf } from './screens/index.tsx'
 import type { Screen, ScreenProps } from './screens/screen.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 import { WIDGETS } from './widgets/index.ts'
@@ -30,12 +30,11 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
   const map = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null), opens = useRef<(screen: string, with_?: unknown) => void>(() => {})
   const [hud, setHud] = useState<Hud | null>(null)
-  const [large, setLarge] = useState(false)
   const { teleport } = useSyncExternalStore(settings.subscribe, settings.get)
   const [help, setHelp] = useState(true)
   const [tuning, setTuning] = useState(false)
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null)
-  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(null), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
+  const player = usePlayer(), [panel, setPanel] = useState<Panel | null>(() => { const screen = current()?.duel ? null : openAtOnce(current()); return screen ? { screen, with: undefined } : null }), [finds, setFinds] = useState<Find[]>([]), [settled, setSettled] = useState<Settled | null>(null)
   const [dueling, setDueling] = useState<Dueling | null>(() => { const duel = current()?.duel; return duel ? { duel, foe: null } : null })
   const shut = useCallback(() => setPanel(null), []), gone = useCallback(() => setFinds(f => f.slice(1)), []), unsettle = useCallback(() => setSettled(null), [])
 
@@ -72,7 +71,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
       else if (current()) world.find(w.rarity, w.place).then(f => { if (f) setFinds(all => [...all, { n: ++found, ...f }]); else g.onSay('You have already had what was in there.') }, e => g.onSay((e as Error).message))
     }
     g.onKey = code => {
-      if (code === 'KeyM') setLarge(v => !v)
+      if (code === 'KeyM') open('map')
       else if (code === 'KeyH') setHelp(v => !v)
       else if (code === 'Escape') onLeave()
     }
@@ -80,7 +79,6 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
     // The walk lasts as long as this screen does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => { if (game.current) game.current.largeMap = large }, [large])
   useEffect(() => {
     if (!said) return
     const t = setTimeout(() => setSaid(null), 2600)
@@ -117,7 +115,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
         <span className="fps">{hud?.fps ?? 0} fps</span>
       </nav>
       {hud && game.current && WIDGETS.map(({ name, component: C }) => <C key={name} game={game.current!} hud={hud} player={player} />)}
-      <canvas ref={map} hidden={hud?.indoors} className={`map${large ? ' large' : ''}${teleport ? ' there' : ''}`} width={large ? 1000 : 200} height={large ? 1000 : 200} />
+      <canvas ref={map} hidden={hud?.indoors} className={`map${teleport ? ' there' : ''}`} width={200} height={200} />
       {tuning && <SettingsPanel onClose={() => setTuning(false)} />}
       {help && (
         <div className="help">
@@ -136,7 +134,7 @@ export function Play({ color, world: seed, onLeave }: { color: number; world: nu
           <h2>{foe.name}</h2>
           <p className="pips" aria-label={`Strength ${foe.traits.strength} of 5`}>{'\u25c6'.repeat(foe.traits.strength)}{'\u25c7'.repeat(5 - foe.traits.strength)}</p>
           <p className="life">{foe.traits.life} life</p>
-          <p>Caught you, tee hee</p>
+          <p>{hud?.encounter?.how === 'challenge' ? 'So be it!' : 'Caught you, tee hee'}</p>
         </div>
       )}
     </div>

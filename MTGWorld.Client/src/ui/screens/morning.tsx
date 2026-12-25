@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react'
+import type { Screen, ScreenProps } from './screen.ts'
+import './night.css'
+
+/** How the night went: in a bed, in the stable for want of coins, or not well. */
+interface Went { how: 'slept' | 'stable' | 'woke'; town: string; coins: number }
+
+const SAYS = {
+  slept: ['You sleep like a log. The log is a little offended.', 'You dream of a card with no name and wake up knowing its cost.', 'The bed is short, so you sleep in installments.', 'You wake to the smell of breakfast, and somebody singing at it.', 'You slept like a tapped land.', 'The cat is on your feet, and has been for hours.', 'You dreamed of a perfect opening hand. It\u2019s gone now.', 'You count sheep. One of them is a 0/1 and blocks all night.'],
+  stable: ['The stable is free. The horse has the better half of it.', 'You sleep in the hay. Some of it comes with you.', 'You wake with straw in your sleeves. All of your sleeves.', 'The hay was warm. The goat was warmer.'],
+  woke: ['You wake with a cold cloth on your head. Under it is the bill.', 'Someone found you by the road and brought you in. They have seen worse, they say, and tell you about it.'],
+}
+
+/** The hills outside the window, in steps of a few pixels, and the sun coming up behind them. */
+const hills = (seed: number, high: number) => { let y = high; const pts = ['0,60']; for (let x = 0; x <= 200; x += 4) { y = Math.max(6, Math.min(high + 7, y + Math.round(Math.sin(x * 0.07 + seed) * 1.6 + Math.sin(x * 0.31 + seed * 3) * 1.2))); pts.push(`${x},${60 - y}`, `${x + 4},${60 - y}`) } return [...pts, '204,60'].join(' ') }
+const Dawn = () => (
+  <svg className="dawn" viewBox="0 0 200 60" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    {['#1b1630', '#33203f', '#5b2f4b', '#94474e', '#cf6d4e', '#f0a45c'].map((c, i) => <rect key={c} x="0" y={i * 9} width="200" height="60" fill={c} />)}
+    <g className="sun"><rect x="94" y="22" width="12" height="20" fill="#ffe9a8" /><rect x="90" y="26" width="20" height="12" fill="#ffe9a8" /><rect x="92" y="24" width="16" height="16" fill="#ffe9a8" /></g>
+    <polygon points={hills(1, 14)} fill="#3a2244" /><polygon points={hills(4, 7)} fill="#1a1228" />
+  </svg>
+)
+
+const Morning = ({ with: w, onClose }: ScreenProps) => {
+  const { how, town, coins } = w as Went, [says] = useState(() => SAYS[how][Math.floor(Math.random() * SAYS[how].length)])
+  const [up, setUp] = useState(false)
+  useEffect(() => { if (!up) return; const t = setTimeout(onClose, 700); return () => clearTimeout(t) }, [up, onClose])
+  return (
+    <div className={`night-screen${up ? ' over' : ''}`} role="dialog" aria-label="Morning" onClick={() => setUp(true)}>
+      <Dawn />
+      <div>
+        <h2>Morning in {town}</h2>
+        <p>{says}</p>
+        {coins > 0 && <p className="cost">{how === 'woke' ? 'For nursing and soup' : 'For the bed'}: {coins} coins</p>}
+        {how === 'woke' && <p className="cost">What the robbers had, they kept. Cards have a way of turning up again.</p>}
+        <button className="go" autoFocus>Get up</button>
+      </div>
+    </div>
+  )
+}
+
+export const morning: Screen = { name: 'morning', show: () => true, component: Morning }

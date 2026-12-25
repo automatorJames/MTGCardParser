@@ -2,7 +2,8 @@ import type { Area } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import type { Actor, Encounter, Happening } from '../sim/types.ts'
 
-export interface MapMark { x: number; y: number; wide: number; color: string; name?: string }
+/** A mark on the maps of the overworld: a spot, or with ring a circle so many tiles from its middle. label is written by it on the large map. */
+export interface MapMark { x: number; y: number; color: string; ring?: number; label?: string }
 
 /**
  * Something that goes on in the world of its own accord: fishing, followers, a night of robbers. Each game has its own, so
@@ -19,6 +20,8 @@ export interface System {
   happened?(sim: Sim, happening: Happening): void
   /** Someone has hold of the player, or is challenged. To answer true is to have seen to it: then there is no meeting, and no duel. */
   met?(sim: Sim, foe: Actor, how: Encounter['how']): boolean | void
+  /** The player has won against someone. To answer true is to have seen to it: then that one isn't gone from the world, as they would be. */
+  fell?(sim: Sim, foe: Actor): boolean | void
   /** A meeting is over, and how it went. One that was beaten is gone already. */
   parted?(sim: Sim, foe: Actor, how: Encounter['how'], won: boolean): void
   /** While a blow is being struck, for whatever isn't anyone: touched says whether it is at a spot just now. */
@@ -29,9 +32,11 @@ export interface System {
   act?(sim: Sim, toward?: number): boolean
   /** What the right button would do, if act has a use for it now. */
   prompt?(sim: Sim): string | null
+  /** Whether there is something to listen to, and the music is turned right down. */
+  hush?(sim: Sim): boolean
   /** The sun has come up on another day. */
   dawn?(sim: Sim, day: number): void
-  /** What it has marked on the map of the area the player is in: a ring so many tiles wide to each side, with a name that is written on the large map. */
+  /** What of it is to be seen on the maps. */
   marks?(sim: Sim): readonly MapMark[]
   /** What there is to remember of it in a saved game, as json, and how that is put back. */
   save?(sim: Sim): unknown

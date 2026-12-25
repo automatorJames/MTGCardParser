@@ -22,8 +22,8 @@ public static class Starters
 
     static readonly string[] Spells =
     [
-        "3 Benalish Hero; 3 Mesa Pegasus; 3 Pearled Unicorn; 2 White Knight; 2 Samite Healer; 2 Serra Angel; 2 Swords to Plowshares; 2 Disenchant; 1 Holy Strength; 1 Death Ward; 1 Wall of Swords; 1 Crusade",
-        "3 Merfolk of the Pearl Trident; 3 Prodigal Sorcerer; 2 Phantom Monster; 2 Air Elemental; 1 Water Elemental; 1 Wall of Air; 2 Phantasmal Forces; 3 Unsummon; 2 Counterspell; 1 Psionic Blast; 1 Control Magic; 1 Flight; 1 Mahamoti Djinn",
+        "3 Benalish Hero; 4 Mesa Pegasus; 3 Pearled Unicorn; 3 White Knight; 2 Samite Healer; 2 Serra Angel; 2 Swords to Plowshares; 1 Disenchant; 1 Holy Strength; 1 Wall of Swords; 1 Crusade",
+        "4 Merfolk of the Pearl Trident; 2 Prodigal Sorcerer; 1 Phantom Monster; 1 Air Elemental; 1 Water Elemental; 2 Sea Serpent; 1 Wall of Air; 2 Wall of Water; 1 Phantasmal Forces; 2 Unsummon; 1 Counterspell; 1 Power Sink; 1 Psionic Blast; 1 Creature Bond; 1 Flight; 1 Mahamoti Djinn",
         "3 Drudge Skeletons; 3 Scathe Zombies; 2 Black Knight; 2 Frozen Shade; 2 Bog Wraith; 2 Sengir Vampire; 1 Hypnotic Specter; 3 Terror; 2 Dark Ritual; 1 Drain Life; 1 Raise Dead; 1 Nightmare",
         "2 Mons's Goblin Raiders; 2 Goblin Balloon Brigade; 2 Ironclaw Orcs; 3 Gray Ogre; 3 Hurloon Minotaur; 2 Uthden Troll; 2 Hill Giant; 1 Stone Giant; 3 Lightning Bolt; 2 Fireball; 1 Shivan Dragon",
         "3 Llanowar Elves; 3 Grizzly Bears; 2 Scryb Sprites; 3 Giant Spider; 2 War Mammoth; 2 Ironroot Treefolk; 2 Craw Wurm; 1 Thicket Basilisk; 3 Giant Growth; 1 Regrowth; 1 Force of Nature",

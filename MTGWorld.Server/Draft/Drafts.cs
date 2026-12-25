@@ -50,7 +50,7 @@ public sealed class Drafts
         _calendar.Set(code) is { } set && set.Index <= _world.Released(player) ? set : throw new RefusedException("Nobody here has heard of that set. Not yet, anyway.");
 
     public PacksView Packs(int player) => new(Coins(player),
-        [.. _calendar.Out(_world.Released(player)).Reverse().Select(x => new PackOffer(x.Code, x.Name, x.Released.ToString("yyyy-MM-dd"), Pack.Price(x, _market), Pack.RecipeOf(x).Count))],
+        [.. _calendar.Out(_world.Released(player)).Reverse().Select(x => new PackOffer(x.Code, x.Name, x.Released.ToString("yyyy-MM-dd"), Pack.Price(x, _market), Pack.RecipeOf(x).Count, Pack.LoosePrice(x, _market), Pack.Loose.Count))],
         [.. _store.Packs(player).GroupBy(x => x.SetCode).Select(x => (Set: _calendar.Set(x.Key), Rows: x)).Where(x => x.Set is not null).OrderByDescending(x => x.Set.Index)
             .Select(x => new SealedView(x.Rows.First().PackId, x.Set.Code, x.Set.Name, x.Rows.Count()))]);
 
@@ -80,24 +80,45 @@ public sealed class Drafts
             w.Deed(player, "opened", set.Key, 1, new { foils = cards.Count(x => x.Foil), rares = cards.Count(x => x.Rarity == 2) });
             return (set, cards);
         });
-        return new OpenedView(set.Code, set.Name, cards, cards.Sum(x => _market.Of(x.Name).Price), [.. cards.Select(x => x.Name).Where(x => !had.Contains(x))], Packs(player));
+        return Shown(player, set, cards, had);
     }
+
+    /// <summary>A few loose cards, out of a pack that somebody else has been at. They're turned over like the rest.</summary>
+    public OpenedView Loose(int player, BuyPack body)
+    {
+        var set = Released(player, body.Set);
+        var price = Pack.LoosePrice(set, _market);
+        if (body.Price != price)
+            throw new RefusedException("The price has changed. Have another look.");
+        var had = _world.Copies(player).Select(x => x.Name).ToHashSet();
+        var cards = Pack.Open([(set, Pack.Loose)], Random.Shared, _market);
+        _world.Together(w =>
+        {
+            Pay(w, player, price, "loose");
+            Give(w, player, cards, "loose", set.Name);
+            return true;
+        });
+        return Shown(player, set, cards, had);
+    }
+
+    OpenedView Shown(int player, CardSet set, IReadOnlyList<PackCard> cards, HashSet<string> had) => new(set.Code, set.Name, cards, cards.Sum(x => Draft.Worth(x, _market)), [.. cards.Select(x => x.Name).Where(x => !had.Contains(x))], Packs(player));
 
     /// <summary>What the client is told with everything else the player has.</summary>
     public DraftsPart Part(int player)
     {
         var draft = _store.Current(player) is { } row ? Draft.Load(row.State) : null;
-        return new DraftsPart(_store.Packs(player).Count, draft?.Phase, draft?.Set, draft?.Town, draft is { Playing: true });
+        return new DraftsPart(_store.Packs(player).Count, draft?.Phase, draft?.Set, draft?.Town, draft is { Playing: true }, draft is { Choosing: true });
     }
 
     // ---- The draft --------------------------------------------------------------------------------------------
 
-    static IReadOnlyList<Prize> Prizes(int fee) => [.. Enumerable.Range(1, Draft.Seats).Select(x => Prize.For(x, fee))];
+    static IReadOnlyList<Prize> Prizes(Func<int, Prize> at) => [.. Enumerable.Range(1, Draft.Seats).Select(at)];
 
     public IReadOnlyList<OfferView> Offers(int player) => [.. _calendar.Out(_world.Released(player)).Reverse().Select(x =>
     {
         var mix = Mix.Of(x, _calendar);
-        return new OfferView(x.Code, x.Name, mix.Fee(_market), mix.Names, Prizes(mix.Fee(_market)));
+        var (fee, lent) = (mix.Fee(_market), mix.LentFee(_market));
+        return new OfferView(x.Code, x.Name, fee, mix.Names, Prizes(p => Prize.For(p, fee)), new LentOffer(lent, Draft.Keeps, Prizes(p => Prize.Lent(p, lent))));
     })];
 
     /// <summary>The draft the player is in, or null. One whose other tables were being played when a server stopped has them played again.</summary>
@@ -121,10 +142,13 @@ public sealed class Drafts
             var last = _store.Current(player);
             if (last is not null && Draft.Load(last.State).Phase != "over")
                 throw new RefusedException("You are in a draft already.");
+            if (last is not null && Draft.Load(last.State).Choosing)
+                throw new RefusedException("Choose the cards you keep from the last one first.");
             var mix = Mix.Of(set, _calendar);
             var town = body.Town?.Trim() is { Length: > 0 } named ? named[..Math.Min(named.Length, 100)] : "Somewhere";
             var draft = Draft.Begin(mix, town, body.Games >= 3 ? 3 : 1, Random.Shared.Next(), _market);
-            draft.Fee = mix.Fee(_market);
+            draft.Lent = body.Lent;
+            draft.Fee = body.Lent ? mix.LentFee(_market) : mix.Fee(_market);
             var id = _world.Together(w =>
             {
                 if (last is not null)
@@ -137,7 +161,7 @@ public sealed class Drafts
     }
 
     /// <summary>Changes the player's draft and saves it, with whatever they get by it: their cards when the picking ends, their prize when their place is settled.</summary>
-    DraftView Change(int player, Action<WorldDraftRow, Draft> change, bool close = false)
+    DraftView Change(int player, Action<WorldDraftRow, Draft> change, bool close = false, Action<Work, Draft> also = null)
     {
         lock (Of(player))
         {
@@ -147,18 +171,19 @@ public sealed class Drafts
             change(row, draft);
             _world.Together(w =>
             {
-                if (picking && draft.Phase != "picking")
+                if (picking && draft.Phase != "picking" && !draft.Lent)
                     Give(w, player, draft.Table[0].Pool, "drafted", draft.Town);
                 if (draft is { Place: { } place, Paid: false })
                 {
                     draft.Paid = true;
-                    var prize = Prize.For(place, draft.Fee);
+                    var prize = draft.PrizeFor(place);
                     Pay(w, player, -prize.Coins, "prize");
                     DraftStore.AddPacks(w, player, draft.Set, prize.Packs, "prize");
                     var (won, lost) = draft.Standings().Where(x => x.Seat == 0).Select(x => (x.Won, x.Lost)).Single();
-                    w.Deed(player, "draft", _calendar.Set(draft.Set).Key, 1, new { town = draft.Town, place, won, lost });
+                    w.Deed(player, "draft", _calendar.Set(draft.Set).Key, 1, new { town = draft.Town, place, won, lost, lent = draft.Lent });
                 }
-                DraftStore.Update(w, row, draft, close);
+                also?.Invoke(w, draft);
+                DraftStore.Update(w, row, draft, close && !draft.Choosing);
                 return true;
             });
             if (!close)
@@ -219,13 +244,23 @@ public sealed class Drafts
             Settle(draft, result ?? (false, draft.Games / 2 + 1, 0, "left"));
     });
 
-    /// <summary>The player goes home. Between their last match and the end of the others' there is nothing to lose by it.</summary>
+    /// <summary>Of a draft with lent cards, those the player takes home; the shop has the others back.</summary>
+    public DraftView Keep(int player, KeepBody body) => Change(player, (_, _) => { }, also: (w, draft) =>
+    {
+        Pay(w, player, draft.Owed(body.Cards, _market), "kept");
+        Give(w, player, body.Cards.Select(x => draft.Table[0].Pool[x]), "kept", draft.Town);
+        draft.Kept = true;
+    });
+
+    /// <summary>The player goes home, though not without choosing their cards if they were lent and there has been a tournament. Between their last match and the end of the others' there is nothing to lose by it.</summary>
     public void Leave(int player) => Change(player, (_, draft) =>
     {
         if (draft.Match is { } match)
             _tables.Leave(match);
         draft.Match = null;
-        if (draft.Phase != "over")
+        if (draft.Phase == "over")
+            draft.Kept = true;
+        else
             draft.Leave();
     }, close: true);
 
@@ -295,12 +330,13 @@ public sealed class Drafts
         return new DraftView(id, draft.Phase, draft.Town, draft.Set, mix.Set.Name, draft.Games, mix.Names,
             draft.Round + 1, draft.Pick + 1, draft.Left,
             draft.Phase == "picking" ? [.. draft.Hands[0].OrderByDescending(x => x.Rarity)] : [], draft.Table[0].Pool,
-            [.. draft.Table.Select((x, i) => new DrafterView(i, Name(i), i == 0, i == 0 ? null : x.Who.Habit, x.Pool.Count))],
+            [.. draft.Table.Select((x, i) => new DrafterView(i, Name(i), i == 0, i == 0 ? null : x.Who.Habit, x.Pool.Count, x.Mood))],
             draft.Table[0].Deck,
             [.. draft.Rounds.Select((x, i) => new RoundView(i + 1, [.. x.Select(t => new PairingView(t.A, t.B, Name(t.A), Name(t.B), t.Wins[0], t.Wins[1], t.Winner, t.How, Stake(t)))]))],
             draft.Rounds.Count == 0 ? [] : [.. draft.Standings().Select(x => new StandingView(x.Seat, Name(x.Seat), x.Seat == 0, x.Won, x.Lost, x.Best, x.Worst))],
             mine is null ? null : Name(mine.Other(0)), draft.Playing ? draft.Match : null, mine is { Winner: null }, mine is { Winner: not null },
-            draft.Place, draft.Place is { } place ? Prize.For(place, draft.Fee) : null, Coins(player));
+            draft.Place, draft.Place is { } place ? draft.PrizeFor(place) : null, Coins(player),
+            draft.Lent, draft.Choosing ? new KeepView(Draft.Keeps, draft.PrizeFor(draft.Place.Value).Free, [.. draft.Table[0].Pool.Select(x => Draft.Worth(x, _market))]) : null);
     }
 
     static string Stake(DraftTable x) => (x.Best, x.Of) switch

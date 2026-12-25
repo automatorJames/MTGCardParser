@@ -1,6 +1,7 @@
 import type { Site, SiteKind } from '../area.ts'
 import type { Sim } from '../sim.ts'
 import { castle } from './castle.ts'
+import { cat } from './cat.ts'
 import { door } from './door.ts'
 import { dungeon } from './dungeon.ts'
 import { exit } from './exit.ts'
@@ -27,6 +28,7 @@ const PLACES = (): Place[] => [
   door,
   exit,
   thing,
+  cat,
 ]
 
 let known: Map<SiteKind, Place> | null = null

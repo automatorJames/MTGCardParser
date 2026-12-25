@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Lot } from '../ui/wild/Lot.tsx'
 import { Against } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
@@ -27,7 +28,7 @@ export function Found({ find, onGone }: { find: Find; onGone: () => void }) {
   ) : null
 }
 
-export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string }
+export interface Foe { strength: number; life: number; /** The creature whose deck it plays. */ deck?: string; says?: string }
 
 /** What the duel is for, laid on the table before it begins. */
 export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: () => void }) {
@@ -37,6 +38,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
       <h2>{duel.foe}</h2>
       <Against duel={duel} foe={foe} />
       <Temper of={foe.deck} said />
+      {foe.says && <p className="says">“{foe.says}”</p>}
       <div className="stakes">
         {([['Your ante', duel.yours], ['Their ante', duel.theirs]] as const).map(([whose, name]) => {
           const card = pool?.byName.get(name)
@@ -44,6 +46,7 @@ export function Ante({ duel, foe, onBegin }: { duel: Duel; foe: Foe; onBegin: ()
         })}
       </div>
       <p>The winner keeps both.</p>
+      <Lot duel={duel} />
       {duel.lands ? <p className="short">Your deck is {duel.lands} {duel.lands === 1 ? 'card' : 'cards'} short of forty. {duel.lands} {duel.land} {duel.lands === 1 ? 'fills' : 'fill'} the gap.</p> : null}
       {duel.worn?.length ? <p className="short">Too worn to play without sleeves: {duel.worn.join(', ')}.</p> : null}
       <button className="go" autoFocus onClick={onBegin}>Duel</button>

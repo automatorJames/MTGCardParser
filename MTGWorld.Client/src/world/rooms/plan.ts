@@ -21,6 +21,8 @@ export interface Furniture {
   /** Its middle, and the tiles it stands on: from one corner to the other, both included. */
   at: [number, number]
   on: [number, number, number, number]
+  /** How far it is turned about its middle, as seen from above, against the clock. */
+  turn?: number
   /** What the player can do with it: where they stand for that, how near its middle they must be, how high its name hangs, and what happens, if it isn't to read the next of its lines. */
   use?: { name: string; verb?: string; from: [number, number]; reach: number; tall: number; lines: string[]; act?: Site['act']; prompt?: Site['prompt'] }
 }

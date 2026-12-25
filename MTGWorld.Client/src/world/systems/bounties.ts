@@ -144,11 +144,10 @@ export function bounties(): Bounties {
       return { far, way: Math.atan2(a.y - from.y, a.x - from.x), here: false }
     },
 
-    marks(sim) {
-      if (sim.area !== sim.world) return []
+    marks() {
       return held.flatMap(h => {
         const s = spots.get(h.id)
-        return s && !h.ready ? [{ x: s.x, y: s.y, wide: s.inside ? 4 : 8, color: h.bounty.kind === 'hunt' ? '#ff6a4a' : '#ffe066', name: h.bounty.name }] : []
+        return s && !h.ready ? [{ x: s.x, y: s.y, ring: s.inside ? 4 : 8, color: h.bounty.kind === 'hunt' ? '#ff6a4a' : '#ffe066', label: h.bounty.name }] : []
       })
     },
   }

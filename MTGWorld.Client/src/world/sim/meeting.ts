@@ -11,8 +11,11 @@ export function meet(sim: Sim, foe: Actor, how: Encounter['how']) {
   sim.player.vx = sim.player.vy = 0
   sim.encounter = { foe, how, left: MEETING }
   if (how === 'loot') sim.wants.push({ kind: 'found', rarity: foe.traits!.loot - 1, place: null })
-  else if (foe.traits!.deck) sim.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck, strength: foe.traits!.strength, life: foe.traits!.life })
+  else if (foe.traits!.deck) sim.wants.push({ kind: 'ante', foe: foe.name, deck: foe.traits!.deck, strength: foe.traits!.strength, life: foe.traits!.life, ...(foe.post && { place: foe.post }) })
 }
+
+/** Someone is beaten, and is no more, unless they are of those who stay. */
+function fall(sim: Sim, foe: Actor) { if (!sim.systems.some(s => s.fell?.(sim, foe))) kill(sim, foe) }
 
 /**
  * Ends a meeting. A mob that was beaten is no more. One that wasn't makes off, card and all, and a guard stays where it
@@ -21,7 +24,7 @@ export function meet(sim: Sim, foe: Actor, how: Encounter['how']) {
 export function dismiss(sim: Sim, won = true) {
   if (!sim.encounter) {
     // A duel gone on with in another sitting: whom it was with is only known if they were one of a kind.
-    if (won && sim.against) { sim.beaten.add(sim.against); const foe = sim.mobs.find(a => a.post === sim.against); if (foe) kill(sim, foe) }
+    if (won && sim.against) { const foe = [...sim.mobs, ...sim.actors].find(a => a.post === sim.against); if (foe) fall(sim, foe) }
     sim.against = null
     return
   }
@@ -29,7 +32,7 @@ export function dismiss(sim: Sim, won = true) {
   sim.encounter = null
   sim.shield = SHIELD
   sim.away = true
-  if (won) kill(sim, foe)
+  if (won) fall(sim, foe)
   else if (foe.traits!.behavior !== 'guard') {
     foe.mood = 'bolt'
     foe.timer = 6

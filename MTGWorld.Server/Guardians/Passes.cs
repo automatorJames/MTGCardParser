@@ -7,13 +7,13 @@ static class PassesGuardians
     [
         // White and blue: a heron with a rubber stamp. Fliers, and reasons why you can't do that today.
         new("quibble", "Ferdinand Quibble",
-            new("Please Take a Number", "3 Serendib Efreet; 3 Thunder Spirit; 3 Serra Angel; 2 Savannah Lions; 2 Azure Drake; 1 Mahamoti Djinn; 3 Swords to Plowshares; 2 Control Magic; 1 Disenchant; 1 Kismet; 1 Icy Manipulator; 1 Sol Ring; 4 Tundra; 7 Plains; 6 Island", new(Cards: 1)),
+            new("Please Take a Number", "3 Serendib Efreet; 3 Thunder Spirit; 3 Serra Angel; 2 Savannah Lions; 2 Azure Drake; 1 Mahamoti Djinn; 3 Swords to Plowshares; 2 Control Magic; 1 Disenchant; 1 Kismet; 1 Icy Manipulator; 1 Sol Ring; 4 Tundra; 7 Plains; 6 Island", new(Cards: 1, Life: -4)),
             new("Form 27-B, in Triplicate", "3 Order of Leitbur; 3 Serra Angel; 2 Serendib Efreet; 2 Blinking Spirit; 2 Wind Spirit; 1 Sibilant Spirit; 1 Seraph; 4 Swords to Plowshares; 2 Binding Grasp; 1 Kismet; 1 Icy Manipulator; 1 Fellwar Stone; 4 Tundra; 3 Adarkar Wastes; 1 Kjeldoran Outpost; 5 Plains; 4 Island", new(Cards: 1, Life: 5)),
             new("The Fee for the Fee", "3 Man-o'-War; 3 Serra Angel; 2 Tradewind Rider; 2 Paladin en-Vec; 2 Sky Spirit; 2 Thunder Spirit; 1 Archangel; 4 Swords to Plowshares; 1 Capsize; 1 Kismet; 1 Empyrial Armor; 1 Pacifism; 4 Tundra; 4 Adarkar Wastes; 5 Plains; 4 Island", new(Lands: 1, Cards: 1, House: "Sphere of Resistance"))),
 
         // Blue and black: a very small newt with a very large shadow, whose cards are mostly the shadow's.
         new("percival", "Percival Smalls",
-            new("Something Behind You", "4 Hypnotic Specter; 3 Sengir Vampire; 2 Bog Wraith; 2 Frozen Shade; 2 Royal Assassin; 1 Juzám Djinn; 1 Vesuvan Doppelganger; 1 Nightmare; 3 Terror; 2 Psionic Blast; 1 Control Magic; 1 Dark Ritual; 4 Underground Sea; 9 Swamp; 4 Island", new(Play: ["Nether Shadow"])),
+            new("Something Behind You", "4 Hypnotic Specter; 3 Sengir Vampire; 2 Bog Wraith; 2 Frozen Shade; 2 Royal Assassin; 1 Juzám Djinn; 1 Vesuvan Doppelganger; 1 Nightmare; 3 Terror; 2 Psionic Blast; 1 Control Magic; 1 Dark Ritual; 4 Underground Sea; 9 Swamp; 4 Island", new(Life: -6, Play: ["Nether Shadow"])),
             new("Gregory Did That", "3 Abyssal Specter; 3 Hypnotic Specter; 3 Order of the Ebon Hand; 2 Sengir Vampire; 2 Hoar Shade; 1 Ihsan's Shade; 1 Baron Sengir; 3 Hymn to Tourach; 3 Dark Banishing; 1 Psionic Blast; 1 Control Magic; 4 Underground Sea; 3 Underground River; 8 Swamp; 2 Island", new(Play: ["Abyssal Specter"])),
             new("The Taller Half", "3 Dauthi Slayer; 3 Dauthi Horror; 2 Dauthi Marauder; 2 Thalakos Mistfolk; 2 Phantom Warrior; 2 Hypnotic Specter; 1 Dauthi Mercenary; 1 Dauthi Warlord; 2 Diabolic Edict; 2 Hymn to Tourach; 1 Bad Moon; 1 Terror; 1 Curiosity; 4 Underground Sea; 3 Underground River; 8 Swamp; 2 Island", new(Cards: 1, Play: ["Dauthi Marauder"]))),
 

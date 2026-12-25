@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { homeShell } from '../../art/stores/homes.ts'
+import { INDOORS } from '../mood.ts'
 import { burning } from './fire.ts'
 import { FurnishedRoom } from './furnished.ts'
 import type { InsideKind } from './inside.ts'
@@ -6,7 +8,9 @@ import type { InsideKind } from './inside.ts'
 /** The smithy, whose fire breathes, with sparks going up from it now and then. */
 export const smithy: InsideKind = {
   plan: 'smithy',
+  mood: () => ({ ...INDOORS, light: [255, 188, 130], sky: [170, 130, 130], bright: 0.5, mote: [255, 170, 80], moteFall: -0.3, motes: 0.7 }),
   make: (area, skins) => new FurnishedRoom(area, skins, {
+    shell: homeShell,
     more(kit) {
       const light = new THREE.PointLight(0xff8a3a, 20, 9, 1.4), { pictures, sheet } = burning(kit)
       light.position.set(3, 1.3, 2.3)

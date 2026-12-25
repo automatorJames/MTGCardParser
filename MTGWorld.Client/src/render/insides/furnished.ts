@@ -12,7 +12,7 @@ import { type Inside, Kit, type Skins } from './inside.ts'
 
 /** What a furnished room may have to itself: its walls, the pieces it draws in a manner of its own and are left out, and whatever else there is in it, with what moves of that. */
 export interface Fittings {
-  shell?(region: number, w: number, h: number): Model
+  shell?(region: number, w: number, h: number, seed: number): Model
   without?: string[]
   more?(kit: Kit, area: Area): void | ((sim: Sim, clock: number, dt: number) => void)
 }
@@ -30,14 +30,15 @@ export class FurnishedRoom implements Inside {
     const kit = (this.kit = new Kit(skins, STEP)), region = area.region[0], { furniture, lamps } = planOf(area.plan!) as Furnished
     this.group = kit.group
     this.built = kit.built
-    kit.add(shell?.(region, area.w, area.h) ?? (area.w === ROOM_W && area.h === ROOM_H ? shellModel(region) : roomModel(region, area.w, area.h)))
-    furniture.forEach(({ piece, at: [x, y] }, id) => {
+    kit.add(shell?.(region, area.w, area.h, area.seed) ?? (area.w === ROOM_W && area.h === ROOM_H ? shellModel(region) : roomModel(region, area.w, area.h)))
+    furniture.forEach(({ piece, at: [x, y], turn }, id) => {
       const site = area.sites.find(s => s.id === id && s.piece === piece)
       if (without.includes(piece)) return
       if (piece === 'chest' && site) { this.chest = new Chest(kit, site, region, area.prize !== undefined); return }
       const { at = [0, 0], model } = pieceArt(piece), g = new THREE.Group()
       g.position.set(x - at[0], 0, y - at[1])
-      kit.add(model(region), g, site)
+      if (turn) g.rotation.y = turn
+      kit.add(model(region, area.seed), g, site)
       this.group.add(g)
     })
     this.lamps = lamps.map(({ x, y, up, color = 0xffc070, strong = 9, far = 7 }) => { const light = new THREE.PointLight(color, strong, far, 1.5); light.position.set(x, up, y); this.group.add(light); return { light, strong } })

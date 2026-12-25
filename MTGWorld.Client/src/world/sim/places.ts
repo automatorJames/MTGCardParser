@@ -123,7 +123,7 @@ export function look(sim: Sim, aim?: number) {
     if (d < far && d < best) { near = s; best = d }
   }
   sim.near = near
-  sim.guard = sim.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + a.size * 0.3) ?? null
+  sim.guard = sim.actors.find(a => a.traits?.behavior === 'guard' && Math.hypot(a.x - p.x, a.y - p.y) < 1.2 + Math.max(a.size * 0.3, a.traits.girth[0] * 0.7)) ?? null
   sim.target = null
   if (sim.calm) {
     // In front is where the player points, or failing that where they face.

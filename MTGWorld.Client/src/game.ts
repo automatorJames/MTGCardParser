@@ -23,7 +23,8 @@ export interface Hud {
   fps: number
 }
 
-const theName = (name: string) => `the ${name.replace(/^The /, '')}`
+/** After "Exit": the Inn, the Chapel, but No Questions, which is a name. */
+const theName = (name: string, room: boolean) => (!room || /^The |(House|Hall|Smithy|Chapel|Cottage|Shop)$/.test(name) ? `the ${name.replace(/^The /, '')}` : name)
 
 /** One walk through the world: the loop that joins the simulation, the picture and the player's hands. */
 export class Game {
@@ -41,7 +42,6 @@ export class Game {
   private readonly unmapped = new AbortController()
   /** How many tiles across the small map shows, out in the world and in a town. */
   private readonly spans = { world: SPAN.usual, town: Infinity }
-  largeMap = false
   private readonly stage: HTMLElement
   private readonly view: Diorama
   private readonly overlay: Overlay
@@ -95,33 +95,37 @@ export class Game {
     this.pacer.cap = s.cap
     this.sound.apply(s)
     this.sim.peace(!s.mobs)
+    this.sim.held = s.day === 'passes' ? null : HELD[s.day]
   }
 
   private get span(): number { return this.spans[this.sim.area.kind === 'town' ? 'town' : 'world'] }
 
-  /** Draws the map on this from now on. The wheel over it, while it is small, brings it nearer or further, and the land stays as it is; and a click goes there, for whoever is working on the game. */
+  /** Draws the map on this from now on. The wheel over it brings it nearer or further, and the land stays as it is; and a click goes there, for whoever is working on the game. */
   mapOn(c: HTMLCanvasElement) {
     this.map = c
     const { signal } = this.unmapped
     c.addEventListener('wheel', e => {
       e.preventDefault()
       const { area } = this.sim, whole = Math.max(area.w, area.h)
-      if (this.largeMap || !e.deltaY) return
+      if (!e.deltaY) return
       this.spans[area.kind === 'town' ? 'town' : 'world'] = Math.max(SPAN.least, Math.min(whole, Math.min(whole, this.span) * (e.deltaY < 0 ? 0.8 : 1.25)))
-      drawMinimap(c, this.sim, false, this.span)
+      drawMinimap(c, this.sim, this.span)
     }, { signal, passive: false })
     c.addEventListener('click', e => {
       if (!settings.get().teleport || this.held) return
-      const { area, player } = this.sim, { ox, oy, s } = framed(area, player.x, player.y, c.width, this.largeMap ? Infinity : this.span), k = c.width / c.clientWidth
-      if (this.sim.teleport(ox + (e.offsetX * k) / s, oy + (e.offsetY * k) / s)) this.view.fresh = true
+      const { area, player } = this.sim, { ox, oy, s } = framed(area, player.x, player.y, c.width, this.span), k = c.width / c.clientWidth
+      this.beam(ox + (e.offsetX * k) / s, oy + (e.offsetY * k) / s)
     }, { signal })
   }
+
+  /** Puts the player down at a spot, for whoever is working on the game. */
+  beam(x: number, y: number) { if (this.sim.teleport(x, y)) this.view.fresh = true }
 
   /** The music, if steps and jumps are to keep to it. */
   private get pulse(): Pulse | null { return settings.get().beat ? this.sound.pulse : null }
 
   /** What time it is, or is held at. */
-  get hour(): number { const { day } = settings.get(); return day === 'passes' ? this.sim.hour : HELD[day] }
+  get hour(): number { return this.sim.hour }
 
   /** Holds the world still and stops listening to the player, or goes on. */
   hold(on: boolean) {
@@ -135,6 +139,9 @@ export class Game {
     this.covered = on
     this.sound.table(on)
   }
+
+  /** Makes a noise of the page's own, by its name in sound/noises. force says how much of it, however that one takes it. */
+  noise(name: string, force = 1) { this.sound.noise(name, force) }
 
   /** The two who have met are to have a duel, and the world waits for it. */
   duel() { this.sim.duel() }
@@ -221,7 +228,7 @@ export class Game {
   private prompt(): string | null {
     const { sim } = this, { near: n, guard, target: t, ambusher, speech, calm } = sim
     // An ambush is for the player to answer unprompted.
-    if (ambusher || speech) return null
+    if (ambusher || speech || sim.scene) return null
     for (const s of sim.systems) { const use = s.prompt?.(sim); if (use) return use }
     if (calm) return !t ? null : isActor(t) ? `Talk to ${t.name}` : promptOf(sim, t)
     return guard ? `Challenge the ${guard.name}` : n ? promptOf(sim, n) : null
@@ -306,10 +313,10 @@ export class Game {
     const news = this.met !== sim.encounter
     this.met = sim.encounter
     if (this.tick++ % 6 === 0 || news) {
-      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.largeMap, this.span)
+      if (this.map && sim.area.kind !== 'room' && sim.area.kind !== 'dungeon') drawMinimap(this.map, sim, this.span)
       this.onHud({
         place: sim.placeName, region: sim.regionHere, encounter: sim.encounter, fps: this.fps,
-        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
+        prompt: this.prompt(), town: sim.area.kind === 'town' ? sim.area.name : sim.area.kind === 'world' ? null : theName(sim.area.name, sim.area.kind === 'room'), indoors: sim.area.kind === 'room' || sim.area.kind === 'dungeon',
       })
     }
   }

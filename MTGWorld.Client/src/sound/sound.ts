@@ -56,6 +56,7 @@ export class Sound {
   /** How loud and how clear the music is where the player is, and whether they sit at a duel, where there is none. */
   private where: [number, number] = [1, 16000]
   private atTable = false
+  private hushed = false
   private was = ''
 
   constructor() {
@@ -215,6 +216,8 @@ export class Sound {
       const near = Math.max(0, Math.min(1, (sim.player.y - den.threshold + 1) / 5))
       this.far.gain.setTargetAtTime(den.dragon.tame ? 0.4 : 0.05 + near * 0.45, t, 0.4)
     }
+    const hush = sim.systems.some(s => s.hush?.(sim))
+    if (hush !== this.hushed) { this.hushed = hush; if (hush) this.far.gain.setTargetAtTime(0.06, t, 0.4); else this.settle() }
     if (sim.encounter !== this.met) {
       this.met = sim.encounter
       if (this.met) this.play(this.met.how === 'loot' ? 'loot' : this.met.how === 'challenge' ? 'duel' : 'caught')
@@ -260,6 +263,9 @@ export class Sound {
     this.atTable = on
     this.gate.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.12 : 0.6)
   }
+
+  /** Something heard of the page and not of the world: a pack torn open, a card turned over. */
+  noise(name: string, force: number) { if (name in NOISES) this.play(name, 1, 0, 0, s => NOISES[name](s, { kind: name, x: 0, y: 0, force } as Happening)) }
 
   /** How the duel went. */
   outcome(won: boolean) { this.play(won ? 'loot' : 'trip') }

@@ -1,11 +1,12 @@
 import { type Area, REGIONS, type Site, tileAt } from './area.ts'
 import { dawnsBy, hourAt } from './day.ts'
+import { heldBy } from './guardians/index.ts'
 import type { Behavior } from './mobs.ts'
 import { makeOverworld } from './overworld.ts'
 import type { Point } from './path.ts'
 import { rng } from './rng.ts'
 import { type Grade, shopGrades } from './shop.ts'
-import { type Actor, type Encounter, GRAVITY, type Happening, type Interest, isActor, REACH_TIME, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
+import { type Actor, type Encounter, GRAVITY, type Happening, type Interest, isActor, REACH_TIME, type Scene, SLASH, type Speech, type Steer, SURFACE, turnTo, type Want } from './sim/types.ts'
 import { grounded, over } from './sim/body.ts'
 import { airborne, jump, leap, stepPlayer, stir, stop, teleport, visit, walkTo } from './sim/walk.ts'
 import { act, ambusher, sweep, swing, threatened } from './sim/blow.ts'
@@ -35,6 +36,8 @@ export class Sim {
   near: Site | null = null
   guard: Actor | null = null
   encounter: Encounter | null = null
+  /** Something for the player to watch, while which they can do nothing else. Whoever sets it takes it away again. */
+  scene: Scene | null = null
   /** The way the player has been sent, if they have been, and what they are to enter or challenge at the end of it. */
   path: Point[] = []
   errand: Interest | null = null
@@ -46,7 +49,9 @@ export class Sim {
   /** And what they have come by or asked for, likewise. */
   wants: Want[] = []
   time = 0
-  get hour(): number { return hourAt(this.time) }
+  get hour(): number { return this.held ?? hourAt(this.time) }
+  /** The hour at which the day is held, if it is, by whoever is looking at the game: time goes by all the same. */
+  held: number | null = null
   /** Changes whenever the player steps into another area, so a renderer knows to load it. */
   version = 0
   /** Seconds since the player last swung. */
@@ -156,11 +161,11 @@ export class Sim {
     for (const s of this.systems) s.begin?.(this)
   }
 
-  /** Sends every mob in the overworld away, or has them back where they were. */
+  /** Sends every mob in the overworld away, or has them back where they were. Those who hold the passes stay, or there would be no getting through. */
   peace(on: boolean) {
     if (on === !!this.banished) return
-    if (on) this.banished = this.mobs.splice(0)
-    else { this.mobs.push(...this.banished!); this.banished = null; this.grace = Math.max(this.grace, 1.5) }
+    if (on) { const stay = this.mobs.filter(a => heldBy(a.post)); this.banished = this.mobs.splice(0).filter(a => !stay.includes(a)); this.mobs.push(...stay) }
+    else { this.mobs.unshift(...this.banished!); this.banished = null; this.grace = Math.max(this.grace, 1.5) }
   }
 
   get regionHere(): number {
@@ -211,6 +216,7 @@ export class Sim {
       return
     }
     if (this.freeze > 0) { this.freeze -= dt; return }
+    if (this.scene) steer = { x: 0, y: 0, released: true }
     this.time += dt
     this.grace -= dt
     this.shield = Math.max(0, this.shield - dt)
@@ -257,22 +263,22 @@ export class Sim {
   /** Puts one mob into the overworld. */
   spawn(behavior: Behavior, x: number, y: number, strength: number, region?: number): Actor { return spawn(this, behavior, x, y, strength, region) }
   /** Sends the player walking to a point; to a place's entrance, and in, if the point is on that place. */
-  walkTo(x: number, y: number) { walkTo(this, x, y) }
+  walkTo(x: number, y: number) { if (!this.scene) walkTo(this, x, y) }
   /** Sends the player to someone or something, to do there whatever is to be done. */
-  visit(to: Interest) { visit(this, to) }
+  visit(to: Interest) { if (!this.scene) visit(this, to) }
   /** Calls off a walk they were sent on. */
   stop() { stop(this) }
-  jump() { jump(this) }
+  jump() { if (!this.scene) jump(this) }
   /** Strikes, or in town holds out a hand. */
-  swing(toward?: number) { swing(this, toward) }
+  swing(toward?: number) { if (!this.scene) swing(this, toward) }
   /** The one button for doing things. */
-  act(toward?: number) { act(this, toward) }
+  act(toward?: number) { if (!this.scene) act(this, toward) }
   /** Challenges the guard, or enters the site, that the player stands before. */
-  enter() { enter(this) }
+  enter() { if (!this.scene) enter(this) }
   enterTown(site: Site) { enterTown(this, site) }
   enterHouse(door: Site) { goInside(this, door) }
   /** Goes out of the house, the town or the dungeon the player is in, from wherever in it they are. */
-  leave() { leave(this) }
+  leave() { if (!this.scene) leave(this) }
   /** Ends a meeting, won or not. */
   dismiss(won = true) { dismiss(this, won) }
   /** For whoever is working on the game: puts the player down at a spot, or as near it as anyone can stand. */

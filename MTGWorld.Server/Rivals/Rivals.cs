@@ -28,7 +28,7 @@ public static class Rivals
     ];
 
     static readonly Dictionary<string, Rival> ByName = All.ToDictionary(x => x.Name);
-    public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "");
+    public static Rival Of(string name) => ByName.GetValueOrDefault(name ?? "") ?? Young.Of(name ?? "");
 }
 
 public static class Ante

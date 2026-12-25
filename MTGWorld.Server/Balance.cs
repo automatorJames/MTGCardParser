@@ -37,7 +37,7 @@ public static class Balance
     {
         var (lands, cards, inPlay) = (with.Ahead?.Lands ?? 0, with.Ahead?.Cards ?? 0, with.Ahead?.InPlay ?? []);
         return with.Kind == Guardian
-            ? (new(TableLife, 0, 0, []), new(TableLife + Math.Clamp(with.More, 0, 40), lands, cards, inPlay))
+            ? (new(TableLife, 0, 0, []), new(TableLife + Math.Clamp(with.More, -10, 40), lands, cards, inPlay))
             : (new(RoadLife + Math.Clamp(links, 0, MostLinks), RoadLands, 0, []), new(CreatureLife(with.Life) + Math.Clamp(with.More, 0, 40), RoadLands + lands, cards, inPlay));
     }
 }

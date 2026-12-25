@@ -92,12 +92,14 @@ export interface Actor {
   serves?: Site
   /** What it is remembered by, if it is one of a kind and not one of many: once beaten, it is never there again (Sim.beaten). A site's guard goes by its kind and number, as in keep/12. */
   post?: string
+  /** Which step of its picture to draw, if not one of its walk: a pose of its own (art/beasts/robbers.ts, POSE). */
+  pose?: number
   /** Does its thinking and moving, at every step, in place of what the simulation would have it do (sim/pursuit.ts). */
   mind?: (sim: Sim, me: Actor, dt: number) => void
 }
 
 /** What the player comes by or asks for that has to do with cards, which is for others to see to: a card found, so rare, at a place that has only the one, or carried by a courier; or a shop to trade in. */
-export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string }
+export type Want = { kind: 'ante'; foe: string; deck: string; strength: number; life: number; /** What they say to it, and the address among the player's own on the server where the duel is begun, if it isn't the usual one. */ says?: string; by?: string; /** Whom of the one of a kind it is with (Actor.post). */ place?: string } | { kind: 'found'; rarity: number; place: string | null } | { kind: 'trade'; shop: number; grade: Grade; name: string; keeper: string; says: string; land?: number; look?: string }
   /** To open one of the screens (ui/screens), by its name, with whatever that screen wants to know. The world waits until it is closed. */
   | { kind: 'open'; screen: string; with?: unknown }
   /** To do something else that is for the page or the game's server, by its name (ui/asks). */
@@ -113,6 +115,9 @@ export interface Speech { of: Interest; text: string; left: number }
 /** A meeting. It is over in a moment, by itself, unless whoever shows the world has the two sit down to a duel: then it lasts until that is settled. */
 export interface Encounter { foe: Actor; how: 'caught' | 'ambush' | 'challenge' | 'loot'; left: number; dueling?: boolean }
 export const MEETING = 0.5
+
+/** What the player is made to watch, standing still: where to look, so high over the ground, and from how near, where 1 is as always. */
+export interface Scene { x: number; y: number; up: number; near: number }
 
 /** Something that happened in a moment, for whoever draws the world to make a show of. A new kind needs only be used: see render/shows and sound/noises for what is seen and heard of it. */
 export interface Happening { kind: 'swing' | 'hit' | 'block' | 'pop' | 'land' | 'jump' | 'fall' | 'rustle' | 'trip' | 'parry' | 'die' | 'bolt' | 'escape' | 'splash' | 'stamp' | 'fume' | 'squeeze' | 'wriggle' | 'phew' | 'chest' | 'shut' | 'purr' | 'notice' | 'surge' | 'kindle' | 'lit' | 'gate' | 'smash' | 'jingle' | 'snore' | 'whistle' | 'hush' | 'ah' | 'sneeze' | 'tame' | 'clear' | 'quit' | 'oof' | (string & {}); x: number; y: number; region: number; actor: Actor; /** How hard, for a splash. */ force: number }

@@ -31,6 +31,8 @@ export interface Duel { id: number; match: string; foe: string; deckName: string
   /** What each side begins with. */
   you?: SideView | null; them?: SideView | null }
 export interface SideView { life: number; lands: number; cards: number; inPlay: string[] }
+/** By what a part of the game knows whom it is with (Actor.post), where one does. */
+export interface Duel { key?: string | null }
 /** How a duel went, or null if nobody won it, and the card that changed hands. */
 export interface Outcome { won: boolean | null; card: string | null }
 /** What a card is worth, and how rare it is, from 0 to 3. */
@@ -62,6 +64,9 @@ export const mine = (rest: string) => { if (!player) throw new Error('No game is
 // The state comes only as a game is opened, and is the same until this page changes it.
 export const keep = (p: Player): Player => { const state = p.state ?? (player?.id === p.id ? player.state : null); have({ ...p, state }); return p }
 
+/** For the parts of the game that stand on their own: asks something at an address of this player's, and takes in what the player has now, if that is the answer. */
+export const theirs = { ask: <T>(path: string, method?: string, body?: unknown) => ask<T>(mine(path), method, body), have: keep }
+
 export const world = {
   players: () => ask<Summary[]>('players'),
   begin: async (color: number, seed: number) => keep(await ask<Player>('players', 'POST', { color, seed })),
@@ -75,7 +80,7 @@ export const world = {
     return f.card ? { card: f.card, coins: f.coins, copy: f.copy } : null
   },
   /** Sits down to a duel with whoever plays that deck. */
-  duel: (foe: { deck: string; foe: string; strength: number; life: number; place?: string }) => ask<Duel>(mine('/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life, place: foe.place }),
+  duel: (foe: { deck: string; foe: string; strength: number; life: number; place?: string; by?: string }) => ask<Duel>(mine(foe.by ?? '/duels'), 'POST', { rival: foe.deck, foe: foe.foe, strength: foe.strength, life: foe.life, place: foe.place }),
   /** Gets up from a duel, which loses it unless it is over. */
   async leave(duel: number): Promise<Outcome> {
     const { won, card, player } = await ask<Outcome & { player: Player }>(mine(`/duels/${duel}/leave`), 'POST')
@@ -94,6 +99,10 @@ export const world = {
   ask: <T,>(path: string, body?: unknown) => ask<T>(mine(path), body === undefined ? 'GET' : 'POST', body),
   /** What the player has now, as a part of the game has answered. */
   has: (p: Player) => { keep(p) },
+  /** Asks something of a part of the game that stands on its own (the server's IWorldModule), which answers with all the player has now. */
+  change: async (path: string, method = 'POST', body?: unknown) => keep(await ask<Player>(mine(path), method, body)),
+  /** Asks something of one of the server's modules that changes what the player has, at an address of theirs, and keeps what they have now. */
+  async post<T extends { player: Player }>(path: string, body: unknown = {}): Promise<T> { const answer = await ask<T>(mine(path), 'POST', body); keep(answer.player); return answer },
   /** Brings the next set out. */
   release: async () => keep(await ask<Player>(mine('/release'), 'POST')),
   /** Keeps something for this game on the server, in place of what was under that key (a to z and dashes): it is in the player's state when the game is opened again. */

@@ -141,6 +141,15 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         _answers.Add(null);
     }
 
+    public const string Left = "left the match";
+
+    /// <summary>Another game of the match: the last one's concession is done with. Who has left the match stays gone.</summary>
+    public void Begin()
+    {
+        if (_abandon != Left)
+            _abandon = null;
+    }
+
     protected override (DecisionResponse, bool) Choose(Game game, Decision decision)
     {
         var state = game.State;

@@ -1,5 +1,8 @@
 import type { Game } from '../../game.ts'
+import { WILD } from './wild.ts'
 import { pickedUp } from '../bounties/api.ts'
+import { proclaim, spoils } from '../guardian/Herald.tsx'
+import { NIGHT } from './night.ts'
 
 // What the simulation may ask of the page or the game's server, past a duel, a card found and a screen: it says
 // sim.wants.push({ kind: 'ask', ask: name, with }), and this is who answers. One to a line; a new one, or a file of them, is
@@ -16,5 +19,8 @@ export interface Answering {
 export type Ask = (with_: unknown, page: Answering) => void | Promise<void>
 
 export const ASKS: Record<string, Ask> = {
+  ...WILD,
   'bounty-found': pickedUp,
+  proclaim, spoils,
+  ...NIGHT,
 }

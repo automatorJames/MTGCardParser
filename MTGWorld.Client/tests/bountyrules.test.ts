@@ -160,7 +160,7 @@ test('the notice board opens the bounties of its town, and without a server says
 test('the map marks what is sought, and the way is told until one is close', () => {
   const { sim, all, towns } = fresh()
   all.hold(sim, [held(1, HUNTS[0], towns[0].id), held(2, FETCHES[0], towns[1].id, { ready: true })])
-  assert.deepEqual(all.marks!(sim).map(m => m.name), [HUNTS[0].name])
+  assert.deepEqual(all.marks!(sim).map(m => m.label), [HUNTS[0].name])
   const l = all.leadTo(sim, 1)!, s = all.spotOf(1)!
   assert.ok(l.far > CLOSE && Math.abs(l.far - Math.hypot(s.x - sim.player.x, s.y - sim.player.y)) < 3)
   assert.equal(all.leadTo(sim, 2), null)
