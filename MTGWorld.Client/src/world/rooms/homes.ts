@@ -61,8 +61,8 @@ export const chapel = home('chapel', [11, 11], [
 
 export const duelhall = home('duelists hall', [15, 10], [
   thing('hall board', [7.5, 1.4], [5, 1, 9, 1], 'Standings', [7.5, 2.6], 2.1, 2.6, ['\u201cWins\u201d and \u201cMoral Wins\u201d have separate columns. One is much longer.', 'Your name isn\u2019t on it. Yet. There\u2019s a space, though, and somebody has drawn a small hat over it.']),
-  thing('hall table', [4, 4.8], [3, 4, 4, 4], 'Duel', [4, 5.9], 1.5, 1.3, ['They\u2019re both at two life, and both pretending not to be.', 'The whole table shakes when somebody declares an attack.']),
-  thing('hall table', [11, 4.8], [10, 4, 11, 4], 'Duel', [11, 5.9], 1.5, 1.3, ['Their graveyards are neater than their hands.', '\u201cIs that a tap or a tilt?\u201d \u201cIt\u2019s a tilt.\u201d \u201cIt\u2019s a tap.\u201d']),
+  thing('hall table', [4, 4.8], [3, 4, 4, 4], 'A game going on', [4, 5.9], 1.5, 1.3, ['They\u2019re both at two life, and both pretending not to be.', 'The whole table shakes when somebody declares an attack.']),
+  thing('hall table', [11, 4.8], [10, 4, 11, 4], 'A game going on', [11, 5.9], 1.5, 1.3, ['Their graveyards are neater than their hands.', '\u201cIs that a tap or a tilt?\u201d \u201cIt\u2019s a tilt.\u201d \u201cIt\u2019s a tap.\u201d']),
   thing('hall dummy', [2, 7.6], [1, 7, 2, 7], 'Straw Duelist', [3.3, 7.6], 1.7, 2.1, ['It never blocks. It never blinks. It\u2019s third in the standings.', 'You give it a stern look. It gives you nothing.']),
   thing('hall rack', [12.8, 1.5], [12, 1, 13, 1], 'Deck Library', [12.7, 2.6], 1.7, 2.3, ['Decks lent out by the hour. Every one is missing a Mountain.', '\u201cReturn them shuffled. Return them AT ALL.\u201d']),
   CHEST(2.1, 1.7, [3.4, 2.6]), { piece: 'plant', at: [13.5, 8.4], on: [13, 8, 13, 8] },
