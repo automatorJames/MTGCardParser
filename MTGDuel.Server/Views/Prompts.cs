@@ -12,7 +12,7 @@ public static class Prompts
     {
         var needs = blockers.LegalBlocks.Select(x => x.Attacker).Distinct().Select(state.Object).Where(x => x is not null)
             .Select(x => (Name: x.FaceDown ? "A face-down creature" : x.Card.Name, Least: Game.FewestBlockers(state, x))).Where(x => x.Least > 1)
-            .Select(x => $"{x.Name} needs {x.Least} or more blockers").ToList();
+            .GroupBy(x => x).Select(x => $"{(x.Count() > 1 ? "each " : "")}{x.Key.Name} needs {x.Key.Least} or more blockers").ToList();
         return needs.Count == 0 ? blockers.Prompt : $"{blockers.Prompt} ({string.Join("; ", needs)})";
     }
 
@@ -34,7 +34,7 @@ public static class Prompts
             Actions: WithBothHalves(state, choose.Player, Actions(state, choose))),
         YesNo yes when yes.Prompt.StartsWith(Game.KeepPrompt, StringComparison.Ordinal) =>
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
-        YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", yes.Prompt),
+        YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", YesNoWording.Text(state, yes)),
         ChooseTargets targets => new PromptView(seq, targets.Player.Value, targets.Prompt == Game.BottomPrompt ? "bottom" : "targets", TargetWording.Text(state, targets),
             Candidates: targets.Candidates.Select(ViewProjector.Target).ToList(), Min: targets.Min, Max: targets.Max, Source: targets.Source?.Value, Cancelable: targets.Cancelable),
         ChooseAttackers attackers => new PromptView(seq, attackers.Player.Value, "attackers", attackers.Prompt,
