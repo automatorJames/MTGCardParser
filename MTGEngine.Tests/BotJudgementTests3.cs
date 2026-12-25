@@ -210,6 +210,21 @@ public sealed class BotJudgementTests3
         Assert.True(CombatPlans.Attacks(game.State, P0, partial: true).Count <= 8);
     }
 
+    // A Mountain manifested face down attacked in every plan, as a land does that is a creature only for the turn: keeping it home was never weighed.
+    [Fact]
+    public void A_land_lying_face_down_may_stay_home()
+    {
+        var game = Board(null, null, "Forest", 1, ("Craw Wurm", P0, Zone.Battlefield));
+        var hidden = Put(game, Named("Mountain"), P0);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Emit(new ChoiceRecorded(hidden, "Manifested", "true"));
+        game.Emit(new TurnedFace(hidden, FaceDown: true));
+        var attacks = CombatPlans.Attacks(game.State, P0);
+        Assert.Contains(attacks, x => x.Contains(hidden));
+        Assert.Contains(attacks, x => x.Count == 0);
+        Assert.Contains(attacks, x => x.Count == 1 && !x.Contains(hidden));
+    }
+
     // Two Baseball Bats' triggers tapped the same blocker, and the other blocked.
     [Fact]
     public void Two_triggers_tap_two_blockers()

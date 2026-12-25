@@ -80,8 +80,8 @@ public static class CombatPlans
         else if (partial && attackers.Count > 3)
             plans.AddRange(Partial(state, me, attackers.Select(x => x.Object).ToList()));
         // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
-        // and kill it, it attacks in every plan, the animation's mana not wasted.
-        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
+        // and kill it, it attacks in every plan, the animation's mana not wasted. (Not a land lying face down: it stays a creature, and may be wanted home.)
+        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature && !x.Object.FaceDown
             && (Evasive(x) || blockers.All(b => !CanBlock(state, b, x) || !Kills(state, b, x)))).Select(x => x.Object.Id).ToList();
         return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()));
     }
