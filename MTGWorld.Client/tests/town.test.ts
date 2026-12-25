@@ -151,5 +151,7 @@ test('the right button walks up to somebody a few steps off, and they talk; and 
   sim.speech = null
   sim.sinceReach = 9
   sim.act(Math.atan2(who.y - p.y, who.x - p.x), who)
+  // Or at once after half a step, if they stopped just out of it.
+  until(sim, () => !!sim.speech, 0.3)
   assert.equal(sim.speech!.of as Actor, who)
 })

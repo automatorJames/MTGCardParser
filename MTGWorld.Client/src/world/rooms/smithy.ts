@@ -3,6 +3,7 @@ import { townsfolk } from '../people.ts'
 import { rng } from '../rng.ts'
 import type { Sim } from '../sim.ts'
 import { actor } from '../sim/people.ts'
+import { WORK } from './callings.ts'
 import { prizeBehind } from './cottage.ts'
 import { type Furniture, furnished } from './plan.ts'
 
@@ -24,8 +25,9 @@ const FURNITURE: Furniture[] = [
   { piece: 'barrel', at: [9.4, 7.4], on: [9, 7, 9, 7] },
 ]
 
-export const smithy = furnished({
-  name: 'smithy', furniture: FURNITURE,
+export const smithyName = (region: number): string => `smithy ${region}`
+export const smithies = WORK.map(({ name, tall, lines }, n) => furnished({
+  name: smithyName(n), furniture: [...FURNITURE, { piece: `work ${n}`, at: [4.1, 6.3], on: [3, 6, 4, 6], use: { name, from: [5.5, 6.4], reach: 1.7, tall, lines } }],
   finish(sim, room, door) {
     // It is a house like the others as far as its chest goes: one in the town has a card in it.
     room.prize = prizeBehind(sim, door)
@@ -39,7 +41,7 @@ export const smithy = furnished({
     who.facing = who.stays = Math.PI / 2
     return [who]
   },
-  lamps: [{ x: 7.7, y: 2.6, up: 1.7 }, { x: 5.5, y: 6, up: 2.2, strong: 6 }],
-})
+  lamps: [{ x: 7.7, y: 2.6, up: 1.7 }, { x: 5.1, y: 6.8, up: 2.2, strong: 8 }],
+}))
 
 export const isSmithy = (door: Site) => door.kind === 'door' && door.name === 'Smithy'

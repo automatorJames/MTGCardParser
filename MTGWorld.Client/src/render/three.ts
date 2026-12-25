@@ -62,6 +62,15 @@ export function fleeting(g: THREE.BufferGeometry, pointed = false): THREE.Buffer
   for (const [name, a] of [...Object.entries(g.attributes), ...(g.index ? [['index', g.index]] : [])] as [string, THREE.BufferAttribute][]) if (!pointed || name !== 'position') a.onUpload(forget)
   return g
 }
+/** The flat all round a square of the land that begins at the corner, so far out, with nothing under the square itself. */
+export function around(w: number, h: number, far: number): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), pos: number[] = []
+  for (const [x0, y0, x1, y1] of [[-far, -far, w + far, 0], [-far, h, w + far, h + far], [-far, 0, 0, h], [w, 0, w + far, h]]) pos.push(x0, 0, y0, x0, 0, y1, x1, 0, y1, x0, 0, y0, x1, 0, y1, x1, 0, y0)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', upright(pos.length / 3))
+  return g
+}
+
 function forget(this: THREE.BufferAttribute) { this.array = this.array.slice(0, 0) }
 
 /** Normals that all point up, for so many corners. */

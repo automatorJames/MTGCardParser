@@ -1,3 +1,4 @@
+import { cat, chair } from './stores/homely.ts'
 import { rng } from '../world/rng.ts'
 import { Model } from './models.ts'
 import { BUILD, COLOR_ACCENT, MOODS } from './palette.ts'
@@ -205,37 +206,13 @@ export function pieceModel(piece: Piece, region: number): Model {
 }
 
 /** An armchair with wings, standing at the origin and facing south. */
-export function armchairModel(): Model {
-  const m = new Model(), r = rng(6), c = hex('#3f8a80'), d = lit(c, 0.8), rose = hex('#d8746a')
-  for (const x of [-0.36, 0.3]) for (const z of [-0.3, 0.3]) m.box(x, 0, z, 0.07, 0.15, 0.07, DARK)
-  m.box(-0.4, 0.14, -0.34, 0.8, 0.2, 0.72, d)
-  m.soft(0, 0.38, 0.08, 0.33, 0.12, 0.36, lit(c, 1.12), r, 0)
-  for (const s of [-1, 1]) {
-    m.box(s * 0.4 - 0.08, 0.14, -0.3, 0.16, 0.42, 0.68, c); m.tube([s * 0.4, 0.57, -0.3], [s * 0.4, 0.57, 0.41], 0.11, 0.11, 9, lit(c, 1.08))
-    m.soft(s * 0.38, 0.86, -0.22, 0.09, 0.27, 0.16, c, r, 0)
-  }
-  m.box(-0.4, 0.14, -0.42, 0.8, 0.75, 0.16, d); m.soft(0, 0.8, -0.29, 0.4, 0.45, 0.13, lit(c, 1.04), r, 0)
-  for (const [x, y] of [[-0.15, 0.92], [0.15, 0.92], [0, 0.78]]) m.soft(x, y, -0.165, 0.022, 0.022, 0.015, GOLD, r, 0)
-  m.soft(-0.14, 0.58, -0.08, 0.17, 0.16, 0.08, rose, r, 0)
-  // A blanket over one arm.
-  for (let i = 0; i < 5; i++) { m.box(0.505, 0.2 + (i % 2) * 0.02, -0.12 + i * 0.075, 0.025, 0.4, 0.073, i % 2 ? CREAM : rose); m.box(0.3, 0.675, -0.12 + i * 0.075, 0.225, 0.025, 0.073, i % 2 ? CREAM : rose) }
-  return m
-}
+export function armchairModel(): Model { const m = new Model(); chair(m); return m }
 
 /** The cat, asleep on its cushion, about where it lies on the floor: apart from the rest, as it breathes. */
 export function catModel(): { cushion: Model; cat: Model } {
-  const cushion = new Model(), cat = new Model(), r = rng(4), fur = hex('#e0954a'), pale = hex('#fbe6c4')
-  cushion.soft(0, 0.06, 0, 0.4, 0.09, 0.34, hex('#7a8fc0'), r, 0)
-  cat.soft(0.02, 0.13, 0, 0.28, 0.16, 0.22, fur, r, 0)
-  for (let i = 0; i < 3; i++) cat.soft(0.1 - i * 0.12, 0.225, -0.02, 0.028, 0.075, 0.17, lit(fur, 0.72), r, 0)
-  // The head is laid on the paws, and the tail comes round to meet it.
-  cat.soft(-0.23, 0.12, 0.12, 0.125, 0.105, 0.115, lit(fur, 1.05), r, 0); cat.soft(-0.27, 0.085, 0.19, 0.055, 0.04, 0.045, pale, r, 0)
-  for (const x of [-0.31, -0.18]) cat.tube([x, 0.19, 0.1], [x + (x < -0.25 ? -0.02 : 0.02), 0.3, 0.09], 0.045, 0, 4, fur)
-  for (const x of [-0.3, -0.21]) cat.box(x, 0.135, 0.228, 0.045, 0.012, 0.01, hex('#3a2420'))
-  cat.box(-0.278, 0.108, 0.238, 0.022, 0.016, 0.01, hex('#d8746a'))
-  let last: V3 = [0.27, 0.08, 0.05]
-  for (let i = 1; i <= 7; i++) { const a = 0.1 + i * 0.27, p: V3 = [Math.cos(a) * 0.29, 0.07, Math.sin(a) * 0.25 + 0.04]; cat.tube(last, p, 0.055, 0.053, 6, i > 5 ? pale : fur); last = p }
-  return { cushion, cat }
+  const cushion = new Model(), body = new Model()
+  cushion.soft(0, 0.05, 0.05, 0.66, 0.09, 0.44, hex('#4f7ab8'), () => 0.5); cat(body, -0.04, 0.03, 0, 0.95, 0, 'lies')
+  return { cushion, cat: body }
 }
 
 /** The lid of the chest, its hinge along the origin. */

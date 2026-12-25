@@ -9,10 +9,10 @@ import { storeOf } from '../talk/who.ts'
 import { type Keeper, KEEPERS } from './keepers.ts'
 import { type Layout, LAYOUTS } from './layouts.ts'
 
-// The game stores of the five colors and of the land that has none: each land's is a building of its own kind, laid out in
-// two ways, and no two towns of a land have one of the same colors. Elsewhere there is the plain card shop (rooms/cardshop.ts).
+// The game stores: each land's is a building of its own kind, laid out in two ways, and no two towns of a land have one of the same colors.
 
-export const hasStore = (region: number): boolean => region in LAYOUTS
+/** Whether a land's stores have a trade of their own past buying and selling (MTGWorld.Server/Shops): in no man's land they go by the book. */
+export const ownWays = (region: number): boolean => region < 5 || region === 8
 
 export { storeOf }
 

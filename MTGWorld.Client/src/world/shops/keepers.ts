@@ -107,8 +107,45 @@ const C: Keeper[] = [
     'I\u2019ve only ever seen the booth give one ten. We all stood round that card. Someone wept.', 'The booth can tell a fake from a real card. If you\u2019ve bought one by mistake, that\u2019s how you find out.'] },
 ]
 
+const H: Keeper[] = [
+  { family: 'Lintwhistle', first: ['Granny Mab', 'Granny Isolde', 'Granny Wren', 'Granny Peg'], look: 'knitter', lines: [
+    'Welcome, dear! Please shut the door. The wind blows the cards about.', 'I buy and sell cards here, and I knit in between.', 'The big sheep is called Duchess. She isn\u2019t for sale.',
+    'You may sit down as long as you like. You\u2019ll have to hold my wool, though.', 'Every deck I sell comes in a little knitted bag.', 'I\u2019ve been knitting the same scarf for eleven years. It goes out of the window by now.',
+    'There\u2019s a hole in your sleeve, dear. I could mend it while you look at the cards.', 'My mother opened this shop, and she taught me how to knit and how to block.', 'It\u2019s a windy land, so people come in to get warm, and then they buy something.',
+    'I keep the good cards in the case, and the good biscuits behind it.', 'If the lamps swing, it\u2019s only the wind.'] },
+  { family: 'Threadgold', first: ['Hamish', 'Angus', 'Murdo', 'Fergus'], look: 'winder', lines: [
+    'Hello! I sell cards, and I wind wool. The big ball took me thirty years.', 'Please don\u2019t lean on the ball of wool. It rolls.', 'I\u2019ll give you a fair price for your cards, and a pair of socks if you sell ten.',
+    'My aunt has a sheep in her shop. I only have the wool.', 'Cards are at the front of the shop, and socks are at the back.', 'It\u2019s quiet today. The wind keeps people at home.',
+    'If your deck isn\u2019t working, take it apart and begin again. It\u2019s the same with scarves.', 'We had a moth in here once. It was a very bad week.', 'Mind the thread on the floor. I\u2019ve tripped over it myself.',
+    'I started the ball when I was a boy, with one sock.', 'You can touch the wool. Please don\u2019t touch the cards with sticky fingers.'] },
+]
+const F: Keeper[] = [
+  { family: 'Spadeworthy', first: ['Doctor Ilse', 'Doctor Petra', 'Doctor Amara'], look: 'digger', lines: [
+    'Welcome to the dig! We sell cards, and we also dig for them.', 'Please walk around the hole. Somebody falls in every week.', 'The big card in the pit is the oldest one that anybody has found.',
+    'I came here to dig up old bones, and I found cards. So I opened a shop.', 'Some of my cards are a little sandy. I take something off the price for that.', 'The camel at the window isn\u2019t mine. He just likes to watch.',
+    'I pay well for old cards. Bring me anything with a white border.', 'Use a brush, never a shovel. That\u2019s the first rule of digging.', 'The deeper we dig, the older the cards are.',
+    'The table is a giant\u2019s bone. It was the only thing here that was flat.', 'It\u2019s cooler in here than outside, so stay as long as you like.'] },
+  { family: 'Quillon, Late of the Dig', first: ['Old Barnabus', 'Old Hezekiah', 'Old Solomon'], look: 'waterman', lines: [
+    'I dug for cards here, and I found water. So now I have a shop with a pool.', 'You may put your feet in the pool. The frog doesn\u2019t mind.', 'The packs hang in the palm tree to keep them dry.',
+    'The frog came with the water. He was here before the shop was.', 'Everybody who buys a card gets a cup of water. Out here, that\u2019s worth something.', 'I used to dig for cards. Selling them is much easier on the back.',
+    'This is the only water for miles, so sooner or later I meet everybody.', 'There\u2019s sand in some of the boxes. Those cards are cheaper.', 'Another shop in this land has a camel. I have a frog.',
+    'Hang your hat on one of the big ribs. We have plenty of them.', 'If you see another pool out in the desert, it\u2019s probably not really there.'] },
+]
+const M: Keeper[] = [
+  { family: 'Sprocket', first: ['Winifred', 'Agatha', 'Mildred'], look: 'postmistress', lines: [
+    'Welcome to the sorting office! We sort cards, and we sell them too.', 'The machine sorts the cards, and I sell them. It works very well.', 'The train brings new cards every day at a quarter past ten.',
+    'The train driver is a cat. He\u2019s very good at it.', 'There\u2019s a drawer here for every card. If you can\u2019t find one, ask me.', 'A card with no color came in once. The machine stopped for an hour.',
+    'I weigh every parcel. The heavy ones are usually books.', 'Please don\u2019t put your sandwich in the machine. Somebody always does.', 'If you want to sell cards, put them on the counter, and I\u2019ll count them.',
+    'I also keep lost letters here. Nobody has written to you, I\u2019m afraid.', 'It\u2019s loud in here. After a week you don\u2019t hear it any more.'] },
+  { family: 'Ratchet', first: ['Cornelius', 'Ignatius', 'Thaddeus'], look: 'sorterman', lines: [
+    'Good day! I look after the machine, and I sell what comes out of it.', 'Keep your sleeves away from the wheels, please.', 'I oil the machine every morning at six. Then I have my tea.',
+    'That grinding noise is normal. If the machine starts to whistle, step back.', 'The machine sorts white, blue, black, red and green. I do the rest by hand.', 'I can mend nearly anything, but I can\u2019t mend a bent card.',
+    'I built the train out of an old clock. That\u2019s why it\u2019s always on time.', 'My sister has the other sorting office. Hers is quieter.', 'Do you want to buy or to sell? Either is fine with me.',
+    'The machine made a mistake once, three years ago. It still feels bad about it.', 'The boiler keeps the shop warm, and the tea too.'] },
+]
+
 /** By the land's number, for each of its two sorts of store. */
-export const KEEPERS: Record<number, Keeper[]> = { 0: W, 1: U, 2: B, 3: R, 4: G, 8: C }
+export const KEEPERS: Record<number, Keeper[]> = { 0: W, 1: U, 2: B, 3: R, 4: G, 5: H, 6: F, 7: M, 8: C }
 
 /** What the stores of a land are called, one to a town. */
 export const NAMES: Record<number, string[]> = {
@@ -117,5 +154,8 @@ export const NAMES: Record<number, string[]> = {
   2: ['No Questions', 'The Second Owner', 'Moulder\u2019s', 'The Graveyard Shift', 'Slightly Foxed', 'The Back of the Cart', 'Lost & Pawned', 'The Bent Raven', 'Unclaimed', 'Three Bronze Balls'],
   3: ['Hammer & Dice', 'The Hot Table', 'Haste Makes', 'The Singed Corner', 'Burnt Commons', 'Anvil Odds', 'Double or Cinders', 'The Smoking Deck', 'Sparks & Sons', 'First to Shout'],
   4: ['The Swapping Bough', 'Leaf for Leaf', 'The Mossy Binder', 'Up & Over', 'Fair Branch', 'The Turning Leaf', 'Nest of Commons', 'Acorns Accepted', 'The Long Climb', 'Root & Trade'],
+  5: ['Knit One, Draw Two', 'The End of the Thread', 'The Warm Deck', 'Purl & Priority', 'The Woolly Mulligan', 'Dropped Stitches'],
+  6: ['The Dig', 'The Frog Has a Lease', 'Card Strata', 'Bones & Boosters', 'The Third Layer', 'Mint Under Sand'],
+  7: ['Sorting Office No. 1', 'The Ten-Fifteen', 'Cogs & Commons', 'The Right Drawer', 'Sprocket\u2019s'],
   8: ['Slot Seven', 'Insert Coin', 'The Flap', 'Vend 8', 'Push to Begin', 'Exact Change'],
 }

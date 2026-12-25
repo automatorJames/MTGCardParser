@@ -9,9 +9,7 @@ import { SET_NAMES } from '../mobs.ts'
 import { hash2 } from '../rng.ts'
 import { innOf } from '../rooms/inn.ts'
 import { nextGoal } from '../guardians/next.ts'
-import { shopName } from '../shop.ts'
 import { KEEPERS } from '../shops/keepers.ts'
-import { hasStore } from '../shops/stores.ts'
 import type { Sim } from '../sim.ts'
 import type { Actor } from '../sim/types.ts'
 import type { Bounties } from '../systems/bounties.ts'
@@ -75,7 +73,7 @@ const words = (n: number): string => TEENS[n - 11] ?? inWords(n)
 /** A cat as it is spoken of: the second of a name is only another by that name on paper. */
 const puss = (name: string): string => name.replace(/, (also|again|another one)$/, '')
 /** What the store of a town is called. */
-const shopOf = (sim: Sim, town: Site): string => (hasStore(town.region) ? storeOf(sim.world, town).name : shopName(sim.world, town, sim.shops))
+const shopOf = (sim: Sim, town: Site): string => storeOf(sim.world, town).name
 /** How far, in tiles: a town is some fifty from the next. */
 const FAR = [[18, 'just'], [48, 'a short walk'], [110, 'a good walk']] as const
 /** As in "a short walk north of here". */
