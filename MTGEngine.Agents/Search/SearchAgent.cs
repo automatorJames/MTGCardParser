@@ -82,6 +82,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Order">Of two plays it can pay for in one turn, the one it chose and another, both orders are carried out, and where the board differs both are played out (<see cref="SearchAgent.FirstOfTwo"/>).</param>
 /// <param name="Spare">Block plans also with a creature that is little loss: one that leaves something behind as it dies, or has nothing left to do.</param>
 /// <param name="Lurks">A creature it could cast as well once the attackers are declared (one with flash, or one an instant makes) isn't cast earlier in the opponent's turn unless that changes something at once (<see cref="SearchAgent.AsGoodAfterAttackers"/>).</param>
+/// <param name="Lends">What a permanent's static abilities make of the others is part of its worth as a target for removal, and of what the removal is spent on (<see cref="Standing.Lent"/>): the creature that makes two others bigger goes before either.</param>
 /// <param name="Along">What can't be lost by any block and isn't needed at home (<see cref="FreeAttackers"/>) goes along with an attack that scores no better than the one with it. Off: played out by strong players on 60 deals each, the larger attack of five reports won no more.</param>
 /// <param name="Opening">In its first main phase, an instant that takes away the one blocker between its attack and the win is a candidate, at that blocker (<see cref="CombatPlans.Openers"/>), not held for combat.</param>
 /// <param name="Within">What it is asked for while something resolves or is cast (a discard, a card to take, what to keep on top, a mode, a sacrifice, yes or no) is weighed by rollouts too, not left to the fallback (<see cref="SearchAgent.Within"/>).</param>
@@ -166,6 +167,7 @@ public sealed record SearchOptions(
     bool Spare = true,
     bool Order = true,
     bool Lurks = true,
+    bool Lends = true,
     bool Along = false,
     bool Opening = true,
     bool Within = false);
@@ -565,7 +567,7 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
         if (plans.Count == 1)
             return Take(state, action, plans[0]);
 
-        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held, _options.Valued, _options.Dear) : 0;
+        double Spent(Plan p) => _options.Thrift && p.Attackers is null && p.Blocks is null ? Spending.Cost(state, action.Player, action.Options[p.Action], p.Targets, _options.Decks, _options.Held, _options.Valued, _options.Dear, _options.Lends) : 0;
         if (StudyPlayouts > 0 && plans.Count <= 8)
         {
             Studied = new(state, action.Player, plans.Select(p => p.Describe(state, action.Options)).ToList(), Study(game, action.Player, action.Options, plans, StudyPlayouts, Stats.Decisions), plans.Select(p => Kind(state, action.Player, action.Options, p)).ToList(),
@@ -1183,6 +1185,10 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             ranked = Worths.Ranked(probe.State, prompt, ranked);
         if (_options.Held)
             ranked = Standing.HeldLast(probe.State, prompt, ranked);
+        // (What lends the others something is tried besides the likeliest by body, not instead of them.)
+        var bodies = ranked;
+        if (_options.Lends)
+            ranked = Standing.WithLent(probe.State, prompt, ranked);
         // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
@@ -1199,7 +1205,12 @@ public sealed partial class SearchAgent(IDecisionMaker fallback, SearchOptions o
             var way = HeuristicAgent.Rank(probe.State, prompt, _options.CardWards).First(x => clears.Contains(x.Target));
             ranked = [way, .. ranked.Where(x => !x.Target.Equals(way.Target))];
         }
-        return (_options.Twins ? ranked.DistinctBy(x => Alike(probe.State, x.Target)) : ranked).Take(_options.TargetOptions).Select(first =>
+        List<(TargetRef Target, double Score)> Likeliest(IEnumerable<(TargetRef Target, double Score)> all) =>
+            (_options.Twins ? all.DistinctBy(x => Alike(probe.State, x.Target)) : all).Take(_options.TargetOptions).ToList();
+        var tried = Likeliest(ranked);
+        if (!ReferenceEquals(bodies, ranked) && _options.Lends)
+            tried = tried.Concat(Likeliest(bodies.Where(x => ranked.Any(y => y.Target.Equals(x.Target))))).DistinctBy(x => x.Target).ToList();
+        return tried.Select(first =>
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
             return new Plan(action, Targets: [first.Target, .. rest.Take(Math.Max(0, prompt.Max - 1))]);

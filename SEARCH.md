@@ -76,6 +76,10 @@ A spell or ability that targets becomes several candidates, one for each of its 
 at the target prompt. When that prompt comes up for real, in a rollout or in the actual game, the planned target is
 chosen.
 
+For what takes a permanent away, or its abilities, a target counts for what it lends the others too (`Lends`, on by default;
+the arena's and the service's `lends`): their creatures as they are, less as they would be without it. A creature so moved
+up is tried besides the likeliest three by body, not instead of one of them.
+
 A modal spell becomes one candidate per mode (up to four), each with its own likeliest targets, found the same way.
 
 The value of X is not planned yet: the heuristic agent still chooses it.

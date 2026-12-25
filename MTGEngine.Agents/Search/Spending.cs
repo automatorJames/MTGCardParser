@@ -32,7 +32,7 @@ public static class Spending
     /// three of them, one can go on a small creature. Nothing while the opponent's creatures could kill in two attacks, nor with
     /// more cards in hand than it may keep.
     /// </summary>
-    public static double Cost(GameState state, PlayerId me, LegalAction action, IReadOnlyList<TargetRef> targets, DeckModel decks, bool standing = false, bool learned = false, bool dear = false)
+    public static double Cost(GameState state, PlayerId me, LegalAction action, IReadOnlyList<TargetRef> targets, DeckModel decks, bool standing = false, bool learned = false, bool dear = false, bool lends = false)
     {
         if (dear && Restraint.RemovesNothingYet(state, me, action) && state.Player(me).Hand.Count <= 7 && 2 * Restraint.Incoming(state, me) < state.Player(me).Life)
             return Likely * Expected(state, me, int.MaxValue, decks, learned);
@@ -42,7 +42,7 @@ public static class Spending
         var aimed = targets is { Count: > 0 }
             ? targets.Select(x => x.Object is { } id ? state.Object(id) : null).ToList()
             : state.Battlefield.Where(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } t && t.Toughness - x.Damage <= reach && !t.HasKeyword("Hexproof")).ToList();
-        var worths = aimed.Where(x => x is { Zone: Core.Zone.Battlefield } && x.Controller != me && Characteristics.Of(state, x).IsCreature).Select(x => Worth(state, x, standing, learned)).ToList();
+        var worths = aimed.Where(x => x is { Zone: Core.Zone.Battlefield } && x.Controller != me && Characteristics.Of(state, x).IsCreature).Select(x => Worth(state, x, standing, learned) + (lends ? Standing.Lent(state, x) : 0)).ToList();
         if (worths.Count == 0 || targets is { Count: > 1 })
             return 0;
         var held = 1 + state.Player(me).Hand.Count(id => action is not CastSpell { Card: var cast } || cast != id ? state.Object(id) is { Card: var card } && Removes(card) : false);

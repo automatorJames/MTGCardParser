@@ -235,6 +235,18 @@ public static class TargetIntent
             };
     }
 
+    /// <summary>
+    /// Whether what is done to the opponent's permanent ends what its static abilities do for the others: it dies, leaves, changes sides or loses its abilities.
+    /// Not when it's only tapped, shrunk or kept from fighting, nor under an aura that destroys it in time ("when enchanted creature is dealt damage, destroy it").
+    /// </summary>
+    public static bool Ends(GameState state, ChooseTargets decision, GameObject permanent)
+    {
+        if (EffectOf(state, decision) is not { } effect)
+            return decision.Source is { } source && state.Object(source) is { Card: { IsAura: true } aura }
+                && aura.Abilities.SelectMany(NodeWalker.Nodes).Any(x => x is LoseAllAbilities or GainControl);
+        return effect is LoseAllAbilities || Of(state, decision) is { Taps: false } && effect is not CombatRestriction && TakesOut(state, decision, permanent);
+    }
+
     // Having one twice does nothing (not ward, toxic, prowess or annihilator, which add up, nor protection, which is from something).
     static readonly HashSet<string> NoMoreOfIt = new(StringComparer.OrdinalIgnoreCase)
     {
