@@ -68,7 +68,7 @@ export const hive: Style = {
   holes(d, area) { const all = new Set<number>(); for (const c of (d.trick as Hive).chasms) for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) all.add(y * area.w + x); return all },
   fountain: { stone: hex('#a8746a'), water: '#ffc870' },
   fit(s) {
-    const t = s.d.trick as Hive, shells = t.chasms.flatMap(c => c.shells.map(o => ({ c, o, g: s.put(shell(o.make), (o.x0 + o.x1 + 1) / 2, (o.y0 + o.y1 + 1) / 2), sign: signed(o.make), at: c.how === 'sink' ? 0 : -2.9 })))
+    const t = s.d.trick as Hive, shells = t.chasms.flatMap(c => c.shells.map(o => ({ c, o, g: s.put(shell(o.make), (o.x0 + o.x1 + 1) / 2, (o.y0 + o.y1 + 1) / 2), sign: signed(o.make), at: c.how === 'sink' ? 0 : -3.7 })))
     for (const q of shells) { const m = new THREE.Group(); s.kit.add(q.sign, m); q.g.add(m) }
     const buds = t.buds.map(b => { const g = s.put(bud(b.make), b.site.x, b.site.y, b.site); s.light(b.site.x, 1, b.site.y + 0.4, 6, `rgb(${TINT[b.make].join()})`, sim => (sim.time - b.struck < AWAKE ? 1.6 : 0.5)); return { b, g } })
     for (const c of t.chasms) for (const x of [c.x0 + 2, c.x1 - 1]) s.light(x, -0.4, (c.y0 + c.y1) / 2, 9, '#b05ad8')
@@ -76,7 +76,7 @@ export const hive: Style = {
     return {
       frame(sim, clock, dt) {
         for (const q of shells) {
-          const under = q.c.under[q.o.make], give = q.c.how === 'sink' ? (q.c.down[q.o.make] ? -2.6 : -under * 0.34 + (under > 0.55 ? Math.sin(clock * 46) * 0.025 : 0)) : -under * 2.9
+          const under = q.c.under[q.o.make], give = q.c.how === 'sink' ? (q.c.down[q.o.make] ? -2.6 : -under * 0.34 + (under > 0.55 ? Math.sin(clock * 46) * 0.025 : 0)) : -under * 3.7
           q.at += (give - q.at) * (1 - Math.exp(-dt * (q.c.how === 'sink' && q.c.down[q.o.make] ? 7 : 16)))
           // Asleep they show no mark.
           q.g.children[q.g.children.length - 1].visible = q.at > -1.5

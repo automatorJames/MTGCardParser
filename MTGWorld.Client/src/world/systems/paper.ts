@@ -17,7 +17,7 @@ export const paperOn = (sim: Sim): Paper => sim.system<Paper>('paper')
 
 /** What a place is called in the middle of a sentence. */
 export function whereabouts(sim: Sim, place: string): string | null {
-  const [kind, id] = place.split('/'), site = sim.world.sites.find(s => s.id === Number(id) && (kind === 'chest' ? s.kind === 'town' : kind === 'den' ? s.kind === 'dungeon' : s.kind === kind))
+  const [kind, id] = place.split('/'), site = sim.world.sites.find(s => (id === 'hive' ? s.kind === id : s.id === Number(id)) && (kind === 'chest' ? s.kind === 'town' : kind === 'den' ? s.kind === 'dungeon' : s.kind === kind || s.kind === id))
   if (!site) return null
   return kind === 'chest' ? `a house in ${site.name}` : site.name.replace(/^The /, 'the ')
 }
