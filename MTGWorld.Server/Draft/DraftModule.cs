@@ -24,6 +24,7 @@ public sealed class DraftModule : IWorldModule, IDisposable
 
     public string Key => "drafts";
     public string Tables => DraftStore.Tables;
+    public bool Keeps(string match) => _store.PlayerOf(match) is not null;
     public object View(int player) => _drafts.Part(player);
     public Drafts Drafts => _drafts;
 

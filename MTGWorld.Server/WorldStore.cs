@@ -149,6 +149,9 @@ public sealed partial class WorldStore(string connectionString, Printings printi
         return true;
     });
 
+    /// <summary>Whether a match belongs to one of the modules.</summary>
+    internal bool Claimed(string match) => modules.Keep(match);
+
     /// <summary>The modules hear of a deed once the work it belongs to is committed.</summary>
     internal void Tell(Work w, Deed deed) => w.After(() => modules.Tell(deed));
 

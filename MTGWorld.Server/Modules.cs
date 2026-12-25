@@ -26,6 +26,9 @@ public interface IWorldModule
 
     /// <summary>Something was done, and is written down for good: the work it belonged to is committed.</summary>
     void On(Deed deed) { }
+
+    /// <summary>Whether a match is one of its own, still to be played out: such a one is put by and resumed as duels on the road are, where others without an ante are thrown out.</summary>
+    bool Keeps(string match) => false;
 }
 
 /// <summary>All the modules there are, made when first asked for: they may need the very things that need them.</summary>
@@ -63,6 +66,14 @@ public sealed class Modules(IServiceProvider services)
         foreach (var x in All)
             Try(x, () => x.On(deed));
     }
+
+    /// <summary>Whether any module claims a match. One that falls over is taken to, as a match thrown out is lost.</summary>
+    public bool Keep(string match) => All.Any(x =>
+    {
+        var kept = true;
+        Try(x, () => kept = x.Keeps(match));
+        return kept;
+    });
 
     static void Try(IWorldModule module, Action act)
     {

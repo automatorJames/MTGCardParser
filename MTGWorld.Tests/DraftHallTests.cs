@@ -192,6 +192,16 @@ public sealed class DraftHallTests : IDisposable
             // Asked for twice, it is the same match; and the deck stays as it is while it lasts.
             Assert.Equal(view.Match, Hall.Play(x).Match);
             Refused(() => Hall.Submit(x, Hall.Suggest(x)));
+            if (round == 1)
+            {
+                // The server stops with nobody at the table and starts again: the match is still there, though it has no ante.
+                var duels = new Duels(_cards.Game, _cards.Store, _matches);
+                duels.Stop();
+                Assert.Empty(_matches.All);
+                duels.Restore();
+                Assert.Equal(view.Match, Hall.Play(x).Match);
+                Until(() => (match = _matches.Get(view.Match)).Snapshot(0).Prompt is not null, "it didn't go on after the server stopped");
+            }
             if (round == 2)
             {
                 // Left alone long enough it is put by, and gone on with.

@@ -187,7 +187,7 @@ public sealed class Duels
     public int Restore()
     {
         var resumed = _matches.Restore();
-        foreach (var record in _matches.Saved().Where(x => _store.Ante(x.Id) is null))
+        foreach (var record in _matches.Saved().Where(x => _store.Ante(x.Id) is null && !_store.Claimed(x.Id)).ToList())
             _matches.DeleteSaved(record.Id);
         return resumed;
     }
@@ -212,7 +212,7 @@ public sealed class Duels
         try
         {
             // One that is over needs no keeping, nor one whose player has been forgotten.
-            if (_store.Ante(match.Id) is not { Won: null } || !_matches.SaveForLater(match.Id))
+            if ((_store.Ante(match.Id) is not { Won: null } && !_store.Claimed(match.Id)) || !_matches.SaveForLater(match.Id))
                 _matches.Discard(match.Id);
         }
         catch (HubException)
