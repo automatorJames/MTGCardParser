@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Lot } from '../ui/wild/Lot.tsx'
 import { Against, isIt } from '../ui/bounties/Against.tsx'
 import { Mark } from './Copies.tsx'
 import { Temper } from './copies/Temper.tsx'
 import { useCards, useEscape } from './hooks.ts'
 import { Coins, PixelCard } from './PixelCard.tsx'
-import { Edge } from '../ui/Edge.tsx'
 import { type Copy, type Duel, type Player, usePlayer } from './world.ts'
 
 /** The player's own copy of a card: the one of that id, or the one that came last. */
@@ -55,19 +54,6 @@ function PayOff({ price, times, onPay }: { price: number; times: number; onPay: 
 }
 
 export interface Settled { n: number; won: boolean; card: string; foe: string }
-
-/** The card that changed hands, shown for a moment at the edge of the screen while the world goes on. */
-export function Spoils({ settled: { n, won, card: name, foe }, onGone }: { settled: Settled; onGone: () => void }) {
-  const { pool } = useCards(), card = pool?.byName.get(name), copy = useCopy(name)
-  useEffect(() => { if (!card) return; const t = setTimeout(onGone, 4200); return () => clearTimeout(t) }, [card, n, onGone])
-  return card ? (
-    <Edge side="right"><div className={`found${won ? '' : ' lost'}`} role="status" key={n}>
-      <PixelCard card={card} width={190} copy={won ? copy : undefined} offered={won ? copy?.set ?? true : undefined} but={copy?.id} />
-      {won ? <Mark of={copy} /> : null}
-      <p>{won ? `Won from ${foe}` : `Lost to ${foe}`}</p>
-    </div></Edge>
-  ) : null
-}
 
 /** What a new player finds in their pack: the deck, and the cards chance put with it. */
 export function Pack({ player, onDone }: { player: Player; onDone: () => void }) {
